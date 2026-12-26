@@ -459,6 +459,10 @@ public interface FeedDao {
     @Query("UPDATE feed_items SET fetchedAtMillis = :now WHERE source = :source AND creatorId = :creatorId AND fetchedAtMillis = :was")
     public suspend fun setFetchedAt(source: String, creatorId: String, was: Long, now: Long)
 
+    /** When any row of one subscription was last fetched, null without rows. */
+    @Query("SELECT MAX(fetchedAtMillis) FROM feed_items WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun newestFetchedAt(source: String, creatorId: String): Long?
+
     /** The items of one subscription that were last fetched exactly at [at]. */
     @Query("SELECT itemId FROM feed_items WHERE source = :source AND creatorId = :creatorId AND fetchedAtMillis = :at")
     public suspend fun idsFetchedAt(source: String, creatorId: String, at: Long): List<String>

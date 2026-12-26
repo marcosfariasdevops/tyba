@@ -26,7 +26,7 @@ public enum class WorkWindow {
     /** Entries published on the same local calendar day. */
     DAY,
 
-    /** Entries seen in the same refresh round. */
+    /** Entries that carry the same fetch time: those their channel listed together. */
     ROUND,
 }
 

@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncLogEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
@@ -18,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.forgetFeedCheck
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -57,6 +59,17 @@ public data class Applied(
 internal fun newer(ch: Change, local: SyncLogEntry): Boolean = ch.ts > local.ts || (ch.ts == local.ts && ch.device > local.device)
 
 private const val FOLLOW_STATES = "follow_states"
+private const val FEED_ITEMS = "feed_items"
+
+// why: the times differ between devices that read the same feed, and the next full read keeps the ones stored
+private val FEED_TIMES = setOf("fetchedAtMillis", "firstSeenAtMillis")
+
+/** The RSS feed whose row a peer changed [from] (null: it was not here) [to] something else than other times, null for any other change. */
+private fun changedFeed(from: String?, to: String): String? {
+    if (from == to) return null
+    val row = parseRow(to)?.takeIf { it.stringValue("source") == RSS_SOURCE } ?: return null
+    return if (from?.let(::parseRow)?.minus(FEED_TIMES) == row.minus(FEED_TIMES)) null else row.stringValue("creatorId")
+}
 
 private fun JsonObject.flag(name: String): Boolean = this[name]?.jsonPrimitive?.contentOrNull.let { it == "1" || it == "true" }
 
@@ -406,6 +419,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                         rejected++
                         continue
                     }
+                    if (ch.table == FEED_ITEMS) changedFeed(local?.row, stored)?.let { forgetFeedCheck(db.textVariants(), it) }
                     stored
                 }
                 execSQL(NEXT_SEQ)
