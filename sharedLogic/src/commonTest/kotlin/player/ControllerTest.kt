@@ -1804,7 +1804,8 @@ class ControllerTest {
         val (_, _, c) = setup()
         c.play(rss("live", ContentType.LIVE))
         runCurrent()
-        val ids = c.options.value!!.map { it.id }
+        // why: the rows also need two settings, whose first read can wait for another thread that holds the database
+        val ids = assertNotNull(c.options.await { it != null }).map { it.id }
         assertEquals(false, OptionId.LOOP in ids)
         assertEquals(false, OptionId.SPEED in ids)
     }
