@@ -64,6 +64,8 @@ private val GIVE_BACK_WAIT = 2.seconds
 private val LINGER = 5.seconds
 private const val COPY_BYTES = 256 * 1024
 private const val SAME_ROOM_BYTES = 64L * 1024 * 1024
+
+// why: a disk that is full can still show some blocks as free, more of them the larger they are
 private const val NO_ROOM_BYTES = 1024L * 1024
 
 // why: nothing listens there, so an engine that dialed while blocked would reach nobody
@@ -298,17 +300,22 @@ public class JlibtorrentEngine(
                     if (!isThere) return@native
                     val now = handle.status()
                     status.value = read(now)
-                    val lost = now.totalFailedBytes() > damaged && usableBytes(folder.toFile()) < NO_ROOM_BYTES
-                    damaged = now.totalFailedBytes()
-                    // why: a full disk is no error to libtorrent, which then only stops asking for more; and it never tells that the last few KB of a write
-                    // found no room, so the piece only looks damaged
-                    if ((now.errorCode().isError || handle.hasFlag(TorrentFlags.UPLOAD_MODE) || lost) && !broken) {
-                        broken = true
-                        refusedUnheard = true
-                        session.news.update { it + 1 }
-                    }
+                    lookForFullDisk(now)
                 }
                 delay(STATUS_EVERY)
+            }
+        }
+
+        private fun lookForFullDisk(now: com.frostwire.jlibtorrent.TorrentStatus) {
+            // why: a disk whose room cannot be read is not known to be full
+            val lost = now.totalFailedBytes() > damaged && runCatching { usableBytes(folder.toFile()) }.getOrDefault(Long.MAX_VALUE) < NO_ROOM_BYTES
+            damaged = now.totalFailedBytes()
+            // why: a full disk is no error to libtorrent, which then only stops asking for more; and it never tells that the last few KB of a write
+            // found no room, so the piece only looks damaged
+            if ((now.errorCode().isError || handle.hasFlag(TorrentFlags.UPLOAD_MODE) || lost) && !broken) {
+                broken = true
+                refusedUnheard = true
+                session.news.update { it + 1 }
             }
         }
 
@@ -351,6 +358,8 @@ public class JlibtorrentEngine(
         /** Adds the torrent again from its own state, with what is wanted of it, so it starts with a clean list of people and asks its trackers again; at rest when [paused], and without the data of [dropped]. */
         suspend fun renew(paused: Boolean = false, dropped: List<Place> = emptyList()) {
             if (!isThere) return
+            // why: what was lost since the last look would be forgotten with the old torrent, and the people refused for it stay refused in the new one
+            lookForFullDisk(handle.status())
             recover()
             val state = session.stateOf(handle)
             // why: a disk that filled just now is not known to be full yet, and the state would keep the torrent from writing
