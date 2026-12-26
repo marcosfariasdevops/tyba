@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -15,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.PartRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.historyRecordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.FakePeers
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -29,6 +32,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -103,15 +108,18 @@ class StreamsBesideDetailTest {
 
         suspend fun awaitNowPlaying(p: (NowPlaying) -> Boolean): NowPlaying = checkNotNull(controller.nowPlaying.await { it != null && p(it) })
 
-        suspend fun awaitAsked(path: String) = withTimeout(10_000) { while (path !in server.asked) delay(5) }
+        /** Waits for [path] to be asked for after the first [from] requests. */
+        suspend fun awaitAsked(path: String, from: Int = 0) = withTimeout(10_000) { while (path !in server.asked.drop(from)) delay(5) }
 
         /** Opens [id], whose streams answer and whose detail does not, and checks that it does not start in the time a start alone takes. */
         suspend fun waitsForItsDetail(item: PlayItem) {
+            val before = engine.loaded.toList()
             val detail = server.gate("detail/${item.itemId}")
+            val asked = server.asked.size
             main.run { controller.open(item) }
-            awaitAsked("detail/${item.itemId}")
+            awaitAsked("detail/${item.itemId}", from = asked)
             delay(700)
-            assertEquals(emptyList(), engine.loaded)
+            assertEquals(before, engine.loaded.toList())
             detail.complete(Unit)
             assertNull(awaitNowPlaying { !it.loading }.error)
         }
@@ -221,6 +229,74 @@ class StreamsBesideDetailTest {
         graph.history.recordPartProgress(item("other"), PartRef("x", 1, 2, "parts"), 1_000, 600_000)
         waitsForItsDetail(item("film"))
         assertEquals(listOf("p1"), loaded)
+    }
+
+    @Test fun aSourceWithoutHistoryStillKnowsThatItHadParts() = player {
+        graph.prefs.set(historyRecordPref(EXT), false)
+        main.run { controller.play(item("film")) }
+        main.run { controller.close() }
+        assertFalse(graph.history.playedParts(EXT))
+        waitsForItsDetail(item("film"))
+        assertEquals(listOf("p1", "p1"), loaded)
+    }
+
+    @Test fun aPartWhoseStreamsFailAfterALateDetailIsTheErrorShown() = player {
+        server.status["streams/p1"] = 500
+        val detail = server.gate("detail/film")
+        main.run { controller.play(item("film")) }
+        detail.complete(Unit)
+        val np = awaitNowPlaying { it.error != null }
+        assertTrue("500" in assertNotNull(np.error))
+        server.status["streams/p1"] = 200
+        main.run { controller.retry() }
+        assertEquals("p1", awaitNowPlaying { !it.loading && it.error == null }.playId)
+        assertEquals(listOf("film", "p1"), loaded)
+    }
+
+    @Test fun aPlayerThatClosesAsThePartsArriveStaysClosed() = player {
+        val detail = server.gate("detail/film")
+        main.run { controller.play(item("film")) }
+        engine.state.update { it.copy(positionMillis = 120_000, durationMillis = 600_000) }
+        val written = CompletableDeferred<Unit>()
+        coroutineScope {
+            // why: with the database held, the close stays in its save while the parts arrive
+            val held = CompletableDeferred<Unit>()
+            launch {
+                graph.db.useWriterConnection { tx ->
+                    tx.immediateTransaction {
+                        held.complete(Unit)
+                        written.await()
+                    }
+                }
+            }
+            held.await()
+            launch { main.run { controller.close() } }
+            delay(200)
+            detail.complete(Unit)
+            delay(500)
+            written.complete(Unit)
+        }
+        delay(500)
+        assertNull(controller.nowPlaying.value)
+        assertEquals(listOf("film"), loaded)
+    }
+
+    @Test fun previousDoesNotWaitForADetailThatHangs() = player {
+        val first = PlayItem(RSS_SOURCE, "p", ContentType.PODCAST, "P", "https://e/p")
+        main.run { controller.play(first) }
+        server.gate("detail/a")
+        main.run { controller.play(item("a")) }
+        withTimeout(5_000) { main.run { controller.previous() } }
+        assertEquals("p", playing.item.itemId)
+        assertEquals(listOf("p", "a", "p"), loaded)
+    }
+
+    @Test fun nextGoesOnWithTheQueueWhileTheDetailHangs() = player {
+        server.gate("detail/a")
+        graph.queueRepository.enqueue(item("b"))
+        main.run { controller.play(item("a")) }
+        withTimeout(5_000) { main.run { controller.next() } }
+        assertEquals("b", playing.item.itemId)
     }
 
     @Test fun anAlbumWaitsForTheDetail() = player {
