@@ -30,7 +30,10 @@ private const val MAX_VALIDATOR_CHARS = 512
 // why: no language has an empty tag, so the row is never taken for a title
 private const val CHECK_LANGUAGE = ""
 
-/** What the server at [from] said its answer of [atMillis] can be asked for by; only that address gets them back. */
+/**
+ * What the server at [from] said its answer can be asked for by; only that address gets them back. [atMillis] is when it first answered a request
+ * without any, which began the chain these belong to.
+ */
 @Serializable
 internal data class FeedValidators(val from: String, val etag: String?, val lastModified: String?, val atMillis: Long) {
     fun headers(): Map<String, String> = buildMap {
@@ -60,20 +63,24 @@ internal data class FeedValidators(val from: String, val etag: String?, val last
 @Serializable
 internal data class FeedCheck(
     val parser: Int,
-    val collects: String,
     val body: String,
     val rows: Int,
     val rowsAtMillis: Long,
     /** Some row has no publish time, so the lists order it by when it was fetched. */
     val undated: Boolean,
     val validators: FeedValidators?,
+    /** Set by [FeedChecks.wrote]. */
+    val collects: String = "",
 )
 
 /**
  * Remembers a [FeedCheck] per feed. It lives in `text_variants`, a table that neither syncs nor goes into a backup and that is pruned by age: what
  * a server sent this device must not reach another one, which would also take rows it lacks for written (docs/network.md).
  */
-internal class FeedChecks(private val feed: FeedDao, private val variants: TextVariantDao) {
+internal class FeedChecks(private val db: TybaDatabase, private val prefs: PrefStore) {
+    private val feed: FeedDao get() = db.feed()
+    private val variants: TextVariantDao get() = db.textVariants()
+
     /** The check of [feedUrl] when it still holds: same parser, same [collects], and every row it wrote is there as it was written. */
     suspend fun of(feedUrl: String, collects: String): FeedCheck? {
         val text = variants.get(RSS_SOURCE, TextVariantKind.SERIES, feedUrl, CHECK_LANGUAGE)?.title ?: return null
@@ -84,8 +91,13 @@ internal class FeedChecks(private val feed: FeedDao, private val variants: TextV
         }
     }
 
-    /** Call in the transaction that writes the rows of [check]. */
-    suspend fun remember(feedUrl: String, check: FeedCheck, now: Long) {
+    /** Remembers a full pass; call in the transaction that writes its rows, after they are offered to the smart playlists. */
+    suspend fun wrote(feedUrl: String, check: FeedCheck, now: Long) {
+        // why: read here and not when the round began, since the write collects by the rules and hidden words of now
+        remember(feedUrl, check.copy(collects = smartCollection(db, prefs)), now)
+    }
+
+    private suspend fun remember(feedUrl: String, check: FeedCheck, now: Long) {
         variants.upsert(TextVariant(RSS_SOURCE, feedUrl, CHECK_LANGUAGE, lenientJson.encodeToString(check), fetchedAtMillis = now, kind = TextVariantKind.SERIES))
     }
 

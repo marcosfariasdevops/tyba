@@ -363,7 +363,7 @@ internal class Refresh(
         val error = runCatchingExceptions {
             if (source == RSS_SOURCE) {
                 // why: the user asks for this one feed, so what an earlier round remembers of it does not answer
-                val fetched = rssFeeds.refresh(creatorId, smartCollection(db, prefs), full = true)
+                val fetched = rssFeeds.refresh(creatorId, collects = null)
                 items = fetched.items
                 alongside = fetched.alongside
             } else {
