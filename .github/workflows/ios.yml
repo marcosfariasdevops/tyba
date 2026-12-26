@@ -93,11 +93,12 @@ jobs:
       matrix:
         # why: a release needs the device's .ipa alone, and the proofs run only in a debug build, so the .ipa is the release configuration and
         # the simulator's app the debug one. A release link optimises the whole program, which ran out of a heap of 5 GB (#1691), so the device's
-        # build takes the Intel runner, with 14 GB of memory to the Apple silicon one's 7; the simulator's app is arm64 and needs the latter
-        # why: that link takes over an hour, so a pull request builds the simulator's app alone and the night builds both
-        include: ${{ fromJSON(inputs.upload && '[{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-15-intel","heap":"11g"}]'
+        # build gets 9 GB, more than the runner's 7 GB of memory, and swaps. It still links in 50 min on Apple silicon against 78 min on the
+        # Intel runner with 14 GB (#1951); the simulator's app is arm64 and needs Apple silicon anyway
+        # why: that link takes most of an hour, so a pull request builds the simulator's app alone and the night builds both
+        include: ${{ fromJSON(inputs.upload && '[{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-26","heap":"9g"}]'
           || github.event_name == 'pull_request' && '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g"}]'
-          || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g"},{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-15-intel","heap":"11g"}]') }}
+          || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g"},{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-26","heap":"9g"}]') }}
     defaults:
       run:
         shell: bash
@@ -129,8 +130,8 @@ jobs:
         with:
           cache: 'false'
           android-sdk: 'false'
-      # why: Kotlin/Native compiles and links inside the Gradle daemon, which gradle.properties holds to 2 GB; the heap leaves the runner
-      # (7 GB, or 14 GB on Intel) the rest, and no Kotlin daemon of 4 GB runs beside it, since these tasks compile nothing for the JVM besides build-logic
+      # why: Kotlin/Native compiles and links inside the Gradle daemon, which gradle.properties holds to 2 GB; the simulator's 5 GB fits the
+      # runner's 7 GB and the release's 9 GB swaps (the matrix above), and no Kotlin daemon of 4 GB runs beside it, since these tasks compile nothing for the JVM besides build-logic
       - name: heap
         env:
           HEAP: ${{ matrix.heap }}

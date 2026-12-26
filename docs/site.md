@@ -11,7 +11,7 @@ The project's page, <https://marcosfariasdevops.github.io/tyba/>, is an [Astro](
 
 ## Downloads
 
-`site/src/release.ts` asks the GitHub API, while the page is built, for the newest release that has every package, and the page links straight to the files. A release still being uploaded is skipped. The iOS file comes over an hour after the others, so the page offers the previous one until `.github/workflows/ios.yml` attaches it and starts a new build. The script in the page only picks the button for the visitor's system; without it, the button leads to the list of downloads. Visitors' browsers never call GitHub's API, and the page loads nothing from another host.
+`site/src/release.ts` asks the GitHub API, while the page is built, for the newest release that has every package, and the page links straight to the files. A release still being uploaded is skipped. The iOS file comes some time after the others, so the page offers the previous one until `.github/workflows/ios.yml` attaches it and starts a new build. The script in the page only picks the button for the visitor's system; without it, the button leads to the list of downloads. Visitors' browsers never call GitHub's API, and the page loads nothing from another host.
 
 ## AltStore and SideStore source
 
@@ -36,6 +36,6 @@ The captures are the app's own screens, drawn offscreen in the dark theme at twi
 
 ## Publishing
 
-`.github/workflows/site.yml` builds and tests the page on a pull request that touches `site/` or `iosApp/Tyba/Info.plist`. On a push to `dev` that touches either, or what builds the F-Droid repository, the same build goes to GitHub Pages, with the repository, but only when Pages is on for the repository (Settings > Pages > Source: GitHub Actions): that setting is what puts the site online or takes it down. The last job of `.github/workflows/release.yml` starts the workflow again, so the version and the links follow each release.
+`.github/workflows/site.yml` builds and tests the page on a pull request that touches `site/`, `iosApp/Tyba/Info.plist`, `scripts/release/fdroid-repo.sh` or `packaging/fdroid/`. On a push to `dev` that touches any of them, the same build goes to GitHub Pages, with the repository, but only when Pages is on for the repository (Settings > Pages > Source: GitHub Actions): that setting is what puts the site online or takes it down. The last job of `.github/workflows/release.yml` starts the workflow again, so the version and the links follow each release.
 
 To work on it: `npm ci`, `npm run dev` and `npm test` in `site/`, with Node 24.
