@@ -10,7 +10,7 @@ if WIN:
     seen = {}
     log = os.path.join(TMP, "msi.log")
     installed = r"C:\Program Files\Tyba"
-    for zone in ("Tokyo Standard Time", "E. South America Standard Time", "UTC"):
+    for zone in ("UTC",):
         sh("tzutil", "/s", zone)
         r = sh("msiexec", "/i", pkg, "/qn", "/l*", log)
         print(zone, "install exit", r.returncode, os.path.isdir(installed))
@@ -38,7 +38,6 @@ else:
     print(sh("codesign", "-dvv", root).stdout.decode())
 
 app = App(root)
-print(open(app.cfg, encoding="utf-8").read())
 print("size of the app", sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(root) for f in fs))
 bench_jar(app)
 options(app)

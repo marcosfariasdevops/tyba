@@ -32,7 +32,7 @@ def options(app, *lines):
     open(app.cfg, "w", encoding="utf-8", newline="\n").write(text)
 
 
-def run(app, stay=5000, exit=False, tool="", shot=None, env=None, timeout=240):
+def run(app, stay=5000, exit=False, tool="", shot=None, env=None, timeout=90):
     out = os.path.join(TMP, "marks.txt")
     if os.path.exists(out):
         os.remove(out)
@@ -47,11 +47,27 @@ def run(app, stay=5000, exit=False, tool="", shot=None, env=None, timeout=240):
         e["TRIAL_SHOT"] = shot
     e["TRIAL_SPAWN"] = str(int(time.time() * 1000))
     t = time.time()
-    p = subprocess.run([app.exe], env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+    logfile = os.path.join(TMP, "app.log")
+    with open(logfile, "wb") as f:
+        p = subprocess.Popen([app.exe], env=e, stdout=f, stderr=subprocess.STDOUT)
+        try:
+            p.wait(timeout)
+        except subprocess.TimeoutExpired:
+            screen(os.path.join(TMP, "shots", "timeout.png"))
+            print("TIMEOUT", open(logfile, encoding="utf-8", errors="replace").read()[-3000:])
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)] if WIN else ["pkill", "-9", "Tyba"])
+            p.wait()
     took = time.time() - t
-    log = p.stdout.decode("utf-8", "replace")
+    log = open(logfile, encoding="utf-8", errors="replace").read()
     marks = open(out, encoding="utf-8").read().splitlines() if os.path.exists(out) else []
     return p.returncode, took, marks, log
+
+
+def screen(to):
+    if WIN:
+        subprocess.run(["powershell", "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('" + to + "')"])
+    else:
+        subprocess.run(["screencapture", "-x", to])
 
 
 def summary(marks):

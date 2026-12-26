@@ -25,9 +25,22 @@ public class Bench {
         io.gitlab.marcosfariasdev.tyba.desktop.MainKt.main(args);
     }
 
+    static boolean eventQueueRuns() {
+        Thread[] all = new Thread[200];
+        ThreadGroup g = Thread.currentThread().getThreadGroup();
+        while (g.getParent() != null) g = g.getParent();
+        int n = g.enumerate(all, true);
+        for (int i = 0; i < n; i++) if (all[i].getName().startsWith("AWT-EventQueue")) return true;
+        return false;
+    }
+
     static void watch() {
         try {
-            Thread.sleep(100);
+            // why: touching java.awt while main still loads it can deadlock the two class initialisers
+            while (!eventQueueRuns()) {
+                Thread.sleep(5);
+                if (System.currentTimeMillis() - spawn > 60000) { mark("no event queue"); save(); Runtime.getRuntime().halt(4); }
+            }
             Window w = null;
             while (w == null) {
                 for (Window x : Window.getWindows()) if (x.isShowing() && x.getWidth() > 300) w = x;
