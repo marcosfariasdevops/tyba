@@ -231,8 +231,12 @@ public class PlayerController internal constructor(
     private class LateDetail(val detail: Deferred<Detail?>) {
         var job: Job? = null
 
+        /** Starts the item over at its part, once the detail told of parts. */
+        var restart: Job? = null
+
         fun drop() {
             job?.cancel()
+            restart?.cancel()
             detail.cancel()
         }
     }
@@ -636,7 +640,7 @@ public class PlayerController internal constructor(
         if (detail == null || session !== s) return
         if (detail.parts.isNotEmpty() && watchControl == null) {
             // why: a job of its own, as the load it starts ends the one that may be waiting for this
-            scope.launch {
+            lateDetail?.restart = scope.launch {
                 // why: whoever asked for something else meanwhile goes first, and what they ask for may keep this item
                 while (loadJob?.isActive == true) loadJob?.join()
                 if (session === s) launchLoad { start(Start(from.item, reuse = detail, startMillis = from.startMillis, clip = from.clip), push = false, autoplay = engine.state.value.let { it.playWhenReady ?: it.playing }) }
@@ -1176,13 +1180,13 @@ public class PlayerController internal constructor(
         entriesJob?.cancel()
         segmentsJob?.cancel()
         sleepTimer.cancel()
-        // why: the saves suspend, and a detail that comes meanwhile must not start the item again
-        val ending = session
-        session = null
+        // why: the saves suspend, and a detail that comes meanwhile must not start the item again; the session stays until they are done, as another
+        // request can end a close of a clip half way and has to save it again
         dropLateDetail()
         saveProgress()
-        _nowPlaying.value?.let { np -> ending?.let { saveSession(np, it) } }
+        saveSession()
         failedStart = null
+        session = null
         _abLoop.value = AbLoop()
         abLoopWaitingForReturn = false
         engine.setSubtitleDelay(0L)
