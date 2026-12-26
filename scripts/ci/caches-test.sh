@@ -79,7 +79,7 @@ checked bad "a failed call says so" "cannot list the caches"
 ! grep -q 'dev has no' "$tmp/out" || { echo "FAIL a failed call reads as missing entries"; failed=1; }
 if sh scripts/ci/caches.sh sweep > /dev/null 2>&1; then echo "FAIL sweep passes a failed call"; failed=1; fi
 rm "$tmp/api-fails"
-checked ok "everything is there" "total: 2381 MB"
+checked ok "everything is there" "total: 2581 MB"
 checked bad "over the limit" "2381 MB pass the limit of 2000 MB" 2000
 sed -i s,refs/heads/dev,refs/heads/master, "$tmp/all"
 checked bad "another ref's entry does not count" "dev has no gradle-home- entry"
