@@ -413,13 +413,15 @@ public class RoomStreamRepository(
         !prefs.prefValue(MusicAudioOnlyPref) &&
         prefs.prefRows.value?.none { (key, value) -> value.isNotEmpty() && key.startsWith(seriesChoicesOf(item.source)) } == true
 
-    // why: off the caller's thread, which is the main one while the item plays: a transcript of hours is parsed and written here
     override fun podcastExtras(source: String, itemId: String): Flow<PodcastExtras> = flow {
+        // why: read where the caller is, as the start's other queries are, so no other thread holds the database beside what the player does next
         val row = feedDao.get(source, itemId) ?: return@flow
         val chapters = flow { row.chaptersUrl?.let { fetchText(it) }?.let(::parseChaptersJson)?.takeIf { it.isNotEmpty() }?.let { emit(PodcastExtras(it)) } }
         val transcript = flow { transcriptOf(row)?.let { emit(PodcastExtras(transcript = it)) } }
-        emitAll(merge(chapters, transcript).runningReduce { come, one -> PodcastExtras(come.chapters + one.chapters, come.transcript ?: one.transcript) })
-    }.flowOn(ioDispatcher)
+        val both = merge(chapters, transcript).runningReduce { come, one -> PodcastExtras(come.chapters + one.chapters, come.transcript ?: one.transcript) }
+        // why: off the caller's thread, which is the main one while the item plays: a transcript of hours is parsed and written here
+        emitAll(both.flowOn(ioDispatcher))
+    }
 
     private suspend fun transcriptOf(row: FeedItem): PodcastTranscript? {
         val vtt = rankTranscripts(decodeTranscripts(row.transcripts)).firstNotNullOfOrNull { t -> fetchText(t.url)?.let { transcriptToVtt(it, t.type) } } ?: return null
