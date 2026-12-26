@@ -26,6 +26,7 @@ import coil3.request.transformations
 import coil3.toBitmap
 import com.materialkolor.quantize.QuantizerCelebi
 import com.materialkolor.score.Score
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackdropBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAccessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.bitmapHeight
@@ -33,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.bitmapPixels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.bitmapWidth
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastRatio
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.extensionSource
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.keptImageModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -117,7 +119,8 @@ private val SAMPLE = BackdropBlur(radius = 2)
 
 private suspend fun loadColour(context: PlatformContext, data: Any, source: String?, dispatcher: CoroutineDispatcher = Dispatchers.Default): Color? {
     // why: Android decodes into memory the app cannot read unless the request transforms the image, and a blurred copy also spares the count the noise
-    val request = ImageRequest.Builder(context).data(data).size(SAMPLE_PX).transformations(SAMPLE).apply { if (data is String) extensionSource(source, data) }.build()
+    val art = if (data is KeptImage) keptImageModel(context, data).newBuilder() else ImageRequest.Builder(context).data(data)
+    val request = art.size(SAMPLE_PX).transformations(SAMPLE).apply { if (data is String) extensionSource(source, data) }.build()
     val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return null
     return withContext(dispatcher) {
         val bitmap = image.toBitmap()

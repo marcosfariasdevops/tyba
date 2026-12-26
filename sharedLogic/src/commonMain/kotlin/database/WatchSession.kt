@@ -32,11 +32,16 @@ public data class WatchSession(
 public interface WatchSessionDao {
     @Upsert public suspend fun upsert(row: WatchSession)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /** Adds the [rows] whose key is new; a stored one stays as it is. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     public suspend fun insertAll(rows: List<WatchSession>)
 
     @Query("SELECT * FROM watch_sessions WHERE startedAtMillis >= :since ORDER BY startedAtMillis")
     public fun observeSince(since: Long): Flow<List<WatchSession>>
+
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM watch_sessions WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<WatchSession>
 
     @Query("SELECT * FROM watch_sessions")
     public suspend fun list(): List<WatchSession>

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SAVEPOINT_ROWS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
@@ -70,17 +71,18 @@ internal class FeedWrites(
 
     // why: SQL matches a search one stored char at a time, so an accented letter must be one char (docs/library.md)
     private suspend fun upsert(items: List<FeedItem>, at: Long, snapshot: InboxStoreSnapshot) {
-        if (items.isEmpty()) return
-        db.feed().upsertAll(
-            items.map { item ->
-                item.copy(
-                    creatorName = composeNfc(item.creatorName),
-                    title = composeNfc(item.title),
-                    entry = item.entry?.let { it.copy(seriesTitle = composeNfc(it.seriesTitle)) },
-                    firstSeenAtMillis = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)] ?: inbox.firstSeenAt(item, at, snapshot),
-                )
-            },
-        )
+        for (chunk in items.chunked(SAVEPOINT_ROWS)) {
+            db.feed().upsertAll(
+                chunk.map { item ->
+                    item.copy(
+                        creatorName = composeNfc(item.creatorName),
+                        title = composeNfc(item.title),
+                        entry = item.entry?.let { it.copy(seriesTitle = composeNfc(it.seriesTitle)) },
+                        firstSeenAtMillis = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)] ?: inbox.firstSeenAt(item, at, snapshot),
+                    )
+                },
+            )
+        }
     }
 
     /** Once per device: gives the rows stored before [upsert] composed its texts the same form. */
@@ -112,7 +114,7 @@ internal class FeedWrites(
             var position = (db.playlists().maxPosition(p.id) ?: -1) + 1
             val add = matching.filter { skip.add(it.source to it.itemId) }
                 .map { it.toPlaylistEntry(p.id, position++, now) }
-            db.playlists().insertEntries(add)
+            for (chunk in add.chunked(SAVEPOINT_ROWS)) db.playlists().insertEntries(chunk)
         }
     }
 

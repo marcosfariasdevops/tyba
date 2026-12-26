@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -151,9 +152,25 @@ class StartupTest {
         assertEquals(emptyList(), l.db.extensions().listRepos())
     }
 
+    @Test fun anAutoBackupThatIsDueIsWrittenAtStart() = startupTest { scope ->
+        val l = testGraph()
+        l.prefs.set(AutoBackupFolderPref, "f")
+        val file = CompletableDeferred<ByteArray>()
+        val folder = object : AutoBackupFolder {
+            override suspend fun write(name: String, bytes: ByteArray) {
+                file.complete(bytes)
+            }
+            override suspend fun list(): List<String> = emptyList()
+            override suspend fun delete(name: String) {}
+        }
+        l.startup.start(scope, backupFolder = folder)
+        l.backup.previewRestore(withTimeout(10_000) { file.await() })
+    }
+
+    // why: an export leaves the caller for the default dispatcher, so a test of virtual time runs that one on it too
     @Test fun startsOncePerLibrary() = runTest {
         val now = AtomicLong(0)
-        val l = testGraph(clock = { now.addAndFetch(AutoBackupInterval.HOURS_24.millis) })
+        val l = testGraph(clock = { now.addAndFetch(AutoBackupInterval.HOURS_24.millis) }, defaultDispatcher = StandardTestDispatcher(testScheduler))
         l.prefs.set(AutoBackupFolderPref, "f")
         val written = mutableListOf<String>()
         val folder = RecordingFolder(written)
@@ -166,7 +183,7 @@ class StartupTest {
     }
 
     @Test fun autoBackupWaitsForAFolder() = runTest {
-        val l = testGraph()
+        val l = testGraph(defaultDispatcher = StandardTestDispatcher(testScheduler))
         val written = mutableListOf<String>()
         l.startup.start(backgroundScope, 20.milliseconds, RecordingFolder(written))
         runCurrent()

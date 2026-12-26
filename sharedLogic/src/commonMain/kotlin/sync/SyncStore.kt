@@ -149,6 +149,18 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     /** How many changes of [tables] [after] would still return past [seq]. */
     public suspend fun count(seq: Long, peer: String, tables: Set<String>): Long = if (tables.isEmpty()) 0 else dao.countAfter(seq, peer, tables.toList())
 
+    /**
+     * A page of the full pull of [table]: its changes after [seq], whoever wrote them, of which about [left] remain.
+     */
+    internal suspend fun fullAfter(seq: Long, table: String, left: Long, limit: Int): List<Change> {
+        // why: a table that fits a page costs its own entries by the key's index and the whole log by seq; one of many pages costs every entry of it per page by the key's index
+        val page = if (left <= limit) dao.ofTable(seq, table, limit) else dao.afterIn(seq, EVERY_DEVICE, listOf(table), limit)
+        return page.map { it.toChange() }
+    }
+
+    /** How many changes of [tables] a full pull still sends past [seq], whoever wrote them. */
+    internal suspend fun countFull(seq: Long, tables: Set<String>): Long = if (tables.isEmpty()) 0 else dao.countOfTables(seq, tables.toList())
+
     public fun observeSize(): kotlinx.coroutines.flow.Flow<Long> = dao.observeSize()
 
     /** The rows this device holds of [table] that sync, without the ones its keep rule leaves on the device. */
@@ -622,6 +634,9 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     internal suspend fun logged(table: String, pk: String): SyncLogEntry? = dao.entry(table, pk)
 }
+
+/** Leaves out no device's changes, since no device id is empty. */
+private const val EVERY_DEVICE = ""
 
 private fun jsonList(values: Set<String>): String = kotlinx.serialization.json.JsonArray(values.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString()
 

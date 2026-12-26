@@ -29,6 +29,13 @@ public interface CustomVolumeDao {
     @Query("SELECT * FROM custom_volumes WHERE source = :source AND seriesId = :seriesId ORDER BY position")
     public suspend fun list(source: String, seriesId: String): List<CustomVolume>
 
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM custom_volumes WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<CustomVolume>
+
+    @Query("SELECT * FROM custom_volumes WHERE source = :source AND seriesId IN (:seriesIds)")
+    public suspend fun among(source: String, seriesIds: List<String>): List<CustomVolume>
+
     @Query("SELECT * FROM custom_volumes")
     public suspend fun listAll(): List<CustomVolume>
 

@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
 
 import androidx.room.Dao
 import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -31,12 +33,18 @@ public interface ExternalIdDao {
     @Query("SELECT * FROM external_ids WHERE localKey LIKE 'tracked|%'")
     public fun observeTracked(): Flow<List<ExternalId>>
 
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM external_ids WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<ExternalId>
+
     @Query("SELECT * FROM external_ids ORDER BY localKey, scheme")
     public suspend fun list(): List<ExternalId>
 
     @Upsert public suspend fun put(row: ExternalId)
 
-    @Upsert public suspend fun putAll(rows: List<ExternalId>)
+    /** Adds the [rows] whose key is new; a stored one stays as it is. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    public suspend fun insertIgnore(rows: List<ExternalId>)
 
     @Query("DELETE FROM external_ids WHERE localKey = :localKey AND scheme = :scheme")
     public suspend fun delete(localKey: String, scheme: String)

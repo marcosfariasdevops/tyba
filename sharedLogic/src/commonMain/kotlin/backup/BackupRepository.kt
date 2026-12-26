@@ -41,6 +41,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 
@@ -75,7 +77,8 @@ public interface BackupRepository {
      * replaced by its own rule. Repos: only the [trusted] ones are added (a different key replaces the pinned one). Grants: only those an installed
      * extension accepts, or that wait for an extension not installed yet. Extensions are then installed again from their trusted repos, and their
      * stored values follow. Downloads are merged; one without its file is MISSING. A subscription keeps its last refresh, and its local upload gap,
-     * description and tags when the backup lacks them (docs/backup.md). Nothing is touched if the backup is invalid.
+     * description and tags when the backup lacks them (docs/backup.md). Nothing is touched if the backup is invalid, a write fails or the caller is
+     * cancelled before all of it is written.
      */
     public suspend fun restore(
         preview: RestorePreview,
@@ -143,15 +146,21 @@ internal class RoomBackupRepository(
     internal suspend fun export(sections: Set<BackupSection>, password: String?, kdf: KdfParams): ByteArray {
         require(password == null || password.length >= BACKUP_PASSWORD_MIN) { "a backup password has at least $BACKUP_PASSWORD_MIN characters" }
         require(BackupSection.SECRETS !in sections || password != null) { "secrets go only in an encrypted backup" }
-        val gzip = encodeBackup(read(sections))
-        return if (password == null) gzip else withContext(defaultDispatcher) { encryptBackup(gzip, password, kdf) }
+        return withContext(defaultDispatcher) {
+            val gzip = write(sections)
+            if (password == null) gzip else encryptBackup(gzip, password, kdf)
+        }
     }
 
     // why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
-    private suspend fun read(sections: Set<BackupSection>): Backup = db.useReaderConnection { tx ->
-        tx.deferredTransaction {
-            val run = ExportRun()
-            Backup(BACKUP_VERSION, clock(), sections, BackupTables.all.filter { it.section in sections }.associate { it.name to it.exported(tables, run) })
+    private suspend fun write(sections: Set<BackupSection>): ByteArray {
+        val caller = currentCoroutineContext()
+        val picked = BackupTables.all.filter { it.section in sections }
+        return db.useReaderConnection { tx ->
+            tx.deferredTransaction {
+                val run = ExportRun()
+                writeBackup(clock(), sections, picked, caller = caller) { table, out -> table.export(tables, run, out) }
+            }
         }
     }
 
@@ -177,7 +186,7 @@ internal class RoomBackupRepository(
         return true
     }
 
-    override suspend fun previewRestore(bytes: ByteArray, password: String?): RestorePreview = withContext(defaultDispatcher) { decode(bytes, password) }.let { RestorePreview(it, compareRepos(db, it.repos)) }
+    override suspend fun previewRestore(bytes: ByteArray, password: String?): RestorePreview = withContext(defaultDispatcher) { openBackup(bytes, password) }.let { RestorePreview(it, compareRepos(db, it.repos)) }
 
     override suspend fun restore(bytes: ByteArray, mode: RestoreMode): RestoreResult = restore(previewRestore(bytes), mode = mode)
 
@@ -186,14 +195,23 @@ internal class RoomBackupRepository(
         val pick = sections intersect b.sections
         val replace = mode == RestoreMode.REPLACE
         val run = RestoreRun(b.createdAtMillis, trusted)
-        val todo = b.tables.filter { it.table.section in pick }
-        db.useWriterConnection { tx ->
-            tx.immediateTransaction {
-                for (p in todo) p.restore(tables, replace, run)
+        val todo = b.tables.filter { it.section in pick }
+        // why: the file is decoded again inside the transaction, as its rows are written; the preview has already read all of it, so only this device can fail now, and then nothing stays
+        withContext(defaultDispatcher) {
+            val caller = currentCoroutineContext()
+            db.useWriterConnection { tx ->
+                tx.immediateTransaction {
+                    b.read(todo.flatMap { it.readings }, caller) { reading, input -> reading.restore(tables, input, replace, run) }
+                    // why: Room would commit what a cancelled caller no longer waits for
+                    caller.ensureActive()
+                }
             }
         }
         playlists.ensureBuiltins()
-        for (p in todo) p.afterCommit(tables, replace, run)
+        for (step in run.afterCommit) step()
+        withContext(defaultDispatcher) {
+            b.read(todo.flatMap { it.lastReadings }, currentCoroutineContext()) { reading, input -> reading.restore(tables, input, replace, run) }
+        }
         return RestoreResult(run.droppedGrants, run.extensions, run.skippedSecrets)
     }
 

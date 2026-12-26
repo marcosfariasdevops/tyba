@@ -330,7 +330,7 @@ class CollectionScreenTest : UiTest() {
         val item = ContinueItem(last, work("a", "Alpha", TrackStatus.CURRENT, ContentType.BOOK))
         setContent {
             TestHost(testGraph(), shell = testShell()) {
-                WorkGrid(rememberLazyGridState()) { item { ContinueRow(listOf(item), Covers(emptyMap()), { false }, null, 16.dp) {} } }
+                WorkGrid(rememberLazyGridState()) { item { ContinueRow(listOf(item), emptyMap(), { false }, null, 16.dp) {} } }
             }
         }
         waitUntilAtLeastOneExists(hasText("20%", substring = true), 10_000)
@@ -343,7 +343,7 @@ class CollectionScreenTest : UiTest() {
             TestHost(testGraph(), shell = testShell()) {
                 Box(Modifier.width(0.dp).height(400.dp)) {
                     WorkGrid(rememberLazyGridState()) {
-                        item { ContinueRow(listOf(item), Covers(emptyMap()), { false }, null, 16.dp) {} }
+                        item { ContinueRow(listOf(item), emptyMap(), { false }, null, 16.dp) {} }
                         item { TrackedCard(checkNotNull(item.work), null, ScoreScale.STARS_5, null, blurred = false) {} }
                     }
                 }
@@ -510,7 +510,7 @@ class CollectionScreenTest : UiTest() {
 
     @Test fun theCardWaitingForItsNextEntryShowsIt() = runComposeUiTest(400, 300) {
         val item = ContinueItem(opened("a", finished = true), work("a", "Alpha", TrackStatus.CURRENT))
-        setContent { TestHost(testGraph()) { ContinueRow(listOf(item), Covers(emptyMap()), { false }, item.id, 0.dp) {} } }
+        setContent { TestHost(testGraph()) { ContinueRow(listOf(item), emptyMap(), { false }, item.id, 0.dp) {} } }
         onNodeWithTag("continue-busy", useUnmergedTree = true).assertExists()
     }
 }

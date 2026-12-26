@@ -250,8 +250,8 @@ internal object Tables {
         Table("channel_cache", BackupRole.Left("cache"), SyncRole.Synced(SyncType.FEED)),
         Table(
             "text_variants",
-            BackupRole.Left("cache; text variants are fetched from the source again when needed"),
-            SyncRole.Local("a cache of text fetched from the source on this device"),
+            BackupRole.Left("cache; text variants, and what the last fetch of an RSS feed said, are fetched from the source again when needed"),
+            SyncRole.Local("a cache of text fetched from the source on this device; a peer has other feed rows, and a feed server must not meet one device's validators on another"),
         ),
         Table(
             "refresh_lease",

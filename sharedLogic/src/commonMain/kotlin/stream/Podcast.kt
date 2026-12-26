@@ -1,7 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.stream
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BOM
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.sniffSubtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.toWebVtt
@@ -101,7 +105,11 @@ public fun transcriptToVtt(text: String, type: String?): String? = runCatching {
     }
 }.getOrNull()
 
-/** The chapters and the timed transcript of one podcast item; each part is empty when the feed has none or the fetch failed. */
-public data class PodcastExtras(val chapters: List<Chapter>, val transcriptVtt: String?) {
-    val cues: List<TranscriptCue> get() = transcriptVtt?.let(::parseVttCues).orEmpty()
+/** A timed transcript: its [track], a WebVTT file on this device, and the lines in it. */
+public data class PodcastTranscript(val track: Subtitle, val cues: List<TranscriptCue>)
+
+/** What has come of the chapters and the timed transcript of one podcast item; a part stays empty when the feed has none or its fetch failed. */
+public data class PodcastExtras(val chapters: List<Chapter> = emptyList(), val transcript: PodcastTranscript? = null) {
+    /** The chapters as the detail of [item], which a feed gives no other; null without any. */
+    public fun detail(item: PlayItem): Detail? = chapters.takeIf { it.isNotEmpty() }?.let { Detail(Item(item.itemId, item.type, item.title, item.url), chapters = it) }
 }

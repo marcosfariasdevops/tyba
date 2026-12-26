@@ -20,11 +20,17 @@ public class CustomCover(
 
 @Dao
 public interface CustomCoverDao {
-    @Query("SELECT * FROM custom_covers WHERE source = :source AND refId = :refId")
-    public fun observe(source: String, refId: String): Flow<CustomCover?>
+    @Query("SELECT source, refId AS id, updatedAtMillis FROM custom_covers WHERE source = :source AND refId = :refId")
+    public fun observe(source: String, refId: String): Flow<ImageStamp?>
 
-    @Query("SELECT * FROM custom_covers")
-    public fun observeAll(): Flow<List<CustomCover>>
+    @Query("SELECT source, refId AS id, updatedAtMillis FROM custom_covers")
+    public fun observeAll(): Flow<List<ImageStamp>>
+
+    @Query("SELECT image FROM custom_covers WHERE source = :source AND refId = :refId")
+    public suspend fun image(source: String, refId: String): ByteArray?
+
+    @Query("SELECT updatedAtMillis FROM custom_covers WHERE source = :source AND refId = :refId")
+    public suspend fun storedAt(source: String, refId: String): Long?
 
     @Upsert public suspend fun upsert(cover: CustomCover)
 
