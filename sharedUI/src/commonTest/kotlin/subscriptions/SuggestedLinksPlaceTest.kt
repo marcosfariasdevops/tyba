@@ -68,6 +68,17 @@ class SuggestedLinksPlaceTest : UiTest() {
         onNodeWithTag("suggested-links").assertIsDisplayed()
     }
 
+    @Test fun aListScrolledAwayAndBackStays() = runComposeUiTest(390, 800) {
+        show()
+        // why: moved with no press on it, as a wheel, a key or the scrollbar does
+        onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Channel 150"))
+        waitForIdle()
+        onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        val before = topOf("Channel 100")
+        suggest()
+        assertEquals(before, topOf("Channel 100"))
+    }
+
     @Test fun aListScrolledDownStays() = runComposeUiTest(390, 800) {
         show()
         onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Channel 150"))

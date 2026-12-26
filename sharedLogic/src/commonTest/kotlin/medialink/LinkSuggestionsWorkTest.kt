@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -130,7 +131,8 @@ class LinkSuggestionsWorkTest {
         }
     }
 
-    private fun graph(onRead: () -> Unit): TestGraph = testGraph(db = Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(Reads(onRead = onRead)).setQueryCoroutineContext(Dispatchers.Default).build())
+    // why: a parameter with the default, because detekt's InjectDispatcher flags Dispatchers.Default used in a body
+    private fun graph(threads: CoroutineDispatcher = Dispatchers.Default, onRead: () -> Unit): TestGraph = testGraph(db = Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(Reads(onRead = onRead)).setQueryCoroutineContext(threads).build())
 
     private suspend fun TestGraph.follow(vararg follows: Subscription) {
         db.subscriptions().insertIgnore(follows.toList())
@@ -142,7 +144,7 @@ class LinkSuggestionsWorkTest {
     }
 
     // why: the suggestions are found on the default dispatcher in real time, which the test's own clock would skip past
-    private fun live(body: suspend CoroutineScope.() -> Unit) = runTest { withContext(Dispatchers.Default) { withTimeout(60.seconds, body) } }
+    private fun live(threads: CoroutineDispatcher = Dispatchers.Default, body: suspend CoroutineScope.() -> Unit) = runTest { withContext(threads) { withTimeout(60.seconds, body) } }
 
     private val a = Subscription("yt", "1", "Alice")
     private val b = Subscription("pt", "2", "alice")
