@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.desktop.SessionMediaBridge
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRequestHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.explicitRequestHeaders
@@ -18,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.audioFilters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import kotlinx.coroutines.CoroutineDispatcher
@@ -79,6 +81,11 @@ class MpvEngine internal constructor(
     @Volatile private var subtitleOrigins = emptyMap<String, String>()
 
     @Volatile private var mediaBridge: SessionMediaBridge? = null
+
+    /** The subtitles added to the loaded source since its load, and the ones of them that mpv has yet to be told of; changed under [stateLock]. */
+    @Volatile private var addedSubtitles = emptyList<Subtitle>()
+
+    @Volatile private var unsentSubtitles = emptyList<Subtitle>()
 
     @Volatile private var maxHeight: Int? = null
     private var loggedTracks: String? = null
@@ -180,6 +187,8 @@ class MpvEngine internal constructor(
             anchorNanos = nanoTime()
             openBack = DEFAULT_LIVE_BACK
             openElapsedMillis = 0
+            addedSubtitles = emptyList()
+            unsentSubtitles = emptyList()
             _state.value = EngineState(
                 loaded = true,
                 live = source.live,
@@ -235,8 +244,7 @@ class MpvEngine internal constructor(
         set("alang", source.audioLanguage ?: "")
         set("sid", "no")
         set("vid", if (source.audioOnly) "no" else "auto")
-        cmd("change-list sub-files clr \"\"")
-        routedSubtitles.forEach { cmd("change-list sub-files append ${quoted(it.url)}") }
+        listSubtitles()
         // why: mpv refuses an empty start and keeps the one of the load before (#1659)
         set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "none")
         set("demuxer-lavf-o", demuxerOptions())
@@ -289,6 +297,12 @@ class MpvEngine internal constructor(
         }
     }
 
+    /** Sets the subtitles that mpv opens with the next file. */
+    private fun listSubtitles() {
+        cmd("change-list sub-files clr \"\"")
+        (subtitleOrigins.keys + addedSubtitles.map { it.url }).forEach { cmd("change-list sub-files append ${quoted(it)}") }
+    }
+
     private fun allowedMediaUrl(url: String): Boolean = mediaBridge?.owns(url) ?: isWebUrl(url)
 
     private fun closeMediaBridge() {
@@ -329,6 +343,9 @@ class MpvEngine internal constructor(
             pendingMillis = target
             staleEntry = prop("playlist/0/id")
             _state.value = _state.value.copy(started = false, buffering = true, positionMillis = target)
+            // why: a file opened again keeps only the subtitles it opens with
+            if (addedSubtitles.isNotEmpty()) listSubtitles()
+            unsentSubtitles = emptyList()
             prepare()
         }
         port.load(path)
@@ -371,6 +388,7 @@ class MpvEngine internal constructor(
             src.maxAudioBitsPerSecond?.let { cap -> pickAudioTrack(tracks, src.audioLanguage, cap)?.let { set("aid", it) } }
             applyCap(tracks)
         }
+        if (unsentSubtitles.isNotEmpty() && tracks.isNotEmpty()) sendSubtitles(generation)
         val trackKey = tracks.filter { it.type == "video" || it.type == "audio" }.joinToString { it.id + it.type + it.height }
         if (trackKey != loggedTracks) {
             loggedTracks = trackKey
@@ -402,7 +420,7 @@ class MpvEngine internal constructor(
             else -> durMs
         }
         fun tracksOf(type: String) = tracks.filter { it.type == type }
-        fun sub(t: MpvTrack) = src.subtitles.firstOrNull { it.url == (subtitleOrigins[t.externalFilename] ?: t.externalFilename) }
+        fun sub(t: MpvTrack) = (src.subtitles + addedSubtitles).firstOrNull { it.url == (subtitleOrigins[t.externalFilename] ?: t.externalFilename) }
 
         // why: mpv titles an external subtitle after its URL's file name ("timedtext?v=…"), so only the source's label counts
         fun label(t: MpvTrack) = if (t.externalFilename == null) t.title else sub(t)?.label
@@ -476,6 +494,20 @@ class MpvEngine internal constructor(
             endedEmitted = true
             _events.tryEmit(EngineEvent.Ended)
         }
+    }
+
+    /** Hands mpv the subtitles added since the load of [generation], whose file it has open: it refuses them before. */
+    private fun sendSubtitles(generation: Int) = synchronized(stateLock) {
+        // why: under the lock, so a load that begins meanwhile opens its file after this and not before
+        if (generation != loadGeneration) return@synchronized
+        unsentSubtitles.forEach { cmd("sub-add ${quoted(it.url)} auto") }
+        unsentSubtitles = emptyList()
+    }
+
+    override fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>) = synchronized(stateLock) {
+        if (source == null) return@synchronized
+        addedSubtitles += track
+        unsentSubtitles += track
     }
 
     private fun secs(name: String): Long? = prop(name)?.toDoubleOrNull()?.let { (it * 1000).toLong() }
