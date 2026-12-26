@@ -46,8 +46,8 @@ public enum class Silent { UNSURE, SOURCE }
 /**
  * What the device knows about refreshing one source: calls by hour (last 24 h), whether it is under heavy load,
  * the last round (failures, channels skipped by upload cadence), the last round that checked every subscription, when a source limit lets it
- * retry, whether it was [silent] in the last round, and by the hash code of their id its channels that did not answer while others did ([hanging],
- * in the order to ask them again) and its RSS feeds that were [large] when last read (null: no round has noted that yet).
+ * retry, whether it was [silent] in the last round, and by the hash code of their id its channels that did not answer when last asked
+ * ([hanging]) and its RSS feeds that were [large] when last read (null: no round has noted that yet).
  */
 @Serializable
 public data class SourceStats(
@@ -59,7 +59,7 @@ public data class SourceStats(
     val skippedByCadence: Int = 0,
     val retryAtMillis: Long? = null,
     val silent: Silent? = null,
-    val hanging: List<Int> = emptyList(),
+    val hanging: Set<Int> = emptySet(),
     val large: Set<Int>? = null,
 )
 

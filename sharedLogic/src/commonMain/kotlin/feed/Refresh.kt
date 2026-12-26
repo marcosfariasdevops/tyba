@@ -301,7 +301,7 @@ internal class Refresh(
                     val heavy = sources.filter { networkPolicy.isHeavyLoad(it) }.toSet()
                     val stats = sources.associateWith { prefs.prefValue(sourceStatsPref(it)) }
                     val hearings = stats.mapValues { (source, s) -> SourceHearing(s.silent, s.hanging, feeds = source == RSS_SOURCE) }
-                    val asked = plan.copy(due = plan.due.groupBy { it.source }.flatMap { (source, subs) -> hearings.getValue(source).order(subs) })
+                    val asked = plan.copy(due = plan.due.groupBy { it.source }.flatMap { (source, subs) -> hearings.getValue(source).order(subs, clock()) })
                     Round(this@Refresh, state, asked, hearings, stats[RSS_SOURCE]?.large, all, heavy, onProgress, ::retryAt).also { round = it }.run()
                 }
             } catch (e: CancellationException) {
@@ -624,7 +624,7 @@ private class Round(
                     skippedByCadence = skippedByCadence[source] ?: 0,
                     retryAtMillis = t?.retryAt,
                     silent = if (t == null) before.silent else hearings.getValue(source).silent(t.blamed),
-                    hanging = if (t == null) before.hanging else hearings.getValue(source).hanging().filter { it in followed },
+                    hanging = if (t == null) before.hanging else hearings.getValue(source).hanging() intersect followed,
                     large = if (source == RSS_SOURCE && t != null) feeds.large intersect followed else before.large,
                 ),
             )
