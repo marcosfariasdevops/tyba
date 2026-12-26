@@ -141,6 +141,7 @@ internal class RoomSubscriptionRepository(
                 val links = db.mediaLinks().membersFor(source, creatorId).map { it.linkId }.distinct()
                 db.subscriptions().delete(source, creatorId)
                 db.channelCache().deleteChannel(source, creatorId)
+                if (source == RSS_SOURCE) rssFeeds.forget(creatorId)
                 inbox.unfollowed(source, creatorId)
                 copies.rematchMediaLinks(links)
             }

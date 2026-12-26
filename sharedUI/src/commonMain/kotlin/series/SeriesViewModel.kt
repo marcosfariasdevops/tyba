@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
@@ -95,9 +96,6 @@ import kotlinx.coroutines.withContext
 /** The dialogs and sheets of the series page that stay open across process death (a volume dialog holds a shelf's own objects, so it stays in the page). */
 internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER }
 
-/** The bytes of a custom cover; a class of its own, with identity equality, so the state holds no bare array. */
-internal class CustomCover(val bytes: ByteArray)
-
 /**
  * The page's settings (docs/ui.md): its [density], the installed extensions ([sources]), the tracked type's score [scale], the work's language pick
  * ([workLanguages], blank for the default) and the global [readingLanguages].
@@ -117,7 +115,7 @@ internal data class SeriesSettings(
  */
 internal data class SeriesItems(
     val statuses: ItemStatuses = ItemStatuses.EMPTY,
-    val covers: Map<Pair<String, String>, ByteArray> = emptyMap(),
+    val covers: Map<Pair<String, String>, KeptImage> = emptyMap(),
     val trackers: List<TrackerService> = emptyList(),
     val trackerLinks: Map<TrackerService, String> = emptyMap(),
     val grouped: GroupedSubscriptions? = null,
@@ -136,7 +134,7 @@ internal data class SeriesUiState(
     val allTracked: List<TrackedWork> = emptyList(),
     val continuing: SeriesContinue? = null,
     val browsesTags: Boolean = false,
-    val customCover: CustomCover? = null,
+    val customCover: KeptImage? = null,
     val hasCopy: Boolean = true,
     val reload: Int = 0,
     val refreshing: Boolean = false,
@@ -217,7 +215,7 @@ internal class SeriesViewModel(
 
     private val extras = combine(
         flow { emit(seriesRepository.browsesTags(source)) }.onStart { emit(false) },
-        artwork.customCover(source, seriesId).map { bytes -> bytes?.let(::CustomCover) }.onStart<CustomCover?> { emit(null) },
+        artwork.customCover(source, seriesId).onStart<KeptImage?> { emit(null) },
         // why: a file check, so off the main thread
         copyChanges.map { !isLocal || withContext(defaultDispatcher) { localBooks.hasCopy(seriesId) } }.onStart { emit(true) },
         reloads,
@@ -256,7 +254,7 @@ internal class SeriesViewModel(
     ) { statuses, covers, signedIn, linked, grouped -> SeriesItems(statuses, covers, signedIn, linked, grouped) }
         .combine(pending.onStart { emit(emptySet()) }) { items, ids -> items.copy(pending = ids) }
 
-    private val torrent: Flow<TorrentPage?> = if (isTorrent) combine(torrents.torrent(seriesId), prefs.pref(TorrentsOnPref), torrentLayer.access, torrents.kept(seriesId), ::TorrentPage) else flowOf(null)
+    private val torrent: Flow<TorrentPage?> = if (isTorrent) combine(flowOf(torrentLayer.available), torrents.torrent(seriesId), prefs.pref(TorrentsOnPref), torrentLayer.access, torrents.kept(seriesId), ::TorrentPage) else flowOf(null)
 
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
         SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
@@ -503,7 +501,7 @@ internal class SeriesViewModel(
 
     private data class Data(val info: SeriesInfo?, val subscription: Subscription?, val tracked: TrackedWork?, val allTracked: List<TrackedWork>, val continuing: SeriesContinue?)
 
-    private data class Extras(val browsesTags: Boolean, val customCover: CustomCover?, val hasCopy: Boolean, val reload: Int, val refreshing: Boolean, val rating: ContentRating? = null)
+    private data class Extras(val browsesTags: Boolean, val customCover: KeptImage?, val hasCopy: Boolean, val reload: Int, val refreshing: Boolean, val rating: ContentRating? = null)
 
     private data class Dialogs(val dialogs: Set<SeriesDialog>, val trackerLinking: TrackerService?)
 

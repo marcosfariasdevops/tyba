@@ -493,16 +493,21 @@ private suspend fun restoreExtension(db: TybaDatabase, repository: ExtensionRepo
     }
 }
 
-/** The stored values of installed extensions from a backup's Secrets section (ADR 0008): on a merge only the keys this device lacks. */
-internal suspend fun restoreStore(db: TybaDatabase, values: List<BStored>, replace: Boolean) {
-    val store = values.groupBy { it.extensionId }
+/** The stored values of installed extensions from a backup's Secrets section (ADR 0008), a few at a time: on a merge only the keys this device lacks. */
+internal suspend fun restoreStore(db: TybaDatabase, values: Flow<List<BStored>>, replace: Boolean) {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            for ((id, values) in store) {
-                if (db.extensions().installed(id) == null) continue
-                if (replace) db.extensions().deleteStoreOf(id)
-                val have = db.extensions().storeOf(id).map { it.key }.toSet()
-                values.filter { it.key !in have }.forEach { db.extensions().putStore(StoredValue(id, it.key, it.value)) }
+            val here = mutableMapOf<String, Boolean>()
+            val kept = mutableMapOf<String, Set<String>>()
+            values.collect { chunk ->
+                for (v in chunk) {
+                    if (!here.getOrPut(v.extensionId) { db.extensions().installed(v.extensionId) != null }) continue
+                    val keys = kept.getOrPut(v.extensionId) {
+                        if (replace) db.extensions().deleteStoreOf(v.extensionId)
+                        db.extensions().storeKeys(v.extensionId).toSet()
+                    }
+                    if (v.key !in keys) db.extensions().putStore(StoredValue(v.extensionId, v.key, v.value))
+                }
             }
         }
     }

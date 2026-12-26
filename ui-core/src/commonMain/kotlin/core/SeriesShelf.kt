@@ -87,6 +87,7 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SectionTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
@@ -492,7 +493,7 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
         )
         state.label?.takeUnless { blurred }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
-    if (viewing && !blurred) CoverViewer(own ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
+    if (viewing && !blurred) CoverViewer(own?.let { keptImageModel(context, it) } ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
 }
 
 /** The chosen volume's heading, then its entries; a source volume's pull the next page as the end comes into view. */
@@ -563,7 +564,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
 }
 
 /** An own volume's own cover, null for any other volume or until one is picked. */
-internal fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): ByteArray? = v.custom?.let { b.items.covers[b.source to volumeCoverRef(it)] }
+internal fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): KeptImage? = v.custom?.let { b.items.covers[b.source to volumeCoverRef(it)] }
 
 // why: the picker outlives the menu that starts it, so it is remembered where the menu is anchored; only an own volume has a cover to change
 @Composable

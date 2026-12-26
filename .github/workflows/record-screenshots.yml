@@ -28,7 +28,7 @@ jobs:
       # entries (up to 1.5 GB each) no other run reads and only push dev's out (#1505)
       - uses: ./.github/actions/gradle
         with:
-          fallback-job: goldens
+          fallback-job: goldensRest
       # why: the screenshot tests load AWT and Skia, which need these X11 and OpenGL libraries (as in ci.yml's tests job)
       - name: desktop-libs
         env:

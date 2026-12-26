@@ -34,6 +34,9 @@ public interface TorrentDao {
     @Query("SELECT id, magnet, name, files, addedAtMillis FROM torrents ORDER BY addedAtMillis DESC, id")
     public fun observeAll(): Flow<List<TorrentListed>>
 
+    @Query("SELECT COUNT(*) FROM torrents")
+    public fun count(): Flow<Int>
+
     @Query("SELECT id, magnet, name, files, addedAtMillis FROM torrents WHERE id = :id")
     public fun observe(id: String): Flow<TorrentListed?>
 

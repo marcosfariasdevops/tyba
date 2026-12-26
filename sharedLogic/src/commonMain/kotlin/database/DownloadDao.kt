@@ -5,21 +5,28 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import kotlinx.coroutines.flow.Flow
 
 /** How far the download of an item is, and why it failed. */
 public data class DownloadState(val source: String, val itemId: String, val status: DownloadStatus, val error: String?)
 
-/** What a download that is running or queued is. */
-public data class ActiveDownload(val source: String, val status: DownloadStatus, val kind: DownloadKind)
+/** What a download that is running or queued is, with what the content gate asks of it. */
+public data class ActiveDownload(val source: String, val itemId: String, val status: DownloadStatus, val kind: DownloadKind, val creatorId: String?, val contentRating: ContentRating?)
 
 @Dao
 public interface DownloadDao {
     @Query("SELECT source, itemId, status, error FROM downloads")
     public fun observeStates(): Flow<List<DownloadState>>
 
-    @Query("SELECT DISTINCT source, status, kind FROM downloads WHERE status IN ('RUNNING', 'QUEUED')")
+    @Query("SELECT source, itemId, status, kind, creatorId, contentRating FROM downloads WHERE status IN ('RUNNING', 'QUEUED')")
     public fun observeActive(): Flow<List<ActiveDownload>>
+
+    @Query("SELECT * FROM downloads WHERE status = 'RUNNING' ORDER BY createdAtMillis DESC")
+    public fun observeRunning(): Flow<List<DownloadEntry>>
+
+    @Query("SELECT * FROM downloads WHERE source = :source AND itemId = :itemId")
+    public fun observeOne(source: String, itemId: String): Flow<DownloadEntry?>
 
     /** Bytes of the archive files that count against the cap (see [isEvictable]). */
     @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM downloads WHERE kind = 'ARCHIVE' AND pinned = 0 AND status = 'DONE'")
@@ -27,6 +34,10 @@ public interface DownloadDao {
 
     @Query("SELECT * FROM downloads ORDER BY createdAtMillis DESC")
     public fun observe(): Flow<List<DownloadEntry>>
+
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM downloads WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<DownloadEntry>
 
     @Query("SELECT * FROM downloads ORDER BY createdAtMillis")
     public suspend fun list(): List<DownloadEntry>
@@ -44,7 +55,8 @@ public interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE source = :source AND itemId = :itemId")
     public suspend fun get(source: String, itemId: String): DownloadEntry?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /** Adds the [entries] whose key is new; a stored one stays as it is. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     public suspend fun insertAll(entries: List<DownloadEntry>)
 
     @Upsert public suspend fun upsert(entry: DownloadEntry)

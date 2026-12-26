@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -106,6 +107,14 @@ private const val REMOVED_KEPT = 500
 /** Not finished and not going to run until it is resumed. */
 private val DownloadEntry.stopped: Boolean get() = status == DownloadStatus.PAUSED || status == DownloadStatus.FAILED || status == DownloadStatus.MISSING
 
+/** What waits while nothing can go through another device: the [sources] that did as the wait began, and the [rows], by key, that were blocked since. */
+private data class RelayWaits(
+    val sources: Set<String> = emptySet(),
+    val rows: Set<String> = emptySet(),
+    /** The app is back: a row waits only for a device of its own source ([DownloadManager.goOnWhereRelayed]). */
+    val returning: Boolean = false,
+)
+
 public class DownloadManager(
     private val db: TybaDatabase,
     private val prefs: PrefStore,
@@ -148,14 +157,24 @@ public class DownloadManager(
     /** True between [hold] and [goOn]; nothing is claimed meanwhile. Guarded by [lock]. */
     private var held = false
 
-    /** While what goes through another device waits ([holdRelayed]): the sources that did so as the wait began, or were blocked since. Null when nothing waits. */
-    private val relayedWaits = MutableStateFlow<Set<String>?>(null)
+    /** Set from [holdRelayed] to [goOnRelayed]. */
+    private val relayedWaits = MutableStateFlow<RelayWaits?>(null)
     private val _busy = MutableStateFlow(false)
 
     public fun downloads(): Flow<List<DownloadEntry>> = gatekeeper.gated(dao.observe())
 
-    /** Every download row, before the content gate: what an item's own actions read. */
-    internal fun rows(): Flow<List<DownloadEntry>> = dao.observe()
+    /** How many downloads run or are queued, without those the content gate hides. */
+    // why: read all the time the app is open, and progress writes change the table twice a second per download, so it never reads the finished rows with their details
+    public fun activeCount(): Flow<Int> = combine(dao.observeActive().distinctUntilChanged(), gatekeeper.contentGate()) { rows, gate ->
+        rows.count { gate.visibility(it.source, it.contentRating, it.creatorId, stored = true) != ContentVisibility.HIDE }
+    }.distinctUntilChanged()
+
+    /** The downloads that run, with their progress, without those the content gate hides. */
+    public fun running(): Flow<List<DownloadEntry>> = gatekeeper.gated(dao.observeRunning().distinctUntilChanged())
+
+    /** The download row of one item, before the content gate: what the item's own actions read. */
+    internal fun row(source: String, itemId: String): Flow<DownloadEntry?> = dao.observeOne(source, itemId).distinctUntilChanged()
+
     public val supportsManifests: Boolean get() = host.manifests != null
     public fun locations(): List<DownloadLocation> = store.locations()
 
@@ -170,14 +189,18 @@ public class DownloadManager(
      */
     override fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), prefs.pref(ArchiveWifiOnlyPref), torrents.ready, torrents.busy, relayedWaits) { rows, wifiOnly, torrentsReady, _, _ ->
         // why: read now, since a download that is done and its sharing are told of apart, and the worker ends at the first false
-        torrents.isBusy || rows.any { it.status == DownloadStatus.RUNNING || !(waitsForNetwork(it.source, it.kind, wifiOnly, torrentsReady) || waitsForRelay(it.source)) }
+        torrents.isBusy || rows.any { it.status == DownloadStatus.RUNNING || !(waitsForNetwork(it.source, it.kind, wifiOnly, torrentsReady) || waitsForRelay(it.source, it.itemId)) }
     }.distinctUntilChanged()
 
     /** Whether a queued row waits for the network: an archive for Wi-Fi, a torrent for one it may use, or to be turned on. */
     private fun waitsForNetwork(source: String, kind: DownloadKind, wifiOnly: Boolean, torrentsReady: Boolean) = (kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered()) || (source == TORRENT_SOURCE && !torrentsReady)
 
     // why: a source on the automatic route goes direct once its device is gone, where it was blocked before
-    private suspend fun waitsForRelay(source: String) = relayedWaits.value?.let { source in it || !isDirect(source) } == true
+    private suspend fun waitsForRelay(source: String, itemId: String): Boolean {
+        val waits = relayedWaits.value ?: return false
+        if (source !in waits.sources && downloadKey(source, itemId) !in waits.rows && isDirect(source)) return false
+        return !(waits.returning && sourceRelay.isReady(source))
+    }
 
     /** True while at least one download runs (004.5 keeps an Android foreground worker alive on it). */
     public val busy: StateFlow<Boolean> get() = _busy
@@ -401,7 +424,7 @@ public class DownloadManager(
     /** Once per process: RUNNING rows -> QUEUED (RELAUNCH), DONE rows whose file is gone -> MISSING, start the runner, queue always-archive items whenever the feed changes. Idempotent. Not [relayed]: as after [holdRelayed]. */
     public fun start(relayed: Boolean = true) {
         if (!started.compareAndSet(false, true)) return
-        if (!relayed) relayedWaits.value = emptySet()
+        if (!relayed) relayedWaits.value = RelayWaits()
         scope.launch {
             for (e in dao.list()) {
                 val next = nextStatus(e.status, DownloadEvent.RELAUNCH)
@@ -438,7 +461,18 @@ public class DownloadManager(
     override suspend fun hold(): Unit = putBack({ held = true }) { true }
 
     /** [hold] for the rows whose source goes through another device, until [goOnRelayed]; the others go on. */
-    override suspend fun holdRelayed(): Unit = putBack({ relayedWaits.value = relayedWaits.value.orEmpty() + sourceRelay.moved.value.keys }) { waitsForRelay(it.source) }
+    override suspend fun holdRelayed() {
+        val close = {
+            val before = relayedWaits.value ?: RelayWaits()
+            relayedWaits.value = before.copy(sources = before.sources + sourceRelay.moved.value.keys, returning = false)
+        }
+        putBack(close) { waitsForRelay(it.source, it.itemId) }
+    }
+
+    override suspend fun goOnWhereRelayed() {
+        lock.withLock { relayedWaits.value = relayedWaits.value?.copy(returning = true) }
+        kick()
+    }
 
     override suspend fun goOnRelayed() {
         lock.withLock { relayedWaits.value = null }
@@ -487,7 +521,7 @@ public class DownloadManager(
         val torrentsReady = torrents.ready.first()
         val now = clock()
         for (e in dao.runnable(now)) {
-            if (e.key in running || waitsForNetwork(e.source, e.kind, wifiOnly, torrentsReady) || waitsForRelay(e.source)) continue
+            if (e.key in running || waitsForNetwork(e.source, e.kind, wifiOnly, torrentsReady) || waitsForRelay(e.source, e.itemId)) continue
             if (dao.markRunning(e.source, e.itemId) != 1) continue
             running[e.key] = null
             return e.copy(status = DownloadStatus.RUNNING)
@@ -651,14 +685,21 @@ public class DownloadManager(
     }
 
     // why: with device sync closed nothing says which sources the automatic route sent through a device in an earlier run, until one is blocked
-    private suspend fun waitsForItsRelay(source: String, t: Throwable): Boolean {
-        if (relayedWaits.value == null || !looksBlocked(t) || !prefs.prefValue(SyncOnPref) || !sourceRelay.mayMove(source)) return false
-        return lock.withLock { relayedWaits.value?.let { relayedWaits.value = it + source } != null }
+    private suspend fun waitsForItsRelay(e: DownloadEntry, t: Throwable): Boolean {
+        if (relayedWaits.value == null || !looksBlocked(t) || !prefs.prefValue(SyncOnPref) || !sourceRelay.mayMove(e.source)) return false
+        return lock.withLock {
+            val waits = relayedWaits.value
+            // why: with a device there the row would not wait but start again at once, and be blocked again
+            if (waits == null || (waits.returning && sourceRelay.isReady(e.source))) return false
+            // why: the row alone, since one may be blocked for what it is (a region lock) and its source's others not
+            relayedWaits.value = waits.copy(rows = waits.rows + e.key)
+            true
+        }
     }
 
     private suspend fun recordFailedAttempt(e: DownloadEntry, t: Throwable) {
         val row = dao.get(e.source, e.itemId)?.takeIf { it.status == DownloadStatus.RUNNING } ?: return
-        if (waitsForItsRelay(e.source, t)) {
+        if (waitsForItsRelay(e, t)) {
             dao.requeueIfRunning(e.source, e.itemId, row.attempts, 0)
             return
         }

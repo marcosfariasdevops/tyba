@@ -7,7 +7,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
@@ -83,6 +91,44 @@ class SearchCacheTest {
         assertEquals(listOf("a0", "b0", "b1"), first.items.map { it.item.id })
         val next = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"), more = true)
         assertEquals(listOf("a0", "b0", "b1", "a1", "b2"), next.items.map { it.item.id })
+    }
+
+    @Test fun partsGrowIntoThePageAndTheCacheComesFirst() = runBlocking<Unit> {
+        val l = graph("a.ext" to A, "b.ext" to B, "c.ext" to C)
+        val session = l.browse.searchSession(CoroutineScope(coroutineContext + Job()))
+        val states = mutableListOf<SearchState>()
+        val collecting = launch { session.state.collect { states += it } }
+        session.setScope(listOf("b.ext"))
+        session.submit("q")
+        session.state.first { it.results != null && !it.loading }
+        session.setScope(listOf("a.ext", "b.ext", "c.ext", "gone.ext"))
+        val last = session.state.first { it.loaded == 4 && !it.loading }
+        collecting.cancel()
+        states.mapNotNull { it.results }.zipWithNext { before, after -> assertEquals(before, after.take(before.size)) }
+        assertEquals(setOf("a0", "a1", "b0", "c0"), last.results!!.map { it.item.id }.toSet())
+        assertEquals("b.ext", last.groups.first())
+        assertEquals(setOf("a.ext", "b.ext", "c.ext"), last.groups.toSet())
+        assertEquals(mapOf("a.ext" to "p2"), last.cursors)
+        assertEquals(setOf("gone.ext"), last.failed.keys)
+    }
+
+    @Test fun aCancelledSearchCancelsTheSourcesStillOut() = runTest {
+        val browse = testGraph().browse as RoomBrowseRepository
+        var cancelled = false
+        val out = CompletableDeferred<Unit>()
+        val search = launch {
+            browse.searchScopedWith({ _, _, _ ->
+                try {
+                    out.complete(Unit)
+                    awaitCancellation()
+                } finally {
+                    cancelled = true
+                }
+            }, SearchCache({ 0L }), "q", listOf("a"), more = false)
+        }
+        out.await()
+        search.cancelAndJoin()
+        assertTrue(cancelled)
     }
 
     @Test fun sharedIdSpaceDedupesPreferringMusic() = runBlocking<Unit> {

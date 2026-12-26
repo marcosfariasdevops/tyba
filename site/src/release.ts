@@ -5,8 +5,10 @@ interface Asset {
   size: number;
   browser_download_url: string;
 }
-interface GitHubRelease {
+export interface GitHubRelease {
   tag_name: string;
+  published_at: string;
+  body: string | null;
   draft: boolean;
   prerelease: boolean;
   assets: Asset[];
@@ -34,13 +36,13 @@ export interface Release {
 
 export const sizeLabel = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`;
 
-const versionOf = (release: GitHubRelease) => release.tag_name.replace(/^v/, "");
+export const versionOf = (release: GitHubRelease) => release.tag_name.replace(/^v/, "");
 
-function assetOf(release: GitHubRelease, ending: string) {
+export function assetOf(release: GitHubRelease, ending: string) {
   return release.assets.find((a) => a.state === "uploaded" && a.name === `tyba-${versionOf(release)}-${ending}`);
 }
 
-// why: the iOS file is attached over an hour after the others (ios.yml), so the page offers the one before until then, instead of waiting
+// why: the iOS file is attached some time after the others (ios.yml), so the page offers the one before until then, instead of waiting
 function newestIos(releases: GitHubRelease[]): Release["ios"] {
   for (const release of releases) {
     const asset = assetOf(release, "ios.ipa");
@@ -76,10 +78,19 @@ let loaded: Promise<Release> | undefined;
 export const latestRelease = () => (loaded ??= load());
 
 async function load(): Promise<Release> {
+  return newestComplete(await githubReleases());
+}
+
+let listed: Promise<GitHubRelease[]> | undefined;
+
+/** The newest releases, asked once for the whole build. */
+export const githubReleases = () => (listed ??= list());
+
+async function list(): Promise<GitHubRelease[]> {
   const token = process.env.GITHUB_TOKEN;
   const response = await fetch("https://api.github.com/repos/marcosfariasdevops/tyba/releases?per_page=10", {
     headers: { Accept: "application/vnd.github+json", ...(token && { Authorization: `Bearer ${token}` }) },
   });
   if (!response.ok) throw new Error(`GitHub releases: HTTP ${response.status}`);
-  return newestComplete(await response.json());
+  return response.json();
 }

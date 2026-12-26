@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Immutable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -13,11 +14,11 @@ import kotlinx.coroutines.flow.combine
 @Immutable
 class WorkArt(
     val posters: Map<Pair<String, String>, String?> = emptyMap(),
-    val covers: Map<Pair<String, String>, ByteArray> = emptyMap(),
+    val covers: Map<Pair<String, String>, KeptImage> = emptyMap(),
 ) {
     fun poster(source: String, seriesId: String): String? = posters[source to seriesId]
 
-    fun cover(source: String, seriesId: String): ByteArray? = covers[source to seriesId]
+    fun cover(source: String, seriesId: String): KeptImage? = covers[source to seriesId]
 
     companion object {
         val EMPTY: WorkArt = WorkArt()

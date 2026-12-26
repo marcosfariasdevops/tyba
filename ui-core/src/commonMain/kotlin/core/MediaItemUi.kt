@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Immutable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -20,13 +21,12 @@ class MediaItemUi(
      */
     val queued: Boolean = false,
     /** The image the user pinned for the item (docs/library.md), drawn instead of the source's; null for the source's own. */
-    val pinnedThumbnail: ByteArray? = null,
+    val pinnedThumbnail: KeptImage? = null,
 ) {
-    // why: the pinned image is compared by identity: one emission of the pins hands every item the same array, and comparing its bytes would read the whole image on each frame
     override fun equals(other: Any?): Boolean = this === other ||
-        (other is MediaItemUi && item == other.item && status == other.status && queued == other.queued && pinnedThumbnail === other.pinnedThumbnail)
+        (other is MediaItemUi && item == other.item && status == other.status && queued == other.queued && pinnedThumbnail == other.pinnedThumbnail)
 
-    override fun hashCode(): Int = ((item.hashCode() * HASH_PRIME + status.hashCode()) * HASH_PRIME + queued.hashCode()) * HASH_PRIME + (pinnedThumbnail?.size ?: 0)
+    override fun hashCode(): Int = ((item.hashCode() * HASH_PRIME + status.hashCode()) * HASH_PRIME + queued.hashCode()) * HASH_PRIME + pinnedThumbnail.hashCode()
 }
 
 private const val HASH_PRIME = 31
@@ -39,7 +39,7 @@ private const val HASH_PRIME = 31
 class ItemStatuses(
     /** History's statuses by "source/itemId" ([io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository.statuses]). */
     private val statuses: Map<String, ItemStatus> = emptyMap(),
-    private val pinned: Map<ItemKey, ByteArray> = emptyMap(),
+    private val pinned: Map<ItemKey, KeptImage> = emptyMap(),
     /** The items up next in the queue. */
     private val queued: Set<ItemKey> = emptySet(),
 ) {

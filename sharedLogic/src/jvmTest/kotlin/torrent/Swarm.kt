@@ -23,8 +23,11 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.writeBytes
 import kotlin.random.Random
 
-/** One person who has a whole torrent, and the tracker that knows them, both on 127.0.0.1. Its first file has [size] bytes. */
-class Swarm(size: Int = 3_000_000) : AutoCloseable {
+/**
+ * One person who has a whole torrent, and the tracker that knows them, both on 127.0.0.1. Its first file has [size] bytes.
+ * With [joined] the last bytes of a file and the first of the next are in one piece, as in most torrents; else padding keeps them apart.
+ */
+class Swarm(size: Int = 3_000_000, joined: Boolean = false) : AutoCloseable {
     private val folder = Files.createTempDirectory("tyba-swarm")
     private val loopback = InetAddress.getLoopbackAddress()
 
@@ -65,6 +68,7 @@ class Swarm(size: Int = 3_000_000) : AutoCloseable {
     init {
         contents.forEach { (path, bytes) -> folder.resolve(path).also { it.parent.createDirectories() }.writeBytes(bytes) }
         val torrent = TorrentBuilder().path(folder.resolve("Pack").toFile()).pieceSize(16 * 1024)
+            .apply { if (joined) flags(TorrentBuilder.V1_ONLY) }
             .addTracker("http://127.0.0.1:${tracker.address.port}/announce")
             .addTracker("ws://127.0.0.1:${webSocketTracker.localPort}/announce", 1)
             .generate().entry().bencode()

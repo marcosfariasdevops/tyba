@@ -81,13 +81,23 @@ public interface SyncDao {
     @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice AND ts > 0 ORDER BY seq LIMIT :limit")
     public suspend fun after(after: Long, skipDevice: String, limit: Int): List<SyncLogEntry>
 
+    // why: the plus keeps tbl off the (tbl, pk) index, which makes SQLite read and sort every entry of the tables for each page; the walk by seq reads the page
+
     /** As [after], only of [tables]; distrusted entries (ADR 0007) are never sent. */
-    @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice AND ts > 0 AND tbl IN (:tables) ORDER BY seq LIMIT :limit")
+    @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice AND ts > 0 AND +tbl IN (:tables) ORDER BY seq LIMIT :limit")
     public suspend fun afterIn(after: Long, skipDevice: String, tables: List<String>, limit: Int): List<SyncLogEntry>
 
     /** How many entries [afterIn] would return without a limit; distrusted entries (ADR 0007) are never sent. */
-    @Query("SELECT COUNT(*) FROM sync_log WHERE seq > :after AND device != :skipDevice AND ts > 0 AND tbl IN (:tables)")
+    @Query("SELECT COUNT(*) FROM sync_log WHERE seq > :after AND device != :skipDevice AND ts > 0 AND +tbl IN (:tables)")
     public suspend fun countAfter(after: Long, skipDevice: String, tables: List<String>): Long
+
+    /** Entries of one [table] past [after], whoever wrote them, read through the key's index: for a table with few entries in a long log. */
+    @Query("SELECT * FROM sync_log WHERE tbl = :table AND seq > :after AND ts > 0 ORDER BY seq LIMIT :limit")
+    public suspend fun ofTable(after: Long, table: String, limit: Int): List<SyncLogEntry>
+
+    /** How many entries of [tables] are past [after], whoever wrote them, counted through the key's index. */
+    @Query("SELECT COUNT(*) FROM sync_log WHERE tbl IN (:tables) AND seq > :after AND ts > 0")
+    public suspend fun countOfTables(after: Long, tables: List<String>): Long
 
     @Query("SELECT COUNT(*) FROM sync_log")
     public fun observeSize(): Flow<Long>

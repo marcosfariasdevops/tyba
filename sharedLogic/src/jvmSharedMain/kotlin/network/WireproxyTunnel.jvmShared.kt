@@ -3,6 +3,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.waitForExit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.windowsAccountName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -205,7 +206,8 @@ internal fun createOwnerOnlyFile(file: File) {
         return
     }
     // why: the current user, not the directory's owner: an unelevated wireproxy must read it even when the directory belongs to Administrators
-    val me = FileSystems.getDefault().userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
+    val account = windowsAccountName() ?: throw IOException("Cannot tell the current user to restrict ${file.name} to")
+    val me = FileSystems.getDefault().userPrincipalLookupService.lookupPrincipalByName(account)
     val acl = AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(me).setPermissions(EnumSet.allOf(AclEntryPermission::class.java)).build()
     Files.createFile(
         path,

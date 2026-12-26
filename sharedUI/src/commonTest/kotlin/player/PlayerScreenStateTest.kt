@@ -5,16 +5,19 @@ import androidx.compose.ui.Modifier
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerNotice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -25,9 +28,6 @@ import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
-import io.ktor.client.HttpClient
-import io.ktor.client.plugins.HttpSend
-import io.ktor.client.plugins.plugin
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -42,7 +42,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import okio.IOException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -188,19 +187,15 @@ class PlayerScreenStateTest {
 
     @Test fun noBookmarkWhileLoading() = runTest {
         val gate = CompletableDeferred<Unit>()
-        // why: the chapters fetch holds the load open until the gate opens, and then fails without touching the network
-        val http = HttpClient().apply {
-            plugin(HttpSend).intercept {
+        // why: the source holds the load open until the gate opens
+        val slow = object : BuiltInSources by FakeBuiltInSources() {
+            override suspend fun play(itemId: String): ResolvedMedia {
                 gate.await()
-                throw IOException("offline")
+                return ResolvedMedia(null, Streams(listOf(Stream("https://x/$itemId.mp4", StreamKind.PROGRESSIVE))), null, null)
             }
         }
-        val db = testDatabase()
-        val graph = testGraph(http = http, db = db)
-        db.subscriptions().upsert(Subscription(RSS_SOURCE, "c", "C"))
-        db.feed().upsertAll(listOf(FeedItem(RSS_SOURCE, "p", "c", "C", ContentType.VIDEO, "Tp", "https://x/p.mp4", chaptersUrl = "https://x/ch.json")))
-        val t = screen(graph)
-        t.controller.open(rss("p"))
+        val t = screen(testGraph(builtInSources = listOf(slow)))
+        t.controller.open(PlayItem(slow.id, "p", ContentType.VIDEO, "Tp", "https://x/p"))
         until { t.controller.nowPlaying.value?.loading == true }
         t.s.addBookmark()
         assertNull(t.s.bookmarkAt)

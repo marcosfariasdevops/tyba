@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
@@ -74,7 +75,7 @@ internal val ContinueItem.id: String get() = work?.let { "work/${it.source}/${it
  * cards scroll to the edges of the pane.
  */
 @Composable
-internal fun ContinueRow(items: List<ContinueItem>, covers: Covers, blurred: (ContinueItem) -> Boolean, opening: String?, inset: Dp, onContinue: (ContinueItem) -> Unit) {
+internal fun ContinueRow(items: List<ContinueItem>, covers: Map<Pair<String, String>, KeptImage>, blurred: (ContinueItem) -> Boolean, opening: String?, inset: Dp, onContinue: (ContinueItem) -> Unit) {
     val row = rememberLazyListState()
     Column(
         Modifier.testTag("continue-row").layout { measurable, constraints ->
@@ -101,7 +102,7 @@ internal fun ContinueRow(items: List<ContinueItem>, covers: Covers, blurred: (Co
 
 /** One card: the work's poster, or the item's own square art, then its name, where it stopped, how far that is and the button that goes on, which a tap anywhere on the card does too. */
 @Composable
-private fun ContinueCard(c: ContinueItem, custom: ByteArray?, blurred: Boolean, opening: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ContinueCard(c: ContinueItem, custom: KeptImage?, blurred: Boolean, opening: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val work = c.work
     val title = work?.title ?: c.last.title
     val line = if (work == null) listOfNotNull(timeLeft(c.last).takeUnless { c.last.finished }, historyMeta(c.last)).joinToString(" · ") else entryLine(work, c.last)

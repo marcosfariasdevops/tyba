@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.download
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.Arrivals
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.withCountedRepeats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.isProxyAuthFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
 import okhttp3.Call
@@ -16,11 +18,14 @@ import okio.Buffer
 import okio.BufferedSink
 import okio.BufferedSource
 import okio.ByteString.Companion.encodeUtf8
+import okio.ForwardingSource
 import okio.GzipSource
+import okio.Source
 import okio.buffer
 import okio.sink
 import java.io.IOException
 import java.net.HttpURLConnection.HTTP_BAD_REQUEST
+import java.net.HttpURLConnection.HTTP_CLIENT_TIMEOUT
 import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_PARTIAL
@@ -31,7 +36,9 @@ import java.security.SecureRandom
 import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
 // why: a long video on demand lists thousands of segments, each with a signed address of a kilobyte or two
@@ -47,6 +54,19 @@ private const val TRIES = 3
 private const val RETRY_SECONDS = 20L
 private const val RETRY_PAUSE_MILLIS = 300L
 
+// why: a server that names a time gets it, as long as the last try and its silence still end before ffmpeg's stall timeout
+private const val ASKED_PAUSE_SECONDS = 45L
+
+// why: a playlist may list a thousand segments of a server that is down, and ffprobe asks for each
+private const val MAX_FAILED_IN_A_ROW = 3
+
+private const val HTTP_TOO_MANY_REQUESTS = 429
+private val MAY_PASS = setOf(HTTP_CLIENT_TIMEOUT, HTTP_TOO_MANY_REQUESTS)
+
+// why: a server that sends the whole file for each part of it makes a download cost its size many times over, and ffmpeg waits for each part
+private const val MAX_SKIPPED_BYTES = 256L * 1024 * 1024
+private const val SKIP_SECONDS = 60L
+
 private val HOP_HEADERS = setOf("connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade")
 
 // why: OkHttp names the host itself, and asks for gzip and unpacks it itself when nothing here asks for an encoding
@@ -57,12 +77,36 @@ private val OF_THE_BODY_AS_SENT = setOf("content-encoding", "content-range", "ac
 // why: only these say manifest. An encrypted segment starts with any byte, and one taken for a manifest would lose its place in the file
 private val MANIFEST_STARTS = listOf("#EXTM3U", "<?xml", "<MPD").map { it.encodeUtf8() }
 private val BLANKS = "\t\n\r \u00EF\u00BB\u00BF".map { it.code.toByte() }
-private val RANGE_START = Regex("""^bytes=(\d+)-""")
+private val RANGE = Regex("""^bytes=(\d+)-(\d*)""")
+private val SENT_RANGE_START = Regex("""^bytes (\d+)-""")
 private val WHOLE_RANGE = Regex("""bytes 0-(\d+)/(\d+)""")
 
 // why: the start of an address in a playlist line, an HLS attribute (it may have no quotes) or an XML element or attribute. The match takes the
 // rest of the address too, so that one in its query, which may be signed, stays as it is
 private val WEB_ADDRESS = Regex("""(?m)(?<=^|[\s"'>\[]|[:,]URI=)((?i)https?:)?//([^/?#\s"'<>,]+)([^\s"<>]*)""")
+
+/** A source whose damaged gzip fails as any other damage does. */
+private class SafeSource(source: Source) : ForwardingSource(source) {
+    // why: okio throws a NullPointerException on a gzip header with a checksum over an empty extra field
+    override fun read(sink: Buffer, byteCount: Long): Long = runCatchingExceptions { super.read(sink, byteCount) }.getOrElse { throw it as? IOException ?: IOException("damaged gzip", it) }
+}
+
+/** The next [left] bytes of [source], which fails when it has fewer. */
+private class PartSource(source: Source, private var left: Long) : ForwardingSource(source) {
+    override fun read(sink: Buffer, byteCount: Long): Long {
+        if (left == 0L) return -1
+        val read = super.read(sink, minOf(byteCount, left))
+        if (read == -1L) throw IOException("the file ended early")
+        left -= read
+        return read
+    }
+}
+
+/** A server that has no byte ranges, and a file too long to take a part out of each time. */
+private class WholeFileException : IOException("no byte ranges")
+
+/** What ffmpeg gets for an answer: [body], of [length] bytes when that is known, without the headers [without]. */
+private class Reply(val status: String, val body: BufferedSource, val length: Long?, val range: String? = null, val without: Set<String> = emptySet())
 
 // why: a CR or LF in a header would let a source inject headers of its own
 private fun clean(s: String) = s.replace("\r", "").replace("\n", "")
@@ -79,7 +123,7 @@ private fun clean(s: String) = s.replace("\r", "").replace("\n", "")
  * [headersFor] gives the headers of the item for an address; they win over ffmpeg's own. Cookies the servers set stay here, for this
  * download, and go only to the addresses they are for, unless the item has a `Cookie` for the address itself.
  *
- * ffmpeg skips a segment it cannot get and ends well. [lost] tells what did not arrive after [startSaving].
+ * ffmpeg skips a segment it cannot get and ends well. [lost] and [finish] tell what did not arrive after [startSaving].
  */
 internal class DownloadBridge(client: OkHttpClient, private val headersFor: (String) -> Map<String, String>) : AutoCloseable {
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false).readTimeout(STALL_SECONDS, TimeUnit.SECONDS)
@@ -93,6 +137,11 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
     private val authorization = "Basic " + Base64.getEncoder().encodeToString(login.toByteArray())
     private val tlsOrigins = ConcurrentHashMap.newKeySet<String>()
     private val calls = ConcurrentHashMap.newKeySet<Call>()
+
+    /** How many answers in a row each origin did not give. */
+    private val failures = ConcurrentHashMap<String, Int>()
+    private val skipped = AtomicLong()
+    private val closed = CountDownLatch(1)
     private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
 
     /** The proxy URL with its login, for ffmpeg's environment. */
@@ -104,7 +153,7 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
         }
     }
 
-    /** What this download lost since [startSaving], which leaves a hole in the file; null while nothing is missing. */
+    /** What this download lost since [startSaving], which leaves a hole in the file; null while nothing is known to be missing. */
     val lost: IOException? get() = arrivals.lost
 
     /** [url] as ffmpeg gets it. */
@@ -114,10 +163,17 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
         return withoutTls(url, https = false)
     }
 
-    /** To call between ffprobe, whose failures lose nothing, and ffmpeg. */
-    fun startSaving() = arrivals.startSaving()
+    /** To call between ffprobe, whose failures lose nothing, and ffmpeg; [tracksEndApart] when ffmpeg has an input for each track of a DASH manifest. */
+    fun startSaving(tracksEndApart: Boolean = false) = arrivals.startSaving(tracksEndApart)
+
+    /** To call once ffmpeg writes, which it does when it has chosen its streams. */
+    fun streamsChosen() = arrivals.streamsChosen()
+
+    /** What the file lacks, to call when ffmpeg has ended well. */
+    fun finish(): IOException? = arrivals.finish()
 
     override fun close() {
+        closed.countDown()
         server.close()
         calls.forEach(Call::cancel)
     }
@@ -158,11 +214,10 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
         writeUtf8("HTTP/1.1 $status\r\n${header}Content-Length: 0\r\nConnection: close\r\n\r\n").flush()
     }
 
+    private fun rangeOf(headers: List<Pair<String, String>>) = headers.firstOrNull { (name, _) -> name.equals("Range", ignoreCase = true) }?.second?.let(RANGE::find)?.destructured
+
     // why: ffmpeg takes the start of its range from the answer, and when a 407 names none it gives the segment up instead of sending the password
-    private fun startOf(headers: List<Pair<String, String>>): String {
-        val range = headers.firstOrNull { (name, _) -> name.equals("Range", ignoreCase = true) }?.second.orEmpty()
-        return RANGE_START.find(range)?.let { "Content-Range: bytes ${it.groupValues[1]}-${it.groupValues[1]}\r\n" }.orEmpty()
-    }
+    private fun startOf(headers: List<Pair<String, String>>): String = rangeOf(headers)?.let { (first) -> "Content-Range: bytes $first-$first\r\n" }.orEmpty()
 
     private fun forward(target: HttpUrl, headers: List<Pair<String, String>>, out: BufferedSink) {
         val upstream = if (target.origin() in tlsOrigins) target.newBuilder().scheme("https").port(target.port).build() else target
@@ -187,53 +242,111 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
                 // why: ffmpeg shows only the status line, so a proxy login that was refused says so there
                 return out.refuse(if (e.isProxyAuthFailure()) "502 Proxy Authentication Failed" else "502 Bad Gateway")
             }
-            response.use { answer(it, out) }
+            val range = rangeOf(headers)?.let { (first, last) -> first.toLongOrNull()?.let { it to last.toLongOrNull() } }
+            response.use { answer(it, range?.first ?: 0, range?.second, out) }
         } finally {
             calls -= call
         }
     }
 
     private fun askAgain(chain: Interceptor.Chain): Response {
-        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(RETRY_SECONDS)
-        fun mayAsk(tries: Int) = tries < TRIES && System.nanoTime() < end && !chain.call().isCanceled()
+        val began = System.nanoTime()
+        val origin = chain.request().url.origin()
         var tries = 1
         while (true) {
-            try {
-                val response = chain.proceed(chain.request())
-                if (response.code < HTTP_INTERNAL_ERROR || !mayAsk(tries)) return response
-                response.close()
-            } catch (e: IOException) {
-                if (e.isProxyAuthFailure() || !mayAsk(tries)) throw e
+            val answer = runCatchingExceptions { chain.proceed(chain.request()) }
+            val response = answer.getOrNull()
+            if (response != null && response.code < HTTP_INTERNAL_ERROR && response.code !in MAY_PASS) {
+                failures -= origin
+                return response
             }
-            Thread.sleep(RETRY_PAUSE_MILLIS * tries++)
+            val failure = answer.exceptionOrNull()
+            if (chain.call().isCanceled() || (failure != null && (failure !is IOException || failure.isProxyAuthFailure()))) return answer.getOrThrow()
+            val asked = response?.let(::askedPause)
+            val pause = maxOf(RETRY_PAUSE_MILLIS * tries, asked ?: 0)
+            val end = TimeUnit.SECONDS.toMillis(if (asked == null) RETRY_SECONDS else ASKED_PAUSE_SECONDS)
+            val mayAsk = tries < TRIES && (failures[origin] ?: 0) < MAX_FAILED_IN_A_ROW
+            if (!mayAsk || pause > end - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began)) {
+                failures.merge(origin, 1, Int::plus)
+                return answer.getOrThrow()
+            }
+            response?.close()
+            if (closed.await(pause, TimeUnit.MILLISECONDS)) throw IOException("the download ended")
+            tries++
         }
     }
 
-    private fun answer(response: Response, out: BufferedSink) {
+    /** How long [response] asks to wait, in milliseconds; null when it does not say. */
+    private fun askedPause(response: Response): Long? {
+        val seconds = response.header("Retry-After")?.trim()?.toLongOrNull()
+        if (seconds != null) return TimeUnit.SECONDS.toMillis(seconds)
+        return response.headers.getDate("Retry-After")?.let { it.time - System.currentTimeMillis() }
+    }
+
+    /** Hands [response] over to ffmpeg, which asked for the bytes from [first] to [last], or to the end. */
+    private fun answer(response: Response, first: Long, last: Long?, out: BufferedSink) {
         val asked = response.request.url
         cookies.keep(asked, response.headers)
         val location = response.header("Location")
         val next = location?.let { asked.resolve(it) }
-        if (response.code >= HTTP_BAD_REQUEST || (location != null && next == null)) arrivals.failed(asked.toString(), "answered ${response.code}", missing = true) else arrivals.came(asked.toString(), next?.toString())
+        when {
+            response.code >= HTTP_BAD_REQUEST -> arrivals.refused(asked.toString(), response.code)
+            location != null && next == null -> arrivals.failed(asked.toString(), "redirects to no address")
+            else -> arrivals.came(asked.toString(), next?.toString())
+        }
         if (location != null && next == null) return out.refuse("502 Bad Gateway")
-        val text = try {
-            manifest(response)
+        val reply = try {
+            replyTo(response, first, last)
+        } catch (e: WholeFileException) {
+            arrivals.failed(asked.toString(), "sent the whole file for a part of it")
+            throw e
         } catch (e: IOException) {
             arrivals.failed(asked.toString(), "broke off")
             throw e
         }
-        text?.let { arrivals.read(asked.toString(), it) }
-        val manifest = text?.let { Buffer().writeString(withoutTls(it, asked.isHttps), Charsets.ISO_8859_1) }
-        val length = manifest?.size ?: response.body.contentLength().takeIf { it >= 0 }
-        out.writeUtf8("HTTP/1.1 ${if (manifest != null) HTTP_OK else response.code} ${response.message}\r\n")
-        response.headers.forEach { (name, value) ->
-            val key = name.lowercase(Locale.ROOT)
-            if (key !in DROPPED_FROM_RESPONSE && (manifest == null || key !in OF_THE_BODY_AS_SENT)) out.writeUtf8("$name: $value\r\n")
-        }
+        out.writeUtf8("HTTP/1.1 ${reply.status}\r\n")
+        response.headers.forEach { (name, value) -> if (name.lowercase(Locale.ROOT) !in DROPPED_FROM_RESPONSE + reply.without) out.writeUtf8("$name: $value\r\n") }
+        reply.range?.let { out.writeUtf8("Content-Range: $it\r\n") }
         next?.let { out.writeUtf8("Location: ${url(it.toString())}\r\n") }
-        out.writeUtf8(if (length != null) "Content-Length: $length\r\n" else "Transfer-Encoding: chunked\r\n")
+        out.writeUtf8(if (reply.length != null) "Content-Length: ${reply.length}\r\n" else "Transfer-Encoding: chunked\r\n")
         out.writeUtf8("Connection: close\r\n\r\n")
-        copy(manifest ?: response.body.source(), out, chunked = length == null) { arrivals.failed(asked.toString(), "broke off") }
+        copy(reply.body, out, chunked = reply.length == null) { arrivals.failed(asked.toString(), "broke off") }
+    }
+
+    private fun replyTo(response: Response, first: Long, last: Long?): Reply {
+        val asked = response.request.url
+        val body = SafeSource(response.body.source()).buffer()
+        val length = response.body.contentLength().takeIf { it >= 0 }
+        if (first > 0 && response.code == HTTP_OK) {
+            // why: a part of a compressed file is no part of what is in it
+            if (response.header("Content-Encoding") != null) throw WholeFileException()
+            return part(body, first, last, length)
+        }
+        // why: ffmpeg does not take a part that starts elsewhere
+        val start = response.header("Content-Range")?.let(SENT_RANGE_START::find)?.groupValues?.get(1)?.toLongOrNull()
+        if (response.code == HTTP_PARTIAL && start != null && start != first) arrivals.failed(asked.toString(), "sent another part")
+        val manifest = manifest(response, body) ?: return Reply("${response.code} ${response.message}", body, length)
+        arrivals.read(asked.toString(), manifest)
+        val text = Buffer().writeString(withoutTls(withCountedRepeats(manifest), asked.isHttps), Charsets.ISO_8859_1)
+        return Reply("$HTTP_OK ${response.message}", text, text.size, without = OF_THE_BODY_AS_SENT)
+    }
+
+    /** The bytes from [first] to [last] of [file], a whole file of [size] bytes that came though only that part was asked for: ffmpeg does not take it, and skips the segment. */
+    private fun part(file: BufferedSource, first: Long, last: Long?, size: Long?): Reply {
+        if ((size != null && first >= size) || skipped.addAndGet(first) > MAX_SKIPPED_BYTES) throw WholeFileException()
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(SKIP_SECONDS)
+        var left = first
+        while (left > 0) {
+            if (System.nanoTime() > end) throw WholeFileException()
+            val piece = minOf(left, CHUNK_BYTES)
+            file.skip(piece)
+            left -= piece
+        }
+        val stop = listOfNotNull(last, size?.minus(1)).minOrNull()
+        val length = stop?.let { it + 1 - first }
+        // why: ffmpeg reads a size of * as 0
+        val range = "bytes $first-${stop ?: ""}${size?.let { "/$it" }.orEmpty()}"
+        return Reply("$HTTP_PARTIAL Partial Content", if (length != null) PartSource(file, length).buffer() else file, length, range, OF_THE_BODY_AS_SENT)
     }
 
     private fun copy(body: BufferedSource, out: BufferedSink, chunked: Boolean, brokeOff: () -> Unit) {
@@ -256,23 +369,24 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
         out.flush()
     }
 
-    /** The text of the HLS or DASH manifest in [response], or null, with the body untouched, when it is anything else or a part of a file. */
-    private fun manifest(response: Response): String? {
+    /** The text of the HLS or DASH manifest in [body], which [response] came with, or null, with the body untouched, when it is anything else or a part of a file. */
+    private fun manifest(response: Response, body: BufferedSource): String? {
         // why: ffmpeg asks for a playlist from byte 0 on, and some servers answer 206 with all of it
         val range = WHOLE_RANGE.matchEntire(response.header("Content-Range").orEmpty())?.destructured
         val whole = response.code == HTTP_OK || (response.code == HTTP_PARTIAL && range?.let { (last, size) -> last.toLongOrNull()?.plus(1) == size.toLongOrNull() } == true)
         if (!whole) return null
-        val body = response.body.source()
-        fun text(source: BufferedSource) = if (response.header("Content-Encoding").equals("gzip", ignoreCase = true)) GzipSource(source).buffer() else source
-        return if (isManifest(text(body.peek()))) readManifest(text(body)) else null
+        val isGzip = response.header("Content-Encoding").equals("gzip", ignoreCase = true)
+        fun text(source: BufferedSource) = if (isGzip) SafeSource(GzipSource(source)).buffer() else source
+        return if (isManifest(text(body.peek())) { if (isGzip) arrivals.failed(response.request.url.toString(), "sent broken or damaged gzip") }) readManifest(text(body)) else null
     }
 
-    private fun isManifest(source: BufferedSource): Boolean = try {
+    private fun isManifest(source: BufferedSource, damaged: () -> Unit): Boolean = try {
         var blanks = 0L
         while (blanks < MAX_LEADING_BLANKS && source.request(blanks + 1) && source.buffer[blanks] in BLANKS) blanks++
         MANIFEST_STARTS.any { source.rangeEquals(blanks, it) }
     } catch (_: IOException) {
-        // why: not gzip after all, or a body that broke off, which the copy finds again
+        // why: a body that broke off, which the copy finds again, or gzip that ffmpeg cannot read either and takes for an empty segment
+        damaged()
         false
     }
 

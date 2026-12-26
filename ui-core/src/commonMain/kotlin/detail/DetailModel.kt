@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -105,7 +106,7 @@ class DetailCreator(val name: String, val onOpen: (() -> Unit)? = null)
 sealed interface DetailArt {
     /** A cover or a frame in [shape] (`cardShape`): [pinned] is the user's own image, [onOpen] the cover viewer. */
     @Immutable
-    class Cover(val candidates: List<String>, val type: ContentType, val shape: CardShape, val pinned: ByteArray? = null, val onOpen: (() -> Unit)? = null) : DetailArt
+    class Cover(val candidates: List<String>, val type: ContentType, val shape: CardShape, val pinned: KeptImage? = null, val onOpen: (() -> Unit)? = null) : DetailArt
 
     /**
      * A creator's round avatar; without an image, the title's initial. [source] is the image's own source where the page has none (a media link shows a

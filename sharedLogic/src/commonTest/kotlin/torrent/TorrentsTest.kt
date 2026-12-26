@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
+import okio.ByteString
 import okio.FileSystem
 import okio.ForwardingFileSystem
 import okio.IOException
@@ -93,7 +94,8 @@ class TorrentsTest {
 
     @Test fun aBuildWithNoEngineSaysSo() = test {
         assertFalse(torrents(null).available)
-        assertFailsWith<TorrentsOffException> { torrents(null).open(link) }
+        assertFailsWith<TorrentsUnavailableException> { torrents(null).open(link) }
+        assertFailsWith<TorrentsUnavailableException> { torrents(null).details(TorrentSource.File(ByteString.EMPTY)) }
     }
 
     @Test fun theFirstTorrentStartsTheEngineAndTheLastOneStopsIt() = test {
