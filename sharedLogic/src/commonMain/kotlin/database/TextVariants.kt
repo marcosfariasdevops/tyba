@@ -37,6 +37,9 @@ public interface TextVariantDao {
 
     @Upsert public suspend fun upsertAll(variants: List<TextVariant>)
 
+    @Query("DELETE FROM text_variants WHERE source = :source AND kind = :kind AND itemId = :itemId AND language = :language")
+    public suspend fun delete(source: String, kind: TextVariantKind, itemId: String, language: String)
+
     @Query("DELETE FROM text_variants WHERE fetchedAtMillis < :before")
     public suspend fun deleteFetchedBefore(before: Long)
 }

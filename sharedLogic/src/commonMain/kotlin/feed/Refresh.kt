@@ -95,12 +95,13 @@ internal class RefreshState {
 }
 
 internal class RefreshWrites(private val refresh: Refresh, private val roundAt: Long = refresh.clock()) {
-    private class RefreshRow(val sub: SubKey, val atMillis: Long, val error: String?, val items: List<FeedItem>)
+    private class RefreshRow(val sub: SubKey, val atMillis: Long, val error: String?, val items: List<FeedItem>, val alongside: (suspend () -> Unit)?)
 
     private val batch = WriteBatch<RefreshRow>(refresh.db, subscriptionOf = { it.sub }) { rows -> write(rows) }
     private var notifying: Set<SubKey>? = null
 
-    suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?) = batch.add(RefreshRow(sub.key, refresh.clock(), error, fetched))
+    /** [alongside] runs in the transaction that writes [fetched]. */
+    suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?, alongside: (suspend () -> Unit)? = null) = batch.add(RefreshRow(sub.key, refresh.clock(), error, fetched, alongside))
 
     /** Writes what is left and settles the round. */
     suspend fun flush() {
@@ -117,7 +118,10 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
             at = roundAt,
             checked = rows.filter { it.error == null }.mapTo(HashSet()) { it.sub },
         ) {
-            for (r in rows) refresh.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
+            for (r in rows) {
+                refresh.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
+                r.alongside?.invoke()
+            }
         }
         announce(fresh)
     }
@@ -354,9 +358,17 @@ internal class Refresh(
         }
         rememberFailure(key, null, null)
         var items = emptyList<FeedItem>()
+        var alongside: (suspend () -> Unit)? = null
         var cause: Throwable? = null
         val error = runCatchingExceptions {
-            items = if (source == RSS_SOURCE) uploads.rss(sub) else sourceCalls.callSource(source) { rt -> uploads.of(rt, sub) }
+            if (source == RSS_SOURCE) {
+                // why: the user asks for this one feed, so what an earlier round remembers of it does not answer
+                val fetched = rssFeeds.refresh(creatorId, smartCollection(db, prefs), full = true)
+                items = fetched.items
+                alongside = fetched.alongside
+            } else {
+                items = sourceCalls.callSource(source) { rt -> uploads.of(rt, sub) }
+            }
             null
         }.getOrElse { e ->
             cause = e
@@ -366,7 +378,7 @@ internal class Refresh(
         if (lacksSetUp(cause)) return error
         val now = clock()
         RefreshWrites(this).run {
-            add(sub, items, cause?.storedError(now))
+            add(sub, items, cause?.storedError(now), alongside)
             flush()
         }
         rememberFailure(key, error, cause)
@@ -396,8 +408,6 @@ internal class Refresh(
 
 // why: a round and a one-subscription refresh fetch uploads the same way; it holds nothing, so each makes its own
 private class Uploads(private val refresh: Refresh) {
-    suspend fun rss(sub: Subscription): List<FeedItem> = refresh.rssFeeds.fetch(sub.creatorId).items
-
     suspend fun of(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> = if (sub.kind == SubscriptionKind.SERIES) refresh.seriesFeed.items(rt, sub, refresh.clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, refresh.clock()) }
 }
 
@@ -447,8 +457,8 @@ private class Round(
 
     private fun heavyProgress(): Map<String, RefreshProgress> = heavy.associateWith { s -> tallies[s]?.let { RefreshProgress(it.attempted, it.total) } ?: RefreshProgress(0, 0) }
 
-    private suspend fun ok(sub: Subscription, items: List<FeedItem>) {
-        writes.add(sub, items, null)
+    private suspend fun ok(sub: Subscription, items: List<FeedItem>, alongside: (suspend () -> Unit)? = null) {
+        writes.add(sub, items, null, alongside)
         refresh.rememberFailure(sub.key, null, null)
         lock.withLock { refreshed++ }
         advance(sub, 1, true)
@@ -467,11 +477,13 @@ private class Round(
         val gate = Semaphore(4)
         coroutineScope {
             val (rss, ext) = plan.due.partition { it.source == RSS_SOURCE }
+            val collects = if (rss.isEmpty()) "" else smartCollection(refresh.db, refresh.prefs)
             val jobs = rss.map { sub ->
                 async {
                     gate.withPermit {
                         runCatchingContained {
-                            ok(sub, uploads.rss(sub))
+                            val fetched = refresh.rssFeeds.refresh(sub.creatorId, collects)
+                            ok(sub, fetched.items, fetched.alongside)
                         }.onFailure { e ->
                             // why: as forEachOfSource does for the other sources of the round: an Error is logged and fails this subscription, and a VM failure leaves after that
                             if (e !is Exception) CrashReports.error("refresh", e)
