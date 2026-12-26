@@ -245,7 +245,8 @@ jobs:
     permissions:
       contents: read
       actions: write
-    runs-on: ubuntu-24.04
+    # why: faster on the arm64 runner (#1985)
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -292,7 +293,8 @@ jobs:
     permissions:
       contents: read
       actions: write
-    runs-on: ubuntu-24.04
+    # why: the arm64 runner compiles and tests this faster than the x64 one (#1985); it has no libEGL, which Skia loads
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -308,7 +310,7 @@ jobs:
       # the apt-get update alone took about 20 s of every job (#541)
       - name: desktop-libs
         env:
-          LIBS: libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6
+          LIBS: libgl1 libegl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6
         # why: dpkg -s also passes a removed package whose config files are left; only the installed state counts
         run: |
           set -- $LIBS

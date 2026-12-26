@@ -193,8 +193,9 @@ runs:
     # job never got past configuration and failed on every run. The same holds for a Gradle home a restore-key matched (cache-hit false): a
     # pull request that changes a build script compiles it into its Gradle home, which it does not save, so its next push
     # restored the configuration cache entry without the compiled scripts (a task class of build-logic "not found in
-    # class loader ... project-sharedUI(export)", #723). The home key hashes the same build files as the entry's, so only an exact home hit keeps it
-    - if: ${{ inputs.cache == 'true' && steps.home.outputs.cache-hit != 'true' }}
+    # class loader ... project-sharedUI(export)", #723). The home key hashes the same build files as the entry's, so only an exact home hit keeps it.
+    # The home is saved by an x64 job alone, so an arm64 job's entry can point at jars no restored home holds (#1985): it configures again
+    - if: ${{ inputs.cache == 'true' && (steps.home.outputs.cache-hit != 'true' || runner.arch != 'X64') }}
       shell: bash
       run: rm -rf .gradle/configuration-cache
     # why: configuration-time values can hold secrets, so Gradle encrypts the configuration cache with this key (ADR 0016); empty
