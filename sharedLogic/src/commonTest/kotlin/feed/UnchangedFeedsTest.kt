@@ -25,7 +25,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headers
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
@@ -56,6 +55,9 @@ class UnchangedFeedsTest {
     /** Whether the server compares validators, as a good one does. */
     private var honoursValidators = true
 
+    /** Whether the server gives a new tag with every answer, as one that follows a device by it can. */
+    private var rotatesTag = false
+
     /** Where a request to [URL] is sent on to; null: it answers itself. */
     private var movedTo: String? = null
 
@@ -68,6 +70,7 @@ class UnchangedFeedsTest {
             MockEngine { req ->
                 asked += req.url.toString() to req.headers
                 holds(req.url.toString())
+                if (rotatesTag) etag = "\"r${asked.size}\""
                 val target = movedTo
                 val sent = req.headers[HttpHeaders.IfNoneMatch]
                 when {
@@ -204,6 +207,20 @@ class UnchangedFeedsTest {
         round()
         assertNotNull(lastAsked()[HttpHeaders.IfNoneMatch])
         assertFalse(wroteRows())
+    }
+
+    @Test fun aServerThatChangesItsTagEveryTimeKeepsNoChainPastADay() = runBlocking<Unit> {
+        rotatesTag = true
+        settled()
+        for (changes in listOf(false, true)) {
+            repeat(2) {
+                if (changes) body = rss("one", "two", "$now")
+                round(10 * HOUR)
+                assertNotNull(lastAsked()[HttpHeaders.IfNoneMatch])
+            }
+            round(10 * HOUR)
+            assertNull(lastAsked()[HttpHeaders.IfNoneMatch])
+        }
     }
 
     @Test fun aServerThatAnswers304WronglyIsFoundOutWithinADay() = runBlocking<Unit> {
@@ -343,6 +360,18 @@ class UnchangedFeedsTest {
         assertEquals(setOf("$URL#one", "$URL#two"), lib.db.playlists().entries(id).map { it.itemId }.toSet())
     }
 
+    @Test fun aWordHiddenOnlyWhileARoundRanLeavesNothingOutOfASmartPlaylist() = runBlocking<Unit> {
+        val id = lib.playlistRepository.createSmartPlaylist("All", SmartRules())
+        follow()
+        holds = { lib.prefs.set(HiddenWordsPref, listOf(HiddenWord("two"))) }
+        round()
+        holds = {}
+        assertEquals(listOf("$URL#one"), lib.db.playlists().entries(id).map { it.itemId })
+        lib.prefs.set(HiddenWordsPref, emptyList())
+        round()
+        assertEquals(setOf("$URL#one", "$URL#two"), lib.db.playlists().entries(id).map { it.itemId }.toSet())
+    }
+
     @Test fun validatorsGoOnlyToTheAddressThatGaveThem() = runBlocking<Unit> {
         movedTo = "https://cdn-a.example/feed"
         settled()
@@ -385,6 +414,25 @@ class UnchangedFeedsTest {
             assertNull(lastAsked()[HttpHeaders.IfNoneMatch])
             assertNull(lastAsked()[HttpHeaders.IfModifiedSince])
         }
+    }
+
+    @Test fun aTagGivenToAHiddenAddressIsNotKeptWhenTheRouteOpensMeanwhile() = runBlocking<Unit> {
+        follow()
+        lib.network.apply(NetworkSettings(proxy = ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050)))
+        holds = { lib.network.apply(NetworkSettings()) }
+        round()
+        holds = {}
+        round()
+        assertNull(lastAsked()[HttpHeaders.IfNoneMatch])
+        assertNull(lastAsked()[HttpHeaders.IfModifiedSince])
+    }
+
+    // why: the error is stored with the subscription, which syncs, and an address behind a redirect can carry a signature
+    @Test fun anErrorNamesTheFeedAndNotWhereItRedirects() = runBlocking<Unit> {
+        follow()
+        movedTo = "https://cdn.example/feed?signature=secret"
+        status = HttpStatusCode.Forbidden
+        assertEquals("HTTP 403 from $URL", round().failed.values.single())
     }
 
     @Test fun weakAndCompressedTagsGoBackAsTheyCame() = runBlocking<Unit> {
@@ -436,7 +484,7 @@ class UnchangedFeedsTest {
                 awaitCancellation()
             }
         }
-        val round = launch(Dispatchers.Default) { round() }
+        val round = launch { round() }
         reached.await()
         lib.feed.updates.first { it.progress?.done == 1 }
         round.cancelAndJoin()

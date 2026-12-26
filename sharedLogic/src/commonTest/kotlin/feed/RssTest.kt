@@ -1,7 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.encodeTranscripts
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -30,6 +33,15 @@ private const val ATOM = """<feed xmlns="http://www.w3.org/2005/Atom" xmlns:medi
 <published>2023-01-02T10:00:00+00:00</published>
 <media:group><media:thumbnail url="https://yt.example/t.jpg"/></media:group></entry></feed>"""
 
+private const val EVERY_FIELD = """<rss xmlns:itunes="i" xmlns:media="m" xmlns:podcast="p"><channel><title>Pod</title><link>https://pod.example</link>
+<itunes:image href="https://pod.example/c.jpg"/>
+<item><title>One</title><guid>g1</guid><link>https://pod.example/one</link><enclosure url="https://pod.example/1.mp3" type="audio/mpeg"/>
+<itunes:duration>1:02:03</itunes:duration><pubDate>Mon, 02 Jan 2023 10:00:00 GMT</pubDate>
+<podcast:chapters url="https://pod.example/1.json" type="application/json+chapters"/>
+<podcast:transcript url="https://pod.example/1.vtt" type="text/vtt"/></item>
+<item><title>Two</title><link>https://pod.example/two</link><media:content url="https://pod.example/2.mp4" type="video/mp4"/>
+<media:thumbnail url="https://pod.example/2.jpg"/></item></channel></rss>"""
+
 private const val NOW = 2_000_000_000_000L
 
 class RssTest {
@@ -46,6 +58,22 @@ class RssTest {
         assertEquals("https://pod.example/feed#https://pod.example/2.mp3", b.itemId)
         assertEquals("https://pod.example/2.jpg", b.thumbnail)
         assertEquals(1_672_653_600_000L + 8 * 3_600_000L, b.publishedAtMillis)
+    }
+
+    // why: rows of a feed that does not change are written again only when the version changes, so another result here needs a new version too
+    @Test fun anotherResultNeedsAnotherParserVersion() {
+        val feed = "https://pod.example/feed"
+        val one = FeedItem(
+            RSS_SOURCE, "$feed#g1", feed, "Pod", ContentType.PODCAST, "One", "https://pod.example/1.mp3", "https://pod.example/c.jpg", 3723, 1_672_653_600_000, NOW,
+            chaptersUrl = "https://pod.example/1.json", transcripts = encodeTranscripts(listOf(TranscriptRef("https://pod.example/1.vtt", "text/vtt"))),
+        )
+        val two = FeedItem(RSS_SOURCE, "$feed#https://pod.example/2.mp4", feed, "Pod", ContentType.VIDEO, "Two", "https://pod.example/2.mp4", "https://pod.example/2.jpg", fetchedAtMillis = NOW)
+        val atom = FeedItem(
+            RSS_SOURCE, "$feed#yt:1", feed, "Chan", ContentType.VIDEO, "Vid", "https://yt.example/v1", "https://yt.example/t.jpg",
+            publishedAtMillis = 1_672_653_600_000, fetchedAtMillis = NOW,
+        )
+        val message = "parseFeed gives other rows: raise FEED_PARSER_VERSION, or feeds that do not change keep the old ones, then change this test"
+        assertEquals(1 to listOf(one, two, atom), FEED_PARSER_VERSION to listOf(EVERY_FIELD, ATOM).flatMap { parseFeed(feed, it, NOW).items }, message)
     }
 
     @Test fun futureDatesAreClampedToNow() {
