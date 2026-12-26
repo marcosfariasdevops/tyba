@@ -140,6 +140,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
@@ -421,7 +422,10 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
                     val continues = page.continues.filter { c -> members.any { it.view.key == c.key } }
                     continueItem(continues, members, state.progress, blurred, extensions, layout, carryingOn.busy, carryOn)
                     if (filter.offers.isNotEmpty()) {
-                        item(key = "recent-filters", span = { GridItemSpan(maxLineSpan) }, contentType = "filters") { FacetFilterBar(filters, filter, "link", name = facetLabel) }
+                        item(key = "recent-filters", span = { GridItemSpan(maxLineSpan) }, contentType = "filters") {
+                            // why: the grid already pads its edges, so the bar takes only what lines it up with the cards
+                            CompositionLocalProvider(LocalGridMargin provides layout.inset) { FacetFilterBar(filters, filter, "link", name = facetLabel) }
+                        }
                     }
                     val shown = recentFacets.narrowed(filter.picks)
                     if (shown.isEmpty() && recentRows.isNotEmpty()) {
