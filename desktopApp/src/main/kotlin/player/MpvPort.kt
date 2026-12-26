@@ -8,7 +8,16 @@ import com.sun.jna.Platform
 import com.sun.jna.WString
 import kotlinx.coroutines.CoroutineScope
 
-private const val GLIBC_LC_NUMERIC = 1
+/** The C [library] whose number format libmpv reads, and the value of `LC_NUMERIC` there. */
+internal data class CLocale(val library: String, val numeric: Int)
+
+// why: glibc numbers LC_NUMERIC 1, Apple's and Microsoft's C libraries 4. The libmpv the Windows package carries is linked to the Universal C
+// Runtime, whose locale is apart from the one of msvcrt, and Windows has no library named "c": asking for it stopped every start (#2026)
+internal fun cLocale(os: Int): CLocale = when (os) {
+    Platform.WINDOWS -> CLocale("ucrtbase", 4)
+    Platform.LINUX -> CLocale("c", 1)
+    else -> CLocale("c", 4)
+}
 
 // why: googlevideo.com answers 403 to open-ended Range requests (mpv's default) and only serves bounded chunks
 private const val CHUNK_BYTES = "10485760"
@@ -31,9 +40,11 @@ internal val MPV_OPTIONS = mapOf(
     "demuxer-lavf-o" to demuxerOptions(),
 )
 
-// why: mpv_kmp 0.1.0 calls setlocale(4, "C"), which is LC_NUMERIC on macOS but LC_MONETARY on glibc, so mpv_create refuses to start.
+// why: libmpv refuses to start unless numbers have a decimal point. mpv_kmp 0.1.0 asks for it with setlocale(4, "C"), which on glibc is
+// LC_MONETARY, and on Windows asks msvcrt, which libmpv does not read
 private fun forceCNumericLocale() {
-    NativeLibrary.getInstance("c").getFunction("setlocale").invokePointer(arrayOf<Any>(GLIBC_LC_NUMERIC, "C"))
+    val (library, numeric) = cLocale(Platform.getOSType())
+    NativeLibrary.getInstance(library).getFunction("setlocale").invokePointer(arrayOf<Any>(numeric, "C"))
 }
 
 /** Takes `no_proxy` and `NO_PROXY` out of this process's environment. */

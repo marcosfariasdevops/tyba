@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import kotlinx.coroutines.flow.Flow
@@ -151,6 +152,12 @@ public interface PlayerEngine {
 
     /** null turns subtitles off. */
     public fun selectSubtitle(trackId: String?)
+
+    /**
+     * Adds [track], a WebVTT file on this device that holds [lines], to the subtitles of the loaded source, none selected: what plays goes on, at its
+     * position. The next [load] drops it, unless its [MediaSource.subtitles] has it. Nothing happens with nothing loaded.
+     */
+    public fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>)
 
     /** One frame forward or back; only while paused. */
     public fun frameStep(forward: Boolean)

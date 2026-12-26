@@ -51,14 +51,22 @@ private class WatchedDriver(private val inner: SQLiteDriver = BundledSQLiteDrive
     val startedAfter = CopyOnWriteArrayList<Long>()
     private val armed = AtomicReference<Pair<PageRead, () -> Unit>?>(null)
 
-    /** Runs [action] once, at the next page query. */
-    fun atNextPage(at: PageRead, action: () -> Unit) = armed.set(at to action)
+    /** Whether the last [atNextPage]'s action has run to its end, so what it wrote is committed. */
+    @Volatile var done = false
+        private set
 
-    val done get() = armed.get() == null
+    /** Runs [action] once, at the next page query. */
+    fun atNextPage(at: PageRead, action: () -> Unit) {
+        done = false
+        armed.set(at to action)
+    }
 
     private fun reached(at: PageRead) {
         val next = armed.get() ?: return
-        if (next.first == at && armed.compareAndSet(next, null)) next.second()
+        if (next.first != at || !armed.compareAndSet(next, null)) return
+        next.second()
+        // why: only now, since two logs that both lack the write are equal, and a test that compares them before it commits proves nothing
+        done = true
     }
 
     override fun open(fileName: String): SQLiteConnection {
@@ -281,7 +289,7 @@ class SyncLogWalkTest {
             // after the round read the newest number, before or after its page query read
             a.driver.atNextPage(at) { runBlocking { a.watch("mine$i") } }
             b.watch("theirs$i")
-            eventually({ "no page query after theirs$i" }) { a.driver.done }
+            eventually({ "no page query after theirs$i, or its write did not commit" }) { a.driver.done }
             settled(a, b, "after a write $at the page read")
             assertTrue("mine$i" in b.watched())
         }

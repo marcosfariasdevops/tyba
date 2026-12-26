@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +18,9 @@ public class FakeEngine(
     override val events: MutableSharedFlow<EngineEvent> = MutableSharedFlow(extraBufferCapacity = 16)
     public val loaded: MutableList<MediaSource> = mutableListOf()
     public val seeks: MutableList<Long> = mutableListOf()
+
+    /** The captions [addSubtitles] received for the loaded source. */
+    public val added: MutableList<Subtitle> = mutableListOf()
     public val frameSteps: MutableList<Boolean> = mutableListOf()
     public var cap: Int? = null
     private val silenceSkippedState = MutableStateFlow(false)
@@ -48,6 +53,7 @@ public class FakeEngine(
         loaded += source
         loadCountState.value = loaded.size
         endedSent = false
+        added.clear()
         val old = state.value
         state.value = (loadedState?.invoke(source) ?: EngineState(loaded = true, positionMillis = source.startMillis, live = source.live))
             .copy(started = autoStart, rendered = autoStart, volume = old.volume, muted = old.muted)
@@ -88,6 +94,10 @@ public class FakeEngine(
     }
     override fun selectAudio(trackId: String) = state.update { it.copy(selectedAudio = trackId) }
     override fun selectSubtitle(trackId: String?) = state.update { it.copy(selectedSubtitle = trackId) }
+    override fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>) {
+        added += track
+        state.update { it.copy(subtitleTracks = it.subtitleTracks + Track(track.url, track.label, track.language)) }
+    }
     override fun frameStep(forward: Boolean) {
         frameSteps += forward
     }
