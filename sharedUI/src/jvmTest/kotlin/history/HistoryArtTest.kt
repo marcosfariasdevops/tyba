@@ -51,7 +51,7 @@ class HistoryArtTest : UiTest() {
 
     private fun posterFile(): String = "file://" + Files.createTempFile("poster", ".png").toFile().apply { deleteOnExit() }.also { it.writeBytes(png(BLUE)) }.absolutePath
 
-    private fun ComposeUiTest.show(prepare: suspend (TestGraph) -> Unit) {
+    private fun ComposeUiTest.show(prepare: suspend (TestGraph) -> Unit): TestGraph {
         val graph = testGraph()
         runBlocking {
             graph.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
@@ -61,6 +61,7 @@ class HistoryArtTest : UiTest() {
         }
         setContent { TestHost(graph, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), sectionHistoryViewModel(graph)) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        return graph
     }
 
     private fun ComposeUiTest.awaitCover(wanted: (Color) -> Boolean) = waitUntil(timeoutMillis = 10_000) {
@@ -77,6 +78,18 @@ class HistoryArtTest : UiTest() {
 
     @Test fun theWorksPosterGoesBeforeTheEntrysPinnedImage() = runComposeUiTest(800, 800) {
         show { it.db.subscriptions().upsert(Subscription("s", "w", "Moon Saga", avatar = posterFile())) }
+        awaitCover { it.blue > it.red + 0.2f }
+    }
+
+    @Test fun aCoverChangedOrResetWhileTheCardIsOnScreenShowsAtOnce() = runComposeUiTest(800, 800) {
+        val graph = show {
+            it.db.subscriptions().upsert(Subscription("s", "w", "Moon Saga", avatar = posterFile()))
+            it.artwork.setCustomCover("s", "w", png(GREEN))
+        }
+        awaitCover { it.green > it.red + 0.2f && it.green > it.blue + 0.2f }
+        runBlocking { graph.artwork.setCustomCover("s", "w", png(RED)) }
+        awaitCover { it.red > it.green + 0.2f && it.red > it.blue + 0.2f }
+        runBlocking { graph.artwork.resetCustomCover("s", "w") }
         awaitCover { it.blue > it.red + 0.2f }
     }
 
