@@ -71,6 +71,14 @@ globalThis.extension = {
     return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] };
   } };"""
 
+// why: a source on a device that is busy: its engines open slowly and its detail, which asks no server, takes longer still
+private const val BUSY_BUNDLE = """
+function work(millis) { const start = Date.now(); while (Date.now() - start < millis); }
+work(200);
+globalThis.extension = {
+  detail(id) { work(500); return { item: { id, type: "video", title: id, url: "https://e/" + id }, parts: [{ id: "p1", title: "A" }, { id: "p2", title: "B" }] }; },
+  streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
+
 /** docs/player.md, "Pipeline": an item's streams are asked for beside its detail, and which items start before the detail is there. */
 class StreamsBesideDetailTest {
     private val threads = TestThreads()
@@ -125,7 +133,7 @@ class StreamsBesideDetailTest {
         }
     }
 
-    private fun player(peers: FakePeers? = null, capabilities: Set<Capability> = setOf(Capability.DETAIL, Capability.STREAMS), block: suspend Fixture.() -> Unit) = runTest {
+    private fun player(peers: FakePeers? = null, bundle: String = BUNDLE, capabilities: Set<Capability> = setOf(Capability.DETAIL, Capability.STREAMS), block: suspend Fixture.() -> Unit) = runTest {
         val server = Server()
         val graph = TestGraph(testDatabase(), extensionHttp = server.fetcher, scope = CoroutineScope(UnconfinedTestDispatcher()), relayPeers = peers)
         val scope = CoroutineScope(main.dispatcher + Job())
@@ -133,7 +141,7 @@ class StreamsBesideDetailTest {
             val keys = Keys()
             graph.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
             val info = lenientJson.encodeToString(manifest().copy(id = EXT, capabilities = capabilities))
-            graph.db.extensions().upsertInstalled(InstalledExtension(EXT, "https://repo.test/index.json", "T", "1.0.0", info, BUNDLE, keys.sign(info.encodeToByteArray(), BUNDLE.encodeToByteArray())))
+            graph.db.extensions().upsertInstalled(InstalledExtension(EXT, "https://repo.test/index.json", "T", "1.0.0", info, bundle, keys.sign(info.encodeToByteArray(), bundle.encodeToByteArray())))
             threads.run {
                 val engine = FakeEngine()
                 val controller = main.run { PlayerController(graph, engine, scope) }
@@ -203,6 +211,11 @@ class StreamsBesideDetailTest {
         assertEquals("p1", np.playId)
         assertEquals(listOf("film", "p1"), loaded)
         assertTrue(engine.state.value.playing)
+    }
+
+    @Test fun aDetailThatIsSlowOnlyForTheDeviceIsWaitedFor() = player(bundle = BUSY_BUNDLE) {
+        main.run { controller.play(item("film")) }
+        assertEquals(listOf("p1"), loaded)
     }
 
     @Test fun partsWhoseStreamsAreSlowDoNotLetTheItemStartAlone() = player {
