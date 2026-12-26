@@ -16,7 +16,8 @@ internal data class TranslationPolicy(val enabled: Boolean, val target: String, 
     fun input(field: TranslationField): TranslationInput? {
         if (!enabled || !target.isKnownLanguage() || isRead(target, field.availableLanguages)) return null
         val preferred = kept + target
-        if (isRead(field.language, preferred) || isRead(field.originalLanguage, preferred)) return null
+        if (isRead(field.language, preferred)) return null
+        if (!field.original.isNullOrBlank() && isRead(field.originalLanguage, preferred)) return null
         return candidate(field.original, field.originalLanguage) ?: candidate(field.text, field.language)
     }
 
@@ -26,7 +27,10 @@ internal data class TranslationPolicy(val enabled: Boolean, val target: String, 
     }
 
     private fun String.isKnownLanguage(): Boolean {
-        val primary = trim().substringBefore('-').substringBefore('_').lowercase()
-        return primary.isNotEmpty() && primary != ORIGINAL_TEXT && primary != "und"
+        val primary = substringBefore('-').substringBefore('_').lowercase()
+        return languageTag.matches(this) && primary !in unspecifiedLanguages
     }
 }
+
+private val languageTag = Regex("[a-zA-Z]{2,3}([-_][a-zA-Z0-9]{2,8})*")
+private val unspecifiedLanguages = setOf("und", "zxx", "mul", "mis", "app")
