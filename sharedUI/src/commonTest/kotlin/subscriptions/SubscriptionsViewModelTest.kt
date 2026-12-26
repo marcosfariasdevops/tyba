@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -28,13 +29,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -137,6 +141,48 @@ class SubscriptionsViewModelTest : UiTest() {
         assertEquals(listOf("Beta"), vm.uiState.first { it.rows.size == 1 }.rows.map { it.name })
         graph.groups.delete(music.id.toLong())
         assertEquals(0, vm.uiState.first { it.rows.size == 2 }.filter.picks.activeCount)
+    }
+
+    @Test fun theSearchNarrowsTheRowsOnTheDefaultDispatcher() = runTest {
+        seed()
+        // why: work handed to this dispatcher waits for runCurrent, while Main runs at once
+        val vm = testSubscriptionsViewModel(graph, default = StandardTestDispatcher(testScheduler)).tracked()
+        backgroundScope.launch { vm.uiState.collect {} }
+        try {
+            assertNull(vm.uiState.value.subscriptions)
+            runCurrent()
+            assertEquals(2, vm.uiState.value.rows.size)
+            vm.search("beta")
+            assertEquals(2, vm.uiState.value.rows.size)
+            runCurrent()
+            assertEquals(listOf("Beta"), vm.uiState.value.rows.map { it.name })
+        } finally {
+            // why: reset joins the ViewModel's work, which ends only once this dispatcher has run its cancellation
+            vm.viewModelScope.cancel()
+            runCurrent()
+        }
+    }
+
+    @Test fun aPickOfADeletedGroupIsDroppedOnMainWhereTheFiltersAreEdited() = runTest {
+        seed()
+        val music = groupFacet(graph.groups.create("Music", members = listOf(alpha.key)))
+        // why: here Main waits for runCurrent, while the default dispatcher runs at once
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val vm = subscriptions()
+            runCurrent()
+            vm.filters.toggleEditor()
+            vm.filters.edit(music, Polarity.EXCLUDE)
+            vm.filters.apply()
+            runCurrent()
+            graph.groups.delete(music.id.toLong())
+            assertEquals(1, vm.filters.now.picks.activeCount)
+            runCurrent()
+            assertEquals(0, vm.filters.now.picks.activeCount)
+        } finally {
+            // why: reset joins the ViewModel's work, which needs a Main that runs it
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        }
     }
 
     @Test fun theSearchFindsAMediaLinkByAnyOfItsChannels() = runTest {

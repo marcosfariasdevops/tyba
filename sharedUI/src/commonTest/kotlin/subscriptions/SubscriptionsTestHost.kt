@@ -19,6 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitlesChangesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 
 /** The shared use cases of core (docs/ui.md) over [graph]'s repositories, as `coreUiModule` builds them for a destination's ViewModel. */
@@ -34,15 +36,16 @@ internal class TestCore(graph: TestGraph) {
     val titles = TitlesChangesUseCase(graph.titles)
 }
 
-/** The Subscriptions ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state; [subscriptions] and [mediaLinks] stand in for the stored ones. */
+/** The Subscriptions ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state; [subscriptions] and [mediaLinks] stand in for the stored ones, and its work is done inline by [default]. */
 internal fun testSubscriptionsViewModel(
     graph: TestGraph,
     handle: SavedStateHandle = SavedStateHandle(),
     subscriptions: SubscriptionRepository = graph.subscriptions,
+    default: CoroutineDispatcher = Dispatchers.Unconfined,
     mediaLinks: MediaLinkRepository = graph.mediaLinkRepository,
 ): SubscriptionsViewModel {
     val core = TestCore(graph)
-    return SubscriptionsViewModel(subscriptions, graph.groups, mediaLinks, graph.feed, graph.inbox, graph.titles, graph.prefs, core.density, core.sources, handle)
+    return SubscriptionsViewModel(subscriptions, graph.groups, mediaLinks, graph.feed, graph.inbox, graph.titles, graph.prefs, core.density, core.sources, handle, default)
 }
 
 /** [graph]'s media links with [found] as the suggested ones, so a test says when they arrive. */

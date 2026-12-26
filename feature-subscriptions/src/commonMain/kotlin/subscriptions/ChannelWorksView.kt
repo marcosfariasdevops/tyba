@@ -50,6 +50,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.incomplete
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadFailed
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur

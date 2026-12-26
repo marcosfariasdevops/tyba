@@ -71,6 +71,16 @@ globalThis.extension = {
         assertNull(all.cursor)
     }
 
+    // why: the end of the list can ask once more after the last page has landed
+    @Test fun askingForMoreAfterTheLastPageReadsNothing() = runTest {
+        val vm = viewModel(seededGraph(tagged))
+        vm.uiState.first { it.items != null && !it.busy }
+        vm.loadMore()
+        vm.uiState.first { it.items?.size == 2 && !it.busy }
+        vm.loadMore()
+        assertNull(vm.uiState.first { !it.busy }.cursor)
+    }
+
     @Test fun theItemsAreTheSourcesWithNothingKnownAboutThem() = runTest {
         val first = viewModel(seededGraph(tagged)).uiState.first { it.items != null && !it.busy }
         val work = checkNotNull(first.items).single()
