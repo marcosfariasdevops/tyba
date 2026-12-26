@@ -21,10 +21,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.TestCore
+import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -34,6 +37,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -41,8 +45,26 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 private const val NOW = 1_790_000_000_000L
+
+/** Holds what it is given until [open], and from then on runs it in place. */
+private class HeldDispatcher : CoroutineDispatcher() {
+    private var waiting: ArrayDeque<Runnable>? = ArrayDeque()
+
+    override fun isDispatchNeeded(context: CoroutineContext): Boolean = waiting != null
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        waiting?.addLast(block) ?: block.run()
+    }
+
+    fun open() {
+        val held = waiting.orEmpty()
+        waiting = null
+        held.forEach { it.run() }
+    }
+}
 
 /** docs/ui.md: the Feed's saved views hold its tab, its picks and, when asked, its search; showing one writes no preference. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,8 +78,8 @@ class FeedSavedViewsTest : UiTest() {
         Dispatchers.resetMain()
     }
 
-    private val graph: TestGraph = testGraph()
-    private val stored: SavedViewRepository = graph.get()
+    private var graph: TestGraph = testGraph()
+    private val stored: SavedViewRepository get() = graph.get()
 
     private val noOffer = object : ArchiveOffer {
         override fun shown(): Flow<Boolean> = flowOf(false)
@@ -407,6 +429,31 @@ class FeedSavedViewsTest : UiTest() {
         val back = viewModel(handle.restored())
         assertEquals(FeedFilter(), back.uiState.value.selection)
         assertNull(back.savedViews.first { it.entries.isNotEmpty() }.active)
+    }
+
+    /** A Feed made in the frame the app starts in, with its pinned view stored but the settings' rows not read until [settings] open. */
+    private suspend fun TestScope.startedBefore(settings: HeldDispatcher): FeedViewModel {
+        graph = testFixture { db, clock -> coreTestGraph(db = db, clock = clock, dispatcher = settings, defaultDispatcher = Dispatchers.Unconfined) }.graph
+        seed()
+        stored.setStartView(ViewSurface.FEED, stored.create(ViewSurface.FEED, "Comics", comics))
+        return viewModel().also { assertNull(stored.startView(ViewSurface.FEED).value, "the settings are read already") }
+    }
+
+    @Test fun theFeedOpensOnThePinnedViewWhenTheSettingsLoadAfterIt() = runTest {
+        val settings = HeldDispatcher()
+        val vm = startedBefore(settings)
+        settings.open()
+        assertEquals("Comics", vm.savedViews.first { it.active != null }.active?.name)
+        assertEquals(MediaChipState.Single(FeedKind.COMICS), vm.uiState.first { it.selection != FeedFilter() }.mediaChip)
+    }
+
+    @Test fun aPickMadeBeforeTheSettingsLoadStaysOverThePinnedView() = runTest {
+        val settings = HeldDispatcher()
+        val vm = startedBefore(settings)
+        vm.selectMode(FeedMode.INBOX)
+        settings.open()
+        assertNull(vm.savedViews.first { it.entries.isNotEmpty() }.active)
+        assertEquals(FeedMode.INBOX, vm.uiState.first { it.choices != null }.mode)
     }
 
     @Test fun theDefaultIsTheHideFinishedPreferenceAndAViewCanSayOtherwise() = runTest {
