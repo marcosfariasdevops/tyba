@@ -39,7 +39,7 @@ class AppViewModelTest {
     private fun viewModel(lib: TestGraph) = AppViewModel(
         lib.prefs,
         lib.streams,
-        lib.updates,
+        lib.inbox,
         HandoffParts(lib.deviceSync, lib.watchTogether, testPlayerUi(lib).controller, lib.clock),
         lib.extensions,
         ContentGateUseCase(lib.prefs, lib.gatekeeper),

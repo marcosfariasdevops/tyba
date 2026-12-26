@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -15,11 +17,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 
 /**
+ * What the viewer goes through: the pictures and videos of [list], which the page it covers holds and shows, narrowed to the [search] in use there.
+ * It opens on the [piece] of [post] and keeps there where it has come to, for when something else had the whole window. [creator] is whose media it
+ * is, null for that of several. [ads] is what the service behind it has shown at its end.
+ */
+class MediaViewing(val source: String, val creator: CreatorRef?, val list: ChannelMedia, var post: String, var piece: String, val search: String = "", val ads: AdPlace? = null)
+
+/**
  * The player's shell state, one per app (Koin's single): what plays ([controller]) on which [platform], the downloads it offers, and what covers the
  * app (the expanded player, the readers). `App` hands it, or the parts a screen needs, down as parameters; [watch] decides whether a reader opens
  * on its own or follows a Watch together session.
  */
-class PlayerUi(private val watch: WatchTogether, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
+class PlayerUi(internal val watch: WatchTogether, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
     var expanded by mutableStateOf(false)
 
     /** How far the app's snackbar rises to clear the floating mini-player. */
@@ -38,6 +47,16 @@ class PlayerUi(private val watch: WatchTogether, val controller: PlayerControlle
     var readingBookStart by mutableStateOf<Int?>(null)
     var readingBookWatchStart by mutableStateOf<ReaderPosition?>(null)
 
+    private var viewed by mutableStateOf<MediaViewing?>(null)
+
+    /** The media of a channel open in the viewer, which covers the app while it is set (docs/ui.md); a clip ends with it, wherever it is closed from. */
+    var viewing: MediaViewing?
+        get() = viewed
+        set(value) {
+            viewed = value
+            if (value == null) controller.closeClip()
+        }
+
     /** Shows a series' page; the app wires it to its navigation, which a [PlayerUi] does not know. */
     var showSeries: (Opening.SeriesPage) -> Unit = {}
 
@@ -48,12 +67,15 @@ class PlayerUi(private val watch: WatchTogether, val controller: PlayerControlle
         controller.unplayable = UnplayableSink { open(it) }
     }
 
-    /** The one way anything opens, as [Opening] decides: a chapter in the reader, a series card on its page, anything else in the player. */
-    fun open(item: PlayItem, startMillis: Long? = null) {
+    /**
+     * The one way anything opens, as [Opening] decides: a chapter in the reader, a series card on its page, anything else in the player,
+     * which covers the page unless [expand] is off.
+     */
+    fun open(item: PlayItem, startMillis: Long? = null, expand: Boolean = true) {
         when (val opening = Opening.of(item)) {
             Opening.Play -> {
                 controller.open(item, startMillis)
-                expanded = true
+                if (expand) expanded = true
             }
 
             Opening.Read, Opening.ReadBook -> {
@@ -71,6 +93,12 @@ class PlayerUi(private val watch: WatchTogether, val controller: PlayerControlle
 
             Opening.Unavailable -> blocked = item
         }
+    }
+
+    /** Shows what plays over the app; a clip leaves its viewer for it and is then as anything else that plays. */
+    fun expand() {
+        controller.keepClip()
+        expanded = true
     }
 
     // why: watch navigation applies an authoritative item here without proposing another command

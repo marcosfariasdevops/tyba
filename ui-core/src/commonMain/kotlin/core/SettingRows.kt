@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +25,10 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -49,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -57,29 +59,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
-
-/** The row a picked search result brings into view and flashes (the one written from [target]), or the [section] whose header a link lands on. */
-@Stable
-class SettingFocus {
-    var target by mutableStateOf<Setting?>(null)
-    var section by mutableStateOf<SettingsSection?>(null)
-}
-
-val LocalSettingFocus = staticCompositionLocalOf { SettingFocus() }
 
 /**
  * The page a category opens inside itself (an extension's page, a list under Extensions). On one pane the app bar shows its [title] and takes its back arrow, so the page leaves its own out; on two panes the page draws both.
@@ -94,10 +90,26 @@ class InnerPage {
 
 val LocalInnerPage = staticCompositionLocalOf<InnerPage?> { null }
 
-/** [section]'s rows: under a header when the whole category is [shown] (null), alone when it is the one shown. */
+/** [section]'s rows in one [SettingsGroup]: under a header when the whole category is [shown] (null), alone when it is the one shown. */
 @Composable
 fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
     if (shown != null && shown != section) return
+    SectionStart(section, shown)
+    SettingsGroup { content() }
+}
+
+/** A [Section] that draws its own groups. */
+@Composable
+fun OpenSection(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
+    if (shown != null && shown != section) return
+    SectionStart(section, shown)
+    content()
+}
+
+/** What stands over the rows of [section], and where a link that names it lands. */
+@Composable
+private fun SectionStart(section: SettingsSection, shown: SettingsSection?) {
+    val headed = shown == null && section.named
     if (shown == null) {
         val focus = LocalSettingFocus.current
         val requester = remember { BringIntoViewRequester() }
@@ -108,12 +120,15 @@ fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composa
                 focus.section = null
             }
         }
-        Box(Modifier.bringIntoViewRequester(requester)) {
+        val entry = Setting.header(section)
+        val scope = Setting.scopeOf(section)
+        // why: an entry titled as its section has no row, so a search hit on it lands here
+        Box(Modifier.bringIntoViewRequester(requester).then(if (entry == null) Modifier else Modifier.landsOn(entry))) {
             // why: a category with one section would only repeat the page's title
-            if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter, Setting.header(section)?.help?.let { stringResource(it) })
+            if (headed) SectionHeader(stringResource(section.title), GroupInset, entry?.help?.let { stringResource(it) }, trailing = if (scope == null) null else ({ ScopeLabel(scope) }))
         }
     }
-    SettingsGroup { content() }
+    if (!headed) SectionScopeLine(section)
 }
 
 // why: a rectangle taller than any page, so bringing it into view puts its top at the top of the page rather than its bottom at the bottom
@@ -140,12 +155,13 @@ private class TileShape(val tiles: GroupTiles?, val key: Any, val outer: CornerB
 }
 
 /** The segmented shape of this tile and the modifier that reports its place; outside a group a tile keeps the small corners and reports nothing. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun rememberTileShape(): Pair<Shape, Modifier> {
+internal fun rememberTileShape(): Pair<Shape, Modifier> {
     val tiles = LocalGroupTiles.current
     val key = remember { Any() }
     val shapes = MaterialTheme.shapes
-    val shape = remember(tiles, shapes) { TileShape(tiles, key, shapes.large, shapes.extraSmall) }
+    val shape = remember(tiles, shapes) { TileShape(tiles, key, shapes.largeIncreased, shapes.extraSmall) }
     if (tiles == null) return shapes.extraSmall to Modifier
     DisposableEffect(tiles, key) { onDispose { tiles.tops.remove(key) } }
     return shape to Modifier.onGloballyPositioned { tiles.tops[key] = it.positionInRoot().y }
@@ -155,9 +171,13 @@ private fun rememberTileShape(): Pair<Shape, Modifier> {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
-    modifier.fillMaxWidth().padding(horizontal = GroupInset, vertical = Spacing.xs).clip(MaterialTheme.shapes.large),
+    modifier.fillMaxWidth().padding(horizontal = GroupInset, vertical = Spacing.xs).clip(MaterialTheme.shapes.largeIncreased),
     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-) { CompositionLocalProvider(LocalInGroup provides true, LocalGroupTiles provides remember { GroupTiles() }) { content() } }
+) { CompositionLocalProvider(LocalInGroup provides true) { SegmentedTiles { content() } } }
+
+/** Lets each tile of [content] know its place in the group, for [rememberTileShape]. */
+@Composable
+internal fun SegmentedTiles(content: @Composable () -> Unit) = CompositionLocalProvider(LocalGroupTiles provides remember { GroupTiles() }, content = content)
 
 // why: the group clips the outer corners, so a tile rounds only its inner ones a little; outside a group a row stays flat
 @Composable
@@ -167,26 +187,39 @@ fun Modifier.groupTile(): Modifier {
     return fillMaxWidth().then(place).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer, shape)
 }
 
+/** How far a [SettingsGroup] sits from its page's edge, and with it the headers over the groups. */
 val GroupInset = Spacing.lg
+
+/** How far a tile's content sits from the edge of its group, whose corners are as round. */
+val TileInset = 20.dp
+
+/** The scroll of the [SettingsPage] being drawn, so a page opened in place of its content can start at the top and give the place back; null outside one. */
+val LocalPageScroll = staticCompositionLocalOf<ScrollState?> { null }
 
 // why: controls that stretch across a 1400px window are hard to scan, so every settings page is one capped column, centred in the space it has
 @Composable
-fun SettingsPage(heading: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+fun SettingsPage(heading: String? = null, scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) = CompositionLocalProvider(LocalPageScroll provides scroll) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
         // why: the window's margin (16dp compact, 24dp from medium) is where a group's edge sits; a group already insets itself by GroupInset
-        val inset = (LocalShell.current.window.windowMargin - GroupInset).coerceAtLeast(0.dp)
-        Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(start = inset, end = inset, top = Spacing.sm, bottom = Spacing.xl)) {
+        val margin = LocalShell.current.window.windowMargin
+        val inset = (margin - GroupInset).coerceAtLeast(0.dp)
+        Column(Modifier.widthIn(max = Sizes.formMax + margin * 2).fillMaxWidth().padding(start = inset, end = inset, top = Spacing.sm, bottom = Spacing.xl)) {
             if (heading != null) {
                 Text(
                     heading,
-                    Modifier.semantics { heading() }.padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.xs),
-                    style = MaterialTheme.typography.titleLarge,
+                    Modifier.semantics { heading() }.padding(start = GroupInset, end = GroupInset, top = Spacing.md, bottom = Spacing.sm),
+                    style = pageTitleStyle(),
                 )
             }
             content()
         }
     }
 }
+
+/** The title of a settings page on two panes, and of a page opened inside it. */
+@Composable
+@ReadOnlyComposable
+internal fun pageTitleStyle(): TextStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold)
 
 /** A row for something that is not a setting of its own (an item of a list, a status); a setting's row is written from its [Setting]. */
 // why: the hint follows the title positionally at most of the 60 calls, which a modifier before it would break
@@ -238,90 +271,77 @@ private fun RowTile(
     toggle: Toggle? = null,
     supportingContent: (@Composable () -> Unit)? = null,
 ) {
-    val focus = LocalSettingFocus.current
-    val target = focus.target
-    val requester = remember { BringIntoViewRequester() }
-    val flash = remember { Animatable(0f) }
+    val landing = rememberLanding(setting)
     val flashColor = MaterialTheme.colorScheme.primary
-    // why: a picked search result lands on its row: scrolled into view, then a tint that fades
-    if (target != null && target.id == setting?.id) {
-        LaunchedEffect(target) {
-            requester.bringIntoView()
-            flash.snapTo(1f)
-            delay(600)
-            flash.animateTo(0f, tween(1_200))
-            if (focus.target === target) focus.target = null
-        }
-    }
     val inGroup = LocalInGroup.current
     val (tileShape, place) = rememberTileShape()
     val base = if (inGroup) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
-    val colors = ListItemDefaults.colors(containerColor = flashColor.copy(alpha = 0.28f * flash.value).compositeOver(base))
+    val colors = ListItemDefaults.colors(containerColor = flashColor.copy(alpha = landing.tint).compositeOver(base))
     // why: Material draws disabled content at 38% of its colour; a row with no click of its own has no enabled state to do it, and a switch row is static to Material
-    val dim = if (enabled || onClick != null) Modifier else Modifier.alpha(0.38f)
+    // why: always the same layer, since a tile whose alpha layer goes away when its row is turned on is drawn without its background
+    val dim = Modifier.graphicsLayer { alpha = if (enabled || onClick != null) 1f else 0.38f }
     val headline: @Composable () -> Unit = {
         val help = setting?.help
         if (help == null) {
-            Text(title)
+            Text(title, fontWeight = FontWeight.Medium)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f, fill = false))
+                Text(title, Modifier.weight(1f, fill = false), fontWeight = FontWeight.Medium)
                 HelpButton(title, stringResource(help), Modifier.padding(start = Spacing.xs))
             }
         }
     }
-    val supporting: (@Composable () -> Unit)? = when {
-        hint != null && supportingContent != null -> {
-            val hintText = hint
-            val extra = supportingContent
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text(hintText)
-                    extra()
-                }
-            }
-        }
-
-        supportingContent != null -> supportingContent
-
-        hint != null -> {
-            val hintText = hint
-            { Text(hintText) }
-        }
-
-        else -> null
+    val lines = buildList<@Composable () -> Unit> {
+        if (hint != null) add { Text(hint, style = MaterialTheme.typography.bodySmall) }
+        if (supportingContent != null) add(supportingContent)
+        // why: the section's header says its settings sync, so only a row that does not says so
+        if (setting?.staysHere == true) add { ScopeLabel(PrefScope.DEVICE) }
+    }
+    val supporting: (@Composable () -> Unit)? = when (lines.size) {
+        0 -> null
+        1 -> lines.single()
+        else -> ({ Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { lines.forEach { it() } } })
     }
     val trail: (@Composable () -> Unit)? = { Row(verticalAlignment = Alignment.CenterVertically, content = trailing) }
     val lead = leading
-    val row = modifier.bringIntoViewRequester(requester).then(place).fillMaxWidth().then(dim)
-    val padding = PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.md)
-    val segmented = ListItemDefaults.segmentedColors(containerColor = colors.containerColor)
+    val row = modifier.then(landing.modifier).then(place).fillMaxWidth()
+    val padding = PaddingValues(horizontal = if (inGroup) TileInset else Spacing.gutter, vertical = if (inGroup) Spacing.lg else Spacing.md)
+    // why: Material gives a disabled tile the surface's own colour, on which it is no tile
+    val segmented = ListItemDefaults.segmentedColors(containerColor = colors.containerColor, disabledContainerColor = colors.containerColor)
     val shapes = ListItemDefaults.shapes(shape = tileShape)
+    // why: Material's list item with no click of its own insets its content by a fixed 16dp, so the tile is drawn around it and adds the rest
+    val tile = if (inGroup) Modifier.clip(tileShape).background(colors.containerColor) else Modifier
+    val rest = if (inGroup) Modifier.padding(horizontal = TileInset - Spacing.lg) else Modifier
+    val still = if (inGroup) ListItemDefaults.colors(containerColor = Color.Transparent) else colors
     when {
         // why: Material's checked list item announces a checkbox, a settings switch row is a switch
         toggle != null -> ListItem(
             headline,
-            row.then(if (inGroup) Modifier.clip(tileShape) else Modifier)
-                .toggleable(toggle.checked, enabled, role = Role.Switch, onValueChange = toggle.onChange),
+            row.then(tile).then(dim).toggleable(toggle.checked, enabled, role = Role.Switch, onValueChange = toggle.onChange).then(rest),
             supportingContent = supporting,
             leadingContent = lead,
             trailingContent = trail,
-            colors = colors,
+            colors = still,
         )
 
         onClick != null && inGroup -> SegmentedListItem(onClick, shapes, row, enabled, colors = segmented, leadingContent = lead, trailingContent = trail, supportingContent = supporting, contentPadding = padding, content = headline)
 
         onClick != null -> ListItem(onClick, row, enabled, shapes = shapes, leadingContent = lead, trailingContent = trail, supportingContent = supporting, colors = colors, contentPadding = padding, content = headline)
 
-        else -> ListItem(headline, row.then(if (inGroup) Modifier.clip(tileShape) else Modifier), supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = colors)
+        else -> ListItem(headline, row.then(tile).then(dim).then(rest), supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = still)
     }
 }
+
+/** The chevron at the end of a row that opens a page or a dialog. */
+// why: the whole row opens it; the chevron only says so
+@Composable
+fun OpensIcon() = Icon(Icons.Default.ChevronRight, null)
 
 // why: an icon button pads its glyph by 12dp, so it shifts out to put the glyph on the gutter, where a text button's edge sits
 val TrailingIcon = Modifier.offset(x = Spacing.md)
 
 @Composable
-fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = color)
+fun SettingNote(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, modifier.groupTile().padding(horizontal = if (LocalInGroup.current) TileInset else GroupInset, vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = color)
 
 /** A switch that is not a setting of its own (a field of a dialog or an editor). */
 @Composable
@@ -348,7 +368,7 @@ fun <T> ChoiceRow(setting: Setting, prefs: PrefStore, options: List<Pair<T, Stri
 @Composable
 fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, hint: String? = settingHint(setting), leading: (@Composable (T) -> Unit)? = null, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRow(setting, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled)
+    SettingRow(setting, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled) { OpensIcon() }
     if (open) {
         ChoiceDialog(stringResource(setting.title), hint, options, selected, { open = false }, leading) {
             open = false
@@ -361,7 +381,7 @@ fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, selected: T,
 @Composable
 fun <T> ChoiceRow(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, leading: (@Composable (T) -> Unit)? = null, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRow(title, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled)
+    SettingRow(title, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled) { OpensIcon() }
     if (open) {
         ChoiceDialog(title, hint, options, selected, { open = false }, leading) {
             open = false

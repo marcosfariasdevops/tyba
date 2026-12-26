@@ -176,7 +176,9 @@ fun BackupSectionsDialog(onDismiss: () -> Unit, onConfirm: (Set<BackupSection>, 
                 OutlinedTextField(
                     password, { password = it }, Modifier.fillMaxWidth().testTag("backup-password"),
                     label = { Text(stringResource(SettingsRes.string.data_backup_password)) },
-                    supportingText = { Text(stringResource(if (short) SettingsRes.string.data_backup_password_short else SettingsRes.string.data_backup_password_hint, BACKUP_PASSWORD_MIN)) },
+                    supportingText = {
+                        Text(stringResource(if (short) SettingsRes.string.data_backup_password_short else SettingsRes.string.data_backup_password_hint, BACKUP_PASSWORD_MIN))
+                    },
                     isError = short, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 )

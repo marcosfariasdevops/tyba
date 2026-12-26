@@ -30,6 +30,7 @@
     <string name="watch_reject_invalid">当前内容不支持此操作。</string>
     <string name="watch_reject_not_participant">你已不在此会话中。</string>
     <string name="watch_network_error">无法建立观看会话连接。</string>
+    <string name="watch_unavailable">此设备暂不支持一起观看</string>
     <string name="watch_ended">观看会话已结束</string>
     <string name="watch_join_request">加入请求</string>
     <string name="watch_accept">接受</string>
@@ -84,4 +85,20 @@
     <string name="watch_queue_down">下移</string>
     <string name="watch_queue_remove">移除</string>
     <string name="watch_permission_add_queue">向会话队列添加项目</string>
+    <string name="watch_reject_permission_denied">主持人未授予你执行此操作的权限。</string>
+    <string name="watch_end_and_quit">结束会话并退出应用</string>
+    <string name="watch_host_role">主持人</string>
+    <string name="watch_everyone_leaves">如果你离开，所有人都会离开。</string>
+    <string name="watch_request_control">请求控制权</string>
+    <string name="watch_control_requested">已请求控制权</string>
+    <string name="watch_manage_participant">管理 %1$s</string>
+    <string name="watch_permissions">权限</string>
+    <string name="watch_permissions_for">%1$s 的权限</string>
+    <string name="watch_permission_playback">播放、暂停和跳转</string>
+    <string name="watch_permission_change">更换当前项目</string>
+    <string name="watch_make_host">设为主持人</string>
+    <string name="watch_transfer_host_title">将 %1$s 设为主持人？</string>
+    <string name="watch_transfer_host_body">对方将管理会话。所有人仍连接到发起会话的设备。</string>
+    <string name="watch_grant_playback">授予播放控制权</string>
+    <string name="watch_decline_control">拒绝控制请求</string>
 </resources>

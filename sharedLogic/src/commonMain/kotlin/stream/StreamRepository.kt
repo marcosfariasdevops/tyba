@@ -17,9 +17,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.formatOfCopy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.htmlBlocks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openBookFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.webTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TRANSCRIPTS_DIR
@@ -30,7 +34,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
@@ -46,7 +49,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.exists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.fileUri
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isAudiobookDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isBookDir
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isChapterDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.openBookFolder
@@ -63,23 +65,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.ANISKIP_TYPES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.DeArrowConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.MAL_URL
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.SponsorBlockCategories
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.SegmentProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.VoteProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.hashPrefix
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.normalizeServer
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseAniSkip
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseSponsorBlock
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseVotes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.youtubeVideoId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.archivable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
@@ -92,20 +87,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SegmentAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.TimedCommentsTrack
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.podcastStreams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.AniListClient
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ExternalRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleCues
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentPlayback
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.parameter
-import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -129,17 +120,24 @@ import okio.Path.Companion.toPath
  */
 public interface StreamRepository {
     /**
-     * The finished download when there is one (not [forDownload]; a downloaded audiobook plays its chapter's file), else the RSS enclosure, else the extension:
+     * The finished download when there is one (not [forDownload]; a downloaded audiobook plays its chapter's file), else the RSS enclosure, else the file of a
+     * torrent, which the caller closes ([ResolvedMedia.arriving]), else the extension:
      * detail ([reuse] when given) and the streams of part [part] (else the resumed part, else the first) for a parts item.
      * [forDownload]: skips local media and parts and asks for the item's own streams, as the downloader always did.
      */
     public suspend fun resolveMedia(item: PlayItem, part: Int? = null, reuse: Detail? = null, forDownload: Boolean = false): ResolvedMedia
+
+    /** [item] with the address this device has for it, when it came without one: other people never send the link of a torrent (docs/torrents.md). */
+    public suspend fun located(item: PlayItem): PlayItem
 
     /**
      * The chapters and timed transcript of podcast item [itemId] of [source], fetched through the shared client (so the proxy and DoH apply) when
      * the item plays; a body over 2 MB counts as not fetched. The best transcript that fetches and is timed wins.
      */
     public suspend fun podcastExtras(source: String, itemId: String): PodcastExtras
+
+    /** The lines of [captions], a track of streams played with [headers], to read as a transcript; empty when they cannot be read. */
+    public suspend fun captionLines(captions: Subtitle, headers: Map<String, String>): List<TranscriptCue>
 
     /** True when [source] is installed and its bundle implements `comments` (API 1.18.0). */
     public suspend fun hasComments(source: String, sourceId: String?): Boolean
@@ -164,24 +162,18 @@ public interface StreamRepository {
     /** The colours the user picked, as ARGB; a category without one uses the UI's default. */
     public fun segmentColors(): Flow<Map<SegmentCategory, Long>>
 
-    /** Segments for [item] from SponsorBlock and AniSkip (each when on) and every installed extension that declares SEGMENTS and lists item.source in segmentSources.
+    /** Segments for [item] from every [SegmentProvider] (each when on) and every installed extension that declares SEGMENTS and lists item.source in segmentSources.
      *  A failing provider contributes nothing. Result sorted by start, exact duplicates removed. */
     public suspend fun fetchSegments(item: PlayItem): List<Segment>
-
-    /** AniSkip opening, ending and recap segments for [item] when the integration is on and the episode's work has a MyAnimeList id; empty otherwise and on any failure. Sends the MAL id and episode number. */
-    public suspend fun aniSkipSegments(item: PlayItem): List<Segment>
 
     public fun integrationServer(s: IntegrationServer): Flow<String>
 
     /** Saves [raw] when it is a valid server URL (blank resets to the default); returns false and saves nothing otherwise. */
     public suspend fun setIntegrationServer(s: IntegrationServer, raw: String): Boolean
 
-    /** SponsorBlock segments for [item] when the integration is on and the item is a YouTube video; empty on any failure. */
-    public suspend fun sponsorBlockSegments(item: PlayItem): List<Segment>
-
     public fun deArrowConfig(): Flow<DeArrowConfig?>
 
-    /** RYD votes for [item] when the integration is on and the item is a YouTube video; null otherwise and on any failure. Sends the full video id (ADR 0005). */
+    /** The votes of [item] from the [VoteProvider]; null when it gives none. */
     public suspend fun dislikeVotes(item: PlayItem): Votes?
 
     /** The finished download of an item, when its file is still on disk; sidecar subtitles whose file is gone are dropped. An audiobook's folder is not one file ([resolveMedia] plays its chapters). */
@@ -207,19 +199,20 @@ private const val EXTRAS_MAX_BYTES = 2L * 1024 * 1024
 // why: the source is asked while the book opens, so a slow server delays the first chapter by at most this, then the local place stands
 private const val PULL_TIMEOUT_MILLIS = 5_000L
 
-/** [StreamRepository] over the source calls, the downloads table, history's resume point, the tracker links, the settings and the HTTP client. */
+/** [StreamRepository] over the source calls, the downloads table, history's resume point, the segment and vote services, the settings and the HTTP client. */
 public class RoomStreamRepository(
     private val feedDao: FeedDao,
     private val extensionDao: ExtensionDao,
-    private val mediaLinkDao: MediaLinkDao,
     private val downloads: DownloadDao,
     private val prefs: PrefStore,
     private val sourceCalls: SourceCalls,
     private val history: HistoryRepository,
-    private val tracking: TrackingRepository,
     private val channels: ChannelRepository,
     private val extensions: ExtensionRepository,
+    private val segmentProviders: List<SegmentProvider>,
+    private val votes: VoteProvider,
     private val http: HttpClient,
+    private val torrents: TorrentPlayback,
     /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
     private val ioDispatcher: CoroutineDispatcher,
     /** [CacheDir][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir]. */
@@ -228,23 +221,29 @@ public class RoomStreamRepository(
     private val clock: () -> Long,
 ) : StreamRepository {
 
+    override suspend fun located(item: PlayItem): PlayItem = if (item.source == TORRENT_SOURCE && item.url.isEmpty()) item.copy(url = torrents.link(item.itemId).orEmpty()) else item
+
     override suspend fun resolveMedia(item: PlayItem, part: Int?, reuse: Detail?, forDownload: Boolean): ResolvedMedia {
         if (!forDownload) localAudiobookMedia(item, part)?.let { return it }
         val local = if (forDownload) null else localMedia(item.source, item.itemId)
         if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
         if (item.source == RSS_SOURCE) return podcastMedia(item)
-        // why: only extension output is gated; finished downloads and transcripts are the app's own files and come from the branches above
+        if (item.source == TORRENT_SOURCE && !forDownload) return torrents.open(item.itemId, item.url)
+        if (!forDownload) sourceCalls.play(item.source, item.itemId)?.let { return it }
+        // why: only a source's output is gated; finished downloads and transcripts are the app's own files and come from the branches above
         return sourceCalls.callSource(item.source, item.sourceId) {
             // why: user-triggered; the detail only adds chapters and metadata, so what the source throws for it is a missing detail, not a failed play; a cancellation is not caught
             val d = reuse ?: runCatchingContained { it.detail(item.itemId) }.getOrNull()
             val parts = d?.parts.orEmpty()
             if (forDownload || parts.isEmpty()) {
-                ResolvedMedia(d, it.streams(item.itemId).fromExtension(), null, null)
+                val streams = it.streams(item.itemId).fromSource(item.source)
+                ResolvedMedia(d, sourceCalls.streamsWithWebViewHeaders(item.source, streams), null, null)
             } else {
                 // why: docs/library.md, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
                 if (part == null) pullProgress(it, item, parts)
                 val i = part ?: parts.map { p -> p.id }.let { ids -> history.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
-                ResolvedMedia(d, it.streams(parts[i].id).fromExtension(), i, null)
+                val streams = it.streams(parts[i].id).fromSource(item.source)
+                ResolvedMedia(d, sourceCalls.streamsWithWebViewHeaders(item.source, streams), i, null)
             }
         }
     }
@@ -259,6 +258,8 @@ public class RoomStreamRepository(
         }
         return PodcastExtras(chapters, vtt)
     }
+
+    override suspend fun captionLines(captions: Subtitle, headers: Map<String, String>): List<TranscriptCue> = subtitleCues(captions, headers, http, ioDispatcher)
 
     // why: a podcast feed's chapters and transcript are optional, so what an outsider's server or file throws leaves them out
     private suspend fun fetchText(url: String): String? = runCatchingExceptions { http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString() }.getOrNull()
@@ -341,7 +342,7 @@ public class RoomStreamRepository(
         )
     }
 
-    override suspend fun hasTimedComments(source: String, sourceId: String?): Boolean = extensionDao.installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.TIMED_COMMENTS) == true
+    override suspend fun hasTimedComments(source: String, sourceId: String?): Boolean = Capability.TIMED_COMMENTS in sourceCalls.capabilitiesOf(source, sourceId)
 
     override fun timedComments(source: String, playId: String, sourceId: String?): TimedCommentsTrack = TimedCommentsTrack(
         fetch = { from ->
@@ -361,9 +362,8 @@ public class RoomStreamRepository(
     }
 
     override suspend fun fetchSegments(item: PlayItem): List<Segment> = coroutineScope {
-        val sponsorBlock = async { sponsorBlockSegments(item) }
-        val aniSkip = async { aniSkipSegments(item) }
-        extensionSegments(item) + sponsorBlock.await() + aniSkip.await()
+        val services = segmentProviders.map { async { it.segments(item) } }
+        extensionSegments(item) + services.awaitAll().flatten()
     }.filter { it.endSeconds > it.startSeconds }.distinct().sortedBy { it.startSeconds }
 
     private suspend fun extensionSegments(item: PlayItem): List<Segment> {
@@ -385,51 +385,6 @@ public class RoomStreamRepository(
         }
     }
 
-    /**
-     * The MyAnimeList id of a work, or null. Tried in order: its MyAnimeList tracker link, a media link member holding it (a reference
-     * `mal:<id>` or a myanimelist.net URL), then its AniList tracker link asked for `idMal` (a request, so last; the id is not stored, ADR 0005).
-     */
-    private suspend fun malIdFor(source: String, seriesId: String): String? {
-        val links = tracking.links(source, seriesId).first()
-        links[TrackerService.MAL]?.let { return it }
-        mediaLinkMalId(source, seriesId)?.let { return it }
-        val anilist = links[TrackerService.ANILIST] ?: return null
-        // why: user-triggered (a video playing); AniList being down or refusing only means no AniSkip lookup
-        return runCatchingExceptions { AniListClient(http).malId(anilist) }.getOrNull()
-    }
-
-    private suspend fun mediaLinkMalId(source: String, seriesId: String): String? {
-        val dao = mediaLinkDao
-        return dao.membersFor(source, seriesId).map { it.linkId }.distinct().firstNotNullOfOrNull { id ->
-            dao.members(id).firstNotNullOfOrNull { m ->
-                if (m.key.isReference) {
-                    ExternalRef.parse(m.refId)?.takeIf { it.scheme == "mal" }?.id
-                } else {
-                    m.url?.let { MAL_URL.find(it)?.groupValues?.get(1) }
-                }
-            }
-        }
-    }
-
-    override suspend fun aniSkipSegments(item: PlayItem): List<Segment> {
-        if (!prefs.pref(IntegrationSwitch.ANISKIP.pref).first()) return emptyList()
-        val entry = item.entry ?: return emptyList()
-        if (item.type != ContentType.VIDEO) return emptyList()
-        val episode = entry.number?.takeIf { it >= 1 && it == kotlin.math.floor(it) }?.toLong() ?: return emptyList()
-        val mal = malIdFor(item.source, entry.seriesId) ?: return emptyList()
-        val server = integrationServer(IntegrationServer.ANISKIP).first()
-        // why: user-triggered (a video playing); AniSkip answers 404 for an episode it has no times for, and any other failure only means no segments
-        return runCatchingExceptions {
-            withTimeoutOrNull(10_000) {
-                val body = http.get("$server/v2/skip-times/$mal/$episode") {
-                    ANISKIP_TYPES.forEach { parameter("types", it) }
-                    parameter("episodeLength", item.durationSeconds ?: 0)
-                }.bodyAsText()
-                parseAniSkip(body)
-            } ?: emptyList()
-        }.getOrDefault(emptyList())
-    }
-
     override fun integrationServer(s: IntegrationServer): Flow<String> = prefs.pref(s.pref)
 
     override suspend fun setIntegrationServer(s: IntegrationServer, raw: String): Boolean {
@@ -442,22 +397,6 @@ public class RoomStreamRepository(
         return true
     }
 
-    override suspend fun sponsorBlockSegments(item: PlayItem): List<Segment> {
-        if (!prefs.pref(IntegrationSwitch.SPONSORBLOCK.pref).first()) return emptyList()
-        val id = youtubeVideoId(item.url) ?: return emptyList()
-        val server = integrationServer(IntegrationServer.SPONSORBLOCK).first()
-        // why: user-triggered (a video playing); SponsorBlock answers 404 when no video under the prefix has segments, and any other failure only means no segments
-        return runCatchingExceptions {
-            withTimeoutOrNull(10_000) {
-                val body = http.get("$server/api/skipSegments/${hashPrefix(id)}") {
-                    // why: SponsorBlock has no recap category
-                    parameter("categories", SponsorBlockCategories.joinToString(",", "[", "]") { "\"${it.name.lowercase()}\"" })
-                }.bodyAsText()
-                parseSponsorBlock(body, id)
-            } ?: emptyList()
-        }.getOrDefault(emptyList())
-    }
-
     override fun deArrowConfig(): Flow<DeArrowConfig?> = combine(
         prefs.pref(IntegrationSwitch.DEARROW.pref),
         prefs.pref(IntegrationSwitch.DEARROW_TITLES.pref),
@@ -468,21 +407,12 @@ public class RoomStreamRepository(
         if (on && (titles || thumbs)) DeArrowConfig(server, thumbServer, titles, thumbs) else null
     }.combine(prefs.pref(IntegrationSwitch.DEARROW_RANDOM_FRAME.pref)) { c, random -> c?.copy(randomFrame = random) }
 
-    override suspend fun dislikeVotes(item: PlayItem): Votes? {
-        if (!prefs.pref(IntegrationSwitch.RYD.pref).first()) return null
-        val id = youtubeVideoId(item.url) ?: return null
-        val server = integrationServer(IntegrationServer.RYD).first()
-        // why: user-triggered (a video playing); RYD answers 404 for unknown ids and 400 for invalid ones, and any other failure only means no counts
-        return runCatchingExceptions {
-            withTimeoutOrNull(10_000) {
-                parseVotes(http.get("$server/votes") { parameter("videoId", id) }.bodyAsText())
-            }
-        }.getOrNull()
-    }
+    override suspend fun dislikeVotes(item: PlayItem): Votes? = votes.votes(item)
 
     override suspend fun localMedia(source: String, itemId: String): LocalMedia? {
         val e = downloads.get(source, itemId) ?: return null
-        if (e.type.readable || e.type.downloadsChapters) return null
+        // why: an audiobook of several chapters is a folder ([localAudiobook]); one that is a single file plays as a sound does
+        if (e.type.readable) return null
         val path = e.path ?: return null
         if (e.status != DownloadStatus.DONE || !path.toPath().isFile()) return null
         return LocalMedia(path, e.audioOnly, decodeDetail(e.detailJson), decodeSubtitles(e.subtitlesJson).filter { it.url.toPath().exists() })
@@ -493,9 +423,12 @@ public class RoomStreamRepository(
         val dir = e.path?.toPath() ?: return null
         if (!e.type.paged || e.status != DownloadStatus.DONE || !dir.isChapterDir()) return null
         val index = readChapterIndex(dir)?.takeIf { it.pages.isNotEmpty() } ?: return null
-        val files = index.pages.map { dir / it.file }
-        if (files.any { !it.isFile() }) return null
-        return Pages(files.mapIndexed { i, f -> PageImage(fileUri(f), index.pages[i].width, index.pages[i].height) })
+        val images = index.pages.map { page ->
+            val file = dir / page.file
+            if (!file.isFile()) return null
+            PageImage(fileUri(file), page.width, page.height, page.descramble)
+        }
+        return Pages(images)
     }
 
     override suspend fun localBook(source: String, itemId: String): OpenedBook? {
@@ -504,14 +437,29 @@ public class RoomStreamRepository(
         val path = e.path?.toPath() ?: return null
         return withContext(ioDispatcher) {
             when {
-                path.isBookFile() -> openEpubFile(path)
                 path.isBookDir() -> openBookFolder(path, e.title, itemId)
+                path.isFile() -> formatOfCopy(path)?.let { openBookFile(path, it) }
                 else -> null
             }
         }
     }
 
-    override suspend fun bookContent(source: String, itemId: String): BookContent = sourceCalls.callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
+    override suspend fun bookContent(source: String, itemId: String): BookContent {
+        val content = sourceCalls.callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
+        // why: session headers are resolved at read time for the URLs the book actually uses, never cached in the returned BookContent consumers
+        val epubUrl = content.epub
+        val urls = if (epubUrl != null) {
+            listOf(epubUrl)
+        } else {
+            htmlBlocks(content.html.orEmpty()) { raw -> webTarget(content.baseUrl, raw) }.blocks
+                .filterIsInstance<Block.Image>()
+                .map { it.src }
+                .filter { it.startsWith("http", ignoreCase = true) }
+                .distinct()
+        }
+        val headers = sourceCalls.webViewHeaders(source, content.headers, urls)
+        return if (headers === content.headers) content else content.copy(headers = headers)
+    }
 
     /** The downloaded audiobook [itemId], or null unless its row is DONE, of type AUDIOBOOK and every chapter's file is there. */
     private suspend fun localAudiobook(source: String, itemId: String): LocalAudiobook? {

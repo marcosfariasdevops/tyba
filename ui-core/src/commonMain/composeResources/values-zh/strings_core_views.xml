@@ -1,0 +1,22 @@
+<resources>
+    <string name="views_default">默认视图</string>
+    <string name="views_saved">已保存的视图</string>
+    <string name="views_save_as">另存为新视图</string>
+    <string name="views_save_changes">将更改保存到“%1$s”</string>
+    <string name="views_manage">管理视图</string>
+    <string name="views_active">已保存的视图：%1$s</string>
+    <string name="views_changed">%1$s（已更改）</string>
+    <string name="views_name">视图名称</string>
+    <string name="views_name_taken">已有视图使用此名称</string>
+    <string name="views_save_search">同时保存搜索“%1$s”</string>
+    <string name="views_rename">重命名视图</string>
+    <string name="views_delete_title">删除“%1$s”？</string>
+    <string name="views_delete_body">已同步的设备也会删除此视图。当前的筛选保持不变。</string>
+    <string name="views_start">首先打开：%1$s</string>
+    <string name="views_order_hint">固定的视图会在此设备上首先打开。</string>
+    <string name="views_gone">此处已不存在：%1$s</string>
+    <string name="views_incomplete">此视图的部分内容已不存在</string>
+    <string name="views_newer">此视图由更新版本的 Tyba 保存。请更新 Tyba 后使用。</string>
+    <string name="views_blocked">此视图只显示此处已不存在的内容：%1$s</string>
+    <string name="views_show_all">打开默认视图</string>
+</resources>

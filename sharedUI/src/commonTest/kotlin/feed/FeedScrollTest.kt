@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
@@ -83,6 +84,27 @@ class FeedScrollTest : UiTest() {
         onNode(card("Video 24")).assertIsDisplayed()
     }
 
+    @Test fun aReaderAtTheNewestCardBelowItsDaysHeaderFollowsNewerItems() = runComposeUiTest {
+        showFeed()
+        onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        waitForIdle()
+        addFresh()
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(card("Fresh upload")).fetchSemanticsNodes().isNotEmpty() }
+        onNode(card("Fresh upload")).assertIsDisplayed()
+    }
+
+    @Test fun aReaderAtTheSecondOfRowsOfOneCardStaysWhereTheyAre() = runComposeUiTest(320, 700) {
+        runBlocking { lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity()) }
+        showFeed()
+        onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        waitForIdle()
+        addFresh()
+        threads.run { delay(1_000) }
+        waitForIdle()
+        assertTrue(onAllNodes(card("Fresh upload")).fetchSemanticsNodes().isEmpty())
+        onNode(card("Video 1,")).assertIsDisplayed()
+    }
+
     @Test fun anImportGoesToTheNewestItems() = runComposeUiTest {
         showFeed()
         onNode(hasScrollToIndexAction()).performScrollToIndex(25)
@@ -95,9 +117,12 @@ class FeedScrollTest : UiTest() {
         val sent = mutableListOf<String>()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, onSearchSources = { sent += it }) } }
         val field = hasSetTextAction()
+        onNodeWithTag("bar-search").performClick()
         onAllNodes(field).onLast().performTextInput("video 7")
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(card("Video 0")).fetchSemanticsNodes().isEmpty() }
         onNode(card("Video 7")).assertExists()
         onAllNodes(field).onLast().performTextReplacement("video 7x")
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("Search your sources")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Search your sources")).onLast().performClick()
         assertEquals(listOf("video 7x"), sent)
     }

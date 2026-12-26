@@ -43,10 +43,13 @@ class ItemStatuses(
     /** The items up next in the queue. */
     private val queued: Set<ItemKey> = emptySet(),
 ) {
+    /** What is known about item [itemId] of [source]. */
+    fun status(source: String, itemId: String): ItemStatus = statuses["$source/$itemId"] ?: ItemStatus.NONE
+
     /** [item] with what is known about it; an item nothing is known about gets the defaults. */
     fun of(item: PlayItem): MediaItemUi {
         val key = ItemKey(item.source, item.itemId)
-        return MediaItemUi(item, statuses["${item.source}/${item.itemId}"] ?: ItemStatus.NONE, key in queued, pinned[key])
+        return MediaItemUi(item, status(item.source, item.itemId), key in queued, pinned[key])
     }
 
     companion object {

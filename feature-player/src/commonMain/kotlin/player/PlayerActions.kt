@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Download
@@ -20,26 +20,23 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.WatchLater
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,13 +46,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_download_unavailable
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_download_video
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_downloaded
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_downloading
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_likes
@@ -67,33 +64,32 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.oneFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.hasPicture
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RoundAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SplitArrow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_audio_only
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_more_downloads
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download_audio
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_dislike
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_disliked
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_like
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_liked
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_save_to
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_watch_later
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_watch_later_add
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_watch_later_remove
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_together
@@ -121,6 +117,8 @@ class PlayerActionsHost(
     val votes: () -> Votes? = { null },
     /** What plays after the playing item, from the player's ViewModel. */
     val upNext: () -> UpNext = { UpNext(emptyList(), false) },
+    /** The playing item's source by its name for people, or null while it is not known. */
+    val sourceName: () -> String? = { null },
 )
 
 val LocalPlayerActions = staticCompositionLocalOf<PlayerActionsHost> { error("PlayerActionsHost not provided") }
@@ -140,19 +138,27 @@ private class Action(
 @Composable
 fun playerVotes(): Votes? = LocalPlayerActions.current.votes()
 
-/** The like count the actions bar and the stats row both show: the source's own, else the RYD one. */
+/** The like count the actions bar and the details both show: the source's own, else the RYD one. */
 fun playerLikes(n: NowPlaying, votes: Votes?): Long? = n.detail?.likes ?: votes?.likes
 
+/** What can be done with [n] now, as the player's buttons and menus offer it. */
 @Composable
-fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
+internal fun rememberOffered(n: NowPlaying): List<ItemOffer> {
     val host = LocalPlayerActions.current
     val menu = host.menu
     val context = remember(host, n.item, n.live, n.offline, n.streams, n.audioOnly) { host.context(n) }
     val offered by remember(menu, n.item, context) { menu.offered(n.item, context) }
         .collectAsStateWithLifecycle(remember(menu, n.item, context) { menu.offeredNow(n.item, context) })
+    return offered
+}
+
+@Composable
+fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
+    val host = LocalPlayerActions.current
+    val offered = rememberOffered(n)
     var saving by remember { mutableStateOf(false) }
     val notices = host.notices
-    val perform = rememberPerform(menu.perform, n.item, notices, host.scope, { saving = true })
+    val perform = rememberPerform(host.menu.perform, n.item, notices, host.scope, { saving = true })
     val votes = playerVotes()
     val likes = playerLikes(n, votes)
     val likeCount = likes?.let(::compactCount)
@@ -226,151 +232,91 @@ fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier
     if (saving) SaveToPlaylistScreen(n.item) { saving = false }
 }
 
-/** Under the title: connected Like | Dislike, Watch later, Save (a playlist), Download with audio only behind its arrow, then the item menu; on a narrow page only counts keep their labels, and the row scrolls if it still does not fit. */
+/**
+ * Beside the title or under it (docs/player.md): connected Like | Dislike with their counts, then Save (a playlist), Download and the item menu as
+ * round icon buttons. The menu holds what the bar has no button for: Watch later, the audio-only download, Watch together. What does not fit wraps.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOffer) -> Unit, likeCount: String?, dislikeCount: String?, modifier: Modifier) {
-    val like = offered.builtin(BuiltinPlaylist.LIKED)
-    val dislike = offered.builtin(BuiltinPlaylist.DISLIKED)
-    val later = offered.builtin(BuiltinPlaylist.WATCH_LATER)
+    val votes = listOfNotNull(offered.builtin(BuiltinPlaylist.LIKED), offered.builtin(BuiltinPlaylist.DISLIKED))
     val save = offered.firstOrNull { it is ItemOffer.SaveToPlaylist }
     val download = offered.firstOrNull { it is ItemOffer.Download } as ItemOffer.Download?
     var more by remember { mutableStateOf(false) }
     val host = LocalPlayerActions.current
     val watchStart = host.together().start(n.item, position = host.positionMillis)
     val watchAction = watchStart?.takeUnless { n.live }?.let { ItemAction(stringResource(CoreRes.string.watch_together), Icons.Default.Group, onClick = it) }
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val narrow = maxWidth < ACTIONS_LABELLED
-        // why: M3 keeps a few actions in the bar and the rest in the overflow; Watch later is in the item menu already, so it leaves the bar below expanded width
-        val showLater = paneSizeClass(maxWidth).atLeastExpanded
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            // why: the actions scroll sideways when even their narrow forms do not fit, and the item menu stays pinned at the end
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                val votes = listOfNotNull(like, dislike)
-                if (votes.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                        votes.forEachIndexed { i, a ->
-                            val liked = a.playlist == BuiltinPlaylist.LIKED
-                            val label = stringResource(
-                                when {
-                                    liked -> if (a.on) CoreRes.string.playlists_liked else CoreRes.string.playlists_like
-                                    else -> if (a.on) CoreRes.string.playlists_disliked else CoreRes.string.playlists_dislike
-                                },
-                            )
-                            val count = if (liked) likeCount else dislikeCount
-                            // why: Like keeps its word on a wide bar; otherwise a vote shows its count, or its icon alone with a tooltip
-                            val shown = count ?: label.takeIf { liked && !narrow }
-                            val shapes = when {
-                                votes.size == 1 -> ToggleButtonDefaults.shapes()
-                                i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            }
-                            Tip(label, show = shown == null) {
-                                ToggleButton(a.on, { perform(a) }, Modifier.semantics { contentDescription = label }, shapes = shapes) {
-                                    val icon = when {
-                                        liked -> if (a.on) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp
-                                        else -> if (a.on) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown
-                                    }
-                                    Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
-                                    // why: the description already says the label; only a count adds to it
-                                    shown?.let {
-                                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                        Text(it, if (count == null) Modifier.clearAndSetSemantics {} else Modifier)
-                                    }
-                                }
-                            }
-                        }
+    // why: the item menu offers only a fresh download, and the button tries a failed one again as it was
+    val otherFormat = download?.let { otherFormatRetry(n, it, perform) }
+    FlowRow(modifier.testTag("details-actions"), Arrangement.spacedBy(Spacing.sm), Arrangement.spacedBy(Spacing.sm)) {
+        if (votes.isNotEmpty()) {
+            Row(Modifier.padding(end = Spacing.xs), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                votes.forEachIndexed { i, a ->
+                    val liked = a.playlist == BuiltinPlaylist.LIKED
+                    val shapes = when {
+                        votes.size == 1 -> ToggleButtonDefaults.shapes()
+                        i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     }
-                }
-                later?.takeIf { showLater }?.let { a ->
-                    val label = stringResource(if (a.on) CoreRes.string.playlists_watch_later_remove else CoreRes.string.playlists_watch_later_add)
-                    Tip(label, show = narrow) {
-                        ToggleButton(a.on, { perform(a) }, Modifier.semantics { contentDescription = label }) {
-                            Icon(if (a.on) Icons.Default.WatchLater else Icons.Outlined.WatchLater, null, Modifier.size(ButtonDefaults.IconSize))
-                            if (!narrow) {
-                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                Text(stringResource(CoreRes.string.playlists_watch_later), Modifier.clearAndSetSemantics {})
-                            }
-                        }
-                    }
-                }
-                save?.let { a ->
-                    val text = stringResource(PlayerRes.string.player_save)
-                    if (narrow) {
-                        Tip(text) { FilledTonalIconButton({ perform(a) }) { Icon(Icons.Default.BookmarkAdd, text) } }
-                    } else {
-                        FilledTonalButton({ perform(a) }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-                            Icon(Icons.Default.BookmarkAdd, null, Modifier.size(ButtonDefaults.IconSize))
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(text)
-                        }
-                    }
-                }
-                download?.let { d ->
-                    val (icon, label) = when (d.offer) {
-                        DownloadOffer.DONE -> Icons.Default.DownloadDone to PlayerRes.string.player_downloaded
-                        DownloadOffer.QUEUED -> Icons.Default.Downloading to PlayerRes.string.player_downloading
-                        DownloadOffer.UNAVAILABLE -> Icons.Default.Download to PlayerRes.string.player_download_unavailable
-                        DownloadOffer.AVAILABLE, DownloadOffer.RETRY -> Icons.Default.Download to CoreRes.string.dlmenu_download
-                    }
-                    val text = stringResource(label)
-                    if (d.enabled && !d.audioOnly) {
-                        DownloadSplit(text, icon, narrow, { perform(d) }, { perform(ItemOffer.Download(d.offer, audioOnly = true)) })
-                    } else if (narrow) {
-                        Tip(text) { FilledTonalIconButton({ perform(d) }, enabled = d.enabled) { Icon(icon, text) } }
-                    } else {
-                        FilledTonalButton({ perform(d) }, enabled = d.enabled, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-                            Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(text)
-                        }
-                    }
+                    VoteButton(a.on, liked, if (liked) likeCount else dislikeCount, shapes) { perform(a) }
                 }
             }
-            Box {
-                Tip(stringResource(CoreRes.string.common_more_options)) { IconButton({ more = true }) { Icon(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options)) } }
-                ItemMenu(more, { more = false }, n.item, LocalPlayerActions.current.menu, extra = listOfNotNull(watchAction), creatorLink = false)
+        }
+        save?.let { RoundAction(Icons.Outlined.BookmarkAdd, stringResource(PlayerRes.string.player_save), { perform(it) }) }
+        download?.let { d ->
+            val (icon, label) = when (d.offer) {
+                DownloadOffer.DONE -> Icons.Default.DownloadDone to PlayerRes.string.player_downloaded
+                DownloadOffer.QUEUED -> Icons.Default.Downloading to PlayerRes.string.player_downloading
+                DownloadOffer.UNAVAILABLE -> Icons.Default.Download to PlayerRes.string.player_download_unavailable
+                DownloadOffer.AVAILABLE, DownloadOffer.RETRY -> Icons.Default.Download to CoreRes.string.dlmenu_download
+            }
+            RoundAction(icon, stringResource(label), { perform(d) }, enabled = d.enabled)
+        }
+        Box {
+            RoundAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { more = true })
+            ItemMenu(more, { more = false }, n.item, host.menu, extra = listOfNotNull(otherFormat, watchAction), creatorLink = false)
+        }
+    }
+}
+
+/** Tries the failed [download] of [n] in the format it was not asked for in; null where it did not fail and where [n] has only one. */
+@Composable
+internal fun otherFormatRetry(n: NowPlaying, download: ItemOffer.Download, perform: (ItemOffer) -> Unit): ItemAction? {
+    if (download.offer != DownloadOffer.RETRY || n.item.oneFormat || !hasPicture(n)) return null
+    val label = stringResource(if (download.audioOnly) PlayerRes.string.player_download_video else CoreRes.string.dlmenu_download_audio)
+    return ItemAction(label, if (download.audioOnly) Icons.Default.Videocam else Icons.Default.Headphones) { perform(download.copy(audioOnly = !download.audioOnly)) }
+}
+
+/** Like or Dislike: its count once known, else its icon alone with a tooltip. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun VoteButton(on: Boolean, liked: Boolean, count: String?, shapes: ToggleButtonShapes, onClick: () -> Unit) {
+    val label = stringResource(
+        when {
+            liked -> if (on) CoreRes.string.playlists_liked else CoreRes.string.playlists_like
+            else -> if (on) CoreRes.string.playlists_disliked else CoreRes.string.playlists_dislike
+        },
+    )
+    Tip(label, show = count == null) {
+        ToggleButton(
+            on,
+            { onClick() },
+            Modifier.heightIn(min = Sizes.touchTarget).semantics { contentDescription = label },
+            shapes = shapes,
+            colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface),
+            contentPadding = PaddingValues(horizontal = if (count == null) Spacing.lg else Spacing.xl),
+        ) {
+            val icon = when {
+                liked -> if (on) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp
+                else -> if (on) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown
+            }
+            Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+            count?.let {
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(it, maxLines = 1)
             }
         }
     }
 }
 
-/** "Download" as the leading button of a split button; the trailing arrow opens a menu with the audio-only download. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun DownloadSplit(text: String, icon: ImageVector, narrow: Boolean, onFull: () -> Unit, onAudio: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val moreText = stringResource(CoreRes.string.item_menu_more_downloads)
-    SplitButtonLayout(
-        leadingButton = {
-            Tip(text, show = narrow) {
-                SplitButtonDefaults.TonalLeadingButton(onFull, if (narrow) Modifier.semantics { contentDescription = text } else Modifier) {
-                    Icon(icon, null, Modifier.size(SplitButtonDefaults.LeadingIconSize))
-                    if (!narrow) {
-                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                        Text(text, maxLines = 1)
-                    }
-                }
-            }
-        },
-        trailingButton = {
-            // why: the menu is anchored under the arrow that opens it
-            Box {
-                Tip(moreText) {
-                    SplitButtonDefaults.TonalTrailingButton(open, { open = it }, Modifier.semantics { contentDescription = moreText }) { SplitArrow(open) }
-                }
-                DropdownMenu(open, { open = false }) {
-                    DropdownMenuItem({ Text(stringResource(CoreRes.string.item_menu_audio_only)) }, {
-                        open = false
-                        onAudio()
-                    }, leadingIcon = { Icon(Icons.Default.Headphones, null) })
-                }
-            }
-        },
-    )
-}
-
 private fun List<ItemOffer>.builtin(p: BuiltinPlaylist) = firstOrNull { it is ItemOffer.Builtin && it.playlist == p } as ItemOffer.Builtin?
-
-// why: a content-fit width, where the labelled action buttons stop fitting in a row, not a window size class
-private val ACTIONS_LABELLED = 480.dp

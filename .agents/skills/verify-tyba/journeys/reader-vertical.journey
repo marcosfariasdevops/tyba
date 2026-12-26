@@ -7,7 +7,7 @@ click Fake Channel
 click Comics
 card Fixture Webtoon
 shot series-page
-click Read Vol. 1 Ch. 1
+card Chapter 1      # the seeded history holds a later chapter, so the button continues there
 wait 1500
 shot default-mode
 desc Reading settings

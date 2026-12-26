@@ -3,15 +3,20 @@
     <string name="secrets_no_store">No secure store on this device. Sign-ins are saved as plain text, protected only by this device's file permissions.</string>
     <string name="secrets_store_unavailable">%1$s is not available. Sign-ins can't be saved until it is.</string>
     <string name="secrets_store_unavailable_unknown">The secure store is not available. Sign-ins can't be saved until it is.</string>
+    <string name="secrets_not_saved">Not saved. %1$s</string>
+    <string name="secrets_store_locked">%1$s stays locked until you unlock this device once after a restart. Sign-ins can't be read or saved until then.</string>
+    <string name="secrets_store_not_entitled">%1$s refuses this app, because it was installed with a signature that gives no access to it. Sign-ins can't be saved until the app is signed with that access.</string>
     <string name="secrets_store_android_keystore">Android Keystore</string>
     <string name="secrets_store_system_keyring">System keyring</string>
     <string name="secrets_store_keychain">Keychain</string>
     <string name="secrets_store_windows_data_protection">Windows data protection</string>
     <string name="secrets_warning">Warning</string>
     <string name="secrets_sign_in_unreadable">Saved sign-in can't be opened on this device; enter it again.</string>
+    <string name="secrets_sign_in_withheld">Saved sign-in can't be read while the secure store is not available. It is kept, and works again after you unlock the store and restart Tyba.</string>
     <string name="secrets_unreadable">Saved sign-ins can't be opened on this device. Enter them again in: %1$s</string>
     <string name="secrets_group_network">Network (proxy, tunnel)</string>
     <string name="secrets_group_trackers">Trackers</string>
     <string name="secrets_group_extensions">Extensions (extension settings)</string>
+    <string name="secrets_group_telegram">Telegram</string>
     <string name="secrets_group_other">Other</string>
 </resources>

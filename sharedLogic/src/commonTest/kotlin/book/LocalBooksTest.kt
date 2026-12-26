@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.children
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.mkdirs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sha256
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.sourceName
@@ -35,6 +36,26 @@ class LocalBooksTest {
         assertEquals("A Test Book", row.title)
         assertEquals(TrackStatus.PLANNED, row.status)
         assertEquals(listOf(r.hash + ".epub"), lib.booksDir.children().map { it.name })
+    }
+
+    @Test fun aBooksContentsSayWhereEachLineStarts() = runBlocking {
+        val lib = testGraph()
+        val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
+        val document = lib.localBooks.open(LOCAL_SOURCE, hash).use { it.document }
+        val contents = lib.localBooks.work(hash).contents
+        assertEquals(listOf("One", "Two"), contents.map { it.title })
+        assertEquals(document.toc.map { document.offsetOf(BookPosition(it.chapter, it.block)) }, contents.map { it.offset })
+        assertTrue(contents[0].offset < contents[1].offset)
+        assertEquals(contents, lib.seriesRepository.info(LOCAL_SOURCE, hash).contents)
+    }
+
+    @Test fun aBookWithoutItsCopyHasItsTitleAndNoContents() = runBlocking {
+        val lib = testGraph()
+        val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
+        lib.localBooks.removeCopy(hash)
+        val work = lib.localBooks.work(hash)
+        assertEquals("A Test Book", work.series.title)
+        assertTrue(work.series.sections.isEmpty() && work.contents.isEmpty())
     }
 
     @Test fun importingTwiceKeepsOneRowAndItsStatus() = runBlocking {
@@ -111,6 +132,16 @@ class LocalBooksTest {
         assertTrue(lib.localBooks.hasCopy(kept))
         assertFalse(lib.localBooks.hasCopy(orphan))
         assertTrue(unrelated.isFile())
+    }
+
+    @Test fun pruneDeletesTheReadingCopiesOfAnEarlierRun() = runBlocking {
+        for ((startedAt, stays) in listOf(Long.MAX_VALUE to false, 0L to true)) {
+            val lib = testGraph(clock = { startedAt })
+            lib.booksDir.mkdirs()
+            val copy = (lib.booksDir / "reading-1.part").also { it.writeText("x") }
+            lib.localBooks.prune()
+            assertEquals(stays, copy.isFile())
+        }
     }
 
     @Test fun localSourceHasItsOwnName() {

@@ -11,10 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workKey
 
-/** Settings › Updates › Notifications: tell the user about new uploads from subscriptions; the app also checks for them in the background. */
+/** Settings › Notifications & refresh › Notifications: tell the user about new uploads from subscriptions; the app also checks for them in the background. */
 public val NewUploadsPref: Pref<Boolean> = boolPref("notify.newUploads", PrefScope.SYNCED, false)
 
-/** Which channels notify unless their own bell says otherwise (Settings › Updates › Notifications). */
+/** Which channels notify unless their own bell says otherwise (Settings › Notifications & refresh › Notifications). */
 public enum class NotifyFor { ALL, OFTEN, CHOSEN }
 
 public val NotifyForPref: Pref<NotifyFor> = enumPref("notify.for", PrefScope.SYNCED, NotifyFor.ALL)
@@ -37,11 +37,14 @@ public fun notifies(global: NotifyFor, mode: NotifyMode, tier: WatchTier?): Bool
     }
 }
 
-/** How often the app checks in the background while [NewUploadsPref] is on. */
+/** How often the app runs its background refresh, whether or not new-upload notifications are on. */
 public enum class BackgroundCheck(public val minutes: Long) { MIN_30(30), HOUR_1(60), HOURS_3(180), HOURS_6(360), HOURS_12(720) }
 
 /** Desktop: closing the window hides the app in the system tray, or minimizes it where there is none, instead of quitting. Device-only: another computer may have no tray. */
 public val CloseMinimizesPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}desktop.closeMinimizes", PrefScope.DEVICE, false)
+
+/** Whether the app refreshes followed sources in the background, whether or not new-upload notifications are on (Settings › Notifications & refresh › Notifications). */
+public val BackgroundRefreshPref: Pref<Boolean> = boolPref("refresh.background", PrefScope.SYNCED, true)
 
 public val BackgroundCheckPref: Pref<BackgroundCheck> = enumPref("notify.every", PrefScope.SYNCED, BackgroundCheck.HOUR_1)
 

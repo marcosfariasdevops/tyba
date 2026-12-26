@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
@@ -26,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.reinstallExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.restoreStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.restoreTrust
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockFailuresPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRecoveryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRetryAtPref
@@ -40,6 +42,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.isSavedViewKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.withViewFacets
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -51,6 +58,13 @@ internal val PROXY_LOGIN_KEYS: Set<String> = setOf(ProxyUserPref.key, ProxyPassw
 
 // why: not the failure count or the wait, which belong to the tries made on this device
 internal val LOCK_KEYS: Set<String> = setOf(AppLockPref.key, LockTimeoutPref.key, LockSecretPref.key, LockSecretKindPref.key, LockRecoveryPref.key)
+
+/** The [LOCK_KEYS] a device with this check exports and restores: where the system checks the owner, the app's PIN and recovery code open nothing. */
+private val LockCheck.backedUpKeys: Set<String>
+    get() = when (this) {
+        LockCheck.SYSTEM -> LOCK_KEYS - setOf(LockSecretPref.key, LockSecretKindPref.key, LockRecoveryPref.key)
+        LockCheck.SECRET -> LOCK_KEYS
+    }
 
 // why: an allowlist, so a new device setting stays out of backups until someone decides it belongs to one
 private val PERSONALIZATION_KEYS = listOf(
@@ -64,7 +78,7 @@ private val PERSONALIZATION_KEYS = listOf(
  * Personalization or Network for the device keys listed for them, null for one never backed up. Export and restore ask only this.
  */
 public fun backupSectionOf(key: String): BackupSection? = when {
-    key in PROXY_LOGIN_KEYS || key in LOCK_KEYS || isExtensionSecretKey(key) -> BackupSection.SECRETS
+    key in PROXY_LOGIN_KEYS || key in LOCK_KEYS || key == TelegramKeyPref.key || isExtensionSecretKey(key) -> BackupSection.SECRETS
     PrefScope.of(key) == PrefScope.SYNCED -> BackupSection.SETTINGS
     !key.startsWith(DEVICE_PREFIX) -> null
     key.endsWith(".density") || PERSONALIZATION_KEYS.any { key == it || key.startsWith(if (it.endsWith(".")) it else "$it.") } -> BackupSection.PERSONALIZATION
@@ -90,8 +104,8 @@ internal enum class MergeRule {
     BACKUP_WINS,
 }
 
-/** What the backup tables read and write: the database, the settings (whose secrets are sealed) and the extensions a restore installs again. */
-internal class BackupStores(val db: TybaDatabase, val prefs: PrefStore, val extensions: ExtensionRepository)
+/** What the backup tables read and write: the database, the settings (whose secrets are sealed), the extensions a restore installs again and who opens this device's lock. */
+internal class BackupStores(val db: TybaDatabase, val prefs: PrefStore, val extensions: ExtensionRepository, val lockCheck: LockCheck)
 
 /** What an export carries from one table to the next (indexes other tables refer to). */
 internal class ExportRun {
@@ -197,7 +211,7 @@ internal fun <E, W, K> rowTable(
  */
 internal object BackupTables {
     val all: List<BackupTable<*>> = listOf(
-        subscriptions(), mediaLinks(), groups(),
+        subscriptions(), followStates(), mediaLinks(), groups(),
         rowTable(
             "externalIds", BackupSection.TITLES, "external_ids", BExternalId.serializer(), MergeRule.UNION,
             list = { db.externalIds().list() }, toWire = { BExternalId(it.localKey, it.scheme, it.id, it.origin, it.confirmed) },
@@ -244,7 +258,7 @@ internal object BackupTables {
             list = { db.watchSessions().list() }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
             key = { Triple(it.source, it.itemId, it.startedAtMillis) }, time = null, deleteAll = { db.watchSessions().deleteAll() }, write = { db.watchSessions().insertAll(it) },
         ),
-        updates(),
+        inboxEvents(),
         rowTable(
             "downloads", BackupSection.HISTORY, "downloads", BDownload.serializer(), MergeRule.UNION,
             list = { db.downloads().list() }, toWire = { it.toWire() },
@@ -291,7 +305,13 @@ private fun subscriptions() = backupTable(
     val localSubs = db.subscriptions().list().associateBy { it.key }
     val backupKeys = value.map { SubKey(it.source, it.creatorId) }.toSet()
     // why: deleting every subscription would cascade away the whole feed; only the ones the backup lacks go
-    if (replace) localSubs.values.filter { it.key !in backupKeys }.forEach { db.subscriptions().delete(it.source, it.creatorId) }
+    if (replace) {
+        localSubs.values.filter { it.key !in backupKeys }.forEach {
+            db.subscriptions().delete(it.source, it.creatorId)
+            // why: a backup without inbox events leaves that table alone, and a follow that is gone has nothing pending; what was read stays as history
+            db.inbox().deletePending(it.source, it.creatorId)
+        }
+    }
     for (s in value) {
         val local = localSubs[SubKey(s.source, s.creatorId)]
         val restored = s.toEntity(local)
@@ -379,18 +399,64 @@ private fun groups() = backupTable(
     }
 }
 
-private fun updates() = backupTable(
-    "updates",
-    BackupSection.HISTORY,
-    ListSerializer(BUpdate.serializer()),
-    setOf("updates"),
+private fun followStates() = backupTable(
+    "followStates",
+    BackupSection.TITLES,
+    ListSerializer(BFollowState.serializer()),
+    setOf("follow_states"),
     MergeRule.UNION,
-    export = { db.updates().list().map { it.toWire() } },
+    export = { db.followStates().list().map { it.toWire() } },
 ) { value, replace, _ ->
-    if (replace) db.updates().deleteAll()
-    val have = db.updates().list().associateBy { it.source to it.itemId }
-    // why: a mark read on either device stays read
-    db.updates().upsertAll(value.map { u -> have[u.source to u.itemId]?.let { it.copy(readAtMillis = it.readAtMillis ?: u.readAtMillis) } ?: u.toEntity() })
+    val local = db.followStates().list().associateBy { it.source to it.creatorId }
+    val withFeed = db.feed().subscriptionsWithFeed().mapTo(HashSet()) { it.source to it.creatorId }
+    val rows = value.map { it.toEntity() }.distinctBy { it.source to it.creatorId }.map { restored ->
+        val key = restored.source to restored.creatorId
+        val have = local[key]
+        val generation = maxOf(restored.generation, have?.generation ?: Int.MIN_VALUE)
+        if (have != null && have.generation == generation && have.baselineComplete && key in withFeed) {
+            have
+        } else {
+            // why: a backup has no feed rows, so a completed baseline in it could not tell the restored catalogue from new discoveries
+            restored.copy(generation = generation, baselineComplete = false, baselineAtMillis = null)
+        }
+    }
+    if (replace) db.followStates().deleteAll()
+    db.followStates().upsertAll(rows)
+}
+
+private fun inboxEvents() = backupTable(
+    "inboxEvents",
+    BackupSection.HISTORY,
+    ListSerializer(BInboxEvent.serializer()),
+    setOf("inbox_events"),
+    MergeRule.UNION,
+    export = { db.inbox().list().map { it.toWire() } },
+) { value, replace, _ ->
+    val follows = db.followStates().list().associateBy({ it.source to it.creatorId }, { it.generation })
+    val restored = value.map { it.toEntity() }.filterNot { event ->
+        // why: pending events of an older follow generation must not reappear; acknowledged rows stay as history until retention
+        val generation = follows[event.subSource to event.subCreatorId]
+        event.ackAtMillis == null && generation != null && event.generation < generation
+    }
+    if (replace) {
+        db.inbox().deleteAll()
+        db.inbox().upsertAll(restored)
+    } else {
+        val local = db.inbox().list().associateBy { it.source to it.itemId }
+        val merged = restored.mapNotNull { event ->
+            val have = local[event.source to event.itemId] ?: return@mapNotNull event
+            val localUndone = have.ackAtMillis == null && have.ackOrigin == InboxAckOrigin.UNDONE
+            val keepRestored = when {
+                localUndone -> false
+                event.ackAtMillis == null -> false
+                have.ackAtMillis == null -> true
+                event.ackAtMillis < have.ackAtMillis -> true
+                else -> false
+            }
+            if (keepRestored) event else have
+        }
+        if (merged.isNotEmpty()) db.inbox().upsertAll(merged)
+    }
 }
 
 private fun folders() = backupTable(
@@ -474,7 +540,7 @@ private fun trust() = backupTable(
     replaceKeepsLocal = true,
     export = { BTrust(db.extensions().listRepos().filter { !it.isLocal }.map { it.toWire() }, db.extensions().listGrants().map { it.toWire() }) },
 ) { value, replace, run ->
-    run.droppedGrants += db.restoreTrust(value.repos, value.grants, run.trusted, run.createdAtMillis, replace)
+    run.droppedGrants += restoreTrust(db, value.repos, value.grants, run.trusted, run.createdAtMillis, replace)
 }
 
 private fun extensions() = backupTable(
@@ -484,7 +550,7 @@ private fun extensions() = backupTable(
     setOf("extensions"),
     MergeRule.UNION,
     replaceKeepsLocal = true,
-    afterCommit = { value, _, run -> run.extensions += db.reinstallExtensions(extensions, value) },
+    afterCommit = { value, _, run -> run.extensions += reinstallExtensions(db, extensions, value) },
     export = { db.extensions().list().filter { !it.isLocal }.map { BExtension(it.id, it.repoUrl, it.name, it.version, runCatching { it.parsedManifest().domains }.getOrDefault(emptyList())) } },
 ) { _, _, _ -> }
 
@@ -495,16 +561,26 @@ private fun settingsTable(name: String, section: BackupSection) = backupTable(
     MapSerializer(String.serializer(), String.serializer()),
     setOf("settings"),
     MergeRule.BACKUP_WINS,
-    export = { db.settings().list().filter { backupSectionOf(it.key) == section }.associate { it.key to it.value } },
+    export = { exportedSettings(section) },
 ) { value, replace, _ ->
     if (replace) db.settings().list().filter { backupSectionOf(it.key) == section }.forEach { db.settings().delete(it.key) }
     // why: a backup is untrusted input, so only keys of this section are written, never the app lock or the sync identity
     for ((k, v) in value) if (backupSectionOf(k) == section) db.settings().put(Setting(k, v))
 }
 
+// why: a restored group has a new id, so a saved view finds it by name; the file gives the group's name of today, not the one it had when the view was saved
+private suspend fun BackupStores.exportedSettings(section: BackupSection): Map<String, String> {
+    val rows = db.settings().list().filter { backupSectionOf(it.key) == section }
+    val groupNames = if (rows.any { isSavedViewKey(it.key) }) db.groups().list().associate { it.id.toString() to it.name } else emptyMap()
+    return rows.associate { row ->
+        row.key to if (isSavedViewKey(row.key)) row.value.withViewFacets(GROUP_FACET) { f -> groupNames[f.id]?.let { f.copy(name = it) } } else row.value
+    }
+}
+
 /**
  * The Secrets section, only ever in an encrypted file (ADR 0008). [proxyLogin] belongs to the proxy address [proxy] (its encoded setting) and is
- * restored only onto that address; [lock] holds the app lock's settings, its hashed secret and recovery code; [extensionSecrets] are the extensions' `secret` settings (ADR 0003).
+ * restored only onto that address; [lock] holds the app lock's settings and, from a device whose lock asks for them ([LockCheck]), its hashed secret and recovery code; [extensionSecrets] are the extensions' `secret` settings (ADR 0003);
+ * [telegramKey] is the person's own API key, without the sign-in made with it (ADR 0029).
  */
 @Serializable internal data class BSecrets(
     val proxy: String? = null,
@@ -512,12 +588,13 @@ private fun settingsTable(name: String, section: BackupSection) = backupTable(
     val lock: Map<String, String> = emptyMap(),
     val extensionStore: List<BStored> = emptyList(),
     val extensionSecrets: Map<String, String> = emptyMap(),
+    val telegramKey: String? = null,
 )
 
 /**
  * The backup's values win for the keys it holds, in merge and replace alike, so a restore never turns the lock off or drops a login. The proxy login
- * only goes onto the proxy address it was made for; the lock's secret starts with no failed tries. Stored values of installed extensions follow
- * once the extensions are installed again (ADR 0008): on a merge only the keys this device lacks.
+ * only goes onto the proxy address it was made for, and the Telegram key only where no account is connected; the lock comes back as fits
+ * this device (ADR 0012), its secret with no failed tries. Stored values of installed extensions follow once the extensions are installed again (ADR 0008): on a merge only the keys this device lacks.
  */
 private fun secrets() = backupTable(
     "secrets",
@@ -525,7 +602,7 @@ private fun secrets() = backupTable(
     BSecrets.serializer(),
     setOf("settings", "extension_store"),
     MergeRule.BACKUP_WINS,
-    afterCommit = { value, replace, _ -> db.restoreStore(value.extensionStore, replace) },
+    afterCommit = { value, replace, _ -> restoreStore(db, value.extensionStore, replace) },
     export = {
         // why: opened, since the file is sealed with its own password and goes to a device whose store has another key (ADR 0023)
         val settings = prefs.secrets.list()
@@ -533,7 +610,8 @@ private fun secrets() = backupTable(
         BSecrets(
             proxy = settings.firstOrNull { it.key == PROXY_KEY }?.value,
             proxyLogin = settings.filter { it.key in PROXY_LOGIN_KEYS }.associate { it.key to it.value },
-            lock = settings.filter { it.key in LOCK_KEYS }.associate { it.key to it.value },
+            lock = settings.filter { it.key in lockCheck.backedUpKeys }.associate { it.key to it.value },
+            telegramKey = settings.firstOrNull { it.key == TelegramKeyPref.key }?.value,
             extensionSecrets = settings.filter { isExtensionSecretKey(it.key) }.associate { it.key to it.value },
             extensionStore = db.extensions().listStore().filter { it.extensionId in signed }.map { BStored(it.extensionId, it.key, it.value) },
         )
@@ -542,9 +620,15 @@ private fun secrets() = backupTable(
     if (s.proxy != null && db.settings().get(PROXY_KEY) == s.proxy) {
         for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) prefs.secrets.putRestored(k, v, run)
     }
-    for ((k, v) in s.lock) if (k in LOCK_KEYS) db.settings().put(Setting(k, v))
+    val lock = s.lock.filterKeys { it in lockCheck.backedUpKeys }
+    for ((k, v) in lock) if (k != AppLockPref.key) db.settings().put(Setting(k, v))
+    // why: read after the backup's own PIN is written; a lock with nothing to open it would show as on and never lock (AppLock.following)
+    val opens = lockCheck == LockCheck.SYSTEM || db.settings().get(LockSecretPref.key) != null
+    lock[AppLockPref.key]?.takeIf { opens }?.let { db.settings().put(Setting(AppLockPref.key, it)) }
     for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) prefs.secrets.putRestored(k, v, run)
-    if (LockSecretPref.key in s.lock) {
+    // why: the session of this device works only with the key it was made with
+    if (s.telegramKey != null && db.settings().get(TelegramSessionPref.key) == null) prefs.secrets.putRestored(TelegramKeyPref.key, s.telegramKey, run)
+    if (LockSecretPref.key in lock) {
         db.settings().delete(LockFailuresPref.key)
         db.settings().delete(LockRetryAtPref.key)
     }

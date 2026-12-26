@@ -9,6 +9,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.size.Size
 import coil3.toBitmap
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PageDescramble
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.unsupportedFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.TestScope
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -105,6 +107,27 @@ class ImageDecodersTest {
 
     @Test fun aLossyJpegXlDecodes() = runTest {
         assertColour(BRICK, centre(load("still-lossy.jxl", backgroundScope)), tolerance = 6)
+    }
+
+    @Test fun avifDescrambleSpecValidatesItsCanvas() {
+        val decoded = decodeAvif(fixture("still.avif"), PageDescramble(16, 16))
+        try {
+            assertEquals(16, decoded.width)
+        } finally {
+            decoded.close()
+        }
+        assertFailsWith<IllegalArgumentException> { decodeAvif(fixture("still.avif"), PageDescramble(16, 17)) }
+    }
+
+    @Test fun jpegXlDescrambleSpecValidatesItsCanvasBeforeDecode() {
+        val decoded = decodeJxl(fixture("alpha.jxl"), PageDescramble(8, 8))
+        try {
+            assertEquals(8, decoded.width)
+        } finally {
+            decoded.close()
+        }
+        assertFailsWith<IllegalArgumentException> { decodeJxl(fixture("alpha.jxl"), PageDescramble(8, 9)) }
+        assertFailsWith<IllegalArgumentException> { decodeJxl(fixture("still-lossy.jxl"), PageDescramble(8, 8)) }
     }
 
     @Test fun aRefusedFormatFailsAsUnsupported() = runTest {

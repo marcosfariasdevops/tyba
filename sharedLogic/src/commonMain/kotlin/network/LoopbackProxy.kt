@@ -10,7 +10,7 @@ public abstract class Upstream internal constructor() : AutoCloseable
 
 /**
  * A loopback HTTP proxy: each CONNECT, or plain-http request in absolute form, goes to a connection its dialer opens for its host and port.
- * Clients that take only an HTTP proxy (mpv, ffmpeg, OkHttp) point here; a random password per run keeps other local programs out.
+ * Clients that take only an HTTP proxy (mpv, OkHttp) point here; a random password per run keeps other local programs out.
  */
 public interface LoopbackProxy : AutoCloseable {
     /** The loopback port; reading it starts the proxy. */
@@ -18,7 +18,7 @@ public interface LoopbackProxy : AutoCloseable {
     public val user: String
     public val password: String
 
-    /** The proxy URL with its login, for mpv and ffmpeg. */
+    /** The proxy URL with its login, for mpv. */
     public fun address(): String = "http://$user:$password@127.0.0.1:$port"
 
     /** The Proxy-Authorization value this proxy takes. */
@@ -39,18 +39,21 @@ public interface LoopbackProxies {
     public fun relayClients(proxy: LoopbackProxy): RelayClients
 }
 
+/** A random text for an address on a loopback port, which any local program can reach: only who was given it gets in. */
+internal fun loopbackSecret(): String = secureRandom().nextBytes(18).let { Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(it) }
+
 /** The login of one proxy run: [user], a random [password], and the [authorization] it takes. */
 internal class ProxyLogin {
     val user: String = "tyba"
 
     // why: any local program can reach a loopback port; the password keeps it from borrowing what the proxy dials through
-    val password: String = secureRandom().nextBytes(18).let { Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(it) }
+    val password: String = loopbackSecret()
     val authorization: String = "Basic " + Base64.encode("$user:$password".encodeToByteArray())
 }
 
 /** What a [LoopbackProxy] does with one request head. */
 internal sealed interface ProxyStep {
-    /** Not a request line: close without a reply. */
+    /** Nothing this proxy can read: close without a reply. */
     data object Drop : ProxyStep
 
     /** Answer [reply] and close. */
@@ -61,8 +64,25 @@ internal sealed interface ProxyStep {
 }
 
 internal const val CONNECTION_ESTABLISHED = "HTTP/1.1 200 Connection established\r\n\r\n"
-private const val AUTH_REQUIRED = "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"tyba\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 private const val FORBIDDEN = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+
+private const val UNESCAPED = "\"<>[\\]^`{|}"
+private const val HEX = 16
+private val RANGE_START = Regex("""^bytes=(\d+)-""")
+private val BARE_PERCENT = Regex("%(?![0-9A-Fa-f]{2})")
+
+/** The absolute URI [target] with what [parseUri] does not take after its host escaped: a player asks for an address of a playlist as it is written there. */
+private fun escaped(target: String): String {
+    val path = target.indexOf('/', target.indexOf("://") + "://".length).let { if (it < 0) target.length else it }
+    return target.take(path) + target.drop(path).replace(BARE_PERCENT, "%25").map { if (it in UNESCAPED) "%" + it.code.toString(HEX).uppercase() else it.toString() }.joinToString("")
+}
+
+// why: FFmpeg takes the start of its range from the answer, and before FFmpeg 9 it gives the segment up when a 407 names none, instead of sending the password
+private fun authRequired(headers: List<String>): String {
+    val start = headers.firstOrNull { it.name() == "range" }?.let { RANGE_START.find(it.substringAfter(':').trim()) }?.groupValues?.get(1)
+    val range = if (start == null) "" else "Content-Range: bytes $start-$start\r\n"
+    return "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"tyba\"\r\n${range}Content-Length: 0\r\nConnection: close\r\n\r\n"
+}
 
 private fun String.name() = substringBefore(':').trim().lowercase()
 
@@ -71,15 +91,16 @@ internal fun proxyStep(head: String, authorization: String, allowHost: (String) 
     val lines = head.split("\r\n")
     val (method, target, version) = lines[0].split(" ").takeIf { it.size == 3 } ?: return ProxyStep.Drop
     val headers = lines.drop(1).filter { it.isNotEmpty() }
-    if (headers.none { it.name() == "proxy-authorization" && it.substringAfter(':').trim() == authorization }) return ProxyStep.Refuse(AUTH_REQUIRED)
+    if (headers.none { it.name() == "proxy-authorization" && it.substringAfter(':').trim() == authorization }) return ProxyStep.Refuse(authRequired(headers))
     val connect = method == "CONNECT"
-    val uri = if (connect) null else parseUri(target)?.takeIf { it.scheme.equals("http", ignoreCase = true) && !it.host.isNullOrEmpty() }
+    val uri = if (connect) null else (parseUri(target) ?: parseUri(escaped(target)))?.takeIf { it.scheme.equals("http", ignoreCase = true) && !it.host.isNullOrEmpty() }
     val endpoint = when {
         connect -> hostPort(target, 443)
         uri != null -> uri.host.orEmpty().removeSurrounding("[", "]") to (if (uri.port > 0) uri.port else 80)
         else -> null
     }
-    if (endpoint == null) return ProxyStep.Refuse(gatewayFailure(IOException("not a proxy request")))
+    // why: with a reply, FFmpeg takes an address that cannot be read for a part that the server lacks, and skips it
+    if (endpoint == null) return ProxyStep.Drop
     if (!allowHost(endpoint.first)) return ProxyStep.Refuse(FORBIDDEN)
     val forward = uri?.let {
         // why: one request per connection, a kept-alive one could carry the next request to another host
@@ -91,7 +112,7 @@ internal fun proxyStep(head: String, authorization: String, allowHost: (String) 
 }
 
 /** The reply when the dial failed with [failure]. */
-// why: mpv and ffmpeg show only the status line, so a rejected proxy login says so there instead of a bare 502
+// why: mpv shows only the status line, so a rejected proxy login says so there instead of a bare 502
 internal fun gatewayFailure(failure: Throwable?): String {
     val reason = if ((failure as? IOException)?.isProxyAuthFailure() == true) "Proxy Authentication Failed" else "Bad Gateway"
     return "HTTP/1.1 502 $reason\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"

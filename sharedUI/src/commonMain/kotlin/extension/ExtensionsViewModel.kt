@@ -29,7 +29,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.secretRefusal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
@@ -41,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeysUseCase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -50,6 +55,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The pages of the Extensions category below its entry page; each opens in place with a back arrow, like an extension's own page. */
@@ -60,7 +66,8 @@ internal data class RelayDevice(val id: String, val name: String)
 
 /**
  * What an open extension's page shows besides its manifest (docs/ui.md): the rate limit, the relay route and the devices it can take, the titles language
- * of the source, the comment switches, the values of the declared settings by key ([settings]) with the secrets that have one ([secrets]), and the WebView session.
+ * of the source, the comment switches, the values of the declared settings by key ([settings]) with the secrets that have one ([secrets]) and those just
+ * entered that [secretStore] refused, with the reason ([refusedSecrets]), and the WebView session.
  */
 internal data class ExtensionPageUi(
     val rate: RateLimit = RateLimit.Auto,
@@ -71,12 +78,14 @@ internal data class ExtensionPageUi(
     val comments: CommentSurfaces = CommentSurfaces(),
     val settings: Map<String, String?> = emptyMap(),
     val secrets: Set<String> = emptySet(),
+    val refusedSecrets: Map<String, SecretFailure> = emptyMap(),
+    val secretStore: SecretBackend? = null,
     val webView: WebViewSessionSummary = WebViewSessionSummary(),
     val webViewAvailable: Boolean = false,
 )
 
 /**
- * What Settings › Extensions draws (docs/ui.md). [installed] is null until the first query answers, so the first frame is not "none installed";
+ * What Settings › Sources & extensions draws (docs/ui.md). [installed] is null until the first query answers, so the first frame is not "none installed";
  * [page] is the page open below the entry page and [openId] the extension whose own page is open, with [extension] its settings. [sources], [keys],
  * [sourceOrder] (null while it loads) and [titlesGlobal] are what the entry page, the source order page and the pages' rows show.
  */
@@ -95,7 +104,7 @@ internal data class ExtensionsUiState(
 )
 
 /**
- * Settings › Extensions' state over [extensions] (docs/ui.md): the repos, the installed extensions and their domain grants, and which page is open.
+ * Settings › Sources & extensions' state over [extensions] (docs/ui.md): the repos, the installed extensions and their domain grants, and which page is open.
  * The open page and extension live in [handle], so they survive process death.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -113,6 +122,9 @@ internal class ExtensionsViewModel(
 ) : ViewModel() {
     private val page = handle.getMutableStateFlow(PAGE, "")
     private val open = handle.getMutableStateFlow(OPEN, "")
+
+    // why: of the open extension only, by the setting's key
+    private val refusedSecrets = MutableStateFlow<Map<String, SecretFailure>>(emptyMap())
 
     // why: the global other-languages rule, resolved the same way the host resolves it (docs/library.md)
     private val titlesGlobal = combine(prefs.prefState(OtherLanguagesPref), prefs.prefState(TitlesLanguagePref)) { stored, legacy ->
@@ -170,8 +182,8 @@ internal class ExtensionsViewModel(
             extensions.observeWebViewSession(id).onStart { emit(WebViewSessionSummary()) },
         ) { c, d, m, w -> Live(c, d, m[id], w) }
         val available = device.webView?.available == true
-        return combine(stored, live) { s, l ->
-            ExtensionPageUi(s.rate, s.relay, l.devices, l.moved, s.titlesOwn, l.comments, s.settings, s.secrets, l.webView, available)
+        return combine(stored, live, refusedSecrets) { s, l, refused ->
+            ExtensionPageUi(s.rate, s.relay, l.devices, l.moved, s.titlesOwn, l.comments, s.settings, s.secrets, refused, prefs.secretStore, l.webView, available)
         }
     }
 
@@ -182,6 +194,7 @@ internal class ExtensionsViewModel(
 
     /** Opens the page of the extension [id], or closes it for null. */
     fun openExtension(id: String?) {
+        refusedSecrets.value = emptyMap()
         open.value = id.orEmpty()
     }
 
@@ -228,9 +241,13 @@ internal class ExtensionsViewModel(
         viewModelScope.launch { prefs.set(extensionSettingPref(id, key), value) }
     }
 
-    /** Stores [value] (null clears it) for the secret [key] of [id]; the value is never read back. */
+    /** Stores [value] (null clears it) for the secret [key] of [id], the open extension; the value is never read back, and one the secret store refuses is named in the page. */
     fun setSecret(id: String, key: String, value: String?) {
-        viewModelScope.launch { prefs.set(extensionSecretPref(id, key), value) }
+        viewModelScope.launch {
+            val refusal = secretRefusal { prefs.set(extensionSecretPref(id, key), value) }
+            // why: the store can take long to answer, and by then another extension may be open
+            if (open.value == id) refusedSecrets.update { if (refusal == null) it - key else it + (key to refusal) }
+        }
     }
 
     /** Sets the search key of the source [source]. */

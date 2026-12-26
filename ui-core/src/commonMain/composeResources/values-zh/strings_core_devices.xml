@@ -1,5 +1,5 @@
 <resources>
-    <string name="settings_devices_hint">与你的其他设备同步</string>
+    <string name="settings_devices_hint">配对、同步、备份、导入与导出</string>
     <string name="devices_section_this">本设备</string>
     <string name="devices_section_paired">你的设备</string>
     <string name="devices_sync">与我的设备同步</string>
@@ -51,4 +51,10 @@
     <string name="devices_network_vpn">同时通过 VPN</string>
     <string name="devices_network_vpn_hint">开启 VPN 时，即使在其他网络上，也与按地址添加的设备同步。</string>
     <string name="pair_scan">扫描二维码</string>
+    <string name="scan_hint">将相机对准配对二维码</string>
+    <string name="scan_hint_watch">将相机对准观看会话邀请二维码</string>
+    <string name="scan_hint_wireguard">将相机对准 WireGuard 配置二维码</string>
+    <string name="scan_permission_denied">扫描二维码需要相机权限</string>
+    <string name="scan_preview_description">用于扫描二维码的相机画面</string>
+    <string name="scan_open_settings">打开“设置”</string>
 </resources>

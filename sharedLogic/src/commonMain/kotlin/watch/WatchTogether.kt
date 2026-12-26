@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -50,6 +51,9 @@ public class WatchTogether internal constructor(
 
     /** The session this device takes part in: set once hosting, or once a guest is admitted; null otherwise. */
     public val session: StateFlow<SessionControl?> = control.asStateFlow()
+
+    /** Whether this platform can host or join a session at all ([SyncSockets.available]); without it [host] and [join] fail. */
+    public val available: Boolean get() = sockets.available
 
     init {
         if (probe != null) {

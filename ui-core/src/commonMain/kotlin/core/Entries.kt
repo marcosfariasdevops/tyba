@@ -13,12 +13,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.entryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.sectionTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Measure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.measure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.unreadFormatOf
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_chapter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_episode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_issue
@@ -31,11 +34,13 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_chapter_short
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_episode_short
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_issue_short
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_label_join
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_page_progress
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_chapter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_episode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_issue
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_track
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_track_short
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_n
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_progress
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_arc_n
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_arc_short
@@ -52,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_empty_issue
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_empty_track
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_likes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable_format
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable_reason
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_views
 import org.jetbrains.compose.resources.StringResource
@@ -105,6 +111,10 @@ public fun entryCountText(term: EntryTerm, count: Int): String = when (term) {
     EntryTerm.ISSUE -> pluralStringResource(CoreRes.plurals.entries_count_issue, count, count)
     EntryTerm.TRACK -> pluralStringResource(CoreRes.plurals.entries_count_track, count, count)
 }
+
+/** Entry [numbers] that are text already ("1–10"), in the series' own term: "Ch. 1–10". */
+@Composable
+fun entryNumbers(terms: Terms, numbers: String): String = stringResource(terms.entry.short(), numbers)
 
 private fun SectionTerm.numbered(): StringResource = when (this) {
     SectionTerm.SEASON -> CoreRes.string.section_season_n
@@ -170,10 +180,6 @@ fun entryLabel(terms: Terms, section: Int?, number: Double?): String? {
 @Composable
 fun entryMeta(ref: EntryRef, terms: Terms): String = listOfNotNull(ref.seriesTitle, entryLabel(terms, ref.section, ref.number)).joinToString(" · ")
 
-/** "Series title · S2 E5" for a playing entry, else null. */
-@Composable
-fun nowPlayingEntryLine(n: NowPlaying): String? = n.entryRef?.let { entryMeta(it, Terms.of(n.item.type)) }?.ifEmpty { null }
-
 /** The line under an item's title: an entry names its series and place, anything else its creator(s). */
 @Composable
 fun creatorLine(item: PlayItem, copies: List<FeedItem> = emptyList()): String? = item.entry?.let { entryMeta(it, Terms.of(item.type)) } ?: item.channelTargets(copies).map { it.creator }.channelLabel().ifEmpty { null }
@@ -184,6 +190,38 @@ fun pageProgress(e: HistoryEntry?): String? {
     val label = e?.progress?.pageLabel ?: return null
     return stringResource(CoreRes.string.reader_page_progress, label.page, label.count)
 }
+
+/** "12:30": where a timed entry stopped, without its length, for a row whose thumbnail shows it. */
+fun timePosition(e: HistoryEntry?): String? = e?.progress?.resumeMillis?.takeIf { it > 0 }?.let { duration(it / 1000) }
+
+/**
+ * How far entry [e] of a list is read or watched: "Page 7 of 24", "42%" or "11 min left", with the length its source gives ([lengthSeconds]) while
+ * history knows none. Null for one not begun or finished.
+ */
+@Composable
+fun entryPlace(e: HistoryEntry?, lengthSeconds: Long? = null): String? {
+    val progress = e?.progress?.takeUnless { it.finished } ?: return null
+    progress.pageLabel?.let { return stringResource(CoreRes.string.entry_page_progress, it.page, it.count) }
+    progress.percent?.let { return if (it > 0) stringResource(CoreRes.string.book_row_percent, it) else null }
+    return when (e.type.measure) {
+        Measure.TEXT -> null
+        Measure.PAGES -> stringResource(CoreRes.string.reader_page_n, progress.resumePage + 1)
+        Measure.TIME -> timeLeft(e, lengthSeconds)
+    }
+}
+
+/** "25 min left": what is still to go of an entry begun, or where it is while its length is not known; null for one not begun, and for one that is not measured in time. */
+@Composable
+fun timeLeft(seen: HistoryEntry?, lengthSeconds: Long? = null): String? {
+    // why: a position under a second reads as 0:00, an entry opened and not begun
+    if (seen == null || seen.type.measure != Measure.TIME || seen.positionMillis < 1000) return null
+    val length = seen.durationMillis?.takeIf { it > 0 } ?: lengthSeconds?.takeIf { it > 0 }?.let { it * 1000 } ?: return duration(seen.positionMillis / 1000)
+    return timeLeftText(length - seen.positionMillis)
+}
+
+/** Where the entry a page continues with goes on, as its button says it, from its history row: "42%", "12:30". Null where it starts over, and for a comic, whose row says the page. */
+@Composable
+fun resumePosition(e: HistoryEntry?): String? = e?.progress?.percent?.let { stringResource(CoreRes.string.book_row_percent, it) } ?: timePosition(e)
 
 /** The counts a source shows for an entry, as one line: "1.2K views · 34 likes · 12 comments"; null when it shows none (API 1.29.0). */
 @Composable
@@ -196,14 +234,22 @@ fun entryStats(stats: ItemStats?): String? {
     ).joinToString(" · ").ifEmpty { null }
 }
 
+/** What the app says of an item its source lists and cannot open, for the [reason] it holds, and what that is about. */
+fun unavailableWords(reason: String): Pair<StringResource, String> {
+    val format = unreadFormatOf(reason)
+    return when {
+        format != null -> CoreRes.string.series_unavailable_format to format
+        reason.isBlank() -> CoreRes.string.series_unavailable to ""
+        else -> CoreRes.string.series_unavailable_reason to reason
+    }
+}
+
 /**
  * The line under an entry's title: why the source cannot open it, then the counts it shows (API 1.29.0). Null when it has neither.
  * The item stays listed; the app tells the reason when a tap is refused.
  */
 @Composable
 fun entryStatus(item: PlayItem): String? = listOfNotNull(
-    item.unavailable?.let { reason ->
-        if (reason.isBlank()) stringResource(CoreRes.string.series_unavailable) else stringResource(CoreRes.string.series_unavailable_reason, reason)
-    },
+    item.unavailable?.let { unavailableWords(it).let { (words, about) -> stringResource(words, about) } },
     entryStats(item.stats),
 ).joinToString(" · ").ifEmpty { null }

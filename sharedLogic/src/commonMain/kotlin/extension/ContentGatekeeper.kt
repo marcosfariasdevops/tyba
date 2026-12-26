@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedReads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.creatorId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.pendingParts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
@@ -19,17 +21,22 @@ public class ContentGatekeeper internal constructor(
     private val prefs: PrefStore,
     // why: lazy, since the feed's reads are built over the library that builds this
     private val feedReads: Lazy<FeedReads>,
+    private val builtIns: BuiltInSourceRegistry,
 ) {
-    /** The age limit, SFW mode and its style now, with the keys of installed adult and mixed sources (docs/library.md). */
+    /** The age limit, SFW mode and its style now, with the keys of the adult and mixed sources, installed and built in, and of the ids alone that stored rows keep ([byIdAlone]) (docs/library.md). */
     public fun contentGate(): Flow<ContentGate> = combine(
         prefs.pref(MaxContentRatingPref),
         prefs.pref(SfwModePref),
         prefs.pref(SfwStylePref),
         db.extensions().observeInstalled().map { exts -> exts.flatMap { it.browseSources() } }.distinctUntilChanged(),
-    ) { max, sfw, style, sources -> contentGateOf(max, sfw, style, sources) }.distinctUntilChanged()
+        builtIns.rated.distinctUntilChanged(),
+    ) { max, sfw, style, installed, builtIn -> contentGateOf(max, sfw, style, installed + builtIn + builtIn.byIdAlone(), stored = installed.byIdAlone()) }.distinctUntilChanged()
 
     /** [rows] without the rows the gate hides; blurred rows stay for the UI to blur. */
     internal fun <T : ItemRow> gated(rows: Flow<List<T>>): Flow<List<T>> = combine(rows, contentGate()) { list, gate -> gate.visible(list) }
+
+    /** As [gated], for the stored rows a page fetched from its source shows ([ContentGate.livePage]). */
+    internal fun <T : ItemRow> gatedOnPage(rows: Flow<List<T>>): Flow<List<T>> = combine(rows, contentGate()) { list, gate -> gate.livePage().visible(list) }
 
     /** The gate as it is now, for work that cannot observe (a notification about to be posted). */
     internal suspend fun contentGateNow(): ContentGate = contentGate().first()
@@ -38,12 +45,23 @@ public class ContentGatekeeper internal constructor(
     public fun hiddenBy(list: StoredList): Flow<HiddenBy?> {
         val rows: Flow<List<ItemRow>> = when (list) {
             StoredList.History -> db.history().observe()
-            StoredList.Updates -> db.updates().observe()
+
+            // why: the Inbox is read grouped, and a group part has one source and rating, so its events need no read of their own
+            StoredList.Inbox -> return combine(db.pendingParts(prefs), contentGate()) { parts, gate ->
+                gate.emptiedBy(parts, { it.source }, { it.contentRating }, { it.creatorId }, { true })
+            }.distinctUntilChanged()
+
             StoredList.Queue -> db.queue().observe()
+
             StoredList.Bookmarks -> db.bookmarks().observeAll()
+
             StoredList.Downloads -> db.downloads().observe()
+
             is StoredList.Playlist -> db.playlists().observeEntries(list.id)
-            is StoredList.ChannelItems -> db.feed().observeByCreator(list.source, list.creatorId)
+
+            // why: the channel page lists these
+            is StoredList.ChannelItems -> return combine(db.feed().observeByCreator(list.source, list.creatorId), contentGate()) { r, gate -> gate.livePage().emptiedBy(r) }.distinctUntilChanged()
+
             is StoredList.Feed -> feedReads.value.beforeGate(list.filter, list.limit, list.text)
         }
         return combine(rows, contentGate()) { r, gate -> gate.emptiedBy(r) }.distinctUntilChanged()

@@ -1,11 +1,4 @@
 <resources>
     <string name="nav_browse">Explorar</string>
     <string name="nav_library">Biblioteca</string>
-    <string name="feed_view_close">Fechar opções de visualização</string>
-    <string name="feed_filter">Filtrar</string>
-    <string name="feed_filter_sources">Fonte</string>
-    <string name="common_search">Buscar</string>
-    <string name="layout_title">Layout</string>
-    <string name="common_expanded">Expandido</string>
-    <string name="common_collapsed">Recolhido</string>
 </resources>

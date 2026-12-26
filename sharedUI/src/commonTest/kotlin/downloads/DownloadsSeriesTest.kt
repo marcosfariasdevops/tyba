@@ -60,10 +60,74 @@ class DownloadsSeriesTest : UiTest() {
         assertEquals("0 of 2 · 2 left", seriesSummary(s, words(s)))
     }
 
-    @Test fun kindChipsShowOnlyWithBothKinds() {
-        assertEquals(listOf(DownloadFilter.ALL, DownloadFilter.IN_PROGRESS), downloadFilters(listOf(row("1"))))
-        assertEquals(listOf(DownloadFilter.ALL, DownloadFilter.IN_PROGRESS), downloadFilters(listOf(row("v", type = ContentType.VIDEO, number = null))))
-        assertEquals(DownloadFilter.entries, downloadFilters(listOf(row("1"), row("v", type = ContentType.VIDEO, number = null))))
+    @Test fun aSeriesAnyChapterOfWhichIsLeftShowsWithAllOfThem() {
+        val rows = listOf(row("1", size = 5), row("2", DownloadStatus.FAILED, number = 2.0), row("v", type = ContentType.VIDEO, number = null))
+        val series = seriesDownloads(rows)
+        val shown = shownDownloads(rows.filter { it.state == DownloadState.FAILED }, series, "", DownloadSort.RECENT)
+        assertEquals(listOf(2), shown.series.map { it.rows.size })
+        assertEquals(emptyList(), shown.items)
+        assertEquals(series, shownDownloads(rows, series, "sériés a", DownloadSort.RECENT).series)
+        assertEquals(listOf("v"), shownDownloads(rows, series, "title v", DownloadSort.RECENT).items.map { it.itemId })
+    }
+
+    private fun video(id: String, size: Long, status: DownloadStatus = DownloadStatus.DONE) = row(id, status, ContentType.VIDEO, number = null, size = size)
+
+    @Test fun theOrderAppliesToSeriesAndItemsTogether() {
+        val rows = listOf(video("b", 1), video("z", 3), row("1", size = 2))
+        fun titles(sort: DownloadSort) = shownDownloads(rows, seriesDownloads(rows), "", sort).rows.map { it.title }
+        assertEquals(listOf("Series A", "Title b", "Title z"), titles(DownloadSort.TITLE))
+        assertEquals(listOf("Title z", "Series A", "Title b"), titles(DownloadSort.SIZE))
+    }
+
+    @Test fun theSizeOrderCountsWhatHasArrivedOfASeriesToo() {
+        val rows = listOf(
+            row("1", size = 2),
+            row("2", DownloadStatus.RUNNING, number = 2.0).copy(downloadedBytes = 5),
+            video("half", 0, DownloadStatus.PAUSED).copy(downloadedBytes = 6),
+            video("gone", 9, DownloadStatus.MISSING),
+        )
+        assertEquals(listOf("Series A", "Title half", "Title gone"), shownDownloads(rows, seriesDownloads(rows), "", DownloadSort.SIZE).rows.map { it.title })
+    }
+
+    @Test fun theNewestOrderPutsWhatIsOnItsWayFirst() {
+        val rows = listOf(video("new", 1).copy(createdAtMillis = 9), video("old", 1).copy(createdAtMillis = 2), video("waits", 0, DownloadStatus.QUEUED))
+        assertEquals(listOf("waits", "new", "old"), shownDownloads(rows, emptyList(), "", DownloadSort.RECENT).items.map { it.itemId })
+    }
+
+    @Test fun episodesOfOneSeriesAreOneRowAndNoneShowsTwice() {
+        fun episode(id: String, n: Double) = row(id, type = ContentType.VIDEO, number = n)
+        val rows = listOf(episode("1", 1.0), episode("2", 2.0), video("v", 1))
+        val shown = shownDownloads(rows, seriesDownloads(rows), "", DownloadSort.TITLE)
+        assertEquals(listOf("Series A", "Title v"), shown.rows.map { it.title })
+    }
+
+    @Test fun whatIsGoingOnSpeaksForARowBeforeWhatFailedOrIsDone() {
+        fun state(vararg s: DownloadStatus) = rowState(s.mapIndexed { i, it -> row("$i", it) })
+        assertEquals(RowState.DOWNLOADING, state(DownloadStatus.FAILED, DownloadStatus.QUEUED, DownloadStatus.RUNNING))
+        assertEquals(RowState.QUEUED, state(DownloadStatus.DONE, DownloadStatus.PAUSED, DownloadStatus.QUEUED))
+        assertEquals(RowState.PAUSED, state(DownloadStatus.FAILED, DownloadStatus.PAUSED))
+        assertEquals(RowState.FAILED, state(DownloadStatus.DONE, DownloadStatus.FAILED, DownloadStatus.MISSING))
+        assertEquals(RowState.MISSING, state(DownloadStatus.DONE, DownloadStatus.MISSING))
+        assertEquals(RowState.DONE, state(DownloadStatus.DONE))
+    }
+
+    @Test fun aSeriesBarCountsThePartOfTheEntryOnItsWay() {
+        val rows = listOf(row("1"), row("2", DownloadStatus.RUNNING, number = 2.0).copy(pagesDone = 5, pageCount = 10), row("3", DownloadStatus.QUEUED, number = 3.0), row("4", number = 4.0))
+        assertEquals(0.625f, seriesDownloads(rows).single().arrived)
+        assertNull(seriesDownloads(listOf(row("1"))).single().arrived)
+    }
+
+    @Test fun aSeriesPlaysTheFirstDoneEntryNotWatchedYet() {
+        val s = seriesDownloads(listOf(row("1"), row("2", number = 2.0), row("3", DownloadStatus.QUEUED, number = 3.0))).single()
+        assertEquals("2", s.next { it.itemId == "1" }?.itemId)
+        assertEquals("1", s.next { true }?.itemId)
+        assertNull(seriesDownloads(listOf(row("3", DownloadStatus.QUEUED))).single().next { false })
+    }
+
+    @Test fun aSizeIsInTheUnitPeopleReadItIn() {
+        assertEquals("640 MB", bytes(640_000_000))
+        assertEquals("8.4 GB", bytes(8_400_000_000))
+        assertEquals("41 GB", bytes(41_200_000_000))
     }
 
     @Test fun chapterRowOffersOneActionPerState() {
@@ -76,10 +140,10 @@ class DownloadsSeriesTest : UiTest() {
     }
 
     @Test fun bulkPausesWhileRunningThenResumes() {
-        assertEquals(DownloadAction.PAUSE, seriesBulkAction(seriesDownloads(listOf(row("1", DownloadStatus.QUEUED), row("2", DownloadStatus.PAUSED, number = 2.0))).single()))
-        assertEquals(DownloadAction.RESUME, seriesBulkAction(seriesDownloads(listOf(row("1"), row("2", DownloadStatus.PAUSED, number = 2.0))).single()))
-        assertEquals(DownloadAction.RESUME, seriesBulkAction(seriesDownloads(listOf(row("1", DownloadStatus.FAILED, error = "HTTP 503"))).single()))
-        assertNull(seriesBulkAction(seriesDownloads(listOf(row("1"), row("2", DownloadStatus.FAILED, number = 2.0, error = UNAVAILABLE_ERROR))).single()))
+        assertEquals(DownloadAction.PAUSE, bulkAction(listOf(row("1", DownloadStatus.QUEUED), row("2", DownloadStatus.PAUSED, number = 2.0))))
+        assertEquals(DownloadAction.RESUME, bulkAction(listOf(row("1"), row("2", DownloadStatus.PAUSED, number = 2.0))))
+        assertEquals(DownloadAction.RESUME, bulkAction(listOf(row("1", DownloadStatus.FAILED, error = "HTTP 503"))))
+        assertNull(bulkAction(listOf(row("1"), row("2", DownloadStatus.FAILED, number = 2.0, error = UNAVAILABLE_ERROR))))
     }
 
     @Test fun chapterNumberDropsTheWholePart() {

@@ -227,6 +227,20 @@ class PlayerScreenStateTest {
         assertIs<PlayerSnack.Failed>(t.s.snackFor(PlayerNotice.Failed("other")))
     }
 
+    @Test fun anEntryThatWasNotFoundIsLookedForAgainForTheSameItemOnly() = runTest {
+        val t = screen()
+        t.controller.play(rss("a"))
+        t.controller.play(rss("b"))
+        val stale = assertIs<PlayerSnack.EntryFailed>(t.s.snackFor(PlayerNotice.EntryFailed(forward = false)))
+        t.controller.play(rss("c"))
+        stale.retry()
+        runCurrent()
+        assertEquals("c", t.controller.nowPlaying.value?.item?.itemId)
+        t.engine.seekTo(8_000)
+        assertIs<PlayerSnack.EntryFailed>(t.s.snackFor(PlayerNotice.EntryFailed(forward = false))).retry()
+        until { t.controller.nowPlaying.value?.item?.itemId == "b" }
+    }
+
     @Test fun aKeyTheControllerHandlesNeverReachesTheLocalActions() = runTest {
         val t = screen()
         t.controller.play(rss("a"))
@@ -288,7 +302,7 @@ class PlayerScreenStateTest {
         assertNull(t.s.flash)
     }
 
-    @Test fun theControlsHideWhilePlayingUnlessAMenuIsOpen() = runTest {
+    @Test fun theControlsHideWhilePlayingUnlessADialogIsOpen() = runTest {
         val t = screen()
         t.s.syncAutoHide(playing = true)
         advanceTimeBy(2_999)
@@ -297,19 +311,33 @@ class PlayerScreenStateTest {
         assertFalse(t.s.controlsShown)
         t.s.poke()
         assertTrue(t.s.controlsShown)
-        t.s.menu = Menu.Settings
+        t.s.translating = true
         t.s.syncAutoHide(playing = true)
         advanceTimeBy(10_000)
         assertTrue(t.s.controlsShown)
     }
 
-    @Test fun toggleRemainingTimeFlipsState() = runTest {
+    @Test fun aPressOnTheTimeSwapsItAndBack() = runTest {
         val t = screen()
-        assertFalse(t.s.showRemainingTime)
-        t.s.toggleRemainingTime()
-        assertTrue(t.s.showRemainingTime)
-        t.s.toggleRemainingTime()
-        assertFalse(t.s.showRemainingTime)
+        assertFalse(t.s.timeSwapped)
+        t.s.swapTime()
+        assertTrue(t.s.timeSwapped)
+        t.s.swapTime()
+        assertFalse(t.s.timeSwapped)
+    }
+
+    @Test fun thePanelButtonBringsBackAListAndLeavingTheaterClosesOnlyLists() = runTest {
+        val t = screen()
+        t.s.toggleTheater()
+        t.s.openDrawer(PlayerDrawerTab.CHAPTERS)
+        t.s.openDrawer(PlayerDrawerTab.OPTIONS)
+        assertEquals(PlayerDrawerTab.CHAPTERS, t.s.lastDrawerTab)
+        t.s.toggleTheater()
+        assertEquals(PlayerDrawerTab.OPTIONS, t.s.drawerTab)
+        t.s.toggleTheater()
+        t.s.openDrawer(PlayerDrawerTab.QUEUE)
+        t.s.toggleTheater()
+        assertNull(t.s.drawerTab)
     }
 
     @Test fun openDrawerKeepsControlsShownWhilePlayingAndCollapseClosesItFirst() = runTest {
@@ -353,6 +381,19 @@ class PlayerScreenStateTest {
         t.s.collapse()
         assertFalse(t.s.controlsLocked)
         assertEquals(0, t.collapsed)
+    }
+
+    @Test fun leavingTheVideoLeavesItsLockAndDrawerBehind() = runTest {
+        val t = screen()
+        t.controller.play(rss("a"))
+        t.s.lockControls()
+        t.s.leaveVideo()
+        assertFalse(t.s.controlsLocked)
+        t.s.openDrawer(PlayerDrawerTab.CHAPTERS)
+        t.s.leaveVideo()
+        assertNull(t.s.drawerTab)
+        t.s.collapse()
+        assertEquals(1, t.collapsed, "the first press collapses")
     }
 
     @Test fun holdSpeedBoostsTemporarilyAndRestoresPreviousSpeed() = runTest {

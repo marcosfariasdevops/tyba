@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.matchPending
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookContentsEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -22,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.recordsHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.consumeInbox
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
@@ -36,7 +38,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberSeriesIds
  * A series page's header (ADR 0019). [followed]: a SERIES subscription exists for it. [error]: series() failed and [series] is the
  * cached copy or, failing that, what the subscription knows (no sections).
  */
-public data class SeriesInfo(val source: String, val series: Series, val followed: Boolean, val error: String? = null)
+public data class SeriesInfo(
+    val source: String,
+    val series: Series,
+    val followed: Boolean,
+    val error: String? = null,
+    /** Typed cause of [error] while in memory; cleared on success and retry. */
+    val errorCause: Throwable? = null,
+    /** A local book's table of contents; empty for any other series, and for a book without one. */
+    val contents: List<BookContentsEntry> = emptyList(),
+)
 
 // why: cached section pages written before inheritance can still hold unrated entries
 internal fun Page<Item>.withCachedSeriesRating(rating: ContentRating?, max: ContentRating): Page<Item> {
@@ -95,7 +106,7 @@ internal class SeriesFeed(
     /** Stores what a refresh read of a followed series: its title, poster, link, description and genres on the subscription, and the series in the cache. A blank field keeps the old value. */
     private suspend fun keepSeriesDetails(sub: Subscription, series: Series) {
         sourceCalls.write(CacheEntry.series(sub.source, sub.creatorId), series)
-        db.rememberSeriesIds(clock, sub.source, series, sub.creatorId)
+        rememberSeriesIds(db, clock, sub.source, series, sub.creatorId)
         val next = sub.copy(
             name = series.title.ifBlank { sub.name },
             avatar = series.poster?.takeIf { it.isNotBlank() } ?: sub.avatar,
@@ -124,7 +135,7 @@ internal class SeriesFeed(
                     val comic = item.type.paged
                     val base = row ?: HistoryEntry(
                         source, item.id, item.type, item.title, item.url, item.creator?.id, item.creator?.name, item.thumbnail,
-                        lastWatchedAtMillis = p.addedAtMillis, entry = item.entry ?: ref, thumbnails = item.thumbnails, contentRating = item.contentRating,
+                        lastWatchedAtMillis = p.addedAtMillis, entry = item.entry ?: ref, thumbnails = item.thumbnails, contentRating = item.contentRating, kind = item.kind,
                     )
                     val next = when {
                         p.finished && row?.finished != true -> {
@@ -141,6 +152,7 @@ internal class SeriesFeed(
                     }
                     if (next != null) {
                         db.history().upsert(next)
+                        consumeInbox(db, next.source, next.itemId, item.entry ?: next.entry ?: ref, next.lastWatchedAtMillis)
                         written += next
                     }
                 }
@@ -153,8 +165,11 @@ internal class SeriesFeed(
     }
 }
 
-/** What a series page's Continue plays (ADR 0019): [item], and [resume] when it carries on from history rather than starting the series. */
-public data class SeriesContinue(val item: PlayItem, val resume: Boolean)
+/**
+ * What a series page's Continue shows (ADR 0019): [item], and [resume] when it carries on from history rather than starting the series. Not [known], [item] is the entry
+ * finished last, as what follows it is more pages away than a lookup nobody asked for reads: a press looks for it with [SeriesRepository.entryToContinue].
+ */
+public data class SeriesContinue(val item: PlayItem, val resume: Boolean, val known: Boolean = true)
 
 /** How far the user is in one section of a series: its entries finished and whether one is part read. */
 public data class SectionReads(val finished: Int, val started: Boolean)

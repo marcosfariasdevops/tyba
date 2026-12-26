@@ -28,8 +28,31 @@ public interface SecretVault {
     public suspend fun open(sealed: ByteArray, aad: ByteArray): ByteArray
 }
 
-/** The secret store could not seal or open a value. */
-public class SecretVaultException(message: String, cause: Throwable? = null) : Exception(message, cause)
+/** Why a [SecretVault] could not seal or open a value. */
+public enum class SecretFailure {
+    /** The store answered, and nothing it has opens the value: its key is lost, or the value was changed or sealed for something else. */
+    DOES_NOT_OPEN,
+
+    /** The device keeps the store closed until its owner unlocks it once after a restart. */
+    LOCKED,
+
+    /** The system refuses this app the store because of how the app was signed. */
+    NOT_ENTITLED,
+
+    /** The store did not answer, for any other reason. */
+    STORE_FAILED,
+}
+
+/** The secret store could not seal or open a value. Only [SecretFailure.DOES_NOT_OPEN] says that the value is lost; after any other [reason] it may open later. */
+public class SecretVaultException(message: String, cause: Throwable? = null, public val reason: SecretFailure = SecretFailure.STORE_FAILED) : Exception(message, cause)
+
+/** Runs [write], which stores a secret on behalf of the user: null once it did, or why the secret store refused, for the screen to say. */
+public inline fun secretRefusal(write: () -> Unit): SecretFailure? = try {
+    write()
+    null
+} catch (e: SecretVaultException) {
+    e.reason
+}
 
 private const val KEY_BYTES = 32
 private const val NONCE_BYTES = 12
@@ -47,12 +70,12 @@ public class AesGcmVault(override val store: SecretBackend, private val key: sus
     }
 
     override suspend fun open(sealed: ByteArray, aad: ByteArray): ByteArray {
-        if (sealed.size < NONCE_BYTES + TAG_BITS / Byte.SIZE_BITS) throw SecretVaultException("too short to be sealed")
+        if (sealed.size < NONCE_BYTES + TAG_BITS / Byte.SIZE_BITS) throw SecretVaultException("too short to be sealed", reason = SecretFailure.DOES_NOT_OPEN)
         val k = aesKey()
         return try {
             aesGcmOpen(k, sealed.copyOf(NONCE_BYTES), TAG_BITS, aad, sealed.copyOfRange(NONCE_BYTES, sealed.size))
         } catch (e: AuthenticationFailed) {
-            throw SecretVaultException("does not open", e)
+            throw SecretVaultException("does not open", e, SecretFailure.DOES_NOT_OPEN)
         }
     }
 

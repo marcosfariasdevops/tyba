@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -20,7 +21,7 @@ import kotlin.test.Test
 
 private const val WAIT = 30_000L
 
-/** The Subscriptions "Media links" chip: on it lists only media link rows, off it lists everything again. */
+/** The "Media links" status in the filters of Subscriptions: it leaves only the media link rows, and its chip gives everything back. */
 @OptIn(ExperimentalTestApi::class)
 class SubscriptionsLinkFilterTest : UiTest() {
     private val alpha = Subscription("rss", "https://h/alpha", "Alpha")
@@ -33,7 +34,7 @@ class SubscriptionsLinkFilterTest : UiTest() {
     private fun ComposeUiTest.count(vararg tags: String) = tags.sumOf { onAllNodesWithTag(it).fetchSemanticsNodes().size }
     private fun ComposeUiTest.await(count: Int, vararg tags: String) = waitUntil(timeoutMillis = WAIT) { count(*tags) == count }
 
-    @Test fun theChipHidesTheStandaloneRowsAndShowsThemAgain() = runComposeUiTest(1000, 800) {
+    @Test fun theFilterHidesTheStandaloneRowsAndItsChipShowsThemAgain() = runComposeUiTest(1000, 800) {
         runBlocking {
             db.subscriptions().insertIgnore(listOf(alpha, clips, gamma))
             graph.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
@@ -41,19 +42,25 @@ class SubscriptionsLinkFilterTest : UiTest() {
         setContent { TestHost(graph, shell = testShell()) { SubscriptionsScreen({}, {}, viewModel = testSubscriptionsViewModel(graph)) } }
         await(1, "link-row", "link-cell")
         await(1, "channel-row", "channel-cell")
-        waitUntil(timeoutMillis = WAIT) { count("subs-filter-links") == 1 }
-        onNodeWithTag("subs-filter-links").performClick()
+        await(1, "subs-filter-action")
+        onNodeWithTag("subs-filter-action").performClick()
+        await(1, "subs-filter-status-LINKED")
+        pickFilter("subs-filter-status-LINKED")
+        await(1, "channel-row", "channel-cell")
+        onNodeWithTag("subs-filter-apply").performClick()
         await(0, "channel-row", "channel-cell")
         await(1, "link-row", "link-cell")
-        onNodeWithTag("subs-filter-links").performClick()
+        onNodeWithTag("subs-active-status-LINKED").performClick()
         await(1, "channel-row", "channel-cell")
     }
 
-    @Test fun withoutAMediaLinkThereIsNoChip() = runComposeUiTest(1000, 800) {
+    @Test fun withoutAMediaLinkThatStatusIsNotOffered() = runComposeUiTest(1000, 800) {
         runBlocking { db.subscriptions().insertIgnore(listOf(alpha, gamma)) }
         setContent { TestHost(graph, shell = testShell()) { SubscriptionsScreen({}, {}, viewModel = testSubscriptionsViewModel(graph)) } }
         await(2, "channel-row", "channel-cell")
-        waitForIdle()
-        check(count("subs-filter-links") == 0)
+        await(1, "subs-filter-action")
+        onNodeWithTag("subs-filter-action").performClick()
+        await(1, "subs-filter-apply")
+        check(count("subs-filter-status-LINKED") == 0)
     }
 }

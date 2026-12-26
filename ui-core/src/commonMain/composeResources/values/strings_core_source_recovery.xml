@@ -1,0 +1,17 @@
+<resources>
+    <string name="source_recovery_verify">This source needs browser verification before it can load.</string>
+    <string name="source_recovery_sign_in">This source requires authentication before it can load.</string>
+    <string name="source_recovery_verify_action">Verify in browser</string>
+    <string name="source_recovery_sign_in_action">Sign in</string>
+    <string name="source_recovery_allowlist">This source tried to reach a site outside its allowed domains.</string>
+    <string name="source_recovery_rate_limit">This source is rate limiting requests. Try again later.</string>
+    <string name="source_recovery_tunnel_down">The WireGuard tunnel is not connected.</string>
+    <string name="source_recovery_proxy_auth">The proxy rejected the saved credentials.</string>
+    <string name="source_recovery_browser_error">Could not open the browser.</string>
+    <string name="source_recovery_webview_unavailable">No browser is available on this device.</string>
+    <string name="source_recovery_other">The source could not complete the request.</string>
+    <string name="source_recovery_account">Telegram is not connected on this device.</string>
+    <string name="source_recovery_account_action">Connect Telegram</string>
+    <string name="source_recovery_not_chosen">Choose on this device the Telegram channels to see here.</string>
+    <string name="source_recovery_not_chosen_action">Choose channels</string>
+</resources>

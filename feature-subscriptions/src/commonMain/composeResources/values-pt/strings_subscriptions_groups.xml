@@ -9,7 +9,7 @@
     <string name="groups_view_channels">Ver canais</string>
     <string name="groups_delete">Excluir grupo</string>
     <string name="groups_delete_title">Excluir grupo?</string>
-    <string name="groups_delete_body">Excluir \"%1$s\"? Os canais continuam inscritos.</string>
+    <string name="groups_delete_body">Excluir \"%1$s\"? Você continua seguindo os canais.</string>
     <string name="groups_name">Nome</string>
     <string name="groups_sources">Fontes</string>
     <string name="groups_no_selection_any">Sem seleção significa qualquer um.</string>
@@ -32,7 +32,7 @@
     <string name="groups_mode_all">Todos os canais</string>
     <string name="groups_mode_chosen">Regra e escolhidos</string>
     <string name="groups_rule">Regra</string>
-    <string name="groups_rule_hint">Canais que combinam entram sozinhos, também quando você se inscrever depois. Marque ou desmarque qualquer canal abaixo para adicioná-lo ou bani-lo.</string>
+    <string name="groups_rule_hint">Canais que combinam entram sozinhos, também os que você seguir depois. Marque ou desmarque qualquer canal abaixo para adicioná-lo ou bani-lo.</string>
     <string name="groups_rule_field_name">Nome</string>
     <string name="groups_rule_field_description">Descrição</string>
     <string name="groups_rule_field_tags">Tags</string>

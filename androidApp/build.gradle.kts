@@ -1,6 +1,7 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HostTestBuilder
 import com.android.build.api.variant.SigningConfigInfo
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskProvider
 import java.io.File
 import java.security.KeyStore
@@ -47,22 +48,35 @@ val fetchWireproxy = wireproxyAbis.map { (abi, release) ->
     }
 }
 
+// why: ADR 0028, the torrent engine's native library per ABI
+val fetchJlibtorrent = Jlibtorrent.ANDROID.map { (abi, artifact) ->
+    tasks.register<FetchArchive>("fetchJlibtorrent-$abi") {
+        url = artifact.url
+        sha256 = artifact.sha256
+        entries = mapOf("lib/$abi/libjlibtorrent.so" to "$abi/libjlibtorrent.so")
+        into = layout.buildDirectory.dir("generated/jlibtorrent/$abi")
+    }
+}
+
 // why: CI signs with the release key from its secrets (TYBA_APK_KS, TYBA_APK_PASS, TYBA_APK_ALIAS); a local release build
 // falls back to the debug key, so it installs for a test but never passes for a published APK
 // why: a provider keeps the signing secrets and host home unread until a release build needs them
-val signStoreDir = layout.projectDirectory.asFile
-val signStoreType = KeyStore.getDefaultType()
-val releaseSigning = providers.environmentVariable("TYBA_APK_KS")
-    .orElse(providers.systemProperty("user.home").map { File(it, ".android/debug.keystore").absolutePath })
-    .map { path -> File(path).let { if (it.isAbsolute) it else File(signStoreDir, path) } }
-    .zip(
-        providers.environmentVariable("TYBA_APK_PASS").orElse("android").zip(
-            providers.environmentVariable("TYBA_APK_ALIAS").orElse("androiddebugkey"),
-        ) { password, alias -> password to alias },
-    ) { storeFile, passwordAndAlias ->
-        val (password, alias) = passwordAndAlias
-        SigningConfigInfo(storeFile, password, alias, password, signStoreType)
-    }
+// why: the lambdas live in a function and capture only its locals, so the configuration cache never has to serialize the build script
+fun releaseSigningProvider(projectDir: File): Provider<SigningConfigInfo> {
+    val storeType = KeyStore.getDefaultType()
+    return providers.environmentVariable("TYBA_APK_KS")
+        .orElse(providers.systemProperty("user.home").map { File(it, ".android/debug.keystore").absolutePath })
+        .map { path -> File(path).let { if (it.isAbsolute) it else File(projectDir, path) } }
+        .zip(
+            providers.environmentVariable("TYBA_APK_PASS").orElse("android").zip(
+                providers.environmentVariable("TYBA_APK_ALIAS").orElse("androiddebugkey"),
+            ) { password, alias -> password to alias },
+        ) { storeFile, passwordAndAlias ->
+            val (password, alias) = passwordAndAlias
+            SigningConfigInfo(storeFile, password, alias, password, storeType)
+        }
+}
+val releaseSigning = releaseSigningProvider(layout.projectDirectory.asFile)
 
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
@@ -77,6 +91,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // why: naming a file drops the default rules, so they are named too
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     // why: AGP turns on Compose Preview with the Compose plugin and its generate<Variant>ComposePreviewRunfiles task refuses to
@@ -121,7 +137,7 @@ androidComponents {
                 }
             }
         }
-        fetchWireproxy.forEach { variant.sources.jniLibs?.addGeneratedSourceDirectory(it, FetchArchive::into) }
+        (fetchWireproxy + fetchJlibtorrent).forEach { variant.sources.jniLibs?.addGeneratedSourceDirectory(it, FetchArchive::into) }
         // why: each split APK needs its own code, and a device-specific APK may replace the universal one of the same release
         variant.outputs.forEach { out ->
             val abi = out.filters.firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }?.identifier

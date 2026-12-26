@@ -4,11 +4,11 @@
   <p>
     Um app de código aberto para vídeos, lives, podcasts, quadrinhos, livros e audiolivros.<br />
     As fontes vêm de extensões assinadas, a começar por um repositório oficial de acervos em domínio público e dos seus próprios servidores de mídia.<br />
-    Sem algoritmo de recomendação, sem conta, sem servidor obrigatório — feito em Kotlin com Compose Multiplatform para Android, Linux, Windows e macOS.
+    Sem algoritmo de recomendação, sem conta, sem servidor obrigatório — feito em Kotlin com Compose Multiplatform para Android, iOS, Linux, Windows e macOS.
   </p>
   <p>
     <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?label=release" alt="Release" /></a>
-    <img src="https://img.shields.io/badge/platforms-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-7B2FF7" alt="Plataformas" />
+    <img src="https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-7B2FF7" alt="Plataformas" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0%20%2F%20API%20Apache--2.0-blue" alt="Licença" /></a>
   </p>
   <p>
@@ -24,14 +24,14 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/feed-desktop.png" alt="O feed cronológico no desktop" width="100%" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/feed-pt.png" alt="O feed cronológico no desktop" width="100%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/queue-desktop.png" alt="A fila de reprodução" height="220" />
-  <img src="docs/screenshots/playlists-desktop.png" alt="Playlists" height="220" />
-  <img src="docs/screenshots/feed-phone.png" alt="O feed no celular" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/work-pt.png" alt="Um quadrinho com volumes e capítulos no desktop" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/feed-phone-pt.png" alt="O feed no celular" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/phone-pt.png" alt="Uma série com suas temporadas no celular" height="220" />
 </p>
-<p align="center"><sub>Prints da biblioteca de demonstração; nomes de canais e miniaturas são fictícios.</sub></p>
+<p align="center"><sub>Telas da versão mais recente. Todas as obras são de domínio público; as capas foram desenhadas para este projeto.</sub></p>
 
 <a id="install"></a>
 
@@ -42,7 +42,9 @@ Os pacotes prontos para todas as plataformas suportadas ficam disponíveis nas [
 | Plataforma | Requisitos | Arquiteturas | Interface |
 |---|---|---|---|
 | Android | 10 ou superior | arm64-v8a, armeabi-v7a, x86_64, x86 | Material 3 |
+| iOS | 17 ou superior | iPhone, iPad (arm64) | Material 3 |
 | Linux | Flatpak | x64, arm64 | Material 3 |
+| Linux, sem Flatpak | glibc 2.39 ou superior (Ubuntu 24.04, Fedora 40, Debian 13) | x64, arm64 | Material 3 |
 | Windows | 10 ou superior | x64 | Material 3 |
 | macOS | 11 ou superior | Apple silicon, Intel | Material 3 |
 
@@ -56,11 +58,22 @@ Builds, assinatura e como a interface muda entre as plataformas: [Plataformas](d
 
 Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases): escolha o universal `tyba-<versão>-android.apk` ou o APK menor específico para a ABI do seu aparelho (`arm64-v8a`, `armeabi-v7a`, `x86_64` ou `x86`).
 
+Um cliente F-Droid também instala e atualiza o app, pelo repositório do próprio Tyba: adicione `https://marcosfariasdevops.github.io/tyba/fdroid/repo` ou use o botão da [página do projeto](https://marcosfariasdevops.github.io/tyba/pt-br/#android).
+
+### iPhone e iPad (iOS 17+)
+
+Baixe `tyba-<versão>-ios.ipa` nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) e instale pelo computador. O arquivo não é assinado, então use uma ferramenta que o assine com a sua própria conta Apple, como o [iloader](https://github.com/nab138/iloader). O Tyba não está na App Store. Com uma conta Apple gratuita a assinatura dura 7 dias, e instalar de novo a renova.
+
+O [AltStore Classic](https://altstore.io) e o [SideStore](https://sidestore.io) também instalam e atualizam o app: adicione a fonte `https://marcosfariasdevops.github.io/tyba/altstore.json` ou use os botões da [página do projeto](https://marcosfariasdevops.github.io/tyba/pt-br/#ios).
+
+Alguns recursos ainda não existem no iOS: a lista está em [Plataformas](docs/platforms.md).
+
 ### Desktop
 
 | Plataforma | Pacote e instalação |
 |---|---|
 | Linux | `tyba-<versão>-linux-x64.flatpak` ou `tyba-<versão>-linux-arm64.flatpak` — instale com `flatpak install --user tyba-*.flatpak` |
+| Linux, sem Flatpak | `tyba-<versão>-linux-x64.AppImage` ou `tyba-<versão>-linux-arm64.AppImage` — torne-o executável (`chmod +x`) e abra. Ele roda sem sandbox e guarda a biblioteca separada da do Flatpak |
 | Windows 10+ (x64) | instalador `.msi` |
 | macOS 11+ | `.dmg` com o `Tyba.app` (`macos-arm64` para Apple Silicon ou `macos-x64` para Intel). A reprodução precisa do mpv do Homebrew: `brew install mpv` |
 
@@ -95,21 +108,22 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 | Player | Pular trechos | SponsorBlock e AniSkip, além de trechos vindos de extensões |
 | | Títulos e avaliações | Títulos e miniaturas do DeArrow, contagens do Return YouTube Dislike |
 | | Controles | Capítulos, pré-visualização de quadros na barra de progresso, velocidade de 0,25× a 3×, repetição A–B, aumento de volume até 200%, gestos de toque, atalhos de teclado |
-| | Fila e segundo plano | Fila persistente, áudio em segundo plano, picture-in-picture no Android; o player é o Media3 no Android e o libmpv no desktop |
+| | Fila e segundo plano | Fila persistente, áudio em segundo plano, picture-in-picture no Android e no iOS; o player é o Media3 no Android e o libmpv no desktop |
 | Downloads | Downloads offline | Vídeos, capítulos de quadrinhos, livros e audiolivros, com o downloader integrado |
 | | Arquivo automático | Opcional: guarda o que você assiste, com limite de espaço, regras por fonte e tipo, e nunca remove itens fixados |
 | Sincronização | Sincronização direta | Inscrições, histórico, progresso, playlists, fila e extensões entre seus aparelhos por rede local, pareamento por QR ou VPN, sem servidor, sem conta e sem telemetria |
 | | Continuar em outro aparelho e retransmissão | Retome em um aparelho o que outro tocou; carregue uma fonte bloqueada por outro aparelho pareado |
 | Privacidade | Proxy e DNS-over-HTTPS | Proxy HTTP ou SOCKS5 para todas as requisições; presets de DNS-over-HTTPS (Cloudflare, Google, Quad9, AdGuard para anúncios e rastreadores, CleanBrowsing, OpenDNS) ou o seu próprio |
 | | WireGuard | Túnel integrado para o tráfego do próprio app, a partir de arquivos de configuração ou de uma conta Mullvad ou Windscribe; bloqueia o tráfego se cair |
-| | Bloqueio do app | Bloqueio opcional de toda a interface, com a credencial do aparelho no Android e PIN ou senha no desktop |
+| | Bloqueio do app | Bloqueio opcional de toda a interface, com a credencial do aparelho no Android e no iOS e PIN ou senha no desktop |
+| Telegram | Seus próprios canais | Conecte sua conta com a sua própria chave de API e escolha os canais que o Tyba pode ler; ele não envia mensagens nem marca nada como lido. Os canais terminam com os anúncios que o Telegram pede que todo aplicativo mostre, e o Telegram fica sabendo quando você vê, abre ou denuncia um. O Tyba usa a API do Telegram e faz parte do ecossistema do Telegram; não é um aplicativo oficial do Telegram |
 | Em todo lugar | Idiomas | Inglês, português do Brasil e chinês simplificado; segue o sistema ou pode ser escolhido em **Configurações › Aparência e acessibilidade › Idioma do app** |
 
 <a id="extensions"></a>
 
 ## Extensões
 
-Cada fonte é uma extensão assinada, isolada em sandbox; o app em si não traz código de scraping. O [repositório oficial](https://github.com/marcosfariasdevops/tyba-official-extensions) já vem adicionado em **Configurações › Fontes › Repositórios**, então as extensões dele estão a um toque (nada é instalado até você escolher):
+Cada fonte é uma extensão assinada, isolada em sandbox; o app em si não traz código de scraping. O [repositório oficial](https://github.com/marcosfariasdevops/tyba-official-extensions) já vem adicionado em **Configurações › Fontes e extensões › Repositórios**, então as extensões dele estão a um toque (nada é instalado até você escolher):
 
 | Tipo | Extensões |
 |---|---|
@@ -118,7 +132,7 @@ Cada fonte é uma extensão assinada, isolada em sandbox; o app em si não traz 
 | Mídia em domínio público ou com licença aberta | Project Gutenberg, Standard Ebooks, Wikisource, Open Library, Internet Archive (LibriVox, Prelinger, Old Time Radio), NASA Image and Video Library, Wikimedia Commons, Pepper&Carrot |
 | Feeds que você adiciona | Feeds de podcast pelo endereço, com capítulos e transcrições |
 
-O repositório oficial não tem scrapers: nada que contorne paywall, DRM ou login. Em **Configurações › Fontes › Repositórios** você também pode adicionar outros repositórios; a impressão digital da chave aparece e é confirmada uma única vez. Também é possível instalar uma extensão manualmente em **Instalar manualmente** com um arquivo `.zip`, `.jar`, `.tar` ou `.tar.gz` contendo `manifest.json` e o bundle `.js`, ou colando os dois diretamente.
+O repositório oficial não tem scrapers: nada que contorne paywall, DRM ou login. Em **Configurações › Fontes e extensões › Repositórios** você também pode adicionar outros repositórios; a impressão digital da chave aparece e é confirmada uma única vez. Também é possível instalar uma extensão manualmente em **Instalar manualmente** com um arquivo `.zip`, `.jar`, `.tar` ou `.tar.gz` contendo `manifest.json` e o bundle `.js`, ou colando os dois diretamente.
 
 > [!IMPORTANT]
 > Extensões instaladas manualmente não são assinadas e não atualizam automaticamente ([ADR 0004](docs/adr/0004-extension-trust.md)).
@@ -133,6 +147,7 @@ Precisa do JDK 25 e do Android SDK (`local.properties` com `sdk.dir`).
 ./gradlew :desktopApp:run             # app desktop
 ./gradlew :androidApp:assembleDebug   # APK em androidApp/build/outputs/apk/debug
 sh scripts/package/flatpak.sh         # gera, instala e roda o Flatpak (--bundle grava build/tyba.flatpak)
+TYBA_APPIMAGE_DEPS=1 sh scripts/package/appimage.sh tyba.AppImage   # no Ubuntu 24.04: o AppImage
 ./gradlew :desktopApp:packageReleaseDistributionForCurrentOS   # no Windows ou no macOS: o MSI ou o DMG desse sistema
 ```
 

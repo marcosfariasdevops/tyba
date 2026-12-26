@@ -3,23 +3,24 @@
 What a backup file holds, how restore merges it, and how a Mihon backup is imported.
 
 ## Format
-- A backup lists the sections it holds and carries each table under its name. Only the current format version is read; any other is rejected with "Unsupported backup version". A table the reader does not know is ignored, and a known table that does not decode rejects the whole file before anything is written.
+- A backup lists the sections it holds and carries each table under its name. Only the current format version is read; any other is rejected with "Unsupported backup version". A table the reader does not know is ignored, and a known table that does not decode rejects the whole file before anything is written. A backup made before 0.14 keeps its unread updates in such an unknown table, so they are not restored.
 - Export ticks every section by default; restore offers the sections the file holds, all ticked.
 
 | Section | Holds |
 |---|---|
-| Titles | subscriptions, groups (members, bans, exclusions, media links), media links, external ids, tracked works with their tags, pending progress and tracker records |
-| History and progress | history, part progress, watch sessions, Updates with their read marks, downloads (rows only; one without its file is MISSING) |
+| Titles | subscriptions, follow states, groups (members, bans, exclusions, media links), media links, external ids, tracked works with their tags, pending progress and tracker records |
+| History and progress | history, part progress, watch sessions, inbox events, downloads (rows only; one without its file is MISSING) |
 | Playlists and bookmarks | playlists, folders, smart exclusions, bookmarks, book highlights and their notes, the queue |
 | Extensions | repos, installed extensions (id, repo, version, approved domains; never code), domain grants |
 | App settings | synced settings |
 | Personalization | theme, palette, layout, language, list density, gestures, player panel, Library start section |
 | Network | the proxy address, stream relay picks |
-| Secrets | the proxy login, the app lock, the extension store (encrypted backups only) |
+| Secrets | the proxy login, the app lock, the extension store, the Telegram API key (encrypted backups only) |
 
 - Never backed up: the sync group, peers and identity, the feed and channel caches, item categories and feed matches, download folders, the auto-backup folder, search history and per-device counters.
-- A subscription carries `uploadGapMillis`, `family`, `description` and `tags`. Restore keeps the local value of a field the backup lacks; the last refresh and its error never travel.
+- A subscription carries `uploadGapMillis`, `family`, `description` and `tags`. Restore keeps the local value of a field the backup lacks; the last refresh and its error never travel. It also carries its notification choice and `showInInbox` ("Show in Inbox"); a backup without `showInInbox` counts as on, and a merge keeps the local choice.
 - A tracked work's personal tags are a column on the work. They travel with it in the Titles section and in sync.
+- An import, an export, a backup and a restore started in Settings go on after their page is left, and tell their result or failure in a notice; a Mihon import runs in its dialog's own ViewModel instead. They run on the app's background scope (`SettingsModel.outliving`), so only the end of the app's process stops one half way.
 
 ## In code
 - `BackupTable` owns one table's name in the file, section, wire shape, export and restore. `BackupTables.all` lists them in restore order, parents first, and `backupSectionOf` routes every settings key to a section.
@@ -27,13 +28,15 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - Code: `BackupRepository.kt` in `sharedLogic/src/commonMain/kotlin/backup/`, built by Koin in `repositoryModule` from its DAOs, `PrefStore`, `SourceCalls`, `ExtensionRepository` and the playlist and subscription repositories (the table registry reaches every domain's rows through `BackupStores`: the database, `PrefStore` and `ExtensionRepository`), writes and reads a backup (`export`, `previewRestore`, `restore`), runs the auto-backup (`autoBackupIfDue`), opens a picked file (`openFile`, `importFile`), imports subscription files (`importOpml`, `importTakeout`, `importNewPipe`, `importFreeTube`) and exports OPML (`exportOpml`), and maps and merges a Mihon library (`previewMihon`, `matchMihonSources`, `importMihon`). The wire shapes sit in `backup/` too: `Backup.kt`, the tables in `BackupTables.kt`, the parsers in `Imports.kt`, `Opml.kt` and `MihonBackup.kt`.
 
 ## Restore
-- A section the user unticks, or the file does not hold, is never touched.
+- A section the user unticks, or the file does not hold, is never touched, except that a replace that removes a subscription also drops its pending inbox events, as unfollowing does.
 - Mode is merge (default) or replace. Replace swaps a section's local rows for the backup's. Merge joins them:
   - rows with an update time keep the newer one (history, part progress, tracked works, tracker records, own volumes);
-  - subscriptions, external ids, pending progress, watch sessions, bookmarks, book highlights (matched by highlight ID), Updates (read on either side stays read) and downloads take the union, with the local row kept on a match;
+  - subscriptions, external ids, pending progress, watch sessions, bookmarks, book highlights (matched by highlight ID) and downloads take the union, with the local row kept on a match;
   - groups, playlists, folders, media links and repos match by name, category or built-in and get the union of their children;
   - the queue gets the backup's missing items at its end and the local current item stays current;
+  - inbox events take the union; a local `UNDONE` row stays, otherwise a non-null acknowledgement beats a pending row and the earlier `ackAtMillis` (with its origin) wins; pending events of a generation older than the restored follow's are dropped, while acknowledged events stay as history until retention;
   - settings, personalization, network and secrets: the backup's values win for the keys it holds.
+- A restored follow state keeps the higher generation, but its baseline becomes pending (`baselineComplete = false`, `baselineAtMillis = null`) so the next refresh re-baselines instead of treating the restored catalogue as new discoveries; the local baseline stays only when the local row already has a completed baseline at the same generation and this device still holds at least one feed row for that follow.
 - Restoring the same file twice with merge changes nothing the second time.
 - Extensions are installed again, never copied. After the restore, each extension in the backup that is not installed is fetched from its repo if the user trusted that repo in the restore preview. The signature is checked as for any install, and the domains the backup says were approved count as approved. One that needs more domains, or fails, is reported. A restore never removes repos or extensions.
 - A restore on one synced device replaces the restored data on every device of the group.
@@ -61,8 +64,9 @@ flowchart TD
 
 ## Encryption and Secrets
 - A backup may have a password (at least 8 characters, typed twice, never stored). The file is then `TYBA-ENC` with a header and AES-256-GCM over the gzip payload; the header is the associated data. The key comes from Argon2id (3 passes, 64 MiB, 4 lanes), and the cost is stored in the file. Restore refuses a header asking for more than 10 passes, 256 MiB or 16 lanes.
+- Android and the desktop derive the key with Bouncy Castle. Apple has no Argon2id and libsodium takes one lane only, so iOS uses `Argon2id.kt` in `sharedLogic/src/commonMain/kotlin/crypto/`, which tests hold to the reference implementation and to Bouncy Castle.
 - The Secrets section is unticked by default and enabled only with a password. A file that is not encrypted never restores Secrets.
-- Restoring Secrets never turns the lock off or drops a login. The proxy login is written only when this device's proxy is the address it was made for. A restored lock starts with no failed tries.
+- Restoring Secrets never turns the lock off or drops a login. The proxy login is written only when this device's proxy is the address it was made for, and the Telegram key only when no Telegram account is connected here. The app lock comes back as fits the device: Android and iOS, where the system checks the owner, neither export nor restore a PIN, its kind or its recovery code, and a desktop that would have no PIN stays unlocked and takes only the timeout. A restored PIN starts with no failed tries.
 - Auto-backups never carry Secrets and are never encrypted.
 - Secrets sealed at rest on this device ([Secrets at rest](network.md#secrets-at-rest)) are opened before export, so the file holds them under its own password only, and a restore seals them again with this device's store (plain where it has none). A key this device holds sealed but has no store to seal again is left as it was and named in `RestoreResult.skippedSecrets`; the rest restores.
 - A forgotten password loses the file.
@@ -121,7 +125,7 @@ Synced to paired devices, in a backup, both or neither, by the code that decides
 
 ```mermaid
 flowchart TD
-    K["a settings key"] --> Q1{"in PROXY_LOGIN_KEYS, LOCK_KEYS or isExtensionSecretKey?"}
+    K["a settings key"] --> Q1{"in PROXY_LOGIN_KEYS or LOCK_KEYS, TelegramKeyPref or isExtensionSecretKey?"}
     Q1 -->|"yes"| S["Secrets: encrypted backups only, never synced"]
     Q1 -->|"no"| Q2{"no device. prefix, PrefScope.SYNCED?"}
     Q2 -->|"yes"| T["App settings: synced and backed up"]
@@ -134,16 +138,16 @@ flowchart TD
 
 | Data | Synced | In a backup |
 |---|---|---|
-| Synced settings (no `device.` prefix) | yes, `SyncType.SETTINGS` | App settings |
+| Synced settings (no `device.` prefix), saved views included (`view.*`, with each group's current name) | yes, `SyncType.SETTINGS` | App settings |
 | Personalization (`device.theme.*`, `device.ui.*`, `device.language`...) | no | Personalization |
 | Proxy address `device.net.proxy`, relay picks `device.relay.*` | no | Network |
-| Proxy login `device.net.proxy.user` and `.password`, the lock settings and secret (`device.lock.enabled`, `.timeout`, `.secret`, `.kind`, `.recovery`; the failure count and wait stay device-only), extension secrets (`device.ext.<id>.secret.*`) | no | Secrets, encrypted file only |
+| Proxy login `device.net.proxy.user` and `.password`, the lock settings and secret (`device.lock.enabled`, `.timeout`, and on the desktop `.secret`, `.kind`, `.recovery`; the failure count and wait stay device-only), extension secrets (`device.ext.<id>.secret.*`), the Telegram API key `device.telegram.key` (its session, `device.telegram.session`, is in no backup) | no | Secrets, encrypted file only |
 | Tunnel configs, accounts and keys (`device.net.tunnel.*`), tracker accounts (`device.trackers.*`) | no | no |
-| Sync identity key and certificate (`device.sync.identity`), sync switches, `device.autobackup.*` | no | no |
+| Sync identity key and certificate (`device.sync.identity`), its id (`device.sync.id`), sync switches, `device.autobackup.*` | no | no |
 | Sync group and peers (`sync_devices`, `sync_peers`, `sync_state`, `sync_log`) | the group list only; the rest is local | no |
-| Subscriptions, groups, media links, external ids | `SyncType.SUBSCRIPTIONS` | Titles |
+| Subscriptions, follow states, groups, media links, external ids | `SyncType.SUBSCRIPTIONS` | Titles |
 | Tracked works, tracker records, `pending_progress`, custom volumes, series grouping | `SyncType.HISTORY` | Titles |
-| History, part progress, watch sessions, Updates | `SyncType.HISTORY` | History and progress |
+| History, part progress, watch sessions, inbox events | `SyncType.HISTORY` | History and progress |
 | Downloads rows | no | History and progress (rows only) |
 | Playlists, bookmarks, highlights | `SyncType.PLAYLISTS` | Playlists and bookmarks |
 | Queue | `SyncType.QUEUE` | Playlists and bookmarks |

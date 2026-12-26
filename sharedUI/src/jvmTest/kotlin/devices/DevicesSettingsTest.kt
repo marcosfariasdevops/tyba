@@ -7,11 +7,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,6 +22,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.FakeSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
@@ -52,8 +57,8 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalTestApi::class)
 class DevicesSettingsTest {
     @Test
-    fun categoryHoldsTheSyncSections() = assertEquals(
-        listOf(SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION),
+    fun categoryHoldsTheSyncSectionsThenBackupAndImport() = assertEquals(
+        listOf(SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION, SettingsSection.BACKUP, SettingsSection.TRANSFER),
         SettingsCategory.DEVICES.sections,
     )
 
@@ -95,6 +100,40 @@ class DevicesSettingsTest {
     }
 
     @Test
+    fun withoutSocketsTheCardTheRelayAndTheJoinRowSayTheyAreUnavailable() = runComposeUiTest {
+        val graph = testGraph(syncSockets = FakeSyncSockets(available = false))
+        // why: a stored switch, from a build that had the sockets, must not read as on
+        runBlocking { graph.prefs.set(SyncOnPref, true) }
+        show(graph)
+        onNodeWithTag("sync-on").assertIsOff().assertIsNotEnabled()
+        onNodeWithTag("pair-device").assertDoesNotExist()
+        onNodeWithText("Let my devices stream through this one").performScrollTo().assertIsNotEnabled()
+        onNodeWithText("Join a watch session").performScrollTo().assertIsNotEnabled()
+        onNodeWithText("Watch together is not available on this device yet").assertExists()
+        onAllNodesWithText("Device sync and pairing are not available on this device yet").assertCountEquals(2)
+    }
+
+    @Test
+    fun anOpenedLinkWithoutSocketsSaysPairingIsUnavailable() = runComposeUiTest {
+        val graph = testGraph(syncSockets = FakeSyncSockets(available = false))
+        showPair(graph, PairRequest(phoneLink, scanned = true))
+        waitUntilExactlyOneExists(hasText("Device sync and pairing are not available on this device yet"), 5_000)
+        onNodeWithTag("pair-check").assertDoesNotExist()
+        onNodeWithText("Try again").assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutTheSecretStoreTheCardAndPairingSayWhy() = runComposeUiTest {
+        val graph = testGraph(secretVault = FakeSecretVault().apply { available = false }, syncSockets = FakeSyncSockets())
+        runBlocking { graph.prefs.set(SyncOnPref, true) }
+        val message = "This device's secure store is not available, so it can't sync or pair. See Settings › Privacy & security › App lock."
+        show(graph)
+        waitUntilExactlyOneExists(hasText(message), 5_000)
+        onNodeWithTag("pair-device").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(message).fetchSemanticsNodes().size == 2 }
+    }
+
+    @Test
     fun theFirewallRowFoldsOutTheGuide() = runComposeUiTest {
         val graph = testGraph()
         show(graph)
@@ -108,21 +147,22 @@ class DevicesSettingsTest {
     @Test
     fun theScanButtonAppearsOnlyWithAScannerAndOpensIt() = runComposeUiTest {
         val graph = testGraph()
-        var scans = 0
+        val order = mutableListOf<String>()
         var scanner: QrScanner? = null
         setContent { TestHost(graph, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(graph) {} } } }
         onNodeWithTag("pair-dialog").assertExists()
         onNodeWithTag("pair-scan").assertDoesNotExist()
         scanner = object : QrScanner {
             override fun scan() {
-                scans++
+                order += "scan"
             }
 
             override fun scanWireGuard(onText: (String) -> Unit) = Unit
         }
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(graph) {} } } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(graph) { order += "dismiss" } } } }
         onNodeWithTag("pair-scan").performClick()
-        assertEquals(1, scans)
+        // why: the scanner opens over the screen, not over a dialog that is about to go
+        assertEquals(listOf("dismiss", "scan"), order)
     }
 
     // why: the pairing dialog over its own ViewModel, as App and Settings hand it one
@@ -309,5 +349,15 @@ class DevicesSettingsTest {
         graph.syncHost.network.value = SyncNetwork(unmetered = false)
         showWith(graph, TestReach(exempt = true))
         onNodeWithTag("sync-network-state").performScrollTo().assertExists()
+    }
+
+    // why: iOS has no choice of networks, but a pause must still say why
+    @Test
+    fun aMeteredNetworkShowsPausedWhereThePolicyIsNotOffered() = runComposeUiTest {
+        val graph = testGraph()
+        graph.syncHost.network.value = SyncNetwork(unmetered = false)
+        showWith(graph, null)
+        onNodeWithTag("sync-network-state").performScrollTo().assertExists()
+        onNodeWithTag("sync-network").assertDoesNotExist()
     }
 }

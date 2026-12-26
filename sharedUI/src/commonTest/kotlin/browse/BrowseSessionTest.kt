@@ -44,4 +44,33 @@ class BrowseSessionTest {
         assertEquals(null, s.only)
         assertEquals(false, s.widened)
     }
+
+    @Test fun aSearchMadeForAnotherPlaceIsThereWhenItsPageOpens() {
+        val s = session()
+        s.only = "b"
+        s.submit("cats", BrowsePlace.Source("a"))
+        s.enter(BrowsePlace.Source("a"))
+        assertEquals("cats", s.submitted)
+        assertEquals(null, s.only)
+    }
+
+    @Test fun aMagnetLinkIsNoSearch() {
+        val s = session()
+        s.submit("cats")
+        s.query = "magnet:?xt=urn:btih:${"a".repeat(40)}"
+        s.offer(listOf("a"))
+        s.submit(s.query)
+        assertEquals("magnet:?xt=urn:btih:${"a".repeat(40)}", s.torrentLink)
+        assertEquals("cats", s.submitted)
+        assertEquals("cats", s.query)
+        assertEquals(false, "magnet" in s.search.state.value.searched)
+    }
+
+    @Test fun oneAskForTheFieldOpensItOnce() {
+        val s = session()
+        s.requestFocus()
+        assertEquals(true, s.focusWanted)
+        s.takeFocus()
+        assertEquals(false, s.focusWanted)
+    }
 }

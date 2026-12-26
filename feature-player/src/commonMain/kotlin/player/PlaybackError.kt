@@ -15,8 +15,11 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PersonOff
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.PublicOff
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.outlined.Info
@@ -51,27 +54,49 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_age_h
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_bot
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_bot_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_details
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_disk
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_disk_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_hide_details
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_members
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_network
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_network_hint
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_nobody
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_nobody_hint
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_off
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_off_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_other
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_region
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_region_hint
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_space
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_space_hint
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_telegram_account
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_telegram_account_hint
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_telegram_pause
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_telegram_pause_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_unavailable
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_unavailable_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_retry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramGoneException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSignedOutException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDiskException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentNobodyException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpaceException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOffException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsUnavailableException
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_open_in_browser
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_unavailable
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** What kind of failure a playback error is, read from the source's message. */
-enum class PlaybackProblem { AGE, BOT_CHECK, MEMBERS, REGION, UNAVAILABLE, NETWORK, OTHER }
+/** What kind of failure a playback error is, told by its cause or read from the source's message. */
+enum class PlaybackProblem { AGE, BOT_CHECK, MEMBERS, REGION, UNAVAILABLE, NETWORK, NOBODY, SPACE, DISK, TORRENTS_OFF, TORRENTS_UNAVAILABLE, TELEGRAM_ACCOUNT, TELEGRAM_PAUSE, OTHER }
 
 // why: sources only give a message; the first kind whose words appear wins, so "Sign in to confirm your age" reads as AGE and "Video unavailable. … in your country" as REGION
 private val PROBLEM_WORDS = listOf(
@@ -85,6 +110,32 @@ private val PROBLEM_WORDS = listOf(
 
 /** The source's message without the script's stack lines or a leading "Error: ". */
 fun errorDetails(error: String): String = error.lineSequence().filterNot { it.trimStart().startsWith("at ") }.joinToString("\n").trim().removePrefix("Error: ").trim()
+
+/** The kind of a failure the app itself knows; null for one that only its message tells. */
+fun playbackProblem(cause: Throwable?): PlaybackProblem? = when (cause) {
+    is TorrentNobodyException -> PlaybackProblem.NOBODY
+
+    is TorrentSpaceException -> PlaybackProblem.SPACE
+
+    is TorrentDiskException -> PlaybackProblem.DISK
+
+    is TorrentsOffException -> PlaybackProblem.TORRENTS_OFF
+
+    is TorrentsUnavailableException -> PlaybackProblem.TORRENTS_UNAVAILABLE
+
+    is TelegramGoneException -> PlaybackProblem.UNAVAILABLE
+
+    is TelegramSignedOutException -> PlaybackProblem.TELEGRAM_ACCOUNT
+
+    is TelegramException -> when (cause.refusal) {
+        TelegramRefusal.Full -> PlaybackProblem.DISK
+        TelegramRefusal.NoAnswer -> PlaybackProblem.NETWORK
+        is TelegramRefusal.TooMany -> PlaybackProblem.TELEGRAM_PAUSE
+        else -> null
+    }
+
+    else -> null
+}
 
 /** The kind of [error]; a members-only item that fails is [PlaybackProblem.MEMBERS] unless the message says something more specific. */
 fun playbackProblem(error: String, membersOnly: Boolean = false): PlaybackProblem {
@@ -102,16 +153,23 @@ private fun PlaybackProblem.text() = when (this) {
     PlaybackProblem.REGION -> ProblemText(Icons.Default.PublicOff, PlayerRes.string.player_error_region, PlayerRes.string.player_error_region_hint)
     PlaybackProblem.UNAVAILABLE -> ProblemText(Icons.Default.VideocamOff, PlayerRes.string.player_error_unavailable, PlayerRes.string.player_error_unavailable_hint)
     PlaybackProblem.NETWORK -> ProblemText(Icons.Default.CloudOff, PlayerRes.string.player_error_network, PlayerRes.string.player_error_network_hint)
+    PlaybackProblem.NOBODY -> ProblemText(Icons.Default.PersonOff, PlayerRes.string.player_error_nobody, PlayerRes.string.player_error_nobody_hint)
+    PlaybackProblem.SPACE -> ProblemText(Icons.Default.Storage, PlayerRes.string.player_error_space, PlayerRes.string.player_error_space_hint)
+    PlaybackProblem.DISK -> ProblemText(Icons.Default.Storage, PlayerRes.string.player_error_disk, PlayerRes.string.player_error_disk_hint)
+    PlaybackProblem.TORRENTS_OFF -> ProblemText(Icons.Default.PowerSettingsNew, PlayerRes.string.player_error_off, PlayerRes.string.player_error_off_hint)
+    PlaybackProblem.TORRENTS_UNAVAILABLE -> ProblemText(Icons.Default.Block, CoreRes.string.torrents_unavailable, null)
+    PlaybackProblem.TELEGRAM_ACCOUNT -> ProblemText(Icons.Default.CloudOff, PlayerRes.string.player_error_telegram_account, PlayerRes.string.player_error_telegram_account_hint)
+    PlaybackProblem.TELEGRAM_PAUSE -> ProblemText(Icons.Default.CloudOff, PlayerRes.string.player_error_telegram_pause, PlayerRes.string.player_error_telegram_pause_hint)
     PlaybackProblem.OTHER -> ProblemText(Icons.Default.ErrorOutline, PlayerRes.string.player_error_other, null)
 }
 
 /**
- * The failure of the playing item over the black video area: what kind it is, what to do, the source's own message under Details,
+ * The failure of the playing item, in [ink] over the black video area or on the audio page: what kind it is, what to do, the source's own message under Details,
  * and retry and open-in-browser. A short area (a phone's inline player) keeps the title and the buttons only.
  */
 @Composable
-fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    val problem = playbackProblem(error, membersOnly)
+fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () -> Unit, modifier: Modifier = Modifier, ink: Color = Color.White, cause: Throwable? = null) {
+    val problem = playbackProblem(cause) ?: playbackProblem(error, membersOnly)
     val text = problem.text()
     var details by remember(error) { mutableStateOf(false) }
     val uri = LocalUriHandler.current
@@ -122,25 +180,26 @@ fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            if (roomy) Icon(text.icon, null, Modifier.size(40.dp), tint = Color.White)
+            if (roomy) Icon(text.icon, null, Modifier.size(40.dp), tint = ink)
             if (roomy || !details) {
                 Text(
                     stringResource(text.title),
                     Modifier.semantics { heading() },
                     style = if (roomy) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                    color = Color.White,
+                    color = ink,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             val body = if (details || text.hint == null) errorDetails(error) else stringResource(text.hint)
-            if (roomy || details) {
+            // why: this title says all there is, and the message only says it again
+            if (problem != PlaybackProblem.TORRENTS_UNAVAILABLE && (roomy || details)) {
                 SelectionContainer {
                     Text(
                         body,
                         style = if (details) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.8f),
+                        color = ink.copy(alpha = 0.8f),
                         textAlign = TextAlign.Center,
                         maxLines = if (roomy) 6 else 2,
                         overflow = TextOverflow.Ellipsis,
@@ -152,19 +211,19 @@ fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () 
                     Icon(Icons.Default.Refresh, null, Modifier.size(ButtonDefaults.IconSize))
                     Text(stringResource(PlayerRes.string.player_retry), Modifier.padding(start = ButtonDefaults.IconSpacing))
                 }
-                if (url.isNotBlank()) {
+                if (isWebUrl(url)) {
                     OutlinedButton({ uri.openWeb(url) }) {
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize), tint = Color.White)
-                        Text(stringResource(CoreRes.string.feed_open_in_browser), Modifier.padding(start = ButtonDefaults.IconSpacing), color = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize), tint = ink)
+                        Text(stringResource(CoreRes.string.feed_open_in_browser), Modifier.padding(start = ButtonDefaults.IconSpacing), color = ink)
                     }
                 }
                 if (text.hint != null) {
                     val label = stringResource(if (details) PlayerRes.string.player_error_hide_details else PlayerRes.string.player_error_details)
                     // why: a phone's inline player has no width for a third labelled button
                     if (roomy) {
-                        TextButton({ details = !details }) { Text(label, color = Color.White.copy(alpha = 0.8f)) }
+                        TextButton({ details = !details }) { Text(label, color = ink.copy(alpha = 0.8f)) }
                     } else {
-                        Tip(label) { IconButton({ details = !details }) { Icon(if (details) Icons.Default.Info else Icons.Outlined.Info, label, tint = Color.White) } }
+                        Tip(label) { IconButton({ details = !details }) { Icon(if (details) Icons.Default.Info else Icons.Outlined.Info, label, tint = ink) } }
                     }
                 }
             }

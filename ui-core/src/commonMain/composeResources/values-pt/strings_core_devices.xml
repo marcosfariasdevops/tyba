@@ -1,5 +1,5 @@
 <resources>
-    <string name="settings_devices_hint">Sincronizar com seus outros dispositivos</string>
+    <string name="settings_devices_hint">Pareamento, sincronização, backup, importar e exportar</string>
     <string name="devices_section_this">Este dispositivo</string>
     <string name="devices_section_paired">Seus dispositivos</string>
     <string name="devices_sync">Sincronizar com meus dispositivos</string>
@@ -51,4 +51,10 @@
     <string name="devices_network_vpn">Também por VPN</string>
     <string name="devices_network_vpn_hint">Sincroniza com dispositivos adicionados por endereço enquanto uma VPN está ligada, mesmo em outras redes.</string>
     <string name="pair_scan">Escanear um QR code</string>
+    <string name="scan_hint">Aponte a câmera para o QR code de pareamento</string>
+    <string name="scan_hint_watch">Aponte a câmera para o QR code do convite da sessão</string>
+    <string name="scan_hint_wireguard">Aponte a câmera para o QR code da configuração WireGuard</string>
+    <string name="scan_permission_denied">A permissão da câmera é necessária para escanear um QR code</string>
+    <string name="scan_preview_description">Visualização da câmera para escanear um QR code</string>
+    <string name="scan_open_settings">Abrir os Ajustes</string>
 </resources>

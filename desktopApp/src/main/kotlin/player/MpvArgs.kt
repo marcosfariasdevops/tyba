@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.shortLanguage
 
 // why: mpv's ytdl_hook joins separate YouTube video/audio streams the same way; %len% quoting keeps URLs with ';' or ',' intact.
 internal fun edlOf(vararg urls: String) = "edl://" + urls.joinToString(";") { "!new_stream;!no_clip;!no_chapters;%${it.toByteArray().size}%$it" }
@@ -30,7 +31,7 @@ internal fun parseTracks(get: (String) -> String?): List<MpvTrack> {
         MpvTrack(
             id,
             get(p + "type") ?: "",
-            get(p + "lang"),
+            get(p + "lang")?.let(::shortLanguage),
             get(p + "title"),
             get(p + "demux-h")?.toIntOrNull(),
             get(p + "external-filename"),
@@ -49,7 +50,7 @@ internal fun pickVideoTrack(tracks: List<MpvTrack>, maxHeight: Int?): String? {
 // why: mpv picks the first track of the wanted language whatever its size; null keeps that pick (one size, or sizes unknown)
 internal fun pickAudioTrack(tracks: List<MpvTrack>, language: String?, maxBitsPerSecond: Long?): String? {
     val audio = tracks.filter { it.type == "audio" }
-    val p = language?.substringBefore('-')?.lowercase()
+    val p = language?.let(::shortLanguage)?.substringBefore('-')?.lowercase()
     val pool = audio.filter { p != null && it.lang?.substringBefore('-')?.lowercase() == p }.ifEmpty { audio }
         .mapNotNull { track -> track.bitsPerSecond?.let { track to it } }
     if (pool.map { it.second }.distinct().size < 2) return null
@@ -79,7 +80,7 @@ private fun hlsAttrs(line: String): Map<String, String> = HLS_ATTR.findAll(line.
  * joined with the one audio rendition of its group that fits [language] (else the default one). Null when the master lists no variant.
  */
 // why: YouTube lists every auto-dub as an audio rendition (#215); FFmpeg's HLS demuxer opens every media playlist of a master before it plays, so 40 dubs take minutes
-internal fun hlsOpenPath(master: String, masterUrl: String, rate: String, language: String?, audioOnly: Boolean): String? {
+internal fun hlsOpenPath(master: String, masterUrl: String, rate: String, language: String?, audioOnly: Boolean, allowed: (String) -> Boolean = ::isWebUrl): String? {
     val lines = master.lines().map { it.trim() }
     val base = runCatching { java.net.URI(masterUrl) }.getOrNull()
     fun resolve(uri: String) = base?.let { runCatching { it.resolve(uri).toString() }.getOrNull() } ?: uri
@@ -98,7 +99,7 @@ internal fun hlsOpenPath(master: String, masterUrl: String, rate: String, langua
     val pool = renditions.filter { p != null && it["LANGUAGE"]?.substringBefore('-')?.lowercase() == p }.ifEmpty { renditions }
     val audio = (pool.firstOrNull { it["DEFAULT"] == "YES" } ?: pool.firstOrNull())?.get("URI")?.let(::resolve)
     // why: the master comes from a remote server, and mpv would open a file://, av:// or edl:// variant as its top-level path
-    if (!isWebUrl(variant.third) || (audio != null && !isWebUrl(audio))) return null
+    if (!allowed(variant.third) || (audio != null && !allowed(audio))) return null
     return when {
         audio == null -> variant.third
         audioOnly -> audio
@@ -117,17 +118,18 @@ internal fun hlsRateOf(variants: List<HlsVariant>, maxHeight: Int?): String {
     return sized.filter { it.second == height }.maxOf { it.first.bandwidth }.toString()
 }
 
+// why: http-proxy covers HTTP and HTTPS only. A playlist from a server can name any other scheme, and FFmpeg opens those with sockets of its
+// own past the proxy, the DNS-over-HTTPS and the tunnel (#1663), so it opens nothing that is not here. mpv's curl opens http and https, so
+// tcp, tls and httpproxy stay out: a playlist can name httpproxy too, and it dials the host it is given
+internal const val MPV_PROTOCOLS = "http,https,crypto,data"
+
+// why: FFmpeg's RTSP, RTP and SDP readers are formats, not protocols, so MPV_PROTOCOLS does not stop them: only formats that read through a
+// protocol are here
+private const val MPV_FORMATS = "aac,ac3,aiff,amr,ape,asf,ass,av1,avi,caf,dash,eac3,flac,flv,h264,hevc,hls,live_flv,loas,m4v,matroska,mov,mp3," +
+    "mpeg,mpegts,mpegvideo,ogg,rm,srt,vc1,wav,webvtt"
+
+/** The `demuxer-lavf-o` value: the formats FFmpeg may read, and how many segments before the edge a live playlist opens ([liveBack]). */
+internal fun demuxerOptions(liveBack: Int? = null): String = "format_whitelist=[$MPV_FORMATS]" + liveBack?.let { ",live_start_index=-$it" }.orEmpty()
+
 /** mpv command-line quoting. */
 internal fun quoted(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-
-/**
- * The `af` value for the two audio switches; empty clears the chain.
- * Silence is cut only without a picture: the cut audio keeps contiguous timestamps, so next to video it would drift out of sync.
- */
-internal fun audioFilters(skipSilence: Boolean, normalize: Boolean, hasVideo: Boolean): String {
-    val chain = buildList {
-        if (skipSilence && !hasVideo) add("silenceremove=stop_periods=-1:stop_duration=0.5:stop_threshold=-45dB")
-        if (normalize) add("dynaudnorm=f=250:g=15")
-    }
-    return if (chain.isEmpty()) "" else "lavfi=[${chain.joinToString(",")}]"
-}

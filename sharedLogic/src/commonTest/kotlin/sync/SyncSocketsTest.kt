@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Device sync and watch together reach the network only through the [SyncSockets] the platform module binds (ADR 0002). */
@@ -27,6 +28,7 @@ class SyncSocketsTest {
             }
         } finally {
             sync.stop()
+            graph.stop()
             graph.db.close()
         }
     }
@@ -43,6 +45,32 @@ class SyncSocketsTest {
             }
         } finally {
             watch.end()
+            graph.stop()
+            graph.db.close()
+        }
+    }
+
+    @Test fun aPlatformWithoutSocketsStillHasItsIdentityAndRefusesTheRest() = runBlocking {
+        val sockets = FakeSyncSockets(available = false)
+        val graph = testGraph(syncSockets = sockets)
+        val sync = graph.deviceSync
+        try {
+            withTimeout(10_000) {
+                assertFalse(sync.available)
+                assertFalse(graph.watchTogether.available)
+                assertEquals(sync.identity().id, sync.identity().id)
+                sync.start()
+                assertFalse(sync.isRunning)
+                assertEquals(Probe("192.0.2.1:$SYNC_PORT", Reach.NO_ROUTE), sync.probe("192.0.2.1:$SYNC_PORT"))
+                sync.openPairing()
+                assertEquals(PairingState.Failed(PairingFailure.UNAVAILABLE), sync.pairing.value)
+                sync.closePairing()
+                sync.pairTo("192.0.2.1:$SYNC_PORT")
+                assertEquals(PairingState.Failed(PairingFailure.UNAVAILABLE), sync.pairing.value)
+                assertEquals(emptyList(), sockets.listened + sockets.probed + sockets.identities)
+            }
+        } finally {
+            graph.stop()
             graph.db.close()
         }
     }

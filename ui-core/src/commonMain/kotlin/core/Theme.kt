@@ -14,6 +14,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -191,6 +192,7 @@ object Motion {
 }
 
 object Sizes {
+    val touchTarget = 48.dp
     val rowThumbnail = 128.dp // width; height follows 16:9
     val rowThumbnailMax = 240.dp // a media list's artwork grows with its column up to this
     val chapterThumbnail = 112.dp // width; height follows 16:9
@@ -210,8 +212,8 @@ object Sizes {
     val playerColumnMax = 1000.dp // the details and comments under the video
     val postColumn = 440.dp // minimum width of a column of community posts
     val formMax = 720.dp // settings and forms
-    val settingsNav = 320.dp // the category list pane of two-pane Settings, where each hint gets two lines
-    val sideNav = 240.dp // a desktop screen's side list (Library sections)
+    val settingsNav = 360.dp // the category list pane of two-pane Settings, wide enough for its search bar and a line on what a category holds
+    val sideNav = 320.dp // a desktop screen's side list (Library sections)
     val textMax = 420.dp
     val floatingPlayer = 360.dp
     val snackbarMax = 600.dp // why: Material's widest snackbar, which the mini-player's lift assumes
@@ -219,10 +221,6 @@ object Sizes {
 
 val Scrim = Color(0xC7000000)
 val OnScrim = Color.White
-val LiveRed = Color(0xFFD7334A)
-
-// why: white on LiveRed is under 7:1
-val LiveBadge: Color @Composable get() = if (LocalAccessibility.current.highContrast) Color.Black else LiveRed.appCorrected
 
 /** WCAG 2 contrast ratio, lighter over darker. */
 fun contrastRatio(a: Color, b: Color): Double {
@@ -246,6 +244,9 @@ class SystemTheme(val dark: Boolean? = null, val dynamic: ((dark: Boolean) -> Co
         val NONE = SystemTheme()
     }
 }
+
+/** The [SystemTheme] the app follows, for what shows a theme other than the one in use (Settings' previews). */
+val LocalSystemTheme = staticCompositionLocalOf { SystemTheme.NONE }
 
 fun themeColors(palette: ThemePalette, mode: ThemeMode, system: SystemTheme): ColorScheme {
     val dark = when (mode) {

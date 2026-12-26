@@ -59,9 +59,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
@@ -109,7 +111,7 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 
-/** A device the tray or another screen asks Settings › Devices to open the page of; the page takes it and clears it. */
+/** A device the tray or another screen asks Settings › Devices, sync & backup to open the page of; the page takes it and clears it. */
 internal val requestedDevicePage = mutableStateOf<String?>(null)
 
 /** The icon of a paired device: a phone for Android, a computer otherwise. */
@@ -119,7 +121,7 @@ internal fun deviceIcon(p: PeerOverview): ImageVector = if (p.details.platform?.
 private fun looksLikePhone(name: String): Boolean = listOf("pixel", "galaxy", "phone", "moto", "xiaomi", "redmi", "oneplus", "tablet", "tab ", "pad", "sm-").any { name.lowercase().contains(it) }
 
 /**
- * Settings › Devices › one paired device (#83): what it is, how it is reached and what it syncs, a check of its addresses,
+ * Settings › Devices, sync & backup › one paired device (#83): what it is, how it is reached and what it syncs, a check of its addresses,
  * its VPN address and Remove. A "Your devices" trail leads back, as does Back.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -129,7 +131,7 @@ internal fun DevicePage(peer: PeerOverview, state: DevicesUiState, events: Devic
     BackHandler { onBack() }
     Column(Modifier.testTag("device-page")) {
         // why: a trail, not a second back arrow under the phone's app bar
-        Row(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = GroupInset - Spacing.xs, end = GroupInset, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(CoreRes.string.devices_section_paired),
                 Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onBack).padding(Spacing.xs).testTag("device-trail"),
@@ -140,11 +142,11 @@ internal fun DevicePage(peer: PeerOverview, state: DevicesUiState, events: Devic
             Text(peer.device.name, Modifier.padding(start = Spacing.xs), style = MaterialTheme.typography.titleSmall)
         }
         SettingsGroup {
-            Box(Modifier.groupTile().padding(Spacing.gutter)) { DeviceTitle(peer) }
-            Box(Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md)) { DeviceFacts(peer, state.page.addresses) }
+            Box(Modifier.groupTile().padding(TileInset)) { DeviceTitle(peer) }
+            Box(Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.md)) { DeviceFacts(peer, state.page.addresses) }
         }
-        SectionHeader(stringResource(Res.string.devices_actions), Spacing.lg + Spacing.gutter)
-        SettingsGroup { Box(Modifier.groupTile().padding(Spacing.gutter)) { DeviceActions(peer, state, events) } }
+        SectionHeader(stringResource(Res.string.devices_actions), GroupInset)
+        SettingsGroup { Box(Modifier.groupTile().padding(TileInset)) { DeviceActions(peer, state, events) } }
     }
 }
 

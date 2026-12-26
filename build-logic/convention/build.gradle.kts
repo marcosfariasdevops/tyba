@@ -48,12 +48,12 @@ tasks.register("detektChecks") {
 }
 
 // why: the tests run the real task types in a Gradle ProjectBuilder, and the dependency-floor parity test runs a build through TestKit on the Gradle that runs
-// this one, so it needs no download; it reads the root build script and the floors file, which are therefore inputs
+// this one, so it needs no download; it reads the root build script and the floors file, and VerifyJarsTest the verifier, which are therefore inputs
 tasks.test {
     useJUnitPlatform()
     systemProperty("tyba.gradleHome", gradle.gradleHomeDir!!.absolutePath)
     systemProperty("tyba.root", repoRoot.asFile.absolutePath)
-    inputs.files(repoRoot.file("build.gradle.kts"), repoRoot.file("gradle/dependency-floors.txt"))
+    inputs.files(repoRoot.file("build.gradle.kts"), repoRoot.file("gradle/dependency-floors.txt"), repoRoot.file("scripts/package/VerifyJars.java"))
         .withPropertyName("rootBuildInputs").withPathSensitivity(PathSensitivity.NONE)
 }
 

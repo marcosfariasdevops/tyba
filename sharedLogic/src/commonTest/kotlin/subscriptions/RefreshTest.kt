@@ -236,6 +236,26 @@ class RefreshTest {
         l.scope.cancel()
     }
 
+    @Test fun aSecondRefreshOfTheSameItemKeepsItsFirstSeenTime() = runBlocking<Unit> {
+        var now = START
+        val lib = testGraph(clock = { now })
+        val sub = Subscription(SOURCE, "a", "A")
+        lib.db.subscriptions().upsert(sub)
+        val item = FeedItem(SOURCE, "i", "a", "A", ContentType.VIDEO, "t", "u", publishedAtMillis = START - 1_000)
+        RefreshWrites(lib.koin.get()).run {
+            add(sub, listOf(item), null)
+            flush()
+        }
+        assertEquals(START, lib.db.feed().get(SOURCE, "i")?.firstSeenAtMillis)
+
+        now = START + 10_000
+        RefreshWrites(lib.koin.get()).run {
+            add(sub, listOf(item.copy(fetchedAtMillis = now, firstSeenAtMillis = now)), null)
+            flush()
+        }
+        assertEquals(START, lib.db.feed().get(SOURCE, "i")?.firstSeenAtMillis)
+    }
+
     @Test fun stoppingWithoutARoundDoesNothing() = runBlocking<Unit> {
         val l = sourceLibrary { 200 }
         l.feed.stopRefresh()

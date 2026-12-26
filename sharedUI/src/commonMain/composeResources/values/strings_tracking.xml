@@ -1,6 +1,5 @@
 <resources>
-    <string name="tracking_library_heading">Library</string>
-    <string name="tracking_current">In progress</string>
+    <string name="library_lists">Lists</string>
     <string name="tracking_planned">Planned</string>
     <string name="tracking_completed">Completed</string>
     <string name="tracking_paused">On hold</string>
@@ -18,10 +17,6 @@
     <string name="tracking_plan_listen">Plan to listen</string>
     <string name="tracking_listened">Listened</string>
     <string name="tracking_relistening">Relistening</string>
-    <string name="tracking_type_series">Series</string>
-    <string name="tracking_type_comics">Comics</string>
-    <string name="tracking_type_books">Books</string>
-    <string name="tracking_type_podcasts">Podcasts</string>
     <string name="tracking_sort">Sort</string>
     <string name="tracking_sort_updated">Last update</string>
     <string name="tracking_sort_title">Title</string>
@@ -31,7 +26,6 @@
     <string name="tracking_empty">Nothing here yet. Add a series from its page, or finish an episode.</string>
     <string name="tracking_edit">Edit</string>
     <string name="tracking_remove">Remove from library</string>
-    <string name="tracking_add">Add to library</string>
     <string name="tracking_list">List</string>
     <string name="tracking_score">Score</string>
     <string name="tracking_no_score">No score</string>
@@ -40,10 +34,8 @@
     <string name="tracking_date_none">Not set</string>
     <string name="tracking_repeats">Times again</string>
     <string name="tracking_notes">Notes</string>
-    <string name="tracking_follow">Follow new episodes</string>
-    <string name="tracking_follow_hint">New episodes reach the Feed and notifications</string>
     <string name="tracking_remove_title">Remove %1$s from your library?</string>
-    <string name="tracking_remove_body">Its list, score, dates and notes go, and it is no longer followed.</string>
+    <string name="tracking_remove_body">Its list, score, dates, tags and notes go, with its imported tracker records and any imported progress not applied yet. Following it and its history do not change.</string>
     <string name="tracking_stats_works">Works</string>
     <string name="tracking_stats_entries">Episodes and chapters finished</string>
     <string name="tracking_stats_mean">Mean score</string>
@@ -76,9 +68,52 @@
     <string name="tracking_tag_name">Tag name</string>
     <string name="tracking_tag_delete">Delete tag</string>
     <string name="tracking_tag_delete_title">Delete the tag “%1$s”?</string>
-    <string name="tracking_tag_empty">No works with this tag in this list</string>
     <plurals name="tracking_tag_delete_body">
         <item quantity="one">It comes off %1$d work. It stays in your lists.</item>
         <item quantity="other">It comes off %1$d works. They stay in your lists.</item>
+    </plurals>
+    <string name="tracking_tag_delete_body_uncounted">It is removed from every work that has it; the works stay in your lists.</string>
+    <string name="library_media">Media</string>
+    <string name="tracking_search">Search %1$s</string>
+    <string name="tracking_no_match">No works match</string>
+    <string name="tracking_continue">Continue</string>
+    <string name="tracking_continue_after">After %1$s</string>
+    <string name="tracking_card_finished">Finished</string>
+    <string name="tracking_card_not_started">Not started</string>
+    <plurals name="tracking_card_watched">
+        <item quantity="one">%1$d watched</item>
+        <item quantity="other">%1$d watched</item>
+    </plurals>
+    <plurals name="tracking_card_read">
+        <item quantity="one">%1$d read</item>
+        <item quantity="other">%1$d read</item>
+    </plurals>
+    <plurals name="tracking_card_heard">
+        <item quantity="one">%1$d listened</item>
+        <item quantity="other">%1$d listened</item>
+    </plurals>
+    <plurals name="tracking_count_works">
+        <item quantity="one">%1$d work</item>
+        <item quantity="other">%1$d works</item>
+    </plurals>
+    <plurals name="tracking_count_series">
+        <item quantity="one">%1$d series</item>
+        <item quantity="other">%1$d series</item>
+    </plurals>
+    <plurals name="tracking_count_comics">
+        <item quantity="one">%1$d comic</item>
+        <item quantity="other">%1$d comics</item>
+    </plurals>
+    <plurals name="tracking_count_podcasts">
+        <item quantity="one">%1$d podcast</item>
+        <item quantity="other">%1$d podcasts</item>
+    </plurals>
+    <plurals name="tracking_count_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <plurals name="tracking_count_audiobooks">
+        <item quantity="one">%1$d audiobook</item>
+        <item quantity="other">%1$d audiobooks</item>
     </plurals>
 </resources>

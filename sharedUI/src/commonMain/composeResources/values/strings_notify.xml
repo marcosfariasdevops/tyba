@@ -40,15 +40,21 @@
         <item quantity="other">%1$d new tracks</item>
     </plurals>
     <string name="out_of_memory_notice">Tyba ran out of memory and may stop working properly. Please restart it. Details are in %1$s</string>
+    <string name="notify_downloaded">Download finished</string>
     <string name="notify_for_all">All channels</string>
     <string name="notify_for_often">Channels I watch often</string>
     <string name="notify_for_chosen">Only channels I turn on</string>
     <string name="notify_often_empty">No channel is in the Frequent watch tier yet, so no notifications will come until there is watch history. The choice is kept.</string>
-    <string name="updates_empty">No updates yet. New uploads from your subscriptions show up here, also when notifications are off.</string>
-    <string name="updates_new">New</string>
-    <string name="updates_mark_all_read">Mark all read</string>
-    <plurals name="updates_unread">
-        <item quantity="one">%1$d unread update</item>
-        <item quantity="other">%1$d unread updates</item>
-    </plurals>
+    <string name="notify_system_allowed">Allowed</string>
+    <string name="notify_system_blocked">Not allowed by Android, so no notification shows. Refresh and the Inbox go on without them.</string>
+    <string name="notify_system_open">Open settings</string>
+    <string name="notify_desktop_tray">On this system Tyba can notify you only while its window is hidden in the tray. With Minimize when closed (Appearance › Layout) on, closing the window hides it there.</string>
+    <string name="notify_desktop_none">This system has no service that shows notifications, so Tyba cannot notify you. New releases still reach Recent and the Inbox.</string>
+    <string name="notify_refresh_off">Background refresh (Notifications &amp; refresh › Refresh) is off, so you get a notification only if a refresh finishes while you are away from Tyba.</string>
+    <string name="refresh_battery_none">Android sets no limit</string>
+    <string name="refresh_battery_delayed">Android can delay the checks to save battery, so a release can arrive later than you set here</string>
+    <string name="refresh_battery_stopped">Android restricts Tyba's battery use, so it checks nothing in the background. It still refreshes while open.</string>
+    <string name="notify_ios_blocked">Not allowed by iOS, so no notification shows. Refresh and the Inbox go on without them.</string>
+    <string name="refresh_ios_decides">iOS decides when Tyba may check, mostly by how often you open it, so a release can arrive later than you set here</string>
+    <string name="refresh_ios_off">iOS does not let Tyba refresh in the background, so it checks nothing there. It still refreshes while open.</string>
 </resources>

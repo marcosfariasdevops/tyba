@@ -49,6 +49,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.CollectionCardSkeleton
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.CollectionRowSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_all
@@ -88,7 +91,7 @@ private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, even
     val groups = state.groups
     val channels = state.channels
     val channel = state.channel
-    val scroll = rememberBarScroll()
+    val scroll = rememberBarScroll(place = LibraryRoute)
 
     when {
         channel != null -> {
@@ -101,7 +104,20 @@ private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, even
             if (!groups.isNullOrEmpty()) ViewSwitch(state.byChannel, events.onByChannel)
             val listLayout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
             when {
-                groups == null || channels == null -> MediaGrid(listLayout) { loadingSkeletons(listLayout) }
+                groups == null || channels == null -> if (state.byChannel) {
+                    val d = state.density
+                    val gridState = rememberLazyGridState()
+                    val skeletonShown = rememberSkeletonDelay()
+                    PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)) {
+                        items(6, key = { "skeleton$it" }, contentType = { "skeleton" }) {
+                            if (skeletonShown.value) {
+                                if (d.list) CollectionRowSkeleton() else CollectionCardSkeleton()
+                            }
+                        }
+                    }
+                } else {
+                    MediaGrid(listLayout) { loadingSkeletons(listLayout, delayed = true) }
+                }
 
                 groups.isEmpty() -> GateOrEmpty(state.hiddenBy, events.onSfwOff) { EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_empty)) }
 

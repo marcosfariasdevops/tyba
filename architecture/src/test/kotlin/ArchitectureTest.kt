@@ -16,7 +16,7 @@ class ArchitectureTest {
     private val project = Konsist.scopeFromProject()
     private val sharedLogic = Konsist.scopeFromProject(moduleName = "sharedLogic")
     private val base = "io.gitlab.marcosfariasdev.tyba"
-    private val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
+    private val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/skiaMain/", "/src/jvmMain/", "/src/androidMain/", "/src/iosMain/", "/src/main/")
     private val featureResourcePackages = listOf("$base.featurereader.resources", "$base.featureplayer.resources", "$base.featuresubscriptions.resources", "$base.featuresettings.resources")
 
     private fun assertNone(rule: String, found: List<String>) = assertTrue(found.isEmpty(), "$rule: $found")
@@ -91,7 +91,7 @@ class ArchitectureTest {
 
     // why: #1016, the shared UI core is its own Gradle module; core code never imports a feature or the shell, which would make a cycle
     @Test fun uiCoreOwnsTheSharedPackagesAndImportsOnlyThem() {
-        val corePackages = listOf("$base.sharedui.core", "$base.sharedui.itemdialogs")
+        val corePackages = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.filter")
         fun String?.inCore() = this != null && corePackages.any { this == it || startsWith("$it.") }
         // why: test source sets stay in the modules that test the code, so only main files are held to the module boundary
         val misplaced = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name.inCore() && "/ui-core/" !in f.path }
@@ -102,7 +102,7 @@ class ArchitectureTest {
                 i.name.startsWith("$base.sharedui.") && allowed.none { p -> i.name == p || i.name.startsWith("$p.") }
             }.map { "${f.name}: ${it.name}" }
         }
-        assertNone("files of sharedui.core and sharedui.itemdialogs live only in ui-core, and ui-core imports no feature or shell", misplaced + imports)
+        assertNone("files of sharedui.core, sharedui.detail, sharedui.itemdialogs and sharedui.filter live only in ui-core, and ui-core imports no feature or shell", misplaced + imports)
     }
 
     // why: #1249, the comic and book readers are their own Gradle module; reader and book never import another feature or the shell, which would make a cycle
@@ -111,7 +111,7 @@ class ArchitectureTest {
         fun String?.inReader() = this != null && readerPackages.any { this == it || startsWith("$it.") }
         val misplaced = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name.inReader() && "/feature-reader/" !in f.path }
             .map { "${it.path.substringAfterLast("/")}: ${it.packagee?.name}" }
-        val allowed = listOf("$base.sharedui.core", "$base.sharedui.itemdialogs", "$base.sharedui.reader", "$base.sharedui.book", "$base.uicore.resources", "$base.featurereader.resources")
+        val allowed = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.filter", "$base.sharedui.reader", "$base.sharedui.book", "$base.uicore.resources", "$base.featurereader.resources")
         val imports = project.files.filter { "/feature-reader/" in it.path }.flatMap { f ->
             f.imports.filter { i ->
                 (i.name.startsWith("$base.sharedui.") || featureResourcePackages.any { r -> i.name == r || i.name.startsWith("$r.") }) &&
@@ -127,7 +127,7 @@ class ArchitectureTest {
         fun String?.inPlayer() = this != null && playerPackages.any { this == it || startsWith("$it.") }
         val misplaced = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name.inPlayer() && "/feature-player/" !in f.path }
             .map { "${it.path.substringAfterLast("/")}: ${it.packagee?.name}" }
-        val allowed = listOf("$base.sharedui.core", "$base.sharedui.itemdialogs", "$base.sharedui.player", "$base.sharedui.watch", "$base.uicore.resources", "$base.featureplayer.resources")
+        val allowed = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.filter", "$base.sharedui.player", "$base.sharedui.watch", "$base.uicore.resources", "$base.featureplayer.resources")
         val imports = project.files.filter { "/feature-player/" in it.path }.flatMap { f ->
             f.imports.filter { i ->
                 (i.name.startsWith("$base.sharedui.") || featureResourcePackages.any { r -> i.name == r || i.name.startsWith("$r.") }) &&
@@ -143,7 +143,7 @@ class ArchitectureTest {
         fun String?.inSubscriptions() = this != null && subscriptionPackages.any { this == it || startsWith("$it.") }
         val misplaced = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name.inSubscriptions() && "/feature-subscriptions/" !in f.path }
             .map { "${it.path.substringAfterLast("/")}: ${it.packagee?.name}" }
-        val allowed = listOf("$base.sharedui.core", "$base.sharedui.itemdialogs", "$base.sharedui.subscriptions", "$base.sharedui.medialink", "$base.uicore.resources", "$base.featuresubscriptions.resources")
+        val allowed = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.filter", "$base.sharedui.subscriptions", "$base.sharedui.medialink", "$base.uicore.resources", "$base.featuresubscriptions.resources")
         val imports = project.files.filter { "/feature-subscriptions/" in it.path }.flatMap { f ->
             f.imports.filter { i ->
                 (i.name.startsWith("$base.sharedui.") || featureResourcePackages.any { r -> i.name == r || i.name.startsWith("$r.") }) &&
@@ -158,7 +158,7 @@ class ArchitectureTest {
         fun String?.inSettings() = this != null && settingsPackages.any { this == it || startsWith("$it.") }
         val misplaced = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name.inSettings() && "/feature-settings/" !in f.path }
             .map { "${it.path.substringAfterLast("/")}: ${it.packagee?.name}" }
-        val allowed = listOf("$base.sharedui.core", "$base.sharedui.itemdialogs", "$base.sharedui.settings", "$base.uicore.resources", "$base.featuresettings.resources")
+        val allowed = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.filter", "$base.sharedui.settings", "$base.uicore.resources", "$base.featuresettings.resources")
         val imports = project.files.filter { "/feature-settings/" in it.path }.flatMap { f ->
             f.imports.filter { i ->
                 (i.name.startsWith("$base.sharedui.") || featureResourcePackages.any { r -> i.name == r || i.name.startsWith("$r.") }) &&
@@ -182,6 +182,7 @@ class ArchitectureTest {
             "sharedUI" to "$base.sharedui",
             "androidApp" to base,
             "desktopApp" to "$base.desktop",
+            "iosApp" to "$base.ios",
             "harness" to "$base.harness",
         )
         val found = project.files.mapNotNull { f ->
@@ -200,7 +201,7 @@ class ArchitectureTest {
      * Koin's functions are found through the file's `org.koin` imports (aliases included), so a `get` on another object is not one.
      */
     @Test fun composablesTakeTheGraphOnlyAtDestinations() {
-        val modules = listOf("/ui-core/", "/feature-reader/", "/feature-player/", "/feature-subscriptions/", "/feature-settings/", "/sharedUI/", "/androidApp/", "/desktopApp/")
+        val modules = listOf("/ui-core/", "/feature-reader/", "/feature-player/", "/feature-subscriptions/", "/feature-settings/", "/sharedUI/", "/androidApp/", "/desktopApp/", "/iosApp/")
         val destinationOnly = setOf("koinInject", "koinViewModel")
         val files = project.files.filter { f -> modules.any { it in f.path } && mainSets.any { it in f.path } }
         val wildcards = files.flatMap { f -> f.imports.filter { it.name.startsWith("org.koin.") && it.isWildcard }.map { "${f.name}: ${it.name}" } }
@@ -267,12 +268,32 @@ class ArchitectureTest {
         assertNone("Room entities, DAOs, converters and migrations go in sharedlogic.database", found)
     }
 
+    // why: #1699, a service beside a video can be replaced or join another one without a change outside integrations and the Koin list that names it
+    @Test fun onlyKoinNamesTheVideoServices() {
+        val services = listOf("SponsorBlock", "AniSkip", "ReturnYouTubeDislike").map { "$base.sharedlogic.integrations.$it" }
+        val main = project.files.filter { f -> mainSets.any { it in f.path } }
+        val classes = main.filter { it.packagee?.name == "$base.sharedlogic.integrations" }.flatMap { f -> f.classes().map { "$base.sharedlogic.integrations.${it.name}" } }
+        assertNone("a service this rule names is gone: update its list", services - classes.toSet())
+        val found = main.filter { "/sharedLogic/src/commonMain/kotlin/di/" !in it.path }.flatMap { f -> f.imports.filter { i -> i.name in services || i.name.startsWith("$base.sharedlogic.integrations.parse") }.map { "${f.name}: ${it.name}" } }
+        assertNone("ask for a SegmentProvider or the VoteProvider, not for the service behind it or its response parser (ADR 0005)", found)
+    }
+
+    // why: #1700, a tracker is reached through Tracker; AniSkip alone asks AniList's client, for the MyAnimeList id only AniList knows
+    @Test fun onlyTheTrackersPackageCallsATrackersClient() {
+        val clients = listOf("AniListClient", "MalClient").map { "$base.sharedlogic.trackers.$it" }
+        val main = project.files.filter { f -> mainSets.any { it in f.path } }
+        val classes = main.filter { it.packagee?.name == "$base.sharedlogic.trackers" }.flatMap { f -> f.classes().map { "$base.sharedlogic.trackers.${it.name}" } }
+        assertNone("a client this rule names is gone: update its list", clients - classes.toSet())
+        val found = main.filter { !it.path.endsWith("/integrations/AniSkip.kt") }.flatMap { f -> f.imports.filter { it.name in clients }.map { "${f.name}: ${it.name}" } }
+        assertNone("ask Trackers for the service's Tracker, not its client (ADR 0005)", found)
+    }
+
     /**
      * ADR 0002: core holds only what several features share. A file of `sharedui.core` or `sharedlogic.core` (or a subpackage), in any
      * main source set, is used by main code of at least two features (the package after `sharedlogic.` or `sharedui.`; the sharedUI
      * root and the apps are one, "app"), or by a core file that is. An `actual` is judged with its `expect` file (same name without
-     * `.android`, `.jvm` or `.jvmShared`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
-     * the apps' platform wiring (`Platform.android.kt`, `Platform.jvm.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
+     * `.android`, `.jvm`, `.jvmShared`, `.skia` or `.ios`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
+     * the apps' platform wiring (`Platform.android.kt`, `Platform.jvm.kt`, `Platform.ios.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
      */
     @Test fun coreHoldsOnlyWhatSeveralFeaturesShare() {
         val corePackages = listOf("$base.sharedlogic.core", "$base.sharedui.core")
@@ -291,10 +312,11 @@ class ArchitectureTest {
             return declared.filterNot { it is KoVisibilityModifierProvider && it.hasPrivateModifier }.map { it.name }.toSet()
         }
         // a unit is a file with its platform actuals, so an actual follows its expect
+        val platformSuffix = Regex("""\.(?:android|jvmShared|jvm|skia|ios)$""")
         val common = coreFiles.filter { "/src/commonMain/" in it.path }
         fun KoFileDeclaration.unitKey(): String {
             val module = path.substringBefore("/src/")
-            val own = "$module/${packagee?.name}/${name.removeSuffix(".android").removeSuffix(".jvmShared").removeSuffix(".jvm")}"
+            val own = "$module/${packagee?.name}/${name.replace(platformSuffix, "")}"
             if ("/src/commonMain/" in path || common.any { it.path.substringBefore("/src/") == module && "$module/${it.packagee?.name}/${it.name}" == own }) return own
             // an actual in a file of its own name goes with the common file that declares its expect
             val names = offered()
@@ -341,6 +363,115 @@ class ArchitectureTest {
         assertNone("a Fake* class belongs in :testing", found)
     }
 
+    // why: ADR 0027, only an adapter knows its tool, so replacing one stays inside these files; a longer list is a decision a reviewer sees.
+    // A prefix here is a library, its value the paths it may be used in (a file, or a directory ending in a slash)
+    private val outsideLibraries = mapOf(
+        "androidx.biometric" to listOf("androidApp/src/main/kotlin/lock/AndroidOsAuth.kt"),
+        "androidx.camera" to listOf("androidApp/src/main/kotlin/scan/ScanActivity.kt"),
+        "androidx.media3" to listOf("androidApp/src/main/kotlin/player/", "androidApp/src/main/kotlin/book/BookSpeechService.kt", "androidApp/src/main/kotlin/download/AndroidDownloadHost.kt"),
+        "androidx.webkit" to listOf("androidApp/src/main/kotlin/webview/"),
+        "androidx.work" to listOf("androidApp/src/main/kotlin/download/", "androidApp/src/main/kotlin/notify/AndroidUploads.kt"),
+        "com.dokar.quickjs" to listOf("sharedLogic/src/commonMain/kotlin/extension/Runtime.kt"),
+        "com.fleeksoft.ksoup" to listOf(
+            "sharedLogic/src/commonMain/kotlin/backup/Opml.kt",
+            "sharedLogic/src/commonMain/kotlin/book/",
+            "sharedLogic/src/commonMain/kotlin/download/DashSegments.kt",
+            "sharedLogic/src/commonMain/kotlin/extension/ChallengeDetector.kt",
+            "sharedLogic/src/commonMain/kotlin/extension/Runtime.kt",
+            "sharedLogic/src/commonMain/kotlin/feed/Rss.kt",
+            "sharedLogic/src/commonMain/kotlin/subtitle/Convert.kt",
+        ),
+        "com.frostwire" to listOf("sharedLogic/src/jvmSharedMain/kotlin/torrent/JlibtorrentEngine.kt"),
+        "com.github.panpf.zoomimage" to listOf("feature-reader/src/commonMain/kotlin/reader/PageRequests.kt", "feature-reader/src/commonMain/kotlin/reader/PagedReader.kt"),
+        "com.google.common" to listOf("androidApp/src/main/kotlin/player/"),
+        "com.google.zxing" to listOf(
+            "androidApp/src/main/kotlin/scan/ScanActivity.kt",
+            "feature-settings/src/jvmSharedMain/kotlin/settings/QrImage.jvmShared.kt",
+            "ui-core/src/jvmSharedMain/kotlin/core/QrCode.jvmShared.kt",
+        ),
+        "com.guyuuan.kmp.mpv" to listOf("desktopApp/src/main/kotlin/player/", "iosApp/src/iosMain/kotlin/player/"),
+        "com.materialkolor" to listOf("ui-core/src/commonMain/kotlin/core/Theme.kt", "ui-core/src/commonMain/kotlin/detail/DetailBackdrop.kt"),
+        "com.mikepenz.aboutlibraries" to listOf("feature-settings/src/commonMain/kotlin/settings/AboutSettings.kt"),
+        "com.sun.jna" to listOf(
+            "desktopApp/src/main/kotlin/DesktopDiagnostics.kt",
+            "desktopApp/src/main/kotlin/Main.kt",
+            "desktopApp/src/main/kotlin/player/",
+            "desktopApp/src/main/kotlin/secrets/",
+            "desktopApp/src/main/kotlin/webview/",
+        ),
+        "com.traneptora.jxlatte" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.kt"),
+        "dev.g000sha256" to listOf("sharedLogic/src/jvmSharedMain/kotlin/telegram/TdlTelegramClient.kt"),
+        "dev.whyoleg.cryptography" to listOf("sharedLogic/src/iosMain/kotlin/crypto/", "sharedLogic/src/iosMain/kotlin/sync/Identity.ios.kt"),
+        "io.github.vinceglb.filekit" to listOf(
+            "feature-reader/src/commonMain/kotlin/book/BookNotes.kt",
+            "feature-reader/src/commonMain/kotlin/book/CustomFonts.kt",
+            "feature-settings/src/commonMain/kotlin/settings/CrashReportsUi.kt",
+            "feature-settings/src/commonMain/kotlin/settings/DataSettings.kt",
+            "feature-settings/src/commonMain/kotlin/settings/NetworkSettings.kt",
+            "sharedUI/src/commonMain/kotlin/extension/ManualInstall.kt",
+            "sharedUI/src/commonMain/kotlin/library/LibraryScreen.kt",
+            "sharedUI/src/commonMain/kotlin/queue/QueueScreen.kt",
+            "sharedUI/src/commonMain/kotlin/torrents/AddTorrent.kt",
+            "ui-core/src/commonMain/kotlin/core/CoverViewer.kt",
+        ),
+        "javax.jmdns" to listOf("sharedLogic/src/jvmSharedMain/kotlin/sync/MdnsDiscovery.kt"),
+        "okhttp3" to listOf(
+            "androidApp/src/main/kotlin/player/Media3Engine.kt",
+            "desktopApp/src/main/kotlin/SessionMediaBridge.kt",
+            "desktopApp/src/main/kotlin/download/DownloadBridge.kt",
+            "desktopApp/src/main/kotlin/player/",
+            "sharedLogic/src/jvmSharedMain/kotlin/extension/PublicOnlyDns.jvmShared.kt",
+            "sharedLogic/src/jvmSharedMain/kotlin/network/",
+            "sharedLogic/src/jvmSharedMain/kotlin/sync/OkHttpRelayClients.kt",
+        ),
+        "org.bouncycastle" to listOf("harness/src/main/kotlin/Harness.kt", "sharedLogic/src/jvmSharedMain/kotlin/crypto/", "sharedLogic/src/jvmSharedMain/kotlin/sync/Identity.jvmShared.kt"),
+        "org.freedesktop.dbus" to listOf("desktopApp/src/main/kotlin/Inhibit.kt", "desktopApp/src/main/kotlin/secrets/LinuxSecretVault.kt", "desktopApp/src/main/kotlin/tray/"),
+        "org.glavo.avif" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.kt"),
+        "org.intellij.markdown" to listOf("sharedLogic/src/commonMain/kotlin/book/Markdown.kt"),
+    )
+
+    // why: the foundations of ADR 0027, then what comes with the language, the JDK, Android and iOS
+    private val foundations = listOf(
+        "androidx.activity", "androidx.annotation", "androidx.compose", "androidx.core", "androidx.fragment", "androidx.lifecycle", "androidx.navigation3", "androidx.navigationevent",
+        "androidx.room", "androidx.savedstate", "androidx.sqlite", "androidx.window", "coil3", "io.ktor", "kotlinx", "okio", "org.jetbrains.compose", "org.jetbrains.skia", "org.koin",
+        "android", "cnames", "com.sun.net", "java", "javax", "kotlin", "org.w3c.dom", "org.xml.sax", "platform",
+    )
+
+    private fun String.within(prefix: String) = this == prefix || startsWith("$prefix.")
+
+    @Test fun outsideLibrariesStayInTheirAdapters() {
+        val apps = listOf("androidApp", "desktopApp", "iosApp", "sharedLogic", "sharedUI", "ui-core", "feature-reader", "feature-player", "feature-subscriptions", "feature-settings", "extension-api", "harness")
+        val files = project.files.mapNotNull { f ->
+            val path = apps.firstNotNullOfOrNull { app -> f.path.substringAfterLast("/$app/src/", "").ifEmpty { null }?.let { "$app/src/$it" } }
+            path?.takeIf { mainSets.any { set -> set in it } }?.let { it to f }
+        }
+        assertTrue(files.size > 500, "found only ${files.size} files: is the source path right?")
+
+        val unknown = files.flatMap { (path, f) ->
+            f.imports.map { it.name }.filter { i -> !i.within(base) && (outsideLibraries.keys + foundations).none { i.within(it) } }.map { "$path: $it" }
+        }
+        assertNone("a new outside library goes behind an interface of ours, and its files in outsideLibraries (ADR 0027)", unknown)
+
+        // why: a fully qualified name uses a library as much as an import does
+        val use = outsideLibraries.keys.associateWith { Regex("""(?<![\w.])${Regex.escape(it)}\.""") }
+        val used = files.flatMap { (path, f) ->
+            val code = commentsAndStrings.replace(f.text, " ")
+            use.filterValues { it.containsMatchIn(code) }.keys.map { it to path }
+        }
+        fun String.holds(path: String) = if (endsWith("/")) path.startsWith(this) else path == this
+        val stray = used.filter { (library, path) -> outsideLibraries.getValue(library).none { it.holds(path) } }.map { (library, path) -> "$path: $library" }
+        assertNone("only the adapter knows its tool: go through the app's own interface (ADR 0027)", stray)
+
+        val stale = outsideLibraries.flatMap { (library, homes) -> homes.filter { home -> used.none { (l, path) -> l == library && home.holds(path) } }.map { "$library: $it" } }
+        assertNone("a path that no longer uses the library leaves outsideLibraries", stale)
+    }
+
+    // why: Android may answer ::1, and every loopback server of the app is handed out as 127.0.0.1
+    @Test fun loopbackServersNameTheirAddress() {
+        val found = project.files.filter { f -> mainSets.any { it in f.path } && "getLoopbackAddress" in commentsAndStrings.replace(f.text, " ") }.map { it.path }
+        assertNone("bind and dial 127.0.0.1 by its number, not InetAddress.getLoopbackAddress()", found)
+    }
+
     @Test fun noMockingLibraryIsImported() {
         val found = project.files.flatMap { f ->
             f.imports.filter { i -> listOf("io.mockk", "org.mockito", "org.easymock").any(i.name::startsWith) }.map { "${f.name}: ${it.name}" }
@@ -355,6 +486,23 @@ class ArchitectureTest {
         val call = Regex("""\brunBlocking\b""")
         val found = files.filter { f -> call.containsMatchIn(commentsAndStrings.replace(f.text, " ")) }.map { "${it.moduleName}: ${it.name}" }
         assertNone("suspend, or launch in an injected CoroutineScope, instead of runBlocking in commonMain", found)
+    }
+
+    // why: Kotlin 2.4.21 crashes when it links iOS (#1625): for each suspend function or lambda it reads the annotations of the extension receiver's
+    // class and supertypes, looking for RestrictsSuspension, and throws on an annotation inside another, as in @Database(autoMigrations =
+    // [AutoMigration(1, 2)]) or @Entity(indices = [Index("a")]). The klib compiles, so only a Mac shows it. As a parameter the same class is fine
+    @Test fun noSuspendReceiverHasAnAnnotationInsideAnother() {
+        val nested = Regex("""[(\[,=]\s*(?:\w+\.)*[A-Z]\w*\s*\(""")
+        val classes = project.classes(includeNested = true) + project.interfaces(includeNested = true)
+        val refused = classes.filter { c -> c.annotations.any { nested.containsMatchIn(commentsAndStrings.replace(it.text, " ")) } }.map { it.name }.toMutableSet()
+        assertTrue(refused.containsAll(listOf("TybaDatabase", "Bookmark")), "found only $refused: is the nested annotation still told apart?")
+        do {
+            val grew = refused.addAll(classes.filter { c -> c.parents().any { it.name.substringBefore('<') in refused } }.map { it.name })
+        } while (grew)
+        val files = project.files.filter { f -> listOf("/src/commonMain/", "/src/skiaMain/", "/src/iosMain/").any { it in f.path } }
+        val receiver = Regex("""\bsuspend\s+(?:inline\s+)?(?:fun\s+)?(?:<[^>]*>\s*)?(?:\w+\.)*?([A-Z]\w*)(?:<[^()]*>)?\??\.(?:\(|`?\w+`?\s*\()""")
+        val found = files.flatMap { f -> receiver.findAll(commentsAndStrings.replace(f.text, " ")).filter { it.groupValues[1] in refused }.map { "${f.name}: ${it.value}" } }
+        assertNone("the iOS link crashes on a suspend function with this receiver: take it as the first parameter", found)
     }
 
     // why: the Kotlin docs keep expect/actual for small stateless functions and call expected classes Beta; a platform service with state or
@@ -415,6 +563,28 @@ class ArchitectureTest {
             .filter { (f, text) -> !testHost.containsMatchIn(f.path) && !setsMain.containsMatchIn(text) }
             .map { (f, _) -> "${f.moduleName}: ${f.name}" }
         assertNone("call the wrapper of sharedUI's TestHost, or set Main yourself with setMain and resetMain", found)
+    }
+
+    // why: #1424, every card or row takes its art aspect from CardShape (through the item), never from a local literal or the old portrait constant
+    @Test fun cardShapesComeFromCardShape() {
+        val modules = listOf("/ui-core/", "/sharedUI/", "/feature-reader/", "/feature-player/", "/feature-subscriptions/", "/feature-settings/")
+        val allowed = setOf(
+            "Media.kt", // draws Thumbnail and the fallback icon's square box
+            "Components.kt", // draws skeleton thumbnails
+            "TypeArt.kt", // podcast cover beside a waveform is 2.1:1, not a card
+            "LanguageFlag.kt", // flags are 3:2
+            "QrCode.kt", // QR codes are square
+            "Mosaic.kt", // fallback icon inside a mosaic tile
+            "DesktopShell.kt", // floating player video surface, not a card
+            "ColorPlate.kt", // colour correction swatch is square
+            "MiniPlayer.kt", // mini player video surface, not a card
+            "PostCard.kt", // a post's image is 16:9, not an item card
+        )
+        val literal = Regex("""\baspectRatio\([^)]*(?:\bPORTRAIT_ASPECT\b|\b\d+(?:\.\d+)?[fFdD]?\b|\.\d+[fFdD]?\b)[^)]*\)""")
+        val files = project.files.filter { f -> modules.any { it in f.path } && f.nameWithExtension !in allowed }
+        assertTrue(files.size > 100, "found only ${files.size} files: is the source path right?")
+        val found = files.filter { f -> literal.containsMatchIn(commentsAndStrings.replace(f.text, " ")) }.map { it.path.substringAfter("/src/") }
+        assertNone("take card art aspects from CardShape, not aspectRatio with a number or PORTRAIT_ASPECT", found)
     }
 
     // why: #1073, the Android host runs sharedUI's commonTest on Robolectric, which a class gets through UiTest's runner (JUnit 4 inherits

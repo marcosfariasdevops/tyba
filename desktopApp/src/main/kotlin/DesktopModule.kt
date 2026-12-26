@@ -14,24 +14,31 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopCacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDataDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopSyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopTelegramHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SocketFileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.JlibtorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import kotlinx.coroutines.CoroutineScope
 import okio.Path
@@ -54,16 +61,26 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     // dir, since Room does not make a missing parent directory
     single<Path>(DatabaseFile) { File(desktopDataDir().apply { mkdirs() }, "tyba.db").toOkioPath() }
     single<Path>(CacheDir) { desktopCacheDir().toOkioPath() }
+    // why: a definition of its own, so the graph keeps the folder, and with it the lock, as long as the app is open
+    single { TorrentFolder.take(desktopCacheDir()) }
+    single<Path>(TorrentDir) { get<TorrentFolder>().dir.toOkioPath() }
     single<Path>(BooksDir) { File(desktopDataDir(), "books").toOkioPath() }
+    // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0012)
+    single<LockCheck> { LockCheck.SECRET }
     single<SyncHost> { desktopSyncHost(appVersion) }
+    single<TelegramHost> { desktopTelegramHost(desktopDataDir(), appVersion) }
     single<SyncSockets> { JsseSyncSockets() }
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
+    // why: a factory, since who opens one also closes it with its connections, and torrents and Telegram do not share a run
+    factory<LoopbackSocks> { SocketLoopbackSocks(get<AppNetwork>()::dialLikeApp) }
+    single<FileServer> { SocketFileServer() }
     single<Tunnel> { desktopTunnel(get()) }
+    // why: jlibtorrent has no build for Windows on ARM; without an engine the app says torrents are unavailable
+    if (!System.getProperty("os.name").startsWith("Windows") || System.getProperty("os.arch") != "aarch64") single<TorrentEngine> { JlibtorrentEngine(get(IoDispatcher)) { it.usableSpace } }
     single { ProxyBridge(get(), get()) }
     single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }
-    single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered, get<ProxyBridge>()::url) }
-    single { TrackerConfig(TrackerClientIds.ANILIST_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, TrackerClientIds.MAL_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, loopback = true) }
+    single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered, get<AppNetwork>()) }
 }

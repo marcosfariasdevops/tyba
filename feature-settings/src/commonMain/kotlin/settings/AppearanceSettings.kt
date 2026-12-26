@@ -28,43 +28,35 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_high_contrast_on
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_interface_auto
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_interface_desktop
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_interface_phone
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_interface_tablet
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_mode_dark
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_mode_light
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_mode_system
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_palette_dynamic
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_palette_tyba
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.close_minimizes_tray_hint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FEED_MAX_GRID
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FEED_MAX_LIST
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EpisodeBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTray
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpenSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.columnCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberDensity
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_layout_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.close_minimizes_hint
@@ -94,58 +86,39 @@ private val LayoutScreen.catalogueEntry: Setting
 
 /** Appearance & accessibility › Theme. */
 @Composable
-fun ThemeSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.THEME, shown) { ThemeRows(model) }
+fun ThemeSection(model: SettingsModel, shown: SettingsSection?) = OpenSection(SettingsSection.THEME, shown) {
+    ThemePicker(model)
+    SettingsGroup { PaletteRow(model) }
+}
 
-/** Appearance & accessibility › Layout: the interface, the start section, closing the window, and each screen's layout. */
+/** Appearance & accessibility › Layout: the interface, the way to the screen layouts ([onSection]) and closing the window. */
 @Composable
-fun LayoutSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.LAYOUT, shown) {
+fun LayoutSection(model: SettingsModel, shown: SettingsSection?, onSection: (SettingsSection) -> Unit) = Section(SettingsSection.LAYOUT, shown) {
     InterfaceRow(model)
-    LibraryStartRow(model)
+    SectionPageRow(model, SettingsSection.SCREEN_LAYOUTS, onSection)
     if (LocalDesktop.current) CloseRow(model)
-    GroupSizeRow(Setting.seriesEpisodesPerGroup, model.prefs, EpisodeBlockPresets)
+}
+
+/** Appearance & accessibility › Screen layouts, a page of its own: the grid or list of each screen, and its columns. */
+@Composable
+fun ScreenLayoutsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.SCREEN_LAYOUTS, shown) {
     SettingNote(stringResource(CoreRes.string.appearance_layout_hint))
     LayoutScreen.entries.forEach { LayoutRow(model, it) }
 }
 
 @Composable
-private fun ThemeRows(model: SettingsModel) {
-    val highContrast = rememberPref(model.prefs, HighContrastPref).value
-    if (highContrast) SettingNote(stringResource(SettingsRes.string.appearance_high_contrast_on))
-    Box(Modifier.testTag("theme-palette")) {
-        ChoiceRow(
-            Setting.appearancePalette,
-            model.prefs,
-            listOf(ThemePalette.DYNAMIC to stringResource(SettingsRes.string.appearance_palette_dynamic), ThemePalette.TYBA to stringResource(SettingsRes.string.appearance_palette_tyba)),
-        )
-    }
-    Box(Modifier.testTag("theme-mode")) {
-        ChoiceRow(
-            Setting.appearanceMode,
-            model.prefs,
-            listOf(
-                ThemeMode.SYSTEM to stringResource(SettingsRes.string.appearance_mode_system),
-                ThemeMode.LIGHT to stringResource(SettingsRes.string.appearance_mode_light),
-                ThemeMode.DARK to stringResource(SettingsRes.string.appearance_mode_dark),
-            ),
-        )
-    }
+private fun PaletteRow(model: SettingsModel) = Box(Modifier.testTag("theme-palette")) {
+    ChoiceRow(
+        Setting.appearancePalette,
+        model.prefs,
+        listOf(ThemePalette.DYNAMIC to stringResource(SettingsRes.string.appearance_palette_dynamic), ThemePalette.TYBA to stringResource(SettingsRes.string.appearance_palette_tyba)),
+    )
 }
 
 @Composable
 private fun CloseRow(model: SettingsModel) {
     val hint = if (LocalTray.current) SettingsRes.string.close_minimizes_tray_hint else CoreRes.string.close_minimizes_hint
     Box(Modifier.testTag("close-minimizes")) { SwitchRow(Setting.closeMinimizes, model.prefs, hint = stringResource(hint)) }
-}
-
-@Composable
-private fun LibraryStartRow(model: SettingsModel) {
-    Box(Modifier.testTag("library-start")) {
-        ChoiceRow(
-            Setting.libraryStart,
-            model.prefs,
-            LibrarySection.entries.map { it to stringResource(it.label) },
-        )
-    }
 }
 
 @Composable

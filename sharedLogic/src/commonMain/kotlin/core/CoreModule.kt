@@ -17,6 +17,7 @@ import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import okio.Path
 import org.koin.core.module.Module
@@ -33,6 +34,9 @@ public val BackgroundScope: Qualifier = named("backgroundScope")
 
 /** The wall clock, a `() -> Long` in epoch milliseconds; tests pin their own. */
 public val Clock: Qualifier = named("clock")
+
+/** The app's HTTP client for media/download fetches: it never follows redirects by itself so session headers are re-resolved per hop. */
+public val MediaHttpClient: Qualifier = named("mediaHttpClient")
 
 /** The `CoroutineDispatcher` for blocking IO. */
 public val IoDispatcher: Qualifier = named("ioDispatcher")
@@ -88,7 +92,8 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { get<TybaDatabase>().externalIds() }
     single { get<TybaDatabase>().bookmarks() }
     single { get<TybaDatabase>().bookHighlights() }
-    single { get<TybaDatabase>().updates() }
+    single { get<TybaDatabase>().followStates() }
+    single { get<TybaDatabase>().inbox() }
     single { get<TybaDatabase>().matches() }
     single { get<TybaDatabase>().tracked() }
     single { get<TybaDatabase>().customCovers() }
@@ -100,6 +105,12 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { get<TybaDatabase>().trackerRecords() }
     single { get<TybaDatabase>().sync() }
     single { appClient(get()) }
+    single(MediaHttpClient) {
+        get<AppNetwork>().httpClient {
+            followRedirects = false
+            expectSuccess = false
+        }
+    }
     single<HttpFetcher> { KtorFetcher(get<AppNetwork>()) }
     single(IoDispatcher) { ioDispatcher }
     single(DefaultDispatcher) { defaultDispatcher }

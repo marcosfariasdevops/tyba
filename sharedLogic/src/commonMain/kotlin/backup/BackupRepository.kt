@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.groupModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -132,8 +133,9 @@ internal class RoomBackupRepository(
     private val defaultDispatcher: CoroutineDispatcher,
     /** The extensions a restore installs again. */
     extensions: ExtensionRepository,
+    lockCheck: LockCheck,
 ) : BackupRepository {
-    private val tables = BackupStores(db, prefs, extensions)
+    private val tables = BackupStores(db, prefs, extensions, lockCheck)
 
     override suspend fun export(sections: Set<BackupSection>, password: String?): ByteArray = export(sections, password, DEFAULT_KDF)
 
@@ -175,7 +177,7 @@ internal class RoomBackupRepository(
         return true
     }
 
-    override suspend fun previewRestore(bytes: ByteArray, password: String?): RestorePreview = withContext(defaultDispatcher) { decode(bytes, password) }.let { RestorePreview(it, db.compareRepos(it.repos)) }
+    override suspend fun previewRestore(bytes: ByteArray, password: String?): RestorePreview = withContext(defaultDispatcher) { decode(bytes, password) }.let { RestorePreview(it, compareRepos(db, it.repos)) }
 
     override suspend fun restore(bytes: ByteArray, mode: RestoreMode): RestoreResult = restore(previewRestore(bytes), mode = mode)
 
@@ -216,7 +218,7 @@ internal class RoomBackupRepository(
         return subscriptions.importAll(subs, groups, skipped = opml.feeds.size - valid.size)
     }
 
-    override suspend fun exportOpml(): String = db.groupModel().let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
+    override suspend fun exportOpml(): String = groupModel(db).let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = runCatchingExceptions {
         when {

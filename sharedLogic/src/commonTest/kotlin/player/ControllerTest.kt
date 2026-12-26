@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
@@ -25,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
@@ -48,14 +50,20 @@ import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -150,6 +158,24 @@ globalThis.extension = {
   series(id) { return { id, title: "Show", url: "https://e/sr", sections: [{ id: "s1", title: "Section 1", number: 1 }] }; },
   section(seriesId, sectionId, cursor) { return cursor === "p2" ? { items: [ep(3)] } : { items: [ep(1), ep(2)], nextCursor: "p2" }; },
   streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
+
+// why: s1 has nine pages of one entry each, more than an opening reads of the section beside it; e18 and what follows it cannot be had while the page is down
+private const val LONG_SERIES_BUNDLE = """const ep = (s, n) => ({ id: "e" + s + n, type: "video", title: "S" + s + "E" + n, url: "https://e/e" + s + n });
+globalThis.extension = {
+  series(id) { return { id, title: "Show", url: "https://e/sr", sections: [{ id: "s1", title: "Section 1", number: 1 }, { id: "s2", title: "Section 2", number: 2 }] }; },
+  section(seriesId, sectionId, cursor) {
+    const n = Number(cursor || 1);
+    if (seriesId === "down" && n === 8) throw new Error("down");
+    return sectionId === "s2" ? { items: [ep(2, 1)] } : { items: [ep(1, n)], nextCursor: n < 9 ? String(n + 1) : undefined };
+  },
+  streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
+
+// why: one section of four entries, whose streams take a request each, so a test can hold the load of one
+private const val HELD_SERIES_BUNDLE = """const ep = n => ({ id: "e1" + n, type: "video", title: "E" + n, url: "https://e/e1" + n });
+globalThis.extension = {
+  series(id) { return { id, title: "Show", url: "https://e/sr", sections: [{ id: "s1", title: "Section 1", number: 1 }] }; },
+  section(seriesId, sectionId) { return { items: [ep(1), ep(2), ep(3), ep(4)] }; },
+  async streams(id) { await http.get("https://example.org/" + id); return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
 
 private const val LANG_BUNDLE = """globalThis.extension = {
   streams(id) { return {
@@ -684,6 +710,30 @@ class ControllerTest {
         }
     }
 
+    // why: Media3 seeks to the start by itself before it passes on a Play from the notification or a headset
+    @Test fun playAgainAfterTheEndAsksSegmentsAgainAlsoWhenTheSystemSeeksFirst() = listOf(false, true).forEach { system ->
+        runTest {
+            val l = testGraph()
+            val e = FakeEngine()
+            val realScope = CoroutineScope(threads.dispatcher + Job())
+            val c = PlayerController(l, e, realScope)
+            try {
+                l.install("seg.ext", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS, Capability.SEGMENTS), listOf("seg.ext"))
+                threads.run { c.play(PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+                c.nowPlaying.await { it!!.segments.isNotEmpty() }
+                val playing = EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000)
+                c.onState(playing)
+                e.state.value = playing.copy(playing = false, ended = true, positionMillis = 60_000)
+                if (system) c.seekTo(0)
+                c.setPlaying(true)
+                c.onState(playing)
+                assertEquals(listOf(20_000L, 0L, 20_000L), e.seeks)
+            } finally {
+                realScope.cancel()
+            }
+        }
+    }
+
     @Test fun captionsTranslatedForAnItemTheUserLeftAreDropped() = runTest {
         val gate = CompletableDeferred<Unit>()
         val served = CompletableDeferred<Unit>()
@@ -764,6 +814,47 @@ class ControllerTest {
         assertEquals("2", e.state.value.selectedSubtitle)
     }
 
+    @Test fun captionsWithoutALanguageStayThroughAReloadOnly() = runTest {
+        val (_, e, c) = setup()
+        val tracks = listOf(Track("1", "2 English", null), Track("2", "3 Portuguese", null))
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, subtitleTracks = tracks)
+        c.selectSubtitle("2")
+        c.setAudioOnly(true)
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertEquals("2", e.state.value.selectedSubtitle)
+        c.selectSubtitle(null)
+        c.setAudioOnly(false)
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertNull(e.state.value.selectedSubtitle)
+        c.selectSubtitle("2")
+        // What the track is called says nothing about the captions of another item
+        c.play(rss("b"))
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertNull(e.state.value.selectedSubtitle)
+    }
+
+    @Test fun captionsOfOneNameAreToldApartAfterAReloadAndARetry() = runTest {
+        val (_, e, c) = setup()
+        val tracks = listOf(Track("1", "film", null), Track("2", "film", null))
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, subtitleTracks = tracks)
+        c.selectSubtitle("2")
+        c.setAudioOnly(true)
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertEquals("2", e.state.value.selectedSubtitle)
+        // Fails once, and once more before the retry has any captions
+        repeat(2) {
+            e.state.update { it.copy(error = "the connection ended") }
+            c.onState(e.state.value)
+            val loads = e.loaded.size
+            c.retry()
+            c.nowPlaying.await { it?.loading == false && it.error == null && e.loaded.size > loads }
+        }
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertEquals("2", e.state.value.selectedSubtitle)
+    }
+
     @Test fun aNewItemStartsAFreshSession() = runTest {
         var now = 1_000_000L
         val l = testGraph(clock = { now })
@@ -832,6 +923,16 @@ class ControllerTest {
         assertEquals("2", e.state.value.selectedSubtitle)
         c.toggleSubtitles()
         assertNull(e.state.value.selectedSubtitle)
+    }
+
+    @Test fun subtitlesFollowTheLanguagesReadAsTheyChange() = runTest {
+        val (l, e, c) = setup()
+        l.prefs.set(KeptLanguagesPref, "pt,de")
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, subtitleTracks = listOf(Track("1", null, "en"), Track("2", null, "de-DE"), Track("3", null, "pt-BR")))
+        c.controls.await { it?.subtitles?.map { t -> t.id } == listOf("3", "2", "1") }
+        l.prefs.set(KeptLanguagesPref, "de")
+        c.controls.await { it?.subtitles?.map { t -> t.id } == listOf("2", "1", "3") }
     }
 
     private suspend fun TestGraph.insertDownload(file: Path, sub: Path) = db.downloads().upsert(
@@ -1146,8 +1247,8 @@ class ControllerTest {
 
     private fun entry(id: String, section: Int) = PlayItem("se.ext", id, ContentType.VIDEO, id, "https://e/$id", entry = EntryRef("sr", "Show", "s$section", section, id.last().digitToInt().toDouble()))
 
-    private suspend fun withSeries(bundle: String = SERIES_BUNDLE, block: suspend (TestGraph, FakeEngine, PlayerController) -> Unit) {
-        val l = testGraph()
+    private suspend fun withSeries(bundle: String = SERIES_BUNDLE, http: HttpFetcher = HttpFetcher { HttpResponse(it.url, 404, emptyMap(), "") }, block: suspend (TestGraph, FakeEngine, PlayerController) -> Unit) {
+        val l = testGraph(extensionHttp = http)
         val e = FakeEngine()
         val realScope = CoroutineScope(threads.dispatcher + Job())
         val c = PlayerController(l, e, realScope)
@@ -1164,6 +1265,124 @@ class ControllerTest {
         } finally {
             realScope.cancel()
         }
+    }
+
+    private val captions = listOf(Track("1", "English", "en"), Track("2", "Deutsch", "de"))
+
+    /** Plays [item] and gives the engine its captions, as a loaded one reports them. */
+    private suspend fun FakeEngine.opened(c: PlayerController, item: PlayItem) {
+        c.play(item)
+        state.update { it.copy(loaded = true, subtitleTracks = captions, selectedSubtitle = null) }
+        c.onState(state.value)
+    }
+
+    private suspend fun TestGraph.stored(suffix: String, value: String) = db.settings().observe("player.series.se.ext.sr.$suffix").await { it == value }
+
+    private val otherSeries = entry("e11", 1).copy(entry = EntryRef("other", "Other", "s1", 1, 1.0))
+
+    @Test fun aSeriesKeepsTheQualityAndCaptionsPickedInOneOfItsEpisodes() = runTest {
+        withSeries { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.selectSubtitle("2")
+            l.stored("subtitles", "de")
+            c.setQuality(Quality.Max(480))
+            l.stored("quality", "480")
+            e.opened(c, entry("e12", 1))
+            assertEquals(Quality.Max(480), c.nowPlaying.value!!.quality)
+            assertEquals("2", e.state.value.selectedSubtitle)
+            e.opened(c, otherSeries)
+            assertEquals(DEFAULT_QUALITY, c.nowPlaying.value!!.quality)
+        }
+    }
+
+    @Test fun aSeriesKeepsItsCaptionsSpeedAndAudioWhateverIsPickedElsewhere() = runTest {
+        withSeries { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.selectSubtitle("2")
+            c.setSpeed(1.5f)
+            c.setAudioLanguage("ja")
+            l.stored("subtitles", "de")
+            l.stored("speed", "1.5")
+            l.stored("audio", "ja")
+            e.opened(c, otherSeries)
+            c.selectSubtitle(null)
+            c.setSpeed(1f)
+            l.db.settings().observe(SPEED_SETTING).await { it == null }
+            l.db.settings().observe(SUBTITLES_SETTING).await { it == null }
+            e.opened(c, entry("e12", 1))
+            assertEquals("2", e.state.value.selectedSubtitle)
+            assertEquals(1.5f, e.state.value.speed)
+        }
+    }
+
+    @Test fun captionsTurnedOffInASeriesStayOffInItWhateverTheSettingSays() = runTest {
+        withSeries { l, e, c ->
+            l.db.settings().put(Setting(SUBTITLES_SETTING, "de"))
+            e.opened(c, entry("e11", 1))
+            assertEquals("2", e.state.value.selectedSubtitle)
+            c.selectSubtitle(null)
+            l.stored("subtitles", "off")
+            l.db.settings().put(Setting(SUBTITLES_SETTING, "de"))
+            e.opened(c, entry("e12", 1))
+            assertNull(e.state.value.selectedSubtitle)
+            e.opened(c, otherSeries)
+            assertEquals("2", e.state.value.selectedSubtitle)
+        }
+    }
+
+    @Test fun captionsNobodyTurnedOffAreNotKeptOffForTheSeries() = runTest {
+        withSeries { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.selectSubtitle("2")
+            l.stored("subtitles", "de")
+            // the key pressed in an episode without captions says nothing about the others
+            e.state.update { it.copy(subtitleTracks = emptyList(), selectedSubtitle = null) }
+            c.toggleSubtitles()
+            // why: the store is written in order, so once the speed is there the picks before it would be too
+            c.setSpeed(1.5f)
+            l.stored("speed", "1.5")
+            assertEquals("de", l.db.settings().get("player.series.se.ext.sr.subtitles"))
+            // a track that names no language cannot be asked of the others, but it ends an off
+            e.state.update { it.copy(subtitleTracks = listOf(Track("9", "Signs", null))) }
+            c.selectSubtitle(null)
+            l.stored("subtitles", "off")
+            c.selectSubtitle("9")
+            l.db.settings().observe("player.series.se.ext.sr.subtitles").await { it == null }
+        }
+    }
+
+    @Test fun aSeriesKeepsTheAudioPickedInOneOfItsEpisodes() = runTest {
+        withSeries(LANG_BUNDLE) { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.setAudioLanguage("pt")
+            l.stored("audio", "pt")
+            l.prefs.set(AudioLanguagePref, "en")
+            e.opened(c, entry("e12", 1))
+            assertEquals("https://e/pt.m4a", e.loaded.last().audioUrl)
+            e.opened(c, otherSeries)
+            assertEquals("https://e/en.m4a", e.loaded.last().audioUrl)
+        }
+    }
+
+    @Test fun anAudioWithoutALanguageDropsTheOneKeptForTheSeries() = runTest {
+        withSeries(LANG_BUNDLE) { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.setAudioLanguage("pt")
+            l.stored("audio", "pt")
+            c.setAudioLanguage(null)
+            l.db.settings().observe("player.series.se.ext.sr.audio").await { it == null }
+        }
+    }
+
+    @Test fun onAMeteredNetworkTheDataSaverQualityWinsOverTheSeries() = runTest {
+        val l = testGraph()
+        l.prefs.set(QualityPref, Quality.Max(720))
+        l.db.settings().put(Setting("player.series.se.ext.sr.quality", "2160"))
+        assertEquals(Quality.Max(2160), l.prefs.playbackPrefs(false, SeriesKey("se.ext", "sr")).quality)
+        assertEquals(Quality.Max(2160), l.prefs.playbackPrefs(true, SeriesKey("se.ext", "sr")).quality)
+        l.prefs.set(MeteredQualityPref, Quality.Max(360))
+        assertEquals(Quality.Max(360), l.prefs.playbackPrefs(true, SeriesKey("se.ext", "sr")).quality)
+        assertEquals(Quality.Max(720), l.prefs.playbackPrefs(false, null).quality)
     }
 
     private fun FakeEngine.end() = state.update { it.copy(loaded = true, positionMillis = 100_000, durationMillis = 100_000) }
@@ -1209,6 +1428,59 @@ class ControllerTest {
             c.nowPlaying.await { it?.let { it.item.itemId == "e13" && it.entries.size == 3 } == true }
             assertTrue(c.nowPlaying.value!!.lastEntry)
         }
+    }
+
+    @Test fun anEntryFarIntoALongSectionHasItsNeighboursAndPlaysOn() = runTest {
+        withSeries(LONG_SERIES_BUNDLE) { _, e, c ->
+            c.play(entry("e18", 1))
+            c.nowPlaying.await { it?.entries?.size == 8 }
+            assertEquals(7, c.nowPlaying.value!!.entryIndex)
+            assertEquals(true to true, e.navigation)
+            e.end()
+            c.onEvent(EngineEvent.Ended)
+            assertEquals("https://e/e19", e.loaded.last().url)
+            c.nowPlaying.await { it?.entries?.size == 9 }
+            c.previous()
+            assertEquals("https://e/e18", e.loaded.last().url)
+        }
+    }
+
+    @Test fun previousGoesToTheLastEntryOfALongSection() = runTest {
+        withSeries(LONG_SERIES_BUNDLE) { _, e, c ->
+            c.play(entry("e21", 2))
+            c.nowPlaying.await { it?.entries?.isNotEmpty() == true }
+            c.previous()
+            assertEquals("https://e/e19", e.loaded.last().url)
+        }
+    }
+
+    @Test fun theEntriesBeforeAPageThatFailsAreListed() = runTest {
+        withSeries(LONG_SERIES_BUNDLE) { _, _, c ->
+            c.play(entry("e19", 1).let { it.copy(entry = it.entry!!.copy(seriesId = "down")) })
+            c.nowPlaying.await { it?.entries?.size == 7 }
+            assertEquals("8", c.nowPlaying.value!!.entriesCursor)
+            assertNull(c.nowPlaying.value!!.error)
+        }
+    }
+
+    @Test fun anotherItemIsNotHeldUpByTheWalkToTheEntryBefore() = runTest {
+        val looking = CompletableDeferred<Unit>()
+        val ref = EntryRef("sr", "Show", "s2", 2, 1.0)
+        val source = object : NavigationSource by GatedSource(emptyList(), pointer = -1) {
+            override suspend fun entries(item: PlayItem, ref: EntryRef) = EntriesPage(listOf(Item("a", ContentType.PODCAST, "A", "u")), null, last = true)
+
+            override suspend fun previousEntry(np: NowPlaying): PlayItem? {
+                looking.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        val c = PlayerController(playerParts(testGraph()), FakeEngine(), backgroundScope, { "en" }, tempDirectory(), source)
+        c.play(rss("a").copy(entry = ref))
+        val back = backgroundScope.launch { c.previous() }
+        looking.await()
+        c.play(rss("b"))
+        back.join()
+        assertEquals("b", c.nowPlaying.value!!.item.itemId)
     }
 
     @Test fun aPlainItemHasNoEntries() = runTest {
@@ -1288,13 +1560,217 @@ class ControllerTest {
         }
     }
 
-    @Test fun theNextButtonWaitsForTheEntriesToLoad() = runTest {
-        withSeries(BROKEN_SECTION_BUNDLE) { _, e, c ->
-            c.play(entry("e11", 1))
-            c.nowPlaying.await { it?.loading == false }
-            assertTrue(c.nowPlaying.value!!.entries.isEmpty())
-            assertEquals(false to false, e.navigation)
+    @Test fun aPreviousThatFailedDoesNotStartTheItemOver() = runTest {
+        withSeries(LONG_SERIES_BUNDLE) { _, e, c ->
+            coroutineScope {
+                val notice = async(start = CoroutineStart.UNDISPATCHED) { c.notices.first() }
+                c.play(entry("e21", 2).let { it.copy(entry = it.entry?.copy(seriesId = "down")) })
+                e.state.update { it.copy(positionMillis = 3_000) }
+                c.previous()
+                assertEquals(PlayerNotice.EntryFailed(forward = false), notice.await())
+            }
+            assertEquals("e21" to emptyList<Long>(), c.nowPlaying.value!!.item.itemId to e.seeks)
         }
+    }
+
+    /** The loads of the streams of [HELD_SERIES_BUNDLE]: the first one of [id] waits for [gate]. */
+    private class HeldStreams(val id: String) {
+        val gate = CompletableDeferred<Unit>()
+        val asked = CompletableDeferred<Unit>()
+        val http = HttpFetcher { request ->
+            if (request.url.endsWith("/$id") && asked.complete(Unit)) gate.await()
+            HttpResponse(request.url, 200, emptyMap(), "")
+        }
+    }
+
+    /** Plays with [start] until an item loads that [held] holds, then does [press], then lets both end. */
+    private suspend fun pressed(held: HeldStreams, start: suspend (TestGraph, FakeEngine, PlayerController) -> Unit, press: suspend (PlayerController) -> Unit, check: (FakeEngine, PlayerController) -> Unit) = withSeries(HELD_SERIES_BUNDLE, held.http) { l, e, c ->
+        coroutineScope {
+            launch { start(l, e, c) }
+            held.asked.await()
+            assertEquals(true, c.nowPlaying.value!!.loading)
+            launch(start = CoroutineStart.UNDISPATCHED) { press(c) }
+            held.gate.complete(Unit)
+        }
+        assertEquals(false to null, c.nowPlaying.value!!.let { it.loading to it.error })
+        check(e, c)
+    }
+
+    @Test fun twoQuickPressesOfNextGoTwoEntriesOn() = runTest {
+        val start: suspend (TestGraph, FakeEngine, PlayerController) -> Unit = { _, _, c ->
+            c.play(entry("e11", 1))
+            c.next()
+        }
+        pressed(HeldStreams("e12"), start, { it.next() }) { e, c ->
+            assertEquals("e13" to "https://e/e13", c.nowPlaying.value!!.item.itemId to e.loaded.last().url)
+        }
+    }
+
+    @Test fun twoQuickPressesOfPreviousGoTwoEntriesBack() = runTest {
+        val start: suspend (TestGraph, FakeEngine, PlayerController) -> Unit = { _, _, c ->
+            c.play(entry("e14", 1))
+            c.previous()
+        }
+        pressed(HeldStreams("e13"), start, { it.previous() }) { e, c ->
+            assertEquals("e12" to "https://e/e12", c.nowPlaying.value!!.item.itemId to e.loaded.last().url)
+        }
+    }
+
+    @Test fun previousWhileTheNextEntryLoadsGoesBackToTheOneThatPlayed() = runTest {
+        val start: suspend (TestGraph, FakeEngine, PlayerController) -> Unit = { _, e, c ->
+            c.play(entry("e12", 1))
+            e.state.update { it.copy(positionMillis = 60_000) }
+            c.next()
+        }
+        pressed(HeldStreams("e13"), start, { it.previous() }) { e, c ->
+            assertEquals("e12" to emptyList<Long>(), c.nowPlaying.value!!.item.itemId to e.seeks)
+        }
+    }
+
+    @Test fun aNextOrPreviousWithNothingToGoToLeavesTheItemLoading() = runTest {
+        for (forward in listOf(true, false)) {
+            val id = if (forward) "e14" else "e11"
+            pressed(HeldStreams(id), { _, _, c -> c.play(entry(id, 1), startMillis = 30_000) }, { if (forward) it.next() else it.previous() }) { e, c ->
+                assertEquals(id, c.nowPlaying.value!!.item.itemId)
+                assertEquals("https://e/$id" to 30_000L, e.loaded.last().let { it.url to it.startMillis }, "where it was to start")
+                assertEquals(emptyList(), e.seeks)
+            }
+        }
+    }
+
+    @Test fun aNextToWhatOpensElsewhereLeavesTheItemLoading() = runTest {
+        val start: suspend (TestGraph, FakeEngine, PlayerController) -> Unit = { l, _, c ->
+            l.queueRepository.enqueue(PlayItem("se.ext", "comic", ContentType.COMIC, "Comic", "u"))
+            c.play(entry("e11", 1))
+        }
+        pressed(HeldStreams("e11"), start, { it.next() }) { e, c ->
+            assertEquals("e11" to "https://e/e11", c.nowPlaying.value!!.item.itemId to e.loaded.last().url)
+        }
+    }
+
+    @Test fun aPreviousTriedAgainDoesNotStartTheItemOver() = runTest {
+        withSeries { _, e, c ->
+            c.play(entry("e12", 1))
+            e.state.update { it.copy(positionMillis = 60_000) }
+            c.previous()
+            assertEquals("e12" to listOf(0L), c.nowPlaying.value!!.item.itemId to e.seeks)
+            e.state.update { it.copy(positionMillis = 60_000) }
+            c.previous(restarts = false)
+            assertEquals("e11", c.nowPlaying.value!!.item.itemId)
+        }
+    }
+
+    @Test fun entriesThatDoNotLoadAreNotTheEnd() = runTest {
+        withSeries(BROKEN_SECTION_BUNDLE) { _, e, c ->
+            coroutineScope {
+                val notices = async(start = CoroutineStart.UNDISPATCHED) { c.notices.take(2).toList() }
+                c.play(entry("e11", 1))
+                assertTrue(c.nowPlaying.value!!.entries.isEmpty())
+                assertEquals(true to true, e.navigation)
+                c.next()
+                e.end()
+                c.onEvent(EngineEvent.Ended)
+                assertEquals(List(2) { PlayerNotice.EntryFailed(forward = true) }, notices.await())
+            }
+            assertEquals("e11", c.nowPlaying.value!!.item.itemId)
+        }
+    }
+
+    /** The section a, b, c, whose page is held until [gate] opens; [fails] of the first loads end without it. */
+    private class HeldEntries(var fails: Int = 0) : NavigationSource by GatedSource(emptyList(), pointer = -1) {
+        val gate = CompletableDeferred<Unit>()
+        var loads = 0
+        var ended = 0
+        private val ids = listOf("a", "b", "c")
+
+        override suspend fun entries(item: PlayItem, ref: EntryRef): EntriesPage {
+            loads++
+            try {
+                gate.await()
+            } finally {
+                ended++
+            }
+            if (fails > 0) {
+                fails--
+                return EntriesPage(emptyList(), null, last = false, failed = true)
+            }
+            return EntriesPage(ids.map { Item(it, ContentType.PODCAST, it, "u") }, null, last = item.itemId == ids.last())
+        }
+
+        override suspend fun nextEntry(np: NowPlaying) = beside(np, 1)
+        override suspend fun previousEntry(np: NowPlaying) = beside(np, -1)
+        private fun beside(np: NowPlaying, step: Int) = ids.getOrNull(ids.indexOf(np.item.itemId) + step)?.let(::held)
+
+        companion object {
+            fun held(id: String) = rss(id).copy(entry = EntryRef("sr", "Show", "s1", 1))
+        }
+    }
+
+    /** A player on [id], whose entries are being loaded by [source]. */
+    private fun TestScope.playing(id: String, source: HeldEntries): Pair<FakeEngine, PlayerController> {
+        val e = FakeEngine()
+        val c = PlayerController(playerParts(testGraph()), e, backgroundScope, { "en" }, tempDirectory(), source)
+        c.open(HeldEntries.held(id))
+        return e to c
+    }
+
+    @Test fun aNextOrPreviousWhileTheEntriesLoadWaitsForThem() = runTest {
+        for ((forward, to) in listOf(true to "c", false to "a")) {
+            val source = HeldEntries()
+            val (_, c) = playing("b", source)
+            c.nowPlaying.await { it?.entryRef != null }
+            val move = backgroundScope.launch { if (forward) c.next() else c.previous() }
+            runCurrent()
+            assertEquals("b", c.nowPlaying.value!!.item.itemId)
+            assertEquals(1 to 0, source.loads to source.ended, "the press left the load alone")
+            source.gate.complete(Unit)
+            move.join()
+            assertEquals(to, c.nowPlaying.value!!.item.itemId)
+        }
+    }
+
+    @Test fun anEndWhileTheEntriesLoadGoesOnOnceTheyAreThere() = runTest {
+        val source = HeldEntries()
+        val (e, c) = playing("a", source)
+        c.nowPlaying.await { it?.entryRef != null }
+        e.end()
+        val end = backgroundScope.launch { c.onEvent(EngineEvent.Ended) }
+        runCurrent()
+        source.gate.complete(Unit)
+        end.join()
+        assertEquals("b", c.nowPlaying.value!!.item.itemId)
+        c.nowPlaying.await { it?.entries?.size == 3 }
+    }
+
+    @Test fun aNextWithNothingToGoToKeepsTheEntries() = runTest {
+        val source = HeldEntries()
+        val (e, c) = playing("c", source)
+        c.nowPlaying.await { it?.entryRef != null }
+        val move = backgroundScope.launch { c.next() }
+        runCurrent()
+        source.gate.complete(Unit)
+        move.join()
+        assertEquals(3, c.nowPlaying.value!!.entries.size)
+        assertEquals(true to false, e.navigation)
+    }
+
+    @Test fun anotherItemEndsTheLoadOfTheEntries() = runTest {
+        val source = HeldEntries()
+        val (_, c) = playing("a", source)
+        c.nowPlaying.await { it?.entryRef != null }
+        c.play(rss("x"))
+        assertEquals(1 to 1, source.loads to source.ended)
+        assertTrue(c.nowPlaying.value!!.entries.isEmpty())
+    }
+
+    @Test fun entriesThatFailedLoadAgainOnTheWayToTheNextOne() = runTest {
+        val source = HeldEntries(fails = 1).also { it.gate.complete(Unit) }
+        val (e, c) = playing("a", source)
+        c.nowPlaying.await { it?.entriesFailed == true }
+        runCurrent()
+        assertEquals(true to true, e.navigation)
+        c.next()
+        assertEquals("b", c.nowPlaying.value!!.item.itemId)
     }
 
     private fun PlayerController.row(id: OptionId) = options.value!!.first { it.id == id }

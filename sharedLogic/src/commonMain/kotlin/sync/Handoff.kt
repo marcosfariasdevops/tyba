@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -49,7 +50,7 @@ private const val CATCH_UP_MILLIS = 3_000L
  * catches up to the peer's position when play is pressed, and pauses when another device starts playing.
  * Engine calls happen in the caller's coroutine, so run it on the player's thread.
  * [candidates]: the peer playbacks to take up from, one pass per value; the peers' live and stored playbacks by default ([handoffCandidates]).
- * [pauseRequests]: the count of peers that started playing while this device did; the sync service's by default.
+ * [pauseRequests]: the count of peers that started playing; the sync service's by default.
  */
 public class Handoff(
     private val sync: SyncService,
@@ -74,12 +75,13 @@ public class Handoff(
     public suspend fun run(onEvent: suspend (HandoffEvent) -> Unit): Unit = coroutineScope {
         // why: read before any child starts, so a request that arrives before the collector below subscribes (the first child can hold the thread on a Room call) is still seen; drop(1) took it for the baseline and the pause never happened (#793)
         val seen = pauseRequests.value
-        launch { combine(controller.nowPlaying, controller.engine.state) { np, s -> np to s }.collect { (np, s) -> onLocal(np, s.positionMillis, s.playing, s.started) } }
+        launch { combine(controller.nowPlaying, controller.engine.state) { np, s -> np?.takeUnless { it.passes(s.durationMillis) } to s }.collect { (np, s) -> onLocal(np, s.positionMillis, s.playing, s.started) } }
         launch {
             pauseRequests.dropWhile { it <= seen }.collect {
                 if (watchTogether.session.value != null) return@collect
-                if (!controller.engine.state.value.playing) return@collect
-                controller.engine.pause()
+                if (!controller.playRequested) return@collect
+                // why: through the controller, so an item that still loads is ready paused
+                controller.setPlaying(false)
                 val who = sync.remote.value.values.filter { it.playing }.maxByOrNull { it.atMillis }?.deviceName ?: return@collect
                 onEvent(HandoffEvent.PlayingElsewhere(who))
             }
@@ -110,7 +112,7 @@ public class Handoff(
         val changed = last == null || last.item != item || last.playing != playing || abs(last.positionMillis - position) >= PUBLISH_STEP_MILLIS
         if (!changed) return
         val now = clock()
-        val next = RemotePlayback(sync.identity().id, sync.name(), item, position, playing, now)
+        val next = RemotePlayback(sync.deviceId(), sync.name(), item, position, playing, now)
         publish(next)
         if (sync.selection.handoff.first() && (last?.playing != playing || now - storedAt >= STORE_EVERY_MILLIS)) {
             storedAt = now
@@ -126,7 +128,7 @@ public class Handoff(
     /** Loads the newest recent peer playback when nothing plays here; returns the peer's name when it did. */
     private suspend fun takeUp(candidates: List<RemotePlayback>): String? {
         if (watchTogether.session.value != null) return null
-        val me = sync.identity().id
+        val me = sync.deviceId()
         val now = clock()
         // why: a stored playback is dated on its writer's clock, which may be ahead of this one; a date ahead counts as now
         val newest = candidates.filter { it.deviceId != me && now - it.atMillis <= HANDOFF_WINDOW_MILLIS }.maxByOrNull { minOf(it.atMillis, now) } ?: return null
@@ -160,7 +162,8 @@ public class Handoff(
  * another clock and may be hours old, so it never counts as still playing, and a live playback of the same device replaces it.
  */
 internal fun handoffCandidates(live: Flow<Map<String, RemotePlayback>>, stored: Flow<RemotePlayback?>, on: Flow<Boolean>): Flow<List<RemotePlayback>> = combine(live, stored, on) { l, s, handoff ->
-    if (!handoff) emptyList() else l.values + listOfNotNull(s?.takeIf { p -> l.values.none { it.deviceId == p.deviceId } }?.copy(playing = false))
+    // why: a torrent is fetched only where the person picks it (ADR 0028), and taking one up would fetch and share it
+    if (!handoff) emptyList() else (l.values + listOfNotNull(s?.takeIf { p -> l.values.none { it.deviceId == p.deviceId } }?.copy(playing = false))).filterNot { it.item.source == TORRENT_SOURCE }
 }
 
 private fun io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem.key() = "$source/$itemId"

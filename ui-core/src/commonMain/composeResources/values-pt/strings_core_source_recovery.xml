@@ -1,0 +1,17 @@
+<resources>
+    <string name="source_recovery_verify">Esta fonte precisa de verificação no navegador antes de carregar.</string>
+    <string name="source_recovery_sign_in">Esta fonte exige autenticação para carregar.</string>
+    <string name="source_recovery_verify_action">Verificar no navegador</string>
+    <string name="source_recovery_sign_in_action">Entrar</string>
+    <string name="source_recovery_allowlist">A fonte tentou acessar um site fora dos domínios permitidos.</string>
+    <string name="source_recovery_rate_limit">Esta fonte está limitando as requisições. Tente de novo mais tarde.</string>
+    <string name="source_recovery_tunnel_down">O túnel WireGuard não está conectado.</string>
+    <string name="source_recovery_proxy_auth">O proxy recusou as credenciais salvas.</string>
+    <string name="source_recovery_browser_error">Não foi possível abrir o navegador.</string>
+    <string name="source_recovery_webview_unavailable">Nenhum navegador está disponível neste aparelho.</string>
+    <string name="source_recovery_other">A fonte não conseguiu concluir a requisição.</string>
+    <string name="source_recovery_account">O Telegram não está conectado neste aparelho.</string>
+    <string name="source_recovery_account_action">Conectar o Telegram</string>
+    <string name="source_recovery_not_chosen">Escolha neste aparelho os canais do Telegram que você quer ver aqui.</string>
+    <string name="source_recovery_not_chosen_action">Escolher canais</string>
+</resources>

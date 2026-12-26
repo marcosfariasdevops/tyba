@@ -8,10 +8,10 @@ AGP 9 no longer lets the KMP plugin share a module with `com.android.application
 ## Decision
 - Each entry point is its own module over shared KMP libraries.
 - `commonMain` is platform-neutral, without JDK APIs (`java.*`, `javax.*`). `expect`/`actual` holds small stateless functions; a platform service with state is a `commonMain` interface the platform Koin module binds, faked in `testing`. No `expect` types (Room's constructor aside) or service factories; `ArchitectureTest` checks.
-- The default hierarchy template applies, plus `jvmSharedMain` (`tyba.kmp.library`) for code identical on the JVM and Android.
+- The default hierarchy template applies, plus `jvmSharedMain` (JVM and Android) and `skiaMain` (desktop and iOS, over Skia).
 - Directories are relative to the module's base package, not the full package chain.
 - `sharedLogic` and the UI have one package per feature (`history/`, `feed/`) with its models, repository, Koin module, ViewModel and screens; shared code in `core/`, Room entities, DAOs, converters and migrations in `database/`; `ArchitectureTest` checks.
-- `sharedLogic` stays one module over one Room `TybaDatabase`. The UI splits into `ui-core` (`core`, `itemdialogs`), feature modules over it alone (`feature-reader`, `feature-player`, `feature-subscriptions`, `feature-settings`), and the `sharedUI` shell; each has a `Res`, packages keep their names. Numbers and order: [build performance](../build-performance.md#feature-modules).
+- `sharedLogic` stays one module over one Room `TybaDatabase`. The UI splits into `ui-core` (`core`, `detail`, `itemdialogs`, `filter`), feature modules over it alone (`feature-reader`, `feature-player`, `feature-subscriptions`, `feature-settings`), and the `sharedUI` shell; each has a `Res`, packages keep their names. Numbers: [build performance](../build-performance.md#feature-modules).
 - Shared Gradle setup lives in `build-logic` convention plugins, so a new module declares one plugin.
 - Data lives in repositories, one per data type: an interface over its Room DAOs, declared in Koin.
 - Koin builds the graph with its DSL: a module per domain in `sharedLogic`, `uiModule` in `sharedUI`, a platform module per app. Classes take dependencies as constructor parameters. `App` takes the graph with `koinInject`, each destination its ViewModel with `koinViewModel`; no other composable reaches the container.

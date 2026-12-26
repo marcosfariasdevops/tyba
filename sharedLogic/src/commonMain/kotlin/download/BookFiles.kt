@@ -23,8 +23,6 @@ private val bookIndexJson = Json { ignoreUnknownKeys = true }
 
 internal fun Path.isBookDir(): Boolean = isDirectory() && (this / BOOK_INDEX).isFile()
 
-internal fun Path.isBookFile(): Boolean = isFile() && name.endsWith(".epub")
-
 internal fun readBookIndex(dir: Path): BookIndex? = readStoredOrNull { bookIndexJson.decodeFromString(BookIndex.serializer(), (dir / BOOK_INDEX).readText()) }
 
 internal fun writeBookIndex(dir: Path, index: BookIndex) {

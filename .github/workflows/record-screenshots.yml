@@ -1,0 +1,55 @@
+name: record-screenshots
+
+# Records the screen goldens on a runner, so an intended screen change gets its new PNGs without a local Gradle run (#1408).
+# Dispatch it on the branch to record (gh workflow run record-screenshots.yml --ref <branch>), download the goldens artifact, look at
+# the changed PNGs and commit them. It never pushes.
+# why: no ref input. The job runs the dispatched branch's own code, so its Actions cache writes stay in that branch's scope; an input ref
+# (a fork's refs/pull/<n>/head, say) would run untrusted code that could poison the default branch's caches
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: record-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # why: the same JDK, Gradle and JVM setup as ci.yml's tests job, whose verifyScreenshots must accept what this records
+      # why: it starts from the build cache of the job that verifies the same goldens. It saves nothing: a dispatch runs on a branch, whose
+      # entries (up to 1.5 GB each) no other run reads and only push dev's out (#1505)
+      - uses: ./.github/actions/gradle
+        with:
+          fallback-job: goldensRest
+      # why: the screenshot tests load AWT and Skia, which need these X11 and OpenGL libraries (as in ci.yml's tests job)
+      - name: desktop-libs
+        env:
+          LIBS: libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6
+        run: |
+          set -- $LIBS
+          if [ "$(dpkg-query -W -f='${db:Status-Status}\n' "$@" 2>/dev/null | grep -cx installed)" = "$#" ]; then
+            echo "desktop-libs: installed in the image"
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends $LIBS >/dev/null
+          fi
+      - name: record
+        # why: one part's failed scene must not keep the other parts from recording
+        run: ./gradlew :sharedUI:recordScreenshots --continue
+      - name: goldens
+        # why: a failed scene keeps its old PNG, and the others are worth more than a second full run
+        if: success() || failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screen-goldens
+          path: sharedUI/src/jvmTest/screenshots/golden
+          if-no-files-found: error
+          retention-days: 7

@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_reject_no_it
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_reject_not_host
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_reject_not_participant
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_reject_permission_denied
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
@@ -95,6 +96,7 @@ class WatchTogetherViewModel(val watch: WatchTogether, private val deviceSync: S
 
     /** Opens or closes the invite link entry. */
     fun setEnteringLink(entering: Boolean) {
+        if (entering && refused()) return
         state.update { it.copy(enteringLink = entering) }
         handle[ENTERING_LINK] = entering
     }
@@ -107,6 +109,7 @@ class WatchTogetherViewModel(val watch: WatchTogether, private val deviceSync: S
 
     /** Takes an opened watch link: closes the link entry and shows the link for confirmation. */
     fun presentLink(link: String) {
+        if (refused()) return
         state.update { it.copy(enteringLink = false, link = link) }
         handle[ENTERING_LINK] = false
         handle[LINK] = link
@@ -201,7 +204,15 @@ class WatchTogetherViewModel(val watch: WatchTogether, private val deviceSync: S
         watch.end(expected)
     }
 
+    /** True on a platform without Watch together, after the notice that says so. */
+    private fun refused(): Boolean {
+        if (watch.available) return false
+        outbox.trySend(WatchMessage(PlayerRes.string.watch_unavailable))
+        return true
+    }
+
     private fun act(action: suspend () -> Unit) {
+        if (refused()) return
         if (state.value.working) return
         state.update { it.copy(working = true) }
         viewModelScope.launch {

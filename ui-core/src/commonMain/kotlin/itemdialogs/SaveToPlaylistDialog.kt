@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
@@ -133,7 +134,7 @@ private fun PickerBody(state: SaveToPlaylistUiState, query: String, actions: Pic
         ) {
             item(key = "new") { NewPlaylistCard { actions.onNaming(true) } }
             if (shown == null) {
-                items(columns, key = { "skeleton$it" }) { Box(Modifier.testTag("picker-skeleton").fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHighest)) }
+                items(columns, key = { "skeleton$it" }) { Box(Modifier.testTag("picker-skeleton").fillMaxWidth().aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHighest)) }
             } else {
                 items(shown, key = { it.playlist.id }) { s ->
                     val on = s.playlist.id in containing
@@ -167,7 +168,7 @@ private fun NewPlaylistCard(onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f).drawBehind {
+            Modifier.fillMaxWidth().aspectRatio(CardShape.LANDSCAPE.aspect).drawBehind {
                 drawRoundRect(line, cornerRadius = CornerRadius(radius), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 12f))))
             },
             contentAlignment = Alignment.Center,
@@ -189,8 +190,8 @@ private fun PickerCard(s: PlaylistSummary, on: Boolean, onToggle: () -> Unit) {
             .toggleable(on, role = Role.Checkbox, onValueChange = { onToggle() })
             .semantics(mergeDescendants = true) { contentDescription = state }.padding(Spacing.sm),
     ) {
-        Box(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium)) {
-            Mosaic(s.previews.map { it.thumbnail }, Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.matchParentSize())
+        Box(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.medium)) {
+            Mosaic(s.previews.map { it.thumbnail }, Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.matchParentSize(), s.previews.map { it.source })
             val scale by animateFloatAsState(if (on) 1f else 0f, animationSpec = if (reduceMotion()) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring())
             if (scale > 0f) {
                 Box(

@@ -1,8 +1,8 @@
-# docs/library.md: add a series to the library from its page, mark an episode watched (progress and status follow), see it in Library's lists and Statistics.
+# docs/library.md: add a series to the library from its page, follow it, mark an episode watched (progress and status follow), see it in Library's lists and Statistics.
 size desktop
 seed showcase
 click Library
-expect Tracking
+expect All works
 shot library-empty-lists
 click Browse
 click Fake Channel
@@ -16,26 +16,28 @@ shot dialog
 slide score-slider 8
 expect Very good
 click Save
+expect Plan to watch
+click Follow
 expect Follow Fixture Show
-click Subscribe
-expect Plan to watch · 0/7 · Following
+nth 2 Follow
+expect Following
 shot series-tracked
 desc More
 shot episode-menu
 click Mark as watched
-expect Watching · 1/7 · Following
+expect Watching
 shot series-progress
-click Watching · 1/7 · Following
-click Watching
+tag detail-save
+nth 2 Watching
 click Watched
 shot dialog-watched
 click Save
-expect Watched · 1/7 · Following
+expect Watched
 click Library
-click Watched
 expect-card Fixture Show
 shot library-watched
-desc Statistics
+tag collection-more
+click Statistics
 expect Mean score
 expect Lists
 shot stats

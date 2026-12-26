@@ -15,6 +15,18 @@ enum class ImageFormat { GIF, WEBP, ANIMATED_WEBP, AVIF, JXL }
 /** How many bytes [imageFormat] needs to see. */
 const val FORMAT_HEADER_BYTES = 64
 
+/** The most pixels of a picture decoded outside Skia at its own size: 256 MB at four bytes each, room for a long strip page. */
+private const val MAX_PICTURE_PIXELS = 67_108_864L
+
+private const val BYTES_PER_PIXEL = 4
+
+/** The bytes a [width] by [height] picture takes at four a pixel; throws [IllegalArgumentException] for one that is empty or over the limit. */
+fun pictureBytes(width: Long, height: Long): Int {
+    // why: the size comes from an untrusted file, so it is divided rather than multiplied, which could wrap to a small buffer
+    require(width > 0 && height > 0 && width <= MAX_PICTURE_PIXELS / height) { "a picture of $width x $height is empty or over the pixel limit" }
+    return (width * height * BYTES_PER_PIXEL).toInt()
+}
+
 /** The format [header] (the first bytes of a file) starts, or null for any other format. */
 fun imageFormat(header: ByteArray): ImageFormat? = when {
     header.hasAscii(0, "GIF87a") || header.hasAscii(0, "GIF89a") -> ImageFormat.GIF

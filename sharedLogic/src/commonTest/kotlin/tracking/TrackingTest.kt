@@ -23,6 +23,7 @@ import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -145,6 +146,34 @@ class TrackingTest {
         assertEquals(TrackStatus.CURRENT, r.status)
     }
 
+    @Test fun episodesMarkedTogetherCountOnTheirWorkAtOnce() = runBlocking {
+        val l = lib()
+        l.history.markWatched(listOf(ep(1), ep(2)))
+        assertEquals(TrackStatus.CURRENT to 2, l.row()!!.let { it.status to it.progress })
+        // why: episode 1 is finished already, so only episode 3 is new
+        l.history.markWatched(listOf(ep(1), ep(3)))
+        assertEquals(TrackStatus.COMPLETED to 3, l.row()!!.let { it.status to it.progress })
+        l.history.markUnwatched("x", listOf("e1", "e3"))
+        assertEquals(1, l.row()!!.progress)
+    }
+
+    @Test fun rewatchedEpisodesMarkedTogetherCompleteWhereverTheLastOneIs() = runBlocking {
+        val l = lib()
+        l.tracking.save(l.tracking.newWork("x", series).copy(status = TrackStatus.REPEATING))
+        l.history.markWatched(listOf(ep(3), ep(1), ep(2)))
+        val r = l.row()!!
+        assertEquals(TrackStatus.COMPLETED, r.status)
+        assertEquals(1, r.repeats)
+    }
+
+    @Test fun markingEpisodesOfSeveralWorksCountsEach() = runBlocking {
+        val l = lib()
+        val other = ep(1).copy(itemId = "o1", entry = EntryRef("s2", "Other", "a", 1, 1.0))
+        l.history.markWatched(listOf(ep(1), other, ep(2)))
+        assertEquals(2, l.row()!!.progress)
+        assertEquals(1, l.db.tracked().get("x", "s2")!!.progress)
+    }
+
     @Test fun completedByHandSetsTheFinishDateOnce() {
         val r = TrackedWork("x", "s1", ContentType.VIDEO, "Show", addedAtMillis = 0, updatedAtMillis = 0)
         val done = r.withStatus(TrackStatus.COMPLETED, "2026-01-02")
@@ -153,7 +182,7 @@ class TrackingTest {
         assertEquals("2026-01-02", done.withStatus(TrackStatus.COMPLETED, "2026-05-05").finishedOn)
     }
 
-    @Test fun firstRunSeedsFromHistoryAndFollowedSeries() = runBlocking {
+    @Test fun firstRunSeedsFromHistoryAndSavesNoFollowedSeries() = runBlocking {
         val l = lib()
         l.prefs.set(TrackSeriesPref, false)
         (1..3).forEach { l.finish(it) }
@@ -161,10 +190,30 @@ class TrackingTest {
         l.prefs.set(TrackSeriesPref, true)
         l.tracking.seedOnce(utc)
         assertEquals(TrackStatus.COMPLETED, l.row()!!.status)
-        assertEquals(TrackStatus.PLANNED, l.db.tracked().get("x", "s2")!!.status)
-        l.tracking.untrack("x", "s2")
+        assertNull(l.db.tracked().get("x", "s2"), "following a series does not save it")
+        l.tracking.untrack("x", "s1")
         l.tracking.seedOnce(utc)
-        assertNull(l.db.tracked().get("x", "s2"))
+        assertNull(l.row(), "the seeding runs once")
+    }
+
+    @Test fun followingAndUnfollowingLeaveTheLibraryAlone() = runBlocking {
+        val l = lib()
+        l.seriesRepository.followSeries("x", series, emptySet())
+        assertNull(l.row(), "following does not save")
+        l.tracking.save(l.tracking.newWork("x", series).copy(status = TrackStatus.PAUSED, score = 70))
+        l.subscriptions.remove("x", "s1")
+        assertEquals(TrackStatus.PAUSED to 70, l.row()?.let { it.status to it.score })
+    }
+
+    @Test fun savingFinishingAndRemovingLeaveTheFollowAlone() = runBlocking {
+        val l = lib()
+        l.finish(1)
+        assertNotNull(l.row())
+        assertNull(l.db.subscriptions().get("x", "s1"), "neither saving nor finishing an entry follows")
+        l.seriesRepository.followSeries("x", series, emptySet())
+        l.tracking.untrack("x", "s1")
+        assertNull(l.row())
+        assertTrue(l.db.subscriptions().get("x", "s1") != null, "removing a work from the library does not unfollow it")
     }
 
     @Test fun scoresShowInEachScale() {

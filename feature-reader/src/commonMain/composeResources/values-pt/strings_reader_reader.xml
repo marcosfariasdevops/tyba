@@ -3,6 +3,7 @@
     <string name="reader_close">Fechar o leitor</string>
     <string name="reader_previous_chapter">Capítulo anterior</string>
     <string name="reader_next_chapter">Próximo capítulo</string>
+    <string name="reader_info">Informações</string>
     <string name="reader_settings">Opções de leitura</string>
     <string name="reader_mode_vertical">Vertical</string>
     <string name="reader_mode_ltr">Da esquerda para a direita</string>
@@ -21,6 +22,15 @@
     <string name="reader_format_unsupported">Este formato de imagem não é suportado aqui</string>
     <string name="reader_cannot_open">Esta fonte não abre capítulos</string>
     <string name="reader_chapter_failed">O capítulo não carregou: %1$s</string>
+    <string name="reader_comic_too_large">Este arquivo é grande demais para abrir</string>
+    <string name="reader_comic_broken">Este arquivo está danificado ou não é um quadrinho</string>
+    <string name="reader_comic_empty">Este arquivo não tem páginas</string>
+    <string name="reader_fetching">Buscando o capítulo, %1$d%</string>
+    <string name="reader_chapters_failed">A lista de capítulos não carregou</string>
+    <string name="reader_chapters_paused">Nem todos os capítulos foram carregados</string>
+    <string name="reader_chapters_rest_failed">Os outros capítulos não carregaram</string>
+    <string name="reader_next_failed">O próximo capítulo não carregou</string>
+    <string name="reader_previous_failed">O capítulo anterior não carregou</string>
     <string name="reader_end">Você chegou ao fim</string>
     <string name="reader_end_hint">Não há mais capítulos por enquanto.</string>
     <string name="reader_page_chip">%1$d / %2$d</string>
@@ -53,8 +63,8 @@
     <string name="reader_tap_zones_dismiss">Toque em qualquer lugar para fechar</string>
     <string name="reader_tap_zones_show">Mostrar zonas de toque</string>
     <string name="reader_settings_close">Fechar as configurações de leitura</string>
-    <string name="reader_saved_for_work">As mudanças aqui ficam salvas para esta obra. As outras seguem Configurações &gt; Leitor.</string>
-    <string name="reader_saved_as_default">Este capítulo não faz parte de uma obra, então as mudanças aqui alteram o padrão em Configurações &gt; Leitor.</string>
+    <string name="reader_saved_for_work">As mudanças aqui ficam salvas para esta obra. As outras seguem Configurações &gt; Leitura.</string>
+    <string name="reader_saved_as_default">Este capítulo não faz parte de uma obra, então as mudanças aqui alteram o padrão em Configurações &gt; Leitura.</string>
     <string name="reader_use_defaults">Usar o padrão</string>
     <plurals name="reader_missing">
         <item quantity="one">%1$d capítulo faltando no meio</item>

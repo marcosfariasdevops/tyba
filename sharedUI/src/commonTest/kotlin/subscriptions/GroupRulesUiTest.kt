@@ -51,8 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_short
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -116,6 +114,18 @@ class GroupRulesUiTest : UiTest() {
         onNodeWithText(s(CoreRes.string.groups_reason_matched)).assertExists()
         onNodeWithTag("group-tick").performClick().assertIsOff()
         onNodeWithText(s(CoreRes.string.subscribe_confirm)).performClick()
+    }
+
+    @Test
+    fun aMaskedSubscribeDialogNamesNoOneAndStillTicksByTheName() = runComposeUiTest {
+        val graph = testGraph(testDatabase())
+        runBlocking { graph.groups.create("Beats", rule = GroupRule(name, "lofi")) }
+        val model = runBlocking { graph.groups.grouped().first() }
+        setContent { TestHost(graph) { SubscribeDialog(model, "none.ext", CreatorRef("c", "Lofi Beats"), onDismiss = {}, masked = true) { _, _ -> } } }
+        waitUntil { onAllNodesWithTag("group-tick").fetchSemanticsNodes().size == 1 }
+        onNodeWithTag("group-tick").assertIsOn()
+        onAllNodesWithText("Lofi Beats", substring = true).assertCountEquals(0)
+        onNodeWithText("•••• •••••", substring = true).assertExists()
     }
 
     @Test
@@ -192,8 +202,8 @@ class GroupRulesUiTest : UiTest() {
         setContent { TestApp(graph, testPlayerUi(graph)) }
         val subscriptions = hasContentDescription(s(CoreRes.string.nav_subscriptions)) and hasClickAction()
         onAllNodes(subscriptions).onFirst().performClick()
-        val manage = (hasText(s(Res.string.subs_groups_short)) or hasContentDescription(s(CoreRes.string.subs_manage_groups))) and hasClickAction()
-        onAllNodes(manage).onFirst().performClick()
+        onNodeWithTag("subs-more").performClick()
+        onNodeWithText(s(CoreRes.string.subs_manage_groups)).performClick()
         val group = hasTestTag("group-row") or hasTestTag("group-card")
         onAllNodes(group).onFirst().performClick()
         onNode(hasSetTextAction() and hasText("Chill")).performTextReplacement("Chill draft")

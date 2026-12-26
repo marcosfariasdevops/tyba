@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -28,18 +27,14 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.LibraryAddCheck
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.outlined.LibraryAdd
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.SentimentDissatisfied
 import androidx.compose.material.icons.outlined.SentimentNeutral
 import androidx.compose.material.icons.outlined.SentimentSatisfied
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -47,7 +42,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -58,14 +52,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -83,7 +75,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -92,9 +83,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
@@ -104,14 +97,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_following
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_date_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_finished
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_follow
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_follow_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_list
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_no_score
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_notes
@@ -147,53 +138,28 @@ import kotlinx.datetime.atStartOfDayIn
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-/** docs/library.md: the series page's one library button. Not tracked and not followed: Add to library; otherwise the state, as "Watching · 3/12 · Following". */
-@Composable
-internal fun LibraryButton(tracked: TrackedWork?, followed: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    if (tracked == null && !followed) {
-        return FilledTonalButton(onClick, enabled = enabled) {
-            Icon(Icons.Outlined.LibraryAdd, null, Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(Res.string.tracking_add))
-        }
-    }
-    OutlinedButton(onClick, enabled = enabled) {
-        Icon(Icons.Default.LibraryAddCheck, null, Modifier.size(ButtonDefaults.IconSize))
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        val parts = listOfNotNull(
-            tracked?.let { trackStatusLabel(it.status, it.type) },
-            tracked?.takeIf { it.progress > 0 || it.total != null }?.progressText(),
-            if (followed) stringResource(Res.string.series_following) else null,
-        )
-        Text(parts.joinToString(" · "), maxLines = 1)
-    }
-}
-
 /**
  * docs/library.md, #147: the library editor, a dialog on a wide window and a full-height sheet on a compact one. The work under a banner of its
- * poster, the list as a menu, the score as a slider in the scale's steps, then dates, times again and notes as list items, and Follow.
- * The fields scroll; the actions stay pinned under them. [onSave] gets the edited row and whether to follow. [tags]: every tag in use, offered when adding one (docs/backup.md).
+ * poster, the list as a menu, the score as a slider in the scale's steps, then dates, times again and notes as list items.
+ * The fields scroll; the actions stay pinned under them. [masked] hides the work's name and poster, on a page the content gate blurs. [onSave] gets the edited row; saving follows nothing. [tags]: every tag in use, offered when adding one (docs/backup.md).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LibraryDialog(
     start: TrackedWork,
-    isNew: Boolean,
-    followed: Boolean,
-    canFollow: Boolean = true,
     scale: ScoreScale,
     today: String,
     tags: List<String>,
-    onSave: (TrackedWork, follow: Boolean) -> Unit,
+    onSave: (TrackedWork) -> Unit,
     onRemove: (() -> Unit)?,
     onDismiss: () -> Unit,
+    masked: Boolean = false,
 ) {
     var row by remember { mutableStateOf(start) }
-    var follow by remember { mutableStateOf(canFollow && (followed || isNew)) }
     var picking by remember { mutableStateOf<Boolean?>(null) }
     val body: @Composable ColumnScope.() -> Unit = {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            EditorBanner(row)
+            EditorBanner(row, masked)
             Column(Modifier.padding(horizontal = Spacing.xl).padding(top = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 StatusField(row) { row = row.withStatus(it, today) }
                 Spacer(Modifier.height(Spacing.sm))
@@ -208,17 +174,6 @@ internal fun LibraryDialog(
             }
             Spacer(Modifier.height(Spacing.sm))
             DetailItems(row, { picking = it }) { row = it }
-            HorizontalDivider()
-            if (canFollow) {
-                ListItem(
-                    { Text(stringResource(Res.string.tracking_follow)) },
-                    Modifier.toggleable(follow, role = Role.Switch) { follow = it }.padding(horizontal = Spacing.sm),
-                    supportingContent = { Text(stringResource(Res.string.tracking_follow_hint)) },
-                    leadingContent = { Icon(Icons.Outlined.NotificationsActive, null) },
-                    trailingContent = { Switch(follow, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
-            }
         }
         HorizontalDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
@@ -226,7 +181,7 @@ internal fun LibraryDialog(
             Spacer(Modifier.weight(1f))
             TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) }
             TextButton({
-                onSave(row, follow)
+                onSave(row)
                 onDismiss()
             }) { Text(stringResource(CoreRes.string.common_save)) }
         }
@@ -242,10 +197,12 @@ internal fun LibraryDialog(
 
 /** The poster blurred behind the work's poster, title and progress. */
 @Composable
-private fun EditorBanner(row: TrackedWork) {
+private fun EditorBanner(row: TrackedWork, masked: Boolean) {
+    val poster = row.poster.takeUnless { masked }
+    val context = LocalPlatformContext.current
     val surface = MaterialTheme.colorScheme.surfaceContainerHigh
     Box(Modifier.fillMaxWidth().height(148.dp)) {
-        row.poster?.let { AsyncImage(it, null, Modifier.fillMaxSize().blur(24.dp), contentScale = ContentScale.Crop) }
+        poster?.let { AsyncImage(sourceImageModel(context, it, row.source), null, Modifier.fillMaxSize().blur(24.dp), contentScale = ContentScale.Crop) }
             ?: Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, surface))))
         Row(
@@ -253,11 +210,11 @@ private fun EditorBanner(row: TrackedWork) {
             horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
             verticalAlignment = Alignment.Bottom,
         ) {
-            Box(Modifier.width(72.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                row.poster?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            Box(Modifier.width(72.dp).aspectRatio(CardShape.PORTRAIT.aspect).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                poster?.let { AsyncImage(sourceImageModel(context, it, row.source), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(row.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(if (masked) row.title.masked() else row.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val total = row.total
                 Text(
                     if (total != null) stringResource(Res.string.tracking_progress_of, row.progress, total) else row.progressText(),
@@ -363,7 +320,7 @@ private fun ScoreReadout(score: Int?, scale: ScoreScale) {
     }
 }
 
-private val ScoreScale.outOf: String? get() = when (this) {
+internal val ScoreScale.outOf: String? get() = when (this) {
     ScoreScale.POINT_10, ScoreScale.POINT_10_DECIMAL -> "/10"
     ScoreScale.POINT_100 -> "/100"
     ScoreScale.STARS_5, ScoreScale.FACES_3 -> null
@@ -483,7 +440,7 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
     }
 }
 
-private fun formatDate(iso: String): String = runCatching { localizedDate(LocalDate.parse(iso), TextLength.MEDIUM) }.getOrDefault(iso)
+internal fun formatDate(iso: String): String = runCatching { localizedDate(LocalDate.parse(iso), TextLength.MEDIUM) }.getOrDefault(iso)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

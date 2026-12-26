@@ -1,6 +1,6 @@
 <resources>
     <string name="about_title">关于</string>
-    <string name="settings_about_hint">版本、更新内容、许可证</string>
+    <string name="settings_about_hint">版本、更新内容、许可证、诊断</string>
     <string name="about_changelog">更新内容</string>
     <string name="about_changelog_hint">每个版本的全部变更</string>
     <string name="about_license">许可证</string>

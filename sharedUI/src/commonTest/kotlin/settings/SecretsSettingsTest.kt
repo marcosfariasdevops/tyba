@@ -1,11 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -16,7 +17,10 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_ne
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_trackers
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_no_store
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_sign_in_unreadable
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_sign_in_withheld
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_keychain
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_locked
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_not_entitled
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_system_keyring
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_unavailable
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_unavailable_unknown
@@ -28,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
@@ -73,8 +78,6 @@ class SecretsSettingsTest : UiTest() {
         val vault = FakeSecretVault(SecretBackend.SYSTEM_KEYRING)
         val graph = testGraph(secretVault = vault)
         runBlocking {
-            // why: the screen loads the sync identity, whose seal would otherwise fail outside the test's control
-            graph.deviceSync.identity()
             vault.available = false
             runCatching { graph.prefs.set(ProxyPasswordPref, "hunter2") }
         }
@@ -82,9 +85,25 @@ class SecretsSettingsTest : UiTest() {
         val expected = str(SettingsRes.string.secrets_store_unavailable, str(SettingsRes.string.secrets_store_system_keyring))
         waitUntil { onAllNodesWithText(expected, substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(expected, substring = true).assertExists()
-        // why: the locked store also leaves the sealed identity unreadable, whose note carries its own warning icon
-        onAllNodesWithContentDescription(str(SettingsRes.string.secrets_warning), useUnmergedTree = true).onFirst().assertExists()
+        onNodeWithContentDescription(str(SettingsRes.string.secrets_warning), useUnmergedTree = true).assertExists()
     }
+
+    private fun failureSays(failure: SecretFailure, message: StringResource) = runComposeUiTest {
+        val vault = FakeSecretVault(SecretBackend.KEYCHAIN)
+        vault.available = false
+        vault.failure = failure
+        val graph = testGraph(secretVault = vault)
+        // why: the app asks for its identity at start, so a failing store shows with no secret written by the user
+        runBlocking { graph.deviceSync.identity() }
+        privacy(graph)
+        val expected = str(message, str(SettingsRes.string.secrets_store_keychain))
+        waitUntil { onAllNodesWithText(expected, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(expected, substring = true).performScrollTo().assertExists()
+    }
+
+    @Test fun aLockedStoreSaysToUnlockTheDevice() = failureSays(SecretFailure.LOCKED, SettingsRes.string.secrets_store_locked)
+
+    @Test fun anAppSignedWithoutTheStoreSaysSo() = failureSays(SecretFailure.NOT_ENTITLED, SettingsRes.string.secrets_store_not_entitled)
 
     @Test fun sealedRowsWithoutAVaultWarnThatTheStoreIsNotAvailable() = runComposeUiTest {
         val db = testDatabase()
@@ -92,8 +111,9 @@ class SecretsSettingsTest : UiTest() {
         privacy(testGraph(db = db))
         waitUntil { onAllNodesWithText(str(SettingsRes.string.secrets_store_unavailable_unknown), substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(str(SettingsRes.string.secrets_store_unavailable_unknown), substring = true).assertExists()
-        // why: the unreadable note below the row carries its own warning icon
-        onAllNodesWithContentDescription(str(SettingsRes.string.secrets_warning), useUnmergedTree = true).onFirst().assertExists()
+        onNodeWithContentDescription(str(SettingsRes.string.secrets_warning), useUnmergedTree = true).assertExists()
+        // why: the store may come back and open them, so nothing asks to enter them again
+        onNodeWithTag("secrets-unreadable").assertDoesNotExist()
     }
 
     @Test fun unreadableSignInsAreListedByWhereTheyAreEntered() = runComposeUiTest {
@@ -132,6 +152,28 @@ class SecretsSettingsTest : UiTest() {
         waitUntil { onAllNodesWithText(warning, substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("proxy-row").assertTextContains(warning, substring = true)
         onNodeWithContentDescription(str(SettingsRes.string.secrets_warning), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun aProxySignInTheStoreWithholdsSaysItIsKeptInsteadOfAskingForIt() = runComposeUiTest {
+        val vault = FakeSecretVault()
+        val db = testDatabase()
+        runBlocking { testGraph(db = db, secretVault = vault).prefs.set(ProxyPasswordPref, "hunter2") }
+        vault.available = false
+        val graph = testGraph(db = db, secretVault = vault)
+        setContent {
+            TestHost(graph, shell = testShell(expanded = true)) {
+                SettingsScreen(SettingsSection.NETWORK, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}), settingsViewModel = remember { testSettingsViewModel(graph) })
+            }
+        }
+        val kept = str(SettingsRes.string.secrets_sign_in_withheld)
+        waitUntil { onAllNodesWithText(kept, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("proxy-row").assertTextContains(kept, substring = true)
+        onNodeWithText(str(SettingsRes.string.secrets_sign_in_unreadable), substring = true).assertDoesNotExist()
+    }
+
+    @Test fun theSecretsRowTakesNoFocusSinceItDoesNothing() = runComposeUiTest {
+        privacy(testGraph())
+        onNodeWithTag("secrets-row").performScrollTo().assert(SemanticsMatcher.keyNotDefined(SemanticsActions.RequestFocus))
     }
 
     @Test fun aLostTrackerSignInIsMarkedOnTheTrackerRow() = runComposeUiTest {

@@ -37,14 +37,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseChannelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseLocalShelvesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseLocalSourcePinsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelfLabelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelvesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseSourcePinsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchHistoryListPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SourceSuggestionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searchKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredImagesOffPref
@@ -91,9 +96,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewUserAgentPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.AlsoNewPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RecentWindowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.AutoCategoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoriesSplitPref
@@ -139,6 +146,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelWindscribePortPr
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AutoplayPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CaptionsLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
@@ -149,6 +157,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NormalizeVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeriesKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SkipSilencePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SpeedPref
@@ -158,6 +167,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VolumeBoostPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesAudioPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesSpeedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesSubtitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.CropBordersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.FirstPageAlonePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.GrayscalePref
@@ -181,6 +194,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EpisodeBlockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceNamePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
@@ -199,19 +213,33 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiVpnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPicksPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesSeenLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesStaleBeforePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentRatioPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpacePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsRoutedOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsWifiOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LegacyScoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingSeededPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.savedViewOrderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.savedViewPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.startViewPref
 
 /**
  * Every setting core declares, each with its [Pref.scope]. Families over an enum list every entry; families keyed by
@@ -222,8 +250,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
 internal val CoreFamilies: Set<String> = setOf(
     "AudiobooksKt.remoteSyncPref", "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "ReaderKt.workReaderPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
-    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref", "ContentLanguageKt.sourceTitlesLanguagePref", "TitlesReloadKt.titlesStaleBeforePref", "TitlesReloadKt.titlesSeenLanguagePref",
-    "SettingsKt.extensionSecretPref", "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountKt.trackerAccountPref", "TrackerPushKt.trackerPushedPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf", "WebViewSessionKt.webViewCookiesPref", "WebViewSessionKt.webViewUserAgentPref",
+    "SavedViewRepositoryKt.savedViewPref", "SavedViewRepositoryKt.savedViewOrderPref", "SavedViewRepositoryKt.startViewPref",
+    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SeriesChoicesKt.seriesPref", "SeriesChoicesKt.seriesQualityPref", "SeriesChoicesKt.seriesSubtitlesPref", "SeriesChoicesKt.seriesAudioPref", "SeriesChoicesKt.seriesSpeedPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref", "ContentLanguageKt.sourceTitlesLanguagePref", "TitlesReloadKt.titlesStaleBeforePref", "TitlesReloadKt.titlesSeenLanguagePref",
+    "SettingsKt.extensionSecretPref", "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountKt.trackerAccountPref", "TrackerAccountKt.trackerClientIdPref", "TrackerPushKt.trackerPushedPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf", "WebViewSessionKt.webViewCookiesPref", "WebViewSessionKt.webViewUserAgentPref",
 )
 
 internal val AllPrefs: List<Pref<*>> by lazy {
@@ -237,8 +266,8 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         TrackSeriesPref, LegacyScoreScalePref, scoreScalePref(ContentType.COMIC), TrackingSeededPref, OfficialRepoRemovedPref,
         HistoryPausedPref, HistoryKeepPref, historyRecordPref(SAMPLE_ID), historyKeepPref(SAMPLE_ID), AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
         TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID), ReusePagesPref, ReuseHeadersPref,
-        HideWatchedPref, ReadingModePref, PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, ReaderBackgroundPref, TapZonesPref, TapZonesSeenPref, PageChipPref, SkipReadPref, FirstPageAlonePref, SplitWidePagesPref, CropBordersPref, GrayscalePref, InvertColorsPref, PageDimPref, ReaderFullscreenPref, ReaderOrientationPref, VolumeKeysPref, BookFlowPref, BookPagesPerScreenPref, BookFontPref, BookCustomFontPref, BookTextSizePref, BookAlignmentPref, BookHyphenationPref, BookLineSpacingPref, BookParagraphSpacingPref, BookMarginsPref, BookColumnWidthPref, BookThemePref, BookStatusBarPref, VolumeBlockPref, EpisodeBlockPref, workReadingModePref(SAMPLE_ID, SAMPLE_ID), workReaderPref(PageGapPref, SAMPLE_ID, SAMPLE_ID), remoteSyncPref(SAMPLE_ID, SAMPLE_ID), SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
-        NewUploadsPref, NotifyForPref, BackgroundCheckPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref, BrowseShelvesPref, BrowseShelfLabelsPref, BrowseTypePref, FeedKindPref, FeedStartPref,
+        HideWatchedPref, RecentWindowPref, ReadingModePref, PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, ReaderBackgroundPref, TapZonesPref, TapZonesSeenPref, PageChipPref, SkipReadPref, FirstPageAlonePref, SplitWidePagesPref, CropBordersPref, GrayscalePref, InvertColorsPref, PageDimPref, ReaderFullscreenPref, ReaderOrientationPref, VolumeKeysPref, BookFlowPref, BookPagesPerScreenPref, BookFontPref, BookCustomFontPref, BookTextSizePref, BookAlignmentPref, BookHyphenationPref, BookLineSpacingPref, BookParagraphSpacingPref, BookMarginsPref, BookColumnWidthPref, BookThemePref, BookStatusBarPref, VolumeBlockPref, EpisodeBlockPref, workReadingModePref(SAMPLE_ID, SAMPLE_ID), workReaderPref(PageGapPref, SAMPLE_ID, SAMPLE_ID), remoteSyncPref(SAMPLE_ID, SAMPLE_ID), SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
+        NewUploadsPref, NotifyForPref, BackgroundCheckPref, BackgroundRefreshPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref, BrowseShelvesPref, BrowseSourcePinsPref, BrowseLocalShelvesPref, BrowseLocalSourcePinsPref, BrowseShelfLabelsPref, BrowseTypePref, BrowseChannelsPref, MediaLayoutPref, FeedKindPref, FeedStartPref, AlsoNewPref,
         CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref, HideMembersOnlyPref, HiddenWordsPref, HiddenChannelsPref,
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref, DownloadAheadPref, DeleteReadPref, SaveThumbnailVariantsPref,
         rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), extensionSecretPref(SAMPLE_ID, "password"), commentsPref(SAMPLE_ID), webViewCookiesPref(SAMPLE_ID), webViewUserAgentPref(SAMPLE_ID),
@@ -246,10 +275,13 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref, DohTrustedUrlPref, DohActivePref, TunnelOnPref, TunnelServersPref, TunnelCurrentPref,
         TunnelSourcePref, TunnelProviderPref, TunnelRelaysPref, TunnelFilterPref, TunnelFreeOnlyPref, TunnelProviderCurrentPref, TunnelRotateVideoPref,
         TunnelRotateMinutesPref, TunnelRotateStartPref, TunnelWindscribePortPref,
-        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, VolumeBoostPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SubtitleScalePref, SubtitleBackgroundAlphaPref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, KeptLanguagesPref, OtherLanguagesPref, sourceTitlesLanguagePref(SAMPLE_ID), titlesStaleBeforePref(SAMPLE_ID), titlesSeenLanguagePref(SAMPLE_ID), ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), MaxContentRatingPref, SfwModePref, SfwStylePref,
+        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, seriesQualityPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesSubtitlesPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesAudioPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesSpeedPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), VolumeBoostPref, AudioOnlyPref, MusicAudioOnlyPref, AutoplayPref, SubtitlesLanguagePref, SubtitleScalePref, SubtitleBackgroundAlphaPref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, KeptLanguagesPref, OtherLanguagesPref, sourceTitlesLanguagePref(SAMPLE_ID), titlesStaleBeforePref(SAMPLE_ID), titlesSeenLanguagePref(SAMPLE_ID), ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), MaxContentRatingPref, SfwModePref, SfwStylePref,
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ReaderPlayerTuckPref, ShortcutsPref,
-        SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
+        TorrentsOnPref, TorrentsRoutedOnlyPref, TorrentsWifiOnlyPref, TorrentSpacePref, TorrentRatioPref,
+        SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
+        TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
     ) +
+        ViewSurface.entries.flatMap { listOf(savedViewPref(it, SAMPLE_ID), savedViewOrderPref(it), startViewPref(it)) } +
         SyncType.entries.map { it.onPref } +
         Gesture.entries.map(::gesturePref) +
         ImageKind.entries.flatMap { listOf(imageQualityPref(it), meteredImagePref(it)) } +
@@ -257,6 +289,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         AutoloadList.entries.map(::autoloadPref) +
         IntegrationSwitch.entries.map { it.pref } +
         TrackerService.entries.map(::trackerAccountPref) +
+        TrackerService.entries.map(::trackerClientIdPref) +
         TrackerService.entries.map(::trackerPushedPref) +
         IntegrationServer.entries.map { it.pref } +
         SegmentCategory.entries.flatMap { listOf(segmentActionPref(it), segmentColorPref(it)) }

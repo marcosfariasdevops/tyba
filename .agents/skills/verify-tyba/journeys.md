@@ -5,21 +5,23 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | Command | Does |
 |---|---|
 | `click <text>` | Clicks the first clickable node whose text is exactly `<text>` (buttons, tabs, chips, menu items, list rows) |
-| `desc <description>` | Clicks the node with that content description (icon buttons: `More` on a card, `More options` on a bar, `View`, `Back`, `Manage groups`; FABs by `tag create-fab`) |
+| `desc <description>` | Clicks the node with that content description (icon buttons: `More` on a card, `More options` on a bar, `View`, `Back`; FABs by `tag create-fab`) |
 | `card <title part>` | Clicks a media, channel or playlist card. Cards carry their title in the merged content description, not in text |
-| `tag <testTag> [n]` | Clicks by test tag (`chips-more`, `key-add-<Action>`, `key-recorder`); with `n`, the n-th node with that tag (`tag link-tab-member 2`) |
+| `tag <testTag> [n]` | Clicks by test tag (`chips-more`, `subs-more` for the overflow of Subscriptions, `key-add-<Action>`, `key-recorder`); with `n`, the n-th node with that tag (`tag link-tab-member 2`) |
 | `nth <n> <text>` | Clicks the n-th clickable node whose text is exactly `<text>` (several `Link` buttons) |
 | `more <title part>` | Opens the `More` menu of the card whose description contains the text |
 | `type <text>` / `submit <text>` | Types into the last text field on screen; `submit` also presses Enter |
 | `clear` | Empties the last text field (a prefilled search) |
 | `fill <label>\|<text>` | Types into the field labelled `<label>` when a form has several (a group's `Name`) |
-| `settings [category]` | Opens Settings (gear or rail item), then a category such as `Extensions`, `Language`, `Devices`, `Data & backup`, `Keyboard shortcuts` or `About` |
-| `library <section>` | Library tab (Back to the section list first on a phone), then `Updates`, `Queue`, `History`, `Bookmarks`, `Downloads` or `Playlists` |
+| `settings [category]` | Opens Settings (gear or rail item), then a category by its full title, such as `Sources & extensions`, `Content & languages`, `Devices, sync & backup` or `About & diagnostics`; `click` opens a page inside it (`click Backup`, `click Keyboard shortcuts`) |
+| `library <section>` | Library tab (Back to the section list first on a phone), then `All` (on a phone, `tag library-tile-WORKS`), a type of media such as `Music`, `Queue`, `History`, `Bookmarks`, `Downloads` or `Playlists` |
+| `history-stats` | History's `Stats` page, from the overflow menu of its bar |
 | `subscriptions` | The Subscriptions button in the **Feed** top bar (run `click Feed` first when elsewhere) |
-| `chip <label>` | A Feed/Subscriptions filter chip, opening the overflow when needed |
+| `chip <label>` | A section chip of a source's page in Browse, opening its More chip (`chips-more`) when needed. The filters of the Feed and of Subscriptions are in their editor (`tag feed-filter-action`) |
 | `scroll <text>` | Scrolls the list that holds `<text>` (a text, or part of a card's description) until it shows |
 | `expect <text>` / `expect-card <title part>` (alias `expect-desc`) | Fails unless the text or card shows within 5 s |
 | `absent <text>` | Fails if any text or description still contains it |
+| `holds <testTag> <text>` / `lacks <testTag> <text>` | Fails unless a node with that tag has, or if one has, the text in a part of its texts or descriptions (`holds downloads-chapter 3 pages`) |
 | `ctrl-k` | Presses Ctrl+K (opens Browse and its search) |
 | `custom <testTag> <label part>` | Runs the custom accessibility action whose label contains the text, on the node with that tag (a reorderable row's `Move … up`, since a journey cannot drag) |
 | `slide <testTag> <value>` | Sets a slider to a value through its accessibility action (the library dialog's `score-slider`: 0 is no score, then the scale's steps) |

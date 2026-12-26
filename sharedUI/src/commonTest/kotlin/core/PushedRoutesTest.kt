@@ -5,6 +5,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import kotlinx.serialization.PolymorphicSerializer
 import kotlin.reflect.KClass
@@ -22,6 +24,7 @@ class PushedRoutesTest : UiTest() {
         BrowseSourceRoute("s"),
         BrowseSectionRoute("s", "x"),
         BrowseResultsRoute("s", "q"),
+        JointMediaRoute("s", MediaFilter.VIDEOS),
     )
 
     @Test fun everyPushedRouteIsInTheRegistry() {
@@ -40,6 +43,7 @@ class PushedRoutesTest : UiTest() {
                 "BrowseSourceRoute" to "browseSource",
                 "BrowseSectionRoute" to "browseSection",
                 "BrowseResultsRoute" to "browseResults",
+                "JointMediaRoute" to "jointMedia",
             ),
             pushedKinds.associate { it.type.simpleName.orEmpty() to it.name },
         )
@@ -47,7 +51,7 @@ class PushedRoutesTest : UiTest() {
 
     @Test fun placePagesAreNamedByTheirPlace() {
         val named = placePages.map(::screenName)
-        assertEquals(listOf("feed", "feed", "feed", "library", "browse", "settings", "settings", "settings"), named)
+        assertEquals(listOf("feed", "feed", "feed", "library", "browse", "settings", "settings", "settings", "settings", "settings", "settings"), named)
     }
 
     @Test fun selectingADestinationPopsEveryPushedRoute() {
@@ -69,5 +73,5 @@ class PushedRoutesTest : UiTest() {
         assertEquals(stack.toList(), decodeFromSavedState(serializer, saved, navStackConfiguration).toList())
     }
 
-    private val placePages = listOf(FeedRoute, SubscriptionsRoute, GroupsRoute, LibraryRoute, BrowseRoute, SettingsRoute, FailedSubscriptionsRoute, TunnelInfoRoute)
+    private val placePages = listOf(FeedRoute, SubscriptionsRoute, GroupsRoute, LibraryRoute, BrowseRoute, SettingsRoute, FailedSubscriptionsRoute, TunnelInfoRoute, TrackerKeyRoute(TrackerService.MAL), TelegramAccountRoute, TelegramChannelsRoute)
 }

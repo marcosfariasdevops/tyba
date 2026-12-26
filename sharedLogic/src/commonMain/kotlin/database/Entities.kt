@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
@@ -54,6 +55,8 @@ public data class Subscription(
     /** The source's tags for the channel (Creator.tags), for group rules, one per line ([tagList]). */
     @ColumnInfo(defaultValue = "") val tags: String = "",
     @ColumnInfo(defaultValue = "'CHANNEL'") val kind: SubscriptionKind = SubscriptionKind.CHANNEL,
+    /** Whether the Inbox shows this follow's pending entries (docs/library.md); they are recorded either way, and [notify] does not change it. */
+    @ColumnInfo(defaultValue = "1") val showInInbox: Boolean = true,
 )
 
 public val Subscription.key: SubKey get() = SubKey(source, creatorId)
@@ -124,7 +127,7 @@ public data class GroupExclusion(val groupId: Long, val excludedGroupId: Long)
     primaryKeys = ["source", "itemId"],
     foreignKeys = [ForeignKey(Subscription::class, ["source", "creatorId"], ["source", "creatorId"], onDelete = ForeignKey.CASCADE)],
     indices = [
-        Index("source", "creatorId", "type", "publishedAtMillis", "fetchedAtMillis"), Index("publishedAtMillis"),
+        Index("source", "creatorId", "type", "publishedAtMillis", "fetchedAtMillis"), Index("publishedAtMillis"), Index("firstSeenAtMillis"),
         Index(value = ["publishedAtMillis", "fetchedAtMillis", "source", "itemId"], orders = [Index.Order.DESC, Index.Order.DESC, Index.Order.ASC, Index.Order.ASC]),
     ],
 )
@@ -140,6 +143,8 @@ public data class FeedItem(
     override val durationSeconds: Long? = null,
     val publishedAtMillis: Long? = null,
     val fetchedAtMillis: Long = 0,
+    /** When this device or a peer first stored the item; stable across refreshes. */
+    @ColumnInfo(defaultValue = "0") val firstSeenAtMillis: Long = 0,
     @ColumnInfo(defaultValue = "0") override val membersOnly: Boolean = false,
     @ColumnInfo(defaultValue = "0") val short: Boolean = false,
     /** Podcasting 2.0 `podcast:chapters` URL (docs/library.md); RSS items only. */
@@ -157,14 +162,41 @@ public data class FeedItem(
     override val contentRating: ContentRating? = null,
     /** The optional release kind supplied by the extension for a music item (API 2.1.0). */
     val releaseKind: ReleaseKind? = null,
-) : ItemRow
+    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); rows from before database 55 read as [ItemKind.MEDIA]. */
+    @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
+) : ItemRow {
+    override val itemKind: ItemKind get() = kind
+}
+
+/** How a follow's first successful refresh was established and which epoch its events belong to. The row outlives an unfollow, so the generation is never lost. */
+@Entity(tableName = "follow_states", primaryKeys = ["source", "creatorId"])
+public data class FollowState(
+    val source: String,
+    val creatorId: String,
+    /** The follow epoch: unfollow and refollow increment it, events of an older generation are ignored. */
+    @ColumnInfo(defaultValue = "0") val generation: Int = 0,
+    /** True once the first successful refresh after the follow stored the catalogue. */
+    @ColumnInfo(defaultValue = "0") val baselineComplete: Boolean = false,
+    /** When the baseline completed; null until [baselineComplete]. */
+    val baselineAtMillis: Long? = null,
+)
+
+/** How an [InboxEvent] was discovered: with a publish date, without one after the baseline, or copied from the updates table that database 57 dropped. */
+public enum class InboxDiscovery { DATED, UNDATED, LEGACY }
+
+/** How an [InboxEvent] was acknowledged: by opening it, marking it seen, consuming it, a peer's ack, the legacy read state, or an undo. */
+public enum class InboxAckOrigin { OPEN, MARK_SEEN, CONSUMED, PEER, LEGACY, UNDONE }
 
 /**
- * One upload in Settings-independent "Updates" (Library): it notified, or would have under the notification rules.
- * A snapshot of the item, so it stays after the feed forgets it; [roundAtMillis] is when the refresh round saw it, [readAtMillis] null while unread.
+ * One pending publication in the new Inbox (docs/library.md): a snapshot of its display fields plus the logical-entry key,
+ * follow, generation and acknowledgement state.
  */
-@Entity(tableName = "updates", primaryKeys = ["source", "itemId"], indices = [Index("roundAtMillis")])
-public data class UpdateEntry(
+@Entity(
+    tableName = "inbox_events",
+    primaryKeys = ["source", "itemId"],
+    indices = [Index("ackAtMillis", "subSource", "subCreatorId"), Index("entryKey")],
+)
+public data class InboxEvent(
     override val source: String,
     override val itemId: String,
     override val creatorId: String,
@@ -175,14 +207,24 @@ public data class UpdateEntry(
     override val thumbnail: String? = null,
     override val durationSeconds: Long? = null,
     val publishedAtMillis: Long? = null,
-    val roundAtMillis: Long,
-    val readAtMillis: Long? = null,
-    /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
-    /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
     override val contentRating: ContentRating? = null,
-) : ItemRow
+    @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
+    /** Logical-entry key: equivalent copies of one chapter or one linked item share it. */
+    val entryKey: String,
+    /** The follow this event came from. */
+    val subSource: String,
+    val subCreatorId: String,
+    /** The follow generation this event was recorded under. */
+    val generation: Int,
+    val firstSeenAtMillis: Long,
+    val discovery: InboxDiscovery,
+    val ackAtMillis: Long? = null,
+    val ackOrigin: InboxAckOrigin? = null,
+) : ItemRow {
+    override val itemKind: ItemKind get() = kind
+}
 
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see channels/Channel.kt). */
 @Entity(tableName = "channel_cache", primaryKeys = ["source", "creatorId", "key"])
@@ -252,7 +294,11 @@ public data class HistoryEntry(
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
     /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
     override val contentRating: ContentRating? = null,
+    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); rows from before database 55 read as [ItemKind.MEDIA]. */
+    @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
 ) : ItemRow {
+    override val itemKind: ItemKind get() = kind
+
     /** For a comic chapter (API 1.26.0, docs/reader.md): the page last seen, 0-based; [positionMillis] holds it, never a time. */
     val pageIndex: Int get() = positionMillis.toInt()
 
@@ -300,7 +346,11 @@ public data class QueueEntry(
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
     /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
     override val contentRating: ContentRating? = null,
-) : ItemRow
+    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); rows from before database 55 read as [ItemKind.MEDIA]. */
+    @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
+) : ItemRow {
+    override val itemKind: ItemKind get() = kind
+}
 
 public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
 
@@ -379,7 +429,11 @@ public data class PlaylistEntry(
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
     /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
     override val contentRating: ContentRating? = null,
-) : ItemRow
+    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); rows from before database 55 read as [ItemKind.MEDIA]. */
+    @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
+) : ItemRow {
+    override val itemKind: ItemKind get() = kind
+}
 
 public enum class DownloadKind { MANUAL, ARCHIVE }
 
@@ -425,6 +479,8 @@ public data class DownloadEntry(
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
     /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
     override val contentRating: ContentRating? = null,
+    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); [DownloadEntry.kind] is the download kind, so this column is `itemKind`; rows from before database 55 read as [ItemKind.MEDIA]. */
+    @ColumnInfo(defaultValue = "'MEDIA'") override val itemKind: ItemKind = ItemKind.MEDIA,
 ) : ItemRow
 
 public class Converters {
@@ -455,6 +511,11 @@ public class Converters {
 
     // why: a release kind this version does not know reads as a track, as in the extension API
     @TypeConverter public fun toReleaseKind(v: String?): ReleaseKind? = v?.let { s -> ReleaseKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ReleaseKind.TRACK }
+
+    @TypeConverter public fun fromItemKind(v: ItemKind): String = v.name
+
+    // why: ItemKind grows with the extension API and sync copies the raw text, so a kind from a newer peer reads as MEDIA, not a crash
+    @TypeConverter public fun toItemKind(v: String): ItemKind = ItemKind.entries.firstOrNull { it.name.equals(v, ignoreCase = true) } ?: ItemKind.MEDIA
 
     @TypeConverter public fun fromKind(v: SubscriptionKind): String = v.name
 
@@ -502,6 +563,15 @@ public class Converters {
     @TypeConverter public fun fromRules(v: SmartRules?): String? = v?.let { rulesJson.encodeToString(SmartRules.serializer(), it) }
 
     @TypeConverter public fun toRules(v: String?): SmartRules? = v?.let { rulesJson.decodeFromString(SmartRules.serializer(), it) }
+
+    @TypeConverter public fun fromInboxDiscovery(v: InboxDiscovery): String = v.name
+
+    // why: a discovery from a newer version reads as legacy, not a crash
+    @TypeConverter public fun toInboxDiscovery(v: String): InboxDiscovery = InboxDiscovery.entries.firstOrNull { it.name == v } ?: InboxDiscovery.LEGACY
+
+    @TypeConverter public fun fromInboxAckOrigin(v: InboxAckOrigin?): String? = v?.name
+
+    @TypeConverter public fun toInboxAckOrigin(v: String?): InboxAckOrigin? = v?.let { s -> InboxAckOrigin.entries.firstOrNull { it.name == s } }
 }
 
 private val rulesJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }

@@ -90,7 +90,7 @@ class LanguageFlagTest {
         }
     }
 
-    @Test fun aChapterRowShowsItsFlagAndGroup() = runComposeUiTest(420, 900) {
+    @Test fun aChapterRowShowsItsFlagAndGroup() = runComposeUiTest(420, 2000) {
         val db = testDatabase()
         val lib = testGraph(db)
         val code = """

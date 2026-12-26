@@ -9,8 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chooseDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isLasting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
@@ -38,7 +39,7 @@ public enum class DownloadOffer {
     /** No download row: Download starts one. */
     AVAILABLE,
 
-    /** Failed or its file is missing: Download retries it ([DownloadManager.download] resumes). */
+    /** Failed or its file is missing: Download retries it, in the format it names ([DownloadManager.download] resumes the row or switches it). */
     RETRY,
 
     /** Queued, running or paused. */
@@ -78,8 +79,11 @@ public sealed interface ItemAction {
     /** Add to the queue, or remove when [on] (already up next). */
     public data class Queue(val on: Boolean) : ItemAction
 
-    /** Download the item (only its audio when [audioOnly]); does something only when [enabled]. */
-    public data class Download(val offer: DownloadOffer, val audioOnly: Boolean = false) : ItemAction {
+    /**
+     * Download the item (only its audio when [audioOnly]); does something only when [enabled]. With [keepsFormat] the format is for a new download alone,
+     * and a stopped one goes on in its own: for a button that stands for several items, or one that names no format.
+     */
+    public data class Download(val offer: DownloadOffer, val audioOnly: Boolean = false, val keepsFormat: Boolean = false) : ItemAction {
         val enabled: Boolean get() = offer == DownloadOffer.AVAILABLE || offer == DownloadOffer.RETRY
     }
 
@@ -126,16 +130,22 @@ internal data class ItemState(
 
 /** Null for live items: there is nothing to download. */
 internal fun downloadOffer(download: DownloadEntry?, live: Boolean, offline: Boolean, choice: DownloadChoice?): DownloadOffer? {
-    val status = download?.status
+    val offer = downloadOffer(download?.status, download?.error)
     return when {
         live -> null
-        offline || status == DownloadStatus.DONE -> DownloadOffer.DONE
-        status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING || status == DownloadStatus.PAUSED -> DownloadOffer.QUEUED
-        status == DownloadStatus.FAILED && download.error == UNAVAILABLE_ERROR -> DownloadOffer.UNAVAILABLE
-        choice is DownloadChoice.Unavailable -> DownloadOffer.UNAVAILABLE
-        status == DownloadStatus.FAILED || status == DownloadStatus.MISSING -> DownloadOffer.RETRY
-        else -> DownloadOffer.AVAILABLE
+        offline -> DownloadOffer.DONE
+        (offer == DownloadOffer.AVAILABLE || offer == DownloadOffer.RETRY) && choice is DownloadChoice.Unavailable -> DownloadOffer.UNAVAILABLE
+        else -> offer
     }
+}
+
+/** What a download row of [status] that failed with [error] leaves to do; null is no row. */
+internal fun downloadOffer(status: DownloadStatus?, error: String?): DownloadOffer = when (status) {
+    null -> DownloadOffer.AVAILABLE
+    DownloadStatus.DONE -> DownloadOffer.DONE
+    DownloadStatus.QUEUED, DownloadStatus.RUNNING, DownloadStatus.PAUSED -> DownloadOffer.QUEUED
+    DownloadStatus.FAILED -> if (isLasting(error)) DownloadOffer.UNAVAILABLE else DownloadOffer.RETRY
+    DownloadStatus.MISSING -> DownloadOffer.RETRY
 }
 
 /** The rule, pure: the actions offered on [item] in [context], in display order. */
@@ -144,7 +154,7 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
     when (context) {
         // why: a series card is not playable, so only what applies to a page is offered (ADR 0019)
         is ItemContext.Menu -> if (item.kind == ItemKind.SERIES) {
-            add(ItemAction.OpenInBrowser)
+            if (item.source != TORRENT_SOURCE) add(ItemAction.OpenInBrowser)
         } else {
             val live = item.type == ContentType.LIVE
             // why: an entry the source cannot open is not playable, so only the actions that work on its page are offered (API 1.29.0)
@@ -162,18 +172,19 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
             // why: the menu has no retry or progress entry, so it offers only a fresh download
             if (item.type.downloadable && !unavailable && state.downloadKnown && downloadOffer(state.download, live, offline = false, choice = null) == DownloadOffer.AVAILABLE) {
                 add(ItemAction.Download(DownloadOffer.AVAILABLE))
-                // why: a chapter has no audio to keep (ADR 0010); an audiobook is audio already, one Download for the whole book (docs/library.md)
-                if (!item.type.readable && !item.type.downloadsChapters) add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))
+                if (!item.oneFormat) add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))
             }
-            add(ItemAction.OpenInBrowser)
+            if (item.source != TORRENT_SOURCE) add(ItemAction.OpenInBrowser)
         }
 
         is ItemContext.Player -> {
             addAll(builtins)
             add(ItemAction.SaveToPlaylist)
             val offer = if (state.downloadKnown) downloadOffer(state.download, context.live, context.offline, context.choice) else null
-            // why: in the player audioOnly means "already audio", which drops the audio-only choice; an audiobook gets one Download (docs/library.md)
-            if (offer != null) add(ItemAction.Download(offer, context.audioOnly || item.type.downloadsChapters))
+            // why: a plain retry picks no format, so it names the row's own and not what plays
+            val audioOnly = if (offer == DownloadOffer.RETRY) state.download?.audioOnly == true else context.audioOnly
+            // why: in the player audioOnly means "already audio", which drops the audio-only choice; an item of one format gets one Download
+            if (offer != null) add(ItemAction.Download(offer, audioOnly || item.oneFormat))
         }
     }
 }
@@ -227,6 +238,9 @@ public class ItemActions(
             listOfNotNull(watchQueueAction(item, session?.state, session?.selfId))
     }
 
+    /** Marks [itemIds] of [source] unwatched as one change ([HistoryRepository.markUnwatched]), for a row that stands for several releases. */
+    public suspend fun markUnwatched(source: String, itemIds: List<String>): Unit = history.markUnwatched(source, itemIds)
+
     /** Does [action] on [item]; null when there is nothing to tell. A disabled [ItemAction.Download] does nothing. */
     public suspend fun perform(item: PlayItem, action: ItemAction): ItemFeedback? = when (action) {
         ItemAction.HideChannel -> item.creatorId?.let { id ->
@@ -254,7 +268,7 @@ public class ItemActions(
         }
 
         is ItemAction.Download -> if (action.enabled) {
-            downloads.download(item, action.audioOnly)
+            downloads.download(item, action.audioOnly, action.keepsFormat)
             ItemFeedback.DownloadAdded
         } else {
             null

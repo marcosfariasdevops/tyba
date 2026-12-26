@@ -93,10 +93,15 @@ internal object Tables {
         Table(
             "subscriptions",
             BackupRole.Mapped(
-                setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify", "kind", "uploadGapMillis", "family", "description", "tags"),
+                setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify", "kind", "uploadGapMillis", "family", "description", "tags", "showInInbox"),
                 mapOf("lastRefreshMillis" to "$REFRESH; a restore keeps the local value (docs/backup.md)", "lastError" to "$REFRESH; a restore keeps the local value (docs/backup.md)"),
             ),
             SyncRole.Synced(SyncType.SUBSCRIPTIONS),
+        ),
+        Table(
+            "follow_states",
+            BackupRole.Mapped(setOf("source", "creatorId", "generation", "baselineComplete", "baselineAtMillis")),
+            SyncRole.Synced(SyncType.SUBSCRIPTIONS, seedTime = "COALESCE(R.baselineAtMillis, 0)"),
         ),
         Table(
             "user_groups",
@@ -187,7 +192,7 @@ internal object Tables {
         Table(
             "playlist_items",
             BackupRole.Mapped(
-                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "position", "addedAtMillis", "episode", "contentRating"),
+                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "position", "addedAtMillis", "episode", "contentRating", "kind"),
                 mapOf("playlistId" to "re-linked to the restored playlist"),
             ),
             SyncRole.Synced(SyncType.PLAYLISTS),
@@ -215,7 +220,7 @@ internal object Tables {
         ),
         Table(
             "history",
-            BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName", "episode", "contentRating")),
+            BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName", "episode", "contentRating", "kind")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "R.lastWatchedAtMillis"),
         ),
         Table("pending_progress", BackupRole.Mapped(setOf("source", "seriesId", "chapterUrl", "number", "title", "finished", "page", "addedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.addedAtMillis")),
@@ -228,14 +233,14 @@ internal object Tables {
         Table("part_progress", BackupRole.Mapped(setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis")),
         Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis", "deviceId", "deviceName")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.endedAtMillis")),
         Table(
-            "updates",
-            BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "roundAtMillis", "readAtMillis", "episode", "contentRating")),
-            SyncRole.Synced(SyncType.HISTORY, seedTime = "COALESCE(R.readAtMillis, R.roundAtMillis)"),
+            "inbox_events",
+            BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "contentRating", "kind", "episode", "entryKey", "subSource", "subCreatorId", "generation", "firstSeenAtMillis", "discovery", "ackAtMillis", "ackOrigin")),
+            SyncRole.Synced(SyncType.HISTORY, seedTime = "COALESCE(R.ackAtMillis, R.firstSeenAtMillis)"),
         ),
         Table(
             "queue",
             BackupRole.Mapped(
-                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "current", "episode", "contentRating"),
+                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "current", "episode", "contentRating", "kind"),
                 mapOf("id" to NEW_IDS, "position" to "the order of Backup.queue"),
             ),
             SyncRole.Synced(SyncType.QUEUE),
@@ -266,7 +271,7 @@ internal object Tables {
         Table(
             "downloads",
             BackupRole.Mapped(
-                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "pagesDone", "pageCount", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis", "episode", "contentRating"),
+                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "pagesDone", "pageCount", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis", "episode", "contentRating", "itemKind"),
                 mapOf(
                     "status" to "derived on restore: DONE when the file exists, else MISSING",
                     "downloadedBytes" to "transfer progress",
@@ -277,6 +282,11 @@ internal object Tables {
                 ),
             ),
             SyncRole.Local("the files are on this device"),
+        ),
+        Table(
+            "torrents",
+            BackupRole.Left("torrents are turned on per device, and so is their list"),
+            SyncRole.Local("torrents are turned on per device, and so is their list"),
         ),
         Table(
             "custom_covers",

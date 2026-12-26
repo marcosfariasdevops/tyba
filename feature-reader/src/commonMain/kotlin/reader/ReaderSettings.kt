@@ -1,38 +1,33 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
@@ -112,10 +107,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PrefState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -153,7 +148,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_volume_keys
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_volume_keys_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_zoom_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_zoom_start_hint
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -224,7 +218,7 @@ val VolumeKeys.label: StringResource get() = when (this) {
     VolumeKeys.INVERTED -> ReaderRes.string.reader_volume_keys_inverted
 }
 
-// why: the same groups show in the reader sheet and in Settings > Reader (docs/reader.md).
+// why: the same groups show in the reader sheet and in Settings > Reading (docs/reader.md).
 enum class ReaderTab(val title: StringResource) {
     READING(CoreRes.string.reader_tab_reading),
     LAYOUT(CoreRes.string.reader_tab_layout),
@@ -259,33 +253,24 @@ fun ReaderSettings(
     val defaultMode = rememberPref(prefs, ReadingModePref)
     val systemBrightness = rememberPref(prefs, SystemBrightnessPref).value
     var tab by rememberSaveable { mutableStateOf(ReaderTab.READING) }
-    // why: half open, the sheet hides most of a tab
-    val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
-    val scope = rememberCoroutineScope()
-    // why: a desktop sheet has no back gesture and grows past the middle of the window, so it gets its own close button
-    val close: () -> Unit = { scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() } }
-    ModalBottomSheet(onDismiss, sheetState = sheet) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter).padding(bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(ReaderRes.string.reader_settings), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            IconAction(Icons.Default.Close, stringResource(ReaderRes.string.reader_settings_close), close)
-        }
-        SecondaryTabRow(tab.ordinal) {
+    ReaderPanel(stringResource(ReaderRes.string.reader_settings), stringResource(ReaderRes.string.reader_settings_close), onDismiss, "reader-settings") { close ->
+        SecondaryTabRow(tab.ordinal, containerColor = Color.Transparent) {
             ReaderTab.entries.forEach { t ->
                 Tab(t == tab, { tab = t }, Modifier.testTag("reader-tab-${t.name}"), text = { Text(stringResource(t.title), maxLines = 1, overflow = TextOverflow.Ellipsis) })
             }
         }
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl)) {
+        PanelSettings {
             when (tab) {
                 ReaderTab.READING -> {
                     Choice(stringResource(CoreRes.string.reader_mode), null, ReadingMode.entries, mode, { it.label }) { m -> if (workMode != null) workMode.set(m) else defaultMode.set(m) }
                     WorkChoice(prefs, chapter, TapZonesPref, CoreRes.string.reader_tap_zones, CoreRes.string.reader_tap_zones_hint, TapZones.entries) { it.label }
                     ShowTapZonesButton {
                         onShowZones()
-                        close()
+                        close {}
                     }
                     WorkToggle(prefs, chapter, SkipReadPref, CoreRes.string.reader_skip_read, CoreRes.string.reader_skip_read_hint)
-                    // why: Android only; a desktop window has no volume keys to turn pages with and no orientation to hold
-                    if (!LocalDesktop.current) {
+                    // why: Android only; a desktop window has no volume keys to turn pages with and no orientation to hold, and the iOS app does neither
+                    if (Setting.readerVolumeKeys.shownOn(LocalDesktop.current)) {
                         WorkChoice(prefs, chapter, VolumeKeysPref, CoreRes.string.reader_volume_keys, CoreRes.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }
                         WorkChoice(prefs, chapter, ReaderOrientationPref, CoreRes.string.reader_orientation, CoreRes.string.reader_orientation_hint, ReaderOrientation.entries) { it.label }
                     }
@@ -344,7 +329,7 @@ fun WorkToggle(prefs: PrefStore, chapter: PlayItem, pref: Pref<Boolean>, title: 
 
 @Composable
 private fun Toggle(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), Arrangement.spacedBy(Spacing.lg), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -353,16 +338,15 @@ private fun Toggle(title: String, hint: String, checked: Boolean, onChange: (Boo
     }
 }
 
+/** One of [options], as chips that wrap: a label is never cut, in a narrow panel or a long language. */
 @Composable
 fun <T> Choice(title: String, hint: String?, options: List<T>, selected: T, label: (T) -> StringResource, onPick: (T) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = Spacing.lg)) {
         Text(title, style = MaterialTheme.typography.titleSmall)
         hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
-            options.forEachIndexed { i, o ->
-                SegmentedButton(o == selected, { onPick(o) }, SegmentedButtonDefaults.itemShape(i, options.size)) {
-                    Text(stringResource(label(o)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+        FlowRow(Modifier.fillMaxWidth().padding(top = Spacing.sm).selectableGroup(), Arrangement.spacedBy(Spacing.sm), Arrangement.spacedBy(Spacing.xs)) {
+            options.forEach { o ->
+                FilterChip(o == selected, { onPick(o) }, { Text(stringResource(label(o))) }, Modifier.semantics { role = Role.RadioButton })
             }
         }
     }

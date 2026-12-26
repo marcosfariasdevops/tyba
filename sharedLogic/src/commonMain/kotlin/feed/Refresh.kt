@@ -28,12 +28,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
@@ -48,7 +52,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NEW_UPLOAD_MAX_AGE_MIL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.notifies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.uploadWorks
 import kotlinx.coroutines.CancellationException
@@ -61,6 +64,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -90,24 +98,28 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
     private class RefreshRow(val sub: SubKey, val atMillis: Long, val error: String?, val items: List<FeedItem>)
 
     private val batch = WriteBatch<RefreshRow>(refresh.db, subscriptionOf = { it.sub }) { rows -> write(rows) }
-    private var news: Set<SubKey>? = null
-    private var posting: Set<SubKey>? = null
+    private var notifying: Set<SubKey>? = null
 
     suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?) = batch.add(RefreshRow(sub.key, refresh.clock(), error, fetched))
 
-    suspend fun flush() = batch.flush()
+    /** Writes what is left and settles the round. */
+    suspend fun flush() {
+        batch.flush()
+        refresh.inbox.settle()
+    }
 
     private suspend fun write(rows: List<RefreshRow>) {
-        val subs = if (news == null || posting == null) refresh.db.subscriptions().list() else emptyList()
-        val channels = news ?: newsChannels(subs).also { news = it }
-        val notifying = posting ?: notifyingChannels(subs).also { posting = it }
+        val channels = notifying ?: notifyingChannels().also { notifying = it }
         val kept = rows.flatMap { it.items }
         val fresh = if (channels.isEmpty()) emptyList() else refresh.copies.onlyFirstCopies(newUploadsAmong(kept, channels))
-        refresh.feedWrites.store(kept) {
+        refresh.feedWrites.store(
+            kept,
+            at = roundAt,
+            checked = rows.filter { it.error == null }.mapTo(HashSet()) { it.sub },
+        ) {
             for (r in rows) refresh.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
         }
-        refresh.updates.record(fresh, roundAt)
-        announce(fresh.filter { SubKey(it.source, it.creatorId) in notifying })
+        announce(fresh)
     }
 
     /**
@@ -127,25 +139,19 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
         }.distinctBy { it.source to it.itemId }.sortedByDescending { it.publishedAtMillis }
     }
 
-    /** The channels of [subs] whose new uploads are news by [notifies]: refreshed at least once; says nothing of the notifications switch. */
-    private suspend fun newsChannels(subs: List<Subscription>): Set<SubKey> {
+    /** The channels whose new uploads post a notification by [notifies]: refreshed at least once; none while [NewUploadsPref] is off or nothing posts them. */
+    private suspend fun notifyingChannels(): Set<SubKey> {
+        if (refresh.device.onNewUploads == null || !refresh.prefs.prefValue(NewUploadsPref)) return emptySet()
         val global = refresh.prefs.prefValue(NotifyForPref)
         val tiers = if (global == NotifyFor.OFTEN) watchTiers(refresh.db.history().list(), refresh.clock()) else emptyMap()
-        return subs.filter { it.lastRefreshMillis != null && notifies(global, it.notify, tiers[it.key]?.tier) }.map { it.key }.toSet()
-    }
-
-    /** The channels of [subs] that may post a notification: [newsChannels], empty while [NewUploadsPref] is off or nothing posts them. */
-    private suspend fun notifyingChannels(subs: List<Subscription>): Set<SubKey> {
-        if (refresh.device.onNewUploads == null || !refresh.prefs.prefValue(NewUploadsPref)) return emptySet()
-        return newsChannels(subs)
+        return refresh.db.subscriptions().list().filter { it.lastRefreshMillis != null && notifies(global, it.notify, tiers[it.key]?.tier) }.map { it.key }.toSet()
     }
 
     /** Hands [items] to the platform; a failure to post never fails the refresh. */
     private suspend fun announce(all: List<FeedItem>) {
         if (all.isEmpty()) return
-        // why: an upload the gate would blur or hide must not show its title on the lock screen; hidden ones never, blurred ones while SFW mode is on
         val gate = refresh.gatekeeper.contentGateNow()
-        val items = all.filter { gate.visibility(it).let { v -> v == ContentVisibility.SHOW || (!gate.sfwMode && v != ContentVisibility.HIDE) } }
+        val items = all.filter(gate::mayName)
         if (items.isEmpty()) return
         val works = uploadWorks(items)
         runCatchingContained {
@@ -171,7 +177,8 @@ internal class Refresh(
     val deviceSync: SyncService,
     val copies: Copies,
     val feedWrites: FeedWrites,
-    val updates: UpdatesRepository,
+    val rssFeeds: RssFeeds,
+    val inbox: InboxRepository,
     val groups: GroupRepository,
     val seriesFeed: SeriesFeed,
     refreshState: RefreshState,
@@ -188,7 +195,52 @@ internal class Refresh(
     private val lock = Mutex()
     private val uploads = Uploads(this)
     private val retries = concurrentMap<String, Job>()
+    private val failureMap = MutableStateFlow<Map<SubKey, Throwable>>(emptyMap())
     val state: MutableStateFlow<UpdatesState> = refreshState.updates
+
+    /** Typed causes of the last failed refresh per subscription that recovery can act on; never persisted, cleared on success or replacement. */
+    val failureCauses: StateFlow<Map<SubKey, Throwable>> = failureMap.asStateFlow()
+
+    internal fun rememberFailure(key: SubKey, error: String?, cause: Throwable?) {
+        if (error == null || cause == null || diagnoseSourceError(cause) == SourceErrorKind.OTHER) {
+            failureMap.update { it - key }
+        } else {
+            failureMap.update { it + (key to cause) }
+        }
+    }
+
+    internal fun retainFailures(keys: Set<SubKey>) {
+        failureMap.update { before -> if (before.keys.all { it in keys }) before else before.filterKeys { it in keys } }
+    }
+
+    /** Refreshes the channels that this device lacked a set-up for and now does not, without waiting for a round, until their source asks for a pause. */
+    private suspend fun refreshSetUp() {
+        val waiting = LinkedHashSet<SubKey>()
+        var before: ((String, String?) -> Throwable?)? = null
+        sourceCalls.lacks.collectLatest { lacks ->
+            runCatchingContained {
+                val subs = db.subscriptions().list().filter { isBuiltInSource(it.source) }.map { it.key }
+                before?.let { lacked -> subs.filterTo(waiting) { lacked(it.source, it.creatorId) != null } }
+                before = lacks
+                waiting.retainAll(subs.toSet())
+                for (key in waiting.filter { lacks(it.source, it.creatorId) == null }) {
+                    one(key.source, key.creatorId)
+                    waiting -= key
+                    if (db.subscriptions().get(key.source, key.creatorId)?.sourceLimitRetryAt() != null) break
+                }
+            }.onFailure { e ->
+                CrashReports.error("refresh", e)
+                // why: the next round refreshes them too
+            }
+        }
+    }
+
+    init {
+        scope.launch { refreshSetUp() }
+        scope.launch {
+            db.subscriptions().observe().collect { subs -> retainFailures(subs.filter { it.lastError != null }.mapTo(HashSet()) { it.key }) }
+        }
+    }
 
     // why: the round runs under its own job so a stop cancels the round and not the caller (a screen's scope, a retry job)
     @Volatile private var running: Job? = null
@@ -224,7 +276,7 @@ internal class Refresh(
                         }
                     }
                     if (prefs.prefValue(SyncOnPref) && prefs.prefValue(SyncType.FEED.onPref)) {
-                        val id = deviceSync.identity().id
+                        val id = deviceSync.deviceId()
                         val now = clock()
                         val onBattery = device.onBattery.value
                         val intervalMillis = prefs.prefValue(BackgroundCheckPref).minutes * 60_000
@@ -241,6 +293,7 @@ internal class Refresh(
                         } ?: return@withContext RefreshResult(0, emptyMap(), 0, leftToPeer = true)
                     }
                     val all = db.subscriptions().list()
+                    retainFailures(all.filter { it.lastError != null }.mapTo(HashSet()) { it.key })
                     val plan = planRound(all, channelSignals(), clock(), mode, prefs.prefValue(SmartUpdatesPref))
                     val heavy = plan.due.map { it.source }.distinct().filter { networkPolicy.isHeavyLoad(it) }.toSet()
                     Round(this@Refresh, state, plan, all, heavy, onProgress, ::retryAt).also { round = it }.run()
@@ -294,18 +347,30 @@ internal class Refresh(
     }
 
     suspend fun one(source: String, creatorId: String): String? {
-        val sub = db.subscriptions().get(source, creatorId) ?: return "not subscribed"
+        val key = SubKey(source, creatorId)
+        val sub = db.subscriptions().get(source, creatorId) ?: run {
+            rememberFailure(key, null, null)
+            return "not subscribed"
+        }
+        rememberFailure(key, null, null)
         var items = emptyList<FeedItem>()
+        var cause: Throwable? = null
         val error = runCatchingExceptions {
             items = if (source == RSS_SOURCE) uploads.rss(sub) else sourceCalls.callSource(source) { rt -> uploads.of(rt, sub) }
             null
         }.getOrElse { e ->
+            cause = e
             e.errorText()
         }
+        // why: what this device lacks is told as it is now and not stored, since the row syncs to devices that may have it
+        if (lacksSetUp(cause)) return error
+        val now = clock()
         RefreshWrites(this).run {
-            add(sub, items, error)
+            add(sub, items, cause?.storedError(now))
             flush()
         }
+        rememberFailure(key, error, cause)
+        cause.pausedUntil(now)?.let { retryAt(source, it) }
         if (error == null) groups.categorizeLater()
         return error
     }
@@ -331,7 +396,7 @@ internal class Refresh(
 
 // why: a round and a one-subscription refresh fetch uploads the same way; it holds nothing, so each makes its own
 private class Uploads(private val refresh: Refresh) {
-    suspend fun rss(sub: Subscription): List<FeedItem> = refresh.updates.fetchFeed(sub.creatorId).items
+    suspend fun rss(sub: Subscription): List<FeedItem> = refresh.rssFeeds.fetch(sub.creatorId).items
 
     suspend fun of(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> = if (sub.kind == SubscriptionKind.SERIES) refresh.seriesFeed.items(rt, sub, refresh.clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, refresh.clock()) }
 }
@@ -384,12 +449,14 @@ private class Round(
 
     private suspend fun ok(sub: Subscription, items: List<FeedItem>) {
         writes.add(sub, items, null)
+        refresh.rememberFailure(sub.key, null, null)
         lock.withLock { refreshed++ }
         advance(sub, 1, true)
     }
 
-    private suspend fun fail(sub: Subscription, error: String) {
+    private suspend fun fail(sub: Subscription, error: String, cause: Throwable? = null) {
         writes.add(sub, emptyList(), error)
+        refresh.rememberFailure(sub.key, error, cause)
         lock.withLock { failed[sub.key] = error }
         advance(sub, 1, false)
     }
@@ -408,7 +475,7 @@ private class Round(
                         }.onFailure { e ->
                             // why: as forEachOfSource does for the other sources of the round: an Error is logged and fails this subscription, and a VM failure leaves after that
                             if (e !is Exception) CrashReports.error("refresh", e)
-                            fail(sub, e.errorText())
+                            fail(sub, e.errorText(), e)
                             if (e.isFatal()) throw e
                         }
                     }
@@ -435,18 +502,22 @@ private class Round(
                     CallOutcome.Ok -> ok(sub, fetched)
 
                     is CallOutcome.Failed -> {
-                        val wait = refresh.pacers.blockedFor(source)
-                        if (wait > CALL_TIMEOUT_MILLIS) {
-                            val retryAt = refresh.clock() + wait
+                        val now = refresh.clock()
+                        val blocked = refresh.pacers.blockedFor(source)
+                        val retryAt = listOfNotNull(outcome.cause.pausedUntil(now), (now + blocked).takeIf { blocked > CALL_TIMEOUT_MILLIS }).maxOrNull()
+                        if (retryAt != null) {
                             lock.withLock { tallies.getValue(source).retryAt = retryAt }
                             writes.add(sub, emptyList(), sourceLimitError(retryAt))
+                            refresh.rememberFailure(sub.key, sourceLimitError(retryAt), null)
                             advance(sub, 1 + left, null)
                             throw SourceLimited()
                         }
-                        fail(sub, outcome.error)
+                        // why: a device without the account has nothing to store or to count: the Feed says what is missing as it is now
+                        if (lacksSetUp(outcome.cause)) advance(sub, 1, null) else fail(sub, outcome.error, outcome.cause)
                     }
 
                     CallOutcome.NotInstalled -> {
+                        refresh.rememberFailure(sub.key, "not installed", null)
                         lock.withLock { noExtension++ }
                         advance(sub, 1, null)
                     }

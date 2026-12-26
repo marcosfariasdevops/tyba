@@ -21,6 +21,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CaptionsLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ORIGINAL_AUDIO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TELEGRAM_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSection
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.telegram_section_audio
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.telegram_section_files
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.telegram_section_newest
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.telegram_section_videos
+import org.jetbrains.compose.resources.stringResource
 
 // why: the language belongs to the device, and backups skip device.* keys
 const val LANGUAGE_SETTING = "device.language"
@@ -31,8 +39,9 @@ var reopenLanguageSettings: Boolean = false
 // why: every ISO 3166 country, named in the app's language and sorted by that name
 expect fun regionNames(): List<Pair<String, String>>
 
-class ExtensionTexts(private val manifests: Map<String, Manifest>, private val tag: String) {
-    fun of(source: String, text: String): String = manifests[source]?.translate(text, tag) ?: text
+/** [builtIn]: the texts of the app's own sources in the app's language, by source id. */
+class ExtensionTexts(private val manifests: Map<String, Manifest>, private val tag: String, private val builtIn: Map<String, Map<String, String>> = emptyMap()) {
+    fun of(source: String, text: String): String = builtIn[source]?.get(text) ?: manifests[source]?.translate(text, tag) ?: text
     fun anySource(text: String): String? = manifests.values.firstNotNullOfOrNull { it.translate(text, tag) }
 }
 
@@ -43,13 +52,22 @@ expect fun appLocale(tag: String?): ProvidedValue<*>
 
 val LanguagePref = optionalStringPref(LANGUAGE_SETTING, PrefScope.DEVICE)
 
+@Composable
+private fun telegramTexts(): Map<String, String> = mapOf(
+    TelegramSection.NEWEST.title to stringResource(CoreRes.string.telegram_section_newest),
+    TelegramSection.VIDEOS.title to stringResource(CoreRes.string.telegram_section_videos),
+    TelegramSection.AUDIO.title to stringResource(CoreRes.string.telegram_section_audio),
+    TelegramSection.FILES.title to stringResource(CoreRes.string.telegram_section_files),
+)
+
 /** The app in the language [tag] (null follows the system), with the installed extensions' texts translated through their [manifests]. */
 @Composable
 fun AppLanguage(tag: String?, manifests: Map<String, Manifest>, content: @Composable () -> Unit) {
     CompositionLocalProvider(appLocale(tag)) {
         // why: Compose resources read the locale once per composition, so a new language needs a fresh tree
         key(tag) {
-            val texts = remember(manifests) { ExtensionTexts(manifests, tag ?: Locale.current.toLanguageTag()) }
+            val telegram = telegramTexts()
+            val texts = remember(manifests, telegram) { ExtensionTexts(manifests, tag ?: Locale.current.toLanguageTag(), mapOf(TELEGRAM_SOURCE to telegram)) }
             CompositionLocalProvider(LocalExtensionTexts provides texts) { content() }
         }
     }

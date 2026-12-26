@@ -7,6 +7,11 @@ build/
 **/build/
 gradle/wrapper/gradle-wrapper.jar
 
+# The home page's build output and packages
+site/dist/
+site/.astro/
+site/node_modules/
+
 # Python caches (from skill scripts)
 __pycache__/
 *.pyc

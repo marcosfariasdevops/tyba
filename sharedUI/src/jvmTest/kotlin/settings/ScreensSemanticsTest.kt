@@ -11,12 +11,14 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CategoryGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeekBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
@@ -60,6 +62,7 @@ class ScreensSemanticsTest {
                     graph.prefs.set(LayoutScreen.SUBSCRIPTIONS.pref, density)
                 }
                 setContent { TestHost(graph) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
+                waitUntilAtLeastOneExists(hasText("Alpha")) // why: the subscriptions load asynchronously after the first frame
                 val alpha = onAllNodes(hasText("Alpha"))
                 alpha.assertCountEquals(1)
                 assertEquals(s(CoreRes.string.channel_open), alpha[0].fetchSemanticsNode().config[SemanticsActions.OnClick].label)
@@ -71,7 +74,14 @@ class ScreensSemanticsTest {
     fun settingsPageHasHeading() = runComposeUiTest {
         val graph = testGraph()
         setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.QUALITY, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
-        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(2 + SettingsCategory.WATCHING.sections.count { it.page == null }) // the page heading, one per section and one over the tiles of the sections that are pages; the search bar holds no title
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(CategoryGroup.entries.size + 1 + SettingsCategory.PLAYBACK.sections.size) // one per group of categories, the page heading and one per section; the search bar holds no title
+    }
+
+    @Test
+    fun settingsTilesOfPagesHaveOneHeading() = runComposeUiTest {
+        val graph = testGraph()
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.TRACKERS, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(CategoryGroup.entries.size + 2 + SettingsCategory.INTEGRATIONS.sections.count { it.page == null }) // one per group of categories, the page heading, one per section and one over the tiles of the sections that are pages
     }
 
     @Test

@@ -53,6 +53,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_fail
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_invalid
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_lan
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_listening
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_local_network_refused
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_local_network_refused_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_looking
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_address
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_address_hint
@@ -110,7 +112,7 @@ internal fun CheckLine(mark: Mark, title: String, detail: String? = null, modifi
     }
 }
 
-/** Settings › Devices › Check the connection (docs/sync.md): what works between this device and its group, and what does not. [state] and [events] are [PairingViewModel]'s. */
+/** Settings › Devices, sync & backup › Check the connection (docs/sync.md): what works between this device and its group, and what does not. [state] and [events] are [PairingViewModel]'s. */
 @Composable
 internal fun NetworkCheckDialog(state: NetworkCheckUiState, events: PairingEvents, onDismiss: () -> Unit) {
     val port = state.port
@@ -145,6 +147,7 @@ internal fun NetworkCheckDialog(state: NetworkCheckUiState, events: PairingEvent
                 NetworkLines(network)
                 when {
                     p == null -> {}
+                    state.localNetworkRefused -> CheckLine(Mark.FAIL, stringResource(Res.string.check_local_network_refused), stringResource(Res.string.check_local_network_refused_hint), Modifier.testTag("check-refused"))
                     !discovering -> CheckLine(Mark.FAIL, stringResource(Res.string.check_discovery_off), stringResource(Res.string.check_discovery_off_hint))
                     found.isEmpty() -> CheckLine(Mark.WARN, stringResource(Res.string.check_discovery_none), stringResource(Res.string.check_discovery_none_hint))
                     else -> CheckLine(Mark.OK, stringResource(Res.string.check_discovery_found, found.size.toString()), found.joinToString { it.name })

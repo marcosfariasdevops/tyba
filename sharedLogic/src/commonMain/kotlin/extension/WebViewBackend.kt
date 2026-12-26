@@ -25,7 +25,7 @@ public data class WebViewSessionSnapshot(
 )
 
 /**
- * Platform WebView engine adapter (Android WebView, Linux WebKitGTK, Windows WebView2, macOS WKWebView).
+ * Platform WebView engine adapter (Android WebView, Linux WebKitGTK, Windows WebView2, macOS and iOS WKWebView).
  * Every call receives a per-extension [policy], a fail-closed [proxy], and an isolated [storageDir].
  */
 public interface WebViewBackend {

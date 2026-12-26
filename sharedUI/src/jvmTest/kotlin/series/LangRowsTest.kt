@@ -20,9 +20,13 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
@@ -61,8 +65,8 @@ globalThis.extension = {
         return lib
     }
 
-    private fun ComposeUiTest.open(lib: TestGraph) {
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+    private fun ComposeUiTest.open(lib: TestGraph, history: HistoryRepository = lib.history) {
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m"), history = history) }) } }
     }
 
     private fun chapter(n: Int) = hasContentDescription("Ch 0$n", substring = true)
@@ -96,9 +100,40 @@ globalThis.extension = {
         waitFor(chapter(1))
         waitForIdle()
         onAllNodes(hasContentDescription("More") and hasAnyAncestor(chapter(1))).onFirst().performClick()
-        waitFor(hasText("Languages"))
+        waitFor(hasText("Read in") and hasText("4 versions"))
+        assertEquals(0, count(hasTestTag("entry-language-c1-en")))
+        onNode(hasText("Read in")).performClick()
         for (id in listOf("c1-pt", "c1-en", "c1-ja", "c1-ko")) waitFor(hasTestTag("entry-language-$id"))
-        waitFor(hasText("English · EN Scans"))
+        waitFor(hasText("English") and hasText("EN Scans"))
+    }
+
+    @Test fun theMenuMarksTheChapterWhicheverReleaseWasRead() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph()
+        fun read() = runBlocking { lib.db.history().observeOfSeries("c.ext", "m").first().filter { it.finished }.map { it.itemId } }
+        fun pick(action: String) {
+            onAllNodes(hasContentDescription("More") and hasAnyAncestor(chapter(1))).onFirst().performClick()
+            waitFor(hasText(action) and hasClickAction())
+            onNode(hasText(action) and hasClickAction()).performClick()
+            waitUntilDoesNotExist(hasText("Read in"), 10_000)
+        }
+        val cleared = mutableListOf<Set<String>>()
+        val history = object : HistoryRepository by lib.history {
+            override suspend fun markUnwatched(source: String, itemIds: List<String>) {
+                cleared += itemIds.toSet()
+                lib.history.markUnwatched(source, itemIds)
+            }
+        }
+        // why: the row opens the Portuguese release, and two others are what was read
+        val others = listOf("c1-ja", "c1-ko").map { PlayItem("c.ext", it, ContentType.COMIC, "Ch 01", "https://c.test/$it", entry = EntryRef("m", "Manga", "v1", 1, 1.0)) }
+        runBlocking { lib.history.markWatched(others) }
+        open(lib, history)
+        waitFor(chapter(1) and hasContentDescription("Watched", substring = true))
+        pick("Mark as unread")
+        waitUntil(timeoutMillis = 10_000) { read().isEmpty() }
+        assertEquals(listOf(setOf("c1-ja", "c1-ko")), cleared.toList(), "one change, not one per release")
+        waitUntil(timeoutMillis = 10_000) { count(chapter(1) and hasContentDescription("Watched", substring = true)) == 0 }
+        pick("Mark as read")
+        waitUntil(timeoutMillis = 10_000) { read() == listOf("c1-pt") }
     }
 
     @Test fun aSingleTranslationLooksAsBefore() = runComposeUiTest(420, 2000) {
@@ -111,7 +146,7 @@ globalThis.extension = {
         onAllNodes(hasContentDescription("More") and hasAnyAncestor(chapter(9))).onFirst().performClick()
         waitForIdle()
         assertEquals(0, onAllNodesWithTag("entry-language-s1").fetchSemanticsNodes().size)
-        assertEquals(0, count(hasText("Languages")))
+        assertEquals(0, count(hasText("Read in")))
     }
 
     @Test fun selectingARowSelectsEveryTranslation() = runComposeUiTest(420, 2000) {
@@ -121,8 +156,8 @@ globalThis.extension = {
         waitForIdle()
         onNode(chapter(1)).performTouchInput { longClick() }
         waitFor(hasText("1 selected"))
-        waitFor(hasText("Move to volume") and hasClickAction())
-        onNode(hasText("Move to volume") and hasClickAction()).performClick()
+        waitFor(hasContentDescription("Move to volume") and hasClickAction())
+        onNode(hasContentDescription("Move to volume") and hasClickAction()).performClick()
         waitFor(hasText("New volume") and hasClickAction())
         onNode(hasText("New volume") and hasClickAction()).performClick()
         waitFor(hasTestTag("volume-title"))

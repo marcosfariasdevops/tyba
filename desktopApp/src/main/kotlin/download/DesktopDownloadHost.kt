@@ -3,6 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.desktop.download
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickManifestStreams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requestHeadersFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
@@ -18,12 +22,12 @@ import kotlinx.coroutines.withContext
 import okio.Path
 import java.io.File
 import java.io.IOException
+import java.util.Locale
 
 class DesktopDownloadHost(
     private val dataDir: File,
     private val metered: StateFlow<Boolean>,
-    /** The loopback bridge's URL for ffmpeg and ffprobe, null while the app connects directly. */
-    private val bridgeUrl: () -> String?,
+    private val network: AppNetwork,
     private val ffmpeg: String = "ffmpeg",
     private val ffprobe: String = "ffprobe",
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -34,6 +38,12 @@ class DesktopDownloadHost(
         DownloadLocation(File(System.getProperty("user.home"), "Videos/tyba").absolutePath),
     )
 
+    // why: File answers 0 for a path that is not there, and the download folder is made by the first download, so its nearest parent speaks for it;
+    // a volume with no size at all is one the system does not tell about, while a full one has 0 left
+    override suspend fun freeBytes(folder: Path): Long? = withContext(ioDispatcher) {
+        generateSequence(folder.toFile().absoluteFile) { it.parentFile }.firstOrNull { it.exists() }?.takeIf { it.totalSpace > 0 }?.usableSpace
+    }
+
     override fun unmetered() = !metered.value
 
     override val muxExtension = "mkv"
@@ -43,52 +53,66 @@ class DesktopDownloadHost(
     }
 
     override val manifests = ManifestFetcher { url, headers, maxHeight, audioOnly, out, onProgress ->
-        val streams = parseProbe(run(ffprobe, probeArgs(url, headers)))
-        val indexes = pickManifestStreams(streams, maxHeight, audioOnly)
-        if (indexes.isEmpty()) throw IOException("no streams in manifest")
-        run(ffmpeg, manifestArgs(url, headers, indexes, out.toString())) { line -> progressBytes(line)?.let(onProgress) }
-    }
-
-    /** Runs [cmd], feeding stdout lines to [onLine]; returns stdout. Cancelling kills the process. */
-    private suspend fun run(cmd: String, args: List<String>, onLine: (String) -> Unit = {}): String {
-        val proxy = currentCoroutineContext()[RelayContext]?.proxy?.url ?: bridgeUrl()
-        return withContext(ioDispatcher) {
-            val p = ProcessBuilder(listOf(cmd) + args).apply { environment().throughProxy(proxy) }.start()
+        val relay = currentCoroutineContext()[RelayContext]?.proxy
+        DownloadBridge(network.okHttp(relay)) { hop -> requestHeadersFor(hop, headers) }.use { bridge ->
+            val input = bridge.url(url)
+            val probe = run(ffprobe, probeArgs(input), bridge.address)
+            val indexes = pickManifestStreams(parseProbe(probe), maxHeight, audioOnly)
+            if (indexes.isEmpty()) throw IOException("no streams in manifest")
+            val apart = isDash(probe)
+            bridge.startSaving(tracksEndApart = apart)
             try {
-                coroutineScope {
-                    // why: the reader below blocks until the process ends, so the kill has to fire on cancellation itself, not on job completion;
-                    // UNDISPATCHED reaches awaitCancellation before the read starts, a killer still waiting for a thread would be dropped by the cancel unrun
-                    val killer = launch(start = CoroutineStart.UNDISPATCHED) {
-                        try {
-                            awaitCancellation()
-                        } finally {
-                            if (p.isAlive) p.destroyForcibly()
-                        }
+                run(ffmpeg, manifestArgs(input, indexes, out.toString(), apart), bridge.address) { line ->
+                    progressBytes(line)?.let { bytes ->
+                        // why: ffmpeg has its streams before it writes the head of the file
+                        if (bytes > 0) bridge.streamsChosen()
+                        onProgress(bytes)
                     }
-                    val err = async { p.errorStream.bufferedReader().readText().takeLast(2000) }
-                    val sb = StringBuilder()
-                    p.inputStream.bufferedReader().forEachLine {
-                        sb.appendLine(it)
-                        onLine(it)
-                    }
-                    val code = p.waitFor()
-                    killer.cancel()
-                    val tail = err.await()
-                    if (code != 0) throw IOException("$cmd exited $code: $tail")
-                    sb.toString()
                 }
             } catch (e: IOException) {
-                // why: the kill closes the process streams under a reader still inside read(), so a cancelled run would fail with "Stream closed" instead of cancelling
-                ensureActive()
-                throw e
+                throw bridge.lost ?: e
             }
+            // why: ffmpeg skips a segment it could not get and exits with 0, and a damaged file is worse than a failed download
+            bridge.finish()?.let { throw it }
+        }
+    }
+
+    /** Runs [cmd], which connects through [proxy] when it is set, feeding stdout lines to [onLine]; returns stdout. Cancelling kills the process. */
+    private suspend fun run(cmd: String, args: List<String>, proxy: String? = null, onLine: (String) -> Unit = {}): String = withContext(ioDispatcher) {
+        val p = ProcessBuilder(listOf(cmd) + args).apply { proxy?.let { environment().throughProxy(it) } }.start()
+        try {
+            coroutineScope {
+                // why: the reader below blocks until the process ends, so the kill has to fire on cancellation itself, not on job completion;
+                // UNDISPATCHED reaches awaitCancellation before the read starts, a killer still waiting for a thread would be dropped by the cancel unrun
+                val killer = launch(start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        if (p.isAlive) p.destroyForcibly()
+                    }
+                }
+                val err = async { p.errorStream.bufferedReader().readText().takeLast(2000) }
+                val sb = StringBuilder()
+                p.inputStream.bufferedReader().forEachLine {
+                    sb.appendLine(it)
+                    onLine(it)
+                }
+                val code = p.waitFor()
+                killer.cancel()
+                val tail = err.await()
+                if (code != 0) throw IOException("$cmd exited $code: $tail")
+                sb.toString()
+            }
+        } catch (e: IOException) {
+            // why: the kill closes the process streams under a reader still inside read(), so a cancelled run would fail with "Stream closed" instead of cancelling
+            ensureActive()
+            throw e
         }
     }
 }
 
-// why: ffmpeg reads http_proxy for http and https alike; the environment keeps the proxy's password out of the process list
-private fun MutableMap<String, String>.throughProxy(url: String?) {
-    url ?: return
-    listOf("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY").forEach { put(it, url) }
-    listOf("no_proxy", "NO_PROXY").forEach { remove(it) }
+// why: ffmpeg opens a host in no_proxy past http_proxy; the environment keeps the bridge's password out of the process list
+private fun MutableMap<String, String>.throughProxy(url: String) {
+    keys.removeIf { it.lowercase(Locale.ROOT) in setOf("http_proxy", "no_proxy") }
+    put("http_proxy", url)
 }

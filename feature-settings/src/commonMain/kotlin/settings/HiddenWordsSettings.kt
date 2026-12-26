@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.hidden_words_add
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.hidden_words_channel
@@ -35,12 +34,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPre
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_title
@@ -53,14 +56,14 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun HiddenWordsSettings(model: SettingsModel) {
     val scope = rememberCoroutineScope()
-    val words by remember(model) { model.prefs.pref(HiddenWordsPref) }.collectAsStateWithLifecycle(emptyList())
-    val channels by remember(model) { model.prefs.pref(HiddenChannelsPref) }.collectAsStateWithLifecycle(emptyList())
+    val words = rememberPref(model.prefs, HiddenWordsPref).value
+    val channels = rememberPref(model.prefs, HiddenChannelsPref).value
     var text by remember { mutableStateOf("") }
     var regex by remember { mutableStateOf(false) }
     var inChannel by remember { mutableStateOf(false) }
     var invalid by remember { mutableStateOf(false) }
-    SettingNote(stringResource(CoreRes.string.hidden_words_title) + ": " + stringResource(CoreRes.string.hidden_words_hint))
-    Column(Modifier.groupTile().fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md).testTag("hidden-words-form"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    SettingNote(stringResource(CoreRes.string.hidden_words_title) + ": " + stringResource(CoreRes.string.hidden_words_hint), Modifier.landsOn(Setting.hiddenWordsTitle))
+    Column(Modifier.groupTile().fillMaxWidth().padding(horizontal = TileInset, vertical = Spacing.md).testTag("hidden-words-form"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         OutlinedTextField(
             value = text,
             onValueChange = {
@@ -109,7 +112,7 @@ fun HiddenWordsSettings(model: SettingsModel) {
         }
     }
     if (channels.isNotEmpty()) {
-        SettingNote(stringResource(CoreRes.string.hidden_channels_title) + ": " + stringResource(CoreRes.string.hidden_channels_hint))
+        SettingNote(stringResource(CoreRes.string.hidden_channels_title) + ": " + stringResource(CoreRes.string.hidden_channels_hint), Modifier.landsOn(Setting.hiddenChannelsTitle))
         channels.forEach { c: HiddenChannel ->
             SettingRow(c.name.ifEmpty { c.creatorId }, c.source) {
                 TextButton({ scope.launch { model.unhide(c.key) } }) { Text(stringResource(CoreRes.string.hidden_channels_unhide)) }

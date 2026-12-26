@@ -6,8 +6,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /** The content types Browse offers, in the order its type bar lists them. */
@@ -36,10 +38,10 @@ public data class ShelfPin(val sourceKey: String, val sectionId: String)
 public fun defaultPins(sections: List<Pair<String, List<FeedSection>>>): List<ShelfPin> = sections.mapNotNull { (source, list) -> list.firstOrNull()?.let { ShelfPin(source, it.id) } }
 
 /** Adds [pin] at the end, or removes it when it is already there. */
-public fun List<ShelfPin>.togglePin(pin: ShelfPin): List<ShelfPin> = if (pin in this) this - pin else this + pin
+public fun <T> List<T>.togglePin(pin: T): List<T> = if (pin in this) this - pin else this + pin
 
 /** Moves [pin] by [by] places (negative: earlier), stopping at either end; the list is unchanged when [pin] is not in it. */
-public fun List<ShelfPin>.movePin(pin: ShelfPin, by: Int): List<ShelfPin> {
+public fun <T> List<T>.movePin(pin: T, by: Int): List<T> {
     val from = indexOf(pin)
     if (from < 0) return this
     val to = (from + by).coerceIn(0, lastIndex)
@@ -64,13 +66,42 @@ public fun groupBySource(results: List<SourcedItem>, order: List<String>): List<
 private val pinJson = Json { ignoreUnknownKeys = true }
 private val pinList = ListSerializer(ShelfPin.serializer())
 
-/** The pinned sections, in shelf order; null until the user first edits them, and then each source's first section stands ([defaultPins]). */
+/** The pinned sections, in shelf order; null until the user first edits them, and then each source's first section stands ([defaultPins]). [BrowsePins] adds those that do not sync. */
 public val BrowseShelvesPref: Pref<List<ShelfPin>?> = Pref(
     "browse.shelves",
     PrefScope.SYNCED,
     null,
     { pinJson.encodeToString(pinList, it.orEmpty()) },
     { s -> runCatching { pinJson.decodeFromString(pinList, s) }.getOrNull() },
+)
+
+/** All the pinned sections as this device last had them, when some are of a source whose key stays here ([BrowsePins]); else empty. */
+public val BrowseLocalShelvesPref: Pref<List<ShelfPin>> = Pref(
+    "device.browse.shelves",
+    PrefScope.DEVICE,
+    emptyList(),
+    { pinJson.encodeToString(pinList, it) },
+    { s -> runCatching { pinJson.decodeFromString(pinList, s) }.getOrNull() },
+)
+
+private val sourceKeyList = ListSerializer(String.serializer())
+
+/** The keys of the sources the user pinned, in the order Browse's list has them; one whose source is not installed here stays stored. [BrowsePins] adds those that do not sync. */
+public val BrowseSourcePinsPref: Pref<List<String>> = Pref(
+    "browse.sourcePins",
+    PrefScope.SYNCED,
+    emptyList(),
+    { pinJson.encodeToString(sourceKeyList, it) },
+    { s -> runCatching { pinJson.decodeFromString(sourceKeyList, s) }.getOrNull() },
+)
+
+/** All the pinned sources as this device last had them, when the key of some stays here ([BrowsePins]); else empty. */
+public val BrowseLocalSourcePinsPref: Pref<List<String>> = Pref(
+    "device.browse.sourcePins",
+    PrefScope.DEVICE,
+    emptyList(),
+    { pinJson.encodeToString(sourceKeyList, it) },
+    { s -> runCatching { pinJson.decodeFromString(sourceKeyList, s) }.getOrNull() },
 )
 
 /** The content type Browse was last on; null shows the first one there is. */
@@ -81,6 +112,9 @@ public val BrowseTypePref: Pref<ContentType?> = Pref(
     { it?.name.orEmpty() },
     { s -> ContentType.entries.firstOrNull { it.name == s } },
 )
+
+/** The source whose chosen channels Browse was last on together, in place of a type ([BrowseTypePref]). */
+public val BrowseChannelsPref: Pref<String?> = optionalStringPref("device.browse.channels", PrefScope.DEVICE)
 
 /** What a shelf showed last time: its pin, the section's title as the source gave it, and its type when known. */
 @Serializable

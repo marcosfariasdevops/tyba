@@ -2,8 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.history
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Extension
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,7 +75,7 @@ private fun retentionOptions(): List<Pair<Retention, String>> = Retention.entrie
 internal fun HistoryKeepRow(model: SettingsModel) = ChoiceRow(Setting.historyKeep, model.prefs, retentionOptions())
 
 /**
- * Settings › Playback › History › Per source (docs/ui.md): one tile on the History section, since every installed source would add three rows;
+ * Feed & library › History › Per source (docs/ui.md): one tile on the History section, since every installed source would add three rows;
  * it opens the sources, each opening what it records, how long it keeps it ("Default" follows [HistoryKeepRow]) and its Clear.
  */
 @Composable
@@ -91,7 +89,7 @@ internal fun HistorySourcesRow(model: SettingsModel, onOpen: () -> Unit) {
     } else {
         stringResource(Res.string.history_sources_changed, changed, installed.size)
     }
-    NavRow(Setting.historyPerSource, hint, Icons.Default.Extension, onOpen)
+    NavRow(Setting.historyPerSource, hint, onOpen)
 }
 
 /** The page of [HistorySourcesRow]: the installed sources, filtered by name, and the page of the one tapped. [openId] is that source's id. */

@@ -106,6 +106,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerArea
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerSpot
@@ -165,12 +166,14 @@ data class DesktopUi(
     val openDevices: Flow<DevicesRequest>? = null,
     val watchQuit: MutableStateFlow<ActiveWatch.Hosting?>? = null,
     val confirmWatchQuit: ((ActiveWatch.Hosting) -> Unit)? = null,
+    val notifications: DesktopNotifications = DesktopNotifications.SERVICE,
 )
 
 val LocalWindowControls = staticCompositionLocalOf<WindowControls?> { null }
 
+/** The desktop window's minimize, maximize and close, for a bar at the top of the window. */
 @Composable
-private fun WindowButtons(controls: WindowControls) {
+fun WindowButtons(controls: WindowControls) {
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
     IconAction(Icons.Default.Remove, stringResource(CoreRes.string.shell_minimize), controls::minimize, tint = tint)
     if (controls.maximized) {
@@ -248,8 +251,9 @@ fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
  */
 @Composable
 fun FloatingPlayer(player: PlayerUi, anchor: MiniPlayerAnchor, onMove: (MiniPlayerAnchor) -> Unit, modifier: Modifier = Modifier) {
-    if (player.expanded) return
-    val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value ?: return
+    // why: at most one place draws the video, and a clip only plays in its viewer
+    if (player.expanded || player.viewing != null) return
+    val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value?.takeUnless { it.clip } ?: return
     val scope = rememberCoroutineScope()
     val shape = MaterialTheme.shapes.extraLarge
     val reduce = reduceMotion()
@@ -329,9 +333,9 @@ fun FloatingPlayer(player: PlayerUi, anchor: MiniPlayerAnchor, onMove: (MiniPlay
                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
                     // why: the desktop renderer needs a composed surface to keep drawing video
                     if (!np.audioOnly) {
-                        player.platform.VideoSurface(Modifier.matchParentSize().mediaCorrection())
+                        player.platform.VideoSurface(Modifier.matchParentSize())
                     } else {
-                        AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                        AsyncImage(rememberBranded(np.item).thumbnail?.let { sourceImageModel(LocalPlatformContext.current, it, np.item.source) }, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
                     }
                     // fixed scrim so the white controls read on bright frames; the audio badge has its own Scrim background
                     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(56.dp).testTag("floating-player-scrim").background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
@@ -357,7 +361,8 @@ fun FloatingPlayer(player: PlayerUi, anchor: MiniPlayerAnchor, onMove: (MiniPlay
 @Composable
 private fun FloatingSeekBar(player: PlayerUi) {
     val st by player.platform.engine.state.collectAsStateWithLifecycle()
-    SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)
+    val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value
+    SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true, source = np?.item?.source)
 }
 
 @Composable

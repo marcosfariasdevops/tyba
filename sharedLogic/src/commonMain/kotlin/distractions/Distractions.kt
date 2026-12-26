@@ -11,6 +11,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Whether the player shows comments below the video for any source; off overrides every per-source switch. */
 public val CommentsBelowPref: Pref<Boolean> = boolPref("player.commentsBelow", PrefScope.SYNCED, true)
@@ -83,6 +86,12 @@ public fun Item.candidate(sourceKey: String): Candidate = Candidate(sourceKey, c
 
 /** The related items of an item as the user may see them; [hidden] when the Up next switch is on, so the player drops its tab. */
 public data class UpNext(val items: List<Item>, val hidden: Boolean)
+
+/** The switches and words, updated on every change, for the surfaces that never hide a channel (feed, Inbox, notifications, smart playlists). */
+internal fun PrefStore.distractions(): Flow<Distractions> = combine(
+    combine(pref(HideShortsPref), pref(HideLivesPref), pref(HideUpNextPref), pref(HideExploreFeedsPref), pref(HideMembersOnlyPref)) { s, l, u, e, m -> listOf(s, l, u, e, m) },
+    pref(HiddenWordsPref),
+) { b, words -> Distractions(b[0], b[1], b[2], b[3], b[4], words) }.distinctUntilChanged()
 
 /**
  * The switches and words as they are now, for the surfaces that never hide a channel (feed, notifications, smart playlists): safe inside a

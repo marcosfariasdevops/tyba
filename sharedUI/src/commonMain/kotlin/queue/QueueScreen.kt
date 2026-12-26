@@ -129,7 +129,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_removed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_up_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_title
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_tab
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okio.Buffer
@@ -172,7 +171,7 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
         val entries = loaded
         val current = nowPlaying?.item
         when {
-            entries == null -> MediaGrid(layout) { loadingSkeletons(layout) }
+            entries == null -> MediaGrid(layout) { loadingSkeletons(layout, delayed = true) }
 
             entries.isEmpty() && current == null -> GateOrEmpty(state.hiddenBy, viewModel::turnSfwOff) { EmptyState(Icons.AutoMirrored.Filled.QueueMusic, stringResource(CoreRes.string.queue_empty)) }
 

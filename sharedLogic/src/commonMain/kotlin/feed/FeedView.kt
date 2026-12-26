@@ -8,7 +8,7 @@ public enum class FeedView { LOADING, NO_SUBSCRIPTIONS, FILTERED_EMPTY, ALL_WATC
 
 /**
  * Which [FeedView] shows. [items] and [subscriptions] are null until loaded; [narrowed] is the library scope's,
- * [hideWatched] the Hide watched setting. An empty feed names the first reason that applies.
+ * [hideWatched] the Hide finished setting. An empty feed names the first reason that applies.
  */
 public fun feedView(items: List<FeedItem>?, subscriptions: List<Subscription>?, narrowed: Boolean, hideWatched: Boolean): FeedView = when {
     items == null || subscriptions == null -> FeedView.LOADING

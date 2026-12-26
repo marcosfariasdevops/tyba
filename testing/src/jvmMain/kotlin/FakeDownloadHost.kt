@@ -20,11 +20,16 @@ public class FakeDownloadHost(
         this(listOf(DownloadLocation(File(dir, "a").path), DownloadLocation(File(dir, "b").path, "SD")), manifestsOn)
 
     public var metered: Boolean = false
+    override var systemDownloads: FakeSystemDownloads? = null
     public var onUnmetered: () -> Unit = {}
     public val muxed: MutableList<Pair<Path, Path>> = mutableListOf()
     public val fetched: MutableList<String> = mutableListOf()
 
     override fun locations(): List<DownloadLocation> = locations
+
+    /** What each folder's volume has left; a folder not in it is one the system does not tell about. */
+    public val free: MutableMap<Path, Long> = mutableMapOf()
+    override suspend fun freeBytes(folder: Path): Long? = free[folder]
     override fun unmetered(): Boolean {
         onUnmetered()
         return !metered

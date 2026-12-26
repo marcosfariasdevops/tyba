@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -97,6 +98,45 @@ class BrowseTypesTest {
         lib.db.settings().put(Setting(BrowseShelvesPref.key, "not json"))
         assertNull(lib.prefs.pref(BrowseShelvesPref).first())
         assertEquals(PrefScope.SYNCED, BrowseShelvesPref.scope)
+    }
+
+    @Test fun sourcePinsPrefKeepsItsOrderAndSyncs() = runTest {
+        val lib = testGraph()
+        assertEquals(emptyList(), lib.prefs.pref(BrowseSourcePinsPref).first())
+        lib.prefs.set(BrowseSourcePinsPref, listOf("b#en", "a"))
+        assertEquals(listOf("b#en", "a"), lib.prefs.pref(BrowseSourcePinsPref).first())
+        lib.db.settings().put(Setting(BrowseSourcePinsPref.key, "not json"))
+        assertEquals(emptyList(), lib.prefs.pref(BrowseSourcePinsPref).first())
+        assertEquals(PrefScope.SYNCED, BrowseSourcePinsPref.scope)
+    }
+
+    /** #1769: the key of a chosen Telegram channel says which one it is. */
+    @Test fun pinsOfASourceThatKeepsNothingStayOnThisDevice() = runTest {
+        val lib = testGraph(builtInSources = listOf(FakeBuiltInSources("@fake").apply { keepsPages = false }))
+        val catalog = lib.browse.catalog(backgroundScope)
+        val here = ShelfPin("@fake#one", "newest")
+        val (a, b) = listOf(ShelfPin("a", ""), ShelfPin("b", ""))
+        for (pin in listOf(a, here, b)) catalog.togglePin(pin)
+        assertEquals(listOf(a, b), lib.prefs.prefValue(BrowseShelvesPref))
+        assertEquals(listOf(a, here, b), lib.browse.shelfPins().first { it?.size == 3 })
+        // why: another device moved them
+        lib.prefs.set(BrowseShelvesPref, listOf(b, a))
+        assertEquals(listOf(b, a, here), lib.browse.shelfPins().first { it?.first() == b })
+
+        for (key in listOf("@fake#one", "a", "@fake#two")) lib.browse.editSourcePins { it + key }
+        assertEquals(listOf("a"), lib.prefs.prefValue(BrowseSourcePinsPref))
+        assertEquals(listOf("@fake#one", "a", "@fake#two"), lib.browse.sourcePins().first { it.size == 3 })
+        lib.browse.editSourcePins { it - "@fake#one" - "@fake#two" }
+        assertEquals(emptyList(), lib.prefs.prefValue(BrowseLocalSourcePinsPref))
+        assertEquals(PrefScope.DEVICE, BrowseLocalShelvesPref.scope)
+        assertEquals(PrefScope.DEVICE, BrowseLocalSourcePinsPref.scope)
+    }
+
+    @Test fun aLocalPinKeepsItsPlaceAmongTheSyncedOnes() {
+        val isLocal = { s: String -> s.startsWith("@") }
+        assertEquals(listOf("@1", "a", "@2", "@3", "b"), listOf("a", "b").withLocal(listOf("@1", "a", "@2", "@3", "b"), isLocal))
+        assertEquals(listOf("@1", "b", "c"), listOf("b", "c").withLocal(listOf("a", "@1", "b"), isLocal))
+        assertEquals(listOf("a"), listOf("@old", "a").withLocal(emptyList(), isLocal))
     }
 
     @Test fun typePrefRoundTrips() = runTest {

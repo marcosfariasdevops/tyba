@@ -1,5 +1,7 @@
 <resources>
     <string name="download_channel">下载</string>
+    <string name="sharing_notification">正在分享种子</string>
+    <string name="sharing_notification_stop">停止分享</string>
     <string name="download_notification_one">正在下载 %1$s</string>
     <string name="uploads_channel">新上传</string>
     <string name="scan_hint">将相机对准配对二维码</string>
@@ -15,6 +17,9 @@
     <string name="watch_session_title">一起观看</string>
     <string name="watch_session_text">观看会话正在进行</string>
     <string name="watch_session_leave">离开</string>
+    <string name="sign_in_channel">追踪服务登录</string>
+    <string name="sign_in_title">正在等待你登录</string>
+    <string name="sign_in_text">在浏览器中完成登录，然后返回 Tyba</string>
     <plurals name="download_notification_title">
         <item quantity="other">正在下载 %1$d 项</item>
     </plurals>

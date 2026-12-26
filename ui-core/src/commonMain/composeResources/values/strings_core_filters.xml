@@ -1,0 +1,42 @@
+<resources>
+    <string name="filter_title">Filters</string>
+    <string name="filter_title_applied">Filters · %1$s</string>
+    <string name="filter_close">Close filters</string>
+    <string name="filter_view_title">View and filters</string>
+    <string name="filter_view_close">Close view and filters</string>
+    <string name="filter_apply">Apply</string>
+    <string name="filter_reset">Reset</string>
+    <string name="filter_excluded">No %1$s</string>
+    <plurals name="filter_applied">
+        <item quantity="one">Filters, %1$d applied</item>
+        <item quantity="other">Filters, %1$d applied</item>
+    </plurals>
+    <string name="filter_remove">Remove filter: %1$s</string>
+    <string name="filter_remove_exclusion">Remove exclusion: %1$s</string>
+    <string name="filter_clear">Clear filters</string>
+    <string name="filter_media_custom">Custom</string>
+    <plurals name="filter_media_types">
+        <item quantity="one">%1$d type</item>
+        <item quantity="other">%1$d types</item>
+    </plurals>
+    <string name="filter_media_more">More media types</string>
+    <string name="filter_tap_show">Show only</string>
+    <string name="filter_tap_hide">Hide</string>
+    <string name="filter_tap_clear">Clear</string>
+    <string name="filter_shown">Shown</string>
+    <string name="filter_hidden">Hidden</string>
+    <string name="filter_type">Type</string>
+    <string name="filter_group">Group</string>
+    <string name="filter_source">Source</string>
+    <string name="filter_category">Category</string>
+    <string name="filter_tag">Tag</string>
+    <string name="feed_frequency">Frequency</string>
+    <string name="feed_frequency_daily">Daily</string>
+    <string name="feed_frequency_few_per_week">Few a week</string>
+    <string name="feed_frequency_weekly">Weekly</string>
+    <string name="feed_frequency_biweekly">Biweekly</string>
+    <string name="feed_frequency_monthly">Monthly</string>
+    <string name="feed_frequency_rarely">Rarely</string>
+    <string name="filter_status">Status</string>
+    <string name="filter_no_match">Nothing matches</string>
+</resources>

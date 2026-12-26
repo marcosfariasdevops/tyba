@@ -12,10 +12,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.OpenedChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
@@ -25,6 +27,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -34,24 +38,30 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What opening a chapter came to. */
 sealed interface ChapterLoad {
-    data object Loading : ChapterLoad
-    data class Ready(val pages: Pages, val start: Int) : ChapterLoad
+    /** [percent] is how much of the chapter is here, for one that comes whole before it opens. */
+    data class Loading(val percent: Int? = null) : ChapterLoad
+
+    /** [mayKeep] is false where its publisher forbids that a copy of a page stays, and until that is known. */
+    data class Ready(val pages: Pages, val start: Int, val mayKeep: Boolean = false) : ChapterLoad
     data object Unsupported : ChapterLoad
-    data class Failed(val message: String, val reason: LoadFailure) : ChapterLoad
+    data class Failed(val message: String, val reason: LoadFailure, val error: Throwable) : ChapterLoad
 }
 
-/** The chapters on either side of the open one; [known] once both were looked up. */
-data class Around(val previous: PlayItem? = null, val next: PlayItem? = null, val known: Boolean = false)
+/** The chapters on either side of the open one, [before] and [after] it. */
+@Immutable
+data class Around(val before: Neighbour = Neighbour(), val after: Neighbour = Neighbour()) {
+    val previous: PlayItem? get() = before.item
+    val next: PlayItem? get() = after.item
+}
 
 /** The chapter [chapter] the reader opens, on [startPage] (null: where history left it); public, so the platform modules' Koin checks can name it. */
 data class ReaderOpen(val chapter: PlayItem, val startPage: Int?)
@@ -63,7 +73,7 @@ data class ReaderOpen(val chapter: PlayItem, val startPage: Int?)
  */
 @Immutable
 data class ReaderUiState(
-    val load: ChapterLoad = ChapterLoad.Loading,
+    val load: ChapterLoad = ChapterLoad.Loading(),
     val series: Series? = null,
     val mode: ReadingMode? = null,
     val around: Around = Around(),
@@ -89,17 +99,24 @@ class ReaderViewModel(
     watchTogether: WatchTogether,
     val prefs: PrefStore,
     private val background: CoroutineScope,
+    linkTrust: LinkTrustUseCase,
+    itemActions: ItemActions,
     open: ReaderOpen,
 ) : ViewModel() {
     private val chapter = open.chapter
     private val startPage = open.startPage
     private val ref = chapter.entry
+    private val chapterWalk = ref?.let { ReaderChapterWalk(series, chapter, it) }
 
     /** The watch session this device takes part in, if any. */
     val session: StateFlow<SessionControl?> = watchTogether.session
 
-    private val load = MutableStateFlow<ChapterLoad>(ChapterLoad.Loading)
+    /** What the chapter's Info does. */
+    val info: ReaderInfoEvents = ReaderInfoEvents(linkTrust.events(), itemActions.menuEvents()) { viewModelScope.launch { prefs.set(SfwModePref, false) } }
+
+    private val load = MutableStateFlow<ChapterLoad>(ChapterLoad.Loading())
     private var loading: Job? = null
+    private var opened: OpenedChapter? = null
     private val work = MutableStateFlow<Series?>(null)
     private val seen = MutableStateFlow<Int?>(null)
 
@@ -107,17 +124,16 @@ class ReaderViewModel(
         if (ref == null) prefs.pref(ReadingModePref) else workReader.readingMode(chapter.source, ref.seriesId, s?.resolvedReadingMode())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
 
-    private val around: StateFlow<Around> = if (ref == null) {
-        MutableStateFlow(Around(known = true))
-    } else {
-        workReader.setting(SkipReadPref, chapter.source, ref.seriesId).distinctUntilChanged().mapLatest { skipRead ->
-            Around(
-                previous = neighbour { series.readerPrevious(chapter.source, ref, chapter.itemId) }?.toPlayItem(chapter.source),
-                next = neighbour { series.readerNext(chapter.source, ref, chapter.itemId, skipRead) }?.toPlayItem(chapter.source),
-                known = true,
-            )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), Around())
+    // why: a chapter with no work has none beside it
+    private val before = ref?.let { r -> NeighbourLookup(chapter.source, chapter.sourceId, flowOf(Unit)) { _, further -> series.readerPrevious(chapter.source, r, chapter.itemId, further) } }
+    private val after = ref?.let { r ->
+        NeighbourLookup(chapter.source, chapter.sourceId, workReader.setting(SkipReadPref, chapter.source, r.seriesId)) { skipRead, further ->
+            series.readerNext(chapter.source, r, chapter.itemId, skipRead, further)
+        }
     }
+
+    // why: uiState already waits before it stops, and a lookup can be many requests, so it ends as soon as uiState does
+    private val around: StateFlow<Around> = combine(before.orNone(), after.orNone(), ::Around).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), Around())
 
     private val marks = bookmarks.of(chapter).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), emptyList())
     private val imagesBlocked = networkPolicy.networkImagesBlocked().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), true)
@@ -140,6 +156,16 @@ class ReaderViewModel(
     /** Loads the chapter's pages again, after a failure. */
     fun retry() = loadPages()
 
+    /** Goes on looking for the previous chapter, past the pages near this one or the page that failed. */
+    fun lookPrevious() {
+        before?.further()
+    }
+
+    /** Goes on looking for the next chapter, past the pages near this one or the page that failed. */
+    fun lookNext() {
+        after?.further()
+    }
+
     /** Adds or removes the bookmark on [page]. */
     fun toggleBookmark(page: Int) {
         viewModelScope.launch { bookmarks.toggleChapter(chapter, page) }
@@ -156,9 +182,20 @@ class ReaderViewModel(
     }
 
     /** The pages of [item], to fetch the first ones of the next chapter ahead; null when they cannot be had. */
-    suspend fun pagesOf(item: PlayItem): Pages? = neighbour { series.chapterPages(item.source, item.itemId) }
+    suspend fun pagesOf(item: PlayItem): Pages? = runCatchingExceptions {
+        series.chapterPages(item.source, item.itemId)
+    }.getOrElse { e ->
+        println("(tyba.reader) next chapter's pages failed: ${e.errorText()}")
+        null
+    }
 
-    /** Drops the work's own reader settings, so it follows Settings › Reader again. */
+    /**
+     * The chapters of the volume the open one is in, loaded as far as the open one, or with [further] as far as another chapter than those there are
+     * (docs/reader.md). A chapter outside a volume has none.
+     */
+    suspend fun chapters(further: Boolean = false): ReaderChapterList = chapterWalk?.load(further) ?: ReaderChapterList(emptyList(), reached = false, ChapterListEnd.ALL)
+
+    /** Drops the work's own reader settings, so it follows Settings › Reading again. */
     fun resetToDefaults() {
         val seriesId = ref?.seriesId ?: return
         viewModelScope.launch { workReader.reset(chapter.source, seriesId) }
@@ -171,15 +208,30 @@ class ReaderViewModel(
 
     private fun loadPages() {
         loading?.cancel()
-        load.value = ChapterLoad.Loading
+        load.value = ChapterLoad.Loading()
         loading = viewModelScope.launch {
             load.value = runCatchingExceptions {
-                ChapterLoad.Ready(series.chapterPages(chapter.source, chapter.itemId), startPage ?: history.resumePage(chapter))
+                val start = startPage ?: history.resumePage(chapter)
+                val open = series.openChapter(chapter.source, chapter.itemId) { done, total -> load.value = ChapterLoad.Loading(percentOf(done, total)) }
+                opened?.close()
+                opened = open
+                ChapterLoad.Ready(open.pages, start)
             }.getOrElse { e ->
-                if (e is PagesUnsupported) ChapterLoad.Unsupported else ChapterLoad.Failed(e.errorText(), watchLoadFailure(e))
+                if (e is PagesUnsupported) ChapterLoad.Unsupported else ChapterLoad.Failed(e.errorText(), watchLoadFailure(e), e)
             }
+            if (load.value !is ChapterLoad.Ready) return@launch
+            val keep = series.mayKeepPages(chapter.source, chapter.itemId)
+            load.update { if (it is ChapterLoad.Ready) it.copy(mayKeep = keep) else it }
         }
     }
+
+    override fun onCleared() {
+        val left = opened ?: return
+        // why: a chapter of a comic file is a folder of pages to delete
+        background.launch { left.close() }
+    }
+
+    private fun percentOf(done: Long, total: Long): Int? = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else null
 
     private suspend fun record(page: Int) {
         val count = (load.value as? ChapterLoad.Ready)?.pages?.images?.size ?: return
@@ -193,11 +245,4 @@ class ReaderViewModel(
         // why: the state keeps following through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
     }
-}
-
-private suspend fun <T> neighbour(find: suspend () -> T?): T? = runCatchingExceptions {
-    find()
-}.getOrElse { e ->
-    println("(tyba.reader) chapter lookup failed: ${e.errorText()}")
-    null
 }

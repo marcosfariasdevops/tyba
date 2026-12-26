@@ -76,6 +76,13 @@ class ReaderRoutingTest : UiTest() {
         assertFalse(overlays.anyOpen)
     }
 
+    @Test fun aRowsPlayButtonLeavesThePageInView() {
+        val ui = testPlayerUi(testGraph())
+        ui.open(video, expand = false)
+        assertFalse(ui.expanded)
+        assertEquals(video, ui.controller.nowPlaying.value?.item)
+    }
+
     @Test fun anythingElseStillOpensThePlayer() {
         val ui = testPlayerUi(testGraph())
         ui.open(video)

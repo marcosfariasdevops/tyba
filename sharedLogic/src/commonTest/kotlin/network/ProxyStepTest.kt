@@ -15,6 +15,14 @@ class ProxyStepTest {
         assertEquals(expected, step("CONNECT example.com:443 HTTP/1.1\r\nProxy-Authorization: Basic d3Jvbmc="))
     }
 
+    // why: FFmpeg takes the start of its range from the answer, and gives a segment up when the 407 names another
+    @Test fun theLoginIsAskedForAtTheStartOfTheRange() {
+        for ((range, start) in mapOf("bytes=500-999" to "500", "bytes=7-" to "7")) {
+            val expected = "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"tyba\"\r\nContent-Range: bytes $start-$start\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            assertEquals(ProxyStep.Refuse(expected), step("GET http://h.example/a.mp4 HTTP/1.1\r\nrange: $range"))
+        }
+    }
+
     @Test fun aMalformedRequestLineIsDropped() {
         assertEquals(ProxyStep.Drop, step("CONNECT example.com:443\r\n$login"))
         assertEquals(ProxyStep.Drop, step(""))
@@ -33,11 +41,16 @@ class ProxyStepTest {
         assertEquals(ProxyStep.Dial("::1", 80, "GET /x HTTP/1.1\r\nConnection: close\r\n\r\n"), step("GET http://[::1]/x HTTP/1.1\r\n$login"))
     }
 
-    @Test fun anythingButAbsoluteHttpIsABadGateway() {
-        val bad = ProxyStep.Refuse("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-        assertEquals(bad, step("GET https://h.example/ HTTP/1.1\r\n$login"))
-        assertEquals(bad, step("GET /relative HTTP/1.1\r\n$login"))
-        assertEquals(bad, step("GET http:// HTTP/1.1\r\n$login"))
+    @Test fun anythingButAbsoluteHttpIsDropped() {
+        assertEquals(ProxyStep.Drop, step("GET https://h.example/ HTTP/1.1\r\n$login"))
+        assertEquals(ProxyStep.Drop, step("GET /relative HTTP/1.1\r\n$login"))
+        assertEquals(ProxyStep.Drop, step("GET http:// HTTP/1.1\r\n$login"))
+    }
+
+    @Test fun whatAnAddressMayNotHoldIsEscapedAfterTheHost() {
+        assertEquals(ProxyStep.Dial("h.example", 443, "GET /%5B1%5D%7Ca%25z?b=%7Bc%7D%2F HTTP/1.1\r\nConnection: close\r\n\r\n"), step("GET http://h.example:443/[1]|a%z?b={c}%2F HTTP/1.1\r\n$login"))
+        // why: an answer would have FFmpeg skip a segment on such a host as one that the server lacks
+        for (host in listOf("h|x", "h.example\\", "h%z", "[h", "cdn_1.example")) assertEquals(ProxyStep.Drop, step("GET http://$host/a|b HTTP/1.1\r\n$login"), host)
     }
 
     @Test fun aHostThePolicyRefusesIsForbiddenBeforeAnyDial() {

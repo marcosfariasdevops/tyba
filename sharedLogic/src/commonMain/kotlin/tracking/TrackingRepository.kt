@@ -2,40 +2,49 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.AniListClient
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.MalClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.work
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.Trackers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
-import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 
 /**
- * Tracking (docs/library.md): the tracked works with their statuses, scores and tags, the first-run seeding from history and
- * follows, and the links of a work to the external trackers (AniList, MyAnimeList) with the search that finds them.
+ * Tracking (docs/library.md): the works saved in the library with their statuses, scores and tags, the first-run seeding from history, and the links
+ * of a work to the external trackers (AniList, MyAnimeList) with the search that finds them. Saving a work never follows it, and following never saves it.
  */
 public interface TrackingRepository {
     /** Every tracked work, last updated first. */
     public fun works(): Flow<List<TrackedWork>>
+
+    /** The collection: every saved work with what its source and history tell of it, and what to continue. */
+    public fun savedWorks(): Flow<SavedWorks>
 
     /** The tracked work of [source]/[seriesId], null while it is not tracked. */
     public fun work(source: String, seriesId: String): Flow<TrackedWork?>
@@ -60,7 +69,7 @@ public interface TrackingRepository {
 
     /**
      * Once per device (docs/library.md): series with finished episodes become In progress (Completed when every entry of an ended series is finished),
-     * started on their earliest watch; followed series with nothing watched become Planned. Rows already tracked stay as they are.
+     * started on their earliest watch. Rows already tracked stay as they are.
      */
     public suspend fun seedOnce(zone: TimeZone = TimeZone.currentSystemDefault())
 
@@ -88,27 +97,56 @@ public interface TrackingRepository {
     /** Removes [localKey]'s id in [scheme]. */
     public suspend fun removeExternalId(localKey: String, scheme: String)
 
-    /** Brings the series of [item] in step after its history row changed: progress recounted, status moved (docs/library.md). No-op for anything but an episode. */
-    public suspend fun trackAfterHistory(item: PlayItem, finishedNow: Boolean, zone: TimeZone = TimeZone.currentSystemDefault())
+    /**
+     * Brings the one series [items] belong to in step after their history rows changed: progress recounted, status moved (docs/library.md). [finishedNow]: they
+     * just became finished. No-op for anything but episodes.
+     */
+    public suspend fun trackAfterHistory(items: List<PlayItem>, finishedNow: Boolean, zone: TimeZone = TimeZone.currentSystemDefault())
 
     /** Recounts a tracked work's progress after an episode left history; its status stays. */
     public suspend fun recountTracked(source: String, seriesId: String)
 }
 
 /**
- * [TrackingRepository] over the Room tracked, external id and tracker record tables of [db], with the history, watch sessions and subscriptions
- * it seeds from; [sourceCalls] reads the cached series, [http] reaches the trackers.
+ * [TrackingRepository] over the Room tracked, external id and tracker record tables of [db], with the history and watch sessions
+ * it seeds from; [sourceCalls] and [torrents] read the stored series, [trackers] searches the trackers.
  */
 internal class RoomTrackingRepository(
     private val db: TybaDatabase,
     private val prefs: PrefStore,
     private val sourceCalls: SourceCalls,
-    private val http: HttpClient,
+    private val torrents: AddedTorrents,
+    private val trackers: Trackers,
     /** [Clock]. */
     private val clock: () -> Long,
+    /** [DefaultDispatcher], for decoding the cached series and putting the collection together. */
+    private val defaultDispatcher: CoroutineDispatcher,
 ) : TrackingRepository {
 
     override fun works(): Flow<List<TrackedWork>> = db.tracked().observe()
+
+    override fun savedWorks(): Flow<SavedWorks> = combine(works(), savedSeries(), historyRatings(), db.history().observeLastOpened(), db.history().observeUnsavedListening()) { rows, series, seen, opened, listening ->
+        val works = rows.map { w -> series[SubKey(w.source, w.seriesId)]?.totalEntries()?.let { w.copy(total = it) } ?: w }
+        SavedWorks(
+            works,
+            seen + series.mapNotNull { (key, s) -> s.contentRating?.let { key to it } },
+            continueItems(works, opened, listening),
+            opened.mapNotNull { o -> o.entry.entry?.let { SubKey(o.entry.source, it.seriesId) to o.entry } }.toMap(),
+        )
+    }.flowOn(defaultDispatcher)
+
+    /** What this device knows of a work without asking its source; null when it knows nothing. */
+    private suspend fun storedSeries(source: String, seriesId: String): Series? = if (source == TORRENT_SOURCE) torrents.work(seriesId).takeIf { it.sections.isNotEmpty() } else sourceCalls.read(CacheEntry.series(source, seriesId))?.value
+
+    /** The cached series of the saved works; one that no longer decodes counts as absent. */
+    private fun savedSeries(): Flow<Map<SubKey, Series>> = db.channelCache().observeSavedSeries().distinctUntilChanged().map { rows ->
+        rows.mapNotNull { r -> runCatching { lenientJson.decodeFromString(Series.serializer(), r.json) }.getOrNull()?.let { SubKey(r.source, r.seriesId) to it } }.toMap()
+    }.flowOn(defaultDispatcher)
+
+    /** The strictest rating history holds for each saved work. */
+    private fun historyRatings(): Flow<Map<SubKey, ContentRating>> = db.history().observeSavedRatings().distinctUntilChanged().map { rows ->
+        rows.mapNotNull { r -> r.contentRating?.let { SubKey(r.source, r.seriesId) to it } }.groupBy({ it.first }, { it.second }).mapValues { (_, ratings) -> ratings.max() }
+    }
 
     override fun work(source: String, seriesId: String): Flow<TrackedWork?> = db.tracked().observeOne(source, seriesId)
 
@@ -162,7 +200,7 @@ internal class RoomTrackingRepository(
             if (key in tracked || rows.none { it.finished }) continue
             val first = rows.minOf { r -> sessions[ItemKey(r.source, r.itemId)]?.minOf { it.startedAtMillis } ?: r.lastWatchedAtMillis }
             val last = rows.maxOf { it.lastWatchedAtMillis }
-            val series = sourceCalls.read(CacheEntry.series(key.source, key.creatorId))?.value
+            val series = storedSeries(key.source, key.creatorId)
             val ref = checkNotNull(rows.first().entry)
             val fresh = series?.let { newWork(key.source, it) } ?: TrackedWork(key.source, key.creatorId, rows.first().type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
             val progress = rows.count { it.finished }
@@ -176,17 +214,6 @@ internal class RoomTrackingRepository(
                     finishedOn = if (done) date(last) else null,
                     addedAtMillis = now,
                     updatedAtMillis = now,
-                ),
-            )
-        }
-        for (s in db.subscriptions().list()) {
-            val key = SubKey(s.source, s.creatorId)
-            if (s.kind != SubscriptionKind.SERIES || key in tracked || key in watched) continue
-            val series = sourceCalls.read(CacheEntry.series(s.source, s.creatorId))?.value
-            db.tracked().upsert(
-                TrackedWork(
-                    s.source, s.creatorId, series?.type ?: ContentType.VIDEO, s.name, s.url.orEmpty(), s.avatar,
-                    total = series?.totalEntries(), ongoing = series?.ongoing, addedAtMillis = now, updatedAtMillis = now,
                 ),
             )
         }
@@ -204,10 +231,7 @@ internal class RoomTrackingRepository(
 
     override suspend fun searchTracker(service: TrackerService, query: String, comic: Boolean): List<TrackerMatch> {
         val account = checkNotNull(prefs.prefValue(trackerAccountPref(service))) { "Not signed in to $service" }
-        return when (service) {
-            TrackerService.ANILIST -> AniListClient(http).search(query, comic, account.token)
-            TrackerService.MAL -> MalClient(http, account.clientId).search(query, comic, account.token)
-        }
+        return trackers[service].search(account, query, comic)
     }
 
     override suspend fun link(work: TrackedWork, service: TrackerService, id: String) {
@@ -233,16 +257,18 @@ internal class RoomTrackingRepository(
         db.externalIds().delete(localKey, scheme)
     }
 
-    override suspend fun trackAfterHistory(item: PlayItem, finishedNow: Boolean, zone: TimeZone) {
+    override suspend fun trackAfterHistory(items: List<PlayItem>, finishedNow: Boolean, zone: TimeZone) {
+        val item = items.firstOrNull() ?: return
         val ref = item.entry ?: return
         val row = db.tracked().get(item.source, ref.seriesId)
         if (row == null && !finishedNow) return
-        val series = sourceCalls.read(CacheEntry.series(item.source, ref.seriesId))?.value
+        val series = storedSeries(item.source, ref.seriesId)
         val now = clock()
         val fresh = series?.let { newWork(item.source, it) }
             ?: TrackedWork(item.source, ref.seriesId, item.type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
         val progress = db.tracked().finishedEntries(item.source, ref.seriesId)
-        val next = nextTracked(row, fresh, progress, finishedNow, series?.isLast(ref) == true, prefs.prefValue(TrackSeriesPref), today(clock, zone), now) ?: return
+        val finishedLast = series != null && items.any { i -> i.entry?.let { series.isLast(it) } == true }
+        val next = nextTracked(row, fresh, progress, finishedNow, finishedLast, prefs.prefValue(TrackSeriesPref), today(clock, zone), now) ?: return
         if (next != row) db.tracked().upsert(next)
     }
 

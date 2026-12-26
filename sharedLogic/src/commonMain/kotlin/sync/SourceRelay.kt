@@ -1,11 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionChallengeException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
@@ -63,8 +67,13 @@ private val BLOCK_WORDS = listOf(
     "geo", "not available in your", "sign in to confirm", "not a bot", "captcha", "unusual traffic",
 )
 
-/** True for an extension error that says the source refused this address: a block, a region lock or a bot check. */
-public fun looksBlocked(e: Throwable): Boolean = e.errorText().lowercase().let { t -> BLOCK_WORDS.any { it in t } }
+/** True for an extension error that says the source refused this address: a typed challenge, a block, a region lock or a bot check; policy rejections are not blocks. */
+public fun looksBlocked(e: Throwable): Boolean {
+    val chain = generateSequence(e) { it.cause?.takeIf { c -> c !== it } }.take(16).toList()
+    if (chain.any { it is ExtensionChallengeException }) return true
+    if (chain.any { it is ExtensionRejected }) return false
+    return e.errorText().lowercase().let { t -> BLOCK_WORDS.any { it in t } }
+}
 
 /** The peers a [SourceRelay] can send a source through; [SyncService] in the app. */
 public interface RelayPeers {
@@ -125,8 +134,10 @@ public class SourceRelay internal constructor(private val prefs: PrefStore, priv
     /** The sources the automatic route sent through a peer this run, with that peer's id. */
     public val moved: StateFlow<Map<String, String>> = _moved.asStateFlow()
 
-    /** The peer [source] goes through now; null for direct. Throws [RelayUnavailable] for a route through a device that does not relay now. */
-    public suspend fun peerFor(source: String): String? = when (val r = prefs.prefValue(relayRoutePref(source))) {
+    /** The peer [source] goes through now; null for direct, as a built-in source always is. Throws [RelayUnavailable] for a route through a device that does not relay now. */
+    public suspend fun peerFor(source: String): String? = if (isBuiltInSource(source)) null else routedPeer(source)
+
+    private suspend fun routedPeer(source: String): String? = when (val r = prefs.prefValue(relayRoutePref(source))) {
         RelayRoute.Off -> null
 
         is RelayRoute.Through -> r.deviceId.takeIf(peers::relays) ?: throw RelayUnavailable(peers.name(r.deviceId))
@@ -153,6 +164,16 @@ public class SourceRelay internal constructor(private val prefs: PrefStore, priv
         return RelayWatch(source, blocks[source]?.load() ?: 0)
     }
 
+    /** Whether the automatic route may send [source] through a peer, once one that relays and has it is connected: only an extension's source, and only with no proxy set on this device. */
+    public suspend fun mayMove(source: String): Boolean = !isBuiltInSource(source) && source != RSS_SOURCE && prefs.prefValue(relayRoutePref(source)) == RelayRoute.Auto && !proxySet()
+
+    /** Whether [source] has no device to wait for: one it may go through relays now, or its route takes none. */
+    public suspend fun isReady(source: String): Boolean = when (val r = prefs.prefValue(relayRoutePref(source))) {
+        RelayRoute.Off -> true
+        is RelayRoute.Through -> peers.relays(r.deviceId)
+        RelayRoute.Auto -> proxySet() || peers.relaying(source).isNotEmpty()
+    }
+
     /**
      * After [w]'s operation failed with [e]: true when it should run again, now through a peer. Only on the automatic route, only
      * when it looked blocked (a 403 or 429, or a block message), only once, only with no proxy set on this device, and only with a connected peer
@@ -164,9 +185,8 @@ public class SourceRelay internal constructor(private val prefs: PrefStore, priv
             forget(w.source, it)
             return false
         }
-        if (prefs.prefValue(relayRoutePref(w.source)) != RelayRoute.Auto || active.containsKey(w.source)) return false
+        if (active.containsKey(w.source) || !mayMove(w.source)) return false
         if ((blocks[w.source]?.load() ?: 0) <= w.blocksAtStart && !looksBlocked(e)) return false
-        if (proxySet()) return false
         val candidates = peers.relaying(w.source)
         val peer = lastWorked[w.source]?.takeIf { it in candidates } ?: candidates.firstOrNull() ?: return false
         active[w.source] = peer

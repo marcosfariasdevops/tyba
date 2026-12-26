@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
@@ -26,14 +27,14 @@ internal class TestCore(graph: TestGraph) {
     val links = LinkTrustUseCase(graph.linkResolver, graph.gatekeeper)
     val gate = ContentGateUseCase(graph.prefs, graph.gatekeeper)
     val density = LayoutDensityUseCase(graph.prefs)
-    val sources = InstalledSourcesUseCase(graph.extensions, graph.prefs)
+    val sources = InstalledSourcesUseCase(graph.extensions, graph.prefs, graph.get())
     val titles = TitlesChangesUseCase(graph.titles)
 }
 
-/** The Subscriptions ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
-internal fun testSubscriptionsViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): SubscriptionsViewModel {
+/** The Subscriptions ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state; [subscriptions] stands in for the stored ones. */
+internal fun testSubscriptionsViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle(), subscriptions: SubscriptionRepository = graph.subscriptions): SubscriptionsViewModel {
     val core = TestCore(graph)
-    return SubscriptionsViewModel(graph.subscriptions, graph.groups, graph.mediaLinkRepository, graph.feed, graph.titles, graph.prefs, core.density, core.sources, handle)
+    return SubscriptionsViewModel(subscriptions, graph.groups, graph.mediaLinkRepository, graph.feed, graph.inbox, graph.titles, graph.prefs, core.density, core.sources, handle)
 }
 
 /** The Groups ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
@@ -67,6 +68,6 @@ internal fun TestGroupEditor(graph: TestGraph, groupId: Long?, onDone: () -> Uni
 internal fun TestGroupEditor(graph: TestGraph, draft: GroupDraft, onDone: () -> Unit) {
     val grouped by remember { graph.groups.grouped() }.collectAsState(null)
     val categories by remember { graph.groups.channelCategories() }.collectAsState(emptyMap())
-    val sources by remember { InstalledSourcesUseCase(graph.extensions, graph.prefs).sources() }.collectAsState(InstalledSources())
+    val sources by remember { InstalledSourcesUseCase(graph.extensions, graph.prefs, graph.get()).sources() }.collectAsState(InstalledSources())
     GroupEditor(sources, grouped, categories, draft, onSave = { draft.save(graph.groups) }, onDone = onDone)
 }

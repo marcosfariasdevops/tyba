@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicArchives
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.sealPlainSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
@@ -29,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -94,11 +96,13 @@ public class AppStartup internal constructor(
     private val groups: GroupRepository,
     private val tracking: TrackingRepository,
     private val localBooks: LocalBookRepository,
+    private val comics: ComicArchives,
     private val feed: FeedRepository,
     private val playlists: PlaylistRepository,
     private val backup: BackupRepository,
     private val deviceSync: SyncService,
     private val titles: TitlesReload,
+    private val torrents: TorrentPlayback,
 ) {
     private val started = AtomicBoolean(false)
     private val channel = Channel<StartupNotice>(Channel.UNLIMITED)
@@ -119,6 +123,7 @@ public class AppStartup internal constructor(
     ) {
         if (!started.compareAndSet(false, true)) return
         prefs.prefsLoaded
+        scope.launch { attempt { torrents.tidy() } }
         scope.launch {
             while (true) {
                 attempt { history.prune(clock()) }
@@ -136,6 +141,7 @@ public class AppStartup internal constructor(
             attempt { tracking.seedOnce() }
             // why: disk work off the start path, so sync and the first refresh do not wait on it
             launch { attempt { localBooks.prune() } }
+            launch { attempt { comics.prune() } }
             // why: started before the first refresh, which then waits for what the other devices have
             if (attempt { prefs.prefValue(SyncOnPref) == true && networkPolicy.syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
             launch { runDeviceSync() }
@@ -154,11 +160,20 @@ public class AppStartup internal constructor(
         }
     }
 
+    /** Marks the start-up as run, so [start] starts nothing: a hot run keeps its seeded library as it is and off the network. */
+    public fun skip() {
+        started.store(true)
+        prefs.prefsLoaded
+    }
+
     /** Keeps device sync running while it is on and the platform allows it. */
     internal suspend fun runDeviceSync() = coroutineScope {
         launch { syncHost.network.drop(1).collect { if (deviceSync.isRunning) deviceSync.networkChanged() } }
         val shouldRun = combine(prefs.pref(SyncOnPref), syncHost.deviceSyncAllowed, prefs.pref(SyncReachablePref), ::syncShouldRun)
-        combine(shouldRun, networkPolicy.syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }.distinctUntilChanged().collect { v ->
+        val verdict = combine(shouldRun, networkPolicy.syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }
+        // why: a start without a stored identity starts nothing, so sync starts again once the secret store has one; while sync is off that
+        // changes nothing, or it would stop the server a pairing dialog started
+        combine(verdict, deviceSync.storedIdentity) { v, identity -> v to identity.takeIf { v != NetworkVerdict.NONE } }.distinctUntilChanged().collect { (v, _) ->
             attempt {
                 if (v == NetworkVerdict.NONE) {
                     deviceSync.stop()
@@ -203,11 +218,13 @@ public val startupModule: Module get() = module {
             groups = get(),
             tracking = get(),
             localBooks = get(),
+            comics = get(),
             feed = get(),
             playlists = get(),
             backup = get(),
             deviceSync = get(),
             titles = get(),
+            torrents = get(),
         )
     }
 }

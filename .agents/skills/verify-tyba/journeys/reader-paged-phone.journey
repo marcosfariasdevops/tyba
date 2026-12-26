@@ -6,8 +6,10 @@ click Fake Channel
 tag chips-more
 click Comics
 card Fixture Comic
-click Read Vol. 1 Ch. 1
+click Continue · Vol. 1 Ch. 1      # the seeded history holds a page of it
 wait 1500
+key Home
+wait 1000
 shot one-page
 key Left
 wait 1000

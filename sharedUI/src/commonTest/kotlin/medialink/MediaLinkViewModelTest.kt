@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.medialink
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -11,7 +12,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
@@ -29,6 +32,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -147,6 +152,55 @@ class MediaLinkViewModelTest : UiTest() {
         val member = vm.items.first { it.member?.series != null }.member
         assertEquals(MemberKey("s.ext", SubscriptionKind.SERIES, "saga"), member?.key)
         assertNull(member?.channel)
+    }
+
+    @Test fun aRefreshFetchesAnUnfollowedMemberThatFailedAgain() = runTest {
+        db.subscriptions().insertIgnore(listOf(alpha))
+        val id = graph.mediaLinkRepository.newMediaLink(alpha.asMember(), Subscription("t.ext", "c", "Lantern Films").asMember())
+        val vm = viewModel(id)
+        assertNotNull(vm.uiState.first { s -> s.page?.members.orEmpty().any { it.error != null } }.page)
+        val code = """globalThis.extension = { async creator(id) { return { id, name: "Lantern Films", url: "https://t.test/c" }; }, async uploads() { return { items: [{ id: "v1", type: "video", title: "First film", url: "https://t.test/v1" }] }; } };"""
+        val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"]}"""
+        graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
+        vm.refresh()
+        val page = vm.uiState.first { it.page?.recent.orEmpty().isNotEmpty() }.page
+        assertEquals(listOf("First film"), page?.recent?.map { it.item.title })
+        assertTrue(page?.members.orEmpty().all { it.error == null })
+    }
+
+    private suspend fun installLampSeries() {
+        val code = """globalThis.extension = { async series(id) { return { id, title: "Night lamps", url: "https://t.test/s", contentRating: "erotica", sections: [] }; } };"""
+        val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"]}"""
+        graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
+    }
+
+    @Test fun theRatingASeriesTabLoadsCountsForThePageFromThenOn() = runTest {
+        installLampSeries()
+        val night = Subscription("t.ext", "night", "Night lamps", kind = SubscriptionKind.SERIES)
+        db.subscriptions().insertIgnore(listOf(alpha, night))
+        val vm = viewModel(graph.mediaLinkRepository.newMediaLink(alpha.asMember(), night.asMember()))
+        fun MediaLinkUiState.rating() = page?.members?.firstOrNull { it.view.key == night.memberKey }?.rating
+        val before = vm.uiState.first { !it.loading }
+        assertNull(before.rating())
+        assertFalse(before.ratingPending)
+        val states = mutableListOf<MediaLinkUiState>()
+        backgroundScope.launch { vm.uiState.collect { states += it } }
+        vm.selectTab("t.ext/SERIES/night")
+        assertFalse(vm.uiState.first { it.rating() == ContentRating.EROTICA }.ratingPending)
+        // why: between the tab and its header the page must not pass for its source's default
+        assertTrue(states.filter { it.tabKey != RECENT_TAB && it.rating() == null }.all { it.ratingPending })
+        vm.selectTab(RECENT_TAB)
+        assertEquals(ContentRating.EROTICA, vm.uiState.first { it.tabKey == RECENT_TAB }.rating())
+    }
+
+    @Test fun aSeriesThatFailsToLoadStopsTheWaitForItsRating() = runTest {
+        val saga = Subscription("s.ext", "saga", "Saga", kind = SubscriptionKind.SERIES)
+        db.subscriptions().insertIgnore(listOf(alpha, saga))
+        val vm = viewModel(graph.mediaLinkRepository.newMediaLink(alpha.asMember(), saga.asMember()))
+        vm.uiState.first { !it.loading }
+        vm.selectTab("s.ext/SERIES/saga")
+        assertNotNull(vm.items.first { it.member?.series != null }.member?.series?.error)
+        assertFalse(vm.uiState.first { it.tabKey == "s.ext/SERIES/saga" && !it.ratingPending }.loading)
     }
 
     @Test fun theViewButtonsPickIsStoredAsTheChannelLayout() = runTest {

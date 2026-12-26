@@ -31,6 +31,8 @@ public data class FeedState(
     val error: String? = null,
     /** Items fetched so far, before Distractions hide any; the Load more footer counts these. */
     val loaded: Int = items.size,
+    /** Typed cause of [error] while in memory; cleared on success and retry. */
+    val errorCause: Throwable? = null,
 )
 
 /** One section of a source: [type] is what its items are, or null while it cannot be told yet. */
@@ -54,6 +56,8 @@ public data class CatalogSource(
     val sections: List<CatalogSection>?,
     val error: String?,
     val needsSetup: Boolean = false,
+    /** Typed cause of [error] while in memory; cleared on success and retry. */
+    val errorCause: Throwable? = null,
 )
 
 /**
@@ -112,11 +116,17 @@ public class BrowseCatalog internal constructor(
     /** A section of a source: what a shelf, a feed and a first page are keyed by. */
     private data class ShelfKey(val sourceKey: String, val sectionId: String)
 
-    /** One source's loads. Its sections are asked once: [sectionsAsked] turns true when they are queued and never back. */
+    /** One source's loads. Its sections are asked once, until its types change: [sectionsAsked] turns true when they are queued. */
     private class SourceLoads {
         var sections: Result<List<FeedSection>>? = null
         var sectionsAsked = false
         var sectionsQueued = false
+
+        /** The types it was last given with; null before the first time. */
+        var types: Set<ContentType>? = null
+
+        /** How many times its types changed: what was asked before the last time is no answer any more. */
+        var edition = 0
 
         /** Loads of this source running now; never above [CATALOG_LOADS_PER_SOURCE]. */
         var inFlight = 0
@@ -239,10 +249,27 @@ public class BrowseCatalog internal constructor(
         update()
     }
 
-    /** [sources]: the sources with feeds; they are listed and loaded in the source order (extension ids) the catalog was given, the rest after in this order. Loads each one's sections once; a section whose type cannot be told without items loads its first page. */
+    /** [sources]: the sources with feeds; they are listed and loaded in the source order (extension ids) the catalog was given, the rest after in this order. Loads each one's sections once, and again when its types change; a section whose type cannot be told without items loads its first page. */
     public fun show(sources: List<BrowseSource>) {
         given = sources
+        sources.forEach { s ->
+            val src = source(s.key)
+            if (src.types != null && src.types != s.types) startOver(s.key, src)
+            src.types = s.types
+        }
         reorder()
+    }
+
+    /** Asks for all of [sourceKey] again: the person changed what it holds, so its sections and their items are others. */
+    private fun startOver(sourceKey: String, src: SourceLoads) {
+        src.edition++
+        src.sections = null
+        src.sectionsAsked = false
+        shelves.filterKeys { it.sourceKey == sourceKey }.values.forEach { l ->
+            l.first = null
+            l.queuedAt = null
+            l.feed?.startOver()
+        }
     }
 
     private fun reorder() {
@@ -344,23 +371,29 @@ public class BrowseCatalog internal constructor(
     }
 
     private suspend fun fetchSections(source: String) {
-        source(source).sections = runCatchingExceptions {
+        val src = source(source)
+        val edition = src.edition
+        val sections = runCatchingExceptions {
             Result.success(loadSections(source))
         }.getOrElse { e ->
             Result.failure(e)
         }
+        if (src.edition == edition) src.sections = sections
     }
 
     private suspend fun fetchFirst(key: ShelfKey) {
         val (source, section) = key
         val (ext, sid) = parseSourceKey(source)
-        loads(key).first = runCatchingExceptions {
+        val edition = source(source).edition
+        val first = runCatchingExceptions {
             val page = loadPage(source, section, null)
             val items = page.items.map { SourcedItem(ext, it, sid) }.distinctBy { it.item.id }
             FeedState(items, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
         }.getOrElse { e ->
-            FeedState(loading = false, error = e.errorText())
+            FeedState(loading = false, error = e.errorText(), errorCause = e)
         }
+        if (source(source).edition != edition) return
+        loads(key).first = first
         publish(key)
     }
 
@@ -406,10 +439,11 @@ public class BrowseCatalog internal constructor(
                 val page = loads(ShelfKey(s.key, sec.id)).first?.takeIf { !it.loading && it.error == null }?.items?.map { it.item }
                 CatalogSection(sec.id, sec.title, sectionType(sec.type, s.types, page))
             }
-            val err = res?.exceptionOrNull()?.errorText()
+            val failedCause = res?.exceptionOrNull()
+            val err = failedCause?.errorText()
             val extId = parseSourceKey(s.key).first
             val needsSetup = err != null && (extId in unconfigured || looksLikeSetupError(err))
-            CatalogSource(s.key, sourceTypes(s.types, list.orEmpty().map { it.type }), list, err, needsSetup = needsSetup)
+            CatalogSource(s.key, sourceTypes(s.types, list.orEmpty().map { it.type }), list, err, needsSetup = needsSetup, errorCause = failedCause)
         }
         val byKey = catalog.associateBy { it.key }
         val pins = (stored ?: defaults()).filter { p ->
@@ -462,6 +496,13 @@ public class BrowseCatalog internal constructor(
             publish()
         }
 
+        /** Lets go of all pages: the first one comes again, of what the source holds now. */
+        fun startOver() {
+            paged = false
+            raw = null
+            publish()
+        }
+
         fun publish() {
             flow.value = view(raw)
             val r = raw
@@ -478,18 +519,21 @@ public class BrowseCatalog internal constructor(
             }
             if (r.loading || r.cursor == null) return
             paged = true
-            raw = r.copy(loading = true, error = null)
+            raw = r.copy(loading = true, error = null, errorCause = null)
             publish()
             val (source, section) = key
             val (ext, sid) = parseSourceKey(source)
+            val edition = source(source).edition
             scope.launch {
-                raw = runCatchingExceptions {
+                val next = runCatchingExceptions {
                     val page = loadPage(source, section, r.cursor)
                     val items = page.items.map { SourcedItem(ext, it, sid) }
                     FeedState((r.items + items).distinctBy { it.item.id }, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
                 }.getOrElse { e ->
-                    r.copy(loading = false, error = e.errorText())
+                    r.copy(loading = false, error = e.errorText(), errorCause = e)
                 }
+                if (source(source).edition != edition) return@launch
+                raw = next
                 publish()
             }
         }

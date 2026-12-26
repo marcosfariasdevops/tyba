@@ -5,6 +5,7 @@ plugins {
 // why: #1016, the comic and book readers (the reader and book packages, their strings and the reading fonts), split from :sharedUI so an edit
 // in a reader recompiles this module alone (docs/build-performance.md); it builds only on :ui-core, never on another feature or the shell
 kotlin {
+    skiaSourceSet()
     sourceSets {
         commonMain.dependencies {
             implementation(projects.uiCore)

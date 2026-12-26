@@ -14,9 +14,9 @@
     <string name="hidden_words_title">Palavras escondidas</string>
     <string name="hidden_words_hint">Itens com uma dessas palavras no título somem do feed, da busca, do Explorar, do Próximos, das playlists inteligentes e das notificações. A página de um canal que você abre continua mostrando tudo.</string>
     <string name="hidden_channels_title">Canais escondidos</string>
-    <string name="hidden_channels_hint">Escondidos da busca, do Explorar e do Próximos. Ao se inscrever no canal, ele volta a aparecer.</string>
+    <string name="hidden_channels_hint">Escondidos da busca, do Explorar e do Próximos. Ao seguir o canal, ele volta a aparecer.</string>
     <string name="hidden_channels_hide">Esconder este canal</string>
-    <string name="hidden_channels_hidden_notice">%1$s foi escondido. Desfaça em Configurações › Distrações.</string>
+    <string name="hidden_channels_hidden_notice">%1$s foi escondido. Desfaça em Configurações › Conteúdo e idiomas.</string>
     <string name="rating_max">Mostrar conteúdo até</string>
     <string name="rating_max_hint">Itens com classificação acima desta ficam ocultos. Fontes adultas aparecem a partir de Erótico; seus itens sem classificação contam como Erótico. Vale para o que carregar depois: atualize o feed para aplicar.</string>
     <string name="rating_safe">Livre</string>
@@ -24,10 +24,9 @@
     <string name="rating_erotica">Erótico</string>
     <string name="rating_pornographic">Pornográfico</string>
     <string name="sfw_mode">Modo SFW</string>
-    <string name="sfw_mode_hint">Esconde por um tempo o que tem classificação acima de Sugestivo e as fontes adultas, sem mudar o limite. Também fica na barra superior das telas principais. Vale só para este dispositivo.</string>
+    <string name="sfw_mode_hint">Esconde por um tempo o que tem classificação acima de Sugestivo e as fontes adultas, sem mudar o limite. Também fica em Mais opções nas telas principais. Vale só para este dispositivo.</string>
     <string name="sfw_style">Com o modo SFW ativo</string>
     <string name="sfw_style_hint">Desfocar mantém o item na lista, com desfoque e um selo 18+. Ocultar tira o item de todas as listas.</string>
-    <string name="sfw_turn_on">Ativar o modo SFW</string>
     <string name="sfw_turn_off">Desativar o modo SFW</string>
     <string name="sfw_blurred">Conteúdo adulto desfocado</string>
     <string name="gate_empty_sfw">Tudo aqui está oculto enquanto o modo SFW está ativado.</string>

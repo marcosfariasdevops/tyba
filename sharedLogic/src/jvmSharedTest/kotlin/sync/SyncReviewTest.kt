@@ -171,6 +171,7 @@ class SyncReviewTest {
         val mine = d.library.playlistRepository.createPlaylist("Mine")
         d.longOff()
         d.selection.exchange("peer").caughtUp(Selection.ALL.tables)
+        d.library.stop()
         first.close()
 
         val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
@@ -179,6 +180,7 @@ class SyncReviewTest {
         assertTrue(again.sent().none { it.pk == "[$mine]" })
         again.store.restore(listOf(reviewKey(mine)))
         assertTrue(again.sent().any { it.pk == "[$mine]" })
+        again.library.stop()
         db.close()
         file.delete()
     }

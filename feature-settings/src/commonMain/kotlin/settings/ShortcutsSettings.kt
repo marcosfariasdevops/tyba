@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -72,9 +71,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionScopeLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
@@ -82,6 +83,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.caps
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
@@ -107,7 +109,7 @@ private class Editor {
     var refusal by mutableStateOf<Refusal?>(null)
 }
 
-/** Settings › Keyboard shortcuts (desktop): every action with its keys; a key is recorded over, added, removed or reset in place. */
+/** Settings › Appearance & accessibility › Keyboard shortcuts (desktop): every action with its keys; a key is recorded over, added, removed or reset in place. */
 @Composable
 fun ShortcutsSettings(model: SettingsModel, shown: SettingsSection?) {
     if (shown != null && shown != SettingsSection.SHORTCUTS) return
@@ -121,6 +123,7 @@ fun ShortcutsSettings(model: SettingsModel, shown: SettingsSection?) {
         onDispose { KeyRecording.active = false }
     }
 
+    SectionScopeLine(SettingsSection.SHORTCUTS)
     SettingNote(stringResource(SettingsRes.string.shortcuts_edit_help))
     SettingsGroup {
         SettingRow(
@@ -136,7 +139,7 @@ fun ShortcutsSettings(model: SettingsModel, shown: SettingsSection?) {
         )
     }
     ShortcutGroup.entries.forEach { group ->
-        SectionHeader(stringResource(group.title), Spacing.lg + Spacing.gutter)
+        SectionHeader(stringResource(group.title), GroupInset)
         SettingsGroup {
             Shortcut.entries.filter { it.group == group }.forEach { s ->
                 val defaults = s.defaults.joinToString(", ") { it.text() }
@@ -289,7 +292,7 @@ private fun RefusalBar(refusal: Refusal, keymap: Keymap, editor: Editor, save: (
         null -> stringResource(SettingsRes.string.shortcuts_needs_modifier)
     }
     Row(
-        Modifier.groupTile().padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs).testTag("shortcut-refusal"),
+        Modifier.groupTile().padding(start = TileInset, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs).testTag("shortcut-refusal"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Default.Warning, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)

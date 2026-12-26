@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeServerUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendsSecretInClear
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_cleartext
@@ -55,7 +56,7 @@ internal fun SettingFieldRow(
     note: String? = null,
     noteIsError: Boolean = false,
 ) {
-    Column(Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
+    Column(Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.sm)) {
         OutlinedTextField(
             value,
             onValue,
@@ -127,7 +128,7 @@ internal fun SecretSettingField(spec: SettingSpec, title: String, hint: String?,
         onClear = if (stored) ({ onSet(null) }) else null,
         note = stringResource(if (stored) Res.string.ext_secret_saved else Res.string.ext_secret_unset),
     )
-    if (cleartextHost != null) SettingNote(stringResource(Res.string.ext_secret_cleartext, cleartextHost), MaterialTheme.colorScheme.error)
+    if (cleartextHost != null) SettingNote(stringResource(Res.string.ext_secret_cleartext, cleartextHost), color = MaterialTheme.colorScheme.error)
 }
 
 /** The host of the first of [servers] (the values of an extension's server settings) a secret would go to unencrypted, or null for none. */

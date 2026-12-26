@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
@@ -44,7 +45,7 @@ fun PlaylistHeader(
     inset: Dp,
     width: Dp,
     emptyIcon: ImageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
-    chips: (@Composable () -> Unit)? = null,
+    sources: List<String?> = emptyList(),
     actions: @Composable FlowRowScope.() -> Unit,
 ) {
     // why: a pane narrower than its window is one that can't take the buttons beside the mosaic, whatever the window class says
@@ -54,13 +55,12 @@ fun PlaylistHeader(
     }
     Column(Modifier.padding(horizontal = inset, vertical = Spacing.md)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(if (wide) Sizes.playlistCard else width * 0.4f).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)) {
-                Mosaic(thumbnails, emptyIcon, Modifier.matchParentSize())
+            Box(Modifier.width(if (wide) Sizes.playlistCard else width * 0.4f).aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.large)) {
+                Mosaic(thumbnails, emptyIcon, Modifier.matchParentSize(), sources)
             }
             Column(Modifier.weight(1f).padding(start = Spacing.lg)) {
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                chips?.let { Box(Modifier.padding(top = Spacing.sm)) { it() } }
                 if (wide) buttons(Modifier.padding(top = Spacing.md))
             }
         }

@@ -37,7 +37,7 @@ public fun blockPrefOf(type: ContentType): Pref<Int> = if (type == ContentType.C
 /**
  * The volumes of a comic (ADR 0019). The user's own volumes win; then, when [forceBlocks] is set and there are chapters, blocks of [blockSize] by chapter number whatever
  * the source sends; then the source's sections as they are when there are several (docs/library.md, [sourceVolumes]), else one volume per section number the chapters carry,
- * else blocks of [blockSize] entries; the translations of one entry stay together (ADR 0019).
+ * else blocks of [blockSize] entries; the translations of one entry stay together (ADR 0019). Blocks over sections that each start their numbers again ([numbersRepeat]) take the sections in the source's order.
  */
 public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List<CustomVolume>, blockSize: Int, forceBlocks: Boolean = false): List<Volume> {
     val forced = forceBlocks && custom.isEmpty() && chapters.isNotEmpty()
@@ -68,15 +68,29 @@ public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List
         val loose = chapters.filter { it.entry?.section == null }.map { it.id }
         return if (loose.isEmpty()) out else out + Volume("loose", VolumeKind.LOOSE, null, null, loose)
     }
-    val sorted = chapters.sortedWith(compareBy(nullsLast()) { it.entry?.number })
-    val entries = ArrayList<MutableList<Item>>()
-    var lastKey: String? = null
-    for (c in sorted) {
-        val key = c.entry?.number?.let { "entry:${c.entry?.sectionId}:$it" }
-        if (key != null && key == lastKey) entries.last() += c else entries += mutableListOf(c)
-        lastKey = key
-    }
+    // why: a show numbered per season has an episode 1 in each, so its numbers give the order only inside a season
+    val parts = if (chapters.numbersRepeat()) chapters.groupBy { it.entry?.sectionId }.values else listOf(chapters)
+    val entries = parts.flatMap { part -> part.sortedWith(compareBy(nullsLast()) { it.entry?.number }) }.groupBy { it.entryKey() }.values
     return entries.chunked(blockSize.coerceAtLeast(1)).mapIndexed { i, c -> Volume("block:${i + 1}", VolumeKind.BLOCK, null, i + 1, c.flatMap { g -> g.map { it.id } }) }
+}
+
+/** The groups the source sets: how many ([count]), and how many entries each holds ([each]) when that is known and the same for all. */
+public data class SourceGroups(val count: Int, val each: Int?)
+
+/** The groups the source of a series sets, whatever its page shows in their place: its [sections], or the volume or season numbers its [chapters] carry; null when it sets none, as far as is known. */
+public fun sourceGroupsOf(sections: List<Section>, chapters: List<Item>): SourceGroups? {
+    val sizes = if (sections.size > 1) sections.map { it.entryCount } else chapters.filter { it.entry?.section != null }.groupBy { it.entry?.section }.values.map { g -> g.distinctBy { it.entryKey() }.size }
+    return if (sizes.isEmpty()) null else SourceGroups(sizes.size, sizes.distinct().singleOrNull())
+}
+
+/** Two sections hold an entry of the same number, as in a show numbered per season, so a number alone does not say which entry it is. */
+internal fun List<Item>.numbersRepeat(): Boolean {
+    val sectionOf = HashMap<Double, String>()
+    return any { c ->
+        val number = c.entry?.number
+        val section = c.entry?.sectionId
+        number != null && section != null && sectionOf.getOrPut(number) { section } != section
+    }
 }
 
 /** The source's sections as they are (docs/library.md): one SOURCE volume per section, with no item ids (its chapters are paged per section). */

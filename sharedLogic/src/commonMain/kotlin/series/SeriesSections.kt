@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -34,9 +35,15 @@ public class SectionPage(
     /** The reload generation this was fetched at; -1 for a copy from the cache. */
     public val generation: Int = -1,
     public val error: String? = null,
+    /** Typed cause of [error] while in memory; cleared on success and retry. */
+    public val errorCause: Throwable? = null,
+    internal val continuationFailed: Boolean = false,
 ) {
     public val items: List<PlayItem> = walk.items.map { it.toPlayItem(walk.source) }.distinctBy { it.itemId }
-    public val next: String? get() = walk.cursor
+    public val next: String? get() = walk.cursor.takeIf { error == null }
+
+    /** Pages are left, also after the last one asked for failed, which stops [next]; [SeriesSections.rest] goes on from here. */
+    public val partial: Boolean get() = walk.cursor != null && (error == null || continuationFailed)
 }
 
 /** What a series page draws: the sections, the open one with its pages, the progress of the loaded entries and a shelf (comics and video). */
@@ -52,7 +59,9 @@ public data class SeriesSectionsState(
     /** The shelf's chosen volume, to keep across a recreation of the page. */
     val chosenVolume: String? = null,
     val pages: Map<String, SectionPage> = emptyMap(),
-    /** History of every loaded entry, by item id; empty for a shelved series (its shelf has its own). */
+    /** The sections whose pages left are all being loaded ([SeriesSections.rest]). */
+    val loadingRest: Set<String> = emptySet(),
+    /** History of every loaded entry and of the one to continue ([SeriesSections.follow]), by item id; empty for a shelved series (its shelf has its own). */
     val progress: Map<String, HistoryEntry> = emptyMap(),
     /** The shelf (docs/library.md) once a shelved series is known; null for any other series. */
     val shelf: SeriesShelf? = null,
@@ -75,9 +84,14 @@ public class SeriesSections internal constructor(
     private val job = SupervisorJob(scope.coroutineContext[Job])
     private val own = CoroutineScope(scope.coroutineContext + job)
     private val mutable = MutableStateFlow(SeriesSectionsState(chosenSection = chosenSection, chosenVolume = chosenVolume))
+    private val continued = MutableStateFlow<String?>(null)
     private var generation = 0
     private val inFlight = mutableMapOf<String, Deferred<Unit>>()
-    private val paging = mutableSetOf<String>()
+    private val paging = mutableMapOf<String, Paging>()
+
+    /** The [job] that asks for the page after [page], begun in reload [generation]. */
+    private class Paging(val page: SectionPage, val generation: Int, val job: Job)
+
     private var shelfScope: CoroutineScope? = null
     private var shelfSeries: Series? = null
 
@@ -86,7 +100,7 @@ public class SeriesSections internal constructor(
 
     init {
         own.launch {
-            mutable.map { s -> if (s.shelved) emptyList() else s.sections.flatMap { sec -> s.pages[sec.id]?.items.orEmpty() }.map { it.itemId }.distinct() }
+            combine(mutable, continued) { s, id -> if (s.shelved) emptyList() else (s.sections.flatMap { sec -> s.pages[sec.id]?.items.orEmpty() }.map { it.itemId } + listOfNotNull(id)).distinct() }
                 .distinctUntilChanged()
                 .flatMapLatest { progressOf(it) }
                 .collect { p -> publish { it.copy(progress = p) } }
@@ -143,6 +157,31 @@ public class SeriesSections internal constructor(
         listOfNotNull(s.section, s.sections.firstOrNull()).distinctBy { it.id }.forEach { begin(series, it) }
     }
 
+    /** Retries loading the failed part of section [sectionId]: its failed first page, or its failed continuation from the same cursor. */
+    public fun retry(sectionId: String) {
+        val s = mutable.value
+        if (s.shelved) return
+        val series = s.series ?: return
+        val section = series.sections.firstOrNull { it.id == sectionId } ?: return
+        if (inFlight[sectionId] != null) return
+        val cur = s.pages[sectionId]
+        if (cur != null && cur.continuationFailed) {
+            val cleared = SectionPage(cur.walk, cur.generation)
+            publish { it.copy(pages = it.pages + (sectionId to cleared)) }
+            fetchMore(sectionId, cleared)
+            return
+        }
+        cur?.let { page ->
+            publish { state -> state.copy(pages = state.pages + (sectionId to SectionPage(page.walk, page.generation))) }
+        }
+        begin(series, section, retry = true)
+    }
+
+    /** Reads the history of [itemId] too, the entry the page continues with: its section may not be loaded yet. */
+    public fun follow(itemId: String?) {
+        continued.value = itemId
+    }
+
     /** Opens section [sectionId] and loads it. */
     public fun select(sectionId: String) {
         publish { it.copy(chosenSection = sectionId) }
@@ -153,8 +192,8 @@ public class SeriesSections internal constructor(
     }
 
     // why: the cached first page shows at once and the fetch replaces it; one fetch per section and reload, however many ask
-    private fun begin(series: Series, section: Section): Deferred<Unit>? {
-        if (mutable.value.pages[section.id]?.generation == generation) return null
+    private fun begin(series: Series, section: Section, retry: Boolean = false): Deferred<Unit>? {
+        if (!retry && mutable.value.pages[section.id]?.generation == generation) return null
         inFlight[section.id]?.let { return it }
         val generation = generation
         val run = own.async(start = CoroutineStart.LAZY) {
@@ -163,7 +202,7 @@ public class SeriesSections internal constructor(
             val page = runCatchingExceptions {
                 SectionPage(load(empty), generation)
             }.getOrElse { e ->
-                SectionPage(mutable.value.pages[section.id]?.walk ?: empty, generation, e.errorText())
+                SectionPage(mutable.value.pages[section.id]?.walk ?: empty, generation, e.errorText(), e)
             }
             putPage(section.id, page)
         }
@@ -176,29 +215,72 @@ public class SeriesSections internal constructor(
     /** Loads section [sectionId]'s next page; a failure keeps what was loaded, shows the error and stops paging. */
     public fun more(sectionId: String) {
         val cur = mutable.value.pages[sectionId] ?: return
-        if (!paging.add(sectionId)) return
+        if (cur.error != null) return
+        fetchMore(sectionId, cur)
+    }
+
+    /**
+     * Loads the pages section [sectionId] has left, one after another, for a search or an order over all of it. A failure stops it, keeps what was loaded
+     * and sets its error; another call goes on from there. One call loads at most [WALK_TO_END_MAX_PAGES] pages, so a source that never ends does not hold the page.
+     */
+    public fun rest(sectionId: String): Unit = rest(sectionId, WALK_TO_END_MAX_PAGES)
+
+    /** [rest] with a smaller cap, for tests. */
+    internal fun rest(sectionId: String, maxPages: Int) {
+        val cur = mutable.value.pages[sectionId] ?: return
+        if (!cur.partial || sectionId in mutable.value.loadingRest) return
+        publish { it.copy(loadingRest = it.loadingRest + sectionId) }
+        if (cur.continuationFailed) putPage(sectionId, SectionPage(cur.walk, cur.generation))
         own.launch {
             try {
-                runCatchingExceptions {
-                    putPage(sectionId, SectionPage(next(cur.walk), cur.generation))
-                }.onFailure { e ->
-                    putPage(sectionId, SectionPage(SectionWalk(entries, source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText()))
+                var page = pending(sectionId)
+                var pages = 0
+                while (page != null && pages++ < maxPages) {
+                    fetchMore(sectionId, page).join()
+                    // why: a page a refresh replaced, or one that did not land, must not be asked for again and again
+                    page = pending(sectionId)?.takeIf { it !== page }
                 }
             } finally {
-                paging.remove(sectionId)
+                publish { it.copy(loadingRest = it.loadingRest - sectionId) }
             }
         }
+    }
+
+    private fun pending(sectionId: String): SectionPage? = mutable.value.pages[sectionId]?.takeIf { it.next != null }
+
+    // why: a pending page belongs to this page and reload generation; a refresh or replacement must win
+    private fun fetchMore(sectionId: String, cur: SectionPage): Job {
+        val requestGeneration = generation
+        paging[sectionId]?.let {
+            if (it.page === cur && it.generation == requestGeneration) return it.job
+            it.job.cancel()
+        }
+        val run = own.launch(start = CoroutineStart.LAZY) {
+            val page = runCatchingExceptions {
+                SectionPage(next(cur.walk), cur.generation)
+            }.getOrElse { e ->
+                SectionPage(cur.walk, cur.generation, e.errorText(), e, continuationFailed = true)
+            }
+            val current = mutable.value.pages[sectionId]
+            if (current === cur && generation == requestGeneration) putPage(sectionId, page)
+        }
+        paging[sectionId] = Paging(cur, requestGeneration, run)
+        run.invokeOnCompletion { if (paging[sectionId]?.job === run) paging.remove(sectionId) }
+        run.start()
+        return run
     }
 
     /** Fetches the open section again (a shelved series: its shelf); returns once that answered. */
     public suspend fun reload() {
         generation++
         val s = mutable.value
+        val series = s.series ?: return
+        // why: a person asked, so a chapter added in the middle must not wait for the pages kept to run out (docs/library.md)
+        entries.forgetPages(source, series.id)
         if (s.shelved) {
             s.shelf?.reload()
             return
         }
-        val series = s.series ?: return
         s.section?.let { begin(series, it)?.await() }
     }
 

@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
+import io.gitlab.marcosfariasdev.tyba.testing.breakBodiesOff
+import io.gitlab.marcosfariasdev.tyba.testing.brokenBodyEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -7,6 +10,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import okio.IOException
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
@@ -39,6 +43,12 @@ class HttpBodyCapTest {
             val res = fetcher(cap, withLength).fetchWithoutRedirects(HttpRequest("https://a.example/", binary = true))
             assertEquals(cap, Base64.decode(res.body).size)
         }
+    }
+
+    @Test fun aBodyThatBrokeOffIsNoAnswer() = runTest {
+        val http = HttpClient(MockEngine { respond("[1, 2") }) { breakBodiesOff() }
+        assertFailsWith<IOException> { KtorFetcher(http).fetchWithoutRedirects(HttpRequest("https://a.example/")) }
+        assertFailsWith<IOException> { HttpClient(brokenBodyEngine()).getCapped("https://a.example/", max = 100) }
     }
 
     @Test fun oneByteOverTheCapIsRefused() = runTest {

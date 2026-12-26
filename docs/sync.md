@@ -6,6 +6,8 @@ For sessions with other people, see [Watch together](watch-together.md).
 
 ## Trust
 - Each device has an EC P-256 key and a self-signed certificate; its id is the SHA-256 fingerprint of the public key.
+- On iOS common code writes the identity's certificate (`selfSignedCertificate`) and CryptoKit signs it. The system gets the identity in memory, so its key is in no Keychain item. iOS finds and announces devices through the system's Bonjour daemon (`BonjourDiscovery`), since a multicast socket of its own needs an entitlement Apple grants. `Info.plist` names the service, and iOS asks the person at the first search; after a no, the connection check says so, and opening it or coming back to the app searches again.
+- While the secret store fails ([network.md](network.md#secrets-at-rest)), `OwnIdentity` keeps an identity in memory for the run: its key is never stored in the open, and a sealed identity the store withholds is not replaced. Sync does not start and pairing fails as `PairingFailure.SECRET_STORE`, since a peer would keep a key that is gone after the run; the device card says why. Each use asks the store again, and sync starts once the identity is stored. History, handoff and the refresh lease go on under `device.sync.id`, the public id, which stays in plain text. An identity whose key is lost is replaced.
 - Pairing runs a commit-then-reveal nonce exchange bound to both certificates, and both users confirm the same 6-digit code, so a man in the middle cannot match a code it learns after committing.
 - Pairing with one member joins the whole group: the member list is the `sync_devices` table, and removals are recorded in `sync_removed`.
 - After pairing, every connection is mutual TLS 1.3 with a self-signed certificate on each side, which the handshake accepts as valid (`AnyCertificate`); the device id is then read from it, and the diagram below shows what a connection from an unpaired device gets.
@@ -36,8 +38,12 @@ A removed device stays out: its `sync_removed` row is synced, so every member dr
 
 ## Rows and conflicts
 - SQLite triggers write each changed row's key to `sync_log` with a hybrid timestamp and the writing device. Deletes are tombstones, dropped after 90 days. A peer's row wins on a greater (timestamp, device). Peers pull by a per-device `seq` cursor.
+- Last writer wins has two exceptions, `follow_states` and `inbox_events`. In `follow_states`, with a trusted local log entry, higher `generation` wins; at the same generation a completed baseline beats a pending one; when both are complete the later `baselineAtMillis` wins. A distrusted local entry (timestamp 0) loses to the peer as for other tables. `follow_states` rows seed at `COALESCE(baselineAtMillis, 0)`; `inbox_events` rows seed at `COALESCE(ackAtMillis, firstSeenAtMillis)`.
+- The `inbox_events` merge rule differs from normal later-write: an acknowledgement (`ackAtMillis` set) beats a local pending row (not a local `UNDONE` row), and between two acknowledgements the earlier `ackAtMillis` wins with its origin; equal acknowledgement times and two pending rows follow normal later-write. A cleared row (`ackAtMillis` null) without origin `UNDONE` loses to a local acknowledgement or local `UNDONE` row. Undo is the exception that follows normal later-write: an incoming cleared row with origin `UNDONE` against a local acknowledgement uses the normal `(timestamp, device)` rule, and an incoming acknowledgement against a local `UNDONE` row also uses the normal rule. The merge goes row by row, so after two devices act on two copies of one entry both states can stand; the Inbox then keeps the entry pending, in its reads and when it settles copies ([library](library.md#subscriptions)).
+- A subscription's `notify` and `showInInbox` ("Show in Inbox") are ordinary columns of its row and follow last writer wins. When a peer row lacks `showInInbox`, a new row is stored as on and an existing row keeps its local value.
 - Rows with numeric ids use random 63-bit ids. Devices sync only when their database versions match; protocol 4 is current.
 - Triggers are installed when the database opens and reconciled with the rows when stale. A tombstone is logged before the row goes, and a winning parent re-logs its children. History-like tables seed at their own time. Retention deletes are local and leave no tombstone.
+- `feed_items.firstSeenAtMillis` is stable on one device across refreshes, and a peer's later feed row replaces it like any other column.
 - Rows that only the author rule cannot settle wait at timestamp -1, unsent, until reviewed (see [What each device syncs](#what-each-device-syncs)).
 - User groups, user playlists and playlist folders with the same trimmed, case-insensitive name merge into the row with the smaller id, with children moved and unioned. Bookmarks and media links are not merged by name. An edit racing a same-name merge goes the way of an edit racing a delete.
 - A switch off past the tombstone lifetime cannot trust the local copy, so the type is re-pulled in full.
@@ -54,7 +60,7 @@ flowchart TD
   P --> C["Message.Changes<br/>rows with seq above the cursor"]
   C --> O{"SyncType of the table on?"}
   O -- "no" --> X["Not applied"]
-  O -- "yes" --> R{"Greater (ts, device)<br/>than the local row?"}
+  O -- "yes" --> R{"Greater (ts, device)<br/>than the local row?<br/>follow_states: trusted local log,<br/>then generation, completed<br/>baseline, later baseline"}
   R -- "no" --> K["Local row kept"]
   R -- "yes" --> A["Apply: write the row, or a tombstone<br/>kept 90 days (TOMBSTONE_MAX_AGE_MILLIS)"]
   A --> N{"Last page of the pull?"}
@@ -87,7 +93,7 @@ sequenceDiagram
     Note over A,B: sync_devices is synced, so the whole group learns of the new device
 ```
 - The pairing dialog shows a QR code of a `tyba://pair` link with every address of this device. Another device pairs by scanning it or by pasting the link into the address field. A scanned link pins the device: pairing succeeds only with the device whose certificate fingerprint is the link's id. The codes are still compared.
-- Android has a Scan QR button in the pairing dialog (CameraX to read frames, ZXing core to decode them; no ML Kit, no Play Services). The camera permission is asked only when the button is tapped, and the camera runs only while the scan screen is open. The button is hidden on a device without a camera and on the desktop. Android also registers the `tyba://pair` link, so a system camera can open it.
+- Android has a Scan QR button in the pairing dialog (CameraX to read frames, ZXing core to decode them; no ML Kit, no Play Services). The camera permission is asked only when the button is tapped, and the camera runs only while the scan screen is open. iOS has the same button and rules, with the system's own code reader (AVFoundation). The button is hidden on a device without a camera and on the desktop. Android and iOS register the `tyba://pair` link, so a system camera can open it.
 - A `tyba://pair` link opened from outside the app shows "Pair with <name> at <address>?" and dials only after the user agrees. A link from the in-app scanner or the address field pairs at once.
 
 How the app treats a link:
@@ -112,20 +118,21 @@ flowchart TD
 - Removing a device removes it for every member; pairing with it again clears the removal.
 
 ## Check the connection
-Settings > Devices > Check the connection lists, each marked working, warning or failing:
+Settings > Devices, sync & backup > Check the connection lists, each marked working, warning or failing:
 - whether this device listens, and on which port;
 - its LAN and VPN addresses (a VPN gets a warning that discovery rarely crosses it);
-- whether mDNS runs and how many devices it found;
+- whether mDNS runs, how many devices it found, and on iOS whether the person refused the local network;
 - for each paired device, every address it is dialed at (manual, found, last) with a TLS test: reachable (with ms), refused, timed out, no route, leads back here, another device, or not tyba.
 
 Any typed address can be tested too.
 
 ## What each device syncs
 - Each device chooses its own data types (these switches never travel; all are on by default): settings, subscriptions and groups, playlists and bookmarks (including book highlights and their notes), history and progress, the queue, extensions, the feed cache, and Handoff (now-playing and taking up a peer's item).
+- [Saved views](library.md#saved-views) travel with the settings, one row per view, so the last edit of each view wins and a peer from before them keeps and passes on the rows.
 - Pause sync stops every exchange on this device while it stays connected; unpausing continues from the stored cursors.
 - A type that is off is neither sent nor applied. Turning it back on re-pulls its tables in full from every member and re-sends this device's changes for those tables. A type off longer than the tombstone lifetime is re-pulled without trusting the local copy.
-- Changing a switch, or Sync now, restarts the connections, and they redial at once.
-- Settings > Devices shows, per peer: online or last seen, last successful sync, changes still to send and to receive, and progress while it catches up. It also shows this device's switches with the row count of each type, the size of the sync log, and Sync now.
+- Changing a switch, or Sync now, restarts the connections, and they redial at once. A device whose sync stops says goodbye to the connected ones first, for at most two seconds, so they show it as gone at once. A connection still dialing, greeting or pairing is closed at once: it counts as no failed dial, and a pairing under way fails as `PairingFailure.PROTOCOL`, while a device open for pairing is open again at the next start. A stop always runs to its end, whoever asked for it.
+- Settings > Devices, sync & backup shows, per peer: online or last seen, last successful sync, changes still to send and to receive, and progress while it catches up. It also shows this device's switches with the row count of each type, the size of the sync log, and Sync now.
 - Rows a long-off type cannot settle wait for review: one notice per type on the Devices page, with Restore all, Delete all (confirmed) and a per-row Review list. Restore sends the row as a local edit; delete removes it through the triggers, so the delete travels. A peer's later full pull still settles rows it wrote last and no longer has.
 
 What happens when a data type's switch is turned back on.
@@ -145,7 +152,7 @@ flowchart TD
 - Failed dials back off per member from 15 s, doubling to 15 min. The backoff resets on a network change, a new mDNS find of that member, a member-list change and Sync now. A dialed session that ends within 30 s in a `Bye` or an error counts as a failed dial; a restart (`Bye("restart")`) does not.
 - While idle (app off screen and nothing playing) pings go every 4 min instead of 30 s and local changes go out every 2 min, or at once when the app becomes active. The desktop never idles.
 - The Android keep-reachable service (see Android below) holds no Wi-Fi lock; the multicast lock is held for 60 s after start and after each network change.
-- Network policy (`device.sync.network`, Android UI): Automatic (default: unmetered networks; over a VPN only members with a manual address are dialed), Only these Wi-Fi networks (a list of names, "Also over VPN" on by default; reading the name needs the location permission, asked only when this choice is picked), or Always. Outside the policy, sync stops: no socket, no mDNS, no locks.
+- Network policy (`device.sync.network`, chosen on Android; iOS follows Automatic): Automatic (default: unmetered networks; over a VPN only members with a manual address are dialed), Only these Wi-Fi networks (a list of names, "Also over VPN" on by default; reading the name needs the location permission, asked only when this choice is picked), or Always. Outside the policy, sync stops: no socket, no mDNS, no locks.
 - Battery saver pauses sync unless the app is on screen.
 - Feed refresh is coordinated by a synced one-row `refresh_lease`: one device refreshes the feed for the group and the others skip their background round. The rule and its diagram are in [Library > Feed refresh](library.md#feed-refresh).
 
@@ -175,12 +182,17 @@ stateDiagram-v2
 - The service type is `connectedDevice`, not `dataSync`, which Android 15 limits to 6 hours a day.
 - "Keep this device reachable" (`device.sync.reachable`, off by default) runs a foreground service (`SyncKeepAliveService`, type `connectedDevice`) with a low-priority notification and a Stop action. Turning it on asks the system for the battery-optimisation exemption; settings shows whether it is granted and links to dontkillmyapp.com. The service restarts after a reboot while the switch is on. Outside the network policy it stays with a "Paused" notification.
 
+## iOS
+- Sync and watch together run while the app is on screen or plays, and 20 s after (`OffScreenSync`). Then downloads that go through another device stop, and both close with a goodbye, before iOS suspends the app: it is not reachable until it is opened again, when it listens and dials at once and a stream through another device opens again by itself (see [Stream relay](#stream-relay)). Only a background refresh has sync up in between, for as long as the round takes. A peer's dials fail meanwhile and back off.
+- There is no "Keep this device reachable" and no choice of networks: iOS lets no app stay up for it, and gives the Wi-Fi's name only with the location. Settings and their search leave out what only Android can honour (`Setting.androidOnly`).
+- Mobile data and a personal hotspot count as metered, and Low Power Mode as battery saver.
+
 ## Stream relay
 - A paired device can relay one source's traffic when a source blocks this device's address. The relaying device opts in with "Let my devices stream through this one" (`device.sync.relay`, off by default).
-- The relay is a TLS-pinned tunnel on the sync port. Per source (`device.relay.<extension id>`) the route is off, automatic or always through a chosen device. Automatic retries once through a connected peer that relays and has the extension, after a block-like failure (HTTP 403 or 429, or a blocked, region-locked or not-a-bot extension error). A route set to always through a device that is not connected fails the request; it never falls back to a direct one. A second failure through the peer puts the source back on direct.
+- The relay is a TLS-pinned tunnel on the sync port. Per source (`device.relay.<extension id>`) the route is off, automatic or always through a chosen device. Automatic retries once through a connected peer that relays and has the extension, after a block-like failure (HTTP 403 or 429, or a blocked, region-locked or not-a-bot extension error). A route set to always through a device that is not connected fails the request; it never falls back to a direct one. A tunnel asked for just as sync starts waits for its device: up to 8 s after the start (`RELAY_RECONNECT_MILLIS`), and at once after that, it fails as not connected. A second failure through the peer puts the source back on direct.
 - The route covers the source's extension requests, the player and the downloads. Other sources and the app's own requests stay direct. The player shows "Through <device>".
 - A device with a proxy set neither relays nor lets the automatic route move a source; an explicit always-through route still works.
-- The relay refuses non-public addresses and ports other than 80 and 443, accepts at most 16 tunnels, needs the INTERNET and multicast permissions, its upload caps relayed streams, and on Android relays only on an unmetered network while sync runs.
+- The relay refuses non-public addresses and ports other than 80 and 443, accepts at most 16 tunnels, needs the INTERNET and multicast permissions, its upload caps relayed streams, and on Android and iOS relays only on an unmetered network while sync runs. On iOS a relayed request to a local name or address fails before it leaves the asking phone, since NSURLSession connects to this device's own addresses past its proxy (`isRelayableHost`).
 
 One request of one source, from its route to the retry through a peer.
 
@@ -210,6 +222,7 @@ sequenceDiagram
   participant Q as Requesting device<br/>SyncService.openTunnel
   participant L as Relaying device<br/>AdmittedPeers.serveTunnel
   participant S as Source host
+  Note over Q: up to 8 s after sync started, waits until the peer is connected and has made its offer,<br/>and without one that relays, the tunnel fails here
   Q->>L: new mutual TLS connection to the peer's sync port, its certificate id must be the paired device id
   Q->>L: Message.Tunnel with host and port
   L-->>Q: Message.Hello
@@ -244,8 +257,8 @@ sequenceDiagram
   A->>A: PlayerController.prepare, paused at the peer's position
   A-->>A: HandoffEvent.Prepared
   A->>B: Message.Now with playing true, after the user presses play
-  Note over B: SyncService pauseRequests counts the peer that started playing while B plays
-  B->>B: engine.pause
+  Note over B: SyncService pauseRequests counts the peer that started playing.<br/>While B loads an item, a peer already playing, or gone on to its next item, does not count,<br/>unless it looks like a start: an item of unknown length, the next part of a work,<br/>a rebuffer or a seek on Android
+  B->>B: PlayerController.setPlaying(false), while B plays or loads an item to play
   B-->>B: HandoffEvent.PlayingElsewhere, shown as Playing on the device name
 ```
 

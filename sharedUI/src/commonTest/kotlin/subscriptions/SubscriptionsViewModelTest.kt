@@ -2,18 +2,26 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.FollowNews
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SubscriptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +37,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -95,24 +104,60 @@ class SubscriptionsViewModelTest : UiTest() {
         assertEquals(listOf(SubKey("rss", "https://h/alpha")), restored.uiState.first { it.groupsFor != null }.groupsFor)
     }
 
-    @Test fun theMediaLinksChipIsKeptOnlyWhileALinkExists() = runTest {
-        seed()
-        val vm = subscriptions()
-        vm.setLinksOnly(true)
-        vm.uiState.first { it.subscriptions != null }
-        // why: with no media link the chip is not offered, so it must not keep hiding everything
-        assertTrue(!vm.uiState.value.linksOnly)
-    }
-
     @Test fun aGroupPickIsKeptWhileTheGroupExistsAndDropsOnceItGoes() = runTest {
         seed()
-        val id = graph.groups.create("Music")
+        val music = groupFacet(graph.groups.create("Music", members = listOf(alpha.key)))
         val vm = subscriptions()
-        vm.uiState.first { it.choices != null }
-        vm.selectScope(FeedFilter(groupId = id))
-        assertEquals(id, vm.uiState.first { it.scope.selection.groupId == id }.scope.selection.groupId)
-        graph.groups.delete(id)
-        assertNull(vm.uiState.first { it.scope.selection.groupId == null }.scope.selection.groupId)
+        assertEquals(listOf(music), vm.uiState.first { it.choices != null }.filter.offers[FacetKind.GROUP])
+        vm.filters.toggleEditor()
+        vm.filters.edit(music, Polarity.EXCLUDE)
+        vm.filters.apply()
+        assertEquals(listOf("Beta"), vm.uiState.first { it.rows.size == 1 }.rows.map { it.name })
+        graph.groups.delete(music.id.toLong())
+        assertEquals(0, vm.uiState.first { it.rows.size == 2 }.filter.picks.activeCount)
+    }
+
+    @Test fun theSearchFindsAMediaLinkByAnyOfItsChannels() = runTest {
+        seed()
+        val gamma = Subscription("other", "g", "Gâmma")
+        db.subscriptions().upsert(gamma)
+        graph.mediaLinkRepository.newMediaLink(alpha.asMember(), gamma.asMember())
+        val vm = subscriptions()
+        vm.uiState.first { it.rows.size == 2 }
+        vm.search("gamma")
+        val state = vm.uiState.first { it.rows.size == 1 }
+        assertTrue(state.narrowed && state.rows.single() is SubscriptionRow.Linked)
+    }
+
+    private suspend fun pending(creator: String, vararg ids: String) {
+        db.followStates().upsertAll(listOf(FollowState("rss", creator, baselineComplete = true, baselineAtMillis = 1)))
+        db.inbox().insertIgnore(
+            ids.map {
+                InboxEvent(
+                    source = "rss", itemId = it, creatorId = creator, creatorName = creator, type = ContentType.VIDEO, title = it, url = "https://x/$it", publishedAtMillis = 2,
+                    entryKey = "rss:$it", subSource = "rss", subCreatorId = creator, generation = 0, firstSeenAtMillis = 2, discovery = InboxDiscovery.DATED,
+                )
+            },
+        )
+    }
+
+    @Test fun theOrderIsRestoredAndWhatIsNewComesFirstUnderIt() = runTest {
+        seed()
+        pending("https://h/beta", "one", "two")
+        val handle = SavedStateHandle()
+        val vm = subscriptions(handle)
+        val byName = vm.uiState.first { it.news != null && it.rows.size == 2 }
+        assertEquals(listOf("Alpha", "Beta"), byName.rows.map { it.name })
+        assertEquals(mapOf(beta.key to FollowNews(2)), byName.news)
+        vm.sortBy(SubscriptionSort.NEW)
+        assertEquals(listOf("Beta", "Alpha"), vm.uiState.first { it.sort == SubscriptionSort.NEW }.rows.map { it.name })
+        assertEquals(listOf("Beta", "Alpha"), subscriptions(handle.restored()).uiState.first { it.news != null && it.rows.size == 2 }.rows.map { it.name })
+    }
+
+    @Test fun theSameNameOnTwoSourcesIsToldApart() = runTest {
+        seed()
+        db.subscriptions().upsert(Subscription("other", "a", "ALPHA"))
+        assertEquals(setOf("alpha"), subscriptions().uiState.first { it.rows.size == 3 }.twins)
     }
 
     @Test fun failedSubscriptionsListsOnlyTheFailedOnes() = runTest {
@@ -190,6 +235,20 @@ class SubscriptionsViewModelTest : UiTest() {
         val vm = subscriptions()
         vm.setNotify(alpha, NotifyMode.ALWAYS)
         assertEquals(NotifyMode.ALWAYS, vm.uiState.first { s -> s.subscriptions?.firstOrNull { it.key == alpha.key }?.notify == NotifyMode.ALWAYS }.subscriptions.orEmpty().first { it.key == alpha.key }.notify)
+    }
+
+    @Test fun whetherTheInboxShowsAChannelIsStoredFromTheListAndFromItsPage() = runTest {
+        seed()
+        val vm = subscriptions()
+        vm.setShowInInbox(alpha, false)
+        assertEquals(listOf(alpha.key), vm.uiState.first { s -> s.subscriptions.orEmpty().any { !it.showInInbox } }.subscriptions.orEmpty().filter { !it.showInInbox }.map { it.key })
+
+        val page = testChannelViewModel(graph, ChannelRoute(alpha.source, alpha.creatorId, alpha.name)).tracked()
+        backgroundScope.launch { page.uiState.collect {} }
+        val hidden = assertNotNull(page.uiState.first { it.subscription != null }.subscription)
+        assertEquals(false, hidden.showInInbox)
+        page.setShowInInbox(hidden, true)
+        assertEquals(true, page.uiState.first { it.subscription?.showInInbox == true }.subscription?.showInInbox)
     }
 
     @Test fun theSourcesAreInTheStateOfEveryList() = runTest {

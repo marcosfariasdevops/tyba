@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.navigation3.runtime.NavKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.PolymorphicModuleBuilder
@@ -54,6 +55,24 @@ data object FailedSubscriptionsRoute : PlaceRoute {
 
 @Serializable
 data object TunnelInfoRoute : PlaceRoute {
+    override val root: PlaceRoot get() = SettingsRoute
+}
+
+/** Asks for the person's own Client ID of [service] (ADR 0005). */
+@Serializable
+data class TrackerKeyRoute(val service: TrackerService) : PlaceRoute {
+    override val root: PlaceRoot get() = SettingsRoute
+}
+
+/** The Telegram account: its key, the sign-in, and the page of a connected one (docs/telegram.md). */
+@Serializable
+data object TelegramAccountRoute : PlaceRoute {
+    override val root: PlaceRoot get() = SettingsRoute
+}
+
+/** The picker of the account's channels. */
+@Serializable
+data object TelegramChannelsRoute : PlaceRoute {
     override val root: PlaceRoot get() = SettingsRoute
 }
 

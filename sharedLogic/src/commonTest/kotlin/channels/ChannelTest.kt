@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -175,5 +176,19 @@ class ChannelTest {
         l.subscriptions.subscribe("t.ext", CreatorRef("tabs", "T"), emptySet())
         assertTrue(l.db.feed().observeByCreator("t.ext", "tabs").first().single().membersOnly)
         assertTrue(Item("i", ContentType.VIDEO, "t", "https://e/i", membersOnly = true).toPlayItem("s").membersOnly)
+    }
+
+    @Test fun aHeaderKeptFromBeforeStillSaysWhereItsMediaIs() = runBlocking {
+        val own = FakeBuiltInSources("@own", listOf("harbor")).apply {
+            media = object : MediaSource {
+                override suspend fun place(creatorId: String) = MediaPlace.FIRST
+                override suspend fun page(creatorId: String, filter: MediaFilter, oldestFirst: Boolean, cursor: String?) = MediaPage(emptyList(), null)
+            }
+        }
+        val l = testGraph(builtInSources = listOf(own))
+        assertEquals(MediaPlace.FIRST, l.channels.info("@own", "harbor").media)
+        val opened = own.opened
+        assertEquals(MediaPlace.FIRST, l.channels.info("@own", "harbor").media)
+        assertEquals(opened, own.opened)
     }
 }

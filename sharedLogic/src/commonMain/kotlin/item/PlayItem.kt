@@ -13,6 +13,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 
+/**
+ * Whether a [PlayItem] was made from a stored row ([toPlayItem]), which keeps only its extension's id. It is no part of which item it is, so
+ * every origin equals every other.
+ */
+public class ItemOrigin private constructor(public val storedRow: Boolean) {
+    override fun equals(other: Any?): Boolean = other is ItemOrigin
+
+    override fun hashCode(): Int = 0
+
+    public companion object {
+        public val SOURCE: ItemOrigin = ItemOrigin(false)
+        public val ROW: ItemOrigin = ItemOrigin(true)
+    }
+}
+
 /** What the player, history and queue pass around: enough to resolve streams and to draw a row. */
 public data class PlayItem(
     override val source: String,
@@ -29,7 +44,7 @@ public data class PlayItem(
     val sourceId: String? = null,
     /** The entry this is, when it is one (API 1.24.0); stored on every row made from it. */
     override val entry: EntryRef? = null,
-    /** [ItemKind.SERIES] for a card standing for a whole series (its page opens, nothing plays); in memory only, never stored. */
+    /** [ItemKind.SERIES] for a card standing for a whole series (its page opens, nothing plays); stored on the feed, update, history, download, queue and playlist rows made from it. */
     val kind: ItemKind = ItemKind.MEDIA,
     /** The counts the source shows for the entry (API 1.29.0), e.g. a chapter's views; in memory only, never stored. */
     val stats: ItemStats? = null,
@@ -43,7 +58,11 @@ public data class PlayItem(
     override val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
     /** The item's age rating (docs/library.md); stored on every row made from it. */
     override val contentRating: ContentRating? = null,
-) : ItemRow
+    /** Where the item was made from, which the content gate reads; in memory only. */
+    val origin: ItemOrigin = ItemOrigin.SOURCE,
+) : ItemRow {
+    override val itemKind: ItemKind get() = kind
+}
 
 /** The channels to show for this item: [creators] when the source gave them, else its single [creatorId]/[creatorName]; empty when it names none. */
 public fun PlayItem.creatorChannels(): List<CreatorRef> = creators.ifEmpty {
@@ -68,9 +87,9 @@ public fun channelTargets(source: String, creators: List<CreatorRef>, copies: Li
 /** [channelTargets] for this item, its single creator as the fallback. */
 public fun PlayItem.channelTargets(copies: List<FeedItem> = emptyList()): List<ChannelTarget> = channelTargets(source, creatorChannels(), copies)
 
-public fun PlayItem.toQueueEntry(position: Int): QueueEntry = QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry, thumbnails = thumbnails, contentRating = contentRating)
+public fun PlayItem.toQueueEntry(position: Int): QueueEntry = QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry, thumbnails = thumbnails, contentRating = contentRating, kind = kind)
 
 public fun PlayItem.toDownloadEntry(kind: DownloadKind, audioOnly: Boolean, height: Int?, nowMillis: Long): DownloadEntry = DownloadEntry(
     source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds,
-    kind = kind, audioOnly = audioOnly, height = height, createdAtMillis = nowMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
+    kind = kind, audioOnly = audioOnly, height = height, createdAtMillis = nowMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating, itemKind = this.kind,
 )

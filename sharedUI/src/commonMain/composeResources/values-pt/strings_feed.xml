@@ -1,55 +1,65 @@
 <resources>
     <string name="feed_stop">Parar</string>
     <string name="feed_refresh">Atualizar</string>
-    <string name="feed_empty_no_subs">Nenhuma inscrição ainda. Adicione em Inscrições ou importe em Configurações › Dados e backup.</string>
-    <string name="feed_empty_no_items">Nada por aqui ainda.</string>
+    <string name="feed_empty_no_subs">Nenhuma inscrição ainda. Adicione em Inscrições ou importe em Configurações › Dispositivos, sincronização e backup.</string>
+    <plurals name="feed_empty_recent">
+        <item quantity="one">Nada de novo no último %1$d dia.</item>
+        <item quantity="other">Nada de novo nos últimos %1$d dias.</item>
+    </plurals>
     <string name="feed_empty_filtered">Nada corresponde a estes filtros.</string>
     <string name="feed_empty_open_subscriptions">Ir para Inscrições</string>
-    <string name="feed_clear_filters">Limpar filtros</string>
     <string name="feed_progress">Atualizando %1$d / %2$d</string>
-    <string name="feed_frequency">Frequência de upload</string>
-    <string name="feed_frequency_daily">Diário</string>
-    <string name="feed_frequency_few_per_week">Alguns por semana</string>
-    <string name="feed_frequency_weekly">Semanal</string>
-    <string name="feed_frequency_biweekly">Quinzenal</string>
-    <string name="feed_frequency_monthly">Mensal</string>
-    <string name="feed_frequency_rarely">Raro</string>
-    <string name="feed_hide_watched">Esconder assistidos</string>
+    <string name="feed_hide_watched">Ocultar concluídos</string>
+    <string name="feed_hide_watched_help">Oculta itens que você concluiu: um vídeo ou episódio assistido até o fim ou marcado como assistido, um capítulo de quadrinho ou livro lido até o fim, a última parte de um audiolivro. Transmissões ao vivo nunca contam como concluídas. Sua escolha vale nesta tela e não muda nenhuma configuração. A lista começa por Ocultar concluídos em Recentes, em Configurações › Feed e biblioteca, a menos que uma visualização salva tenha a própria escolha.</string>
+    <string name="feed_hide_watched_same">Igual às Configurações</string>
+    <string name="feed_hide_watched_here_hides">Só nesta tela. As Configurações mostram os concluídos.</string>
+    <string name="feed_hide_watched_here_shows">Só nesta tela. As Configurações ocultam os concluídos.</string>
     <string name="feed_show_watched">Mostrar assistidos</string>
     <string name="feed_empty_all_watched">Você já assistiu a tudo aqui</string>
     <string name="feed_search">Pesquisar no feed</string>
     <string name="feed_search_empty">Nada no feed corresponde a “%1$s”.</string>
     <string name="feed_search_sources">Buscar nas suas fontes</string>
-    <string name="feed_frequency_help">Inscrições pelo intervalo habitual entre os envios recentes, por família de mídia; um intervalo menor que o primeiro nível da família conta como esse nível. Vídeos: Diário (até um dia e meio), Alguns por semana (até 4 dias), Semanal (até 2 semanas), Raro (mais que isso, ou poucos envios para saber). Quadrinhos, podcasts, livros, audiolivros e séries de vídeos: Semanal (até 10 dias, incluindo intervalos menores), Quinzenal (até 20 dias), Mensal (até 45 dias), Raro (mais que isso, ou poucos envios para saber). Música (lançamentos, não faixas): Mensal (até 4 meses, incluindo intervalos menores), Raro (mais que isso, ou poucos envios para saber).\n\nEscolher mais de uma mostra inscrições de qualquer frequência escolhida. Todo feed oferece só as frequências em que as inscrições que ele mostra caem (Diário, Alguns por semana, Semanal, Quinzenal, Mensal, Raro): Automático e Todos contam todas as inscrições, e um feed de tipo conta as inscrições da família dele, séries incluídas. Uma frequência que um feed não oferece fica salva mas não se aplica até que um feed a ofereça de novo.</string>
-    <string name="feed_filter_sources_count">%1$d fontes</string>
-    <string name="feed_kind_automatic_as">Automático · %1$s</string>
-    <string name="feed_kind_automatic_description">Escolhe a família que você mais usa e mostra as outras em Novidades também</string>
-    <string name="feed_kind_all_description">Mostra todos os tipos com destaques</string>
-    <string name="feed_kind_label">Tipo de feed</string>
-    <string name="feed_highlights_label">Destaques</string>
-    <string name="feed_also_new_label">Novidades também</string>
+    <string name="feed_frequency_help">Inscrições pelo intervalo habitual entre os envios recentes, por família de mídia; um intervalo menor que o primeiro nível da família conta como esse nível. Vídeos: Diário (até um dia e meio), Alguns por semana (até 4 dias), Semanal (até 2 semanas), Raro (mais que isso, ou poucos envios para saber). Quadrinhos, podcasts, livros, audiolivros e séries de vídeos: Semanal (até 10 dias, incluindo intervalos menores), Quinzenal (até 20 dias), Mensal (até 45 dias), Raro (mais que isso, ou poucos envios para saber). Música (lançamentos, não faixas): Mensal (até 4 meses, incluindo intervalos menores), Raro (mais que isso, ou poucos envios para saber).\n\nEscolher mais de uma mostra inscrições de qualquer frequência escolhida. Todo feed oferece só as frequências em que as inscrições que ele mostra caem (Diário, Alguns por semana, Semanal, Quinzenal, Mensal, Raro): Automático e Todos contam todas as inscrições, e um feed de tipo conta as inscrições da família dele. Uma frequência escolhida continua filtrando a lista quando nenhuma inscrição mostrada se encaixa nela; o chip dela fica, para você remover.</string>
+    <string name="feed_also_new_subtitle">Novidades do que você segue</string>
+    <string name="feed_also_new_hide">Ocultar Novidades também</string>
+    <string name="feed_also_new_show">Mostrar Novidades também</string>
+    <string name="feed_also_new_open_inbox">Abrir Pendentes</string>
     <string name="feed_highlight_series">Séries</string>
     <string name="feed_highlight_comics">Quadrinhos</string>
     <string name="feed_highlight_books">Livros</string>
+    <string name="feed_highlight_audiobooks">Audiolivros</string>
     <string name="feed_highlight_podcasts">Podcasts</string>
     <string name="feed_highlight_music">Música</string>
     <string name="feed_highlight_videos">Vídeos</string>
-    <plurals name="feed_highlight_works">
-        <item quantity="one">%1$d obra</item>
-        <item quantity="other">%1$d obras</item>
-    </plurals>
     <plurals name="feed_highlight_new">
         <item quantity="one">%1$d novo</item>
         <item quantity="other">%1$d novos</item>
     </plurals>
+    <plurals name="feed_new_episodes">
+        <item quantity="one">%1$d episódio novo</item>
+        <item quantity="other">%1$d episódios novos</item>
+    </plurals>
+    <plurals name="feed_new_releases">
+        <item quantity="one">%1$d lançamento novo</item>
+        <item quantity="other">%1$d lançamentos novos</item>
+    </plurals>
+    <plurals name="feed_new_volumes">
+        <item quantity="one">%1$d volume novo</item>
+        <item quantity="other">%1$d volumes novos</item>
+    </plurals>
+    <plurals name="feed_new_parts">
+        <item quantity="one">%1$d parte nova</item>
+        <item quantity="other">%1$d partes novas</item>
+    </plurals>
+    <plurals name="feed_new_videos">
+        <item quantity="one">%1$d vídeo novo</item>
+        <item quantity="other">%1$d vídeos novos</item>
+    </plurals>
     <string name="feed_highlight_counts">%1$s · %2$s</string>
     <string name="feed_highlight_paused">Pausado</string>
-    <string name="feed_highlight_see_all">Ver tudo (%1$d)</string>
     <string name="feed_highlight_see_all_named">Ver tudo %1$s (%2$d)</string>
-    <string name="music_shelf_quick_picks">Escolhas rápidas</string>
     <string name="music_shelf_new_releases">Novos lançamentos</string>
-    <string name="music_shelf_continue_listening">Continuar ouvindo</string>
-    <string name="music_shelf_more_from_artists">Mais dos artistas que você ouve</string>
+    <string name="music_shelf_new_tracks">Novas faixas</string>
     <string name="music_shelf_artists">Artistas</string>
     <string name="music_shelf_see_all">Ver tudo</string>
     <string name="music_shelf_see_all_named">Ver tudo em %1$s</string>
@@ -63,5 +73,64 @@
         <item quantity="other">%1$d capítulos novos</item>
     </plurals>
     <string name="comics_work_open">Abrir %1$s</string>
+    <string name="comics_all_read">Tudo lido</string>
     <string name="feed_empty_comics">Nenhum capítulo novo.</string>
+    <string name="feed_mode_recent">Recentes</string>
+    <string name="feed_mode_inbox">Pendentes</string>
+    <plurals name="feed_inbox_pending">
+        <item quantity="one">Pendentes, %1$d grupo pendente</item>
+        <item quantity="other">Pendentes, %1$d grupos pendentes</item>
+    </plurals>
+    <plurals name="feed_inbox_badge">
+        <item quantity="one">%1$d grupo em Pendentes</item>
+        <item quantity="other">%1$d grupos em Pendentes</item>
+    </plurals>
+    <string name="feed_inbox_caught_up">Tudo em dia</string>
+    <plurals name="feed_inbox_works">
+        <item quantity="one">%1$d obra</item>
+        <item quantity="other">%1$d obras</item>
+    </plurals>
+    <plurals name="feed_inbox_works_new">
+        <item quantity="one">%1$d obra com novidades</item>
+        <item quantity="other">%1$d obras com novidades</item>
+    </plurals>
+    <string name="feed_inbox_more">Mais %1$d</string>
+    <string name="feed_inbox_less">Mostrar menos</string>
+    <string name="feed_inbox_oldest">mais antigo: %1$s</string>
+    <string name="feed_inbox_open_oldest">Abrir o mais antigo</string>
+    <string name="feed_inbox_watch">Assistir</string>
+    <string name="feed_inbox_watch_newest">Assistir ao mais novo</string>
+    <string name="feed_inbox_read">Ler</string>
+    <string name="feed_inbox_read_newest">Ler o mais novo</string>
+    <string name="feed_inbox_play">Ouvir</string>
+    <string name="feed_inbox_play_newest">Ouvir o mais novo</string>
+    <string name="feed_inbox_watch_episode">Assistir ao episódio %1$s</string>
+    <string name="feed_inbox_play_episode">Ouvir episódio %1$s</string>
+    <string name="feed_inbox_play_chapter">Ouvir capítulo %1$s</string>
+    <string name="feed_inbox_play_track">Ouvir faixa %1$s</string>
+    <string name="feed_inbox_read_chapter">Ler capítulo %1$s</string>
+    <string name="feed_inbox_read_volume">Ler volume %1$d</string>
+    <string name="feed_inbox_mark_entry">Marcar como visto</string>
+    <plurals name="feed_inbox_mark_group">
+        <item quantity="one">Marcar como visto</item>
+        <item quantity="other">Marcar os %1$d como vistos</item>
+    </plurals>
+    <string name="feed_inbox_mark_all">Marcar tudo como visto</string>
+    <string name="feed_inbox_scope_search">“%1$s”</string>
+    <string name="feed_inbox_mark_scope">Marcar como visto: %1$s</string>
+    <string name="feed_inbox_mark_older">Marcar como vistos os mais antigos que…</string>
+    <string name="feed_inbox_mark_older_short">Mais antigos que…</string>
+    <string name="feed_inbox_older_title">Marcar como vistos os mais antigos que</string>
+    <plurals name="feed_inbox_older_days">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
+    <plurals name="feed_inbox_marked">
+        <item quantity="one">%1$d marcado como visto</item>
+        <item quantity="other">%1$d marcados como vistos</item>
+    </plurals>
+    <plurals name="feed_inbox_older">
+        <item quantity="one">%1$d grupo com itens mais antigos em Pendentes</item>
+        <item quantity="other">%1$d grupos com itens mais antigos em Pendentes</item>
+    </plurals>
 </resources>

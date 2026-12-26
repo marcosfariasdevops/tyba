@@ -33,6 +33,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -68,8 +69,17 @@ public interface BrowseRepository {
      */
     public suspend fun searchScoped(cache: SearchCache, query: String, sources: List<String>, more: Boolean = false): SearchPage
 
-    /** A [BrowseCatalog] over the library's sources in [SourceOrderPref]'s order, caching sections and first pages as Explore did (docs/network.md) and keeping the pins in [BrowseShelvesPref]. */
+    /** A [BrowseCatalog] over the library's sources in [SourceOrderPref]'s order, caching sections and first pages as Explore did (docs/network.md) and keeping the pins ([shelfPins]). */
     public fun catalog(scope: CoroutineScope): BrowseCatalog
+
+    /** The pinned shelves, those of sources that sync and those that stay on this device; null until the user first edits them ([BrowseShelvesPref]). */
+    public fun shelfPins(): StateFlow<List<ShelfPin>?>
+
+    /** The keys of the pinned sources, those that sync and those that stay on this device ([BrowseSourcePinsPref]). */
+    public fun sourcePins(): StateFlow<List<String>>
+
+    /** Changes [sourcePins] from what is stored now. */
+    public suspend fun editSourcePins(change: (List<String>) -> List<String>)
 
     /** A search over [searchScoped] with its own cache, recording each submitted query in the search history. */
     public fun searchSession(scope: CoroutineScope): SearchSession
@@ -107,6 +117,14 @@ public class RoomBrowseRepository(
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : BrowseRepository {
+    // why: a source that keeps nothing is one the person chose on this device, and its key says which (docs/telegram.md)
+    private val pins = BrowsePins(prefs, sourceCalls::keepsPages)
+
+    override fun shelfPins(): StateFlow<List<ShelfPin>?> = pins.shelvesState()
+
+    override fun sourcePins(): StateFlow<List<String>> = pins.sourcesState()
+
+    override suspend fun editSourcePins(change: (List<String>) -> List<String>): Unit = pins.editSources(change)
 
     override suspend fun search(source: String, query: String, cursor: String?, sourceId: String?): Page<Item> = sourceCalls.callSource(source, sourceId) { it.search(query, cursor) }
 
@@ -123,6 +141,7 @@ public class RoomBrowseRepository(
             items,
             results.mapNotNull { r -> r.cursor?.let { r.key to it } }.toMap(),
             results.mapNotNull { r -> r.error?.let { r.key to it } }.toMap(),
+            results.mapNotNull { r -> r.errorCause?.let { r.key to it } }.toMap(),
         )
     }
 
@@ -140,8 +159,8 @@ public class RoomBrowseRepository(
         channels.autoload(AutoloadList.EXPLORE),
         channels::sourceBusy,
         mediaLinks.sourceOrder(),
-        prefs.pref(BrowseShelvesPref),
-        { prefs.set(BrowseShelvesPref, it) },
+        pins.shelves,
+        pins::setShelves,
         prefs.pref(BrowseShelfLabelsPref),
         { prefs.set(BrowseShelfLabelsPref, it) },
         titles.changed,
@@ -190,7 +209,7 @@ public class RoomBrowseRepository(
                     val page = search(ext, query, c, sid)
                     SourceResult(s, ext, sid, page.items, page.nextCursor, null)
                 }.getOrElse { e ->
-                    SourceResult(s, ext, sid, emptyList(), null, e.errorText())
+                    SourceResult(s, ext, sid, emptyList(), null, e.errorText(), e)
                 }
             }
         }.awaitAll()
@@ -242,6 +261,7 @@ public class RoomBrowseRepository(
             items,
             held.mapNotNull { (s, e) -> e.nextCursor?.let { s to it } }.toMap(),
             results.mapNotNull { r -> r.error?.let { r.key to it } }.toMap(),
+            results.mapNotNull { r -> r.errorCause?.let { r.key to it } }.toMap(),
         )
     }
 

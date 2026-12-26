@@ -20,26 +20,32 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 
-/** One image fills the art; from three on, the first takes two thirds and the next two stack beside it. Empty: [emptyIcon] on a plain surface. */
+/**
+ * One image fills the art; from three on, the first takes two thirds and the next two stack beside it. Empty: [emptyIcon] on a plain surface.
+ * [onLoaded] tells that the first picture there is has loaded, the one that stands for the art.
+ */
 @Composable
-fun Mosaic(thumbnails: List<String?>, emptyIcon: ImageVector, modifier: Modifier = Modifier) {
+fun Mosaic(thumbnails: List<String?>, emptyIcon: ImageVector, modifier: Modifier = Modifier, sources: List<String?> = emptyList(), onLoaded: (url: String) -> Unit = {}) {
     val p = thumbnails
     val gap = 2.dp
+    val first = p.firstOrNull { it != null }
+    val loaded = { url: String -> if (url == first) onLoaded(url) }
     Box(modifier) {
         when {
             p.isEmpty() -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
                 Icon(emptyIcon, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
             }
 
-            p.size < PREVIEW_COUNT -> MosaicTile(p[0], Modifier.fillMaxSize())
+            p.size < PREVIEW_COUNT -> MosaicTile(p[0], sources.getOrNull(0), loaded, Modifier.fillMaxSize())
 
             else -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                MosaicTile(p[0], Modifier.weight(2f).fillMaxHeight())
+                MosaicTile(p[0], sources.getOrNull(0), loaded, Modifier.weight(2f).fillMaxHeight())
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                    MosaicTile(p[1], Modifier.weight(1f).fillMaxWidth())
-                    MosaicTile(p[2], Modifier.weight(1f).fillMaxWidth())
+                    MosaicTile(p[1], sources.getOrNull(1), loaded, Modifier.weight(1f).fillMaxWidth())
+                    MosaicTile(p[2], sources.getOrNull(2), loaded, Modifier.weight(1f).fillMaxWidth())
                 }
             }
         }
@@ -47,9 +53,9 @@ fun Mosaic(thumbnails: List<String?>, emptyIcon: ImageVector, modifier: Modifier
 }
 
 @Composable
-private fun MosaicTile(thumbnail: String?, modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+private fun MosaicTile(thumbnail: String?, source: String?, onLoaded: (url: String) -> Unit, modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
     if (thumbnail != null) {
-        AsyncImage(thumbnail, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+        AsyncImage(sourceImageModel(LocalPlatformContext.current, thumbnail, source), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, onSuccess = { onLoaded(thumbnail) })
     } else {
         Icon(Icons.Default.PlayArrow, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
     }

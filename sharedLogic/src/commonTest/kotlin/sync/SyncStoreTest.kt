@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
@@ -333,6 +334,46 @@ class SyncStoreTest {
         assertEquals(a.library.db.subscriptions().get("yt", "c1")?.name, b.library.db.subscriptions().get("yt", "c1")?.name)
     }
 
+    @Test fun followStatesMergeByGenerationCompletedBaselineAndLaterBaselineTime() = runBlocking<Unit> {
+        val a = Device("a")
+        val b = Device("b")
+        b.library.db.followStates().upsert(FollowState("rss", "gen", generation = 2, baselineComplete = true, baselineAtMillis = 50))
+        a.library.db.followStates().upsert(FollowState("rss", "gen", generation = 3, baselineComplete = false))
+        b.library.db.followStates().upsert(FollowState("rss", "done", generation = 2, baselineComplete = true, baselineAtMillis = 60))
+        b.library.db.followStates().upsert(FollowState("rss", "later", generation = 4, baselineComplete = true, baselineAtMillis = 80))
+        a.store.start("a")
+        b.store.start("b")
+        val seeded = b.store.after(0, "a", tables = setOf("follow_states")).single { it.pk == """["rss","done"]""" }
+        assertEquals(60L, seeded.ts)
+        // why: a's later writes are newer in the log, but the completed baseline and the later baseline time still win
+        a.library.db.followStates().upsert(FollowState("rss", "done", generation = 2, baselineComplete = false))
+        a.library.db.followStates().upsert(FollowState("rss", "later", generation = 4, baselineComplete = true, baselineAtMillis = 70))
+
+        both(a, b)
+        both(a, b)
+        val expected = mapOf(
+            "gen" to FollowState("rss", "gen", generation = 3, baselineComplete = false),
+            "done" to FollowState("rss", "done", generation = 2, baselineComplete = true, baselineAtMillis = 60),
+            "later" to FollowState("rss", "later", generation = 4, baselineComplete = true, baselineAtMillis = 80),
+        )
+        for (d in listOf(a, b)) assertEquals(expected, d.library.db.followStates().list().associateBy { it.creatorId })
+    }
+
+    @Test fun aDistrustedFollowStateLosesToThePeersRow() = runBlocking<Unit> {
+        val a = Device("a")
+        val b = Device("b")
+        a.store.start("a")
+        b.store.start("b")
+        b.library.db.followStates().upsert(FollowState("rss", "c", generation = 4, baselineComplete = true, baselineAtMillis = 100))
+        b.store.distrust(setOf("follow_states"))
+        assertEquals(0L, checkNotNull(b.store.logged("follow_states", """["rss","c"]""")).ts)
+        a.library.db.followStates().upsert(FollowState("rss", "c", generation = 3, baselineComplete = false))
+
+        val result = pull(b, a)
+        assertEquals(1, result.applied)
+        assertEquals(FollowState("rss", "c", generation = 3, baselineComplete = false), b.library.db.followStates().get("rss", "c"))
+    }
+
     @Test fun changesTravelThroughAThirdDevice() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
@@ -412,6 +453,17 @@ class SyncStoreTest {
         val r = pull(b, a)
         assertEquals(1, r.rejected)
         assertNull(b.library.db.extensions().installed("victim"))
+    }
+
+    @Test fun aRowUnderABuiltInIdIsRejected() = runBlocking<Unit> {
+        val keys = Keys()
+        val a = device("a")
+        val b = device("b")
+        a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
+        a.library.db.extensions().upsertInstalled(signedExtension(keys, "https://repo", "@fake", "1.0.0"))
+        val r = pull(b, a)
+        assertEquals(1, r.rejected)
+        assertNull(b.library.db.extensions().installed("@fake"))
     }
 
     @Test fun aRowWhoseVersionIsNotTheSignedManifestsIsRejected() = runBlocking<Unit> {

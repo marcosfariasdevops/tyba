@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentGateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.DeArrowConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
@@ -31,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Handoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrandingContext
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
@@ -47,14 +47,15 @@ import kotlinx.coroutines.launch
 
 /**
  * What the app shell draws from the settings and the repositories (docs/ui.md): the look, the shortcuts, the DeArrow setup the cards read,
- * the unread count on the Library icon and where the floating mini-player sits.
+ * the Inbox's count on the Feed icon and where the floating mini-player sits.
  */
 @Immutable
 internal data class AppUiState(
     val look: Appearance = Appearance(),
     val keymap: Keymap = Keymap.Default,
     val deArrow: DeArrowConfig? = null,
-    val unreadUpdates: Int = 0,
+    /** The pending Inbox groups, whatever the Feed's own filters show of them. */
+    val inboxPending: Int = 0,
     val miniPlayerAnchor: MiniPlayerAnchor = MiniPlayerAnchorPref.default,
 )
 
@@ -65,14 +66,14 @@ internal class HandoffParts(val sync: SyncService, val watchTogether: WatchToget
 internal class ShellImages(val branding: BrandingCache, val device: DeviceState)
 
 /**
- * The app shell's state (docs/ui.md), over [prefs], [streams], [updates], the installed [extensions], the content [gates] and the [images]' parts;
+ * The app shell's state (docs/ui.md), over [prefs], [streams], [inbox], the installed [extensions], the content [gates] and the [images]' parts;
  * App's own, not a back stack entry's, as it lives as long as the window. Taking the toggles and moves as events keeps the shell's composables off
  * the settings store.
  */
 internal class AppViewModel(
     private val prefs: PrefStore,
     streams: StreamRepository,
-    updates: UpdatesRepository,
+    inbox: InboxRepository,
     private val handoff: HandoffParts,
     extensions: ExtensionRepository,
     gates: ContentGateUseCase,
@@ -87,9 +88,9 @@ internal class AppViewModel(
         prefs.appearance().onStart { emit(Appearance()) },
         keymap,
         streams.deArrowConfig().onStart { emit(null) },
-        updates.unread().onStart { emit(0) },
+        inbox.pendingGroupCount().onStart { emit(0) },
         anchor,
-    ) { look, keys, deArrow, unread, at -> AppUiState(look, keys, deArrow, unread, at) }
+    ) { look, keys, deArrow, pending, at -> AppUiState(look, keys, deArrow, pending, at) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), AppUiState(keymap = keymap.value, miniPlayerAnchor = anchor.value))
 
     /** The app's language tag, null to follow the system; stored on the first frame, as the whole tree is drawn in it. */

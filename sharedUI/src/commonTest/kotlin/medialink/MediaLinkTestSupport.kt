@@ -25,7 +25,7 @@ internal fun testMediaLinkViewModel(graph: TestGraph, route: MediaLinkRoute, han
     mediaLinkItemStatus(graph),
     mediaLinkItemActions(graph),
     LayoutDensityUseCase(graph.prefs),
-    InstalledSourcesUseCase(graph.extensions, graph.prefs),
+    InstalledSourcesUseCase(graph.extensions, graph.prefs, graph.get()),
     ContentGateUseCase(graph.prefs, graph.gatekeeper),
     LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
     route,

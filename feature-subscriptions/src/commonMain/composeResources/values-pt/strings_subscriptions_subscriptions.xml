@@ -1,12 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="subs_empty">Nenhuma inscrição ainda. Busque em Explorar, ou adicione um feed ou importe em Configurações › Dados e backup.</string>
+    <string name="subs_empty">Nenhuma inscrição ainda. Busque em Explorar, adicione um feed em Configurações › Feed e biblioteca ou importe em Configurações › Dispositivos, sincronização e backup.</string>
     <string name="subs_source_missing">%1$s · nenhuma extensão instalada</string>
     <string name="subs_groups_menu">Grupos…</string>
     <string name="subs_groups_title">Grupos</string>
     <string name="subs_groups_none">Nenhum grupo ainda. Crie um em Gerenciar grupos.</string>
     <string name="subs_always_archive">Sempre arquivar</string>
     <string name="subs_always_archive_on">Sempre arquivado</string>
-    <string name="subs_group_empty">Nenhum canal neste grupo ainda.</string>
     <string name="subs_failed_badge">A última atualização falhou</string>
+    <string name="subs_search">Pesquisar inscrições</string>
+    <plurals name="subs_new">
+        <item quantity="one">%1$d novo</item>
+        <item quantity="other">%1$d novos</item>
+    </plurals>
+    <string name="subs_up_to_date">Em dia</string>
+    <string name="subs_unchecked">Ainda não verificada</string>
+    <string name="subs_not_in_inbox">Fora de Pendentes</string>
+    <string name="subs_no_extension">Nenhuma extensão instalada</string>
+    <string name="subs_sort">Ordenar</string>
+    <string name="subs_sort_name">Nome</string>
+    <string name="subs_sort_new">Novidades</string>
+    <string name="subs_sort_added">Seguidas recentemente</string>
+    <string name="subs_sort_frequent">Publicam com mais frequência</string>
+    <string name="subs_add">Adicionar inscrições</string>
+    <string name="subs_add_find">Buscar em Explorar</string>
+    <string name="subs_add_feed">Adicionar um feed</string>
+    <string name="subs_add_import">Importar inscrições</string>
+    <string name="subs_transfer">Importar e exportar</string>
+    <string name="subs_bell">Avisos de %1$s: %2$s</string>
+    <string name="subs_bell_off">desativados nas Configurações</string>
+    <string name="subs_bell_default_off">Padrão, desativados</string>
+    <string name="subs_bell_settings">Ativar Novos envios nas Configurações</string>
+    <string name="subs_more">Mais opções de %1$s</string>
 </resources>

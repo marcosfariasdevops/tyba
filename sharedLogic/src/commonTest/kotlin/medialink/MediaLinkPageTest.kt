@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
@@ -15,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
@@ -24,8 +26,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
@@ -60,7 +67,7 @@ globalThis.extension = {
     await http.get("https://example.org/series/" + id);
     const d = DATA[id];
     if (!d || d.fail) throw new Error("gone");
-    return { id, title: d.title, url: "https://example.org/s/" + id, poster: d.poster, sections: [{ id: "s1", title: "S1", number: 1 }] };
+    return { id, title: d.title, url: "https://example.org/s/" + id, poster: d.poster, contentRating: d.rating, sections: [{ id: "s1", title: "S1", number: 1 }] };
   },
   async section(id, sectionId, cursor) {
     await http.get("https://example.org/section/" + id);
@@ -74,6 +81,9 @@ class MediaLinkPageTest {
     private val t0 = 1_700_000_000_000L
 
     private val calls = copyOnWriteList<String>()
+
+    /** The url that never answers. */
+    private var held: String? = null
 
     private val yt = Subscription("ch.yt", "UCa", "Alice")
     private val ptKey = MemberKey("ch.pt", SubscriptionKind.CHANNEL, "alice")
@@ -89,9 +99,10 @@ class MediaLinkPageTest {
         return """"$id": {"name": "$name", "avatar": $a, "fail": $fail, "items": $items}"""
     }
 
-    private fun ser(id: String, title: String = "Show", poster: String? = null, fail: Boolean = false, entries: String = "[]"): String {
+    private fun ser(id: String, title: String = "Show", poster: String? = null, fail: Boolean = false, entries: String = "[]", rating: String? = null): String {
         val p = quoted(poster)
-        return """"$id": {"title": "$title", "poster": $p, "fail": $fail, "entries": $entries}"""
+        val r = quoted(rating)
+        return """"$id": {"title": "$title", "poster": $p, "fail": $fail, "entries": $entries, "rating": $r}"""
     }
 
     private fun upload(id: String, title: String, at: Long, dur: Long = 600) = """{"id": "$id", "title": "$title", "at": $at, "dur": $dur}"""
@@ -102,6 +113,7 @@ class MediaLinkPageTest {
         val l = testGraph(
             extensionHttp = HttpFetcher {
                 calls.add(it.url)
+                if (it.url == held) awaitCancellation()
                 HttpResponse(it.url, 200, emptyMap(), "{}")
             },
         )
@@ -164,6 +176,12 @@ class MediaLinkPageTest {
         assertTrue(page.recent.none { it.item.title == "Beta" })
     }
 
+    @Test fun aSeriesMemberHasTheRatingItsSourceGaveIt() = runBlocking<Unit> {
+        val lib = graph(ser("sb", "Show B", rating = "erotica"), chan("alice"))
+        val id = lib.mediaLinkRepository.newMediaLink(NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
+        assertEquals(mapOf(seriesB.memberKey to ContentRating.EROTICA, ptKey to null), lib.settled(id).members.associate { it.view.key to it.rating })
+    }
+
     @Test fun recentMergesAFollowedMembersFeedAndAnUnfollowedMembersFirstPageNewestFirst() = runBlocking<Unit> {
         val lib = graph(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(yt))
@@ -223,6 +241,19 @@ class MediaLinkPageTest {
         assertTrue(page.continues.all { it.next.resume })
     }
 
+    @Test fun aSeriesThatTakesLongHoldsBackNoOtherContinue() = runBlocking<Unit> {
+        val lib = graph(
+            ser("sa", entries = "[" + episode("a1", 1, t0) + "," + episode("a2", 2, t0) + "]"),
+            ser("sb", entries = "[" + episode("b1", 1, t0) + "," + episode("b2", 2, t0) + "]"),
+        )
+        held = "https://example.org/section/sa"
+        lib.db.subscriptions().insertIgnore(listOf(seriesA, seriesB))
+        val id = lib.mediaLinkRepository.newMediaLink(seriesA.asMember(ContentType.VIDEO), seriesB.asMember(ContentType.VIDEO))
+        lib.history.markWatched(watch(seriesA, "a1", 1.0))
+        lib.history.markWatched(watch(seriesB, "b1", 1.0))
+        assertEquals(listOf("b2"), lib.settled(id) { it.continues.isNotEmpty() }.continues.map { it.next.item.itemId })
+    }
+
     @Test fun aFailingUnfollowedMemberShowsItsErrorAndTheOthersItemsStillShow() = runBlocking<Unit> {
         val lib = graph(chan("alice", fail = true))
         lib.db.subscriptions().insertIgnore(listOf(yt))
@@ -267,8 +298,11 @@ class MediaLinkPageTest {
         assertNotNull(series)
         assertEquals(SubscriptionKind.SERIES, series.kind)
         assertEquals(listOf(true, true), lib.settled(id).members.map { it.view.followed })
+        assertTrue(lib.db.tracked().list().isEmpty(), "following a member does not save it to the library")
+        lib.tracking.save(TrackedWork("se.b", "sb", ContentType.VIDEO, "Show B", addedAtMillis = 1, updatedAtMillis = 1))
         lib.mediaLinkRepository.unfollowMember(id, ptKey)
         lib.mediaLinkRepository.unfollowMember(id, seriesB.memberKey)
+        assertNotNull(lib.db.tracked().get("se.b", "sb"), "unfollowing a member keeps it in the library")
         assertNull(lib.db.subscriptions().get("ch.pt", "alice"))
         assertNull(lib.db.subscriptions().get("se.b", "sb"))
         assertEquals(setOf(ptKey, seriesB.memberKey), lib.db.mediaLinks().members(id).map { it.key }.toSet())
@@ -313,5 +347,26 @@ class MediaLinkPageTest {
             }
         }
         assertEquals(1, calls.count { it.contains("/uploads/alice") }, "fetched: $calls")
+    }
+
+    @Test fun aRetryFetchesOnlyTheMembersThatFailedAndKeepsTheOthersItems() = runBlocking<Unit> {
+        val lib = graph(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"), chan("bob", fail = true))
+        val bob = MemberKey("ch.yt", SubscriptionKind.CHANNEL, "bob")
+        val id = lib.mediaLinkRepository.newMediaLink(NewMember(ptKey, "Alice", type = ContentType.VIDEO), NewMember(bob, "Bob", type = ContentType.VIDEO))
+        val retries = MutableStateFlow(0)
+        val pages = copyOnWriteList<MediaLinkPage>()
+        val watching = launch { lib.mediaLinkRepository.mediaLinkPage(id, retries.drop(1)).filterNotNull().collect { pages.add(it) } }
+        withTimeout(10_000) {
+            while (pages.none { p -> p.members.none { it.loading } }) delay(10)
+            retries.value = 1
+            while (calls.count { it.contains("/creator/bob") } < 2) delay(10)
+            while (pages.last().members.any { it.loading }) delay(10)
+        }
+        watching.cancel()
+        assertEquals(1, calls.count { it.contains("/creator/alice") }, "fetched: $calls")
+        assertEquals(1, calls.count { it.contains("/uploads/alice") }, "fetched: $calls")
+        val shown = pages.dropWhile { it.ids().isEmpty() }
+        assertTrue(shown.isNotEmpty() && shown.all { it.ids() == listOf("p1") })
+        assertNotNull(pages.last().members.first { it.view.key == bob }.error)
     }
 }

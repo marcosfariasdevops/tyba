@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HeldType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -55,6 +56,28 @@ class FeedExclusionsTest {
         assertEquals(emptyList(), l.feedIds(FeedFilter(types = setOf(ContentType.VIDEO), excludedTypes = setOf(ContentType.VIDEO))))
     }
 
+    @Test fun anExcludedSourceDropsItsItemsInEveryModeAndWinsOverAnInclusion() = runBlocking<Unit> {
+        val l = seeded()
+        for (mode in listOf(CategoryMode.CHANNEL, CategoryMode.VIDEO)) {
+            l.groups.setCategoryMode(mode)
+            for (recent in listOf(false, true)) {
+                suspend fun ids(filter: FeedFilter) = l.feedIds(if (recent) filter.copy(recentSinceMillis = 0, recentNowMillis = day) else filter)
+                assertEquals(listOf("v3", "v4"), ids(FeedFilter(excludedSources = setOf("a"))), "$mode $recent")
+                assertEquals(allIds, ids(FeedFilter(excludedSources = setOf("gone"))), "$mode $recent")
+                assertEquals(emptyList(), ids(FeedFilter(excludedSources = setOf("a", "b"))), "$mode $recent")
+                assertEquals(emptyList(), ids(FeedFilter(sources = setOf("a"), excludedSources = setOf("a"))), "$mode $recent")
+                assertEquals(listOf("v4"), ids(FeedFilter(categories = setOf("Gaming"), excludedSources = setOf("a"))), "$mode $recent")
+                assertEquals(listOf("v3"), ids(FeedFilter(excludedCategories = setOf("Gaming"), excludedSources = setOf("a"))), "$mode $recent")
+            }
+        }
+    }
+
+    @Test fun aPageStaysFullWhileMoreItemsOutsideAnExcludedSourceMatch() = runBlocking<Unit> {
+        val l = seeded()
+        l.db.feed().upsertAll((10..60).map { FeedItem("a", "x$it", "c1", "C1", ContentType.VIDEO, "X$it", "x$it", publishedAtMillis = it.toLong()) })
+        assertEquals(listOf("v3", "v4"), l.feed.items(FeedFilter(excludedSources = setOf("a")), limit = 2).first().map { it.itemId })
+    }
+
     @Test fun excludedCategoriesFollowTheModeAndKeepUnknownCategories() = runBlocking<Unit> {
         val l = seeded()
         l.groups.setCategoryMode(CategoryMode.CHANNEL)
@@ -105,8 +128,8 @@ class FeedExclusionsTest {
 
     @Test fun channelListsForTypeAndFrequencyMenusReadTheStoredData() = runBlocking<Unit> {
         val l = seeded()
-        assertEquals(setOf(ContentType.VIDEO), l.feed.subscriptionItemTypes().first()[SubKey("a", "c1")])
-        assertEquals(setOf(ContentType.PODCAST), l.feed.subscriptionItemTypes().first()[SubKey("a", "c2")])
+        assertEquals(setOf(HeldType(ContentType.VIDEO, series = false)), l.feed.subscriptionItemTypes().first()[SubKey("a", "c1")])
+        assertEquals(setOf(HeldType(ContentType.PODCAST, series = false)), l.feed.subscriptionItemTypes().first()[SubKey("a", "c2")])
         val frequencies = l.feed.subscriptionFrequencies().first()
         assertEquals(UploadFrequency.DAILY, frequencies[SubKey("a", "c1")])
         assertEquals(UploadFrequency.WEEKLY, frequencies[SubKey("a", "c2")])

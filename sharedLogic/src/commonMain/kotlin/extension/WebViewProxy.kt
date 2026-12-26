@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
-import okio.Closeable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import okio.IOException
 
 /**
@@ -26,7 +26,7 @@ public class WebViewProxy(
     public val policy: WebViewPolicy,
     proxies: LoopbackProxies,
     dial: suspend (String, Int) -> Upstream,
-) : Closeable {
+) : AutoCloseable {
     private val proxy = proxies.open(
         dial = { host, port ->
             if (!policy.isHostAllowed(host)) throw IOException("blocked host: $host")
@@ -51,7 +51,9 @@ public class WebViewProxy(
     override fun close(): Unit = proxy.close()
 }
 
-/** Opens the [WebViewProxy] of each WebView session: a loopback proxy from [proxies] that dials through [network] ([dialWebViewUpstream]). */
+/** Opens the [WebViewProxy] of each WebView session: a loopback proxy from [proxies] that dials through [relay] when routed, else [network] ([dialWebViewUpstream]). */
 public class WebViewProxies(private val network: AppNetwork, private val proxies: LoopbackProxies) {
-    public fun open(policy: WebViewPolicy): WebViewProxy = WebViewProxy(policy, proxies) { host, port -> network.dialWebViewUpstream(host, port) }
+    public fun open(policy: WebViewPolicy, relay: RelayProxy? = null): WebViewProxy = WebViewProxy(policy, proxies) { host, port ->
+        if (relay != null) relay.dial(host, port) else network.dialWebViewUpstream(host, port)
+    }
 }

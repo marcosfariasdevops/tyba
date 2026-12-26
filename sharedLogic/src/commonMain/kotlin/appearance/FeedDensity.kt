@@ -20,23 +20,25 @@ public data class FeedDensity(val list: Boolean = false, val columns: Int? = nul
     public fun encode(): String = (if (list) "LIST" else "GRID") + ":" + (columns?.toString() ?: "AUTO")
 }
 
+/** A screen with a layout of its own: [setting] is its key, [autoCardDp] and [minCardDp] how wide its card is; a [rowCard] holds its text beside its picture, so one alone fits a phone. */
 // why: the `device.` prefix keeps these out of backups, because a phone and a desktop want different layouts
 public enum class LayoutScreen(
     public val setting: String,
     public val default: FeedDensity,
     public val autoCardDp: Int = FEED_AUTO_CARD_DP,
     public val minCardDp: Int = FEED_MIN_CARD_DP,
+    public val rowCard: Boolean = false,
 ) {
     FEED("device.feed.density", FeedDensity.AUTO),
     FEED_COMICS("device.feed.comics.density", FeedDensity.AUTO, COMIC_AUTO_CARD_DP, COMIC_MIN_CARD_DP),
     HISTORY("device.history.density", FeedDensity.AUTO),
-    DOWNLOADS("device.downloads.density", FeedDensity.AUTO),
+    DOWNLOADS("device.downloads.density", FeedDensity.LIST),
     BROWSE("device.browse.density", FeedDensity.AUTO),
     CHANNEL("device.channel.density", FeedDensity.AUTO),
     REMOTE_PLAYLIST("device.remotePlaylist.density", FeedDensity.AUTO),
     PLAYLISTS("device.playlists.density", FeedDensity.AUTO, PLAYLIST_AUTO_CARD_DP, PLAYLIST_MIN_CARD_DP),
     PLAYLIST("device.playlist.density", FeedDensity.LIST),
-    SUBSCRIPTIONS("device.subscriptions.density", FeedDensity.AUTO, CHANNEL_AUTO_CARD_DP, CHANNEL_MIN_CARD_DP),
+    SUBSCRIPTIONS("device.subscriptions.density", FeedDensity.AUTO, FOLLOW_AUTO_CARD_DP, FOLLOW_MIN_CARD_DP, rowCard = true),
     GROUPS("device.groups.density", FeedDensity.AUTO, PLAYLIST_AUTO_CARD_DP, PLAYLIST_MIN_CARD_DP),
     SERIES("device.series.density", FeedDensity.AUTO),
     SEARCH("device.search.density", FeedDensity.LIST),
@@ -51,8 +53,10 @@ public enum class LayoutScreen(
 
 public const val PLAYLIST_AUTO_CARD_DP: Int = 300
 public const val PLAYLIST_MIN_CARD_DP: Int = 240
-public const val CHANNEL_AUTO_CARD_DP: Int = 120
-public const val CHANNEL_MIN_CARD_DP: Int = 100
+
+/** A follow's card has an avatar, a name and two buttons on one line. */
+public const val FOLLOW_AUTO_CARD_DP: Int = 304
+public const val FOLLOW_MIN_CARD_DP: Int = 260
 
 /** The Comics feed's cover cards are portrait pages, so they fit narrower than a video card: auto width and the narrowest a column is allowed. */
 public const val COMIC_AUTO_CARD_DP: Int = 160
@@ -98,9 +102,13 @@ public fun maxColumns(list: Boolean, widthDp: Int, minCardDp: Int = FEED_MIN_CAR
 public fun feedColumns(density: FeedDensity, widthDp: Int, autoCardDp: Int = FEED_AUTO_CARD_DP, minCardDp: Int = FEED_MIN_CARD_DP, compactWindow: Boolean = false): Int = density.columns?.coerceIn(1, maxColumns(density.list, widthDp, minCardDp))
     ?: if (density.list) (widthDp / LIST_AUTO_COLUMN_DP).coerceIn(1, 3) else (widthDp / if (compactWindow) minOf(autoCardDp, COMPACT_AUTO_CARD_DP) else autoCardDp).coerceIn(1, FEED_MAX_GRID)
 
-public fun LayoutScreen.columnsFor(density: FeedDensity, widthDp: Int, compactWindow: Boolean = false): Int = feedColumns(density, widthDp, autoCardDp, minCardDp, compactWindow)
+public fun LayoutScreen.columnsFor(density: FeedDensity, widthDp: Int, compactWindow: Boolean = false): Int = if (rowCard && !density.list) {
+    (density.columns ?: (widthDp / autoCardDp)).coerceIn(1, maxColumnsFor(false, widthDp))
+} else {
+    feedColumns(density, widthDp, autoCardDp, minCardDp, compactWindow)
+}
 
-public fun LayoutScreen.maxColumnsFor(list: Boolean, widthDp: Int): Int = maxColumns(list, widthDp, minCardDp)
+public fun LayoutScreen.maxColumnsFor(list: Boolean, widthDp: Int): Int = if (rowCard && !list) (widthDp / minCardDp).coerceIn(1, FEED_MAX_GRID) else maxColumns(list, widthDp, minCardDp)
 
 /** Null (the default) so [PrefStore.set] stores every value: CHANNEL and REMOTE_PLAYLIST follow BROWSE only while their own key is unset. */
 public val LayoutScreen.pref: Pref<FeedDensity?>

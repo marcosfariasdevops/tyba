@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -12,6 +13,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorksState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
@@ -24,18 +28,29 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
@@ -53,8 +68,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.BookFileImport
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.importBookFile
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkEvents
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -63,6 +80,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -75,7 +93,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The dialogs and sheets of the series page that stay open across process death (a volume dialog holds a shelf's own objects, so it stays in the page). */
-internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, DOWNLOAD, COVER }
+internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER }
 
 /** The bytes of a custom cover; a class of its own, with identity equality, so the state holds no bare array. */
 internal class CustomCover(val bytes: ByteArray)
@@ -95,7 +113,7 @@ internal data class SeriesSettings(
 /**
  * What the page's items and dialogs read (docs/ui.md): every item's status ([statuses]), the own covers by source and ref ([covers], an own volume's
  * among them), the trackers the user is signed in to ([trackers]) and the work's links on them ([trackerLinks]), and the groups the Follow dialog
- * offers ([grouped], loaded only while it is open).
+ * offers ([grouped], loaded only while it is open), and the entries waiting in the Inbox, by item id ([pending]).
  */
 internal data class SeriesItems(
     val statuses: ItemStatuses = ItemStatuses.EMPTY,
@@ -103,6 +121,7 @@ internal data class SeriesItems(
     val trackers: List<TrackerService> = emptyList(),
     val trackerLinks: Map<TrackerService, String> = emptyMap(),
     val grouped: GroupedSubscriptions? = null,
+    val pending: Set<String> = emptySet(),
 )
 
 /**
@@ -121,10 +140,14 @@ internal data class SeriesUiState(
     val hasCopy: Boolean = true,
     val reload: Int = 0,
     val refreshing: Boolean = false,
+    /** The rating kept from an earlier load, for the content gate while this one runs; null when none is. */
+    val storedRating: ContentRating? = null,
     val dialogs: Set<SeriesDialog> = emptySet(),
     val trackerLinking: TrackerService? = null,
     val settings: SeriesSettings = SeriesSettings(),
     val items: SeriesItems = SeriesItems(),
+    /** What the page of a torrent shows of it; null on any other page. */
+    val torrent: TorrentPage? = null,
 ) {
     /** The series is followed (a subscription of its kind). */
     val followed: Boolean get() = subscription?.kind == SubscriptionKind.SERIES
@@ -155,6 +178,13 @@ internal class SeriesViewModel(
     titles: TitlesChangesUseCase,
     linkTrust: LinkTrustUseCase,
     titleLanguagesUseCase: TitleLanguagesUseCase,
+    inbox: InboxRepository,
+    private val history: HistoryRepository,
+    private val channels: ChannelRepository,
+    private val torrents: AddedTorrents,
+    torrentLayer: Torrents,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val background: CoroutineScope,
     private val route: SeriesRoute,
     private val handle: SavedStateHandle,
     /** Where the local copy's file check runs. */
@@ -165,6 +195,7 @@ internal class SeriesViewModel(
 
     // why: docs/reader.md, a book on this device has no source to follow; its copy may be missing (never imported here, or removed)
     private val isLocal = source == LOCAL_SOURCE
+    private val isTorrent = source == TORRENT_SOURCE
     private val reloads = MutableStateFlow(0)
     private val copyChanges = MutableStateFlow(0)
     private val refreshing = MutableStateFlow(false)
@@ -192,6 +223,7 @@ internal class SeriesViewModel(
         reloads,
         refreshing,
     ) { browses, cover, copy, reload, busy -> Extras(browses, cover, copy, reload, busy) }
+        .combine(flow { emit(seriesRepository.storedRating(source, seriesId)) }.onStart<ContentRating?> { emit(null) }) { extras, rating -> extras.copy(rating = rating) }
 
     private val dialogs = combine(openDialogs, linking) { open, service ->
         Dialogs(SeriesDialog.entries.filter { it.name in open }.toSet(), TrackerService.entries.firstOrNull { it.name == service })
@@ -211,6 +243,9 @@ internal class SeriesViewModel(
 
     private val trackers: Flow<List<TrackerService>> = combine(TrackerService.entries.map { s -> prefs.pref(trackerAccountPref(s)).map { a -> s.takeIf { a != null } } }) { it.filterNotNull() }
 
+    // why: an entry stops being new once it is opened or cleared from the Inbox, whatever its progress says (docs/library.md)
+    private val pending: Flow<Set<String>> = inbox.entries(InboxGroupKey.Series(WorkKey(source, seriesId))).map { events -> events.map { it.itemId }.toSet() }
+
     private val items = combine(
         itemStatus.statuses().onStart { emit(itemStatus.statusesNow()) },
         artwork.customCovers().onStart { emit(emptyMap()) },
@@ -219,10 +254,30 @@ internal class SeriesViewModel(
         // why: the groups are read only while the Follow dialog is open
         openDialogs.map { SeriesDialog.FOLLOW.name in it }.distinctUntilChanged().flatMapLatest { open -> if (open) groups.grouped() else flowOf(null) },
     ) { statuses, covers, signedIn, linked, grouped -> SeriesItems(statuses, covers, signedIn, linked, grouped) }
+        .combine(pending.onStart { emit(emptySet()) }) { items, ids -> items.copy(pending = ids) }
+
+    private val torrent: Flow<TorrentPage?> = if (isTorrent) combine(flowOf(torrentLayer.available), torrents.torrent(seriesId), prefs.pref(TorrentsOnPref), torrentLayer.access, torrents.kept(seriesId), ::TorrentPage) else flowOf(null)
 
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
-        SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, o.dialogs, o.trackerLinking, s, i)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
+        SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
+    }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
+
+    // why: who published the series is known once it loads
+    private val worksOf: StateFlow<ChannelWorks?> = data.map { it.info?.series?.creator?.id }.distinctUntilChanged().map { id -> id?.let { channels.works(viewModelScope, source, it) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
+
+    /** How far back the channel of a series that was put together by names was read; without works for every other series. */
+    val works: StateFlow<WorksState> = worksOf.flatMapLatest { it?.state ?: flowOf(WorksState()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), WorksState())
+
+    /** Reads older messages of that channel, then the entries again. */
+    fun readOlder() {
+        val reading = worksOf.value?.readOlder() ?: return
+        viewModelScope.launch {
+            reading.join()
+            seriesRepository.forgetPages(source, seriesId)
+            reload()
+        }
+    }
 
     /** The stored languages the user reads, raw (comma-separated); the page resolves them against the app language. */
     val keptLanguages: StateFlow<String> = prefs.prefState(KeptLanguagesPref)
@@ -245,12 +300,20 @@ internal class SeriesViewModel(
     init {
         // why: the open work loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
         viewModelScope.launch { titles.changes(source).collect { if (it > 0) reload() } }
+        if (isTorrent) {
+            // why: a torrent that was not here can be added while its page is open
+            viewModelScope.launch { combine(prefs.pref(TorrentsOnPref), torrents.torrent(seriesId).map { it != null }) { on, here -> on && here }.distinctUntilChanged().collect { if (it) torrents.search(seriesId) } }
+            viewModelScope.launch { torrents.torrent(seriesId).map { it?.content != null }.distinctUntilChanged().drop(1).collect { reload() } }
+        }
     }
 
     /** Loads the series again, keeping what shows until the new arrives. */
     fun reload() {
         reloads.update { it + 1 }
     }
+
+    /** What Continue opens where the page does not know it ([SeriesContinue.known]); null when nothing follows the entry finished last. Source errors propagate. */
+    suspend fun entryToContinue(): PlayItem? = seriesRepository.entryToContinue(source, seriesId)
 
     /** A pull to refresh or a changed language: loads again with the loading bar on until [settled]. */
     fun refresh() {
@@ -298,6 +361,12 @@ internal class SeriesViewModel(
         viewModelScope.launch { subscriptions.setNotify(sub, mode) }
     }
 
+    /** Shows or hides the followed series' pending entries in the Inbox. */
+    fun setShowInInbox(shown: Boolean) {
+        val sub = uiState.value.subscription ?: return
+        viewModelScope.launch { subscriptions.setShowInInbox(sub, shown) }
+    }
+
     /** Saves [tags] as the languages of [series]' entries (empty for the default) and loads the entries again. */
     fun pickLanguages(series: Series, tags: List<String>) {
         viewModelScope.launch {
@@ -318,14 +387,37 @@ internal class SeriesViewModel(
     /** Queues [chapters] for download; the number queued, 0 when every one was there already. */
     suspend fun downloadChapters(chapters: List<SeriesChapter>): Int = downloads.downloadChapters(chapters)
 
+    /**
+     * Marks the picked [entries] finished, or not, together: finished, each in the release its row opens unless it is finished in another already; not
+     * finished, in every release that was ([EntryTranslations.toMark]).
+     */
+    fun mark(entries: List<EntryTranslations>, finished: Boolean) {
+        val statuses = uiState.value.items.statuses
+        val changed = entries.flatMap { e -> e.toMark(finished) { statuses.status(source, it.id).watched } }
+        // why: a large selection takes a while, and leaving the page meanwhile must not cut it short
+        background.launch { if (finished) history.markWatched(changed.map { it.toPlayItem(source) }) else history.markUnwatched(source, changed.map { it.id }) }
+    }
+
+    /** Marks [item] finished, or not (a book on this device, which has no row of its own to do it from). */
+    fun mark(item: PlayItem, finished: Boolean) {
+        background.launch { if (finished) history.markWatched(item) else history.markUnwatched(item.source, item.itemId) }
+    }
+
+    /** Queues the picked [entries], each in the release its row opens; one already downloaded or that cannot be opened is left out. Returns how many were queued. */
+    suspend fun download(entries: List<EntryTranslations>): Int {
+        val statuses = uiState.value.items.statuses
+        return downloadChapters(entries.map { it.shown }.filter { it.unavailable == null && !statuses.status(source, it.id).downloaded }.map { SeriesChapter(it.toPlayItem(source), read = false, downloaded = false) })
+    }
+
     /** Imports a book file the page picked (a book on this device whose copy is missing, or another one). */
     suspend fun importBook(bytes: ByteArray, fileName: String?): BookFileImport = importBookFile(localBooks, bytes, fileName)
 
-    /** Follows [series] into the groups [groupIds] and the new groups [names]. */
+    /** Follows [series] into the groups [groupIds] and the new groups [names]; it does not save it in the library. */
     suspend fun follow(series: Series, groupIds: Set<Long>, names: List<String>) {
         seriesRepository.followSeries(source, series, groupIds, names)
     }
 
+    /** Stops following; a work saved in the library stays there. */
     fun unfollow() {
         viewModelScope.launch { subscriptions.remove(source, seriesId) }
     }
@@ -333,22 +425,15 @@ internal class SeriesViewModel(
     /** A blank row for [series] to start tracking from. */
     fun newWork(series: Series): TrackedWork = tracking.newWork(source, series)
 
-    /** Saves the tracking [row]; [follow] is what the dialog asks for, which asks for the groups when it turns following on. */
-    fun save(row: TrackedWork, follow: Boolean) {
-        val followed = uiState.value.followed
+    /** Saves the work in the library as [row]. It follows nothing: that is [follow]'s. */
+    fun save(row: TrackedWork) {
         viewModelScope.launch { tracking.save(row) }
-        if (follow && !followed) show(SeriesDialog.FOLLOW)
-        if (!follow && followed) unfollow()
     }
 
-    /** Stops tracking, and unfollows when it was followed. */
+    /** Takes the work out of the library; it stays followed when it was. */
     fun removeTracking() {
-        val followed = uiState.value.followed
         hide(SeriesDialog.EDIT)
-        viewModelScope.launch {
-            tracking.untrack(source, seriesId)
-            if (followed) subscriptions.remove(source, seriesId)
-        }
+        viewModelScope.launch { tracking.untrack(source, seriesId) }
     }
 
     /** Removes the book's copy on this device and checks the page again. */
@@ -356,6 +441,25 @@ internal class SeriesViewModel(
         viewModelScope.launch {
             localBooks.removeCopy(seriesId)
             bookImported()
+        }
+    }
+
+    /** Asks again for the torrent's list of files. */
+    fun lookAgain() {
+        viewModelScope.launch { torrents.search(seriesId) }
+    }
+
+    /** Adds the torrent from the link that the history or the library keeps of it. */
+    fun addKept() {
+        val link = uiState.value.torrent?.kept ?: return
+        viewModelScope.launch { torrents.add(link) }
+    }
+
+    /** Forgets the torrent, then tells [done]. */
+    fun removeTorrent(done: () -> Unit) {
+        viewModelScope.launch {
+            torrents.remove(seriesId)
+            done()
         }
     }
 
@@ -385,16 +489,21 @@ internal class SeriesViewModel(
         viewModelScope.launch { if (size == null) seriesRepository.clearGrouping(source, seriesId) else seriesRepository.setGrouping(source, seriesId, size, overSource) }
     }
 
+    /** Deletes the own volumes for groups of [size], or for the source's own sections when null. */
+    fun replaceVolumes(size: Int?, overSource: Boolean) {
+        viewModelScope.launch { seriesRepository.replaceCustomVolumes(source, seriesId, size, overSource) }
+    }
+
     fun restoreVolumes() {
         viewModelScope.launch { seriesRepository.clearCustomVolumes(source, seriesId) }
     }
 
     /** The volume dialogs' changes. */
-    val volumeEvents: VolumeEvents = VolumeEvents(::addVolume, ::updateVolume, ::moveToVolume, ::group, ::restoreVolumes)
+    val volumeEvents: VolumeEvents = VolumeEvents(::addVolume, ::updateVolume, ::moveToVolume, ::group, ::replaceVolumes, ::restoreVolumes)
 
     private data class Data(val info: SeriesInfo?, val subscription: Subscription?, val tracked: TrackedWork?, val allTracked: List<TrackedWork>, val continuing: SeriesContinue?)
 
-    private data class Extras(val browsesTags: Boolean, val customCover: CustomCover?, val hasCopy: Boolean, val reload: Int, val refreshing: Boolean)
+    private data class Extras(val browsesTags: Boolean, val customCover: CustomCover?, val hasCopy: Boolean, val reload: Int, val refreshing: Boolean, val rating: ContentRating? = null)
 
     private data class Dialogs(val dialogs: Set<SeriesDialog>, val trackerLinking: TrackerService?)
 

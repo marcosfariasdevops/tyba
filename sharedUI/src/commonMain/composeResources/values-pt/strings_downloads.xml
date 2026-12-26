@@ -1,10 +1,16 @@
 <resources>
     <string name="downloads_empty">Nada baixado ainda.</string>
     <string name="downloads_section_empty">Nenhum</string>
+    <string name="downloads_downloading">Baixando</string>
+    <string name="downloads_on_device">Neste dispositivo</string>
+    <string name="downloads_used">%1$s em uso</string>
+    <string name="downloads_free">%1$s livres</string>
+    <string name="downloads_storage">Armazenamento</string>
     <string name="downloads_queued">Na fila</string>
     <string name="downloads_progress">%1$s de %2$s</string>
     <string name="downloads_paused">Pausado</string>
     <string name="downloads_unavailable">Download indisponível</string>
+    <string name="downloads_forbidden">Quem publicou não permite cópias</string>
     <string name="downloads_missing">Arquivo ausente</string>
     <string name="downloads_pinned">Fixado</string>
     <string name="downloads_audio">Só áudio</string>
@@ -27,21 +33,10 @@
         <item quantity="one">%1$d capítulo · %2$s</item>
         <item quantity="other">%1$d capítulos · %2$s</item>
     </plurals>
-    <string name="downloads_filter_comics">Quadrinhos</string>
-    <string name="downloads_filter_videos">Vídeos</string>
     <string name="downloads_in_progress">Em andamento · %1$d</string>
-    <string name="downloads_none_in_progress">Nada sendo baixado</string>
-    <plurals name="downloads_comics_section">
-        <item quantity="one">Quadrinhos · %1$d série · %2$s</item>
-        <item quantity="other">Quadrinhos · %1$d séries · %2$s</item>
-    </plurals>
-    <plurals name="downloads_series_tile">
-        <item quantity="one">%1$d cap. · %2$s</item>
-        <item quantity="other">%1$d cap. · %2$s</item>
-    </plurals>
-    <plurals name="downloads_series_chapters">
-        <item quantity="one">%1$d de %2$d capítulo</item>
-        <item quantity="other">%1$d de %2$d capítulos</item>
+    <plurals name="downloads_series_section">
+        <item quantity="one">%1$d série · %2$s</item>
+        <item quantity="other">%1$d séries · %2$s</item>
     </plurals>
     <plurals name="downloads_series_left">
         <item quantity="one">falta %1$d</item>
@@ -64,10 +59,30 @@
         <item quantity="other">Excluir %1$d capítulos lidos?</item>
     </plurals>
     <string name="downloads_delete_read_none">Nenhum capítulo lido foi baixado</string>
-    <string name="downloads_delete_all_title">Excluir tudo de %1$s?</string>
-    <plurals name="downloads_delete_all_body">
-        <item quantity="one">%1$d capítulo será removido deste dispositivo.</item>
-        <item quantity="other">%1$d capítulos serão removidos deste dispositivo.</item>
+    <string name="downloads_delete_seen">Excluir episódios concluídos</string>
+    <plurals name="downloads_delete_seen_title">
+        <item quantity="one">Excluir %1$d episódio concluído?</item>
+        <item quantity="other">Excluir %1$d episódios concluídos?</item>
     </plurals>
-    <string name="downloads_series_downloaded">Baixados · Cap. %1$s</string>
+    <string name="downloads_delete_seen_none">Nenhum episódio concluído foi baixado</string>
+    <string name="downloads_delete_seen_chapters">Excluir capítulos concluídos</string>
+    <plurals name="downloads_delete_seen_chapters_title">
+        <item quantity="one">Excluir %1$d capítulo concluído?</item>
+        <item quantity="other">Excluir %1$d capítulos concluídos?</item>
+    </plurals>
+    <string name="downloads_delete_seen_chapters_none">Nenhum capítulo concluído foi baixado</string>
+    <string name="downloads_delete_seen_tracks">Excluir faixas concluídas</string>
+    <plurals name="downloads_delete_seen_tracks_title">
+        <item quantity="one">Excluir %1$d faixa concluída?</item>
+        <item quantity="other">Excluir %1$d faixas concluídas?</item>
+    </plurals>
+    <string name="downloads_delete_seen_tracks_none">Nenhuma faixa concluída foi baixada</string>
+    <string name="downloads_delete_all_title">Excluir tudo de %1$s?</string>
+    <string name="downloads_delete_all_body">Isso remove %1$s deste dispositivo.</string>
+    <string name="downloads_search">Pesquisar downloads</string>
+    <string name="downloads_status_active">Em andamento</string>
+    <string name="downloads_status_done">Baixado</string>
+    <string name="downloads_status_failed">Com falha</string>
+    <string name="downloads_sort_recent">Adicionados recentemente</string>
+    <string name="downloads_sort_size">Tamanho</string>
 </resources>

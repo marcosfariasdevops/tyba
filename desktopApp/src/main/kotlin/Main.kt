@@ -6,6 +6,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -27,7 +28,6 @@ import io.gitlab.marcosfariasdev.tyba.desktop.tray.TrayActions
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayMenu
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayPixmaps
 import io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewBackend
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
@@ -99,7 +100,14 @@ private suspend fun WatchTogether.endWatchForQuit(expected: ActiveWatch? = null)
     }
 }
 
-fun main() {
+// why: the launcher (packaging/flatpak/tyba.sh) hands the JVM its options in JAVA_TOOL_OPTIONS, and without the Flatpak's sandbox a browser the
+// app opens would pass them on: a Java older than 24 stops at the AOT ones
+private fun forgetLauncherOptions() {
+    if (System.getenv("APPIMAGE") != null) com.sun.jna.NativeLibrary.getInstance("c").getFunction("unsetenv").invokeInt(arrayOf<Any>("JAVA_TOOL_OPTIONS"))
+}
+
+fun main(args: Array<String>) {
+    forgetLauncherOptions()
     val dataDir = try {
         migrateDesktopData()
     } catch (e: DataDirLockedException) {
@@ -108,6 +116,8 @@ fun main() {
         kotlin.system.exitProcess(1)
     }
     prepareDataDir(dataDir)
+    // why: docs/torrents.md, the desktop starts the app again for each link or file it opens, and two apps on one library is not what the user asked for
+    if (args.isNotEmpty() && OpenRequests.handOver(dataDir, args.map(::wholePath))) return
     val scope = MainScope()
     val appVersion = AtomicReference("unknown")
     // why: read in the background, so the start never waits on it; crash reports say "unknown" until it is read, and a peer's greeting waits for it
@@ -141,13 +151,13 @@ fun main() {
     Diagnostics.watchPlayback(controller.nowPlaying, scope)
     // why: in-process queue while the app is open; unfinished rows resume at the next launch (grill §8)
     koin.get<DownloadManager>().apply {
-        start()
+        // why: scripts/dev/hot.sh runs the app on a seeded library; the start-up refresh and the download queue would rewrite its rows and reach the network
+        if (fixtureRun) koin.get<AppStartup>().skip() else start()
         watchPlayback(controller, scope, clock)
     }
     val player = koin.get<PlayerUi>()
     inhibitWhilePlaying(controller, prefs, device, scope)
-    // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0012)
-    val lock = AppLock.following(prefs, clock, scope, needsSecret = true)
+    val lock = AppLock.following(prefs, clock, scope, koin.get())
     // why: escape hatch for window managers where the app-drawn frame misbehaves
     val decorated = System.getenv("TYBA_DECORATED") == "1"
     // why: AWT's tray is XEmbed, which KDE bridges with a white fringe; a StatusNotifierWatcher on the bus takes a native item instead (docs/ui.md)
@@ -176,6 +186,11 @@ fun main() {
             }
         }
     }
+    val torrentRequests = MutableStateFlow(args.firstNotNullOfOrNull(::torrentRequest))
+    OpenRequests.listen(dataDir) { given ->
+        given.firstNotNullOfOrNull(::torrentRequest)?.let { torrentRequests.value = it }
+        scope.launch { visibility.raise() }
+    }?.let { requests -> Runtime.getRuntime().addShutdownHook(Thread(requests::close, "tyba-open-shutdown")) }
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { iconSvg.decodeToSvgPainter(Density(1f)) }
@@ -205,6 +220,9 @@ fun main() {
         val shown by visibility.state.collectAsState()
         val visible = shown.visible
         val native = shown.native
+        // why: read once, off the main thread, as it asks the session bus; until it answers nothing claims that notifications are missing
+        val service by produceState(true) { value = withContext(ioDispatcher) { notificationServiceAnswers() } }
+        val notifications = desktopNotifications(service, awtTray = shown.trayAvailable && !native)
         val texts = trayTexts()
         // why: shrinking the window around nothing would leave an empty corner window
         val togglePip = {
@@ -224,7 +242,7 @@ fun main() {
             scope.launch { visibility.show() }
             Unit
         }
-        // why: a click on a device or on Connect brings the window up first, then asks it for Settings > Devices
+        // why: a click on a device or on Connect brings the window up first, then asks it for Settings > Devices, sync & backup
         val toDevices = { request: DevicesRequest ->
             scope.launch {
                 visibility.raise()
@@ -279,11 +297,7 @@ fun main() {
                 CloseAction.Minimize -> state.isMinimized = true
 
                 // why: the video surface goes with the hidden window, so video pauses rather than play unseen; audio does not need it
-                CloseAction.Hide -> if (watch.session.value == null &&
-                    player.controller.nowPlaying.value?.let { it.audioOnly || it.item.type == ContentType.PODCAST || it.item.type == ContentType.AUDIOBOOK } != true
-                ) {
-                    platform.engine.pause()
-                }
+                CloseAction.Hide -> scope.launch { controller.pauseUnseen() }
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
@@ -305,7 +319,7 @@ fun main() {
             PipGeometry(pip, state, platform)
             val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests, watchQuit = watchQuit, confirmWatchQuit = confirmWatchQuit), lock = lock)
+                App(desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests, watchQuit = watchQuit, confirmWatchQuit = confirmWatchQuit, notifications = notifications), lock = lock, torrentRequest = torrentRequests)
                 if (controls != null) ResizeEdges(state)
             }
         }

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.ktor.http.Url
 import kotlin.time.Duration.Companion.nanoseconds
@@ -88,6 +89,14 @@ public data class WebViewPolicy(
         }
         return url.contains(pattern, ignoreCase = true)
     }
+}
+
+/** Builds the policy ExtensionRepository and QuickJsRuntime enforce: manifest domains, usable user grants and server hosts (ADR 0003). */
+internal fun webViewPolicyFor(manifest: Manifest, grantedDomains: List<String>, settings: Map<String, String>): WebViewPolicy {
+    val grants = usableGrants(manifest, grantedDomains)
+    val picked = normalizedSettings(manifest, settings)
+    val server = serverGrants(manifest, picked)
+    return WebViewPolicy(manifest.id, manifest.domains + grants + server.domains, server.exact)
 }
 
 /** Deterministic filesystem-safe directory name for [extensionId], preventing path traversal or collisions. */

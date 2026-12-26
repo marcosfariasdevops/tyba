@@ -2,10 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TYPING_PAUSE_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -86,8 +88,40 @@ class FeedPagerTest {
         pager.nearEnd()
         runCurrent()
         pager.setFilter(FeedFilter(), "cats")
-        runCurrent()
+        advanceTimeBy(TYPING_PAUSE_MILLIS + 1)
         assertEquals(FEED_PAGE, pager.limit)
         assertEquals("cats", asked.last())
+    }
+
+    @Test fun aWordTypedAtOnceIsReadOnceWhileAPickAndAnEmptiedTextReadAtOnce() = runTest {
+        val asked = mutableListOf<Pair<Long?, String>>()
+        val pager = FeedPager(backgroundScope, { filter, text, limit ->
+            asked += filter.groupId to text
+            flowOf(rows(limit))
+        })
+        pager.setFilter(FeedFilter())
+        runCurrent()
+        for (typed in listOf("c", "ca", "cat")) {
+            pager.setFilter(FeedFilter(), typed)
+            runCurrent()
+        }
+        assertEquals(listOf<Pair<Long?, String>>(null to ""), asked)
+        advanceTimeBy(TYPING_PAUSE_MILLIS + 1)
+        pager.setFilter(FeedFilter(groupId = 1), "cat")
+        runCurrent()
+        pager.setFilter(FeedFilter(groupId = 1))
+        runCurrent()
+        assertEquals(listOf(null to "", null to "cat", 1L to "cat", 1L to ""), asked)
+    }
+
+    @Test fun aRestoredTextIsReadAtOnce() = runTest {
+        val asked = mutableListOf<String>()
+        val pager = FeedPager(backgroundScope, { _, text, limit ->
+            asked += text
+            flowOf(rows(limit))
+        })
+        pager.setFilter(FeedFilter(), "cats")
+        runCurrent()
+        assertEquals(listOf("cats"), asked)
     }
 }

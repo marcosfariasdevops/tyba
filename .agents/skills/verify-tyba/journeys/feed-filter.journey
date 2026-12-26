@@ -1,11 +1,20 @@
-# features/feed.md: the seeded Feed, narrowed by a group chip and a type chip.
+# features/feed.md: the seeded Feed, narrowed by a group and then by a type in the filter editor, whose picks hold from Apply on.
 size desktop
 expect-card Episode 112
 shot feed
-chip Retro
+tag feed-filter-action
+click Retro
+shot feed-retro-draft
+tag feed-filter-apply
+expect-card Retro Bytes
+absent Why our build
 shot feed-retro
-chip Podcast
-expect-card Episode 112
+tag feed-filter-action
+click Retro
+tag feed-filter-type-PODCAST
+tag feed-filter-apply
+expect-card Slow Software Podcast
+absent Retro Bytes
 shot feed-podcast
-desc View
+tag feed-filter-action
 shot view-overlay

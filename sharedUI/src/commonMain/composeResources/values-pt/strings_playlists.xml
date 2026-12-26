@@ -21,6 +21,19 @@
     <string name="playlists_synced_at">Sincronizada · %1$s</string>
     <string name="playlists_sync_now">Sincronizar agora</string>
     <string name="playlists_sync_failed">Falha ao sincronizar: %1$s</string>
-    <string name="playlists_read_only">Sincronizada da origem: copie para editar</string>
-    <string name="playlists_save_synced">Salvar na biblioteca</string>
+    <string name="playlists_place">%1$d de %2$d</string>
+    <string name="playlists_yours">Sua playlist</string>
+    <string name="playlists_watched_of">%1$d de %2$d assistidos</string>
+    <string name="playlists_played_of">%1$d de %2$d ouvidos</string>
+    <string name="playlists_tools">Buscar e ordenar</string>
+    <string name="playlists_search">Buscar por título ou criador</string>
+    <string name="playlists_order_own">Ordem da playlist</string>
+    <string name="playlists_order_reversed">Últimos primeiro</string>
+    <string name="playlists_order_title">Título</string>
+    <string name="playlists_download_all">Baixar tudo</string>
+    <plurals name="playlists_download_title">
+        <item quantity="one">Baixar %1$d item?</item>
+        <item quantity="other">Baixar %1$d itens?</item>
+    </plurals>
+    <string name="playlists_download_body">Itens já baixados são ignorados.</string>
 </resources>

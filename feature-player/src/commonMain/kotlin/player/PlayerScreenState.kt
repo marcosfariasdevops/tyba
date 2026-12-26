@@ -23,9 +23,8 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
-enum class Menu { Settings, Subtitles, Translate }
-
-enum class PlayerDrawerTab { OPTIONS, SUBTITLES, CHAPTERS, QUEUE }
+/** What the one panel over the video shows. The chapters and the queue have the side panel instead outside fullscreen and theater. */
+enum class PlayerDrawerTab { TRACKS, SPEED, OPTIONS, CHAPTERS, QUEUE }
 
 const val SEEK_STEP_MS = 10_000L
 private const val FLASH_MS = 500L
@@ -42,6 +41,9 @@ sealed interface PlayerSnack {
 
     /** Playback failed with [message] and the screen does not already show it. */
     class Failed(val message: String) : PlayerSnack
+
+    /** The next entry ([forward]) or the previous one could not be looked up; [retry] goes there again. */
+    class EntryFailed(val forward: Boolean, val retry: () -> Unit) : PlayerSnack
 
     /** A screenshot went to [where], or failed when null. */
     class Screenshot(val where: String?) : PlayerSnack
@@ -71,11 +73,17 @@ class PlayerScreenState(
         private set
     var showStats by mutableStateOf(false)
         private set
-    var menu by mutableStateOf<Menu?>(null)
-    var showRemainingTime by mutableStateOf(false)
+
+    /** The dialog with the languages to translate the subtitles into is up. */
+    var translating by mutableStateOf(false)
+
+    /** A press on the bar's time swapped the time left with the length. */
+    var timeSwapped by mutableStateOf(false)
         private set
     var drawerTab by mutableStateOf<PlayerDrawerTab?>(null)
         private set
+
+    /** The list the panel button brings back. */
     var lastDrawerTab by mutableStateOf(PlayerDrawerTab.QUEUE)
         private set
     var controlsLocked by mutableStateOf(false)
@@ -92,6 +100,9 @@ class PlayerScreenState(
 
     // why: a screen reader or keyboard focus in progress must not lose its control to the auto-hide
     var controlsFocused by mutableStateOf(false)
+
+    /** How far over the video's edge the control bar reaches, once it is measured. */
+    var barTop by mutableStateOf(HUD_BAR + HUD_INSET_FULLSCREEN)
 
     // why: the last pointer decides what a tap on the video means, so a touchscreen laptop or a phone with a mouse each get their own
     var touch by mutableStateOf(false)
@@ -159,7 +170,7 @@ class PlayerScreenState(
 
     fun lockControls() {
         controlsLocked = true
-        menu = null
+        translating = false
         drawerTab = null
         endHoldSpeed()
         poke()
@@ -168,6 +179,13 @@ class PlayerScreenState(
     fun unlockControls() {
         controlsLocked = false
         poke()
+    }
+
+    /** The audio page took the video page's place: it has no lock and no drawer, so neither may take its first Collapse or Escape. */
+    fun leaveVideo() {
+        controlsLocked = false
+        drawerTab = null
+        translating = false
     }
 
     fun startHoldSpeed(enabled: Boolean) {
@@ -203,18 +221,18 @@ class PlayerScreenState(
     fun toggleFullscreen() = windowMode.setFullscreen(!windowMode.fullscreen.value)
     fun toggleTheater() {
         theater = !theater
-        menu = null
-        if (!theater && !windowMode.fullscreen.value) drawerTab = null
+        translating = false
+        if (!theater && !windowMode.fullscreen.value) closeList()
     }
 
-    fun toggleRemainingTime() {
-        showRemainingTime = !showRemainingTime
+    fun swapTime() {
+        timeSwapped = !timeSwapped
     }
 
     fun openDrawer(tab: PlayerDrawerTab) {
         drawerTab = tab
-        lastDrawerTab = tab
-        menu = null
+        if (tab.isList) lastDrawerTab = tab
+        translating = false
     }
 
     fun toggleDrawer(tab: PlayerDrawerTab) {
@@ -225,13 +243,18 @@ class PlayerScreenState(
         drawerTab = null
     }
 
-    /** The tab the panel should switch to, set by [showChapters] and cleared by the panel once it has switched. */
+    /** Closes the chapters or the queue, which the side panel shows from here on; the other panels stay. */
+    fun closeList() {
+        if (drawerTab?.isList == true) drawerTab = null
+    }
+
+    /** The tab the panel should switch to, set by [showTab] and cleared by the panel once it has switched. */
     var requestedTab by mutableStateOf<PanelTab?>(null)
         private set
 
-    /** A seek by chapter switches the panel to its chapters; the screen asks only while the panel is open, so a closed panel stays closed. */
-    fun showChapters() {
-        requestedTab = PanelTab.CHAPTERS
+    /** Switches the panel to [tab]; for a seek by chapter the screen asks only while the panel is open, so a closed panel stays closed. */
+    fun showTab(tab: PanelTab) {
+        requestedTab = tab
     }
 
     fun tabShown() {
@@ -266,8 +289,8 @@ class PlayerScreenState(
     /** A key press or pointer event: keeps the controls up. */
     fun poke() = updateAutoHide(autoHide.interact(now()))
 
-    /** Call when playback, [menu], [drawerTab] or [controlsFocused] changes. */
-    fun syncAutoHide(playing: Boolean) = updateAutoHide(autoHide.inputs(playing, menu != null || drawerTab != null, controlsFocused, now()))
+    /** Call when playback, [translating], [drawerTab] or [controlsFocused] changes. */
+    fun syncAutoHide(playing: Boolean) = updateAutoHide(autoHide.inputs(playing, translating || drawerTab != null, controlsFocused, now()))
 
     /** A pointer event on the video; [touch] says whether it came from a touchscreen, null when it carries no pointer. */
     fun pointer(touch: Boolean?) {
@@ -358,7 +381,17 @@ class PlayerScreenState(
     /** What the snackbar shows for a controller notice: undo for a skip, accept for an offer, and a failure the screen does not already show. */
     fun snackFor(n: PlayerNotice): PlayerSnack? = when (n) {
         is PlayerNotice.Skipped -> PlayerSnack.Skipped(n.segment) { controller.undoSkip(n.segment) }
+
         is PlayerNotice.AskSkip -> PlayerSnack.AskSkip(n.segment) { controller.acceptSkip(n.segment) }
+
         is PlayerNotice.Failed -> if (controller.nowPlaying.value?.error != n.message) PlayerSnack.Failed(n.message) else null
+
+        is PlayerNotice.EntryFailed -> {
+            val item = controller.nowPlaying.value?.item
+            PlayerSnack.EntryFailed(n.forward) {
+                // why: another item may play by the time it is pressed, and going on from that one was not asked for
+                if (controller.nowPlaying.value?.item == item) scope.launch { if (n.forward) controller.next() else controller.previous(restarts = false) }
+            }
+        }
     }
 }

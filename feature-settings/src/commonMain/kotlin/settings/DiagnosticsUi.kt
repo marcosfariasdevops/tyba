@@ -11,15 +11,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -31,7 +29,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.THREADS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.currentSession
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -75,7 +73,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.diagnostics
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
@@ -101,39 +101,39 @@ private fun mb(kb: Long?) = kb?.let { ((it + 512) / 1024).toString() } ?: "-"
 
 private enum class DiagnosticsPart { CRASHES, MEMORY }
 
-/** Settings > About > Diagnostics: crash reports and the memory history, both kept on this device until the user shares them. */
+/** Settings > About & diagnostics > Diagnostics: crash reports and the memory history, both kept on this device until the user shares them. */
 @Composable
-fun DiagnosticsPage(onClose: () -> Unit) {
+fun DiagnosticsPage(ioDispatcher: CoroutineDispatcher, onClose: () -> Unit) {
     var part by remember { mutableStateOf<DiagnosticsPart?>(null) }
-    val crashes = remember(part) { CrashReports.store?.reports()?.size ?: 0 }
+    // why: keyed on [part], so the count is read again when a page closes; null until the first read
+    val crashes by produceState<Int?>(null, part, ioDispatcher) { value = withContext(ioDispatcher) { CrashReports.store?.reports()?.size ?: 0 } }
     val changes = Diagnostics.memory?.changes?.collectAsStateWithLifecycle()?.value
     val now = remember(changes) { Diagnostics.memory?.entries()?.lastOrNull { it is HistoryEntry.Sample } as HistoryEntry.Sample? }
-    val chevron: @Composable () -> Unit = { Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     FullWindowPage(stringResource(CoreRes.string.diagnostics), onClose) {
         ScrollingText {
             SettingRow(
                 stringResource(SettingsRes.string.crash_reports),
-                if (crashes == 0) stringResource(SettingsRes.string.crash_reports_empty) else stringResource(SettingsRes.string.crash_reports_count, crashes),
+                crashes?.let { if (it == 0) stringResource(SettingsRes.string.crash_reports_empty) else stringResource(SettingsRes.string.crash_reports_count, it) },
                 onClick = { part = DiagnosticsPart.CRASHES },
-            ) { chevron() }
+            ) { OpensIcon() }
             SettingRow(
                 stringResource(SettingsRes.string.memory_title),
                 now?.let { stringResource(SettingsRes.string.memory_now_hint, mb(it.values["rss"] ?: it.values["pss"])) } ?: stringResource(SettingsRes.string.memory_empty),
                 onClick = { part = DiagnosticsPart.MEMORY },
-            ) { chevron() }
+            ) { OpensIcon() }
             Text(stringResource(SettingsRes.string.crash_reports_hint), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.md), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     when (part) {
-        DiagnosticsPart.CRASHES -> CrashReportsPage { part = null }
-        DiagnosticsPart.MEMORY -> MemoryPage { part = null }
+        DiagnosticsPart.CRASHES -> CrashReportsPage(ioDispatcher) { part = null }
+        DiagnosticsPart.MEMORY -> MemoryPage(ioDispatcher) { part = null }
         null -> {}
     }
 }
 
 /** The memory history: what the app holds now, a chart of this run with its markers, the setup, and the report to copy or export. */
 @Composable
-fun MemoryPage(onClose: () -> Unit) {
+fun MemoryPage(ioDispatcher: CoroutineDispatcher, onClose: () -> Unit) {
     val memory = Diagnostics.memory
     val changes = memory?.changes?.collectAsStateWithLifecycle()?.value
     val entries = remember(changes) { memory?.entries().orEmpty() }
@@ -144,8 +144,8 @@ fun MemoryPage(onClose: () -> Unit) {
     val copyText = rememberTextCopier()
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
-    val export = rememberExporter()
-    val sharing = rememberFileSharer() != null
+    val export = rememberExporter(ioDispatcher)
+    val sharing = rememberFileSharer(ioDispatcher) != null
     var confirmClear by remember { mutableStateOf(false) }
     var tracking by remember { mutableStateOf(Diagnostics.nativeTrackingRequested) }
     FullWindowPage(stringResource(SettingsRes.string.memory_title), onClose) {

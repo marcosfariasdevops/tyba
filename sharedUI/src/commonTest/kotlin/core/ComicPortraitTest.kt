@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -39,11 +40,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Comics keep their 2:3 portrait shape from the loading skeleton to History, where a chapter's cover sits beside its text and every entry names its source. */
+/** Comics keep their 2:3 portrait shape from the loading skeleton to History, where a work's entry stands under the work's cover, or beside it in one column, and every entry names its source. */
 @OptIn(ExperimentalTestApi::class)
 class ComicPortraitTest : UiTest() {
     @Test fun aPortraitSkeletonCardIsTwoByThree() = runComposeUiTest {
-        setContent { TestHost(testGraph()) { Box(Modifier.width(200.dp)) { SkeletonCard(portrait = true) } } }
+        setContent { TestHost(testGraph()) { Box(Modifier.width(200.dp)) { SkeletonCard(shape = CardShape.PORTRAIT) } } }
         val b = onNodeWithTag("skeleton-thumb", useUnmergedTree = true).getBoundsInRoot()
         assertEquals(1.5f, b.height.value / b.width.value, 0.01f)
     }
@@ -58,8 +59,8 @@ class ComicPortraitTest : UiTest() {
         val comic = PlayItem("test", "c", ContentType.COMIC, "Ch 1", "https://x/c", creatorName = "Manga")
         setContent {
             TestHost(testGraph()) {
-                SkeletonRow(portrait = true)
-                MediaRow(MediaItemUi(comic), NoMenu, {}, portrait = true)
+                SkeletonRow(shape = CardShape.PORTRAIT)
+                MediaRow(MediaItemUi(comic), NoMenu, {})
             }
         }
         val s = onNodeWithTag("skeleton-thumb", useUnmergedTree = true).getBoundsInRoot()
@@ -85,24 +86,46 @@ class ComicPortraitTest : UiTest() {
         assertEquals(1.5f, ratios[1], 0.01f)
     }
 
-    @Test fun aHistoryComicSitsBesideItsCoverAsTallAsAVideoCard() = runComposeUiTest {
+    @Test fun aHistoryEntryOfAWorkGoesByItsNameAndPlaceUnderACoverAsTallAsAVideos() = runComposeUiTest {
         val db = testDatabase()
         val lib = testGraph(db)
         runBlocking {
             lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
+            db.history().upsert(HistoryEntry("s", "c", ContentType.VIDEO, "The long way back", "u", creatorName = "Studio", lastWatchedAtMillis = 2, entry = EntryRef("cm", "Moon Saga", null, 1, 7.0)))
+            db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "A video", "u", creatorName = "Channel", lastWatchedAtMillis = 1))
+        }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
+        awaitHistoryCards()
+        onNode(hasContentDescription("Moon Saga", substring = true) and hasContentDescription("S1 E7", substring = true) and hasContentDescription("Series", substring = true)).assertExists()
+        val thumbs = onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertEquals(thumbs[0].top, thumbs[1].top, 0.5f)
+        assertEquals(thumbs[0].height, thumbs[1].height, 0.5f)
+        assertEquals(1.5f, thumbs.maxOf { it.height / it.width }, 0.02f)
+    }
+
+    @Test fun aHistoryEntryOfAWorkSaysWhichOfItsPartsWasOpened() = runComposeUiTest {
+        val lib = testGraph(testDatabase())
+        runBlocking {
+            lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
+            lib.db.history().upsert(HistoryEntry("s", "c", ContentType.VIDEO, "The long way back", "u", lastWatchedAtMillis = 1, partIndex = 3, partCount = 12, entry = EntryRef("cm", "Moon Saga", null, 1, 7.0)))
+        }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
+        awaitHistoryCards()
+        onNode(hasContentDescription("Moon Saga", substring = true) and hasContentDescription("Part 3 of 12 · S1 E7", substring = true)).assertExists()
+    }
+
+    @Test fun inOneColumnAHistoryComicSitsBesideItsCover() = runComposeUiTest {
+        val db = testDatabase()
+        val lib = testGraph(db)
+        runBlocking {
+            lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity(columns = 1))
             db.history().upsert(HistoryEntry("s", "c", ContentType.COMIC, "Chapter 7", "u", creatorName = "Studio", lastWatchedAtMillis = 2, entry = EntryRef("cm", "Moon Saga", null, 1, 7.0)))
             db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "A video whose title is long enough to wrap onto a second line of its card", "u", creatorName = "Channel", lastWatchedAtMillis = 1))
         }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
         awaitHistoryCards()
-        val comicCard = onNode(hasContentDescription("Moon Saga", substring = true)).fetchSemanticsNode().boundsInRoot
-        val videoCard = onNode(hasContentDescription("A video whose", substring = true)).fetchSemanticsNode().boundsInRoot
-        val thumbs = onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
-        val cover = thumbs.maxBy { it.height / it.width }
-        val frame = thumbs.minBy { it.height / it.width }
+        val cover = onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.maxBy { it.height / it.width }
         val creator = onNode(hasText("Studio"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertEquals(frame.top, cover.top, 0.5f)
-        assertEquals(videoCard.height, comicCard.height, 2f)
         assertTrue(creator.left >= cover.right, "the text sits beside the cover")
     }
 
@@ -120,15 +143,15 @@ class ComicPortraitTest : UiTest() {
     // why: the history loads after the first frame, which shows skeletons
     private fun ComposeUiTest.awaitHistoryCards() = waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
 
-    private fun card(title: String, id: String) = PlayItem("test", id, ContentType.COMIC, title, "https://x/$id")
+    private fun card(title: String, id: String, type: ContentType = ContentType.COMIC) = PlayItem("test", id, type, title, "https://x/$id")
 
     // why: the short title fits one line and the long one wraps, so the two-line reserve shows in the cards' bounds (#1164)
-    private fun ComposeUiTest.titleCards(portrait: Boolean) {
+    private fun ComposeUiTest.titleCards(type: ContentType) {
         setContent {
             TestHost(testGraph()) {
                 Row(Modifier.fillMaxWidth()) {
-                    MediaCard(MediaItemUi(card("Short", "s")), NoMenu, {}, Modifier.weight(1f).testTag("card-short"), portrait = portrait)
-                    MediaCard(MediaItemUi(card("A title that is long enough to wrap onto a second line of this card when two of them sit side by side in the row", "l")), NoMenu, {}, Modifier.weight(1f).testTag("card-long"), portrait = portrait)
+                    MediaCard(MediaItemUi(card("Short", "s", type)), NoMenu, {}, Modifier.weight(1f).testTag("card-short"))
+                    MediaCard(MediaItemUi(card("A title that is long enough to wrap onto a second line of this card when two of them sit side by side in the row", "l", type)), NoMenu, {}, Modifier.weight(1f).testTag("card-long"))
                 }
             }
         }
@@ -136,14 +159,14 @@ class ComicPortraitTest : UiTest() {
     }
 
     @Test fun portraitCardsWithShortAndLongTitlesEndAtTheSameHeight() = runComposeUiTest(800, 900) {
-        titleCards(portrait = true)
+        titleCards(ContentType.COMIC)
         val short = onNodeWithTag("card-short").getBoundsInRoot()
         val long = onNodeWithTag("card-long").getBoundsInRoot()
         assertEquals((short.bottom - short.top).value, (long.bottom - long.top).value, 1f)
     }
 
     @Test fun landscapeCardWithAShortTitleIsShorterThanOneWithALongTitle() = runComposeUiTest(800, 900) {
-        titleCards(portrait = false)
+        titleCards(ContentType.VIDEO)
         val short = onNodeWithTag("card-short").getBoundsInRoot()
         val long = onNodeWithTag("card-long").getBoundsInRoot()
         assertTrue((short.bottom - short.top).value < (long.bottom - long.top).value, "a short landscape title leaves its card shorter")

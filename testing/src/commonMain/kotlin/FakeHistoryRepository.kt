@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TextSearch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
@@ -28,7 +29,7 @@ public class FakeHistoryRepository(rows: List<HistoryEntry> = emptyList(), devic
     public val statsAsked: MutableList<Pair<StatsPeriod, DeviceFilter>> = mutableListOf()
 
     override fun entries(query: String, device: DeviceFilter): Flow<List<HistoryEntry>> = rows.map { all ->
-        all.filter { (query.isBlank() || it.title.contains(query.trim(), ignoreCase = true)) && device.takes(it.deviceId) }.sortedByDescending { it.lastWatchedAtMillis }
+        all.filter { TextSearch(query).matches(it.title, it.entry?.seriesTitle, it.creatorName) && device.takes(it.deviceId) }.sortedByDescending { it.lastWatchedAtMillis }
     }
 
     override fun deviceChoices(): Flow<List<DeviceChoice>> = devices
@@ -84,7 +85,11 @@ public class FakeHistoryRepository(rows: List<HistoryEntry> = emptyList(), devic
 
     override suspend fun markWatched(item: PlayItem): Unit = unfaked()
 
+    override suspend fun markWatched(items: List<PlayItem>): Unit = unfaked()
+
     override suspend fun markUnwatched(source: String, itemId: String): Unit = unfaked()
+
+    override suspend fun markUnwatched(source: String, itemIds: List<String>): Unit = unfaked()
 
     override suspend fun prune(nowMillis: Long): Int = unfaked()
 

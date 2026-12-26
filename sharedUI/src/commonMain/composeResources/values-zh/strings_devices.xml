@@ -2,6 +2,8 @@
     <string name="devices_none">尚未配对任何设备。</string>
     <string name="devices_connected">已连接 · %1$s</string>
     <string name="devices_unreachable">当前无法连接</string>
+    <string name="devices_unavailable">此设备暂不支持设备同步和配对</string>
+    <string name="devices_no_identity">此设备的安全存储不可用，因此无法同步或配对。请查看“设置 › 隐私与安全 › 应用锁”。</string>
     <string name="devices_update_this">请在本设备上更新 tyba 后再与其同步</string>
     <string name="devices_update_peer">请在那台设备上更新 tyba 后再与其同步</string>
     <string name="devices_not_paired_there">那台设备已移除本设备；请重新配对</string>
@@ -13,9 +15,8 @@
     <string name="devices_remove_title">移除 %1$s？</string>
     <string name="devices_remove_body">它将不再与组内任何设备同步。它已有的内容会保留。</string>
     <string name="pair_title">配对设备</string>
-    <string name="pair_open">在另一台设备上也打开 设置 › 设备 › 配对设备，然后在这里选择它。</string>
+    <string name="pair_open">在另一台设备上也打开 设置 › 设备、同步与备份 › 配对设备，然后在这里选择它。</string>
     <string name="pair_searching">正在此网络上查找设备…</string>
-    <string name="pair_address">或输入它的地址</string>
     <string name="pair_link_confirm">要与位于 %2$s 的 %1$s 配对吗？</string>
     <string name="pair_link_confirm_action">配对</string>
     <string name="pair_link_invalid">此配对链接无效</string>
@@ -71,6 +72,8 @@
     <string name="check_qemu_nat_hint">这看起来是 QEMU 用户模式网络。其他设备无法连接此地址。请从本设备发起配对，或为虚拟机使用桥接网络。</string>
     <string name="check_discovery_off">设备发现未运行</string>
     <string name="check_discovery_off_hint">此网络不允许，请改为输入地址。</string>
+    <string name="check_local_network_refused">Tyba 无权使用本地网络</string>
+    <string name="check_local_network_refused_hint">请在“设置”›“隐私与安全性”›“本地网络”中允许。在此之前，此设备找不到其他设备，也无法在你的网络中连接它们。</string>
     <string name="check_discovery_none">尚未在此网络上找到设备</string>
     <string name="check_discovery_none_hint">VPN、访客网络或阻止组播的路由器会让设备互相不可见。输入地址仍然有效。</string>
     <string name="check_discovery_found">设备发现正常：找到 %1$s 台</string>

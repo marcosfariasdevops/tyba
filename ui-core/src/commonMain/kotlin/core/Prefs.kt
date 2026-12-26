@@ -9,8 +9,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.densityState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import kotlinx.coroutines.launch
 
 @Stable
@@ -31,3 +34,9 @@ fun <T> rememberPref(prefs: PrefStore, pref: Pref<T>): PrefState<T> {
 /** The layout [screen] shows, already stored on the first frame, so the screen's grid is laid out once when it opens (#433). */
 @Composable
 fun rememberDensity(prefs: PrefStore, screen: LayoutScreen): FeedDensity = remember(prefs, screen) { prefs.densityState(screen) }.collectAsStateWithLifecycle().value
+
+/** The shape a remote screen last showed for [key] (its source and section), kept on this device only; landscape on the first visit. Read and set it with [rememberPref]. */
+fun lastCardShapePref(key: String, default: CardShape = CardShape.LANDSCAPE): Pref<CardShape> = enumPref("device.lastCardShape.$key", PrefScope.DEVICE, default)
+
+/** The shape most cards in [shapes] use, or null when there are none; a tie keeps the first seen. */
+fun majorityCardShape(shapes: Iterable<CardShape>): CardShape? = shapes.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key

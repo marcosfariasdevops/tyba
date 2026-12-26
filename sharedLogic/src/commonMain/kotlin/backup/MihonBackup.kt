@@ -22,6 +22,7 @@ import okio.Buffer
 import okio.GzipSource
 import okio.IOException
 import okio.buffer
+import okio.use
 import kotlin.math.roundToInt
 
 // why: the unpacked bytes are held whole next to the decoded tree, so the cap follows the heap

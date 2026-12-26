@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -79,7 +80,7 @@ class RssTest {
         val lib = testGraph(HttpClient(MockEngine { respond(xml) }) { expectSuccess = true }, clock = { t })
         lib.subscriptions.addRssFeed("https://pod.example/feed")
         t = 9_000L
-        val again = lib.updates.fetchFeed("https://pod.example/feed").items.first()
+        val again = lib.get<RssFeeds>().fetch("https://pod.example/feed").items.first()
         assertEquals(5_000L, again.publishedAtMillis)
     }
 
@@ -104,10 +105,10 @@ class RssTest {
 
     @Test fun failedStatusAndHugeBodyAreRejected() = runTest {
         val down = testGraph(HttpClient(MockEngine { respond("", io.ktor.http.HttpStatusCode.NotFound) }))
-        assertTrue(assertFailsWith<IllegalArgumentException> { down.updates.fetchFeed("https://h/f") }.message!!.contains("404"))
+        assertTrue(assertFailsWith<IllegalArgumentException> { down.get<RssFeeds>().fetch("https://h/f") }.message!!.contains("404"))
         val huge = "x".repeat(8 * 1024 * 1024 + 1)
         val big = testGraph(HttpClient(MockEngine { respond(huge) }))
-        assertTrue(assertFailsWith<IllegalArgumentException> { big.updates.fetchFeed("https://h/f") }.message!!.contains("8 MB"))
+        assertTrue(assertFailsWith<IllegalArgumentException> { big.get<RssFeeds>().fetch("https://h/f") }.message!!.contains("8 MB"))
     }
 
     @Test fun addsFeed() = runTest {
@@ -116,5 +117,13 @@ class RssTest {
         assertEquals("https://pod.example/feed", sub.creatorId)
         assertNotNull(lib.db.subscriptions().get(RSS_SOURCE, sub.creatorId))
         assertEquals(2, lib.db.feed().observe().first().size)
+    }
+
+    @Test fun addingAFollowedFeedAgainKeepsItHiddenFromTheInbox() = runTest {
+        val lib = testGraph(HttpClient(MockEngine { respond(PODCAST) }) { expectSuccess = true })
+        val sub = lib.subscriptions.addRssFeed("pod.example/feed")
+        assertTrue(sub.showInInbox)
+        lib.subscriptions.setShowInInbox(sub, false)
+        assertFalse(lib.subscriptions.addRssFeed("pod.example/feed").showInInbox)
     }
 }

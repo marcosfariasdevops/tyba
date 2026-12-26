@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
@@ -18,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
@@ -79,6 +81,19 @@ class ChapterVisitTest {
         l.scope.cancel()
     }
 
+    @Test fun continueLeavesTheOtherReleasesOfTheChapterReadBehind() = runBlocking<Unit> {
+        val l = graph()
+        suspend fun continued(read: String, number: Double): String? {
+            // why: this graph's clock stands still, so an earlier read would tie with this one
+            l.history.clear()
+            l.history.markWatched(PlayItem(SOURCE, read, ContentType.COMIC, "Chapter", "u", entry = refOf(read).copy(number = number)))
+            return l.seriesRepository.seriesContinue(SOURCE, "cm").first()?.item?.itemId
+        }
+        assertEquals("c3a", continued("c2a", 2.0), "chapter 2 is read, so neither c2b nor c2pt")
+        assertEquals("c11", continued("c10pt", 10.0))
+        l.scope.cancel()
+    }
+
     @Test fun nextAndPreviousStayWithTheGroupAndLanguageBeingRead() = runBlocking<Unit> {
         val l = graph()
         assertEquals("c2b", l.previous("c3b"), "group B, as the chapter being read")
@@ -117,6 +132,14 @@ class ChapterVisitTest {
         l.scope.cancel()
     }
 
+    @Test fun theListPrefersAReleaseNoRuleHidesAndKeepsAChapterThatHasNoOther() {
+        fun release(id: String, number: Int, title: String) = Item(id, ContentType.COMIC, title, "u", language = "en", entry = ref(1).copy(number = number.toDouble()))
+        val listed = listOf(release("c1", 1, "One"), release("c2x", 2, "Spoiler"), release("c2", 2, "Two"), release("c3x", 3, "Spoiler"))
+        val visit = ChapterVisit(listOf("en")) { it.title == "Spoiler" }
+        assertEquals(listOf("c1", "c2", "c3x"), visit.releases(listed, "c1").map { it.id })
+        assertEquals(listOf("c1", "c2x", "c3x"), visit.releases(listed, "c2x").map { it.id }, "the open chapter is listed as it is")
+    }
+
     @Test fun aHiddenWordForChannelNamesNeverHidesAChapterByItsCreator() = runBlocking<Unit> {
         val l = graph()
         l.prefs.set(HiddenWordsPref, listOf(HiddenWord("scanner", inChannel = true)))
@@ -130,6 +153,26 @@ class ChapterVisitTest {
         assertEquals("c3a", l.seriesRepository.readerNext(SOURCE, ref(1), "c1a", skipRead = true)!!.id)
         assertEquals("c2a", l.seriesRepository.readerNext(SOURCE, ref(1), "c1a", skipRead = false)!!.id)
         l.scope.cancel()
+    }
+
+    @Test fun theReleasesOfAListAreTheOnesNextAndPreviousOpen() {
+        fun release(number: Int, id: String, language: String, group: String, unavailable: String? = null) = Item(id, ContentType.COMIC, "Chapter $number", "u", entry = ref(1).copy(number = number.toDouble()), language = language, group = group, unavailable = unavailable)
+        val listed = listOf(
+            release(1, "1a", "en", "A"),
+            release(1, "1b", "en", "B"),
+            release(2, "2a", "en", "A"),
+            release(2, "2pt", "pt-BR", "B"),
+            release(2, "2b", "en", "B"),
+            release(3, "3fr", "fr", "C"),
+            release(3, "3pt", "pt-BR", "A"),
+            release(4, "4", "en", "A", unavailable = "Licensed"),
+        )
+        val visit = ChapterVisit(listOf("en", "pt"))
+        assertEquals(listOf("1b", "2b", "3pt"), visit.releases(listed, "1b").map { it.id })
+        assertEquals(listOf("1a", "2a", "3pt"), visit.releases(listed, "1a").map { it.id })
+        assertEquals(listOf("1b", "2pt", "3pt"), visit.releases(listed, "2pt").map { it.id }, "nothing in Portuguese for chapter 1, so the group decides")
+        assertEquals(listOf("1a", "2a", "3pt", "4"), visit.releases(listed, "4").map { it.id }, "the open chapter stays listed")
+        assertEquals(listOf("1a", "2a", "3pt"), visit.releases(listed, "elsewhere").map { it.id }, "the reading order alone")
     }
 
     @Test fun theEndsHaveNoNeighbour() = runBlocking<Unit> {

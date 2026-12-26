@@ -1,10 +1,5 @@
 <resources>
-    <string name="series_following">Following</string>
-    <string name="series_continue">Continue %1$s</string>
-    <string name="series_continue_plain">Continue</string>
-    <string name="series_play_first">Play %1$s</string>
-    <string name="series_read_first">Read %1$s</string>
-    <string name="series_read">Read</string>
+    <string name="series_continue_none">Nothing comes after the last one you finished</string>
     <string name="series_download_nothing">Nothing new to download</string>
     <string name="series_download_pick">Download…</string>
     <string name="series_download_count">How many</string>
@@ -14,7 +9,9 @@
         <item quantity="other">Download %1$d</item>
     </plurals>
     <string name="series_tag_empty">The source lists no works under this tag.</string>
-    <string name="series_tag_open">Works tagged %1$s</string>
     <string name="series_languages">Languages</string>
     <string name="series_languages_default">Use default</string>
+    <string name="series_unfollow">Unfollow</string>
+    <string name="series_unfollow_title">Stop following %1$s?</string>
+    <string name="series_unfollow_body">Its entries leave the Feed and its groups, and its notification setting goes. Your library and history do not change.</string>
 </resources>

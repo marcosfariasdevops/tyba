@@ -42,7 +42,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeekBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowControls
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
 import kotlinx.coroutines.delay
@@ -76,7 +75,7 @@ fun PipOverlay(player: PlayerUi, window: WindowControls?, modifier: Modifier = M
                 }
             },
         ) {
-            platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
+            platform.VideoSurface(Modifier.fillMaxSize())
             AnimatedVisibility(visible || !es.playing, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
                 Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
                     Box(Modifier.align(Alignment.TopEnd)) {
@@ -110,7 +109,7 @@ fun PipOverlay(player: PlayerUi, window: WindowControls?, modifier: Modifier = M
                     SeekBar(
                         es.positionMillis, es.durationMillis, es.bufferedMillis, emptyList(), np?.segments.orEmpty(),
                         onSeek = controller::seekTo, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp),
-                        seekableStartMillis = es.seekableStartMillis, compact = true,
+                        seekableStartMillis = es.seekableStartMillis, compact = true, source = np?.item?.source,
                     )
                 }
             }

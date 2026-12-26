@@ -21,6 +21,18 @@
     <string name="playlists_synced_at">已同步 · %1$s</string>
     <string name="playlists_sync_now">立即同步</string>
     <string name="playlists_sync_failed">同步失败：%1$s</string>
-    <string name="playlists_read_only">从来源同步：复制后可编辑</string>
-    <string name="playlists_save_synced">保存到媒体库</string>
+    <string name="playlists_place">第 %1$d 项，共 %2$d 项</string>
+    <string name="playlists_yours">你的播放列表</string>
+    <string name="playlists_watched_of">已看 %1$d / %2$d</string>
+    <string name="playlists_played_of">已播放 %1$d / %2$d</string>
+    <string name="playlists_tools">搜索和排序</string>
+    <string name="playlists_search">按标题或创作者搜索</string>
+    <string name="playlists_order_own">播放列表顺序</string>
+    <string name="playlists_order_reversed">倒序</string>
+    <string name="playlists_order_title">标题</string>
+    <string name="playlists_download_all">全部下载</string>
+    <plurals name="playlists_download_title">
+        <item quantity="other">下载 %1$d 个项目？</item>
+    </plurals>
+    <string name="playlists_download_body">已下载的项目会跳过。</string>
 </resources>

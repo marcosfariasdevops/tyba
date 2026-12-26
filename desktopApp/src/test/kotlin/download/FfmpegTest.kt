@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.download
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -36,15 +37,6 @@ class FfmpegTest {
     """.trimIndent()
 
     @Test
-    fun headerArgs() {
-        assertEquals(
-            listOf("-user_agent", "UA", "-headers", "Referer: r\r\nX-A: 1\r\n"),
-            ffmpegHeaderArgs(mapOf("user-agent" to "UA", "Referer" to "r", "X-A" to "1")),
-        )
-        assertEquals(emptyList(), ffmpegHeaderArgs(emptyMap()))
-    }
-
-    @Test
     fun mux() {
         val a = muxArgs("v", "a", "o.mkv")
         assertTrue("0:v:0" in a && "1:a:0" in a)
@@ -62,38 +54,37 @@ class FfmpegTest {
     }
 
     @Test
-    fun pick() {
-        val s = parseProbe(fixture)
-        assertEquals(listOf(1, 2), pickManifestStreams(s, 720, false))
-        assertEquals(listOf(1, 2), pickManifestStreams(s, 480, false))
-        assertEquals(listOf(0, 2), pickManifestStreams(s, null, false))
-        assertEquals(listOf(2), pickManifestStreams(s, null, true))
-        assertEquals(listOf(0), pickManifestStreams(s.filter { it.type == "video" }, null, false))
-    }
-
-    @Test
     fun manifest() {
-        val a = manifestArgs("u", mapOf("Referer" to "r"), listOf(1, 2), "o")
-        assertTrue(a.indexOf("-headers") < a.indexOf("-i"))
+        val a = manifestArgs("u", listOf(1, 2), "o")
         assertTrue("0:1" in a && "0:2" in a)
         assertEquals(4096L, progressBytes("total_size=4096"))
         assertNull(progressBytes("out_time=00:00:01"))
         assertNull(progressBytes("total_size=N/A"))
     }
 
-    @Test fun probeArgsPassTheUrlAsInput() = assertEquals(listOf("-i", "https://x/m.m3u8"), probeArgs("https://x/m.m3u8", emptyMap()).takeLast(2))
-
-    @Test fun headerArgsStripLineBreaks() {
-        val a = ffmpegHeaderArgs(mapOf("User-Agent" to "UA\r\nX-Evil: 1", "Referer" to "r\nX: y", "Bad\r\n" to "v", "\r\n" to "z"))
-        assertEquals(listOf("-user_agent", "UAX-Evil: 1", "-headers", "Referer: rX: y\r\nBad: v\r\n"), a)
+    // why: ffmpeg ends a DASH input with the first track that ends, which would cut off a video longer than its sound
+    @Test fun eachTrackOfADashManifestHasAnInputOfItsOwn() {
+        val a = manifestArgs("u", listOf(1, 2), "o", apart = true)
+        assertEquals(listOf("0:1", "1:2"), a.zipWithNext().filter { it.first == "-map" }.map { it.second })
+        assertEquals(2, a.zipWithNext().count { it == "-i" to "u" })
+        assertEquals(2, a.count { it == "-protocol_whitelist" })
+        assertTrue(isDash("$fixture\n[FORMAT]\nformat_name=dash\n[/FORMAT]\n"))
+        assertFalse(isDash("$fixture\n[FORMAT]\nformat_name=hls\n[/FORMAT]\n"))
+        assertEquals(5, parseProbe("$fixture\n[FORMAT]\nformat_name=dash\n[/FORMAT]\n").size)
+        assertTrue(probeArgs("u").any { "format=format_name" in it })
     }
 
-    @Test fun networkInputsAreLockedDown() {
-        listOf(probeArgs("https://x/m.m3u8", emptyMap()), manifestArgs("https://x/m.m3u8", emptyMap(), listOf(0), "o")).forEach { a ->
+    @Test fun probeArgsPassTheUrlAsInput() = assertEquals(listOf("-i", "http://x/m.m3u8"), probeArgs("http://x/m.m3u8").takeLast(2))
+
+    // why: #1668, a manifest that names httpproxy://host/ makes ffmpeg dial that host, and https needs tls, which dials past http_proxy
+    @Test fun networkInputsOpenOnlyHttpThroughTheirProxy() {
+        listOf(probeArgs("http://x/m.m3u8"), manifestArgs("http://x/m.m3u8", listOf(0), "o")).forEach { a ->
             val p = a.zipWithNext()
-            assertTrue("-protocol_whitelist" to "http,https,tls,tcp,crypto,httpproxy" in p)
-            assertTrue("-rw_timeout" to "30000000" in p)
-            assertTrue(a.indexOf("-protocol_whitelist") < a.indexOf("-i") && a.indexOf("-rw_timeout") < a.indexOf("-i"))
+            assertEquals(setOf("http", "tcp", "crypto"), p.single { it.first == "-protocol_whitelist" }.second.split(",").toSet())
+            // why: an IMF package opens tcp:// addresses from its asset map, and concat, RTSP and SDP open what they name too
+            assertEquals(setOf("aac", "ac3", "dash", "eac3", "flac", "hls", "matroska", "mov", "mp3", "mpegts", "webvtt"), p.single { it.first == "-format_whitelist" }.second.split(",").toSet())
+            assertTrue("-rw_timeout" to "90000000" in p)
+            assertTrue(listOf("-protocol_whitelist", "-format_whitelist", "-rw_timeout").all { a.indexOf(it) < a.indexOf("-i") })
         }
     }
 

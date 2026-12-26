@@ -1,6 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.watch
 
 import androidx.lifecycle.SavedStateHandle
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.FakeSyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchInvite
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
@@ -10,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -79,5 +86,21 @@ class WatchTogetherViewModelTest : UiTest() {
         vm.cancelEnd()
         vm.closeInvite()
         assertNull(withTimeoutOrNull(1_000) { vm.messages.first() })
+    }
+
+    @Test fun withoutSocketsEveryWayInSaysItIsUnavailable() = runBlocking {
+        val graph = testGraph(syncSockets = FakeSyncSockets(available = false))
+        val vm = WatchTogetherViewModel(graph.watchTogether, graph.deviceSync, SavedStateHandle())
+        val ways = listOf<WatchTogetherViewModel.() -> Unit>(
+            { setEnteringLink(true) },
+            { presentLink("tyba://watch?n=Bob") },
+            { start(PlayItem("source", "id", ContentType.VIDEO, "title", "https://example.org/id"), 0L, null) },
+            { join(WatchInvite("a".repeat(64), "A".repeat(22), 42L, "Alice", listOf("localhost:47111"))) },
+        )
+        for (way in ways) {
+            vm.way()
+            assertEquals(WatchMessage(PlayerRes.string.watch_unavailable), withTimeout(10_000) { vm.messages.first() })
+            assertEquals(WatchTogetherUiState(), vm.uiState.value)
+        }
     }
 }

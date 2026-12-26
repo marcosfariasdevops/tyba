@@ -9,7 +9,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WireproxyTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttpEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MdnsDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TdlTelegramClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramHost
 import okio.Path
+import okio.Path.Companion.toOkioPath
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.io.File
@@ -73,6 +77,9 @@ public val desktopDatabaseModule: Module get() = module {
 /** The desktop's facts for device sync: mDNS, the host's name and system, and [appVersion]. */
 public fun desktopSyncHost(appVersion: suspend () -> String? = { null }): SyncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)
 
+/** The desktop's Telegram client (ADR 0029), with its files in [dataDir]. */
+public fun desktopTelegramHost(dataDir: File, appVersion: suspend () -> String): TelegramHost = TelegramHost(TdlTelegramClient.Factory { it.toFile().usableSpace }, File(dataDir, "telegram").toOkioPath()) { TelegramDevice(hostName(), desktopPlatform(), appVersion()) }
+
 /** The desktop's WireGuard client over wireproxy (ADR 0009), which looks its server up through [network]'s resolver. */
 public fun desktopTunnel(network: AppNetwork): Tunnel = WireproxyTunnel(
     ::desktopWireproxy,
@@ -81,7 +88,7 @@ public fun desktopTunnel(network: AppNetwork): Tunnel = WireproxyTunnel(
     { CrashReports.errors?.tunnel?.toFile() },
 )
 
-// why: the Windows and macOS launchers set tyba.wireproxy, the Flatpak installs /app/bin/wireproxy, and a dev run finds it on PATH (ADR 0009)
+// why: the Windows and macOS launchers set tyba.wireproxy, the Flatpak installs /app/bin/wireproxy, and the AppImage and a dev run find it on PATH (ADR 0009)
 private fun desktopWireproxy(): File? {
     val names = listOf("wireproxy", "wireproxy.exe")
     val onPath = System.getenv("PATH").orEmpty().split(File.pathSeparator).filter { it.isNotEmpty() }.flatMap { d -> names.map { File(d, it) } }
@@ -95,7 +102,14 @@ private fun desktopPlatform(): String {
         runCatching { File(p).readLines() }.getOrNull()?.firstOrNull { it.startsWith("PRETTY_NAME=") }?.substringAfter('=')?.trim('"')?.takeIf { it.isNotBlank() }
     }
     val system = release ?: "${System.getProperty("os.name")} ${System.getProperty("os.version")}"
-    return if (System.getenv("FLATPAK_ID") != null) "$system · Flatpak" else system
+    return listOfNotNull(system, linuxPackage()).joinToString(" · ")
+}
+
+/** The Linux package this run comes from, or null outside one: the Flatpak's sandbox and the AppImage's runtime each set a variable of their own. */
+public fun linuxPackage(env: (String) -> String? = System::getenv): String? = when {
+    env("FLATPAK_ID") != null -> "Flatpak"
+    env("APPIMAGE") != null -> "AppImage"
+    else -> null
 }
 
 private fun hostName(): String = System.getenv("HOSTNAME")?.takeIf { it.isNotBlank() }

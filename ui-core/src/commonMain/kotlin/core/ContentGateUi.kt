@@ -2,13 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
@@ -29,8 +24,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_age
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_age_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_sfw
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_sfw_off
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_mode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_turn_off
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_turn_on
 import org.jetbrains.compose.resources.stringResource
 
 /** The age limit and SFW mode as every drawn item applies them (docs/library.md); `App` provides the live one, the default shows everything. */
@@ -39,25 +34,25 @@ val LocalContentGate = staticCompositionLocalOf { ContentGate() }
 /** What the gate does with [item]: show, blur or hide it. */
 @Composable
 @ReadOnlyComposable
-fun rememberVisibility(item: PlayItem): ContentVisibility = LocalContentGate.current.visibility(item.source, item.contentRating)
+fun rememberVisibility(item: PlayItem): ContentVisibility = LocalContentGate.current.visibility(item)
 
-/** [this] without the items the gate hides; [source] and [rating] read them. */
+/** [this] without the items the gate hides; [source], [rating] and [creatorId] read them. */
 @Composable
-fun <T> List<T>.withoutHidden(source: (T) -> String, rating: (T) -> ContentRating?): List<T> {
+fun <T> List<T>.withoutHidden(source: (T) -> String, rating: (T) -> ContentRating?, creatorId: (T) -> String? = { null }): List<T> {
     val gate = LocalContentGate.current
-    return remember(this, gate) { filter { gate.visibility(source(it), rating(it)) != ContentVisibility.HIDE } }
+    return remember(this, gate) { filter { gate.visibility(source(it), rating(it), creatorId(it)) != ContentVisibility.HIDE } }
 }
 
 /** [this] without the extension results the gate hides, so no lazy grid or list is left an empty cell; [MediaCard] and [MediaRow] drawing nothing for a hidden item stay as a safety net. */
 @Composable
-fun List<SourcedItem>.withoutHiddenSourced(): List<SourcedItem> = withoutHidden({ it.source }, { it.item.contentRating })
+fun List<SourcedItem>.withoutHiddenSourced(): List<SourcedItem> = withoutHidden({ it.source }, { it.item.contentRating }, { it.item.creator?.id })
 
 /** [this] without the items the gate hides: for lists of [PlayItem]s. */
 @Composable
-fun List<PlayItem>.withoutHiddenPlay(): List<PlayItem> = withoutHidden({ it.source }, { it.contentRating })
+fun List<PlayItem>.withoutHiddenPlay(): List<PlayItem> = withoutHidden({ it.source }, { it.contentRating }, { it.creatorId })
 
-/** Whether [this] gate draws an item of [source] rated [rating] at all: for lists a lazy scope builds without a composition. */
-fun ContentGate.shows(source: String, rating: ContentRating?): Boolean = visibility(source, rating) != ContentVisibility.HIDE
+/** Whether [this] gate draws an item of [source] rated [rating], by [creatorId] where that is known, at all: for lists a lazy scope builds without a composition. */
+fun ContentGate.shows(source: String, rating: ContentRating?, creatorId: String? = null): Boolean = visibility(source, rating, creatorId) != ContentVisibility.HIDE
 
 /** [this] blurred while [on]. */
 fun Modifier.sfwBlur(on: Boolean, radius: Dp = 6.dp): Modifier = if (on) blur(radius) else this
@@ -93,15 +88,15 @@ fun GateOrEmpty(hiddenBy: HiddenBy?, onSfwOff: () -> Unit, empty: @Composable ()
     if (hiddenBy == null) empty() else GateEmptyState(hiddenBy, onSfwOff, { nav.openSettings(SettingsSection.RATING) })
 }
 
-/** The quick SFW switch of the top bars (docs/ui.md): shown only while [toggle] is offered (the age limit is above Suggestive); [onToggle] turns SFW mode on or off. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The eye of the top bars (docs/ui.md), there only while SFW mode is on ([toggle]) to turn it off through [onToggle]; [SfwItem] turns it on. */
 @Composable
 fun SfwAction(toggle: SfwToggle, onToggle: (Boolean) -> Unit) {
-    if (!toggle.offered) return
-    val label = stringResource(if (toggle.on) CoreRes.string.sfw_turn_off else CoreRes.string.sfw_turn_on)
-    Tip(label, TooltipAnchorPosition.Below) {
-        IconToggleButton(checked = toggle.on, onCheckedChange = onToggle, modifier = Modifier.testTag("sfw-toggle"), shapes = IconButtonDefaults.toggleableShapes()) {
-            Icon(if (toggle.on) Icons.Filled.VisibilityOff else Icons.Outlined.Visibility, label)
-        }
-    }
+    if (!toggle.offered || !toggle.on) return
+    IconAction(Icons.Outlined.VisibilityOff, stringResource(CoreRes.string.sfw_turn_off), { onToggle(false) }, Modifier.testTag("sfw-toggle"), tint = MaterialTheme.colorScheme.primary)
+}
+
+/** SFW mode as an entry of a bar's overflow menu (docs/ui.md), shown only while [toggle] is offered (the age limit is above Suggestive); [onToggle] turns it on or off and closes the menu. */
+@Composable
+fun SfwItem(toggle: SfwToggle, onToggle: (Boolean) -> Unit) {
+    if (toggle.offered) OverflowToggle(stringResource(CoreRes.string.sfw_mode), Icons.Outlined.VisibilityOff, toggle.on, Modifier.testTag("sfw-item"), onToggle)
 }

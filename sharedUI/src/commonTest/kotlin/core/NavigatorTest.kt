@@ -184,16 +184,24 @@ class NavigatorTest {
     }
 
     @Test fun settingsReopensTheSectionItWasLeftOn() {
-        nav.openSettings(SettingsCategory.WATCHING)
+        nav.openSettings(SettingsCategory.PLAYBACK)
         assertEquals(SettingsSection.QUALITY, nav.settingsSection)
         nav.settingsSection = SettingsSection.GESTURES
         nav.back()
         nav.selectSettings()
         assertEquals(SettingsSection.GESTURES, nav.settingsSection)
         nav.openSettings(SettingsCategory.LIBRARY)
-        assertEquals(SettingsSection.SUBSCRIPTIONS, nav.settingsSection)
+        assertEquals(SettingsSection.FEED, nav.settingsSection)
         nav.openSettings(SettingsSection.UPDATES_SMART)
         assertEquals(SettingsSection.UPDATES_SMART, nav.settingsSection)
+    }
+
+    @Test fun telegramsPagesOpenOnceOverSettings() {
+        nav.selectSettings()
+        nav.openTelegram()
+        nav.openTelegram()
+        nav.openTelegramChannels()
+        assertEquals(listOf<NavKey>(FeedRoute, SettingsRoute, TelegramAccountRoute, TelegramChannelsRoute), stack.shown)
     }
 
     @Test fun openingAPageCollapsesThePlayerButSelectingADestinationDoesNot() {
@@ -259,5 +267,46 @@ class NavigatorTest {
         nav.showSearch()
         assertEquals(BrowseRoute, stack.top)
         assertEquals(emptyList(), heard)
+    }
+
+    @Test fun searchingLeavesThePageOfASource() {
+        nav.showBrowseSource("a")
+        nav.select(Destination.Feed)
+        nav.showSearch()
+        assertEquals(BrowseRoute, stack.top)
+    }
+
+    @Test fun searchingDropsThePagesPushedOverThePlaceItLeaves() {
+        nav.openChannel(channel)
+        nav.showSearch()
+        nav.back()
+        assertEquals(listOf<NavKey>(FeedRoute), stack.shown)
+    }
+
+    @Test fun searchingFromASettingsPageLeavesSettingsAtItsRoot() {
+        nav.openSettings()
+        nav.openTunnelInfo()
+        nav.showSearch()
+        nav.openSettings()
+        assertEquals(SettingsRoute, stack.top)
+    }
+
+    @Test fun aSourcePickedFromTheListTakesThePlaceOfTheOneThatShows() {
+        nav.showBrowseSource("a")
+        nav.openBrowseSection(BrowseSectionRoute("a", "s1"))
+        nav.showBrowseSource("b")
+        assertEquals(listOf<NavKey>(BrowseRoute, BrowseSourceRoute("b")), stack.stack(BrowseRoute))
+        assertTrue(nav.highlighted(Destination.Browse))
+        nav.back()
+        assertEquals(BrowseRoute, stack.top)
+    }
+
+    @Test fun theSourceThatShowsStaysWhenItIsPickedAgain() {
+        nav.showBrowseSource("a")
+        val moves = stack.moves
+        nav.showBrowseSource("a")
+        assertEquals(moves, stack.moves)
+        nav.showBrowseSource(null)
+        assertEquals(listOf<NavKey>(BrowseRoute), stack.stack(BrowseRoute))
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
@@ -260,7 +261,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         shot("feed-archive-card", steps = prefs(setting(ArchiveCardPref, false)))
         shot("feed-item-menu") { clickDesc("More") }
-        shot("feed-source-menu") { onNodeWithTag("feed-source-chip").performClick() }
+        shot("feed-source-menu") {
+            onNodeWithTag("feed-filter-action").performClick()
+            onNodeWithTag("feed-filter-source-fake-tube").performScrollTo().performClick()
+        }
         shot("feed-overflow") { clickDesc("More options") }
         if (sizeName == "tablet") shot("rail-layout", steps = prefs(setting(UiLayoutPref, UiLayout.TABLET)))
         if (sizeName == "desktop") {
@@ -279,10 +283,19 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             density(FeedDensity.LIST)(this, e)
             clickDesc("More")
         }
-        shot("feed-type-filter") { pickChip("Podcast") }
-        shot("feed-group") { pickChip("Retro") }
-        shot("feed-category") { pickChip("Gaming") }
-        shot("feed-category-more") { openMoreChips() }
+        shot("feed-type-filter") {
+            onNodeWithTag("feed-filter-action").performClick()
+            onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performClick()
+        }
+        shot("feed-group") { click("Retro") }
+        shot("feed-category") {
+            onNodeWithTag("feed-filter-action").performClick()
+            onNodeWithTag("feed-filter-category-Gaming").performScrollTo().performClick()
+        }
+        shot("feed-category-more") {
+            onNodeWithTag("feed-filter-action").performClick()
+            onNodeWithTag("feed-filter-category-Gaming").performScrollTo()
+        }
         shot("subscriptions-category") {
             openSubscriptions()
             pickChip("Gaming")
@@ -292,7 +305,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             openSubscriptions()
         }
         shot("settings-data-category-mode") {
-            settings("Data & backup")
+            settings("Feed & library")
             click("Categorize automatically")
         }
         shot("subscriptions") { openSubscriptions() }
@@ -371,17 +384,14 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             clickDesc("More")
         }
         shot("library-history-stats") {
-            library("History")
-            clickDesc("Stats")
+            historyStats()
         }
         shot("library-history-stats-month") {
-            library("History")
-            clickDesc("Stats")
+            historyStats()
             click("30 days")
         }
         shot("library-history-stats-year") {
-            library("History")
-            clickDesc("Stats")
+            historyStats()
             click("1 year")
         }
         shot("library-bookmarks") {
@@ -430,36 +440,45 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("series-cover-viewer") {
             browseSection("Fake Channel", "Comics")
             card("Fixture Comic")
-            onNodeWithTag("series-cover").performClick()
+            onNodeWithTag("detail-cover").performClick()
             settle()
             expectText("Change cover…")
         }
         shot("series-download-chapters") {
             browseSection("Fake Channel", "Comics")
             card("Fixture Comic")
+            // why: a header with room for two buttons only keeps Download in its menu
+            if (onAllNodes(hasText("Download…")).fetchSemanticsNodes().isEmpty()) clickDesc("More options")
             click("Download…")
             expectText("Download chapters")
         }
-        // docs/library.md: a type's home (sources as tiles, pinned shelves), another type, a source's page, a section's page and Manage shelves
+        // docs/library.md: a type's home (pinned shelves beside the list of sources), another type, a source's page, a section's page and Manage shelves
         shot("browse") { click("Browse") }
         shot("browse-type-comics") {
             click("Browse")
+            // why: a phone picks the type in the menu of a chip
+            if (sizeName == "phone") onNode(hasTestTag("browse-type-chip")).performClick()
             click("Comics")
         }
         shot("browse-source-page") {
             click("Browse")
             click("Fake Channel")
         }
-        shot("browse-section-page") { browseSection("Fake Channel", "Recent") }
+        shot("browse-section-page") {
+            click("Browse")
+            click("See all")
+        }
         shot("browse-manage-shelves") {
             click("Browse")
-            clickDesc("Manage shelves")
+            clickDesc("More options")
+            click("Manage shelves")
             expectText("Done")
         }
         shot("browse-pin-from-section") {
-            browseSection("Fake Channel", "Recent")
+            click("Browse")
+            click("See all")
+            clickDesc("Unpin shelf")
             clickDesc("Pin shelf")
-            expectText("Recent")
         }
         // the fake-channel series card (kind "series") and season 2's episodes
         shot("browse-section-episodes") {
@@ -499,44 +518,39 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         if (sizeName == "phone") {
             shot("settings-playback-captions") {
-                settings("Language")
-                onAllNodes(hasText("Preferred language") and hasClickAction()).onLast().performClick()
+                settings("Playback")
+                onAllNodes(hasText("Preferred language") and hasClickAction()).onLast().performScrollTo().performClick()
                 settle()
             }
         }
-        shot("settings-integrations") { settings("YouTube extras") }
+        shot("settings-integrations") { settings("Integrations & trackers") }
         shot("settings-integrations-on") { e ->
             e.seed(setting(IntegrationSwitch.SPONSORBLOCK.pref, true), setting(IntegrationSwitch.DEARROW.pref, true))
-            settings("YouTube extras")
+            settings("Integrations & trackers", page = "SponsorBlock")
         }
         shot("settings-integrations-colour") {
-            settings("YouTube extras")
+            settings("Integrations & trackers", page = "SponsorBlock")
             clickDesc("Colour of Sponsor")
         }
-        shot("settings-downloads") { settings("Downloads") }
-        shot("settings-extensions") { settings("Extensions") }
-        // why: wide-only so the three stay distinct from their category's shot; they scroll to the section that was a page of its own
+        shot("settings-downloads") { settings("Downloads & storage") }
+        shot("settings-extensions") { settings("Sources & extensions") }
         if (sizeName != "phone") {
-            listOf(
-                Triple("settings-integrations-dearrow", "YouTube extras", "DeArrow"),
-                Triple("settings-downloads-location", "Downloads", "Location"),
-                Triple("settings-extensions-installed", "Extensions", "Installed"),
-            ).forEach { (name, category, section) ->
-                shot(name) {
-                    settings(category)
-                    scrollToText(section)
-                }
+            shot("settings-integrations-dearrow") { settings("Integrations & trackers", page = "DeArrow") }
+            shot("settings-downloads-location") {
+                settings("Downloads & storage")
+                scrollToText("Location")
             }
+            shot("settings-extensions-installed") { settings("Sources & extensions", page = "Installed") }
         }
-        shot("settings-data") { settings("Data & backup") }
-        shot("settings-devices") { settings("Devices") }
+        shot("settings-data") { settings("Devices, sync & backup", page = "Backup") }
+        shot("settings-devices") { settings("Devices, sync & backup") }
         shot("settings-devices-on") { e ->
             prefs(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true))(this, e)
-            settings("Devices")
+            settings("Devices, sync & backup")
         }
         shot("settings-devices-pair") { e ->
             prefs(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true))(this, e)
-            settings("Devices")
+            settings("Devices, sync & backup")
             click("Pair a device")
             expectText("Or its address or pairing link")
         }
@@ -555,42 +569,43 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         shot("settings-devices-paired") { e ->
             e.seed(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true), pairedPhone)
-            settings("Devices")
+            settings("Devices, sync & backup")
         }
         shot("settings-devices-page") { e ->
             e.seed(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true), pairedPhone)
-            settings("Devices")
+            settings("Devices, sync & backup")
             click("Pixel 8")
         }
         shot("settings-devices-help") { e ->
             e.seed(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true))
-            settings("Devices")
+            settings("Devices, sync & backup")
             clickDesc("Help: What this device syncs")
         }
         if (sizeName != "desktop") {
             shot("feed-frequency-help") {
-                openMoreChips()
-                clickDesc("Help: Upload frequency")
+                onNodeWithTag("feed-filter-action").performClick()
+                onNodeWithTag("feed-filter-frequency-RARELY").performScrollTo()
+                clickDesc("Help: Frequency")
             }
         }
         shot("settings-devices-firewall") {
-            settings("Devices")
+            settings("Devices, sync & backup")
             click("Devices can't find each other?")
             expectText("Other devices reach this one on:")
         }
         if (sizeName == "desktop") {
             shot("settings-shortcuts") {
-                settings("Keyboard shortcuts")
+                settings("Appearance & accessibility", page = "Keyboard shortcuts")
                 expectText("Reset all shortcuts")
             }
             shot("settings-shortcuts-recording") {
-                settings("Keyboard shortcuts")
+                settings("Appearance & accessibility", page = "Keyboard shortcuts")
                 onNodeWithTag("key-add-ToggleMute").performScrollTo().performClick()
                 settle()
                 expectText("Press keys…")
             }
             shot("settings-shortcuts-conflict") {
-                settings("Keyboard shortcuts")
+                settings("Appearance & accessibility", page = "Keyboard shortcuts")
                 onNodeWithTag("key-add-GoFeed").performScrollTo().performClick()
                 settle()
                 onNodeWithTag("key-recorder").performKeyInput {
@@ -602,13 +617,13 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                 expectText("Replace")
             }
         }
-        shot("settings-about") { settings("About") }
+        shot("settings-about") { settings("About & diagnostics") }
         shot("settings-about-changelog") {
-            settings("About")
+            settings("About & diagnostics")
             click("What's new")
         }
         shot("settings-about-libraries") {
-            settings("About")
+            settings("About & diagnostics")
             click("Open source projects")
         }
         shot("mini-player") { e -> e.ui.controller.open(item("rss", "p1")) }
@@ -640,7 +655,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             "empty-history" to { library("History") },
             "empty-downloads" to { library("Downloads") },
             "empty-browse" to { click("Browse") },
-            "empty-settings-extensions" to { settings("Extensions") },
+            "empty-settings-extensions" to { settings("Sources & extensions") },
         ).forEach { (name, steps) -> shot(name, seed = false, steps = steps) }
         shot("channel") { channel() }
         listOf("Shorts", "Live", "Playlists", "Community").forEach { tab -> shot("channel-${tab.lowercase()}") { channel(tab) } }
@@ -656,7 +671,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("channel-subscribe-dialog") {
             search()
             clickDesc("More")
-            click("Subscribe to Shorts Only")
+            click("Follow Shorts Only")
         }
         shot("channel-single-tab") {
             search()
@@ -687,8 +702,13 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             expectCard("cats 1")
         }
         shot("browse-back-from-playlist") {
-            search("Fake")
-            click("Fake Channel")
+            click("Browse")
+            type("Fake")
+            // why: Enter goes to the source the text names, so the search is the "Search in" row, over the list's own
+            onAllNodes(hasText("All sources")).onLast().performClick()
+            settle()
+            // why: the list of sources beside the results names it too
+            tap(hasText("Fake Channel") and hasClickAction(), false, if (sizeName == "phone") 0 else onAllNodes(hasTestTag("browse-sources")).fetchSemanticsNodes().size)
             click("Playlists")
             card("Starters")
             clickDesc("Back")
@@ -782,11 +802,11 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             runBlocking { e.graph.playlistRepository.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }
             e.platform.position = atTwo
             e.ui.open(item("rss", "p1"))
-            expectText("Disliked")
+            expectCard("Disliked")
         }
         shot("player-save-picker") { e ->
             fcPlayerAtTwo(e)
-            onAllNodes(hasText("Save") and hasClickAction()).onFirst().performScrollTo().performClick()
+            onAllNodes(hasContentDescription("Save") and hasClickAction()).onFirst().performScrollTo().performClick()
             expectText("New playlist")
         }
         shot("library-playlists") {
@@ -811,28 +831,27 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         shot("settings-integrations-ryd") { e ->
             e.seed(setting(IntegrationSwitch.RYD.pref, true))
-            settings("YouTube extras")
-            scrollToText("Return YouTube Dislike")
+            settings("Integrations & trackers", page = "Return YouTube Dislike")
             expectText("Show dislike counts")
         }
         shot("settings-extension-page") {
-            settings("Extensions")
+            settings("Sources & extensions", page = "Installed")
             click("Fake Channel")
             expectText("Can reach")
         }
         shot("settings-extension-instances") {
-            settings("Extensions")
+            settings("Sources & extensions", page = "Installed")
             click("Fake Live")
             expectText("mirror-one.example.net")
         }
         shot("settings-extensions-no-instances-section") {
-            settings("Extensions")
+            settings("Sources & extensions", page = "Installed")
             check(onAllNodes(hasText("Instances")).fetchSemanticsNodes().isEmpty()) { "Instances section still on the list" }
         }
-        shot("settings-language") { settings("Language") }
+        shot("settings-language") { settings("Content & languages") }
         if (sizeName != "phone") {
             shot("settings-extensions-manual") {
-                settings("Extensions")
+                settings("Sources & extensions", page = "Add extension")
                 scrollToText("Install manually")
             }
         }
@@ -840,15 +859,15 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("feed-zh", steps = prefs(language("zh-CN")))
         shot("settings-extensions-pt-br") { e ->
             prefs(language("pt-BR"))(this, e)
-            settings("Extensões", label = "Configurações")
+            settings("Fontes e extensões", label = "Configurações", page = "Adicionar extensão")
             expectText("Instalar manualmente")
         }
         shot("settings-language-switch") {
-            settings("Language")
+            settings("Appearance & accessibility")
             click("System default")
-            click("简体中文")
+            onNodeWithTag("language-zh-cn").performScrollTo().performClick()
             settle()
-            expectText("语言")
+            expectText("应用语言")
         }
         shot("feed-members-only", steps = density(FeedDensity(columns = 2)))
         shot("player-error-bot") { e ->

@@ -2,16 +2,19 @@ package io.gitlab.marcosfariasdev.tyba
 
 import io.gitlab.marcosfariasdev.tyba.secrets.KeystoreVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiParameterTypes
 import io.ktor.client.engine.HttpClientEngine
+import okio.FileSystem
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.koin.test.verify.verify
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 /** Android's platform module declares every type the shared modules take from it (ADR 0002), checked without a device. */
@@ -22,12 +25,23 @@ class AndroidModuleTest {
     fun thePlatformModuleCompletesTheSharedOnes() {
         module { includes(listOf(androidModule) + sharedLogicModules + uiModule) }.verify(
             // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (AppNetwork.httpClient
-            // picks it) and TrackerConfig's clients (from the build's ids) and loopback (the literal false). AndroidPlayerPlatform's
+            // picks it), Torrents' file system, and TelegramHost's clients and
+            // device (a suspend function, so a Function1). AndroidPlayerPlatform's
             // and AndroidStart's constructors are internal, which verify() does not check;
             // DownloadManager, PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
             // uiParameterTypes are what the shared destinations pass to Koin.
-            extraTypes = listOf(HttpClientEngine::class, TrackerClient::class, Boolean::class) + uiParameterTypes,
+            extraTypes = listOf(HttpClientEngine::class, FileSystem::class, TelegramClient.Factory::class, Function1::class) + uiParameterTypes,
         )
+    }
+
+    @Test
+    fun theSystemChecksTheOwnerForTheLock() {
+        val application = koinApplication { modules(androidModule) }
+        try {
+            assertEquals(LockCheck.SYSTEM, application.koin.get<LockCheck>())
+        } finally {
+            application.close()
+        }
     }
 
     @Test

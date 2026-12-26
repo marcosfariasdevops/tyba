@@ -1,0 +1,22 @@
+<resources>
+    <string name="views_default">Default</string>
+    <string name="views_saved">Saved view</string>
+    <string name="views_save_as">Save as new view</string>
+    <string name="views_save_changes">Save changes to “%1$s”</string>
+    <string name="views_manage">Manage views</string>
+    <string name="views_active">Saved view: %1$s</string>
+    <string name="views_changed">%1$s (changed)</string>
+    <string name="views_name">View name</string>
+    <string name="views_name_taken">Another view has this name</string>
+    <string name="views_save_search">Also save the search “%1$s”</string>
+    <string name="views_rename">Rename view</string>
+    <string name="views_delete_title">Delete “%1$s”?</string>
+    <string name="views_delete_body">Your synced devices lose the view too. The filters on now stay.</string>
+    <string name="views_start">Open first: %1$s</string>
+    <string name="views_order_hint">The pinned view opens first on this device.</string>
+    <string name="views_gone">Not here any more: %1$s</string>
+    <string name="views_incomplete">Part of this view is not here any more</string>
+    <string name="views_newer">A newer version of Tyba saved this view. Update Tyba to use it.</string>
+    <string name="views_blocked">This view shows only what is not here any more: %1$s</string>
+    <string name="views_show_all">Open the default</string>
+</resources>

@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AutoplayPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
@@ -378,6 +379,31 @@ class WatchPlaybackTest {
         assertEquals(listOf<Command>(Command.PlayEntry(1, autoplay = true)), endWith(SessionRepeat.ITEM, current = 1, autoplay = false))
         assertEquals(listOf<Command>(Command.PlayEntry(1, autoplay = true)), endWith(SessionRepeat.QUEUE, current = 2, autoplay = true))
         assertTrue(endWith(SessionRepeat.OFF, current = 1, autoplay = false).isEmpty())
+    }
+
+    @Test fun theSessionsAutoplayRulesAndNotTheDevicesOwn() = runTest {
+        val next = track.copy(itemId = "next")
+        suspend fun endWith(own: Boolean, shared: Boolean): List<Command> {
+            val f = fixture(host = true)
+            f.library.prefs.set(AutoplayPref, own)
+            f.library.queueRepository.enqueue(next)
+            follow(f, playing = true)
+            f.session.state.update {
+                it?.copy(
+                    queue = listOf(SessionQueueEntry(1, track.toWire(), "host"), SessionQueueEntry(2, next.toWire(), "host")),
+                    currentQueueId = 1,
+                    nextQueueId = 3,
+                    autoplay = shared,
+                )
+            }
+            runCurrent()
+            f.engine.finish()
+            runCurrent()
+            assertEquals(1, f.engine.loaded.size, "the personal queue stays out of the session")
+            return f.session.commands.toList()
+        }
+        assertEquals(listOf<Command>(Command.PlayEntry(2, autoplay = true)), endWith(own = false, shared = true))
+        assertTrue(endWith(own = true, shared = false).isEmpty())
     }
 
     @Test fun hostNextAndPreviousWrapOnlyWithQueueRepeat() = runTest {

@@ -1,6 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -12,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NetworkPreferencesTest {
@@ -72,6 +77,44 @@ class NetworkPreferencesTest {
         NetworkPreferences(lib).setProxy(null)
         assertEquals(null, NetworkPreferences(lib).storedProxy())
         assertEquals("", lib.prefs.prefValue(ProxyPasswordPref))
+    }
+
+    @Test fun `a login the secret store cannot take leaves no proxy address behind`() = runTest {
+        val vault = FakeSecretVault()
+        val lib = testGraph(secretVault = vault)
+        vault.available = false
+        vault.failure = SecretFailure.LOCKED
+        assertEquals(SecretFailure.LOCKED, NetworkPreferences(lib).setProxy(ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128, "ana", "s3cret")))
+        assertEquals(emptyList(), lib.db.settings().list())
+    }
+
+    @Test fun `the stored proxy keeps its address and login when only the new password cannot be sealed`() = runTest {
+        val fake = FakeSecretVault()
+        var refusePassword = false
+        val vault = object : SecretVault by fake {
+            override suspend fun seal(plain: ByteArray, aad: ByteArray): ByteArray {
+                if (refusePassword && plain.isNotEmpty() && aad.decodeToString() == ProxyPasswordPref.key) throw SecretVaultException("refused")
+                return fake.seal(plain, aad)
+            }
+        }
+        val lib = testGraph(secretVault = vault)
+        val old = ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128, "ana", "s3cret")
+        assertNull(NetworkPreferences(lib).setProxy(old))
+        refusePassword = true
+        assertEquals(SecretFailure.STORE_FAILED, NetworkPreferences(lib).setProxy(ProxySetting(ProxyType.SOCKS, "10.0.0.2", 1080, "bia", "other")))
+        assertEquals(old, NetworkPreferences(lib).storedProxy())
+    }
+
+    @Test fun `a proxy without a login, and turning the proxy off, need no secret store`() = runTest {
+        val vault = FakeSecretVault()
+        val lib = testGraph(secretVault = vault)
+        NetworkPreferences(lib).setProxy(ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128, "ana", "s3cret"))
+        vault.available = false
+        val open = ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050)
+        assertNull(NetworkPreferences(lib).setProxy(open))
+        assertEquals(open, NetworkPreferences(lib).storedProxy())
+        assertNull(NetworkPreferences(lib).setProxy(null))
+        assertNull(NetworkPreferences(lib).storedProxy())
     }
 
     @Test fun `the stored proxy applies in a start-up coroutine that requests wait for`() = runBlocking {

@@ -30,7 +30,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteTree
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.saved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguageTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
@@ -42,6 +41,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.withLock
 import okio.Path
 
 /**
@@ -93,7 +93,7 @@ public interface ExtensionRepository {
     public suspend fun removeGrant(extensionId: String, domain: String)
 
     /** The runtime of [extensionId] (one of its sources, [sourceId]); null when it is not installed. Throws [ExtensionUnloadable] when this app no longer loads it. */
-    public suspend fun openRuntime(extensionId: String, sourceId: String? = null): ExtensionRuntime?
+    public suspend fun openRuntime(extensionId: String, sourceId: String? = null): QuickJsRuntime?
 
     /** The pace set for [extensionId] on this device. */
     public suspend fun rateLimitOf(extensionId: String): RateLimit
@@ -121,6 +121,23 @@ public interface ExtensionRepository {
 
     /** Clears saved cookies, `User-Agent`, and native WebView storage for [extensionId]. */
     public suspend fun clearWebViewSession(extensionId: String)
+
+    /**
+     * [extensionId]'s installed allowlisted WebView session context for resolving missing session headers per request URL, or null when the
+     * extension is not installed, lacks [Capability.WEBVIEW], or its session cannot be read; never throws.
+     */
+    public suspend fun webViewSessionFor(extensionId: String): WebViewSessionRequest?
+
+    /**
+     * Allowlisted WebView session headers (`Cookie`, `User-Agent`) to add to requests for [extensionId] to every URL in [urls], skipping any
+     * header named in [existingHeaders] (case-insensitively). Empty when [extensionId] is not installed, lacks [Capability.WEBVIEW], any URL is
+     * outside its policy, or nothing applies; never fails image or media loading.
+     */
+    public suspend fun webViewSessionHeaders(
+        extensionId: String,
+        urls: Collection<String>,
+        existingHeaders: Collection<String> = emptyList(),
+    ): Map<String, String>
 
     /** The installed extensions a source can go to, by name; local ones too. */
     public suspend fun importExtensions(): List<ImportExtension>
@@ -282,7 +299,8 @@ public class RoomExtensionRepository(
 
     override suspend fun removeGrant(extensionId: String, domain: String): Unit = db.extensions().removeGrant(extensionId, normalizeDomain(domain))
 
-    override suspend fun openRuntime(extensionId: String, sourceId: String?): ExtensionRuntime? {
+    override suspend fun openRuntime(extensionId: String, sourceId: String?): QuickJsRuntime? {
+        if (isBuiltInSource(extensionId)) return null
         val dao = db.extensions()
         // why: a store's writes are fire-and-forget, so wait for them or a new runtime reads stale values
         storeWrites.await()
@@ -315,9 +333,10 @@ public class RoomExtensionRepository(
             prefs.prefValue(sourceTitlesLanguagePref(extensionId)),
             otherLanguagesRule(prefs.prefValue(OtherLanguagesPref), prefs.prefValue(TitlesLanguagePref)),
         )
+        val rateLimit = rateLimitOf(extensionId)
         return ExtensionRuntime.load(
             verified,
-            RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimitOf(extensionId), pacers) { sourceRelay.peerFor(extensionId) },
+            RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimit, pacers) { sourceRelay.peerFor(extensionId) },
             DbExtensionStore(extensionId, dao.storeOf(extensionId), dao, storeWrites),
             if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
             settings(verified.manifest),
@@ -335,6 +354,9 @@ public class RoomExtensionRepository(
             webViewStorageDir = webViewStorageDir(extensionId),
             clock = clock,
             webViewProxies = webViewProxies,
+            pacers = pacers,
+            rateLimit = rateLimit,
+            sourceRelay = sourceRelay,
         )
     }
 
@@ -342,7 +364,7 @@ public class RoomExtensionRepository(
 
     override suspend fun settings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> prefs.secrets.get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
 
-    override suspend fun hasChat(source: String, sourceId: String?): Boolean = db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
+    override suspend fun hasChat(source: String, sourceId: String?): Boolean = !isBuiltInSource(source) && db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
 
     override fun chat(source: String, itemId: String, sourceId: String?): Flow<ChatEvent> = flow {
         // why: not callSourceOrNull, which would count an exception thrown by the collector as a source failure and may reroute
@@ -381,17 +403,20 @@ public class RoomExtensionRepository(
         val startUrl = resolveInteractiveStartUrl(manifest, policy, settings(manifest), url)
         val cookiesPref = webViewCookiesPref(extensionId)
         val uaPref = webViewUserAgentPref(extensionId)
-        val existingCookies = prefs.prefValue(cookiesPref).filter(policy::isCookieAllowed)
-        val snapshot = webViewProxies.open(policy).use { proxy ->
-            backend.openInteractive(policy, proxy, startUrl, manifest.name, existingCookies, webViewStorageDir(extensionId))
+        return pacers.extensionLock(extensionId).withLock {
+            val relay = sourceRelay.proxyFor(extensionId)
+            val existingCookies = prefs.prefValue(cookiesPref).filter(policy::isCookieAllowed)
+            val snapshot = webViewProxies.open(policy, relay).use { proxy ->
+                backend.openInteractive(policy, proxy, startUrl, manifest.name, existingCookies, webViewStorageDir(extensionId))
+            }
+            if (!snapshot.cancelled) {
+                // why: replace the full cookie list so deletions or clears made inside the interactive WebView propagate to http.fetch
+                val filtered = snapshot.cookies.filter(policy::isCookieAllowed)
+                prefs.set(cookiesPref, filtered)
+                prefs.set(uaPref, snapshot.userAgent?.takeIf { it.isNotBlank() })
+            }
+            snapshot
         }
-        if (!snapshot.cancelled) {
-            // why: replace the full cookie list so deletions or clears made inside the interactive WebView propagate to http.fetch
-            val filtered = snapshot.cookies.filter(policy::isCookieAllowed)
-            prefs.set(cookiesPref, filtered)
-            prefs.set(uaPref, snapshot.userAgent?.takeIf { it.isNotBlank() })
-        }
-        return snapshot
     }
 
     override suspend fun clearWebViewSession(extensionId: String) {
@@ -402,6 +427,19 @@ public class RoomExtensionRepository(
         device.webView?.clearStorage(extensionId, storageDir)
         storageDir.deleteTree()
     }
+
+    override suspend fun webViewSessionFor(extensionId: String): WebViewSessionRequest? = runCatchingExceptions {
+        storeWrites.await()
+        val dao = db.extensions()
+        val ext = dao.installed(extensionId) ?: return@runCatchingExceptions null
+        val manifest = ext.manifestOrNull() ?: return@runCatchingExceptions null
+        if (Capability.WEBVIEW !in manifest.capabilities) return@runCatchingExceptions null
+        val policy = buildWebViewPolicy(manifest, dao.grantsOf(extensionId), settings(manifest))
+        val session = storedWebViewSessionSnapshot(extensionId, prefs, storeWrites)
+        WebViewSessionRequest(extensionId, policy, session.cookies, session.userAgent, clock())
+    }.getOrNull()
+
+    override suspend fun webViewSessionHeaders(extensionId: String, urls: Collection<String>, existingHeaders: Collection<String>): Map<String, String> = webViewSessionFor(extensionId)?.headersFor(urls, existingHeaders).orEmpty()
 
     override suspend fun importExtensions(): List<ImportExtension> = db.extensions().list().map { ImportExtension(it.id, it.name) }.sortedBy { it.name.lowercase() }
 
@@ -424,32 +462,27 @@ public class RoomExtensionRepository(
         manifest: Manifest,
         grantedDomains: List<String>,
         settings: Map<String, String>,
-    ): WebViewPolicy {
-        val grants = usableGrants(manifest, grantedDomains)
-        val picked = normalizedSettings(manifest, settings)
-        val server = serverGrants(manifest, picked)
-        return WebViewPolicy(manifest.id, manifest.domains + grants + server.domains, server.exact)
-    }
+    ): WebViewPolicy = webViewPolicyFor(manifest, grantedDomains, settings)
 }
 
 /**
  * Installs again every backed-up extension that is not installed, from its repo when that repo is pinned here (trusted in the preview), with the
  * domains approved on the device that made the backup. [repository] previews the repos and installs.
  */
-internal suspend fun TybaDatabase.reinstallExtensions(repository: ExtensionRepository, backed: List<BExtension>): List<ExtensionRestore> {
+internal suspend fun reinstallExtensions(db: TybaDatabase, repository: ExtensionRepository, backed: List<BExtension>): List<ExtensionRestore> {
     val outcomes = mutableListOf<ExtensionRestore>()
     for (e in backed.distinctBy { it.id }) {
-        if (extensions().installed(e.id) != null) continue
+        if (db.extensions().installed(e.id) != null) continue
         // why: a cancelled restore stops here instead of recording every remaining extension as failed
-        outcomes += runCatchingExceptions { restoreExtension(repository, e) }.getOrElse { t ->
+        outcomes += runCatchingExceptions { restoreExtension(db, repository, e) }.getOrElse { t ->
             ExtensionRestore(e.id, e.name, false, t.message ?: t::class.simpleName)
         }
     }
     return outcomes
 }
 
-private suspend fun TybaDatabase.restoreExtension(repository: ExtensionRepository, e: BExtension): ExtensionRestore {
-    if (extensions().repo(e.repoUrl) == null) return ExtensionRestore(e.id, e.name, false, "repo not trusted")
+private suspend fun restoreExtension(db: TybaDatabase, repository: ExtensionRepository, e: BExtension): ExtensionRestore {
+    if (db.extensions().repo(e.repoUrl) == null) return ExtensionRestore(e.id, e.name, false, "repo not trusted")
     val repo = repository.previewRepo(e.repoUrl)
     if (repo.key != KeyCheck.Trusted) return ExtensionRestore(e.id, e.name, false, "repo key changed")
     val entry = repo.index.extensions.filter { it.id == e.id }.maxWithOrNull(compareBy({ semver(it.version).first }, { semver(it.version).second }, { semver(it.version).third }))
@@ -461,15 +494,15 @@ private suspend fun TybaDatabase.restoreExtension(repository: ExtensionRepositor
 }
 
 /** The stored values of installed extensions from a backup's Secrets section (ADR 0008): on a merge only the keys this device lacks. */
-internal suspend fun TybaDatabase.restoreStore(values: List<BStored>, replace: Boolean) {
+internal suspend fun restoreStore(db: TybaDatabase, values: List<BStored>, replace: Boolean) {
     val store = values.groupBy { it.extensionId }
-    useWriterConnection { tx ->
+    db.useWriterConnection { tx ->
         tx.immediateTransaction {
             for ((id, values) in store) {
-                if (extensions().installed(id) == null) continue
-                if (replace) extensions().deleteStoreOf(id)
-                val have = extensions().storeOf(id).map { it.key }.toSet()
-                values.filter { it.key !in have }.forEach { extensions().putStore(StoredValue(id, it.key, it.value)) }
+                if (db.extensions().installed(id) == null) continue
+                if (replace) db.extensions().deleteStoreOf(id)
+                val have = db.extensions().storeOf(id).map { it.key }.toSet()
+                values.filter { it.key !in have }.forEach { db.extensions().putStore(StoredValue(id, it.key, it.value)) }
             }
         }
     }

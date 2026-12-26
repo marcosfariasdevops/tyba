@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -80,7 +78,7 @@ private val CAPS_GB = listOf(1, 2, 5, 10, 20, 50, 100)
 private const val REMOVED_PAGE = 50
 private val AHEAD_CHOICES = listOf(0, 1, 2, 3, 5, MAX_DOWNLOAD_AHEAD)
 
-/** Downloads & data › Archive; the items removed from it are a page in place (docs/ui.md). */
+/** Downloads & storage › Archive; the items removed from it are a page in place (docs/ui.md). */
 @Composable
 fun ArchiveSection(model: SettingsModel, shown: SettingsSection?) {
     val archive = rememberPref(model.prefs, ArchivePref)
@@ -100,11 +98,11 @@ fun ArchiveSection(model: SettingsModel, shown: SettingsSection?) {
         SwitchRow(Setting.dlsetWifi, model.prefs, enabled = archived)
         ArchiveRulesSettings(model, enabled = archive.value)
         // why: docs/ui.md, the removed list grows with use, so it is a page of its own opened from one tile
-        if (removed.value.isNotEmpty()) NavRow(Setting.dlsetRemoved, stringResource(SettingsRes.string.dlset_removed_count, removed.value.size), Icons.Default.RestoreFromTrash) { page.value = InPlace.REMOVED_DOWNLOADS }
+        if (removed.value.isNotEmpty()) NavRow(Setting.dlsetRemoved, stringResource(SettingsRes.string.dlset_removed_count, removed.value.size)) { page.value = InPlace.REMOVED_DOWNLOADS }
     }
 }
 
-/** Downloads & data › Manual downloads. */
+/** Downloads & storage › Manual downloads. */
 @Composable
 fun ManualDownloadsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.MANUAL, shown) {
     ChoiceRow(
@@ -115,7 +113,7 @@ fun ManualDownloadsSection(model: SettingsModel, shown: SettingsSection?) = Sect
     SwitchRow(Setting.dlsetSaveVariants, model.prefs)
 }
 
-/** Downloads & data › Chapters: download the next chapters ahead and delete the read ones (ADR 0010). */
+/** Downloads & storage › Chapters: download the next chapters ahead and delete the read ones (ADR 0010). */
 @Composable
 fun DownloadChaptersSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.CHAPTERS, shown) {
     val off = stringResource(SettingsRes.string.dlset_ahead_off)
@@ -123,7 +121,7 @@ fun DownloadChaptersSection(model: SettingsModel, shown: SettingsSection?) = Sec
     SwitchRow(Setting.dlsetDeleteRead, model.prefs)
 }
 
-/** Downloads & data › Location: where downloads go, and moving them there. */
+/** Downloads & storage › Location: where downloads go, and moving them there. */
 @Composable
 fun DownloadLocationSection(model: SettingsModel, shown: SettingsSection?) {
     var current by remember { mutableStateOf<DownloadLocation?>(null) }
@@ -147,7 +145,7 @@ fun DownloadLocationSection(model: SettingsModel, shown: SettingsSection?) {
             LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             SettingNote(stringResource(SettingsRes.string.dlset_moving))
         }
-        error?.let { SettingNote(stringResource(SettingsRes.string.dlset_move_failed, it), MaterialTheme.colorScheme.error) }
+        error?.let { SettingNote(stringResource(SettingsRes.string.dlset_move_failed, it), color = MaterialTheme.colorScheme.error) }
     }
 
     pending?.let { loc ->
@@ -177,7 +175,7 @@ fun DownloadLocationSection(model: SettingsModel, shown: SettingsSection?) {
     }
 }
 
-/** Settings › Downloads › Removed from archive: the removed items, newest first, filtered by title or channel, each with Restore. */
+/** Downloads & storage › Removed from archive: the removed items, newest first, filtered by title or channel, each with Restore. */
 @Composable
 fun RemovedPage(model: SettingsModel, onBack: () -> Unit) {
     val removed = rememberPref(model.prefs, RemovedDownloadsPref)

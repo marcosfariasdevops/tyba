@@ -81,6 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
@@ -89,13 +90,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseHomePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSceneStrategy
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browsePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
@@ -106,42 +112,48 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSectionRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DataSaverImageLoader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FailedSubscriptionsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FeedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FloatingPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.JointMediaRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBranding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalFloatingLift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalRetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSystemTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTitleLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTray
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalWindowControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaViewing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoticesHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
@@ -150,19 +162,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscriptionsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tab
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TabMemories
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramAccountRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramChannelsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrackerKeyRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.badgeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.isRail
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.listDetailTwoPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navEnter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navExit
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navigationSuiteType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.playingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberNavState
@@ -173,6 +190,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.systemColorCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.systemReducedMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.themeColors
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.unavailableWords
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.wholeAppActive
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
@@ -194,14 +212,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_downloads_active
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_from
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_playing_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerKeyScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TunnelInfoScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavMotion
@@ -214,8 +233,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.shell.systemTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.JointMediaScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.MediaViewer
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramChannelsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.AddTorrentDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentRequest
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.LocalSystemChecks
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.SystemChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherUi
@@ -224,8 +252,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchControls
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable_reason
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -274,13 +300,15 @@ private val Destination.label: StringResource get() = when (this) {
 @Composable
 // why: pairLink is the inbox the platform code pushes a scanned or opened link into; App collects it and clears it once shown
 @Suppress("MutableParams")
-fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null) {
+fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null, systemChecks: SystemChecks? = null, torrentRequest: MutableStateFlow<TorrentRequest?>? = null) {
     // why: ADR 0002, the entry points start Koin and App is the destination that takes the graph from it; the screens below get it as parameters
     val player = koinInject<PlayerUi>()
     val startup = koinInject<AppStartup>()
     val network = koinInject<NetworkPolicy>()
     val appNetwork = koinInject<AppNetwork>()
+    val extensions = koinInject<ExtensionRepository>()
     val lockSecrets = koinInject<LockSecrets>()
+    val telegram = koinInject<Telegram>()
     val clock = koinInject<() -> Long>(Clock)
     val cacheDir = koinInject<Path>(CacheDir)
     val background = koinInject<CoroutineScope>(BackgroundScope)
@@ -291,16 +319,18 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val hasBookCopy: suspend (String) -> Boolean = remember(books, io) { { id -> withContext(io) { books.hasCopy(id) } } }
     val language by shell.language.collectAsStateWithLifecycle()
     val manifests by shell.manifests.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach) {
+    CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalSystemChecks provides systemChecks) {
         AppLanguage(language, manifests) {
-            DataSaverImageLoader(network, cacheDir, background, player.downloads, appNetwork)
+            DataSaverImageLoader(network, cacheDir, background, player.downloads, appNetwork, extensions, telegram)
             val shellState by shell.uiState.collectAsStateWithLifecycle()
             val look = shellState.look
             val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(io))
             val uiLayout = look.layout
-            val colors = themeColors(look.palette, look.mode, systemTheme())
+            val system = systemTheme()
+            val colors = themeColors(look.palette, look.mode, system)
             TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion(io)), look.correction, look.correctionIntensity, wholeApp), colors) {
-                SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
+                // why: the viewer of a channel's media is black in every theme
+                SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f || (player.viewing != null && !player.expanded))
                 val navState = rememberNavState()
                 val reduce = reduceMotion()
                 val scope = rememberCoroutineScope()
@@ -312,8 +342,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 LaunchedEffect(player.blocked) {
                     val item = player.blocked ?: return@LaunchedEffect
                     player.blocked = null
-                    val reason = item.unavailable?.takeIf { it.isNotBlank() }
-                    notices.show(if (reason != null) getString(CoreRes.string.series_unavailable_reason, reason) else getString(CoreRes.string.series_unavailable))
+                    val (words, about) = unavailableWords(item.unavailable.orEmpty())
+                    notices.show(getString(words, about))
                 }
                 val queueFeedback = remember(player) { QueueFeedback { player.expanded } }
                 val search: BrowseViewModel = koinViewModel()
@@ -329,7 +359,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     overlays,
                     saver = listSaver(
                         save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
-                        restore = { Navigator(navState, overlays, Destination.valueOf(it[0] as String), it[1]?.let { name -> SettingsSection.entries.firstOrNull { s -> s.name == name } }) },
+                        restore = { Navigator(navState, overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::of)) },
                     ),
                 ) { Navigator(navState, overlays) }
                 // why: ADR 0012, a tray request or a notice that arrives while locked waits for the unlock instead of being dropped
@@ -343,13 +373,13 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         }
                     }
                 }
-                // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
+                // why: the tray's device lines and Connect entry; the section, not the category alone, so a page left open there (Backup) gives way to the paired devices, whose page opens the device asked for
                 desktop?.openDevices?.let { openDevices ->
                     LaunchedEffect(openDevices, lock) {
                         openDevices.collect {
                             untilShown()
                             requestedDevicePage.value = it.deviceId
-                            navigator.openSettings(SettingsCategory.DEVICES)
+                            navigator.openSettings(SettingsSection.PAIRED_DEVICES)
                             if (it.pair) pairFromTray = true
                         }
                     }
@@ -362,7 +392,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 }
                 val pip by player.platform.windowMode.inPictureInPicture.collectAsStateWithLifecycle()
                 if (pip) {
-                    if (desktop != null) PipOverlay(player, desktop.window) else player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
+                    if (desktop != null) PipOverlay(player, desktop.window) else player.platform.VideoSurface(Modifier.fillMaxSize())
                     return@TybaTheme
                 }
                 val lockUi = remember(lock, osAuth) { lock?.let { LockUi(it, osAuth) } }
@@ -397,9 +427,10 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val watchSession by watchUi.watch.session.collectAsStateWithLifecycle()
                 val together = rememberWatchControls(watchUi)
                 val nowPlaying by player.controller.nowPlaying.collectAsStateWithLifecycle()
+                val playingNow by remember(player) { player.playingNow() }.collectAsStateWithLifecycle(PlayingNow())
                 val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsStateWithLifecycle(0)
                 val deArrow = shellState.deArrow
-                val unreadUpdates = shellState.unreadUpdates
+                val inboxPending = shellState.inboxPending
                 DisposableEffect(player, navigator) {
                     player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }
                     onDispose { player.showSeries = {} }
@@ -426,14 +457,25 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val request = pairLink?.collectAsStateWithLifecycle()?.value
                 if (pairLink != null && request != null) {
                     DisposableEffect(request) {
-                        navigator.openSettings(SettingsCategory.DEVICES)
+                        navigator.openSettings(SettingsSection.PAIRED_DEVICES)
                         onDispose {}
                     }
                     val pairing by pairingUi.uiState.collectAsStateWithLifecycle()
                     PairDialog(pairing, pairingUi.events, request) { pairLink.value = null }
                 }
+                // why: docs/torrents.md, a link or a file from another app only fills in the dialog, after the unlock; adding it is the user's own tap
+                val sentTorrent = torrentRequest?.collectAsStateWithLifecycle()?.value
+                val searchedLink = search.field.torrentLink
+                val openedTorrent = sentTorrent ?: remember(searchedLink) { searchedLink?.let(TorrentRequest::Link) }
+                if (openedTorrent != null) {
+                    val torrents: TorrentsViewModel = koinViewModel()
+                    val torrentsState by torrents.uiState.collectAsStateWithLifecycle()
+                    AddTorrentDialog(torrentsState, torrents.events, openedTorrent, onAdded = { id, title -> navigator.openSeries(SeriesRoute(TORRENT_SOURCE, id, title)) }) {
+                        if (sentTorrent == null) search.field.torrentLink = null else torrentRequest.compareAndSet(sentTorrent, null)
+                    }
+                }
                 // why: its exporter reports through Notices, which the content below provides only further down
-                CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }
+                CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt(io) }
 
                 // why: ADR 0013, one filter at the window root so images and the video drawn in Compose are corrected too
                 Box(
@@ -443,7 +485,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         // why: with no header, Ctrl+K is Browse's field: it opens Browse and focuses the field, even from another field
                         if (e.type == KeyEventType.KeyDown && e.key == Key.K && (e.isCtrlPressed || e.isMetaPressed)) {
                             overlays.closeAll()
-                            navigator.select(Destination.Browse)
+                            navigator.showSearch()
                             search.field.requestFocus()
                             return@onPreviewKeyEvent true
                         }
@@ -470,7 +512,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                 // why: docs/player.md, over a reader the shortcut tucks the player toolbar away and brings it back instead of leaving the page
                                 shell.toggleReaderTuck()
                             } else if (nowPlaying != null) {
-                                player.expanded = true
+                                player.expand()
                             }
 
                             AppShortcut.ShowShortcuts -> showHelp = true
@@ -501,19 +543,20 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     DisposableEffect(Unit) {
                         if (reopenLanguageSettings) {
                             reopenLanguageSettings = false
-                            navigator.openSettings(SettingsSection.LANGUAGE)
+                            navigator.openSettings(SettingsSection.ACCESSIBILITY)
                         }
                         onDispose {}
                     }
                     val icon: @Composable (Destination) -> Unit = { d ->
                         val navIcon: @Composable () -> Unit = { NavIcon(d.outlinedIcon, d.icon, navigator.highlighted(d), d.motion) }
-                        if (d == Destination.Library) {
-                            LibraryIcon(navIcon, activeDownloads, unreadUpdates, queueFeedback)
-                        } else {
-                            navIcon()
+                        when (d) {
+                            Destination.Feed -> FeedIcon(navIcon, inboxPending)
+                            Destination.Library -> LibraryIcon(navIcon, activeDownloads, queueFeedback)
+                            else -> navIcon()
                         }
                     }
                     val back = navigator::back
+                    val view: (MediaViewing) -> Unit = { player.viewing = it }
                     val pages = entryProvider<NavKey> {
                         entry<FeedRoute> {
                             Tab(tabs, FeedRoute) {
@@ -530,21 +573,26 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<SubscriptionsRoute> { SubscriptionsScreen(onManageGroups = { navigator.openGroups() }, onBack = back) }
                         entry<GroupsRoute> { GroupsScreen(onBack = back, focus = navigator.groupsFocus, onFocusConsumed = { navigator.groupsFocus = null }) }
                         entry<LibraryRoute> { Tab(tabs, LibraryRoute) { LibraryScreen(onPlay = player::open, onPlayFrom = player::open, onShowPlayer = { player.expanded = true }) } }
-                        entry<BrowseRoute> { Tab(tabs, BrowseRoute) { BrowseScreen(search, onPlay = player::open) } }
-                        entry<ChannelRoute> { route -> ChannelScreen(route, onPlay = player::open, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
-                        entry<SeriesRoute> { route -> SeriesScreen(route, onPlay = player::open, onBack = back) }
+                        entry<BrowseRoute>(metadata = BrowseHomePage) { Tab(tabs, BrowseRoute) { BrowseScreen(search, onView = view, onPlay = player::open) } }
+                        entry<ChannelRoute> { route -> ChannelScreen(route, onPlay = player::open, onView = view, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
+                        entry<SeriesRoute> { route -> SeriesScreen(route, onPlay = player::open, onBack = back, onPlayFrom = player::open) }
                         entry<MediaLinkRoute> { route -> MediaLinkScreen(route, onPlay = player::open, onBack = back) }
                         entry<RemotePlaylistRoute> { route -> RemotePlaylistScreen(route, onPlay = player::open, onBack = back) }
                         entry<TagRoute> { route -> TagScreen(route, onPlay = player::open, onBack = back) }
-                        entry<BrowseSourceRoute> { route -> BrowseSourceScreen(search, route, onPlay = player::open, onBack = back) }
-                        entry<BrowseSectionRoute> { route -> BrowseSectionScreen(search, route, onPlay = player::open, onBack = back) }
-                        entry<BrowseResultsRoute> { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<BrowseSourceRoute>(metadata = { browsePage(it.source) }) { route -> BrowseSourceScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<BrowseSectionRoute>(metadata = { browsePage(it.source) }) { route -> BrowseSectionScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<JointMediaRoute> { route -> JointMediaScreen(route, onPlay = player::open, onView = view, onBack = back) }
+                        entry<BrowseResultsRoute>(metadata = { browsePage(it.source) }) { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
                         entry<FailedSubscriptionsRoute> { FailedSubscriptionsScreen(onBack = back) }
                         entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }
+                        entry<TelegramAccountRoute> { TelegramScreen(onBack = back, onChooseChannels = navigator::openTelegramChannels) }
+                        entry<TelegramChannelsRoute> { TelegramChannelsScreen(onBack = back) }
+                        entry<TrackerKeyRoute> { route -> TrackerKeyScreen(route.service, onBack = back) }
                         entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.setEnteringLink(true) }) } }
                     }
                     // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap
                     val shownEntries = rememberShownEntries(navState, pages)
+                    val browseScene = remember(search, adaptive, reduce) { BrowseSceneStrategy(listDetailTwoPane(adaptive), search, reduce) }
                     val content: @Composable () -> Unit = {
                         Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f)) {
@@ -553,6 +601,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                     NavDisplay(
                                         entries = shownEntries,
                                         onBack = back,
+                                        sceneStrategies = listOf(browseScene),
                                         transitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },
                                         popTransitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },
                                         predictivePopTransitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },
@@ -562,12 +611,12 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                 if (!overlays.anyOpen) NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
                                 if (floatingPlayer) FloatingPlayer(player, shellState.miniPlayerAnchor, shell::moveMiniPlayer, Modifier)
                             }
-                            if (!floatingPlayer && nowPlaying != null && !overlays.anyOpen) MiniPlayer(player)
+                            if (!floatingPlayer && nowPlaying?.clip == false && !overlays.anyOpen) MiniPlayer(player)
                         }
                     }
                     val branding = remember(shell, deArrow) { shell.branding(deArrow) }
                     val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalPlayingNow provides playingNow) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         NavigationSuiteScaffold(
                             navigationItems = {
@@ -611,6 +660,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         // why: docs/reader.md, a book reads over the whole app like a comic
                         BookReaderScreen(player, together)
                         ReaderAudio(player)
+                        // why: docs/ui.md, the pictures and videos of a channel one after the other, over the page they were opened from
+                        MediaViewer(player)
                         // why: docs/player.md, the player opened from a reader's toolbar draws over the reader, and back returns to the page
                         if (player.expanded && nowPlaying != null) {
                             BackHandler(enabled = true) { player.expanded = false }
@@ -646,11 +697,23 @@ internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean, together: Watch
     }
 }
 
+/** The Feed nav icon with the number of [pending] Inbox groups, which its label explains to a screen reader; none at zero. */
+@Composable
+// why: the icon is a stateless vector; one badge variant is alive at a time
+@Suppress("ContentSlotReused")
+private fun FeedIcon(icon: @Composable () -> Unit, pending: Int) {
+    if (pending == 0) return icon()
+    BadgedBox({
+        val label = pluralStringResource(Res.plurals.feed_inbox_badge, pending, pending)
+        Badge(Modifier.semantics { contentDescription = label }) { Text(badgeText(pending)) }
+    }) { icon() }
+}
+
 /** The Library nav icon: bounces and shows "+1" for 1.5 s when something is queued, otherwise the active-downloads badge. */
 @Composable
 // why: the icon is a stateless vector; one badge variant is alive at a time
 @Suppress("ContentSlotReused")
-private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unread: Int, feedback: QueueFeedback) {
+private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, feedback: QueueFeedback) {
     var plusOne by remember { mutableStateOf(false) }
     LaunchedEffect(feedback.plusOnes) {
         if (feedback.plusOnes > 0) {
@@ -666,11 +729,6 @@ private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unre
             activeDownloads > 0 -> BadgedBox({
                 val downloads = stringResource(Res.string.a11y_media_downloads_active, activeDownloads)
                 Badge(Modifier.semantics { contentDescription = downloads }) { Text("$activeDownloads") }
-            }) { icon() }
-
-            unread > 0 -> BadgedBox({
-                val label = pluralStringResource(Res.plurals.updates_unread, unread, unread)
-                Badge(Modifier.semantics { contentDescription = label }) { Text(if (unread > 99) "99+" else "$unread") }
             }) { icon() }
 
             else -> icon()

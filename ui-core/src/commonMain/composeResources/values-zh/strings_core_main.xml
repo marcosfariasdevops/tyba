@@ -26,6 +26,7 @@
     <string name="layout_grid">网格</string>
     <string name="layout_columns_title">列数</string>
     <string name="layout_fit">随窗口宽度调整</string>
+    <string name="layout_title">布局</string>
     <string name="layout_list">列表</string>
     <string name="common_move_up">上移</string>
     <string name="common_move_down">下移</string>
@@ -45,8 +46,8 @@
     <string name="common_clear">清除</string>
     <string name="common_include">包含</string>
     <string name="common_exclude_from_feed">从动态中排除</string>
-    <string name="common_included">已包含</string>
-    <string name="common_excluded">已排除</string>
+    <string name="common_expanded">已展开</string>
+    <string name="common_collapsed">已收起</string>
     <string name="nav_settings">设置</string>
     <string name="common_delete">删除</string>
     <string name="nav_subscriptions">订阅</string>
@@ -55,4 +56,12 @@
     <string name="watch_queue_suggest">建议加入观看队列</string>
     <string name="watch_queue_added">已添加到观看队列</string>
     <string name="watch_queue_suggested">已建议加入观看队列</string>
+    <string name="thumbnails_title">缩略图</string>
+    <string name="thumbnails_pin">固定</string>
+    <string name="thumbnails_pinned">已固定</string>
+    <string name="thumbnails_reset">使用来源图片</string>
+    <string name="thumbnails_pin_failed">无法保存缩略图</string>
+    <string name="thumbnails_saved">已保存的变体</string>
+    <string name="dlset_save_variants">保留所有缩略图变体</string>
+    <string name="dlset_save_variants_hint">打开项目的缩略图时，将每个变体的图片保存到此设备，这样来源移除落选的变体后仍可使用。</string>
 </resources>

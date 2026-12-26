@@ -4,12 +4,12 @@ Status: kept current with the app. Decisions with trade-offs live in [adr/](adr/
 
 ## What it is
 
-A content aggregator for **video, live, podcasts, audiobooks, comics and books** (manga, webtoon, comics; EPUB books and HTML chapters, and FB2, Markdown and text files from the device), with the data model open to more types later. Releases ship an **Android APK**, a **Flatpak** for Linux, a **Windows** MSI and **macOS** DMGs ([ADR 0001](adr/0001-stack-and-platforms.md)). The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
+A content aggregator for **video, live, podcasts, audiobooks, comics and books** (manga, webtoon, comics; EPUB books and HTML chapters, and FB2, Markdown and text files from the device), with the data model open to more types later. Releases ship an **Android APK**, an **iOS** `.ipa` the user signs, a **Flatpak** and an **AppImage** for Linux, a **Windows** MSI and **macOS** DMGs ([ADR 0001](adr/0001-stack-and-platforms.md)). The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
 
 ## Principles
 
-- **No built-in sources.** The app has no scraping code. It ships one repo pre-added, the official one, limited to own-server and public-domain sources; users add any other repo. ([ADR 0003](adr/0003-extensions-are-sandboxed-scripts.md), [0004](adr/0004-extension-trust.md))
-- **No required server.** All data stays on the user's devices unless the user turns on the optional media graph service ([ADR 0006](adr/0006-media-graph-service.md)): no telemetry, and an account only for that service. Device sync goes straight between them ([ADR 0007](adr/0007-device-sync.md)). Crashes are saved as reports on the device (the newest 20, plus a small error log) that the user can read, share or save from Settings > About; the app offers to share the last one after a crash and never sends anything itself.
+- **No built-in scrapers.** The app has no scraping code. It ships one repo pre-added, the official one, limited to own-server and public-domain sources; users add any other repo. RSS and the Telegram channels of the user's own account are read through their open protocols, not scraped. ([ADR 0003](adr/0003-extensions-are-sandboxed-scripts.md), [0004](adr/0004-extension-trust.md))
+- **No required server.** All data stays on the user's devices unless the user turns on the optional media graph service ([ADR 0006](adr/0006-media-graph-service.md)): no telemetry, and an account only for that service. Device sync goes straight between them ([ADR 0007](adr/0007-device-sync.md)). Crashes are saved as reports on the device (the newest 20, plus a small error log) that the user can read, share or save from Settings > About & diagnostics; the app offers to share the last one after a crash and never sends anything itself.
 - **Own design.** FreeTube, Materialious, Grayjay and Mihon are studied for UX and architecture. Their code is never copied.
 - **License.** App GPL-3.0, extension API and SDK Apache-2.0.
 
@@ -17,10 +17,11 @@ A content aggregator for **video, live, podcasts, audiobooks, comics and books**
 
 ### Platforms
 - Android 10+ (API 29): bottom nav on phones and portrait tablets, navigation rail on landscape tablets; Settings can pin either layout.
-- Player touch gestures (fullscreen, brightness and volume, seek, hold for speed, pinch zoom), each switchable in Settings > Watching & listening > Gestures ([docs/player.md](player.md)).
+- Player touch gestures (fullscreen, brightness and volume, seek, hold for speed, pinch zoom), each switchable in Settings > Playback > Gestures ([docs/player.md](player.md)).
 - Desktop (Linux, Windows, macOS): navigation rail plus a side panel, keyboard shortcuts for the app and the player, listed by `?` ([ui](ui.md)).
 - Three destinations on every size (Feed, Library, Browse), with Settings on the rail or behind a gear on phones. Subscriptions is a sub-screen of Feed, opened from its top bar. ([ui](ui.md))
-- Out of v1: Android TV, iOS.
+- iPhone and iPad (iOS 17 or later): the phone and tablet layouts of Android. What iOS lacks is listed in [docs/platforms.md](platforms.md#builds).
+- Out of v1: Android TV.
 - UI in English, Brazilian Portuguese and Simplified Chinese, following the system language or picked in Settings, with all strings in resources.
 
 ### Extensions
@@ -39,11 +40,13 @@ A content aggregator for **video, live, podcasts, audiobooks, comics and books**
 
 ### Library
 - Podcasts via native RSS and OPML. RSS is an open standard, not a source.
-- One merged, chronological Subscriptions feed with filters by type (video/live/podcast) and by source, plus per-source browse tabs. The source filter and hide watched are chips beside the other filters, View holds the layout options as on every screen, and Refresh all is in the bar's overflow menu ([docs/ui.md](ui.md)). The Feed's own search filters it locally, and hands the same query to Browse search across the sources. The Music feed's picks (new releases, continue listening, more from the artists played most) run on local history and subscriptions only, with no remote profiling.
-- User-created groups: all channels, or an optional rule (terms or a regex over the channel's name, description, tags or item categories; new subscriptions that match join on their own) plus channels added by hand, minus channels banned; a rule can leave out the channels of other groups ([docs/library.md](library.md)); optionally narrowed by type and source. OPML export writes a rule group's current channels as a plain folder. A channel can be in several groups; the editor shows which. Group chips sit above the type/source chips.
-- Auto categories (Settings > Library & feed > Subscriptions, By channel) belong to the app, apart from user groups: never adopted into a user group of the same name, shown as category chips only, and listed under their own section in Manage groups, where each can be hidden from the chips, copied into a new user group, or have channels removed for good. Turning categorization off hides them without deleting them; *Clear categories* deletes them.
+- Torrents the user brings as a magnet link or a `.torrent` file, watched while they download or kept, in a Torrents section of Library. Off by default, on Android and desktop; the app ships no index or search ([ADR 0028](adr/0028-torrents-opt-in.md), [docs/torrents.md](torrents.md)).
+- Telegram channels the user picks from their own account, read-only: browsed, followed in the Feed, played while they download, and kept offline. Off by default, with the user's own Telegram API key ([ADR 0029](adr/0029-telegram-channels-built-in.md), [docs/telegram.md](telegram.md)).
+- One merged, chronological Subscriptions feed with filters by media family (videos, series, comics, music, podcasts, books, audiobooks) and by source, plus per-source browse tabs. The Feed's bar has Recent and Inbox, the media chips where they fit, search and one View and filters action, which opens an adaptive panel with the saved view, the layout and the other filters: a modal bottom sheet below the expanded width class, and a side pane in place of Highlights or Also new from expanded. Its edits are staged (Apply, Reset, Cancel). It holds offered types (none on a type feed), sources, groups, categories, upload frequencies and Hide finished with its help text; each value is a chip, one Show only or Hide switch says what a tap does to it, and its long press, right click or accessibility custom action opens the channels dialog. Refresh all is in the bar's overflow menu ([docs/ui.md](ui.md)). The Feed's own search filters it locally, and hands the same query to Browse search across the sources. The Music feed sorts the same recent items into new releases, new tracks and their artists, with no remote profiling.
+- User-created groups: all channels, or an optional rule (terms or a regex over the channel's name, description, tags or item categories; new subscriptions that match join on their own) plus channels added by hand, minus channels banned; a rule can leave out the channels of other groups ([docs/library.md](library.md)); optionally narrowed by type and source. OPML export writes a rule group's current channels as a plain folder. A channel can be in several groups; the editor shows which. Subscriptions offers groups and categories in its filter editor, beside media and source.
+- Auto categories (Settings > Feed & library > Subscriptions, By channel) belong to the app, apart from user groups: never adopted into a user group of the same name, shown as category chips only, and listed under their own section in Manage groups, where each can be hidden from the chips, copied into a new user group, or have channels removed for good. Turning categorization off hides them without deleting them; *Clear categories* deletes them.
 - Liked and Disliked built-in playlists (mutually exclusive), beside Watch later.
-- Tracking lists for series (and comics): In progress, Planned, Completed, On hold, Dropped and Again, named by type (Watching, Reading), with a score, progress, rewatch count and start and finish dates, kept up to date by what is watched; the statuses head Library's list, the series page has one Add to library button, and Statistics reads them. Pushed to AniList and MyAnimeList when the user signs in, write-only ([ADR 0005](adr/0005-opt-in-integrations.md)); Trakt is not supported. Personal tags on tracked works, such as "Best adaptations", each a view of its own in Library ([docs/backup.md](backup.md)).
+- Tracking lists for series (and comics): In progress, Planned, Completed, On hold, Dropped and Again, named by type (Watching, Reading), with a score, progress, rewatch count and start and finish dates, kept up to date by what is watched; Library lists the types of media, then the lists and the tags: it opens on All works, or on a phone on a tile per type, each searched, filtered by status (Videos and Music have their parts instead), with what to continue on top; saving a work, following it and its notifications are separate actions, and Statistics reads the lists. Pushed to AniList and MyAnimeList when the user signs in, write-only ([ADR 0005](adr/0005-opt-in-integrations.md)); Trakt is not supported. Personal tags on tracked works, such as "Best adaptations", each a view of its own in Library ([docs/backup.md](backup.md)).
 - Playlist folders as tags, and smart playlists that collect matching items from the subscriptions' feed by channel, type, title and duration ([docs/library.md](library.md)).
 - Media links ([ADR 0006](adr/0006-media-graph-service.md)): the user joins channels and series of any source and type, followed or not, into one row and one page: a creator's main, clips and live channels, a series and its comic adaptation, or one work on two sources. The page has a Continue per series, a Recent tab merged by date and a tab per member; a member can be in several media links. Linking is never silent: the app suggests channels with similar names and matching videos, and series with similar titles, for the user to confirm or dismiss ([docs/library.md](library.md)). A video on several sources, or a chapter or episode with the same number in two copies of a series, shows, notifies and counts as watched once, played from the preferred source. Groups hold a media link only when it is ticked; watch stats count a subscription under its oldest media link.
 - Import: OPML, YouTube Takeout `subscriptions.csv`, FreeTube export, NewPipe export, and a Mihon backup: works become tracked comics, categories become tags or statuses, sources are matched by address, read chapters wait until each work's chapters load, and tracker links are kept ([docs/backup.md](backup.md)).
@@ -65,13 +68,13 @@ A content aggregator for **video, live, podcasts, audiobooks, comics and books**
 - Sync spares the battery ([docs/sync.md](sync.md)): failed dials back off per member (15 s up to 15 min), an idle phone pings every 4 min and sends changes every 2 min, and the network policy (Automatic, Only these Wi-Fi networks, Always) plus Android battery saver pause sync outside it. One device refreshes the feed for the group, and the others skip their background round.
 
 ### Player
-Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stack-and-platforms.md)). The target feature set matches FreeTube's player:
+Media3 on Android, libmpv on iOS and desktop (vlcj as fallback on desktop, [ADR 0001](adr/0001-stack-and-platforms.md)). The target feature set matches FreeTube's player:
 - quality and audio-track picker, video scale mode (Fit, Fill / Crop, Stretch), volume boost up to 200%, subtitle styling (size and background opacity) and subtitle delay
 - chapters on the seek bar, and a frame preview over its buffered part ([docs/player.md](player.md))
 - skip segments (a "segment provider" extension hook, plus built-in SponsorBlock and AniSkip for anime, [ADR 0005](adr/0005-opt-in-integrations.md))
 - DeArrow titles and thumbnails ([ADR 0005](adr/0005-opt-in-integrations.md))
 - Return YouTube Dislike counts ([ADR 0005](adr/0005-opt-in-integrations.md))
-- fine speed control (`0.25×`–`3×` in `0.05×` steps) and hold-to-speed, A–B loop, lock controls, remaining and speed-adjusted finish time, resume position (an item shorter than 5 min, or left past 90 % of its length, starts over), a persisted queue that keeps played items dimmed above the current one (up to 50), with a snackbar and a Library nav bounce when something is added; a video above one scrolling page of details and comments, with a side panel of Chapters, Up next (the source's suggestions, tap to play, no autoplay) and Queue tabs beside it on two-pane windows and as a bottom sheet under the video on one-pane windows; adaptive Material 3 Expressive player controls with a side sheet (medium/expanded) or bottom sheet (compact) in fullscreen and theater modes ([docs/player.md](player.md))
+- fine speed control (`0.25×`–`3×` in `0.05×` steps) and hold-to-speed, A–B loop, lock controls, remaining and speed-adjusted finish time, resume position (an item shorter than 5 min, or left past 90 % of its length, starts over), autoplay of the queue and the next episode with a switch to stop at the end of each item ([docs/player.md](player.md#autoplay)), a persisted queue that keeps played items dimmed above the current one (up to 50), with a snackbar and a Library nav bounce when something is added; a video above one scrolling page of details and comments, with a side panel of Chapters, Up next (the source's suggestions, tap to play, no autoplay) and Queue tabs beside it on two-pane windows and as a bottom sheet under the video on one-pane windows; adaptive Material 3 Expressive player controls with a side sheet (medium/expanded) or bottom sheet (compact) in fullscreen and theater modes ([docs/player.md](player.md))
 - background audio, PiP (Android)
 - keyboard shortcuts, screenshot, theater/fullscreen, stats overlay
 
@@ -79,7 +82,7 @@ Out of scope: casting.
 
 ### Downloads and archive-as-you-go
 [ADR 0010](adr/0010-downloads-and-archive.md).
-- A built-in downloader works from streams the extensions resolve and muxes DASH (ffmpeg on desktop, Media3 muxer on Android).
+- A built-in downloader works from streams the extensions resolve and muxes DASH (ffmpeg on desktop, its libraries on iOS, Media3 muxer on Android).
 - Optional: use the user's own yt-dlp on desktop.
 - A comic chapter downloads as a folder of its pages ([ADR 0010](adr/0010-downloads-and-archive.md)). While a chapter is read, the next ones can download ahead as archived items, and read chapters can be deleted once another chapter of the work opens ([ADR 0010](adr/0010-downloads-and-archive.md)).
 - A book entry downloads as its EPUB file, or as its chapter's HTML and images, as a manual download that is never archived ([docs/reader.md](reader.md)).
@@ -87,16 +90,17 @@ Out of scope: casting.
 - Archive-as-you-go is off by default: it saves what the user watched (after 30 s, at the watched quality, under a size cap and ordered rules by source, type and length), and manual downloads are never evicted ([docs/downloads.md](downloads.md)).
 
 ### Privacy
-- An app lock, off by default, hides the whole UI at every start and after a timeout away; it never stops playback or downloads, and an item opened from outside waits for the unlock. Android unlocks with the device credential, the desktop with an app PIN or password and a one-time recovery code. It gates the UI only: data on disk is not encrypted. ([ADR 0012](adr/0012-app-lock-gates-ui.md))
+- An app lock, off by default, hides the whole UI at every start and after a timeout away; it never stops playback or downloads, and an item opened from outside waits for the unlock. Android and iOS unlock with the device credential, the desktop with an app PIN or password and a one-time recovery code. It gates the UI only: data on disk is not encrypted. ([ADR 0012](adr/0012-app-lock-gates-ui.md))
 - A proxy (HTTP or SOCKS5) and DNS-over-HTTPS (Cloudflare, Google, Quad9 or a custom URL) cover every request: feeds, extensions, images, playback and downloads. Both fail closed, and they apply without a restart. A custom resolver set by a backup or another device waits for confirmation. ([ADR 0009](adr/0009-one-app-network.md))
 - An optional built-in WireGuard tunnel carries the app's own traffic, switches server when a source refuses, fails closed and stays on the device. Servers come from imported config files or from one Mullvad or Windscribe account, filtered by country or city, and can change for each video, on a timer or at start. ([ADR 0009](adr/0009-one-app-network.md))
 
 ### Updates
-- Linux: a `.flatpak` bundle from releases; there is no Flathub listing.
-- Windows and macOS: the packages from releases, updated by hand.
-- Android: the APK from releases (Obtainium works too); there is no in-app update check and no F-Droid listing ([docs/platforms.md](platforms.md)).
+- Linux: a `.flatpak` bundle and an `.AppImage` from releases; there is no Flathub listing.
+- Windows, macOS and iOS: the packages from releases, updated by hand.
+- Android: the APK from releases (Obtainium works too), or an F-Droid client with Tyba's own repository; there is no in-app update check and no listing in the official F-Droid catalogue ([docs/platforms.md](platforms.md)).
 - Extensions: a daily index check.
-- New uploads (off by default): a background check of the subscriptions every 30 min to 12 h notifies about new items, per channel muteable. A channel that posts on the same weekday at the same time is checked right after that slot. On the desktop, closing the window can minimize the app (to the system tray where there is one) instead of quitting.
+- Background refresh (on by default): checks subscriptions every 30 min to 12 h on its own switch and interval, independent of new-upload notifications.
+- New uploads (off by default): notifies about new items, per channel muteable; notifications only decide whether an OS notification posts. A channel that posts on the same weekday at the same time is checked right after that slot. On the desktop, closing the window can minimize the app (to the system tray where there is one) instead of quitting.
 
 ## Testing
 - Unit tests in `:sharedLogic`: feed merge, archive eviction, imports, manifest and signature checks.
@@ -106,5 +110,5 @@ Out of scope: casting.
 
 ## Infrastructure
 - `tyba` is public on GitHub. The extension repository `tyba-official-extensions` is public and pre-added by the app ([docs/extensions.md](extensions.md)).
-- GitHub Actions runs the full check on every pull request and every push to `dev` and `master`, and a `v*` tag builds every package (APK, Flatpak, Windows, macOS) and attaches it to the GitHub release. The APK signing key lives in a CI secret, with an offline backup.
+- GitHub Actions runs the full check on every pull request and every push to `dev` and `master`, and a `v*` tag builds every package (APK, iOS, Flatpak, AppImage, Windows, macOS) and attaches it to the GitHub release. The APK signing key lives in a CI secret, with an offline backup.
 - `tyba-official-extensions` builds, signs and publishes its `index.json` with its own release. Dev builds can load a repo from a local file or localhost.

@@ -21,12 +21,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
@@ -42,13 +45,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.FakeLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -84,6 +88,7 @@ class KoinModulesTest {
         single(BooksDir) { FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books" }
         single<PlayerEngine> { f.engine }
         single<DownloadHost> { FakeDownloadHost() }
+        single<LockCheck> { LockCheck.SECRET }
         single<PlayerPlatform> { TestPlatform(get(), VideoDim()) }
         single<CoroutineScope>(AppScope) { scope }
     }
@@ -94,21 +99,25 @@ class KoinModulesTest {
     fun everyConstructorDependencyIsDeclared() {
         module { includes(sharedLogicModules + uiModule) }.verify(
             // why: the HttpClient's engine is the one AppNetwork.httpClient picks, not a definition of the graph; uiParameterTypes are what the destinations
-            // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir); TrackerConfig holds the build's tracker clients,
-            // which each platform module declares, like the sync sockets, the loopback redirects, the network engine and the loopback proxies
+            // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir) and the FileSystem is systemFileSystem(); the sync sockets,
+            // the loopback redirects, the network engine, the loopback proxies, the SOCKS5 server, the torrent engine, the file server and the Telegram host are what each platform module declares
             extraTypes = listOf(
+                FileSystem::class,
+                TorrentEngine::class,
+                LoopbackSocks::class,
                 SyncHost::class,
                 SyncSockets::class,
                 LoopbackRedirects::class,
                 NetworkEngine.Factory::class,
                 LoopbackProxies::class,
+                FileServer::class,
+                TelegramHost::class,
                 PlayerEngine::class,
                 DownloadHost::class,
                 PlayerPlatform::class,
                 CoroutineScope::class,
                 HttpClientEngine::class,
                 Path::class,
-                TrackerConfig::class,
             ) + uiParameterTypes,
         )
     }
@@ -131,6 +140,7 @@ class KoinModulesTest {
             assertSame(koin.get<WatchTogether>(), koin.get<WatchTogether>())
             assertSame(koin.get<TunnelControl>(), koin.get<TunnelControl>())
             assertSame(koin.get<TrackerLogin>(), koin.get<TrackerLogin>())
+            assertSame(koin.get<Telegram>(), koin.get<Telegram>())
             assertSame(koin.get<BrandingCache>(), koin.get<BrandingCache>())
             assertSame(koin.get<TitlesReload>(), koin.get<TitlesReload>())
             assertSame(koin.get<WorkReaderSettings>(), koin.get<WorkReaderSettings>())
@@ -140,7 +150,6 @@ class KoinModulesTest {
             assertSame(koin.get<LocalBookRepository>(), koin.get<LocalBookRepository>())
             assertSame(koin.get<QueueRepository>(), koin.get<QueueRepository>())
             assertSame(koin.get<TrackingRepository>(), koin.get<TrackingRepository>())
-            assertSame(koin.get<UpdatesRepository>(), koin.get<UpdatesRepository>())
             assertSame(koin.get<ChannelRepository>(), koin.get<ChannelRepository>())
             assertSame(koin.get<SubscriptionRepository>(), koin.get<SubscriptionRepository>())
             assertSame(koin.get<FeedRepository>(), koin.get<FeedRepository>())

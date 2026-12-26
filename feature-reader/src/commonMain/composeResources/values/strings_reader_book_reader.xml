@@ -7,8 +7,8 @@
     <string name="book_reader_end">End of the book</string>
     <string name="book_reader_next">Next: %1$s</string>
     <string name="book_jump_back">Jump back</string>
-    <string name="book_status_page">%1$d / %2$d · %3$d%%</string>
-    <string name="book_status_spread">%1$d–%2$d / %3$d · %4$d%%</string>
+    <string name="book_status_page">%1$d / %2$d · %3$d%</string>
+    <string name="book_status_spread">%1$d–%2$d / %3$d · %4$d%</string>
     <string name="book_highlight_add">Highlight</string>
     <string name="book_highlight_blue">Blue</string>
     <string name="book_highlight_clear">Done</string>
@@ -32,4 +32,5 @@
     <string name="book_note_open">Go to note</string>
     <string name="book_status_chapter_time">Chapter · %1$d min left</string>
     <string name="book_status_total_time">Book · %1$d min left</string>
+    <string name="book_time_left">About %1$d min left in the chapter</string>
 </resources>

@@ -4,11 +4,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopOsOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_STATE_KEY
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewExtractPageScript
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewInterceptHookScript
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.BufferedReader
+import java.io.EOFException
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 internal fun detectDesktopOs(osName: String): DesktopOs = desktopOsOf(osName)
 
@@ -28,6 +32,7 @@ internal data class HelperCommand(
     val waitForSelector: String? = null,
     val script: String? = null,
     val intercept: List<String> = emptyList(),
+    val captureResponseBody: Boolean = false,
     val timeoutMillis: Long? = null,
     val cookies: List<WebViewCookie> = emptyList(),
     val storageDir: String,
@@ -51,85 +56,55 @@ internal data class HelperResult(
     val cookieJarRead: Boolean = true,
 )
 
-/** Runs [builder] with [stdin] and its output sent to temp files, so a page larger than the pipe buffer cannot stall the helper. */
-internal fun runCaptured(builder: ProcessBuilder, stdin: String, timeoutMillis: Long?): CapturedRun {
-    val out = File.createTempFile("tyba-webview", ".out")
-    val err = File.createTempFile("tyba-webview", ".err")
-    try {
-        val process = builder.redirectOutput(out).redirectError(err).start()
-        try {
-            process.outputStream.bufferedWriter().use { it.write(stdin) }
-            val finished = if (timeoutMillis != null) {
-                process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)
-            } else {
-                process.waitFor()
-                true
+internal val helperJson: Json = Json { ignoreUnknownKeys = true }
+
+internal fun BufferedReader.readHelperFrame(): String? {
+    val frame = StringBuilder()
+    while (true) {
+        when (val next = read()) {
+            -1 -> {
+                if (frame.isEmpty()) return null
+                throw EOFException("Incomplete WebView helper frame")
             }
-            if (!finished) return CapturedRun(timedOut = true, exitCode = null, stdout = "", stderr = "")
-            return CapturedRun(timedOut = false, exitCode = process.exitValue(), stdout = out.readText().trim(), stderr = err.readText().trim())
-        } finally {
-            if (process.isAlive) process.destroyForcibly()
+
+            '\n'.code -> return frame.toString()
+
+            else -> frame.append(next.toChar())
         }
-    } finally {
-        out.delete()
-        err.delete()
     }
 }
-
-internal data class CapturedRun(val timedOut: Boolean, val exitCode: Int?, val stdout: String, val stderr: String)
-
-internal val helperJson: Json = Json { ignoreUnknownKeys = true }
 
 internal fun selectorPollScript(selector: String): String {
     val quoted = helperJson.encodeToString(selector)
     return "Boolean(document.querySelector($quoted))"
 }
 
-internal fun extractPageScript(userScript: String?): String {
-    val runUser = if (userScript.isNullOrBlank()) {
-        "null"
-    } else {
-        "(() => { try { const r = (\n$userScript\n); return r === undefined || r === null ? null : (typeof r === 'string' ? r : JSON.stringify(r)); } catch (e) { return null; } })()"
-    }
-    return """
-        JSON.stringify({
-          url: String(location.href || ""),
-          html: document.documentElement ? document.documentElement.outerHTML : "",
-          scriptResult: $runUser,
-          userAgent: navigator.userAgent || null,
-          intercepted: typeof globalThis.__tybaTakeIntercepted === "function" ? globalThis.__tybaTakeIntercepted() : [],
-          pageCookie: String(document.cookie || "")
-        })
-    """.trimIndent()
-}
+internal fun extractPageScript(userScript: String?, stateKey: String = WEBVIEW_SCRIPT_STATE_KEY): String = webViewExtractPageScript(userScript, stateKey)
 
-internal fun interceptHookScript(): String = """
-    (() => {
-      if (globalThis.__tybaHooked) return;
-      globalThis.__tybaHooked = true;
-      const seen = [];
-      globalThis.__tybaTakeIntercepted = () => seen.splice(0, seen.length);
-      const record = (url, method, headers) => {
-        try {
-          seen.push({ url: new URL(String(url), location.href).href, method: String(method || "GET").toUpperCase(), headers: headers || {} });
-        } catch (_) {}
-      };
-      const origFetch = globalThis.fetch;
-      if (typeof origFetch === "function") {
-        globalThis.fetch = function(input, init) {
-          const u = typeof input === "string" ? input : (input && input.url ? input.url : "");
-          const m = (init && init.method) || (input && input.method) || "GET";
-          record(u, m, {});
-          return origFetch.apply(this, arguments);
-        };
-      }
-      const origOpen = XMLHttpRequest.prototype.open;
-      XMLHttpRequest.prototype.open = function(method, url) {
-        record(url, method, {});
-        return origOpen.apply(this, arguments);
-      };
-    })();
-""".trimIndent()
+internal fun interceptHookScript(
+    domains: List<String> = emptyList(),
+    exactHosts: List<String> = emptyList(),
+    patterns: List<String> = emptyList(),
+    captureResponseBody: Boolean = false,
+): String = webViewInterceptHookScript(domains, exactHosts, patterns, captureResponseBody)
+
+internal fun interceptHookScript(command: HelperCommand): String = interceptHookScript(command.domains, command.exactHosts, command.intercept, command.captureResponseBody)
+
+/** Escapes [value] as a C# string literal for a constant in the WebView2 helper code. */
+internal fun csharpStringLiteral(value: String): String = buildString {
+    append('"')
+    for (ch in value) {
+        when (ch) {
+            '\\' -> append("\\\\")
+            '"' -> append("\\\"")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> append(ch)
+        }
+    }
+    append('"')
+}
 
 internal fun helperProcessCommand(
     javaBin: String = defaultJavaBinary(),
@@ -142,6 +117,14 @@ internal fun helperProcessCommand(
     classpath,
     "io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewHelperKt",
 )
+
+/**
+ * Removes the JVM options the Linux launcher (`packaging/flatpak/tyba.sh`) hands the app through the environment: with them the helper would
+ * write over the app's AOT training data, and a cache it cannot read makes the JVM print warnings to stdout, where the replies go.
+ */
+internal fun dropLauncherOptions(environment: MutableMap<String, String>) {
+    environment.remove("JAVA_TOOL_OPTIONS")
+}
 
 internal fun defaultJavaBinary(): String {
     val home = System.getProperty("java.home").orEmpty()

@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.pageRequest
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookImage as LoadedBookImage
 
@@ -54,6 +55,7 @@ fun BookImage(
     maxHeight: Dp,
     modifier: Modifier = Modifier,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    source: String? = null,
 ) {
     val density = LocalDensity.current
     val (wPx, hPx) = remember(block, width, maxHeight, density) {
@@ -67,7 +69,7 @@ fun BookImage(
     val described = if (block.alt == null) Modifier else Modifier.semantics { contentDescription = block.alt.orEmpty() }
     Box(modifier.size(density.toDpOf(wPx), density.toDpOf(hPx)).then(described)) {
         val ready = load as? ImageLoad.Ready
-        val model = remember(ready, block.src) { ready?.let { imageModel(context, block.src, it) } }
+        val model = remember(ready, block.src, source) { ready?.let { imageModel(context, block.src, it, source) } }
         if (model != null && !failed) {
             AsyncImage(model, null, Modifier.size(density.toDpOf(wPx), density.toDpOf(hPx)), contentScale = ContentScale.Fit, onError = { failed = true })
         } else if (load == ImageLoad.Missing || failed) {
@@ -76,9 +78,9 @@ fun BookImage(
     }
 }
 
-private fun imageModel(context: coil3.PlatformContext, src: String, ready: ImageLoad.Ready): ImageRequest {
+private fun imageModel(context: coil3.PlatformContext, src: String, ready: ImageLoad.Ready, source: String?): ImageRequest {
     val url = ready.url
-    if (url != null) return pageRequest(context, PageImage(url), ready.headers)
+    if (url != null) return pageRequest(context, PageImage(url), ready.headers, source = source)
     // why: the cache key names the bytes and the src, so a recomposition or a second book with the same src does not decode the wrong image
     return ImageRequest.Builder(context).data(ready.bytes).memoryCacheKey("book-image:${ready.bytes.contentHashCode()}:$src").build()
 }

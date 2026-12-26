@@ -4,13 +4,33 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 
 ## Downloader
 
-- The built-in downloader fetches the streams an extension resolved. Separate audio and video streams are muxed with ffmpeg on desktop and the Media3 MP4 muxer on Android.
-- A stream that is only an HLS or DASH manifest downloads on desktop only; on Android such an item is "Download unavailable".
+- The built-in downloader fetches the streams an extension resolved. Separate audio and video streams are muxed with ffmpeg on desktop, with the FFmpeg libraries of its player on iOS (`iosApp/Tyba/Remux.c`; both write Matroska, which takes any codec) and with the Media3 MP4 muxer on Android.
+- A stream that is only an HLS or DASH manifest downloads on desktop and iOS; on Android such an item is "Download unavailable".
 - An optional desktop setting may use a yt-dlp the user installed. Tyba never bundles it.
 - Files live in app storage, movable to an SD card or the desktop Videos folder. There is no re-encoding.
 - Each archived item costs a second fetch of the stream.
+- A plain retry or resume keeps the row's format, full or audio only, and its partial files, and so does the Download of a work group or of an entry's row. Only the player's menu offers the other format, for a failed or missing row: picking it drops the partial files, wherever they are, and a queued, running or finished row keeps its format.
+- A file a stopped row still points at (an SD card put back) goes only once its replacement is there, also when the downloads move to another folder.
+- A file of a torrent goes through the same queue ([torrents](torrents.md#downloading-to-keep)): `DownloadManager` hands it to `TorrentDownloads` instead of resolving streams.
 - Downloads are not synced (rows are backed up, files are not).
-- A relayed source downloads through the relay peer: `SourceRelay.proxyFor(source)` hands the fetch its HTTP client, and ffmpeg reads the same route from `RelayContext`.
+- A relayed source downloads through the relay peer: `SourceRelay.proxyFor(source)` hands the fetch its HTTP client, and what fetches a manifest for ffmpeg (the desktop's `DownloadBridge`, `BridgedManifests` on iOS) takes the same route from `RelayContext`.
+- On the desktop, ffprobe and ffmpeg fetch a manifest download only through a `DownloadBridge`, a loopback proxy that lives as long as the download ([Network](network.md#one-network-for-the-app)): it opens each address over `AppNetwork.okHttp(relay)` with the item's headers, resolved per address when they are `ExtensionRequestHeaders`, and ffmpeg has no headers in its arguments and no other way out. ffmpeg skips a segment it cannot get and still ends well, so the bridge tries a 408, 429 or 5xx answer or a failed connection up to three times, and a playlist, key or segment that then did not arrive whole while ffmpeg was saving fails the attempt, which the queue retries as any other. It waits for as long as `Retry-After` says, up to 45 s after it first asked, and gives up when that is longer. A server that failed for three addresses in a row is asked once for each further one until it answers. When a server sends the whole file for a byte range, which ffmpeg does not take, the bridge cuts the range out; past 256 MiB thrown away in one download, or 60 s for one range, it counts as a loss. Cancellation, failure or completion closes the bridge and cancels its calls.
+- `Arrivals` tells what a manifest download lost, for both platforms, from the requests FFmpeg makes. What did not arrive is no loss when FFmpeg does not need it:
+  - A variant whose playlist did not arrive when the streams were read either: it stays missing.
+  - A segment of a variant, rendition or DASH track that is not saved. FFmpeg opens all of them and reads on in the ones it saves, so a missing segment counts once FFmpeg asks for more of that playlist after it began to write, or has asked for all of it. A playlist without an end, a segment that two playlists share, a playlist whose segments are parts of one file, and a DASH track whose length the manifest does not tell count at once.
+  - A segment past the end of a DASH track whose segments are counted from a `duration` or an `r="-1"`: any that the manifest has no room for (`DashSegments`), and up to two more, since a track may end a little early.
+  - More than two at the end of such a track, on the desktop, when the server answers 404 or 410 for them and another track of more than two segments goes on to its end, one that is saved or that went on after this one ended. ffmpeg ends a DASH input with the first track that ends, so on the desktop it gets an input for each track; iOS reads them in one, where this stays a loss.
+- ffmpeg takes a DASH timeline that repeats its last segment to the end (`r="-1"`) for one segment, or for a wrong number of them, so the bridge writes the number into the manifest (`withCountedRepeats`).
+- iOS runs no other program, so `BridgedManifests` hands the libraries (`ManifestCopier`, `Remux.c`) a loopback proxy that lives as long as the download, whose requests the player's `TlsBridge` makes with the app's own client, always over TLS. It adds the item's headers per address, tries a 5xx answer or a failed connection up to three times, and has the same losses. What no answer came for (iOS took the socket of the proxy, or the address cannot be read) fails the copy in `Remux.c`. A download or a join that does not finish leaves no file.
+
+### Off the screen on iOS
+
+iOS suspends the app soon after it leaves the screen, unless it plays.
+
+- A file that the app was fetching on a direct route goes on: as the app leaves, `FileFetch` hands the rest of it to a background NSURLSession (`IosSystemDownloads`), which works in a process of the system's, also while the app is gone, and wakes the app at the end. It gets a file only when the server told its size, the address is `https`, the route has no proxy, tunnel, DNS over HTTPS or relay, and the item needs no header beyond the user agent, referrer, origin and what is accepted, since iOS repeats every header to a site it is redirected to. When the route changes, or the source goes through a relay, the app cancels its tasks.
+- Anything else (a manifest, pages, a join, a file with a cookie) runs for the half minute iOS allows (`OffScreenDownloads`). A few seconds before the end the queue is held: rows go back to `QUEUED` with their partial files and no failed attempt, and go on when the app returns, or in a processing task (`BGProcessingTask`), which iOS runs when it likes, mostly while charging. A row whose source goes through another device waits from the moment device sync closes (`RelayedWork`, [Sync](sync.md)) until the app is back and that device relays, or on the automatic route one that has the source, for up to 15 s; after that it runs and fails as anywhere. A row that is blocked meanwhile waits too, when device sync is on and the automatic route may send its source through a device; its source's others go on, since one item may be blocked where the rest are not. A background refresh that queues downloads asks for a processing task too.
+- iOS puts off what is asked for off the screen, until Wi-Fi and power if it likes. So a file that begins there (the audio, once iOS has the video) stays with the app until its time is nearly over (`HandOver`), and on return the app takes back each task that has no byte yet. Pausing a file that iOS fetches loses what only iOS had. Force-quitting the app cancels its tasks.
+- A download the user asked for that finishes off the screen posts a notification, where the user allowed them, without the title when the content gate blurs it; a tap opens the item, once the app is unlocked.
 
 The path of one download, from the choice to the library row, and the relay route for a relayed source.
 
@@ -21,21 +41,23 @@ flowchart TD
     C --> R["status RUNNING, process"]
     R --> T{"entry type"}
     T -->|"paged, BOOK, downloadsChapters"| O["processChapter, processBook,<br/>processAudiobook:<br/>pages, content or streams resolved"]
+    T -->|"@torrent"| TO["TorrentDownloads.fetch:<br/>arrives in the torrent's data,<br/>then shared until the ratio"]
     T -->|"video, music, podcast"| S["resolve streams, chooseDownload"]
     S --> U{"DownloadChoice"}
     U -->|"Unavailable: error unavailable"| F["FAILED"]
     O -->|"nothing to fetch, or book rejected"| F
     U -->|"Single, Separate, Manifest"| P1["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
     O --> P2["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
-    P1 --> FE["ArtifactFetcher.fetch<br/>RelayContext for ffmpeg"]
+    P1 --> FE["ArtifactFetcher.fetch<br/>keeps ExtensionRequestHeaders wrapper<br/>RelayContext for the DownloadBridge of ffmpeg"]
     P2 --> D["fetch into the download location"]
     FE --> D
+    TO --> DONE
     D --> DONE["status DONE: completeIfRunning (streams, EPUB),<br/>completeChapterIfRunning (paged, HTML book),<br/>completeAudiobookIfRunning (audiobook)"]
 ```
 
 ## Archive as you go
 
-- Off by default: a card on the feed offers it once, and it lives in Settings > Downloads.
+- Off by default: a card on the feed offers it once, and it lives in Settings > Downloads & storage.
 - It triggers after 30 s of playback, or for every new item of an "always archive" creator, as a background download at the watched quality. Live streams and items played from a downloaded file are not archived.
 - A 10 GB default cap evicts the oldest-watched first. Pinned items and manual downloads are never evicted.
 - An item evicted from the archive goes on the removed list (device-only, the newest 500) and is not downloaded ahead again until restored.
@@ -84,6 +106,7 @@ flowchart TD
 ## Comic chapters
 
 - A chapter is an ordinary `downloads` row (`type = COMIC`) whose `path` is a directory of page files with `pages.json`. Pages are fetched into `<fileBase>.chapter.part/`, renamed when complete; `pagesDone` and `pageCount` track progress.
+- A comic that its source gives as one file (CBZ, [reader](reader.md#comic-model)) is saved like any such file and then unpacked into the same directory, so it reads, moves and is deleted as any chapter. A refused one fails at once.
 - A directory is deleted or moved only under a managed location, never at a location root, and only when it holds `pages.json`.
 - The reader reads local pages first, so chapters work offline.
 - Signed page URLs can expire: a resumed row may fail, and a changed page list restarts the chapter.
@@ -92,10 +115,10 @@ flowchart TD
 
 ## Download ahead and delete after read
 
-- Two synced global settings in Settings > Downloads > Comic chapters: **Download ahead** (off, 1, 2, 3, 5, 10) and **Delete chapters once read** (off).
-- Both run when this device's latest history row names another comic chapter, never from a synced row. The walk matches the reader's Next (`SeriesRepository.nextEntry`, or `SeriesRepository.nextUnreadEntry` with "skip read chapters").
+- Two synced global settings in Settings > Downloads & storage > Comic chapters: **Download ahead** (off, 1, 2, 3, 5, 10) and **Delete chapters once read** (off).
+- Both run when this device's latest history row names another comic chapter, never from a synced row. The walk matches the reader's Next, "skip read chapters" included. It is one walk for all the chapters (`SeriesRepository.entriesAhead`) and costs [at most five new pages](library.md#shelves-and-series), so it can find fewer.
 - Chapters ahead are archive rows: they wait for Wi-Fi, count toward archive space and are evicted oldest-watched first. Existing rows and removed-list items are skipped.
-- Delete after read removes the work's finished, unpinned chapter downloads of any kind (manual ones too; pinning keeps one), except the open chapter and those ahead. It does not put them on the removed list.
+- Delete after read removes the work's finished, unpinned chapter downloads of any kind (manual ones too; pinning keeps one), except the open chapter and those ahead. When the walk stopped before it knew them all, or the pages it read do not list the open one, only chapters before the open one go. It does not put them on the removed list.
 - A chapter finished on another device is deleted here when a chapter of the work next opens.
 - Book entries stay manual.
 
@@ -106,8 +129,8 @@ flowchart TD
     O["followReading:<br/>latest history row of this device<br/>names a paged chapter"] --> RA["readAlong"]
     RA --> CFG{"DownloadAheadPref downloads.ahead is 0<br/>and DeleteReadPref downloads.deleteRead is off"}
     CFG -->|"yes"| X["nothing"]
-    CFG -->|"no"| WK["ahead over 0: aheadOf, chaptersAhead<br/>SeriesRepository.nextEntry or nextUnreadEntry"]
-    WK --> RT["deleteRead on: readToDelete, DONE, not pinned,<br/>history finished, not open, not ahead,<br/>then removeRow, not on RemovedDownloadsPref"]
+    CFG -->|"no"| WK["ahead over 0: aheadOf<br/>SeriesRepository.entriesAhead"]
+    WK --> RT["deleteRead on: readToDelete, DONE, not pinned,<br/>history finished, not open, not ahead<br/>(walk incomplete: only before the open one),<br/>then removeRow, not on RemovedDownloadsPref"]
     RT --> SK{"for each chapter ahead:<br/>row exists or key in RemovedDownloadsPref"}
     SK -->|"yes"| X
     SK -->|"no"| Q["downloads row<br/>type COMIC, kind ARCHIVE, QUEUED"]

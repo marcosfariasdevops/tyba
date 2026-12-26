@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What this device's sync is doing and may do (Settings › Devices › This device). */
+/** What this device's sync is doing and may do (Settings › Devices, sync & backup › This device). */
 @Immutable
 internal data class NetworkUiState(
     val reachable: Boolean = false,
@@ -62,10 +62,14 @@ internal data class DevicePageState(val addresses: List<KnownAddress> = emptyLis
 internal data class SyncReviewState(val rows: List<ReviewRow> = emptyList(), val me: String? = null, val names: Map<String, String> = emptyMap())
 
 /**
- * What Settings › Devices draws (docs/ui.md). [overview] is null until the first answer; [open] is the id of the device whose page is open, null for the list.
+ * What Settings › Devices, sync & backup draws (docs/ui.md). [overview] is null until the first answer; [open] is the id of the device whose page is open, null for the list.
  */
 @Immutable
 internal data class DevicesUiState(
+    /** Whether this platform can sync at all; without it the page only says so. */
+    val available: Boolean = true,
+    /** Whether the secret store fails, so this device has no lasting identity to sync or pair with. */
+    val noIdentity: Boolean = false,
     val syncOn: Boolean = false,
     val paused: Boolean = false,
     val name: String = "",
@@ -82,7 +86,7 @@ internal data class DevicesUiState(
 )
 
 /**
- * Settings › Devices over [sync], [host], [networkPolicy] and [prefs] (docs/ui.md): this device's card, its network policy, the paired devices, one device's page and the rows to review.
+ * Settings › Devices, sync & backup over [sync], [host], [networkPolicy] and [prefs] (docs/ui.md): this device's card, its network policy, the paired devices, one device's page and the rows to review.
  * The open device lives in [handle], so it survives process death. The state starts from the stored settings, so the first frame never shows a default (sync Off) for a moment.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -109,7 +113,7 @@ internal class DevicesViewModel(
     private val proxy = prefs.prefState(ProxyPref)
     private val typeOn = SyncType.entries.map { prefs.prefState(it.onPref) }
 
-    private val card = combine(syncOn, paused, deviceName, sync.boundPort) { on, paused, name, port -> Card(on, paused, name ?: host.deviceName, port) }
+    private val card = combine(syncOn, paused, deviceName, sync.boundPort, sync.temporaryIdentity) { on, paused, name, port, temporary -> Card(on, paused, name ?: host.deviceName, port, temporary) }
 
     // why: the same verdict the sync service runs by, so the page never says another than the one in force
     private val verdict = networkPolicy.syncNetworkVerdict()
@@ -136,7 +140,7 @@ internal class DevicesViewModel(
     private val data = combine(types, overview, open, page, review) { t, o, op, p, r -> Data(t, o, op, p, r) }
 
     val uiState: StateFlow<DevicesUiState> = combine(card, network, relay, data) { c, n, r, d ->
-        DevicesUiState(c.on, c.paused, c.name, c.port, n, r.on, r.allowed, r.proxied, d.types, d.overview, d.open, d.page, d.review)
+        DevicesUiState(sync.available, c.noIdentity, c.on, c.paused, c.name, c.port, n, r.on, r.allowed, r.proxied, d.types, d.overview, d.open, d.page, d.review)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), stored())
 
     fun setSyncOn(on: Boolean) = write(SyncOnPref, on)
@@ -199,6 +203,8 @@ internal class DevicesViewModel(
 
     // why: prefState holds the stored value already, so the first frame shows the switches as they are instead of animating from their defaults
     private fun stored() = DevicesUiState(
+        available = sync.available,
+        noIdentity = sync.temporaryIdentity.value,
         syncOn = syncOn.value,
         paused = paused.value,
         name = deviceName.value ?: host.deviceName,
@@ -215,7 +221,7 @@ internal class DevicesViewModel(
         viewModelScope.launch { prefs.set(pref, value) }
     }
 
-    private data class Card(val on: Boolean, val paused: Boolean, val name: String, val port: Int?)
+    private data class Card(val on: Boolean, val paused: Boolean, val name: String, val port: Int?, val noIdentity: Boolean)
 
     private data class Relay(val on: Boolean, val allowed: Boolean, val proxied: Boolean)
 

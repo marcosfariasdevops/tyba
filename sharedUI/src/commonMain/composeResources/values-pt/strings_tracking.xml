@@ -1,6 +1,5 @@
 <resources>
-    <string name="tracking_library_heading">Biblioteca</string>
-    <string name="tracking_current">Em andamento</string>
+    <string name="library_lists">Listas</string>
     <string name="tracking_planned">Planejado</string>
     <string name="tracking_completed">Concluído</string>
     <string name="tracking_paused">Pausado</string>
@@ -18,10 +17,6 @@
     <string name="tracking_plan_listen">Quero ouvir</string>
     <string name="tracking_listened">Ouvido</string>
     <string name="tracking_relistening">Reouvindo</string>
-    <string name="tracking_type_series">Séries</string>
-    <string name="tracking_type_comics">Quadrinhos</string>
-    <string name="tracking_type_books">Livros</string>
-    <string name="tracking_type_podcasts">Podcasts</string>
     <string name="tracking_sort">Ordenar</string>
     <string name="tracking_sort_updated">Última atualização</string>
     <string name="tracking_sort_title">Título</string>
@@ -31,7 +26,6 @@
     <string name="tracking_empty">Nada aqui ainda. Adicione uma série pela página dela ou termine um episódio.</string>
     <string name="tracking_edit">Editar</string>
     <string name="tracking_remove">Remover da biblioteca</string>
-    <string name="tracking_add">Adicionar à biblioteca</string>
     <string name="tracking_list">Lista</string>
     <string name="tracking_score">Nota</string>
     <string name="tracking_no_score">Sem nota</string>
@@ -40,10 +34,8 @@
     <string name="tracking_date_none">Não definida</string>
     <string name="tracking_repeats">Vezes de novo</string>
     <string name="tracking_notes">Notas</string>
-    <string name="tracking_follow">Seguir novos episódios</string>
-    <string name="tracking_follow_hint">Novos episódios chegam ao Feed e às notificações</string>
     <string name="tracking_remove_title">Remover %1$s da sua biblioteca?</string>
-    <string name="tracking_remove_body">A lista, a nota, as datas e as notas são apagadas, e ela deixa de ser seguida.</string>
+    <string name="tracking_remove_body">A lista, a nota, as datas, as tags e as notas são apagadas, com os registros importados de rastreadores e o progresso importado ainda não aplicado. O histórico e o que você segue não mudam.</string>
     <string name="tracking_stats_works">Obras</string>
     <string name="tracking_stats_entries">Episódios e capítulos terminados</string>
     <string name="tracking_stats_mean">Nota média</string>
@@ -76,9 +68,52 @@
     <string name="tracking_tag_name">Nome da tag</string>
     <string name="tracking_tag_delete">Excluir tag</string>
     <string name="tracking_tag_delete_title">Excluir a tag “%1$s”?</string>
-    <string name="tracking_tag_empty">Nenhuma obra com esta tag nesta lista</string>
     <plurals name="tracking_tag_delete_body">
         <item quantity="one">Ela sai de %1$d obra, que continua nas suas listas.</item>
         <item quantity="other">Ela sai de %1$d obras, que continuam nas suas listas.</item>
+    </plurals>
+    <string name="tracking_tag_delete_body_uncounted">Ela sai de todas as obras que a têm, e as obras continuam nas suas listas.</string>
+    <string name="library_media">Mídia</string>
+    <string name="tracking_search">Buscar em %1$s</string>
+    <string name="tracking_no_match">Nenhuma obra corresponde</string>
+    <string name="tracking_continue">Continuar</string>
+    <string name="tracking_continue_after">Depois de %1$s</string>
+    <string name="tracking_card_finished">Terminado</string>
+    <string name="tracking_card_not_started">Não começado</string>
+    <plurals name="tracking_card_watched">
+        <item quantity="one">%1$d assistido</item>
+        <item quantity="other">%1$d assistidos</item>
+    </plurals>
+    <plurals name="tracking_card_read">
+        <item quantity="one">%1$d lido</item>
+        <item quantity="other">%1$d lidos</item>
+    </plurals>
+    <plurals name="tracking_card_heard">
+        <item quantity="one">%1$d ouvido</item>
+        <item quantity="other">%1$d ouvidos</item>
+    </plurals>
+    <plurals name="tracking_count_works">
+        <item quantity="one">%1$d obra</item>
+        <item quantity="other">%1$d obras</item>
+    </plurals>
+    <plurals name="tracking_count_series">
+        <item quantity="one">%1$d série</item>
+        <item quantity="other">%1$d séries</item>
+    </plurals>
+    <plurals name="tracking_count_comics">
+        <item quantity="one">%1$d quadrinho</item>
+        <item quantity="other">%1$d quadrinhos</item>
+    </plurals>
+    <plurals name="tracking_count_podcasts">
+        <item quantity="one">%1$d podcast</item>
+        <item quantity="other">%1$d podcasts</item>
+    </plurals>
+    <plurals name="tracking_count_books">
+        <item quantity="one">%1$d livro</item>
+        <item quantity="other">%1$d livros</item>
+    </plurals>
+    <plurals name="tracking_count_audiobooks">
+        <item quantity="one">%1$d audiolivro</item>
+        <item quantity="other">%1$d audiolivros</item>
     </plurals>
 </resources>

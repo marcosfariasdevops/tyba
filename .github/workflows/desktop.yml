@@ -1,9 +1,11 @@
 name: desktop
 
-# Builds the Windows MSI and the macOS DMGs with Compose's nativeDistributions (jpackage), each on a runner of its own OS, since jpackage
-# packages only for the OS it runs on (ADR 0001). release.yml calls it with upload, which attaches the packages to the tag's GitHub
-# release; a pull request or a push to dev that changes desktop package inputs builds them too, so a broken package shows before a release, and
-# keeps them as a short-lived Actions artifact.
+# Builds the Windows MSI and the macOS DMGs with Compose's nativeDistributions (jpackage), and the Linux AppImages around the app folder
+# jpackage makes (scripts/package/appimage.sh), each on a runner of its own OS, since jpackage packages only for the OS it runs on
+# (ADR 0001). release.yml calls it with upload, which attaches the packages to the tag's GitHub
+# release. A pull request or a push to dev builds them only when it changes how they are packaged, and every night builds them from dev,
+# which is where a Kotlin change that breaks a package shows (docs/testing.md, Desktop packages). Those runs keep the packages as a
+# short-lived Actions artifact.
 on:
   workflow_call:
     inputs:
@@ -11,99 +13,71 @@ on:
         description: Attach the packages to the GitHub release of the tag that runs the caller
         type: boolean
         default: false
+  # why: dev is the default branch, so the schedule builds dev. In this workflow, not a job of nightly.yml, so a failure
+  # has its own run and issue (nightly-report.yml) and is not lost among the fuzzing findings. Off the full hour, when GitHub delays schedules most
+  schedule:
+    - cron: '23 3 * * *'
+  # why: builds the packages of a branch on request, for a Kotlin change that could break one (gh workflow run desktop.yml --ref <branch>)
+  workflow_dispatch:
   # why: a pull request into a milestone branch runs the light gate (ADR 0024); the milestone's pull request into dev builds the packages
+  # when the milestone changed the packaging
   pull_request:
     branches-ignore: ['milestone/**']
+    # why: ready_for_review builds what the draft of a milestone left out (the package job's condition)
+    types: [opened, synchronize, reopened, ready_for_review]
+    # why: only what decides how a package is made. macOS runners are scarce, none of the first 32 red runs came from a Kotlin change, and
+    # the nightly run builds the rest (#1549). The AppImages take the Flatpak's launcher, icon, desktop file and metainfo, not its manifest
     paths:
-      - 'desktopApp/**'
-      - 'ui-core/**'
-      - 'feature-reader/**'
-      - 'feature-player/**'
-      - 'feature-subscriptions/**'
-      - 'feature-settings/**'
-      - 'sharedUI/**'
-      - 'sharedLogic/**'
-      - 'extension-api/**'
-      - 'build-logic/**'
-      - 'config/compose/**'
+      - 'desktopApp/build.gradle.kts'
+      - 'desktopApp/proguard-rules.pro'
       - 'packaging/**'
+      - 'build-logic/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
       - 'scripts/ci/jdk.sh'
       - 'scripts/release/**'
-      - 'build.gradle.kts'
-      - 'gradle.properties'
-      - 'gradle/**'
-      - 'CHANGELOG.md'
-      - 'LICENSE'
-      - 'settings.gradle.kts'
-      - '.github/actions/gradle/**'
+      - 'scripts/package/VerifyJars.java'
+      - 'scripts/package/WebViewSmoke.java'
+      - 'scripts/package/appimage*.sh'
+      - 'scripts/package/libmpv.sh'
+      - 'scripts/package/metainfo.sh'
       - '.github/workflows/desktop.yml'
-      - '.github/workflows/release.yml'
-      - '!desktopApp/src/test/**'
-      - '!ui-core/src/androidMain/**'
-      - '!ui-core/src/*Test/**'
-      - '!feature-reader/src/androidMain/**'
-      - '!feature-reader/src/*Test/**'
-      - '!feature-player/src/androidMain/**'
-      - '!feature-player/src/*Test/**'
-      - '!feature-subscriptions/src/androidMain/**'
-      - '!feature-settings/src/androidMain/**'
-      - '!feature-subscriptions/src/*Test/**'
-      - '!feature-settings/src/*Test/**'
-      - '!sharedUI/src/androidMain/**'
-      - '!sharedUI/src/*Test/**'
-      - '!sharedLogic/src/androidMain/**'
-      - '!sharedLogic/src/*Test/**'
-      - '!extension-api/src/*Test/**'
+      - '!packaging/flatpak/*.yml'
+      - '!build-logic/convention/src/test/**'
       - '!**/AGENTS.md'
   push:
     branches: [dev]
     # why: the same list as pull_request
     paths:
-      - 'desktopApp/**'
-      - 'ui-core/**'
-      - 'feature-reader/**'
-      - 'feature-player/**'
-      - 'feature-subscriptions/**'
-      - 'feature-settings/**'
-      - 'sharedUI/**'
-      - 'sharedLogic/**'
-      - 'extension-api/**'
-      - 'build-logic/**'
-      - 'config/compose/**'
+      - 'desktopApp/build.gradle.kts'
+      - 'desktopApp/proguard-rules.pro'
       - 'packaging/**'
+      - 'build-logic/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
       - 'scripts/ci/jdk.sh'
       - 'scripts/release/**'
-      - 'build.gradle.kts'
-      - 'gradle.properties'
-      - 'gradle/**'
-      - 'CHANGELOG.md'
-      - 'LICENSE'
-      - 'settings.gradle.kts'
-      - '.github/actions/gradle/**'
+      - 'scripts/package/VerifyJars.java'
+      - 'scripts/package/WebViewSmoke.java'
+      - 'scripts/package/appimage*.sh'
+      - 'scripts/package/libmpv.sh'
+      - 'scripts/package/metainfo.sh'
       - '.github/workflows/desktop.yml'
-      - '.github/workflows/release.yml'
-      - '!desktopApp/src/test/**'
-      - '!ui-core/src/androidMain/**'
-      - '!ui-core/src/*Test/**'
-      - '!feature-reader/src/androidMain/**'
-      - '!feature-reader/src/*Test/**'
-      - '!feature-player/src/androidMain/**'
-      - '!feature-player/src/*Test/**'
-      - '!feature-subscriptions/src/androidMain/**'
-      - '!feature-settings/src/androidMain/**'
-      - '!feature-subscriptions/src/*Test/**'
-      - '!feature-settings/src/*Test/**'
-      - '!sharedUI/src/androidMain/**'
-      - '!sharedUI/src/*Test/**'
-      - '!sharedLogic/src/androidMain/**'
-      - '!sharedLogic/src/*Test/**'
-      - '!extension-api/src/*Test/**'
+      - '!packaging/flatpak/*.yml'
+      - '!build-logic/convention/src/test/**'
       - '!**/AGENTS.md'
 
-# why: a newer push to a pull request makes the older packages moot; a release run (workflow_call) is never cancelled
+# why: a newer push to a pull request makes the older packages moot; marking it ready changes no commit, and a release run
+# (workflow_call) is never cancelled
 concurrency:
-  group: desktop-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # why: GitHub keeps one waiting run per group and cancels the one before it. So a night, a run by hand or a release has a group of
+  # its own; pushes to dev keep replacing each other, since macOS runners are scarce; and marking a pull request ready, which builds nothing but on a milestone's, does not take the place of its last push
+  group: desktop-${{ contains(fromJSON('["pull_request", "push"]'), github.event_name) && github.ref || github.run_id }}${{ github.event.action == 'ready_for_review' && !startsWith(github.head_ref, 'milestone/') && '-ready' || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'ready_for_review' }}
 
 permissions:
   contents: read
@@ -113,8 +87,38 @@ env:
   CI_COMMIT_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
 jobs:
+  # why: the Kotlin every package compiles gives the same classes on every OS, and compiling it took 16 of the 25 min of the Intel Mac's
+  # package (#1950). Built once here from nothing cached, its build cache goes to the package jobs of this run alone
+  compile:
+    if: ${{ startsWith(github.head_ref, 'milestone/') && !github.event.pull_request.draft || !startsWith(github.head_ref, 'milestone/') && github.event.action != 'ready_for_review' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: tags
+        run: git fetch -q --force --tags origin
+      - uses: ./.github/actions/gradle
+        with:
+          cache: 'false'
+          android-sdk: 'false'
+      - name: compile
+        run: ./gradlew --console=plain -PappVersion="$(sh scripts/release/version.sh)" :desktopApp:compileKotlin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gradle-desktop-build-cache
+          path: ~/.gradle/caches/build-cache-1
+          if-no-files-found: error
+          retention-days: 1
+
   package:
     name: package-${{ matrix.target }}
+    needs: compile
+    # why: a milestone's pull request into dev is a draft until its last issue is closed, and every merge into its branch pushes to it; its
+    # packages are built once it is marked ready (#1546). Any other pull request has them from its last push, so marking it ready builds none
+    if: ${{ !cancelled() && (startsWith(github.head_ref, 'milestone/') && !github.event.pull_request.draft || !startsWith(github.head_ref, 'milestone/') && github.event.action != 'ready_for_review') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
@@ -125,6 +129,9 @@ jobs:
           - { target: windows-x64, runner: windows-2025, format: msi }
           - { target: macos-arm64, runner: macos-15, format: dmg }
           - { target: macos-x64, runner: macos-15-intel, format: dmg }
+          # why: the oldest Ubuntu GitHub runs, since the AppImage needs the glibc it was built on or a newer one
+          - { target: linux-x64, runner: ubuntu-24.04, format: AppImage }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, format: AppImage }
     # why: Git Bash on Windows, so the steps and the scripts they call are the same sh on every runner
     defaults:
       run:
@@ -146,7 +153,14 @@ jobs:
         with:
           cache: 'false'
           android-sdk: 'false'
+      - name: build-cache
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gradle-desktop-build-cache
+          path: ~/.gradle/caches/build-cache-1
       - name: package
+        if: ${{ runner.os != 'Linux' }}
         env:
           TARGET: ${{ matrix.target }}
           FORMAT: ${{ matrix.format }}
@@ -156,9 +170,38 @@ jobs:
           # Isolated Projects refuses (docs/build-performance.md, What cannot comply); only the Windows package turns it off
           isolated=
           [ "$RUNNER_OS" = Windows ] && isolated=-Dorg.gradle.isolated-projects=false
-          ./gradlew -q $isolated -PappVersion="$version" :desktopApp:packageReleaseDistributionForCurrentOS
+          ./gradlew --console=plain $isolated -PappVersion="$version" :desktopApp:packageReleaseDistributionForCurrentOS
           mkdir -p dist
           cp desktopApp/build/compose/binaries/main-release/"$FORMAT"/*."$FORMAT" "dist/tyba-$version-$TARGET.$FORMAT"
+      - name: appimage
+        if: ${{ runner.os == 'Linux' }}
+        env:
+          TARGET: ${{ matrix.target }}
+          TYBA_APPIMAGE_DEPS: '1'
+        run: sh scripts/package/appimage.sh "dist/tyba-$(sh scripts/release/version.sh)-$TARGET.AppImage"
+      # why: opens the file itself, plays a clip through the libmpv inside and watches that the app starts and stays up, which no other job does (#1620)
+      - name: appimage-smoke
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          # why: libGL and libEGL are on every desktop (AppImage leaves them to the system) and not on the arm64 runner; WebKitGTK is
+          # the system's too, and the check opens a page in it
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth x11-utils libgl1 libegl1 libwebkitgtk-6.0-4 >/dev/null
+          sh scripts/package/appimage-smoke.sh dist/*.AppImage
+      # why: #1624, an extension's WebView starts with the java inside the package, so this looks into the installer itself. It fails when
+      # the helper does not answer; whether the runner's own web engine showed the page is only printed
+      - name: webview-smoke
+        if: ${{ runner.os != 'Linux' }}
+        env:
+          # why: Git Bash rewrites an argument such as /a into a Windows path
+          MSYS2_ARG_CONV_EXCL: '*'
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            msiexec /a "$(cygpath -w "$(echo "$PWD"/dist/*.msi)")" /qn "TARGETDIR=$(cygpath -w "$RUNNER_TEMP")\\package"
+            java scripts/package/WebViewSmoke.java "$(cygpath -w "$RUNNER_TEMP")\\package"
+          else
+            hdiutil attach -quiet -nobrowse -readonly -mountpoint "$RUNNER_TEMP/package" dist/*.dmg
+            java scripts/package/WebViewSmoke.java "$RUNNER_TEMP/package/Tyba.app"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.target }}
@@ -169,7 +212,9 @@ jobs:
   # why: only this job writes, and only when release.yml asks; the package jobs keep the read-only token
   upload:
     needs: package
-    if: ${{ inputs.upload }}
+    # why: a macOS job GitHub finds no runner for must not hold back the packages that built (#1549, release 0.14.0). The run stays red, and
+    # rerunning its failed jobs builds the missing package and runs this again, which replaces the files
+    if: ${{ !cancelled() && inputs.upload }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

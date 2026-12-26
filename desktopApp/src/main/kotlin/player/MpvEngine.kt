@@ -1,7 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
+import io.gitlab.marcosfariasdev.tyba.desktop.SessionMediaBridge
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRequestHeaders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.explicitRequestHeaders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requestHeadersFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
@@ -12,6 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.audioFilters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import kotlinx.coroutines.CoroutineDispatcher
@@ -26,8 +32,13 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import java.io.File
+import java.net.Proxy
 import kotlin.math.roundToInt
+
+// why: the file is no longer served, and an empty http-proxy would send mpv out directly
+private const val NOBODY = "http://127.0.0.1:1"
 
 /** libmpv engine. mpv_kmp keeps a process-wide singleton: create one per process. */
 class MpvEngine internal constructor(
@@ -39,6 +50,8 @@ class MpvEngine internal constructor(
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val nanoTime: () -> Long = System::nanoTime,
     private val proxy: () -> String? = { null },
+    private val bridgeFactory: ((Map<String, String>, RelayProxy?) -> SessionMediaBridge)? = null,
+    private val localFetch: (String) -> String? = { url -> fetchText(url, emptyMap(), DIRECT_CLIENT) },
 ) : PlayerEngine {
     /** The engine on libmpv: playlists come through [network] or the stream's relay, and mpv's own connections go through [proxy] when it is set. */
     constructor(scope: CoroutineScope, network: AppNetwork, proxy: () -> String?) : this(
@@ -47,6 +60,9 @@ class MpvEngine internal constructor(
         true,
         fetch = { url, headers, relay -> fetchText(url, headers, network.okHttp(relay)) },
         proxy = proxy,
+        bridgeFactory = { headers, relay ->
+            SessionMediaBridge(network.okHttp(relay)) { hop -> requestHeadersFor(hop, headers) }
+        },
     )
 
     internal val renderer get() = (port as LibMpvPort).renderer
@@ -58,6 +74,11 @@ class MpvEngine internal constructor(
     override val subtitleFormats = setOf(SubtitleFormat.VTT, SubtitleFormat.SRT, SubtitleFormat.ASS)
 
     @Volatile private var source: MediaSource? = null
+    private val bridgeLock = Any()
+
+    @Volatile private var subtitleOrigins = emptyMap<String, String>()
+
+    @Volatile private var mediaBridge: SessionMediaBridge? = null
 
     @Volatile private var maxHeight: Int? = null
     private var loggedTracks: String? = null
@@ -145,6 +166,7 @@ class MpvEngine internal constructor(
     private fun set(name: String, value: String) = port.set(name, value)
 
     override fun load(source: MediaSource) {
+        closeMediaBridge()
         synchronized(stateLock) {
             loadGeneration++
             started = false
@@ -180,8 +202,33 @@ class MpvEngine internal constructor(
         applyVideoScale()
         applySubtitleAppearance()
         set("sub-delay", (subtitleDelayMillis / 1000.0).toString())
-        val (ua, others) = headerArgs(source.headers)
-        set("http-proxy", source.relay?.url ?: proxy().orEmpty())
+        val headers = source.headers
+        val sessionBridge = if (headers is ExtensionRequestHeaders) {
+            bridgeFactory?.let { create ->
+                create(headers, source.relay).also { mediaBridge = it }
+            }
+        } else {
+            null
+        }
+        fun route(url: String): String {
+            if (sessionBridge == null || !isWebUrl(url)) return url
+            return try {
+                sessionBridge.url(url)
+            } catch (error: IllegalArgumentException) {
+                sessionBridge.close()
+                throw error
+            }
+        }
+        val routedUrl = route(source.url)
+        val routedAudio = source.audioUrl?.let(::route)
+        val routedSubtitles = source.subtitles.map { it.copy(url = route(it.url)) }
+        subtitleOrigins = routedSubtitles.indices.associate { routedSubtitles[it].url to source.subtitles[it].url }
+        // why: mpv forwards static http-header-fields across redirects/segments; bridge mode keeps all headers inside the bridge
+        val mpvHeaders = if (sessionBridge == null) explicitRequestHeaders(source.headers) else emptyMap()
+        val (ua, others) = headerArgs(mpvHeaders)
+        // why: mpv opens the entries of the playlists it reads itself (PLS and others the bridge does not rewrite), so the bridge is its proxy too
+        // The app's file server is one for the same reason
+        set("http-proxy", sessionBridge?.origin ?: source.servedBy?.let { it.origin ?: NOBODY } ?: source.relay?.url ?: proxy().orEmpty())
         set("user-agent", ua ?: "")
         cmd("change-list http-header-fields clr \"\"")
         others.forEach { cmd("change-list http-header-fields append ${quoted(it)}") }
@@ -189,11 +236,12 @@ class MpvEngine internal constructor(
         set("sid", "no")
         set("vid", if (source.audioOnly) "no" else "auto")
         cmd("change-list sub-files clr \"\"")
-        source.subtitles.forEach { cmd("change-list sub-files append ${quoted(it.url)}") }
-        set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "")
-        set("demuxer-lavf-o", "")
-        val audioUrl = source.audioUrl
-        val path = if (audioUrl != null) edlOf(source.url, audioUrl) else source.url
+        routedSubtitles.forEach { cmd("change-list sub-files append ${quoted(it.url)}") }
+        // why: mpv refuses an empty start and keeps the one of the load before (#1659)
+        set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "none")
+        set("demuxer-lavf-o", demuxerOptions())
+        val audioUrl = routedAudio
+        val path = if (audioUrl != null) edlOf(routedUrl, audioUrl) else routedUrl
         staleEntry = prop("playlist/0/id")
         variants = emptyList()
         hlsRate = "max"
@@ -206,14 +254,16 @@ class MpvEngine internal constructor(
         }
         val generation = loadGeneration
         scope.launch(io) {
-            val master = runCatching { fetch(source.url, source.headers, source.relay) }.getOrNull()
+            val master = runCatching {
+                if (sessionBridge != null) localFetch(routedUrl) else fetch(source.url, mpvHeaders, source.relay)
+            }.getOrNull()
             synchronized(stateLock) {
                 if (generation != loadGeneration) return@launch
                 if (!source.audioOnly) variants = master?.let(::hlsVariantsOf).orEmpty()
                 hlsRate = hlsRateOf(variants, maxHeight)
                 trace("hls variants ${variants.joinToString { "${it.height}p@${it.bandwidth}" }.ifEmpty { "none" }} open $hlsRate")
                 set("hls-bitrate", hlsRate)
-                val media = master?.takeIf { !source.live }?.let { hlsOpenPath(it, source.url, hlsRate, source.audioLanguage, source.audioOnly) }
+                val media = master?.takeIf { !source.live }?.let { hlsOpenPath(it, routedUrl, hlsRate, source.audioLanguage, source.audioOnly, ::allowedMediaUrl) }
                 if (media != null) vodMaster = master
                 val open = media ?: path
                 // why: the failed-load grace starts when mpv gets the file, not before a slow master fetch
@@ -222,11 +272,32 @@ class MpvEngine internal constructor(
                 port.load(open)
             }
             if (rewindable(source)) {
-                val w = runCatching { hlsWindowOf(source.url) { if (it == source.url) master else fetch(it, source.headers, source.relay) } }.getOrNull()
+                val w = runCatching {
+                    hlsWindowOf(routedUrl) { hop ->
+                        if (hop == routedUrl) {
+                            master
+                        } else if (sessionBridge != null) {
+                            localFetch(hop)
+                        } else {
+                            fetch(hop, mpvHeaders, source.relay)
+                        }
+                    }
+                }.getOrNull()
                 trace("live window ${w?.let { "${it.segments} x ${it.segmentMillis}ms" } ?: "unknown"}")
                 if (this@MpvEngine.source === source) window = w
             }
         }
+    }
+
+    private fun allowedMediaUrl(url: String): Boolean = mediaBridge?.owns(url) ?: isWebUrl(url)
+
+    private fun closeMediaBridge() {
+        val old = synchronized(bridgeLock) {
+            val current = mediaBridge
+            mediaBridge = null
+            current
+        }
+        old?.close()
     }
 
     private fun rewindable(src: MediaSource) = src.live && src.kind == StreamKind.HLS && src.audioUrl == null
@@ -244,7 +315,7 @@ class MpvEngine internal constructor(
         restart(target) {
             openBack = back
             openElapsedMillis = elapsedMillis()
-            set("demuxer-lavf-o", "live_start_index=-$back")
+            set("demuxer-lavf-o", demuxerOptions(back))
         }
     }
 
@@ -307,7 +378,9 @@ class MpvEngine internal constructor(
                 if (t.type == "video" || t.type == "audio") {
                     trace(
                         "track ${t.type} id=${t.id} h=${t.height} w=${prop("track-list/$i/demux-w")} bps=${t.bitsPerSecond} " +
-                            "codec=${prop("track-list/$i/codec")} lang=${t.lang} title=${t.title}",
+                            "codec=${prop("track-list/$i/codec")} lang=${t.lang}" +
+                            // why: a file served by the app can be from a Telegram channel or a torrent, whose names stay out of logs (docs/telegram.md, ADR 0028)
+                            if (src.servedBy == null) " title=${t.title}" else "",
                     )
                 }
             }
@@ -329,7 +402,7 @@ class MpvEngine internal constructor(
             else -> durMs
         }
         fun tracksOf(type: String) = tracks.filter { it.type == type }
-        fun sub(t: MpvTrack) = src.subtitles.firstOrNull { it.url == t.externalFilename }
+        fun sub(t: MpvTrack) = src.subtitles.firstOrNull { it.url == (subtitleOrigins[t.externalFilename] ?: t.externalFilename) }
 
         // why: mpv titles an external subtitle after its URL's file name ("timedtext?v=…"), so only the source's label counts
         fun label(t: MpvTrack) = if (t.externalFilename == null) t.title else sub(t)?.label
@@ -424,6 +497,7 @@ class MpvEngine internal constructor(
             loadedPath = null
             _state.value = EngineState()
         }
+        closeMediaBridge()
         port.stop()
     }
     override fun seekTo(millis: Long) {
@@ -432,7 +506,8 @@ class MpvEngine internal constructor(
         val w = window
         if (src != null && w != null && rewindable(src)) return seekLive(w, millis)
         cmd("seek ${millis / 1000.0} absolute")
-        synchronized(stateLock) { _state.value = _state.value.copy(buffering = true, positionMillis = millis) }
+        // why: the next poll may be 250 ms away, and Play before it would take the item for ended and start it over
+        synchronized(stateLock) { _state.value = _state.value.copy(buffering = true, positionMillis = millis, ended = false) }
     }
     private fun seekLive(w: HlsWindow, millis: Long) {
         val edge = liveEdge(w)
@@ -549,7 +624,7 @@ class MpvEngine internal constructor(
         trace("hls reopen at $rate for max ${height}p")
         set("hls-bitrate", rate)
         val src = source
-        vodMaster?.let { m -> if (src != null) hlsOpenPath(m, src.url, rate, src.audioLanguage, src.audioOnly)?.let { loadedPath = it } }
+        vodMaster?.let { m -> if (src != null) hlsOpenPath(m, src.url, rate, src.audioLanguage, src.audioOnly, ::allowedMediaUrl)?.let { loadedPath = it } }
         reopenAtSize()
     }
     override fun selectAudio(trackId: String) = set("aid", trackId)
@@ -557,10 +632,12 @@ class MpvEngine internal constructor(
     override fun frameStep(forward: Boolean) = cmd(if (forward) "frame-step" else "frame-back-step")
     override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) {}
     override fun release() {
+        synchronized(stateLock) { loadGeneration++ }
         synchronized(pollLock) {
             released = true
             source = null
         }
+        closeMediaBridge()
         pollJob?.cancel()
         port.close()
     }
@@ -597,5 +674,9 @@ private const val DUMP_SECONDS = 0.1
 
 // why: mpv handles loadfile on its own thread and is idle for a moment after the call
 private const val LOAD_FAIL_GRACE_NANOS = 2_000_000_000L
+
+private val DIRECT_CLIENT: OkHttpClient by lazy {
+    OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).build()
+}
 
 private fun trace(message: String) = System.err.println("(tyba.player) $message")

@@ -7,12 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -56,16 +52,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
@@ -132,7 +132,7 @@ internal fun visibleOffers(offers: List<Available>, adultShown: Boolean): List<A
 
 internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? = if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
 
-// why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here for this screen to open
+// why: Settings > Notifications & refresh links to an extension's rate limit, which lives on its page, so the link leaves the id here for this screen to open
 internal val requestedExtensionPage = mutableStateOf<String?>(null)
 
 private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
@@ -143,7 +143,7 @@ private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
     else -> null
 }
 
-/** Settings › Extensions: a short entry page, one tile for each of its pages, so it does not grow with the sources installed. [section] is the page a search result or a deep link opens. */
+/** Settings › Sources & extensions: a short entry page, one tile for each of its pages, so it does not grow with the sources installed. [section] is the page a search result or a deep link opens. */
 @Composable
 internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel: ExtensionsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -163,6 +163,16 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     // why: a search result or a deep link opens its page; a page the user has moved to since stays
     DisposableEffect(section) {
         pageOf(section)?.let(viewModel::openPage)
+        onDispose {}
+    }
+    // why: a search hit in the section that already shows leaves [section] as it was, so the hit itself opens its page over the one the user moved to
+    val focus = LocalSettingFocus.current
+    val hit = focus.target?.section?.takeIf { it.category == SettingsCategory.SOURCES }
+    DisposableEffect(hit) {
+        if (hit != null) {
+            viewModel.openExtension(null)
+            viewModel.openPage(pageOf(hit))
+        }
         onDispose {}
     }
     var firstUse by remember { mutableStateOf<RepoPreview?>(null) }
@@ -187,7 +197,15 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
         mismatched = bad
     }
 
-    // why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
+    // why: the hit's page is there only once the stored page follows it and the installed extensions are read
+    HoldLanding(hit != null && (installedList == null || openId != null || page != pageOf(hit)))
+    // why: Back from the page a search hit opened returns to its results; one opened from the entry page since then returns there
+    val leave = {
+        viewModel.openPage(null)
+        if (page != null && page == pageOf(section)) focus.toResults()
+    }
+
+    // why: Settings > Notifications & refresh links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
     DisposableEffect(requestedExtensionPage.value) {
         requestedExtensionPage.value?.let {
             viewModel.openPage(ExtPage.INSTALLED)
@@ -217,7 +235,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
         r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
         // why: the whole text of a failed fetch runs to many lines, so the row names the failure and keeps the text for Details
         if (r.error == null) loadError?.let { ErrorNote(it, stringResource(Res.string.ext_repo_unreachable), { reload++ }, "ext-repo-error") }
-        mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", MaterialTheme.colorScheme.error) }
+        mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", color = MaterialTheme.colorScheme.error) }
     }
 
     if (open != null) {
@@ -250,22 +268,20 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                     NavRow(
                         stringResource(CoreRes.string.ext_installed_title),
                         if (updates > 0) count + " · " + pluralStringResource(Res.plurals.ext_updates_count, updates, updates) else count,
-                        Icons.Default.Extension,
                         { viewModel.openPage(ExtPage.INSTALLED) },
                     )
-                    NavRow(stringResource(CoreRes.string.source_order_title), stringResource(Res.string.ext_source_order_entry), Icons.Default.SwapVert, { viewModel.openPage(ExtPage.SOURCE_ORDER) })
+                    NavRow(stringResource(CoreRes.string.source_order_title), stringResource(Res.string.ext_source_order_entry), { viewModel.openPage(ExtPage.SOURCE_ORDER) })
                     NavRow(
                         stringResource(CoreRes.string.ext_repos_title),
                         if (repos.isEmpty()) stringResource(Res.string.ext_repos_none) else pluralStringResource(Res.plurals.ext_repos_count, repos.size, repos.size),
-                        Icons.Default.Storage,
                         { viewModel.openPage(ExtPage.REPOS) },
                     )
-                    NavRow(stringResource(CoreRes.string.ext_add_title), stringResource(CoreRes.string.ext_add_hint), Icons.Default.Add, { viewModel.openPage(ExtPage.ADD) })
+                    NavRow(stringResource(CoreRes.string.ext_add_title), stringResource(CoreRes.string.ext_add_hint), { viewModel.openPage(ExtPage.ADD) })
                 }
                 SearchKeysSection(null, state.sources.browseSources, state.keys, viewModel::setSearchTrigger)
             }
 
-            ExtPage.INSTALLED -> SubPage(stringResource(CoreRes.string.ext_installed_title), { viewModel.openPage(null) }) {
+            ExtPage.INSTALLED -> SubPage(stringResource(CoreRes.string.ext_installed_title), leave) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
                     r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
@@ -290,9 +306,9 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 }
             }
 
-            ExtPage.SOURCE_ORDER -> SubPage(stringResource(CoreRes.string.source_order_title), { viewModel.openPage(null) }) { SourceOrderSection(SettingsSection.SOURCE_ORDER, state.sourceOrder, state.sources, viewModel::setSourceOrder) }
+            ExtPage.SOURCE_ORDER -> SubPage(stringResource(CoreRes.string.source_order_title), leave) { SourceOrderSection(SettingsSection.SOURCE_ORDER, state.sourceOrder, state.sources, viewModel::setSourceOrder) }
 
-            ExtPage.REPOS -> SubPage(stringResource(CoreRes.string.ext_repos_title), { viewModel.openPage(null) }) {
+            ExtPage.REPOS -> SubPage(stringResource(CoreRes.string.ext_repos_title), leave) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
                         message = null
@@ -305,7 +321,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                             }
                         }
                     }
-                    message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+                    message?.let { SettingNote(stringResource(it), color = if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
                     status()
                     if (repos.none { it.url == OFFICIAL_REPO_URL }) OfficialRepoOffer(r.busy) { r.run { viewModel.addOfficialRepo() } }
                     if (repos.isEmpty()) SettingNote(stringResource(CoreRes.string.ext_no_repos))
@@ -317,7 +333,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 }
             }
 
-            ExtPage.ADD -> SubPage(stringResource(CoreRes.string.ext_add_title), { viewModel.openPage(null) }) {
+            ExtPage.ADD -> SubPage(stringResource(CoreRes.string.ext_add_title), leave) {
                 Section(SettingsSection.AVAILABLE, null) {
                     val gate = LocalContentGate.current
                     val available = remember(offered, installed, gate) {
@@ -399,7 +415,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
 @Composable
 internal fun InputRow(value: String, onValue: (String) -> Unit, label: String, action: String, enabled: Boolean, onAction: () -> Unit) {
     Row(
-        Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {

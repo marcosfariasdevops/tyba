@@ -6,6 +6,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.StatFs
 import android.os.storage.StorageManager
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -33,6 +34,19 @@ class AndroidDownloadHost(
         val list = context.getExternalFilesDirs(null).filterNotNull().map { File(it, "downloads") }
             .map { DownloadLocation(it.absolutePath, sm.getStorageVolume(it)?.getDescription(context)) }
         return list.ifEmpty { listOf(DownloadLocation(File(context.filesDir, "downloads").absolutePath)) }
+    }
+
+    // why: the figure counts the caches the system clears when storage runs low, as its own settings do; it knows them only for its own storage, not for a card.
+    // The download folder is made by the first download, so its nearest parent speaks for it
+    override suspend fun freeBytes(folder: Path): Long? = withContext(ioDispatcher) {
+        val dir = generateSequence(folder.toFile().absoluteFile) { it.parentFile }.firstOrNull { it.exists() } ?: return@withContext null
+        val sm = context.getSystemService(StorageManager::class.java)
+        try {
+            sm.getAllocatableBytes(sm.getUuidForPath(dir))
+        } catch (_: IOException) {
+            // why: a card taken out in between makes the folder's figures unreadable
+            runCatching { StatFs(dir.path) }.getOrNull()?.takeIf { it.totalBytes > 0 }?.availableBytes
+        }
     }
 
     override fun unmetered(): Boolean {

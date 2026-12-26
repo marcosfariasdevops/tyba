@@ -47,19 +47,35 @@ expect() {
     done
 }
 
-expect no docs/testing.md desktopApp/AGENTS.md sharedLogic/AGENTS.md build-logic/AGENTS.md \
+# why: a Kotlin change alone starts no macOS or Windows runner (#1549); the nightly run builds it
+expect no docs/testing.md desktopApp/AGENTS.md sharedLogic/AGENTS.md build-logic/AGENTS.md CHANGELOG.md LICENSE \
     scripts/ci/affected.sh scripts/ci/affected-test.sh scripts/ci/nightly.sh scripts/ci/android-sdk.sh \
-    desktopApp/src/test/kotlin/WindowTest.kt sharedUI/src/jvmTest/kotlin/ScreenTest.kt \
-    ui-core/src/androidMain/kotlin/Theme.android.kt ui-core/src/jvmTest/kotlin/ThemeTest.kt \
-    feature-reader/src/androidMain/kotlin/reader/PageRequests.android.kt feature-reader/src/jvmTest/kotlin/ReaderTest.kt \
-    feature-player/src/androidMain/kotlin/player/PlayerScreen.android.kt feature-player/src/jvmTest/kotlin/player/PlayerTest.kt \
-    feature-subscriptions/src/androidMain/kotlin/subscriptions/SubscriptionsScreen.android.kt feature-subscriptions/src/jvmTest/kotlin/subscriptions/SubscriptionsTest.kt \
-    feature-settings/src/androidMain/kotlin/settings/SettingsScreen.android.kt feature-settings/src/jvmTest/kotlin/settings/SettingsTest.kt \
-    sharedLogic/src/jvmSharedTest/kotlin/PlayerTest.kt sharedLogic/src/androidMain/kotlin/Engine.kt
-expect yes desktopApp/src/main/kotlin/Window.kt sharedUI/src/jvmSharedMain/kotlin/Screen.kt \
+    .github/workflows/ci.yml .github/workflows/release.yml .github/actions/gradle/action.yml \
+    desktopApp/src/main/kotlin/Window.kt desktopApp/src/test/kotlin/WindowTest.kt \
+    sharedUI/build.gradle.kts sharedUI/src/jvmSharedMain/kotlin/Screen.kt sharedUI/src/jvmTest/kotlin/ScreenTest.kt \
     ui-core/src/commonMain/kotlin/core/Theme.kt feature-reader/src/commonMain/kotlin/reader/ReaderScreen.kt \
-    feature-player/src/commonMain/kotlin/player/PlayerScreen.kt \
+    feature-player/src/commonMain/kotlin/player/PlayerScreen.kt feature-settings/src/commonMain/kotlin/settings/SettingsScreen.kt \
     feature-subscriptions/src/commonMain/kotlin/subscriptions/SubscriptionsScreen.kt \
-    feature-settings/src/commonMain/kotlin/settings/SettingsScreen.kt \
     sharedLogic/src/commonMain/kotlin/Player.kt extension-api/src/commonMain/kotlin/Extension.kt \
-    packaging/macos/tyba.icns gradle/wrapper/gradle-wrapper.properties scripts/ci/jdk.sh CHANGELOG.md LICENSE
+    build-logic/convention/src/test/kotlin/JmodsTest.kt packaging/flatpak/io.gitlab.marcosfariasdev.tyba.yml
+expect yes scripts/package/WebViewSmoke.java desktopApp/build.gradle.kts desktopApp/proguard-rules.pro packaging/macos/tyba.icns packaging/windows/tyba.ico \
+    build-logic/convention/src/main/kotlin/Conventions.kt gradle/libs.versions.toml gradle/wrapper/gradle-wrapper.properties \
+    build.gradle.kts settings.gradle.kts gradle.properties scripts/ci/jdk.sh scripts/release/version.sh .github/workflows/desktop.yml \
+    scripts/package/VerifyJars.java scripts/package/appimage.sh scripts/package/appimage-smoke.sh scripts/package/libmpv.sh \
+    scripts/package/metainfo.sh packaging/appimage/AppRun packaging/flatpak/tyba.sh packaging/flatpak/io.gitlab.marcosfariasdev.tyba.desktop \
+    packaging/flatpak/io.gitlab.marcosfariasdev.tyba.svg packaging/flatpak/io.gitlab.marcosfariasdev.tyba.metainfo.xml
+
+# why: a milestone's draft builds no packages, so without this event its pull request would never build them (#1546)
+grep -q '^    types: .*ready_for_review' "$workflow" || {
+    echo 'desktop.yml: pull_request does not run on ready_for_review' >&2
+    exit 1
+}
+
+# why: the paths above leave Kotlin changes to the nightly run and the release to its own call and the check
+# before it to a run by hand, so losing one would go unseen
+for trigger in schedule workflow_call workflow_dispatch; do
+    awk -v key="  $trigger:" '/^on:$/ { on=1; next } on && /^[^ ]/ { exit } on && $0 == key { found=1 } END { exit !found }' "$workflow" || {
+        printf 'desktop.yml: the %s trigger is missing\n' "$trigger" >&2
+        exit 1
+    }
+done

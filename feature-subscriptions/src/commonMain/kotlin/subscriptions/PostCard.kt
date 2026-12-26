@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ThumbUp
@@ -32,11 +33,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_poll_votes
@@ -45,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_pos
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_post_show_more
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -59,7 +63,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MembersOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
@@ -67,11 +74,29 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.membersOnlyOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_post_likes
 import org.jetbrains.compose.resources.stringResource
+
+/** Measures like [PostCard]: the avatar header, three text lines and a 16:9 media block. */
+@Composable
+fun PostCardSkeleton(modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    OutlinedCard(modifier.testTag("post-card-skeleton").fillMaxWidth().clearAndSetSemantics {}) {
+        Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SkeletonBlock(Modifier.size(Sizes.avatar), CircleShape)
+                SkeletonLines(type.titleSmall, Modifier.weight(1f).padding(horizontal = Spacing.md), 0.6f)
+                SkeletonBlock(Modifier.size(width = 40.dp, height = 16.dp))
+            }
+            SkeletonLines(type.bodyMedium, Modifier, 1f, 0.9f, 0.6f)
+            ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, CardShape.LANDSCAPE.aspect)
+        }
+    }
+}
 
 /**
  * A read-only community post; the card opens the post's page in the browser. Its video's menu does what [menu] says, its text's links go
@@ -79,6 +104,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalPlatformContext.current
     val uri = LocalUriHandler.current
     val shell = LocalShell.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -98,7 +124,7 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val name = post.creator?.name.orEmpty()
                 Row(Modifier.weight(1f).clickable(enabled = channels.isNotEmpty(), onClick = openChannels), verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(name, post.creator?.avatar, Sizes.avatar)
+                    Avatar(name, post.creator?.avatar, Sizes.avatar, source = source)
                     Text(channels.channelLabel().ifEmpty { name }, Modifier.padding(horizontal = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 post.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.bodySmall, color = muted) }
@@ -127,10 +153,10 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
             when (post.images.size) {
                 0 -> {}
 
-                1 -> AsyncImage(post.images[0], image, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop)
+                1 -> AsyncImage(sourceImageModel(context, post.images[0], source), image, Modifier.fillMaxWidth().testTag("post-image").aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop)
 
                 else -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    post.images.forEach { AsyncImage(it, image, Modifier.height(200.dp).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Fit) }
+                    post.images.forEach { AsyncImage(sourceImageModel(context, it, source), image, Modifier.height(200.dp).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Fit) }
                 }
             }
             post.video?.let { v ->

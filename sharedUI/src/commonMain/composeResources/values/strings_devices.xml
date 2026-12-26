@@ -2,6 +2,8 @@
     <string name="devices_none">No devices paired yet.</string>
     <string name="devices_connected">Connected · %1$s</string>
     <string name="devices_unreachable">Not reachable now</string>
+    <string name="devices_unavailable">Device sync and pairing are not available on this device yet</string>
+    <string name="devices_no_identity">This device's secure store is not available, so it can't sync or pair. See Settings › Privacy &amp; security › App lock.</string>
     <string name="devices_update_this">Update tyba on this device to sync with it</string>
     <string name="devices_update_peer">Update tyba on that device to sync with it</string>
     <string name="devices_not_paired_there">That device removed this one; pair them again</string>
@@ -13,9 +15,8 @@
     <string name="devices_remove_title">Remove %1$s?</string>
     <string name="devices_remove_body">It stops syncing with every device of the group. What it already has stays on it.</string>
     <string name="pair_title">Pair a device</string>
-    <string name="pair_open">Open Settings › Devices › Pair a device on the other device too, then pick it here.</string>
+    <string name="pair_open">Open Settings › Devices, sync &amp; backup › Pair a device on the other device too, then pick it here.</string>
     <string name="pair_searching">Looking for devices on this network…</string>
-    <string name="pair_address">Or its address</string>
     <string name="pair_link_confirm">Pair with %1$s at %2$s?</string>
     <string name="pair_link_confirm_action">Pair</string>
     <string name="pair_link_invalid">This pairing link is not valid</string>
@@ -71,6 +72,8 @@
     <string name="check_qemu_nat_hint">This looks like a QEMU user-mode network. Other devices cannot connect to this address. Pair from this device instead, or give the virtual machine a bridged network.</string>
     <string name="check_discovery_off">Discovery is not running</string>
     <string name="check_discovery_off_hint">This network does not allow it; type addresses instead.</string>
+    <string name="check_local_network_refused">Tyba may not use the local network</string>
+    <string name="check_local_network_refused_hint">Allow it in Settings › Privacy &amp; Security › Local Network. Until then this device cannot find the others or connect to them on your network.</string>
     <string name="check_discovery_none">No device found on this network yet</string>
     <string name="check_discovery_none_hint">A VPN, a guest network or a router that blocks multicast hides devices from each other. A typed address still works.</string>
     <string name="check_discovery_found">Discovery works: %1$s found</string>

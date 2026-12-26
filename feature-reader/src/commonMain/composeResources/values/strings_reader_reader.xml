@@ -3,6 +3,7 @@
     <string name="reader_close">Close the reader</string>
     <string name="reader_previous_chapter">Previous chapter</string>
     <string name="reader_next_chapter">Next chapter</string>
+    <string name="reader_info">Information</string>
     <string name="reader_settings">Reading settings</string>
     <string name="reader_mode_vertical">Vertical</string>
     <string name="reader_mode_ltr">Left to right</string>
@@ -21,6 +22,15 @@
     <string name="reader_format_unsupported">This image format is not supported here</string>
     <string name="reader_cannot_open">This source cannot open chapters</string>
     <string name="reader_chapter_failed">The chapter did not load: %1$s</string>
+    <string name="reader_comic_too_large">This file is too large to open</string>
+    <string name="reader_comic_broken">This file is damaged or is not a comic</string>
+    <string name="reader_comic_empty">This file has no pages</string>
+    <string name="reader_fetching">Getting the chapter, %1$d%</string>
+    <string name="reader_chapters_failed">The list of chapters did not load</string>
+    <string name="reader_chapters_paused">Not all of the chapters are loaded</string>
+    <string name="reader_chapters_rest_failed">The other chapters did not load</string>
+    <string name="reader_next_failed">The next chapter did not load</string>
+    <string name="reader_previous_failed">The previous chapter did not load</string>
     <string name="reader_end">You have reached the end</string>
     <string name="reader_end_hint">There are no more chapters for now.</string>
     <string name="reader_page_chip">%1$d / %2$d</string>
@@ -53,8 +63,8 @@
     <string name="reader_tap_zones_dismiss">Tap anywhere to close</string>
     <string name="reader_tap_zones_show">Show tap zones</string>
     <string name="reader_settings_close">Close reading settings</string>
-    <string name="reader_saved_for_work">Changes here are saved for this work. Other works follow Settings &gt; Reader.</string>
-    <string name="reader_saved_as_default">This chapter is not part of a work, so changes here set the defaults in Settings &gt; Reader.</string>
+    <string name="reader_saved_for_work">Changes here are saved for this work. Other works follow Settings &gt; Reading.</string>
+    <string name="reader_saved_as_default">This chapter is not part of a work, so changes here set the defaults in Settings &gt; Reading.</string>
     <string name="reader_use_defaults">Use defaults</string>
     <plurals name="reader_missing">
         <item quantity="one">%1$d chapter missing in between</item>

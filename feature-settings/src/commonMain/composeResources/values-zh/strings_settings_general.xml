@@ -1,4 +1,5 @@
 <resources>
     <string name="settings_search">搜索设置</string>
     <string name="settings_search_none">没有与“%1$s”匹配的设置</string>
+    <string name="settings_search_depends">取决于“%1$s”</string>
 </resources>

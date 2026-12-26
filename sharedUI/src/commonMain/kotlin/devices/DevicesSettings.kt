@@ -46,7 +46,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,8 +75,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localAddresses
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrCode
@@ -88,7 +89,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -106,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_paused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_paused_saver
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_vpn_only
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_wifi_list
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_no_identity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_not_paired_there
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relay_metered
@@ -115,6 +119,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_this_addresses
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_update_peer
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_update_this
@@ -171,7 +176,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.pair_scan
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** What Settings › Devices asks of its ViewModel; each is one of [DevicesViewModel]'s functions. */
+/** What Settings › Devices, sync & backup asks of its ViewModel; each is one of [DevicesViewModel]'s functions. */
 internal class DevicesEvents(
     val onSyncOn: (Boolean) -> Unit,
     val onPaused: (Boolean) -> Unit,
@@ -195,11 +200,18 @@ internal class DevicesEvents(
 )
 
 /**
- * Settings › Devices: [state] and [events] are [DevicesViewModel]'s, [pairing] and [pairingEvents] [PairingViewModel]'s, for the pairing and connection-check dialogs.
+ * Settings › Devices, sync & backup, with [pages], the tiles of its other pages, last: [state] and [events] are [DevicesViewModel]'s, [pairing] and [pairingEvents] [PairingViewModel]'s, for the pairing and connection-check dialogs.
  * why: [pairing] is read only while a dialog is open, so discovery, the pair link and the device list are not collected for a page that shows neither
  */
 @Composable
-internal fun DevicesSettings(state: DevicesUiState, events: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents, shown: SettingsSection?) {
+internal fun DevicesSettings(
+    state: DevicesUiState,
+    events: DevicesEvents,
+    pairing: @Composable () -> PairingUiState,
+    pairingEvents: PairingEvents,
+    shown: SettingsSection?,
+    pages: @Composable () -> Unit = {},
+) {
     DisposableEffect(requestedDevicePage.value) {
         requestedDevicePage.value?.let {
             events.onOpen(it)
@@ -207,6 +219,13 @@ internal fun DevicesSettings(state: DevicesUiState, events: DevicesEvents, pairi
         }
         onDispose {}
     }
+    // why: a search hit is a row of the category's page, which a device's own page covers
+    val hit = LocalSettingFocus.current.target
+    DisposableEffect(hit) {
+        if (hit != null && state.open != null) events.onClose()
+        onDispose {}
+    }
+    HoldLanding(hit != null && state.open != null)
     val overview = state.overview
     val open = overview?.peers?.firstOrNull { it.device.id == state.open }
     if (open != null) return DevicePage(open, state, events)
@@ -221,6 +240,7 @@ internal fun DevicesSettings(state: DevicesUiState, events: DevicesEvents, pairi
             ReachableRows(state, events, it)
             NetworkPolicyRows(state, events, it)
         }
+        NetworkPauseNote(state.net)
         RelaySwitch(state, events)
     }
     Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(overview, events.onOpen) }
@@ -230,8 +250,9 @@ internal fun DevicesSettings(state: DevicesUiState, events: DevicesEvents, pairi
     }
     Section(SettingsSection.CONNECTION, shown) {
         ConnectionRows(state)
-        WatchJoinRow(events.onJoinWatch)
+        WatchJoinRow(events.onJoinWatch, enabled = state.available)
     }
+    pages()
 }
 
 internal val SyncType.setting: Setting
@@ -250,7 +271,8 @@ internal val SyncType.setting: Setting
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ThisDeviceCard(state: DevicesUiState, events: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents) {
-    val on = state.syncOn
+    // why: the switch may be stored on by a build that could sync
+    val on = state.available && state.syncOn
     val paused = state.paused
     val port = state.port
     var renaming by remember { mutableStateOf(false) }
@@ -269,25 +291,30 @@ private fun ThisDeviceCard(state: DevicesUiState, events: DevicesEvents, pairing
                 Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(shownName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge)
-                        IconAction(Icons.Default.Edit, stringResource(Res.string.devices_rename), { renaming = true }, Modifier.testTag("rename-device"))
+                        IconAction(Icons.Default.Edit, stringResource(Res.string.devices_rename), { renaming = true }, Modifier.landsOn(Setting.devicesName).testTag("rename-device"))
                     }
-                    Text(reachLine(on, port, paused), style = MaterialTheme.typography.bodyMedium)
+                    val line = when {
+                        !state.available -> stringResource(Res.string.devices_unavailable)
+                        on && state.noIdentity -> stringResource(Res.string.devices_no_identity)
+                        else -> reachLine(on, port, paused)
+                    }
+                    Text(line, style = MaterialTheme.typography.bodyMedium)
                 }
-                Switch(on, { events.onSyncOn(it) }, Modifier.testTag("sync-on").semantics { contentDescription = syncLabel })
+                Switch(on, { events.onSyncOn(it) }, Modifier.landsOn(Setting.devicesSync).testTag("sync-on").semantics { contentDescription = syncLabel }, enabled = state.available)
             }
             if (on) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    FilledTonalButton({ pairingOpen = true }, Modifier.testTag("pair-device")) {
+                    FilledTonalButton({ pairingOpen = true }, Modifier.landsOn(Setting.devicesPair).testTag("pair-device")) {
                         Icon(Icons.Default.Add, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(Setting.devicesPair.title))
                     }
-                    OutlinedButton({ events.onSyncNow() }, Modifier.testTag("sync-now"), enabled = !paused) {
+                    OutlinedButton({ events.onSyncNow() }, Modifier.landsOn(Setting.syncNow).testTag("sync-now"), enabled = !paused) {
                         Icon(Icons.Default.Sync, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(Setting.syncNow.title))
                     }
-                    TextButton({ events.onPaused(!paused) }, Modifier.testTag("sync-pause")) {
+                    TextButton({ events.onPaused(!paused) }, Modifier.landsOn(Setting.syncPause).testTag("sync-pause")) {
                         Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(if (paused) Res.string.sync_resume else Res.string.sync_pause_short))
@@ -295,12 +322,12 @@ private fun ThisDeviceCard(state: DevicesUiState, events: DevicesEvents, pairing
                 }
             }
             if (on && addresses.isNotEmpty()) {
-                Text(stringResource(Res.string.devices_this_addresses), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(Res.string.devices_this_addresses), Modifier.landsOn(Setting.devicesAddresses), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     addresses.forEach { (a, text) -> CopyChip(stringResource(if (a.vpn) Res.string.devices_address_vpn else Res.string.devices_address_lan), text, onContainer = true) }
                 }
             }
-            if (on) CheckButton(running = false, onContainer = true, modifier = Modifier.testTag("check-connection")) { checking = true }
+            if (on) CheckButton(running = false, onContainer = true, modifier = Modifier.landsOn(Setting.devicesCheck).testTag("check-connection")) { checking = true }
         }
     }
     if (checking) NetworkCheckDialog(pairing().check, pairingEvents) { checking = false }
@@ -351,7 +378,6 @@ private fun NetworkPolicyRows(state: DevicesUiState, events: DevicesEvents, reac
     val networks = state.net.wifiNetworks
     val allowed by reach.wifiNameAllowed.collectAsStateWithLifecycle()
     val current = state.net.network
-    val verdict = state.net.verdict
     val options = listOf(
         SyncNetworkPolicy.AUTOMATIC to stringResource(Res.string.devices_network_automatic),
         SyncNetworkPolicy.WIFI_LIST to stringResource(Res.string.devices_network_wifi_list),
@@ -364,8 +390,8 @@ private fun NetworkPolicyRows(state: DevicesUiState, events: DevicesEvents, reac
         }
     }
     if (policy == SyncNetworkPolicy.WIFI_LIST) {
-        networks.forEach { name ->
-            SettingRow(name, modifier = Modifier.testTag("wifi-$name")) {
+        networks.forEachIndexed { i, name ->
+            SettingRow(name, modifier = Modifier.then(if (i == 0) Modifier.landsOn(Setting.devicesNetworkWifi) else Modifier).testTag("wifi-$name")) {
                 IconAction(Icons.Default.Close, stringResource(Res.string.devices_remove), { events.onWifiNetworks(networks - name) }, Modifier.testTag("wifi-remove-$name"))
             }
         }
@@ -384,8 +410,13 @@ private fun NetworkPolicyRows(state: DevicesUiState, events: DevicesEvents, reac
         }
         SwitchRow(Setting.devicesNetworkVpn, state.net.vpn, onChange = events.onVpn)
     }
-    val state = when (verdict) {
-        NetworkVerdict.NONE -> if (current.powerSave) Res.string.devices_network_paused_saver else Res.string.devices_network_paused
+}
+
+/** Says why sync waits on this network; also on iOS, which follows the automatic policy and offers no choice of it. */
+@Composable
+private fun NetworkPauseNote(net: NetworkUiState) {
+    val state = when (net.verdict) {
+        NetworkVerdict.NONE -> if (net.network.powerSave) Res.string.devices_network_paused_saver else Res.string.devices_network_paused
         NetworkVerdict.MANUAL_ONLY -> Res.string.devices_network_vpn_only
         NetworkVerdict.ALL -> null
     }
@@ -398,12 +429,13 @@ private const val DONT_KILL_MY_APP = "https://dontkillmyapp.com"
 private fun RelaySwitch(state: DevicesUiState, events: DevicesEvents) {
     val hint = stringResource(
         when {
+            !state.available -> Res.string.devices_unavailable
             state.proxied -> Res.string.devices_relay_proxy
             state.relayOn && !state.relayAllowed -> Res.string.devices_relay_metered
             else -> CoreRes.string.devices_relay_hint
         },
     )
-    SwitchRow(Setting.devicesRelay, state.relayOn, enabled = state.syncOn, hint = hint, onChange = events.onRelay)
+    SwitchRow(Setting.devicesRelay, state.available && state.relayOn, enabled = state.available && state.syncOn, hint = hint, onChange = events.onRelay)
 }
 
 @Composable
@@ -430,7 +462,7 @@ private fun PairedDeviceRows(overview: SyncOverview?, onOpen: (String) -> Unit) 
                 onClick = { onOpen(p.device.id) },
                 leading = { Icon(deviceIcon(p), null) },
             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-            p.status.progress?.let { f -> LinearProgressIndicator({ f }, Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter)) }
+            p.status.progress?.let { f -> LinearProgressIndicator({ f }, Modifier.fillMaxWidth().padding(horizontal = TileInset)) }
         }
     }
 }
@@ -476,7 +508,7 @@ internal fun peerPresence(p: PeerOverview): String? = when (p.state) {
 @Composable
 private fun SyncDataChips(state: DevicesUiState, events: DevicesEvents) {
     FlowRow(
-        Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md),
+        Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.md),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
@@ -489,7 +521,7 @@ private fun SyncDataChips(state: DevicesUiState, events: DevicesEvents) {
                 on,
                 { events.onSyncType(type, !on) },
                 { Text(label) },
-                Modifier.testTag("sync-type-${type.name.lowercase()}"),
+                Modifier.landsOn(type.setting).testTag("sync-type-${type.name.lowercase()}"),
                 enabled = !state.paused,
                 leadingIcon = if (on) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
             )
@@ -511,7 +543,7 @@ private fun ConnectionRows(state: DevicesUiState) {
         onClick = { guide = !guide },
         leading = { Icon(Icons.Default.Security, null) },
     ) { Icon(if (guide) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) }
-    if (guide) FirewallGuide(port, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md))
+    if (guide) FirewallGuide(port, Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.md))
 }
 
 /**
@@ -584,8 +616,8 @@ internal fun PairDialog(pairing: PairingUiState, events: PairingEvents, request:
                         // why: docs/sync.md, the scan result reopens this dialog through App's pairLink flow, so this one closes first
                         scanner?.let { s ->
                             TextButton({
-                                s.scan()
                                 onDismiss()
+                                s.scan()
                             }, Modifier.testTag("pair-scan")) {
                                 Icon(Icons.Default.QrCodeScanner, null)
                                 Spacer(Modifier.width(Spacing.sm))
@@ -625,14 +657,14 @@ internal fun PairDialog(pairing: PairingUiState, events: PairingEvents, request:
         confirmButton = {
             when (val s = state) {
                 is PairingState.Compare -> ConfirmButton(stringResource(Res.string.pair_match), Icons.Default.Check, { events.onAnswer(s.peerId, true) }, Modifier.testTag("pair-match"))
-                is PairingState.Failed -> ConfirmButton(stringResource(Res.string.pair_again), Icons.Default.Refresh, { events.onOpen(null) })
+                is PairingState.Failed if s.reason != PairingFailure.UNAVAILABLE -> ConfirmButton(stringResource(Res.string.pair_again), Icons.Default.Refresh, { events.onOpen(null) })
                 else -> ConfirmButton(stringResource(Res.string.pair_close), Icons.Default.Close, onDismiss)
             }
         },
         dismissButton = {
             when (val s = state) {
                 is PairingState.Compare -> TextButton({ events.onAnswer(s.peerId, false) }) { Text(stringResource(Res.string.pair_no_match)) }
-                is PairingState.Failed -> TextButton({ checking = true }, Modifier.testTag("pair-check")) { Text(stringResource(Res.string.pair_check)) }
+                is PairingState.Failed -> if (s.reason != PairingFailure.UNAVAILABLE) TextButton({ checking = true }, Modifier.testTag("pair-check")) { Text(stringResource(Res.string.pair_check)) }
                 is PairingState.Paired, null, PairingState.Open -> {}
                 else -> TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) }
             }
@@ -650,4 +682,6 @@ private val PairingFailure.text
         PairingFailure.TIMEOUT -> Res.string.pair_failed_timeout
         PairingFailure.PROTOCOL -> Res.string.pair_failed_protocol
         PairingFailure.VERSION -> Res.string.pair_failed_version
+        PairingFailure.UNAVAILABLE -> Res.string.devices_unavailable
+        PairingFailure.SECRET_STORE -> Res.string.devices_no_identity
     }

@@ -26,8 +26,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.openSink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.renameOver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.totalFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.undoOnFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
@@ -45,6 +47,12 @@ import kotlin.uuid.Uuid
 /** A book file brought in from this device: its content [hash] (the series id), its [title], and whether the same bytes were already imported. */
 public data class ImportedBook(val hash: String, val title: String, val alreadyThere: Boolean)
 
+/** A line of a local book's table of contents. [offset] is where it starts in the book's text, which is also where the reader opens. */
+public data class BookContentsEntry(val title: String, val depth: Int, val offset: Int)
+
+/** What the page of a local book shows: its [series] and the [contents] its file lists, empty when it lists none. */
+public data class LocalBook(val series: Series, val contents: List<BookContentsEntry> = emptyList())
+
 /**
  * Books opened from this device and the reader's files (docs/reader.md): the copies of local books in [BooksDir], the book file
  * cache, opening any book entry, and the fonts imported for the reader. A local book's work is a tracked row of [LOCAL_SOURCE].
@@ -58,8 +66,8 @@ public interface LocalBookRepository {
      */
     public suspend fun importBook(input: Source, fileName: String? = null): ImportedBook
 
-    /** The series page of a local book: from the copy when it is there, else from the tracked row's title with no sections. */
-    public suspend fun series(hash: String): Series
+    /** The page of a local book: from the copy when it is there, else from the tracked row's title with no sections and no contents. */
+    public suspend fun work(hash: String): LocalBook
 
     /** The one entry of a local book. */
     public suspend fun entry(hash: String): Item
@@ -70,7 +78,7 @@ public interface LocalBookRepository {
     /** Deletes the copy of [hash]; the tracked row and the history stay. */
     public suspend fun removeCopy(hash: String)
 
-    /** Deletes the copies whose work left the library and the import leftovers older than a day; touches nothing else in [BooksDir]. */
+    /** Deletes the copies whose work left the library, the import leftovers older than a day and the reading copies of an earlier run; touches nothing else in [BooksDir]. */
     public suspend fun prune()
 
     /** The stored copy of the local book [hash], whatever its format; the path an EPUB copy would have when there is none. */
@@ -96,6 +104,7 @@ public interface LocalBookRepository {
 }
 
 private const val PART_PREFIX = "import-"
+private const val READING_PREFIX = "reading-"
 private const val PART_SUFFIX = ".part"
 private const val STALE_PART_MILLIS = 24L * 60 * 60 * 1000
 private const val COPY_BUFFER = 64L * 1024
@@ -146,6 +155,7 @@ internal class RoomLocalBookRepository(
     /** [Clock]. */
     private val clock: () -> Long,
 ) : LocalBookRepository {
+    private val startedAt = clock()
 
     override suspend fun importBook(input: Source, fileName: String?): ImportedBook = withContext(ioDispatcher) {
         booksDir.mkdirs()
@@ -174,12 +184,12 @@ internal class RoomLocalBookRepository(
         }
     }
 
-    override suspend fun series(hash: String): Series {
+    override suspend fun work(hash: String): LocalBook {
         val file = file(hash)
         val format = formatOfCopy(file)
         val doc = if (file.isFile() && format != null) withContext(ioDispatcher) { runCatching { openBookFile(file, format).use { it.document } }.getOrNull() } else null
-        if (doc == null) return Series(id = hash, title = tracked.get(LOCAL_SOURCE, hash)?.title.orEmpty(), url = "", type = ContentType.BOOK, sections = emptyList())
-        return Series(
+        if (doc == null) return LocalBook(Series(id = hash, title = tracked.get(LOCAL_SOURCE, hash)?.title.orEmpty(), url = "", type = ContentType.BOOK, sections = emptyList()))
+        val series = Series(
             id = hash,
             title = doc.title,
             url = "",
@@ -189,6 +199,7 @@ internal class RoomLocalBookRepository(
             type = ContentType.BOOK,
             sections = listOf(Section(id = "book", title = doc.title, number = 1, entryCount = 1)),
         )
+        return LocalBook(series, doc.toc.map { BookContentsEntry(it.title, it.depth, doc.offsetOf(BookPosition(it.chapter, it.block))) })
     }
 
     override suspend fun entry(hash: String): Item {
@@ -222,6 +233,9 @@ internal class RoomLocalBookRepository(
                     if ((format == BookFormat.EPUB || copyHash.matches(hash)) && tracked.get(LOCAL_SOURCE, hash) == null) f.deleteQuietly()
                 }
 
+                // why: the book of an earlier run is closed, and one opened in this run is newer
+                name.startsWith(READING_PREFIX) -> if (f.lastModifiedMillis() < startedAt) f.deleteQuietly()
+
                 name.startsWith(PART_PREFIX) && name.endsWith(PART_SUFFIX) -> if (f.lastModifiedMillis() < cutoff) f.deleteQuietly()
             }
         }
@@ -244,11 +258,13 @@ internal class RoomLocalBookRepository(
     }
 
     private suspend fun openFromSource(source: String, itemId: String, title: String?, dir: Path, key: String): OpenedBook {
+        sourceCalls.file(source, itemId)?.let { return openSavedOnce(it) }
         val content = sourceCalls.callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
         val epubUrl = content.epub
         if (epubUrl != null) {
             val epub = dir / "$key.epub"
-            fetchBookEpub(source, epubUrl, content.headers, epub)
+            val headers = sourceCalls.webViewHeaders(source, content.headers, listOf(epubUrl))
+            fetchBookEpub(source, epubUrl, headers, epub)
             return try {
                 openEpubFile(epub)
             } catch (e: BookRejected) {
@@ -259,6 +275,18 @@ internal class RoomLocalBookRepository(
         val html = content.html.orEmpty()
         writeHtmlBook(dir, key, html, content.baseUrl, content.headers)
         return htmlBook(html, content.baseUrl, content.headers, title, itemId)
+    }
+
+    /** Opens the book [from] from a copy that goes when it closes: nobody asked to keep it. One a crash left behind goes with [prune]. */
+    private suspend fun openSavedOnce(from: SourceFile): OpenedBook {
+        val format = BookFormat.entries.firstOrNull { it.extension == from.extension } ?: throw BookRejected(BookRejection.NOT_EPUB, "not a book")
+        if (from.size > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the book is larger than $MAX_EPUB_BYTES bytes")
+        booksDir.mkdirs()
+        val file = booksDir / "$READING_PREFIX${Uuid.random()}$PART_SUFFIX"
+        return undoOnFailure({ file.deleteQuietly() }) {
+            from.save(file) {}
+            openBookFile(file, format).closing { file.deleteQuietly() }
+        }
     }
 
     // why: the file is renamed into place only when whole, so a half download never reads as a cached book; a cancelled fetch keeps its part for the retry

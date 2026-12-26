@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
+import io.gitlab.marcosfariasdev.tyba.testing.brokenBodyEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -14,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 
 class FetchTest {
     private val data = ByteArray(100_000) { (it * 31).toByte() }
@@ -85,6 +87,16 @@ class FetchTest {
         assertContentEquals(data, f.readBytes())
     }
 
+    @Test fun theStartOfAnotherFileNeverStaysBesideTheNewSize() = runTest {
+        val http = HttpClient(MockEngine { respond(data, HttpStatusCode.OK, len(data.size)) })
+        val f = part().also {
+            it.writeBytes(ByteArray(10) { 7 })
+            total(it).writeText("500")
+        }
+        assertFailsWith<IOException> { fetchTo(http, "http://x/a", emptyMap(), f, onAnswer = { _, _ -> throw IOException("stopped here") }) }
+        assertFalse(f.exists())
+    }
+
     @Test fun rangeNotSatisfiableMeansComplete() = runTest {
         var calls = 0
         val http = HttpClient(
@@ -100,6 +112,10 @@ class FetchTest {
         assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f))
         assertEquals(1, calls)
         assertContentEquals(data, f.readBytes())
+    }
+
+    @Test fun aBodyOfUnknownLengthThatBrokeOffIsNotComplete() = runTest {
+        assertFailsWith<IOException> { fetchTo(HttpClient(brokenBodyEngine()), "http://x/a", emptyMap(), part()) }
     }
 
     @Test fun httpErrorThrows() = runTest {

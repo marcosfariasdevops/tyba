@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,11 +20,16 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_extensions
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_network
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_other
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_telegram
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_trackers
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_no_store
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_not_saved
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_sign_in_unreadable
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_sign_in_withheld
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_android_keystore
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_keychain
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_locked
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_not_entitled
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_system_keyring
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_unavailable
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_unavailable_unknown
@@ -34,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_stored_i
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_unreadable
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_warning
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.secretGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -59,7 +64,7 @@ fun rememberSecretState(prefs: PrefStore): SecretState {
     return flow.collectAsStateWithLifecycle(initialValue = initial).value
 }
 
-/** The Secrets row of Privacy › App lock: where secrets are stored, a warning without a working store, and the sign-ins to enter again. */
+/** The Secrets row of Privacy & security › App lock: where secrets are stored, a warning without a working store, and the sign-ins to enter again. */
 @Composable
 fun SecretsRow(model: SettingsModel) {
     val prefs = model.prefs
@@ -74,30 +79,29 @@ fun SecretsRow(model: SettingsModel) {
 
         SecretStore.PLAIN -> stringResource(SettingsRes.string.secrets_no_store)
 
-        SecretStore.UNAVAILABLE -> if (vault != null) {
-            stringResource(SettingsRes.string.secrets_store_unavailable, storeName(vault))
-        } else {
-            stringResource(SettingsRes.string.secrets_store_unavailable_unknown)
-        }
+        SecretStore.UNAVAILABLE -> storeFailureText(vault, state.failure)
     }
     SettingRow(
         Setting.secrets,
         hint = null,
-        modifier = Modifier.testTag("secrets-row").focusable(),
+        modifier = Modifier.testTag("secrets-row"),
         supporting = { SecretSupport(support, warning) },
     )
     if (state.unreadable.isNotEmpty()) {
         val groups = SecretGroup.entries.filter { group -> state.unreadable.any { secretGroup(it) == group } }
         val labels = groups.map { stringResource(groupLabel(it)) }
         Box(Modifier.testTag("secrets-unreadable")) {
-            SettingNote(stringResource(SettingsRes.string.secrets_unreadable, labels.joinToString(", ")), MaterialTheme.colorScheme.error)
+            SettingNote(stringResource(SettingsRes.string.secrets_unreadable, labels.joinToString(", ")), color = MaterialTheme.colorScheme.error)
         }
     }
 }
 
-/** The short warning on a sign-in row whose sealed value no longer opens. */
-@Composable
-fun SavedSignInWarning() = WarningLine(stringResource(SettingsRes.string.secrets_sign_in_unreadable))
+/** The short warning on the row of the sign-in kept under [keys]: to enter it again when it no longer opens, or that it is kept while the store withholds it; null when it reads. */
+fun savedSignInWarning(state: SecretState, vararg keys: String): (@Composable () -> Unit)? = when {
+    keys.any { it in state.unreadable } -> SettingsRes.string.secrets_sign_in_unreadable
+    keys.any { it in state.withheld } -> SettingsRes.string.secrets_sign_in_withheld
+    else -> null
+}?.let { text -> { WarningLine(stringResource(text)) } }
 
 @Composable
 private fun SecretSupport(text: String, warning: Boolean) {
@@ -116,6 +120,24 @@ private fun WarningLine(text: String) {
     }
 }
 
+/** Why [store] keeps no secret now, and when it will; [store] is null when this device has none and [failure] when it is not known. */
+@Composable
+internal fun storeFailureText(store: SecretBackend?, failure: SecretFailure?): String = if (store != null) {
+    stringResource(unavailableText(failure), storeName(store))
+} else {
+    stringResource(SettingsRes.string.secrets_store_unavailable_unknown)
+}
+
+/** What to say where the user entered a secret that [store] refused with [failure]: that it was not saved, and why. */
+@Composable
+fun secretNotSavedText(store: SecretBackend?, failure: SecretFailure?): String = stringResource(SettingsRes.string.secrets_not_saved, storeFailureText(store, failure))
+
+private fun unavailableText(failure: SecretFailure?): StringResource = when (failure) {
+    SecretFailure.LOCKED -> SettingsRes.string.secrets_store_locked
+    SecretFailure.NOT_ENTITLED -> SettingsRes.string.secrets_store_not_entitled
+    SecretFailure.DOES_NOT_OPEN, SecretFailure.STORE_FAILED, null -> SettingsRes.string.secrets_store_unavailable
+}
+
 @Composable
 private fun storeName(store: SecretBackend): String = stringResource(
     when (store) {
@@ -130,5 +152,6 @@ private fun groupLabel(group: SecretGroup): StringResource = when (group) {
     SecretGroup.NETWORK -> SettingsRes.string.secrets_group_network
     SecretGroup.TRACKERS -> SettingsRes.string.secrets_group_trackers
     SecretGroup.EXTENSIONS -> SettingsRes.string.secrets_group_extensions
+    SecretGroup.TELEGRAM -> SettingsRes.string.secrets_group_telegram
     SecretGroup.OTHER -> SettingsRes.string.secrets_group_other
 }

@@ -3,9 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
@@ -23,6 +25,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -42,26 +46,59 @@ class LibraryViewModelTest : UiTest() {
 
     private val graph = testGraph()
 
-    private fun libraryViewModel(handle: SavedStateHandle = SavedStateHandle()) = LibraryViewModel(handle, graph.prefs, sectionContentGate(graph), graph.localBooks).also { made += it }
+    private fun libraryViewModel(handle: SavedStateHandle = SavedStateHandle()) = LibraryViewModel(handle, graph.prefs, sectionContentGate(graph), graph.localBooks, sectionKeptMedia(graph), graph.get(), graph.get(), graph.get()).also { made += it }
 
-    @Test fun startsOnTheStartSectionWithTheDetailShown() {
+    @Test fun startsOnTheTilesOfTheListWithEveryWorkPicked() {
         val s = libraryViewModel().uiState.value
         assertNull(s.picked)
-        assertTrue(s.onSection)
-        assertEquals(TrackStatus.CURRENT, s.trackStatus)
+        assertEquals(LibrarySection.WORKS, s.start)
+        assertFalse(s.onSection)
+        assertNull(s.tag)
     }
 
-    @Test fun pickingAStatusOpensTrackingAndClearsTheTag() = runTest {
+    @Test fun torrentsThatTheLimitHidesAreNotCounted() = runTest {
+        graph.get<AddedTorrents>().add(assertNotNull(torrentLink("magnet:?xt=urn:btih:${"a".repeat(40)}")))
+        val counts = libraryViewModel().counts
+        assertEquals(1, counts.first { it.torrents != 0 }.torrents)
+        graph.prefs.set(MaxContentRatingPref, ContentRating.SAFE)
+        assertEquals(0, counts.first { it.torrents != 1 }.torrents)
+    }
+
+    @Test fun aStartSectionOfTheUsersOwnOpensInPlaceOfTheTiles() = runTest {
+        graph.prefs.set(StartSectionPref, LibrarySection.MUSIC)
+        graph.prefs.prefState(StartSectionPref).first { it == LibrarySection.MUSIC }
+        assertTrue(libraryViewModel().uiState.value.onSection)
+    }
+
+    // why: Updates left the Library, and a start choice or a saved state that names it still has to open
+    @Test fun aStartChoiceThatNamedUpdatesOpensAllWorks() = runTest {
+        graph.db.settings().put(Setting(StartSectionPref.key, "UPDATES"))
+        assertEquals(LibrarySection.WORKS, graph.prefs.pref(StartSectionPref).first())
+    }
+
+    @Test fun aSavedStateThatNamedUpdatesFallsBackToTheStartSection() = runTest {
+        val s = libraryViewModel(SavedStateHandle(mapOf("picked" to "UPDATES"))).uiState.value
+        assertNull(s.picked)
+        assertFalse(s.onSection)
+    }
+
+    @Test fun theInProgressStartChoiceKeepsItsStoredName() = runTest {
+        graph.db.settings().put(Setting(StartSectionPref.key, "TRACKING"))
+        assertEquals(LibrarySection.TRACKING, graph.prefs.pref(StartSectionPref).first())
+    }
+
+    @Test fun aTagOpensItsListAndGivesWayToEveryWorkOnceItIsGone() = runTest {
         val vm = libraryViewModel()
         vm.pickTag("fav")
-        vm.showList()
-        vm.pickStatus(TrackStatus.COMPLETED)
         // why: the state is only live while something collects it, as the screen does
-        val s = vm.uiState.first { it.picked != null }
-        assertEquals(LibrarySection.TRACKING, s.picked)
-        assertEquals(TrackStatus.COMPLETED, s.trackStatus)
-        assertNull(s.trackTag)
-        assertTrue(s.onSection)
+        val open = vm.uiState.first { it.picked != null }
+        assertEquals(LibrarySection.TRACKING, open.picked)
+        assertEquals("fav", open.tag)
+        assertTrue(open.onSection)
+        vm.setTag("calm")
+        assertEquals(LibrarySection.TRACKING, vm.uiState.first { it.tag == "calm" }.picked)
+        vm.setTag(null)
+        assertEquals(LibrarySection.WORKS, vm.uiState.first { it.tag == null && it.picked != LibrarySection.TRACKING }.picked)
     }
 
     @Test fun theStateIsRestoredFromTheSavedState() {

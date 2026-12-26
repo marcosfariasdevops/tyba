@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.followRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requestHeadersFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
@@ -8,15 +10,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.io.readByteArray
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import okio.IOException
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
@@ -165,8 +166,11 @@ public data class NetworkSettings(
  * Clients from [httpClient] read the current settings at each new connection; [apply] closes idle ones.
  */
 public class AppNetwork(engineFactory: NetworkEngine.Factory) {
-    @Volatile public var settings: NetworkSettings = NetworkSettings()
-        private set
+    private val applied = MutableStateFlow(NetworkSettings())
+    public val settings: NetworkSettings get() = applied.value
+
+    /** [settings], now and on every change: for what holds its own connections and has to move them. */
+    internal val changes: StateFlow<NetworkSettings> = applied.asStateFlow()
 
     /** Set by [startAppNetwork]; tests set it themselves. */
     @Volatile internal var tunnelHooks: TunnelControl? = null
@@ -196,7 +200,8 @@ public class AppNetwork(engineFactory: NetworkEngine.Factory) {
 
     /**
      * Waits for the stored settings ([awaitStored]); then, while a tunnel is on, waits for it to be up and for [settings] to hold its live
-     * route, and throws [TunnelDownException] when it is not. Returns at once without a tunnel, or when the route in use is the live one.
+     * route, and throws [TunnelDownException] when it is not. Returns without a tunnel, also when it is switched off meanwhile, or when the route in
+     * use is the live one.
      */
     internal suspend fun ensureTunnel() {
         awaitStored()
@@ -241,7 +246,7 @@ public class AppNetwork(engineFactory: NetworkEngine.Factory) {
     public fun apply(next: NetworkSettings) {
         if (next == settings) return
         engine.reconfigure(next)
-        settings = next
+        applied.value = next
         engine.evictConnections()
     }
 }
@@ -264,8 +269,11 @@ internal fun isLocalName(host: String): Boolean {
 }
 
 // why: reads at most [max] bytes with [headers]; null when the body is larger, IllegalArgumentException on a status other than 2xx
-internal suspend fun HttpClient.getCapped(url: String, max: Long, headers: Map<String, String> = emptyMap()): ByteArray? = prepareGet(url) { headers.forEach { (k, v) -> header(k, v) } }.execute { res ->
+internal suspend fun HttpClient.getCapped(url: String, max: Long, headers: Map<String, String> = emptyMap()): ByteArray? = followRedirects(
+    url,
+    headersFor = { hop -> requestHeadersFor(hop, headers) },
+) { res ->
     require(res.status.isSuccess()) { "HTTP ${res.status.value} from $url" }
-    if ((res.contentLength() ?: 0) > max) return@execute null
-    res.bodyAsChannel().readBuffer(max + 1).readByteArray().takeIf { it.size <= max }
+    if ((res.contentLength() ?: 0) > max) return@followRedirects null
+    res.bodyAsChannel().readCapped(max)
 }

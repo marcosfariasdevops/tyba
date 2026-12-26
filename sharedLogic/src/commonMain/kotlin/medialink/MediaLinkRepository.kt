@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
@@ -46,11 +47,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -92,8 +96,9 @@ public interface MediaLinkRepository {
     /**
      * Media link [id]'s page; null when the link does not exist. Each unfollowed, non-reference member is fetched once per collection (ADR
      * 0071 "An unfollowed member lives on the page only"), through the source cache (docs/network.md), and its cached name and avatar refreshed.
+     * Each value of [retries] fetches the ones whose fetch failed again and leaves the others as they are.
      */
-    public fun mediaLinkPage(id: Long): Flow<MediaLinkPage?>
+    public fun mediaLinkPage(id: Long, retries: Flow<*> = emptyFlow<Unit>()): Flow<MediaLinkPage?>
 
     /**
      * Follows member [key] of media link [id] with no groups ticked: a channel through [SubscriptionRepository.subscribe], a series through
@@ -170,8 +175,8 @@ internal class RoomMediaLinkRepository(
                 MediaLink(name = a.name, avatarSource = a.key.source, avatarKind = a.key.kind, avatarRefId = a.key.refId, createdAtMillis = clock()),
             )
             db.mediaLinks().addMembers(listOf(a.row(id, 0), b.row(id, 1)))
-            db.rememberUrlId(clock, a.key, a.url)
-            db.rememberUrlId(clock, b.key, b.url)
+            rememberUrlId(db, clock, a.key, a.url)
+            rememberUrlId(db, clock, b.key, b.url)
             copies.rematchMediaLinks(listOf(id))
             id
         }
@@ -184,7 +189,7 @@ internal class RoomMediaLinkRepository(
                 val members = db.mediaLinks().members(id)
                 if (members.any { it.key == member.key }) return@immediateTransaction
                 db.mediaLinks().addMembers(listOf(member.row(id, (members.maxOfOrNull { it.position } ?: -1) + 1)))
-                db.rememberUrlId(clock, member.key, member.url)
+                rememberUrlId(db, clock, member.key, member.url)
                 copies.rematchMediaLinks(listOf(id))
             }
         }
@@ -226,19 +231,28 @@ internal class RoomMediaLinkRepository(
     override fun mediaLinkUploads(id: Long): Flow<List<FeedItem>> = combine(db.mediaLinks().observeUploads(id), channelRepository.distractions()) { items, d -> items.filterNot { d.hides(Surface.MEDIA_LINK_PAGE, it.candidate()) } }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun mediaLinkPage(id: Long): Flow<MediaLinkPage?> = channelFlow {
+    override fun mediaLinkPage(id: Long, retries: Flow<*>): Flow<MediaLinkPage?> = channelFlow {
         val fetched = MutableStateFlow<Map<MemberKey, Fetched>>(emptyMap())
         val link = mediaLink(id)
+        fun fetch(m: MemberView) = launch {
+            val f = fetchUnfollowed(m.member)
+            fetched.update { it + (m.key to f) }
+        }
         launch {
             val started = HashSet<MemberKey>()
             link.collect { view ->
                 for (m in view?.members.orEmpty()) {
                     if (m.followed || m.key.isReference || !started.add(m.key)) continue
-                    launch {
-                        val f = fetchUnfollowed(m.member)
-                        fetched.update { it + (m.key to f) }
-                    }
+                    fetch(m)
                 }
+            }
+        }
+        launch {
+            retries.collect {
+                val failed = link.first()?.members.orEmpty().filter { !it.followed && fetched.value[it.key]?.error != null }
+                // why: without an answer a member reads as loading, so a retry while it is fetched again leaves it alone
+                fetched.update { got -> got - failed.map { it.key }.toSet() }
+                failed.forEach(::fetch)
             }
         }
         val continues = link.map { v -> v?.members.orEmpty().filter { it.key.kind == SubscriptionKind.SERIES && !it.key.isReference }.map { it.key to it.member.type } }
@@ -247,13 +261,22 @@ internal class RoomMediaLinkRepository(
                 if (series.isEmpty()) {
                     flowOf(emptyList())
                 } else {
-                    combine(series.map { (key, type) -> seriesRepository.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
+                    // why: each shows as it is found, so a member whose source is slow holds back neither the others nor the page
+                    combine(series.map { (key, type) -> seriesRepository.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } }.onStart { emit(null) } }) { it.filterNotNull() }
                 }
             }
         // why: combine takes at most five typed flows, so the six are joined in two typed triples, with no cast from an Array<Any?>
         val shown = combine(link, mediaLinkUploads(id), fetched, ::Triple)
         val around = combine(channelRepository.distractions(), sourceOrder(), continues, ::Triple)
-        combine(shown, around) { (view, uploads, got), (d, order, next) -> view?.let { page(it, uploads, got, d, order, next) } }.distinctUntilChanged().collect { send(it) }
+        combine(shown, around) { (view, uploads, got), (d, order, next) -> view?.let { page(it, uploads, got, d, order, next, seriesRatings(it)) } }.distinctUntilChanged().collect { send(it) }
+    }
+
+    // why: read with each answer, so a series whose header is stored counts by its own rating from the first one; a header stored later counts from the next answer
+    private suspend fun seriesRatings(view: MediaLinkView): Map<MemberKey, ContentRating> = buildMap {
+        for (key in view.members.map { it.key }) {
+            if (key.kind != SubscriptionKind.SERIES || key.isReference) continue
+            sourceCalls.read(CacheEntry.series(key.source, key.refId))?.value?.contentRating?.let { put(key, it) }
+        }
     }
 
     /** An unfollowed member's first page: a channel's first uploads page, a series' latest section's first page; never throws. */

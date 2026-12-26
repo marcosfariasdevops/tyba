@@ -13,4 +13,32 @@
     <string name="channel_poll_votes">%1$s 票</string>
     <string name="channel_post_show_more">阅读更多</string>
     <string name="channel_post_image">帖子图片</string>
+    <string name="channel_search">搜索此频道</string>
+    <string name="channel_search_loaded">仅搜索已加载的内容</string>
+    <string name="channel_media">媒体</string>
+    <string name="channel_audience_general">全年龄</string>
+    <string name="channel_audience_mixed">混合</string>
+    <string name="channel_audience_adult">成人</string>
+    <string name="channel_media_all">全部</string>
+    <string name="channel_media_pictures">图片</string>
+    <string name="channel_media_videos">视频</string>
+    <string name="channel_media_audio">音频</string>
+    <string name="channel_media_files">文件</string>
+    <string name="channel_media_grid">网格</string>
+    <string name="channel_media_timeline">时间线</string>
+    <string name="channel_media_empty">还没有可看的内容</string>
+    <string name="channel_media_empty_hint">此频道目前只有文字。新的图片和视频会显示在这里。</string>
+    <string name="channel_media_closed">你无法访问此频道</string>
+    <string name="channel_media_closed_hint">你已退出，或频道已设为私有。已下载的内容仍在媒体库中。</string>
+    <string name="channel_media_downloads">打开下载</string>
+    <string name="channel_media_picture">图片</string>
+    <string name="channel_media_sound">音频</string>
+    <string name="channel_media_file">文件</string>
+    <string name="channel_media_album">相册：%1$s</string>
+    <plurals name="channel_media_items">
+        <item quantity="other">%1$d 项</item>
+    </plurals>
+    <string name="channel_works_empty">尚未找到剧集</string>
+    <string name="channel_works_empty_hint">剧集按名称归类，例如“S01E02”。</string>
+    <string name="channel_media_first">这是该频道的第一条消息</string>
 </resources>

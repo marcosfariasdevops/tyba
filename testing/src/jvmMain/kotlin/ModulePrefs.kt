@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupLastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupSectionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseLocalShelvesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelfLabelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelvesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
@@ -76,9 +77,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RemotePlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPick
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPicks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPicksPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -195,6 +204,10 @@ public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
 
     p.key.startsWith("device.audiobook.sync.") -> RemoteSync(seen = 7, pushedPartId = "c2", pushedSeconds = 12.5)
 
+    p.key.startsWith("player.series.") && p.key.endsWith(".quality") -> Quality.Max(480)
+
+    p.key.startsWith("player.series.") && p.key.endsWith(".speed") -> 1.5f
+
     else -> when (val d = p.default) {
         null -> "x"
         is Boolean -> !d
@@ -203,6 +216,7 @@ public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
         is Int -> d + 3
         is Long -> d + 7
         is Float -> 1.5f
+        is Double -> d + 0.5
         is Set<*> -> setOf("a.example")
         is List<*> -> listOf("a query")
         else -> null
@@ -213,6 +227,7 @@ private val samples: Map<String, Any> by lazy {
     mapOf(
         QualityPref.key to Quality.Auto,
         BrowseShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),
+        BrowseLocalShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),
         BrowseShelfLabelsPref.key to listOf(ShelfLabel(ShelfPin("a.ext", "trending"), "Trending", ContentType.MUSIC)),
         BrowseTypePref.key to ContentType.MUSIC,
         HiddenWordsPref.key to listOf(HiddenWord("a b", regex = true, inChannel = true)),
@@ -221,6 +236,8 @@ private val samples: Map<String, Any> by lazy {
         TunnelServersPref.key to listOf(TunnelServer("a", "[Interface]")),
         trackerAccountPref(TrackerService.ANILIST).key to TrackerAccount("t", null, 9, "Ann", "id"),
         trackerAccountPref(TrackerService.MAL).key to TrackerAccount("t", "r", 9, "Ann", "id"),
+        trackerClientIdPref(TrackerService.ANILIST).key to "31482",
+        trackerClientIdPref(TrackerService.MAL).key to "0123456789abcdef".repeat(2),
         trackerPushedPref(TrackerService.ANILIST).key to mapOf("tracked|s|1" to "f"),
         trackerPushedPref(TrackerService.MAL).key to mapOf("tracked|s|1" to "f"),
         TunnelProviderPref.key to WindscribeAccount("k", listOf("10.0.0.2/32"), "p", 443, listOf("10.255.255.1")),
@@ -253,6 +270,9 @@ private val samples: Map<String, Any> by lazy {
         "device.sync.seen" to mapOf("peer" to 1_234L),
         "device.sync.offSince" to mapOf("PLAYLISTS" to 5_678L),
         "device.sync.details" to mapOf("peer" to PeerDetails(app = "0.14.2", platform = "Android 16", protocol = 3, sent = 2, takes = listOf("QUEUE"), relays = true)),
+        TelegramKeyPref.key to checkNotNull(TelegramKey.of("12345", "0123456789abcdef".repeat(2))),
+        TelegramSessionPref.key to TelegramSession(7, "Ann", "a2V5"),
+        TelegramPicksPref.key to TelegramPicks(7, listOf(TelegramPick(-100, "Harbor Clips"))),
         relayRoutePref(SAMPLE_ID).key to RelayRoute.Through("peer"),
         HandoffPref.key to RemotePlayback("d", "Desk", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 5_000, playing = false, atMillis = 9),
         SubtitleBackgroundAlphaPref.key to 0.85f,

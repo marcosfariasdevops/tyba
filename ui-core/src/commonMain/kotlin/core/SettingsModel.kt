@@ -21,11 +21,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirect
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentAccess
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerSignIns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.SourceOverview
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,11 +43,14 @@ interface SettingsModel {
     val tunnelProviders: TunnelProviders
     val lockSecrets: LockSecrets
 
-    /** The tracker clients this build signs in with (ADR 0005); a service with none reads as not available. */
-    val trackers: TrackerConfig
+    /** The sign-in to a tracker, which goes on while the browser is in front. */
+    val trackerSignIns: TrackerSignIns
 
     /** Whether the device has a system volume and brightness the player's gestures can change instead of the app's own. */
     val offersSystemLevels: Boolean
+
+    /** Whether the player can skip silence and even out the loudness. */
+    val offersAudioFilters: Boolean
 
     /** Whether the app may write the system brightness, for the gestures that change it; when not, asks the user for the permission and returns false. */
     fun requestSystemBrightness(): Boolean
@@ -62,11 +62,23 @@ interface SettingsModel {
     val tunnelState: StateFlow<TunnelState>
     val updates: StateFlow<UpdatesState>
 
+    /** What the network lets torrents do now (ADR 0028); null in a build without an engine for them. */
+    val torrentAccess: Flow<TorrentAccess>?
+
+    /** Whether this build has Telegram (ADR 0029). */
+    val hasTelegram: Boolean
+
     /** The wall clock, in epoch milliseconds. */
     fun now(): Long
 
     /** Runs [block] on the background scope, so it outlives the settings screen (moving the downloads folder). */
     fun launchInBackground(block: suspend () -> Unit)
+
+    /**
+     * [block]'s result, run on the background scope: a caller that is cancelled (its page was left) stops waiting, and [block] goes on.
+     * What [block] throws reaches only a caller still waiting, so work that must tell its failure tells it inside [block].
+     */
+    suspend fun <T> outliving(block: suspend () -> T): T
 
     fun restoreRemovedDownload(key: String)
 
@@ -100,15 +112,6 @@ interface SettingsModel {
     suspend fun unhide(key: SubKey)
 
     suspend fun setLinkDomainTrusted(domain: String, trusted: Boolean)
-
-    fun cancelTrackerLogin(service: TrackerService)
-
-    fun beginTrackerLogin(service: TrackerService, client: TrackerClient): String
-
-    /** The receiver a loopback client's sign-in comes back to; open it before the browser. */
-    fun openTrackerRedirect(): LoopbackRedirect
-
-    suspend fun completeTrackerLogin(redirectUrl: String): TrackerLoginResult
 
     suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome
 

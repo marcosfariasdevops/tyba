@@ -26,7 +26,11 @@ lifecycle = "2.11.0"
 savedstate = "1.4.0"
 icons = "1.7.3"
 quickjs = "1.0.18"
+# why: ADR 0029, TDLib for Kotlin with its native libraries for Android and the desktops (Apache-2.0); behind TelegramClient, so another one changes only the adapter
+tdl = "20.0.0"
 ktor = "3.6.1"
+# why: #1625, only the iOS target of -Pios uses it (Apache-2.0)
+cryptography = "0.6.0"
 serialization = "1.13.0"
 # why: #718, dates and time zones in commonMain without java.time (Apache-2.0); 0.8.0 uses kotlin.time.Instant and Clock
 datetime = "0.8.0"
@@ -122,8 +126,12 @@ savedstate = { module = "org.jetbrains.androidx.savedstate:savedstate", version.
 navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
 material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "icons" }
 material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "icons" }
+tdl-coroutines = { module = "dev.g000sha256:tdl-coroutines", version.ref = "tdl" }
 quickjs = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjs" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+cryptography-provider-cryptokit = { module = "dev.whyoleg.cryptography:cryptography-provider-cryptokit", version.ref = "cryptography" }
+ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
+ktor-network = { module = "io.ktor:ktor-network", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }

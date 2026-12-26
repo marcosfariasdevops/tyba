@@ -123,6 +123,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -130,8 +131,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_add_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_hint
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_interval
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_keep
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_category_off_hint
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -146,22 +145,27 @@ import kotlin.time.Instant
 
 private suspend fun folder(prefs: PrefStore): PlatformFile? = prefs.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
 
-/** Library & feed › Subscriptions: add a feed, import, export, categories and the failed ones. */
+/** Feed & library › Subscriptions: the failed ones, adding a feed and categories. */
 @Composable
 @NonRestartableComposable
 fun SubscriptionsSection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) = DataSettings(model, SettingsSection.SUBSCRIPTIONS, shown, slots)
 
-/** Downloads & data › Backup. */
+/** Devices, sync & backup › Import and export, a page of its own: subscriptions from and to a file. */
+@Composable
+@NonRestartableComposable
+fun TransferSection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) = DataSettings(model, SettingsSection.TRANSFER, shown, slots)
+
+/** Devices, sync & backup › Backup, a page of its own. */
 @Composable
 @NonRestartableComposable
 fun BackupSection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) = DataSettings(model, SettingsSection.BACKUP, shown, slots)
 
-// why: opening a file from either section can lead to an import, a restore, a Mihon backup or a password, so both carry the same file actions and dialogs; [section] is the one drawn
+// why: opening a file from any of these sections can lead to an import, a restore, a Mihon backup or a password, so all carry the same file actions and dialogs; [section] is the one drawn
 @Composable
 private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: SettingsSection?, slots: SettingsSlots) {
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
-    val ops = rememberActionRunner(describe = { getString(CoreRes.string.common_failed, it.errorText()) }, report = { notices.show(it) })
+    val ops = rememberActionRunner()
     var pendingRestore by remember { mutableStateOf<RestorePreview?>(null) }
     var pickingBackup by remember { mutableStateOf(false) }
     var backupSections by remember { mutableStateOf(DEFAULT_BACKUP_SECTIONS) }
@@ -181,8 +185,15 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
         folderName = if (folderValue == null) null else runCatchingContained { folder(model.prefs)?.name }.getOrNull()
     }
 
-    fun launchOp(block: suspend () -> String) {
-        ops.run { notices.show(block()) }
+    // why: a restore cut off half way installs only some of its extensions and an export leaves an empty file, so the whole action, its notice included, outlives the page; [ops] only waits for it, for the busy bar
+    fun launchOp(block: suspend () -> String?) {
+        ops.run {
+            model.outliving {
+                // why: user-triggered; an Error is told too, since nobody is left to receive it once the page is gone; a cancellation is not caught
+                runCatchingContained { block()?.let { notices.show(it) } }
+                    .onFailure { notices.show(getString(CoreRes.string.common_failed, it.errorText())) }
+            }
+        }
     }
 
     suspend fun show(o: ImportOutcome): String? = when (o) {
@@ -208,7 +219,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
         }
     }
     val open: (PlatformFile?) -> Unit = { file ->
-        if (file != null) ops.run { show(model.openFile(file.name, file.readBytes()))?.let { notices.show(it) } }
+        if (file != null) launchOp { show(model.openFile(file.name, file.readBytes())) }
     }
     val importer = rememberFilePickerLauncher(type = FileKitType.File(), onResult = open)
     val opmlSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
@@ -307,8 +318,6 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
             var adding by remember { mutableStateOf(false) }
             ActionRow(Setting.dataAddFeed, stringResource(SettingsRes.string.data_add_feed_action), !ops.busy) { adding = true }
             if (adding) AddFeedDialog(model) { adding = false }
-            ActionRow(Setting.dataImport, stringResource(SettingsRes.string.data_choose_file), !ops.busy) { importer.launch() }
-            ActionRow(Setting.dataExport, stringResource(SettingsRes.string.data_export_action), !ops.busy) { opmlSaver.launch("tyba-subscriptions", defaultExtension = "opml") }
             ChoiceRow(
                 Setting.dataCategoryMode,
                 listOf(
@@ -336,6 +345,13 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                     onDismiss = { confirmClear = false },
                 )
             }
+        }
+    }
+
+    if (section == SettingsSection.TRANSFER) {
+        Section(SettingsSection.TRANSFER, shown) {
+            ActionRow(Setting.dataImport, stringResource(SettingsRes.string.data_choose_file), !ops.busy) { importer.launch() }
+            ActionRow(Setting.dataExport, stringResource(SettingsRes.string.data_export_action), !ops.busy) { opmlSaver.launch("tyba-subscriptions", defaultExtension = "opml") }
         }
     }
 
@@ -369,7 +385,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                 var intervalDrag by remember(interval) { mutableFloatStateOf(interval.ordinal.toFloat()) }
                 val shownInterval = AutoBackupInterval.entries[intervalDrag.roundToInt().coerceIn(AutoBackupInterval.entries.indices)]
                 SliderSetting(
-                    stringResource(CoreRes.string.data_auto_interval),
+                    Setting.dataAutoInterval,
                     stringResource(shownInterval.label),
                     intervalDrag,
                     0f..AutoBackupInterval.entries.lastIndex.toFloat(),
@@ -381,7 +397,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                 var keepDrag by remember(keep) { mutableFloatStateOf(keep.toFloat()) }
                 val shownKeep = keepDrag.roundToInt().coerceIn(1, AUTO_BACKUP_KEEP_MAX)
                 SliderSetting(
-                    stringResource(CoreRes.string.data_auto_keep),
+                    Setting.dataAutoKeep,
                     pluralStringResource(SettingsRes.plurals.data_auto_keep_value, shownKeep, shownKeep),
                     keepDrag,
                     1f..AUTO_BACKUP_KEEP_MAX.toFloat(),
@@ -463,10 +479,10 @@ fun autoBackupFolder(prefs: PrefStore): AutoBackupFolder = object : AutoBackupFo
     }
 }
 
-/** A slider row for a setting: [title] and [valueLabel] above, the slider below; [onFinished] gets the value when the drag ends. */
+/** A slider row for [setting]: its title and [valueLabel] above, the slider below; [onFinished] gets the value when the drag ends. */
 @Composable
 private fun SliderSetting(
-    title: String,
+    setting: Setting,
     valueLabel: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
@@ -475,7 +491,8 @@ private fun SliderSetting(
     onChange: (Float) -> Unit,
     onFinished: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
+    val title = stringResource(setting.title)
+    Column(Modifier.landsOn(setting).fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(title)
             Text(valueLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)

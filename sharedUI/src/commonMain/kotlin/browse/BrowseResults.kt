@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.groupBySource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.looksLikeSetupError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
@@ -46,16 +53,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHiddenSourced
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_results_head
@@ -70,7 +80,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * A search's results below the field: the channel strip, then a list grouped by source, each group's first rows and "See all N" for that source's own results
  * ([onSeeAll]). [keys] are the sources asked; with one the group shows every row. [where] names the place in the header, which offers "Search everywhere"
- * while the search is narrower than every source ([everything]).
+ * while the search is narrower than every source ([everything]). [filters] narrow the results loaded so far, until the next search.
  */
 @Composable
 internal fun SearchResults(
@@ -86,25 +96,57 @@ internal fun SearchResults(
     hideSubscribed: Boolean,
     onHideSubscribed: (Boolean) -> Unit,
     onSfwOff: () -> Unit,
+    extensions: ExtensionRepository? = null,
+    device: DeviceState? = null,
+    prefs: PrefStore? = null,
+    filters: FacetFilters,
     onSeeAll: (String) -> Unit,
 ) {
     val end by session.search.end.collectAsStateWithLifecycle()
     val more by session.search.more.collectAsStateWithLifecycle()
     val margin = LocalGridMargin.current
     val shell = LocalShell.current
+    // why: after process death the search runs again, so its first frame has no words yet and must not drop the filters that were restored
+    SideEffect(st.searched) { if (st.searched.isNotEmpty()) filters.over(st.searched) }
     val layout = gridLayout(density, env.width)
+    val shapeKey = "search/${keys.singleOrNull() ?: "all"}"
+    val lastShape = if (prefs != null) rememberPref(prefs, lastCardShapePref(shapeKey)) else null
+    val writtenFor = remember(shapeKey, st.searched) { mutableStateOf(false) }
+    LaunchedEffect(shapeKey, st.searched, st.results, st.loading) {
+        val results = st.results
+        if (lastShape == null || st.loading || results.isNullOrEmpty() || writtenFor.value) return@LaunchedEffect
+        val majority = majorityCardShape(results.map { it.item.cardShape }) ?: return@LaunchedEffect
+        writtenFor.value = true
+        if (lastShape.value != majority) prefs?.set(lastCardShapePref(shapeKey), majority)
+    }
+    val shape = lastShape?.value ?: CardShape.LANDSCAPE
     if (st.failed.isNotEmpty()) {
         val issues = st.failed.map { (s, msg) ->
-            BrowseIssue(s, env.names[s] ?: s, env.icons[s], msg, looksLikeSetupError(msg))
+            BrowseIssue(s, env.names[s] ?: s, env.icons[s], msg, looksLikeSetupError(msg), st.failedCauses[s])
         }
-        BrowseSourceNotices(issues, onOpenSettings = { openExtensionSettings(shell, it) })
+        BrowseSourceNotices(
+            issues,
+            onOpenSettings = { openExtensionSettings(shell, it) },
+            onRetry = { source -> if (source in st.cursors) session.search.loadMore() else session.submit(st.searched) },
+            extensions = extensions,
+            device = device,
+        )
     }
     st.error?.let {
-        BrowseInlineError(it, onRetry = { session.submit(st.searched) }, tag = "search-error")
+        BrowseInlineError(
+            it,
+            onRetry = { session.submit(st.searched) },
+            tag = "search-error",
+            errorCause = st.errorCause,
+            extensions = extensions,
+            device = device,
+        )
     }
     val list = st.results?.let { if (hideSubscribed) withoutSubscribed(it, env.subs) else it }
-    val gateHid = list?.let { LocalContentGate.current.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }) }
-    val channels = list?.let { searchChannels(it, env.subs, st.searched, keys, hideSubscribed) }.orEmpty()
+    val gate = LocalContentGate.current
+    val gateHid = list?.let { gate.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }, { r -> r.item.creator?.id }) }
+    // why: a result the gate blurs or hides does not name its channel, so the strip does not name it either
+    val channels = list?.let { all -> searchChannels(all.filter { gate.visibility(it.source, it.item.contentRating, it.item.creator?.id) == ContentVisibility.SHOW }, env.subs, st.searched, keys, hideSubscribed) }.orEmpty()
     var channelsOnly by remember(st.searched) { mutableStateOf(false) }
     val canWiden = !session.widened && keys.size < everything.size
     val widen = {
@@ -122,7 +164,7 @@ internal fun SearchResults(
         session.submit(st.searched)
     }) {
         when {
-            view == BrowseView.LOADING -> MediaGrid(layout) { loadingSkeletons(layout) }
+            view == BrowseView.LOADING -> MediaGrid(layout) { loadingSkeletons(layout, shape = shape) }
 
             view == BrowseView.NO_RESULTS -> EmptyState(
                 Icons.Default.Search,
@@ -148,54 +190,69 @@ internal fun SearchResults(
 
             else -> {
                 val shown = list.withoutHiddenSourced()
-                val groups = groupBySource(shown, keys)
-                MediaGrid(layout, session.grid) {
-                    item(key = "head", span = { GridItemSpan(maxLineSpan) }, contentType = "head") {
-                        Column(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
-                            Text(
-                                pluralStringResource(Res.plurals.browse_results_head, shown.size, shown.size, st.searched, where),
-                                Modifier.padding(start = layout.inset, end = Spacing.sm),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Row(Modifier.fillMaxWidth().padding(start = layout.inset, end = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                                FilterChip(
-                                    hideSubscribed,
-                                    { onHideSubscribed(!hideSubscribed) },
-                                    { Text(stringResource(Res.string.search_hide_subscribed)) },
-                                    leadingIcon = if (hideSubscribed) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
-                                )
-                                Spacer(Modifier.weight(1f))
-                                if (canWiden) {
-                                    TextButton(widen) {
-                                        Icon(Icons.Default.TravelExplore, null, Modifier.size(ButtonDefaults.IconSize))
-                                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                        Text(stringResource(Res.string.browse_search_everywhere))
-                                    }
+                FilteredResults(shown, keys, env.names, filters, env.width) { results, mainWidth ->
+                    val mainLayout = gridLayout(density, mainWidth)
+                    val groups = groupBySource(results.rows, keys)
+                    val tellSeries = results.rows.tellSeries()
+                    // why: a source's own page starts without these filters, so while one is on every row it leaves is here and not behind "See all"
+                    val perSource = if (results.narrowed) Int.MAX_VALUE else rowsPerSource(groups.size)
+                    val strip = channels.isNotEmpty() && !results.narrowed
+                    MediaGrid(mainLayout, session.grid) {
+                        item(key = "head", span = { GridItemSpan(maxLineSpan) }, contentType = "head") {
+                            Column(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
+                                if (results.narrowed) {
+                                    LoadedCount(results, Modifier.padding(start = mainLayout.inset, end = Spacing.sm))
+                                } else {
+                                    Text(
+                                        pluralStringResource(Res.plurals.browse_results_head, shown.size, shown.size, st.searched, where),
+                                        Modifier.padding(start = mainLayout.inset, end = Spacing.sm),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                                ViewAction(LayoutScreen.SEARCH, density, env.width, onDensity)
+                                Row(Modifier.fillMaxWidth().padding(start = mainLayout.inset, end = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                                    FilterChip(
+                                        hideSubscribed,
+                                        { onHideSubscribed(!hideSubscribed) },
+                                        { Text(stringResource(Res.string.search_hide_subscribed)) },
+                                        leadingIcon = if (hideSubscribed) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    if (canWiden) {
+                                        TextButton(widen) {
+                                            Icon(Icons.Default.TravelExplore, null, Modifier.size(ButtonDefaults.IconSize))
+                                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                            Text(stringResource(Res.string.browse_search_everywhere))
+                                        }
+                                    }
+                                    ViewAction(LayoutScreen.SEARCH, density, env.width, onDensity)
+                                }
                             }
                         }
-                    }
-                    if (channels.isNotEmpty()) {
-                        item(key = "channels", span = { GridItemSpan(maxLineSpan) }, contentType = "channels") {
-                            ChannelStrip(channels) { channelsOnly = true }
-                        }
-                    }
-                    groups.forEach { (source, rows) ->
-                        item(key = "h/$source", span = { GridItemSpan(maxLineSpan) }, contentType = "group") {
-                            val name = env.names[source] ?: source
-                            Row(Modifier.fillMaxWidth().padding(start = layout.inset, end = Spacing.sm, top = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-                                ExtensionIcon(name, env.icons[source], 24.dp)
-                                Spacer(Modifier.width(Spacing.sm))
-                                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                if (groups.size > 1) TextButton({ onSeeAll(source) }) { Text(stringResource(Res.string.browse_see_all_n, rows.size)) }
+                        if (strip) {
+                            item(key = "channels", span = { GridItemSpan(maxLineSpan) }, contentType = "channels") {
+                                ChannelStrip(channels) { channelsOnly = true }
                             }
                         }
-                        sourcedItems(rows.take(rowsPerSource(groups.size)), layout, env, showSource = false)
+                        groups.forEach { (source, rows) ->
+                            item(key = "h/$source", span = { GridItemSpan(maxLineSpan) }, contentType = "group") {
+                                val name = env.names[source] ?: source
+                                Row(Modifier.fillMaxWidth().padding(start = mainLayout.inset, end = Spacing.sm, top = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+                                    ExtensionIcon(name, env.icons[source], 24.dp)
+                                    Spacer(Modifier.width(Spacing.sm))
+                                    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                    if (groups.size > 1 && !results.narrowed) TextButton({ onSeeAll(source) }) { Text(stringResource(Res.string.browse_see_all_n, rows.size)) }
+                                }
+                            }
+                            sourcedItems(rows.take(perSource), mainLayout, env, showSource = false, seriesBadge = tellSeries)
+                        }
+                        if (results.narrowed) {
+                            if (more) narrowedTail(end, session.search::loadMore)
+                            return@MediaGrid
+                        }
+                        val before = 1 + (if (strip) 1 else 0) + groups.sumOf { (_, rows) -> 1 + rows.take(perSource).size }
+                        pagedTail(session.search, more, end, before, mainLayout, shape = shape)
                     }
-                    val before = 1 + (if (channels.isNotEmpty()) 1 else 0) + groups.sumOf { (_, rows) -> 1 + rows.take(rowsPerSource(groups.size)).size }
-                    pagedTail(session.search, more, end, before, layout)
                 }
             }
         }
