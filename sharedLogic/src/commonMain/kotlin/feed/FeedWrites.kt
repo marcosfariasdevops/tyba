@@ -15,10 +15,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxStoreSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.composeStoredFeedTexts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.composeNfc
 
 // why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
 private const val KNOWN_CHUNK: Int = 400
+
+/** Whether [FeedWrites.composeStoredOnce] ran on this device. */
+internal val FeedTextsComposedPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}feed.textsComposed", PrefScope.DEVICE, false)
 
 // why: one write path for the feed and the upload gaps it keeps, shared by the refresh and the channel, series, subscription and playlist repositories
 internal class FeedWrites(
@@ -59,16 +68,26 @@ internal class FeedWrites(
         }
     }
 
+    // why: SQL matches a search one stored char at a time, so an accented letter must be one char (docs/library.md)
     private suspend fun upsert(items: List<FeedItem>, at: Long, snapshot: InboxStoreSnapshot) {
         if (items.isEmpty()) return
         db.feed().upsertAll(
             items.map { item ->
-                when (val stored = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)]) {
-                    null -> item.copy(firstSeenAtMillis = inbox.firstSeenAt(item, at, snapshot))
-                    else -> item.copy(firstSeenAtMillis = stored)
-                }
+                item.copy(
+                    creatorName = composeNfc(item.creatorName),
+                    title = composeNfc(item.title),
+                    entry = item.entry?.let { it.copy(seriesTitle = composeNfc(it.seriesTitle)) },
+                    firstSeenAtMillis = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)] ?: inbox.firstSeenAt(item, at, snapshot),
+                )
             },
         )
+    }
+
+    /** Once per device: gives the rows stored before [upsert] composed its texts the same form. */
+    suspend fun composeStoredOnce() {
+        if (prefs.prefValue(FeedTextsComposedPref)) return
+        db.composeStoredFeedTexts()
+        prefs.set(FeedTextsComposedPref, true)
     }
 
     /**

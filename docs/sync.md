@@ -43,7 +43,7 @@ A removed device stays out: its `sync_removed` row is synced, so every member dr
 - A subscription's `notify` and `showInInbox` ("Show in Inbox") are ordinary columns of its row and follow last writer wins. When a peer row lacks `showInInbox`, a new row is stored as on and an existing row keeps its local value.
 - Rows with numeric ids use random 63-bit ids. Devices sync only when their database versions match; protocol 4 is current.
 - Triggers are installed when the database opens and reconciled with the rows when stale. A tombstone is logged before the row goes, and a winning parent re-logs its children. History-like tables seed at their own time. Retention deletes are local and leave no tombstone.
-- `feed_items.firstSeenAtMillis` is stable on one device across refreshes, and a peer's later feed row replaces it like any other column.
+- `feed_items.firstSeenAtMillis` is stable on one device across refreshes, and a peer's later feed row replaces it like any other column. The title, channel and series title of a feed row are stored in Unicode normal form C whatever form the peer sent; composing them is not a change and keeps the row's timestamp.
 - Rows that only the author rule cannot settle wait at timestamp -1, unsent, until reviewed (see [What each device syncs](#what-each-device-syncs)).
 - User groups, user playlists and playlist folders with the same trimmed, case-insensitive name merge into the row with the smaller id, with children moved and unioned. Bookmarks and media links are not merged by name. An edit racing a same-name merge goes the way of an edit racing a delete.
 - A switch off past the tombstone lifetime cannot trust the local copy, so the type is re-pulled in full.

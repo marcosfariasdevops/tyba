@@ -47,6 +47,8 @@ public actual fun shortMonthName(month: Month): String = java.time.Month.of(mont
 
 public actual fun decomposeNfd(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD)
 
+internal actual fun composeNfc(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFC)
+
 private val COOKIE_EXPIRES_DASH = DateTimeFormatterBuilder()
     .parseCaseInsensitive()
     .appendPattern("EEE, dd-MMM-yyyy HH:mm:ss zzz")
