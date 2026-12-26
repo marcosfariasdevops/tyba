@@ -15,7 +15,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** ItemStatusUseCase (docs/ui.md) over the in-memory repositories of testGraph(): one lookup for a whole list of items. */
 class ItemStatusUseCaseTest {
