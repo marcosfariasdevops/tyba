@@ -620,7 +620,8 @@ jobs:
           TASKS: >-
             ${{ needs.checks.outputs.spotless }} ${{ needs.checks.outputs.static }} ${{ needs.checks.outputs.check }}
             ${{ needs.checks.outputs.lint }} ${{ needs.checks.outputs.compile }}
-        run: ./gradlew $TASKS
+        # why: no test runs, so there is no coverage to ratchet (the init script says why)
+        run: ./gradlew --init-script scripts/ci/no-tests.init.gradle.kts $TASKS -x coverageRatchet
       - uses: ./.github/actions/gradle-save
         with:
           home: 'true'
