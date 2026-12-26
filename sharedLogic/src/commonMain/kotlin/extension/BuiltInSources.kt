@@ -178,7 +178,7 @@ public class BuiltInSourceRegistry internal constructor(
 /** The source [sourceId] names; the first one without it, as an extension's default source is. */
 internal fun List<BrowseSource>.pick(sourceId: String?): BrowseSource? = firstOrNull { sourceId == null || it.sourceId == sourceId }
 
-/** One entry per built-in id, with the most adult audience among its sources: what counts where only the id is known, as in a stored row. */
+/** One entry per id, an extension's or a built-in one, with the most adult audience among its sources: what counts where only the id is known, as in a stored row. */
 internal fun List<BrowseSource>.byIdAlone(): List<BrowseSource> = groupBy { it.extensionId }.values.map { own -> own.maxBy { it.audience }.copy(sourceId = null) }
 
 /**

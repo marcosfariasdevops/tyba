@@ -170,6 +170,20 @@ class MediaLinkScreenTest : UiTest() {
         assertNotTold("Alpha clips")
     }
 
+    @Test fun aMemberOfAGeneralSourceBesideAnAdultOneStaysWithItsUploads() = runComposeUiTest(420, 1600) {
+        open { link ->
+            val manifest = """{"id":"t.ext","name":"Lamp Source","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"],"sources":[{"id":"calm","name":"Calm"},{"id":"night","name":"Night","audience":"adult"}]}"""
+            extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), "globalThis.extension = {};".encodeToByteArray()), approved = setOf("t.test"))
+            val lantern = Subscription("t.ext", "c", "Lantern Films")
+            db.subscriptions().insertIgnore(listOf(lantern))
+            db.feed().upsertAll(listOf(FeedItem(lantern.source, "r1", lantern.creatorId, lantern.name, ContentType.VIDEO, "Lamp reel", "https://t.test/r1", publishedAtMillis = 2, fetchedAtMillis = 1)))
+            mediaLinkRepository.addToMediaLink(link, lantern.asMember())
+            shownGate = gatekeeper.contentGate().first()
+        }
+        waitUntilAtLeastOneExists(hasContentDescription("Lamp reel", substring = true), 5_000)
+        onAllNodesWithTag("link-tab-member").assertCountEquals(3)
+    }
+
     @Test fun anAdultMemberMasksThePageInSfwMode() = runComposeUiTest(420, 1000) {
         open(ContentGate(sfwMode = true, adultSources = setOf(clips.source)))
         openMember(1)
