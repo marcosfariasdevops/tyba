@@ -73,8 +73,8 @@ class HandoffTest {
         threads.close()
     }
 
-    /** Two paired players with handoff running; [first] runs on the first one before either handoff starts. */
-    private suspend fun pairedPair(first: suspend (Player) -> Unit = {}): Pair<Player, Player> {
+    /** Two paired players with handoff running; [first] runs on the first one before either handoff starts, [second] on the second one before its own starts. */
+    private suspend fun pairedPair(first: suspend (Player) -> Unit = {}, second: suspend (Player) -> Unit = {}): Pair<Player, Player> {
         val a = Player("Desktop", scope, now, threads.dispatcher.limitedParallelism(1)).also { players += it }
         val b = Player("Phone", scope, now, threads.dispatcher.limitedParallelism(1)).also { players += it }
         first(a)
@@ -87,6 +87,7 @@ class HandoffTest {
         val bid = b.library.deviceSync.identity().id
         a.library.deviceSync.status.await { it[bid]?.connected?.takeIf { c -> c } }
         a.startHandoff()
+        second(b)
         b.startHandoff()
         return a to b
     }
@@ -100,10 +101,15 @@ class HandoffTest {
     @Test fun theIdleDeviceTakesUpThePeersItemPausedAndCatchesUpOnPlay() = runBlocking<Unit> {
         // why: a is at 600 s before its handoff starts, so the only playback b can take up is at 600 s. Seeking after the start let b
         // take up a's first playback at 0 s and press play before its handoff saw the 600 s one, so it never caught up (#541)
-        val (a, b) = pairedPair { a ->
-            a.controller.play(episode("e1"))
-            a.engine.seekTo(600_000)
-        }
+        val (a, b) = pairedPair(
+            first = { a ->
+                a.controller.play(episode("e1"))
+                a.engine.seekTo(600_000)
+            },
+            // why: a's stored playback can sync before its live one. It never counts as playing, so a b that took it up and pressed play
+            // before the live one came stayed at 600 s (#1867)
+            second = { b -> b.library.deviceSync.remote.await { it.values.firstOrNull { p -> p.playing } } },
+        )
         b.controller.nowPlaying.await { it?.takeIf { n -> n.item.itemId == "e1" && !n.loading } }
         assertEquals(600_000L, b.engine.state.value.positionMillis)
         assertEquals(false, b.engine.state.value.playing)
