@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
@@ -262,7 +263,7 @@ class SeriesItemsUi(
     val statuses: ItemStatuses,
     val menu: ItemMenuEvents,
     val onSfwOff: () -> Unit,
-    val covers: Map<Pair<String, String>, ByteArray>,
+    val covers: Map<Pair<String, String>, KeptImage>,
     val setCover: suspend (source: String, refId: String, image: ByteArray) -> Unit,
 )
 
