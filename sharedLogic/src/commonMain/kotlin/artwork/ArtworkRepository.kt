@@ -101,6 +101,6 @@ internal class RoomArtworkRepository(
     // why: a source and an id can hold any text, so the source's length keeps two pairs from reading as one key
     private fun ImageStamp.key(kind: String) = "$kind:$updatedAtMillis:${source.length}:$source:$id"
 
-    // why: the time tells an image from the one it replaces ([KeptImage.key]), also when the clock was turned back or did not move between them
+    // why: the time tells an image from the stored one it replaces ([KeptImage.key]), also when the clock was turned back or did not move between them; [last] is null after a reset, and only the clock tells those two apart
     private fun after(last: Long?): Long = maxOf(clock(), (last ?: 0) + 1)
 }
