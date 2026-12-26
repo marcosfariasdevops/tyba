@@ -140,7 +140,7 @@ fun DataSaverImageLoader(network: NetworkPolicy, cacheDir: Path, scope: Coroutin
                     )
                     addPlatformDecoders(scope)
                     // why: last, so a slice waits for another's decode only once everything before let both through, and its key has the owning extension
-                    add(OneStripDecode { memory })
+                    add(OneStripDecode(scope) { memory })
                 }
                 .memoryCache { memory }
                 // why: Coil's default disk cache is in the temp dir, which is RAM on a tmpfs and wiped with the Flatpak sandbox, so every session downloaded every image again (#134)

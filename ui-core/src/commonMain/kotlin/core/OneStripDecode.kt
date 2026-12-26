@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import coil3.Bitmap
+import coil3.Image
 import coil3.asImage
 import coil3.decode.DataSource
 import coil3.intercept.Interceptor
@@ -12,10 +13,15 @@ import coil3.request.SuccessResult
 import coil3.request.transformations
 import coil3.size.Size
 import coil3.transform.Transformation
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Cuts slice [index] of [count] out of a strip that is decoded whole; [OneStripDecode] lets the slices of one strip share that decode. */
 abstract class StripSlice : Transformation() {
@@ -35,64 +41,110 @@ abstract class StripSlice : Transformation() {
 }
 
 /**
- * Decodes a long strip once for several of its slices ([StripSlice]). A slice's request that finds nothing in [memory] decodes the strip and also
- * cuts the slices other requests wait for and the next ones, as many as [memory] holds. One decode of a strip runs at a time, and the decoded strip
- * itself is never kept. After a failed decode, those that waited for it each try by themselves.
+ * Decodes a long strip once for several of its slices ([StripSlice]). A slice's request that finds nothing in [memory] starts a decode of the strip,
+ * which also cuts the slices other requests wait for by then, and the next ones for [memory], as many as it holds. The decoded strip itself is
+ * never kept. The decode runs in [scope] and goes on while any request waits for it, so a slice that scrolls away takes nothing from the others.
+ * The slices of a strip start no second decode beside it, except after a failure, when each that waited tries by itself.
  */
-class OneStripDecode(private val memory: () -> MemoryCache?) : Interceptor {
+class OneStripDecode(private val scope: CoroutineScope, private val memory: () -> MemoryCache?) : Interceptor {
     private class Decode {
-        val wanted = MutableStateFlow(emptySet<Int>())
-        val failed = CompletableDeferred<Boolean>()
+        /** How many requests wait for each slice, in the order they came. */
+        val waiting = LinkedHashMap<Int, Int>()
+
+        /** The slices cut for the requests that waited. */
+        val cut = mutableMapOf<Int, Bitmap>()
+        lateinit var work: Deferred<Result<ImageResult>>
     }
 
-    private val decodes = MutableStateFlow(emptyMap<MemoryCache.Key, Decode>())
+    private val mutex = Mutex()
+    private val decodes = mutableMapOf<MemoryCache.Key, Decode>()
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val slice = chain.request.transformations.singleOrNull() as? StripSlice ?: return chain.proceed()
-        val cache = memory()?.takeIf { chain.request.memoryCachePolicy == CachePolicy.ENABLED } ?: return chain.proceed()
+        // why: in a cache too small for one slice nothing cut for later stays, so slices taking turns only waited longer than with a decode each
+        val cache = memory()?.takeIf { chain.request.memoryCachePolicy == CachePolicy.ENABLED && it.maxSize >= slice.maxBytes } ?: return chain.proceed()
         val strip = chain.key(slice.sibling(0))
-        while (true) {
-            chain.cached(cache, slice)?.let { return it }
-            val mine = Decode()
-            val running = decodes.updateAndGet { if (strip in it) it else it + (strip to mine) }.getValue(strip)
-            if (running === mine) return chain.decodeForAll(cache, slice, strip, mine)
-            running.wanted.update { it + slice.index }
-            // why: a host that does not answer would otherwise make the slices time out one after the other
-            if (running.failed.await()) return chain.decode(cache, slice) { emptyList() }
+        var result: ImageResult? = null
+        while (result == null) {
+            result = cache[chain.key(slice)]?.let { chain.success(slice, it.image, DataSource.MEMORY_CACHE) } ?: chain.share(cache, slice, strip)
         }
+        return result
     }
 
-    private suspend fun Interceptor.Chain.decodeForAll(cache: MemoryCache, slice: StripSlice, strip: MemoryCache.Key, decode: Decode): ImageResult {
-        var failed = false
+    /** What the decode of [strip] that runs, or one started here, gives [slice]; null when that slice was not cut or the decode was given up. */
+    private suspend fun Interceptor.Chain.share(cache: MemoryCache, slice: StripSlice, strip: MemoryCache.Key): ImageResult? {
+        var mine = false
+        val decode = mutex.withLock {
+            val shared = decodes.getOrPut(strip) { start(cache, slice).also { mine = true } }
+            shared.also { it.waiting[slice.index] = (it.waiting[slice.index] ?: 0) + 1 }
+        }
         try {
-            // why: the decode before this one may have ended between the look in the cache and this turn
-            val result = cached(cache, slice) ?: decode(cache, slice) { slicesToCut(cache, slice, decode.wanted.value) }
-            failed = result !is SuccessResult
-            return result
+            decode.work.join()
         } finally {
-            decodes.update { it - strip }
-            decode.failed.complete(failed)
+            leave(strip, decode, slice.index)
+        }
+        return when {
+            // why: another's was given up when its last request left, just before this one came; one's own only when the scope has ended
+            decode.work.isCancelled -> if (mine) alone(cache, slice) else null
+
+            mine -> decode.work.await().getOrThrow()
+
+            else -> when (val end = decode.work.await().getOrNull()) {
+                is SuccessResult -> decode.cut[slice.index]?.let { success(slice, it.asImage(), end.dataSource) }
+
+                // why: a host that does not answer would otherwise make the slices time out one after the other
+                else -> alone(cache, slice)
+            }
         }
     }
 
-    private suspend fun Interceptor.Chain.decode(cache: MemoryCache, slice: StripSlice, others: () -> List<Int>): ImageResult {
-        val keeping = KeepingSlices(slice, others) { index, bitmap -> cache[key(slice.sibling(index))] = MemoryCache.Value(bitmap.asImage()) }
-        return withRequest(request.newBuilder().memoryCachePolicy(CachePolicy.DISABLED).transformations(keeping).build()).proceed()
+    private suspend fun Interceptor.Chain.alone(cache: MemoryCache, slice: StripSlice): ImageResult {
+        val result = withRequest(request.newBuilder().memoryCachePolicy(CachePolicy.DISABLED).build()).proceed()
+        if (result is SuccessResult) cache[key(slice)] = MemoryCache.Value(result.image)
+        return result
     }
 
-    private fun Interceptor.Chain.slicesToCut(cache: MemoryCache, slice: StripSlice, wanted: Set<Int>): List<Int> {
+    private suspend fun Interceptor.Chain.start(cache: MemoryCache, slice: StripSlice): Decode {
+        val decode = Decode()
+        val cutting = CutForAll(slice) { cut -> cutOthers(cache, slice, decode, cut) }
+        val chain = withRequest(request.newBuilder().memoryCachePolicy(CachePolicy.DISABLED).transformations(cutting).build())
+        // why: a timeout is a CancellationException too, and as a result it stays apart from a decode that was given up
+        decode.work = scope.async(currentCoroutineContext().minusKey(Job)) { runCatching { chain.proceed() } }
+        return decode
+    }
+
+    private suspend fun leave(strip: MemoryCache.Key, decode: Decode, index: Int) = withContext(NonCancellable) {
+        mutex.withLock {
+            val left = decode.waiting.getValue(index) - 1
+            if (left == 0) decode.waiting -= index else decode.waiting[index] = left
+            if (decode.waiting.isEmpty()) decode.work.cancel()
+        }
+        // why: a decode that runs cannot be stopped halfway, and the next slice must not start a second one beside it
+        if (decode.work.isCancelled) decode.work.join()
+        mutex.withLock { if (decode.work.isCompleted && decodes[strip] === decode) decodes -= strip }
+    }
+
+    /** Cuts the slices requests wait for, and the next ones; as many of them as [cache] holds are kept there. */
+    private suspend fun Interceptor.Chain.cutOthers(cache: MemoryCache, slice: StripSlice, decode: Decode, cut: (Int) -> Bitmap) {
+        val waiting = mutex.withLock { decode.waiting.keys.toList() }
+        val from = slice.index.takeIf { it in waiting } ?: waiting.lastOrNull() ?: return
         val kept = cache.keys
         val missing = { index: Int -> key(slice.sibling(index)) !in kept }
-        val next = slice.index + 1
-        val near = if (next < slice.count && missing(next)) next until slice.count else (0 until slice.index).reversed()
-        val room = (cache.maxSize / slice.maxBytes).toInt() - 1
-        return (wanted + near.take(NEAR_SLICES) - slice.index).filter(missing).take(room.coerceAtLeast(0))
+        val near = if (from + 1 < slice.count && missing(from + 1)) from + 1 until slice.count else (0 until from).reversed()
+        var room = cache.maxSize / slice.maxBytes
+        for (index in (waiting + near.take(NEAR_SLICES)).distinct()) {
+            val keep = room > 0 && missing(index)
+            if (index !in waiting && !keep) continue
+            val piece = cut(index)
+            if (index in waiting) decode.cut[index] = piece
+            if (keep) {
+                cache[key(slice.sibling(index))] = MemoryCache.Value(piece.asImage())
+                room--
+            }
+        }
     }
 
-    private fun Interceptor.Chain.cached(cache: MemoryCache, slice: StripSlice): SuccessResult? {
-        val key = key(slice)
-        return cache[key]?.let { SuccessResult(it.image, request, DataSource.MEMORY_CACHE, key) }
-    }
+    private fun Interceptor.Chain.success(slice: StripSlice, image: Image, from: DataSource) = SuccessResult(image, request, from, key(slice))
 
     // why: Coil makes its own key only after the interceptors, so a slice is kept under one made here from the same parts
     private fun Interceptor.Chain.key(slice: StripSlice): MemoryCache.Key {
@@ -101,16 +153,16 @@ class OneStripDecode(private val memory: () -> MemoryCache?) : Interceptor {
     }
 }
 
-/** [slice], which also hands it and the [others] to [keep]. */
-private class KeepingSlices(private val slice: StripSlice, private val others: () -> List<Int>, private val keep: (Int, Bitmap) -> Unit) : Transformation() {
+/** [slice], which then lets [others] cut more out of the same strip. */
+private class CutForAll(private val slice: StripSlice, private val others: suspend ((Int) -> Bitmap) -> Unit) : Transformation() {
     override val cacheKey: String = slice.cacheKey
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
         val cut = slice.cutter(input)
-        return cut(slice.index).also { mine ->
-            keep(slice.index, mine)
-            others().forEach { keep(it, cut(it)) }
-        }
+        val mine = cut(slice.index)
+        // why: with no memory left for the others, this slice is still good, and theirs come with a decode of their own
+        runCatching { others { if (it == slice.index) mine else cut(it) } }
+        return mine
     }
 }
 

@@ -70,7 +70,7 @@ class OneStripDecodeTest {
     private fun loader(scope: CoroutineScope, cacheBytes: Long = 1_000_000): ImageLoader {
         val memory = MemoryCache.Builder().maxSizeBytes(cacheBytes).build()
         return ImageLoader.Builder(context).components {
-            add(OneStripDecode { memory })
+            add(OneStripDecode(scope) { memory })
             add(Keyer<Uri> { data, _ -> data.toString() })
             add(Fetcher.Factory<Uri> { _, options, _ -> Fetcher { fetch(options) } })
             addPlatformDecoders(scope)
