@@ -134,6 +134,13 @@ class PodcastTest {
         assertEquals("und" to "vtt", seen.last().transcript?.track?.let { it.language to it.format })
     }
 
+    @Test fun theEpisodeIsReadWhereTheCallerIs() = runBlocking<Unit> {
+        val lib = testGraph()
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { lib.streams.podcastExtras(RSS_SOURCE, "unknown").collect {} }
+        // why: this database answers on the thread that asks, so only another thread leaves something to wait for
+        assertTrue(job.isCompleted)
+    }
+
     @Test fun oneThatFailsLeavesTheOther() = runBlocking<Unit> {
         val chapters = episode { if (it == "/i.vtt") error("down") else chaptersJson }.streams.podcastExtras(RSS_SOURCE, "i").toList().single()
         assertEquals(listOf("Intro"), chapters.chapters.map { it.title })
