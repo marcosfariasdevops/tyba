@@ -23,6 +23,9 @@ public interface PartProgressDao {
     @Query("SELECT * FROM part_progress WHERE source = :source AND itemId = :itemId")
     public fun observeForItem(source: String, itemId: String): Flow<List<PartProgress>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM part_progress WHERE source = :source)")
+    public suspend fun anyOfSource(source: String): Boolean
+
     /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
     @Query("SELECT * FROM part_progress WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
     public suspend fun page(first: Long, last: Long): List<PartProgress>
