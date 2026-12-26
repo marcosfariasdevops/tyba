@@ -61,4 +61,12 @@ expect "refuses a key that is not the page's" ! run secret123 "$(printf '%064d' 
 expect "says why" grep -q fingerprint "$tmp/log"
 expect "refuses without the secrets" ! run "" "$fingerprint"
 
+# why: until the repository has a key of its own it signs with the APK's, a keystore of another type whose alias this script does not know
+keytool -genkeypair -keystore "$tmp/key.jks" -storetype JKS -storepass secret123 -keypass secret123 -alias release -keyalg RSA \
+    -keysize 2048 -validity 30 -dname CN=apk > /dev/null 2>&1
+mv "$tmp/key.jks" "$tmp/key.p12"
+fingerprint=$(keytool -exportcert -keystore "$tmp/key.p12" -storepass secret123 -alias release 2> /dev/null | sha256sum | cut -d' ' -f1 | tr a-f A-F)
+expect "signs with the key the keystore holds, whatever its alias" run secret123 "$fingerprint"
+expect "tells fdroidserver that alias" grep -q '^repo_keyalias: release$' "$FAKE_GH/config.yml"
+
 finish_tests
