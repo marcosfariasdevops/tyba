@@ -121,6 +121,7 @@ fun DataSaverImageLoader(network: NetworkPolicy, cacheDir: Path, scope: Coroutin
     @Suppress("RememberReturnType")
     remember(network, cacheDir, scope, downloads, appNetwork, blocked, extensions, telegram) {
         SingletonImageLoader.setUnsafe { context ->
+            val memory by lazy { imageMemoryCache(context) }
             ImageLoader.Builder(context)
                 .components {
                     // why: an extension must not show local files (ADR 0004, #199), so every request is checked here, before any fetcher
@@ -138,8 +139,10 @@ fun DataSaverImageLoader(network: NetworkPolicy, cacheDir: Path, scope: Coroutin
                         ),
                     )
                     addPlatformDecoders(scope)
+                    // why: last, so a slice waits for another's decode only once everything before let both through, and its key has the owning extension
+                    add(OneStripDecode { memory })
                 }
-                .memoryCache { imageMemoryCache(context) }
+                .memoryCache { memory }
                 // why: Coil's default disk cache is in the temp dir, which is RAM on a tmpfs and wiped with the Flatpak sandbox, so every session downloaded every image again (#134)
                 .diskCache { DiskCache.Builder().directory(cacheDir / "images").maxSizeBytes(IMAGE_DISK_BYTES).build() }
                 .build()
