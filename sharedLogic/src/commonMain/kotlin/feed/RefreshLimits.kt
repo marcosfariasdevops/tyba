@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Silent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceSilence
@@ -30,8 +29,14 @@ internal const val FEEDS_LEAST: Int = 4
 // why: 32 still end a round sooner (#1990), but leave only half of the 64 requests that the HTTP client runs at once to the screen, and hold more feeds in memory
 internal const val FEEDS_MOST: Int = 16
 
-/** A feed with this many entries, some 2 MB, counts as a slow one, so a run of them stays few in memory. */
+/** A feed with this many entries, some 2 MB, is large: it counts as a slow one, and the round after fetches no more than [LARGE_AT_ONCE] of them at once. */
 internal const val LARGE_FEED: Int = 1_000
+
+// why: a round fetched this many at once before it knew of large ones, and with 16 answers of 7 MB in memory an app with a heap of 256 MB runs out of it
+internal const val LARGE_AT_ONCE: Int = 4
+
+/** The same for feeds that may be large, since no round has read them yet. */
+internal const val UNREAD_AT_ONCE: Int = 8
 
 // why: a connection that says nothing for 10 s times out. A quick fetch makes room for 3 more, so at most 4 times as many wait for one link, and one
 // that is not slow for 1 more, so at most twice as many: neither waits 10 s
@@ -89,8 +94,11 @@ internal class FetchLimit(private val least: Int = FEEDS_LEAST, private val most
     }
 }
 
-/** The RSS feeds of one round: how many are fetched at once, over all hosts and to one, and whether any answers. */
-internal class FeedFetches(dispatcher: CoroutineDispatcher) {
+/**
+ * The RSS feeds of one round: how many are fetched at once, over all hosts and to one, and whether any answers. [before] are the hash codes of
+ * those that were large when last read, null when no round has noted that.
+ */
+internal class FeedFetches(dispatcher: CoroutineDispatcher, private val before: Set<Int>?) {
     // why: a feed read into its tree takes several times its size in memory, so no more are read at once than were before more were fetched at once.
     private val reading = try {
         dispatcher.limitedParallelism(FEEDS_LEAST)
@@ -100,21 +108,32 @@ internal class FeedFetches(dispatcher: CoroutineDispatcher) {
     }
     private val limit = FetchLimit()
     private val hosts = concurrentMap<String, Semaphore>()
-    private val large = concurrentSet<String>()
+    private val largeOnes = Semaphore(LARGE_AT_ONCE)
+    private val unreadOnes = Semaphore(UNREAD_AT_ONCE)
+    private val read = concurrentMap<Int, Boolean>()
     private val silent = AtomicInt(0)
 
     /** Whether so many feeds in a row did not answer that the rest are left for the next round. */
     val allSilent: Boolean get() = silent.load() >= SILENT_FEEDS
 
+    /** Which feeds are large after the round: those it read, and what was known of the others. */
+    val large: Set<Int> get() = before.orEmpty().filterTo(HashSet()) { it !in read } + read.filterValues { it }.keys
+
     // why: the host's turn comes first, so feeds that wait for a busy host take no fetch from the others
-    suspend fun run(feedUrl: String, fetch: suspend () -> Unit): Unit = hosts.getOrCreate(feedHost(feedUrl)) { Semaphore(FEEDS_PER_HOST) }.withPermit {
-        limit.run(large = { large.remove(feedUrl) }) { withContext(reading) { fetch() } }
+    suspend fun run(sub: Subscription, fetch: suspend () -> Unit): Unit = hosts.getOrCreate(feedHost(sub.creatorId)) { Semaphore(FEEDS_PER_HOST) }.withPermit {
+        val feed = sub.creatorId.hashCode()
+        val fetched = suspend { limit.run(large = { read[feed] == true }) { withContext(reading) { fetch() } } }
+        when {
+            before == null || sub.lastRefreshMillis == null || sub.failed -> unreadOnes.withPermit { fetched() }
+            feed in before -> largeOnes.withPermit { fetched() }
+            else -> fetched()
+        }
     }
 
-    /** The feed at [feedUrl] was answered, with [items] to store. */
+    /** The feed at [feedUrl] was answered, with [items] to store; none says nothing of its size. */
     fun heard(feedUrl: String, items: Int) {
         silent.store(0)
-        if (items >= LARGE_FEED) large += feedUrl
+        if (items > 0) read[feedUrl.hashCode()] = items >= LARGE_FEED
     }
 
     /** A feed failed with [error]; returns whether that was no answer. */

@@ -50,7 +50,7 @@ public data class SourceSilence(val sinceMillis: Long, val silent: Silent)
 /**
  * What the device knows about refreshing one source: calls by hour (last 24 h), whether it is under heavy load,
  * the last round (failures, channels skipped by upload cadence), the last round that checked every subscription, when a source limit lets it
- * retry, and what of it does not answer.
+ * retry, what of it does not answer, and the hash codes of the RSS feeds that were large when last read (null: no round has noted that yet).
  */
 @Serializable
 public data class SourceStats(
@@ -62,6 +62,7 @@ public data class SourceStats(
     val skippedByCadence: Int = 0,
     val retryAtMillis: Long? = null,
     val silence: SourceSilence? = null,
+    val large: Set<Int>? = null,
 )
 
 /** [count] added to the hour of [now]; hours older than 24 h dropped. */

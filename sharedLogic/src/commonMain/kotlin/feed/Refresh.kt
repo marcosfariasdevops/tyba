@@ -301,8 +301,10 @@ internal class Refresh(
                     val plan = planRound(all, channelSignals(), clock(), mode, prefs.prefValue(SmartUpdatesPref))
                     val sources = plan.due.map { it.source }.distinct()
                     val heavy = sources.filter { networkPolicy.isHeavyLoad(it) }.toSet()
-                    val silences = sources.associateWith { prefs.prefValue(sourceStatsPref(it)).silence }
-                    Round(this@Refresh, state, plan.copy(due = plan.due.unansweredLast(silences)), silences, all, heavy, onProgress, ::retryAt).also { round = it }.run()
+                    val stats = sources.associateWith { prefs.prefValue(sourceStatsPref(it)) }
+                    val silences = stats.mapValues { it.value.silence }
+                    val asked = plan.copy(due = plan.due.unansweredLast(silences))
+                    Round(this@Refresh, state, asked, silences, stats[RSS_SOURCE]?.large, all, heavy, onProgress, ::retryAt).also { round = it }.run()
                 }
             } catch (e: CancellationException) {
                 // why: only our own stop is swallowed; a cancelled caller still cancels the round without its finish, as before
@@ -435,6 +437,7 @@ private class Round(
     private val plan: RoundPlan,
     /** What of each source due did not answer in the rounds before; [plan] has those channels last. */
     private val silences: Map<String, SourceSilence?>,
+    largeFeeds: Set<Int>?,
     private val all: List<Subscription>,
     private val heavy: Set<String>,
     private val onProgress: (RefreshProgress) -> Unit,
@@ -448,7 +451,7 @@ private class Round(
     private val writes = RefreshWrites(refresh)
     private val uploads = Uploads(refresh)
     private val echo = RoundEcho()
-    private val feeds = FeedFetches(refresh.defaultDispatcher)
+    private val feeds = FeedFetches(refresh.defaultDispatcher, largeFeeds)
     private val tallies = plan.due.groupBy { it.source }.mapValues { (_, subs) -> SourceTally().also { it.total = subs.size } }
 
     // why: the callback runs outside the lock, with the counts captured inside it
@@ -515,7 +518,7 @@ private class Round(
             val (rss, ext) = plan.due.partition { it.source == RSS_SOURCE }
             val jobs = rss.map { sub ->
                 async {
-                    feeds.run(sub.creatorId) {
+                    feeds.run(sub) {
                         if (feeds.allSilent) return@run leave(listOf(sub))
                         val call = echo.ask()
                         runCatchingContained {
@@ -634,6 +637,7 @@ private class Round(
                     } else {
                         t?.silentAt?.let { SourceSilence(before.silence?.sinceMillis ?: it, t.silent) } ?: before.silence
                     },
+                    large = if (source == RSS_SOURCE && t != null) feeds.large else before.large,
                 ),
             )
             t?.retryAt?.let { retryAt(source, it) }
