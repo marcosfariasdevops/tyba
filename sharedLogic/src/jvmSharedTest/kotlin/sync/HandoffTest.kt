@@ -108,7 +108,7 @@ class HandoffTest {
             },
             // why: a's stored playback can sync before its live one. It never counts as playing, so a b that took it up and pressed play
             // before the live one came stayed at 600 s (#1867)
-            second = { b -> b.library.deviceSync.remote.await { it.values.firstOrNull { p -> p.playing } } },
+            second = { b -> b.library.deviceSync.remote.await { all -> Unit.takeIf { all.values.any { p -> p.playing } } } },
         )
         b.controller.nowPlaying.await { it?.takeIf { n -> n.item.itemId == "e1" && !n.loading } }
         assertEquals(600_000L, b.engine.state.value.positionMillis)
