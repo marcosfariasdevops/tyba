@@ -33,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.tracking_scale_1
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.tracking_scale_10d
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.tracking_scale_3
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.tracking_scale_5
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
@@ -63,23 +64,18 @@ import org.jetbrains.compose.resources.stringResource
 // why: one row per tracker, signing in via the browser (ADR 0005).
 @Composable
 fun TrackerRows(model: SettingsModel) {
-    val unreadable = rememberSecretState(model.prefs).unreadable
+    val secrets = rememberSecretState(model.prefs)
     SettingNote(stringResource(SettingsRes.string.trackers_privacy))
-    TrackerService.entries.forEach { TrackerRow(model, it, Setting.tracker(it), unreadable) }
+    TrackerService.entries.forEach { TrackerRow(model, it, Setting.tracker(it), secrets) }
 }
 
 @Composable
-private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: Setting, unreadable: Set<String>) {
+private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: Setting, secrets: SecretState) {
     val accountPref = trackerAccountPref(service)
     val account = rememberPref(model.prefs, accountPref).value
     val clientId = rememberPref(model.prefs, trackerClientIdPref(service)).value
     val signIn = model.trackerSignIns.current.collectAsStateWithLifecycle().value?.takeIf { it.service == service }
-    val signInLost = accountPref.key in unreadable
-    val warning: (@Composable () -> Unit)? = if (signInLost) {
-        { SavedSignInWarning() }
-    } else {
-        null
-    }
+    val warning = savedSignInWarning(secrets, accountPref.key)
     val uri = LocalUriHandler.current
     val nav = LocalShell.current.nav
     val scope = rememberCoroutineScope()

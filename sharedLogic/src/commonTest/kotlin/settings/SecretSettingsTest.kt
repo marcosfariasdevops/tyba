@@ -139,7 +139,7 @@ class SecretSettingsTest {
         val row = sealing.raw(ProxyPasswordPref.key)
         val plain = testGraph(db = db)
         assertEquals("", plain.prefs.prefValue(ProxyPasswordPref))
-        assertEquals(SecretState(SecretStore.UNAVAILABLE, setOf(ProxyPasswordPref.key)), plain.prefs.secretState.first())
+        assertEquals(SecretState(SecretStore.UNAVAILABLE, withheld = setOf(ProxyPasswordPref.key)), plain.prefs.secretState.first())
         assertFailsWith<SecretVaultException> { plain.prefs.set(ProxyPasswordPref, "other") }
         assertEquals(row, plain.raw(ProxyPasswordPref.key))
     }
@@ -162,7 +162,7 @@ class SecretSettingsTest {
         vault.available = false
         vault.failure = SecretFailure.LOCKED
         val lib = testGraph(db = db, secretVault = vault)
-        assertEquals(SecretState(SecretStore.UNAVAILABLE, setOf(ProxyPasswordPref.key), SecretFailure.LOCKED), lib.prefs.secretState.first())
+        assertEquals(SecretState(SecretStore.UNAVAILABLE, failure = SecretFailure.LOCKED, withheld = setOf(ProxyPasswordPref.key)), lib.prefs.secretState.first())
         vault.failure = SecretFailure.NOT_ENTITLED
         assertFailsWith<SecretVaultException> { lib.prefs.set(ProxyUserPref, "alice") }
         assertEquals(SecretFailure.NOT_ENTITLED, lib.prefs.secretState.first().failure)

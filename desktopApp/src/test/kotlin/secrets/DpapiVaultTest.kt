@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.secrets
 import com.sun.jna.Memory
 import com.sun.jna.Pointer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -218,6 +219,28 @@ class DpapiVaultTest {
         File(dir, DPAPI_KEY_FILE).writeBytes(byteArrayOf(1, 2, 3))
         val e = assertFailsWith<SecretVaultException> { dpapiVault(dir, io = UnconfinedTestDispatcher(testScheduler)).seal(plain, aad) }
         assertTrue(e.message.orEmpty().contains("DPAPI is not available"))
+    }
+
+    private fun unprotectFailingWith(error: Int): Dpapi = WindowsDpapi(loadCrypt32 = { RefusingCrypt32() }, loadKernel32 = { RecordingKernel32() }, lastError = { error })
+
+    @Test fun aRefusalThatMeansTheBlobNeverOpensIsKeyLost() {
+        // ERROR_INVALID_DATA, ERROR_INVALID_PARAMETER and NTE_BAD_KEY_STATE
+        for (error in listOf(13, 87, 0x8009000B.toInt())) assertNull(unprotectFailingWith(error).unprotect(byteArrayOf(1), DPAPI_ENTROPY), "error $error")
+    }
+
+    @Test fun anyOtherUnprotectFailureIsNoStoreAndLeavesTheKeyInPlace() = runTest {
+        val dir = dir()
+        val sealed = dpapiVault(dir, InMemoryDpapi(), counting(), io = UnconfinedTestDispatcher(testScheduler)).seal(plain, aad)
+        val blob = File(dir, DPAPI_KEY_FILE).readBytes()
+        // ERROR_FILE_NOT_FOUND (the user's profile is not loaded), ERROR_NOT_ENOUGH_MEMORY, RPC_S_SERVER_UNAVAILABLE and no code at all
+        for (error in listOf(2, 8, 1722, 0)) {
+            val e = assertFailsWith<SecretVaultException> { dpapiVault(dir, unprotectFailingWith(error), counting(), io = UnconfinedTestDispatcher(testScheduler)).seal(plain, aad) }
+            assertEquals(SecretFailure.STORE_FAILED, e.reason)
+            assertTrue(e.message.orEmpty().contains("error $error"))
+        }
+        assertEquals(listOf(DPAPI_KEY_FILE), dir.list().orEmpty().toList())
+        assertContentEquals(blob, File(dir, DPAPI_KEY_FILE).readBytes())
+        assertContentEquals(plain, dpapiVault(dir, InMemoryDpapi(), counting(), io = UnconfinedTestDispatcher(testScheduler)).open(sealed, aad))
     }
 
     @Test fun aDataBlobCarriesItsBytesAndSize() {
