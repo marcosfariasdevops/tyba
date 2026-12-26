@@ -16,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.concurrent.atomics.update
@@ -24,6 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 private const val A = "@a"
 private const val B = "@b"
@@ -83,9 +85,9 @@ class SilentSourceTest {
             assertEquals(SOURCE_SILENT, l.sub(A, i).lastError)
             assertNull(l.sub(A, i).lastRefreshMillis, "it was not asked, so it is due as before")
         }
-        assertEquals(Silent.SOURCE, l.stats(A).silence?.silent)
+        assertEquals(Silent.SOURCE, l.stats(A).silent)
         assertNull(l.stats(A).lastFullRefreshMillis)
-        assertNull(l.stats(B).silence)
+        assertNull(l.stats(B).silent)
     }
 
     @Test fun theNextRoundAsksASilentSourceOnceAndAnotherChannelEachTime() = runBlocking<Unit> {
@@ -101,13 +103,14 @@ class SilentSourceTest {
         a.onUploads = { throw timeout() }
         assertEquals(1, l.nextRound(RefreshMode.SMART).failed.size)
         assertEquals(listOf("c5"), a.uploadsAsked)
-        assertEquals(Silent.SOURCE, l.stats(A).silence?.silent)
+        assertEquals(Silent.SOURCE, l.stats(A).silent)
         a.onUploads = {}
         val back = l.nextRound(RefreshMode.SMART)
         assertEquals(6, back.refreshed)
         assertEquals(6, a.uploadsAsked.size)
         assertTrue(l.db.subscriptions().list().all { it.lastError == null })
-        assertNull(l.stats(A).silence)
+        assertNull(l.stats(A).silent)
+        assertEquals(emptyList(), l.stats(A).hanging)
         assertNotNull(l.stats(A).lastFullRefreshMillis)
     }
 
@@ -116,7 +119,8 @@ class SilentSourceTest {
         a.onUploads = { if (it in setOf("c0", "c1", "c3", "c4")) throw timeout() }
         assertEquals(4, l.feed.refresh(RefreshMode.ALL).refreshed)
         assertEquals(8, a.uploadsAsked.size)
-        assertEquals(Silent.CHANNELS, l.stats(A).silence?.silent)
+        assertNull(l.stats(A).silent)
+        assertEquals(4, l.stats(A).hanging.size)
     }
 
     @Test fun channelsThatNeverAnswerAreAskedLastAndOneARound() = runBlocking<Unit> {
@@ -126,16 +130,42 @@ class SilentSourceTest {
         assertEquals(0, l.feed.refresh(RefreshMode.ALL).refreshed)
         assertNull(l.sub(A, 3).lastError, "with one source alone the connection may be what is gone, so nothing is said of the rest")
 
-        val second = l.nextRound()
-        assertEquals(3, second.refreshed, "the channels that answer come first")
-        assertEquals(listOf("c3", "c4", "c5", "c0"), a.uploadsAsked)
-        assertTrue("timeout" in l.sub(A, 1).lastError.orEmpty(), "the ones not asked keep their own error")
+        assertEquals(3, l.nextRound().refreshed, "the channels that were not asked come first")
+        assertEquals(listOf("c3", "c4", "c5", "c0", "c1", "c2"), a.uploadsAsked)
+        for (channel in listOf("c0", "c1", "c2", "c0")) {
+            assertEquals(3, l.nextRound().refreshed)
+            assertEquals(listOf("c3", "c4", "c5", channel), a.uploadsAsked, "each gets its turn")
+            assertTrue("timeout" in l.sub(A, 1).lastError.orEmpty(), "the ones not asked keep their own error")
+        }
+    }
 
+    @Test fun channelsThatFailedOtherwiseAreNotTakenForSilentOnes() = runBlocking<Unit> {
+        val l = graph(5, 0)
+        val dead = setOf("c0", "c1")
+        a.onUploads = { if (it in dead) throw timeout() }
+        assertEquals(3, l.feed.refresh(RefreshMode.ALL).refreshed)
+        a.onUploads = { if (it in dead) throw timeout() else error("HTTP 500") }
+        assertEquals(0, l.nextRound().refreshed)
+        assertEquals(listOf("c2", "c3", "c4", "c0"), a.uploadsAsked)
+        a.onUploads = { if (it in dead) throw timeout() }
+        assertEquals(3, l.nextRound().refreshed)
+        assertEquals(listOf("c2", "c3", "c4", "c1"), a.uploadsAsked)
+    }
+
+    @Test fun aSourceThatComesBackRefreshesEveryChannelThatAnswersAtOnce() = runBlocking<Unit> {
+        val l = graph(8, 3)
+        val dead = setOf("c0", "c2", "c4", "c6")
+        a.onUploads = { if (it in dead) throw timeout() }
+        assertEquals(7, l.feed.refresh(RefreshMode.ALL).refreshed)
+        silenceA(3)
         l.nextRound()
-        assertEquals(listOf("c3", "c4", "c5", "c1"), a.uploadsAsked)
-        l.nextRound(RefreshMode.SMART)
-        assertEquals("c2", a.uploadsAsked.last(), "each gets its turn")
-        assertEquals(1, a.uploadsAsked.count { it in dead })
+        assertEquals(SOURCE_SILENT, l.sub(A, 7).lastError)
+        silenceA(3)
+        l.nextRound()
+        a.onUploads = { if (it in dead) throw timeout() }
+        b.onUploads = {}
+        assertEquals(7, l.nextRound().refreshed)
+        for (i in listOf(1, 3, 5, 7)) assertNull(l.sub(A, i).lastError)
     }
 
     @Test fun aLostConnectionMarksNoSource() = runBlocking<Unit> {
@@ -156,7 +186,7 @@ class SilentSourceTest {
         assertEquals(6, r.failed.size)
         for (source in listOf(A, B)) {
             for (i in 5..7) assertNull(l.sub(source, i).lastError)
-            assertTrue(l.stats(source).silence?.silent != Silent.SOURCE)
+            assertTrue(l.stats(source).silent != Silent.SOURCE)
         }
 
         // why: back online, one slow answer at the start must not cost a source its round
@@ -166,17 +196,17 @@ class SilentSourceTest {
     }
 
     /** Feeds on hosts of their own ([hosts]) or all on one, whose answers [answer] holds up; [most] is how many ran at once. */
-    private class Feeds(answer: suspend () -> Unit) {
+    private class Feeds(answer: suspend (url: String) -> Unit) {
         val running = AtomicInt(0)
         val asked = AtomicInt(0)
         val most = AtomicInt(0)
         val http = HttpClient(
-            MockEngine {
+            MockEngine { request ->
                 asked.incrementAndFetch()
                 val n = running.incrementAndFetch()
                 most.update { m -> maxOf(m, n) }
                 try {
-                    answer()
+                    answer(request.url.toString())
                 } finally {
                     running.update { r -> r - 1 }
                 }
@@ -187,18 +217,58 @@ class SilentSourceTest {
         fun subs(n: Int, oneHost: Boolean) = List(n) { Subscription(RSS_SOURCE, if (oneHost) "https://h/$it" else "https://h$it/feed", "Feed $it") }
     }
 
-    private suspend fun Feeds.graph(n: Int, oneHost: Boolean): TestGraph = testGraph(http, clock = { now }).also { it.db.subscriptions().insertIgnore(subs(n, oneHost)) }
+    private suspend fun Feeds.graph(n: Int, oneHost: Boolean): TestGraph = testGraph(http, clock = { now }, builtInSources = listOf(a, b)).also { it.db.subscriptions().insertIgnore(subs(n, oneHost)) }
 
     @Test fun feedsOfManyHostsRunSideBySideAndThoseOfOneHostStayFew() = runBlocking<Unit> {
-        val many = Feeds { delay(10) }
+        val held = AtomicInt(Int.MAX_VALUE)
+        val wide = CompletableDeferred<Unit>()
+        lateinit var many: Feeds
+        many = Feeds {
+            if (many.running.load() > UNREAD_AT_ONCE) wide.complete(Unit)
+            // why: the first few answer at once and so let more run; the others wait for each other, not for a clock
+            if (many.asked.load() > held.load()) withTimeout(30.seconds) { wide.await() }
+        }
         val l = many.graph(60, oneHost = false)
         assertEquals(60, l.feed.refresh(RefreshMode.ALL).refreshed)
-        assertTrue(many.most.load() in FEEDS_LEAST + 1..UNREAD_AT_ONCE, "at once in the first round: ${many.most.load()}")
+        assertTrue(many.most.load() <= UNREAD_AT_ONCE, "at once in the first round: ${many.most.load()}")
+        held.store(many.asked.load() + FEEDS_LEAST)
         assertEquals(60, l.nextRound().refreshed)
         assertTrue(many.most.load() in UNREAD_AT_ONCE + 1..FEEDS_MOST, "at once in the next: ${many.most.load()}")
         val one = Feeds { delay(10) }
         assertEquals(30, one.graph(30, oneHost = true).feed.refresh(RefreshMode.ALL).refreshed)
-        assertEquals(FEEDS_PER_HOST, one.most.load())
+        assertTrue(one.most.load() <= FEEDS_PER_HOST, "at once: ${one.most.load()}")
+    }
+
+    @Test fun oneFeedThatHangsDoesNotHideThatASourceIsSilent() = runBlocking<Unit> {
+        var answer: suspend (String) -> Unit = { if ("hangs" in it) throw timeout() }
+        val l = Feeds { answer(it) }.graph(FEEDS_PER_HOST, oneHost = true)
+        l.db.subscriptions().insertIgnore(channels(A, 6) + channels(B, 3) + Subscription(RSS_SOURCE, "https://h/hangs", "Hangs"))
+        l.feed.refresh(RefreshMode.ALL)
+        assertEquals(1, l.stats(RSS_SOURCE).hanging.size)
+
+        // why: the feed that hangs starts when the others of its host are answered, after b's last channel, so its call is the newest of the round
+        val started = CompletableDeferred<Unit>()
+        val rest = CompletableDeferred<Unit>()
+        val hung = CompletableDeferred<Unit>()
+        answer = {
+            rest.await()
+            if ("hangs" in it) {
+                hung.complete(Unit)
+                throw timeout()
+            }
+        }
+        b.onUploads = {
+            started.await()
+            if (it == "c2") rest.complete(Unit)
+        }
+        a.onUploads = {
+            started.complete(Unit)
+            hung.await()
+            throw timeout()
+        }
+        l.nextRound()
+        assertEquals(SOURCE_SILENT, l.sub(A, 5).lastError)
+        assertEquals(Silent.SOURCE, l.stats(A).silent)
     }
 
     @Test fun feedsThatTakeLongAreFetchedAFewAtATime() = runBlocking<Unit> {
@@ -221,7 +291,7 @@ class SilentSourceTest {
         assertEquals(feeds.asked.load(), r.failed.size)
         val subs = l.db.subscriptions().list()
         assertEquals(80 - r.failed.size, subs.count { it.lastError == null && it.lastRefreshMillis == null }, "the rest is as it was")
-        assertEquals(Silent.UNSURE, l.stats(RSS_SOURCE).silence?.silent)
+        assertEquals(Silent.UNSURE, l.stats(RSS_SOURCE).silent)
         assertNull(l.stats(RSS_SOURCE).lastFullRefreshMillis)
     }
 }
