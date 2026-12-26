@@ -16,6 +16,9 @@
     <string name="torrents_needs_wifi">Torrents are waiting for Wi-Fi.</string>
     <string name="torrents_needs_route">Torrents are waiting for a proxy or the tunnel.</string>
     <string name="torrents_route_down">The tunnel is down, so torrents are waiting.</string>
+    <string name="torrents_wait_wifi">Waiting for Wi-Fi</string>
+    <string name="torrents_wait_route">Waiting for a proxy or the tunnel</string>
+    <string name="torrents_wait_tunnel">Waiting for the tunnel to connect</string>
     <string name="torrent_source_name">Torrent</string>
     <string name="torrents_unavailable">This version of Tyba cannot open torrents.</string>
 </resources>

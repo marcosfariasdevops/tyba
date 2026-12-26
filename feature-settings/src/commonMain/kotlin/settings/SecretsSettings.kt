@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -26,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_tr
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_no_store
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_not_saved
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_sign_in_unreadable
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_sign_in_withheld
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_android_keystore
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_keychain
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_locked
@@ -84,7 +84,7 @@ fun SecretsRow(model: SettingsModel) {
     SettingRow(
         Setting.secrets,
         hint = null,
-        modifier = Modifier.testTag("secrets-row").focusable(),
+        modifier = Modifier.testTag("secrets-row"),
         supporting = { SecretSupport(support, warning) },
     )
     if (state.unreadable.isNotEmpty()) {
@@ -96,9 +96,12 @@ fun SecretsRow(model: SettingsModel) {
     }
 }
 
-/** The short warning on a sign-in row whose sealed value no longer opens. */
-@Composable
-fun SavedSignInWarning() = WarningLine(stringResource(SettingsRes.string.secrets_sign_in_unreadable))
+/** The short warning on the row of the sign-in kept under [keys]: to enter it again when it no longer opens, or that it is kept while the store withholds it; null when it reads. */
+fun savedSignInWarning(state: SecretState, vararg keys: String): (@Composable () -> Unit)? = when {
+    keys.any { it in state.unreadable } -> SettingsRes.string.secrets_sign_in_unreadable
+    keys.any { it in state.withheld } -> SettingsRes.string.secrets_sign_in_withheld
+    else -> null
+}?.let { text -> { WarningLine(stringResource(text)) } }
 
 @Composable
 private fun SecretSupport(text: String, warning: Boolean) {

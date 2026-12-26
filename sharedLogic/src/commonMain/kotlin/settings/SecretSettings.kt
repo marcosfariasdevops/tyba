@@ -42,9 +42,10 @@ public enum class SecretStore {
 
 /**
  * [store], and the secret settings whose sealed value does not open (a lost key): they read as unset until the user signs in or imports again.
- * [failure] is what the store last failed with, while it is [SecretStore.UNAVAILABLE] and this device has one.
+ * [failure] is what the store last failed with, while it is [SecretStore.UNAVAILABLE] and this device has one. [withheld] are those the store
+ * cannot be asked for now: they read as unset too, and may open later, so nothing asks the user to enter them again.
  */
-public data class SecretState(val store: SecretStore, val unreadable: Set<String> = emptySet(), val failure: SecretFailure? = null)
+public data class SecretState(val store: SecretStore, val unreadable: Set<String> = emptySet(), val failure: SecretFailure? = null, val withheld: Set<String> = emptySet())
 
 /** What a secret setting's row holds, for a caller that must not take a value the store withholds for one that is not there. */
 internal sealed interface SecretRead {
@@ -94,7 +95,8 @@ internal class SecretSettings(private val dao: SettingsDao, private val vault: S
 
     fun state(): Flow<SecretState> = combine(dao.observeAll(), failed) { rows, _ ->
         val sealed = rows.filter { it.value.startsWith(SEALED_PREFIX) }
-        val unreadable = sealed.filter { reveal(it.key, it.value) == null }.map { it.key }.toSet()
+        val found = sealed.map { it.key to read(it.key, it.value) }
+        fun keysOf(read: SecretRead) = found.filter { it.second == read }.map { it.first }.toSet()
         // why: read after the rows, whose opening is what tells whether the store answers
         val failure = failed.value
         val store = when {
@@ -102,7 +104,7 @@ internal class SecretSettings(private val dao: SettingsDao, private val vault: S
             failure != null -> SecretStore.UNAVAILABLE
             else -> SecretStore.SEALED
         }
-        SecretState(store, unreadable, failure)
+        SecretState(store, keysOf(SecretRead.Lost), failure, keysOf(SecretRead.Withheld))
     }
 
     /** Seals the plain secret rows and marks the scrub pending, in one write transaction; how many it sealed. None without a vault. */

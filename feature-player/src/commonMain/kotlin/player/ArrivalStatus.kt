@@ -26,15 +26,16 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_looking
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_people
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_people_speed
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_route
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_starting
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_tunnel
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_waiting
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_wifi
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Arrival
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivalHold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_wait_route
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_wait_tunnel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_wait_wifi
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -47,9 +48,9 @@ internal fun speedText(bytesPerSecond: Long): String = if (bytesPerSecond >= 1_0
 fun ArrivalStatus(arrival: Arrival, started: Boolean, modifier: Modifier = Modifier) {
     val people = arrival.people
     val title = when (arrival.hold) {
-        ArrivalHold.WIFI -> PlayerRes.string.player_arrival_wifi
-        ArrivalHold.ROUTE -> PlayerRes.string.player_arrival_route
-        ArrivalHold.TUNNEL -> PlayerRes.string.player_arrival_tunnel
+        ArrivalHold.WIFI -> CoreRes.string.torrents_wait_wifi
+        ArrivalHold.ROUTE -> CoreRes.string.torrents_wait_route
+        ArrivalHold.TUNNEL -> CoreRes.string.torrents_wait_tunnel
         null if people == 0 -> PlayerRes.string.player_arrival_looking
         null -> if (started) PlayerRes.string.player_arrival_waiting else PlayerRes.string.player_arrival_starting
     }

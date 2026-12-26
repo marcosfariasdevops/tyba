@@ -38,6 +38,7 @@ import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.MAX_TORRENT_FILE_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.MAX_TORRENT_LINK
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsUnavailableException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.cleanTorrentName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
@@ -98,7 +99,7 @@ private fun AddDialog(events: TorrentsEvents, opened: TorrentRequest?, onAdded: 
     var text by remember(opened) { mutableStateOf(typed((opened as? TorrentRequest.Link)?.text.orEmpty())) }
     var file by remember(opened) { mutableStateOf(opened as? TorrentRequest.File) }
     // why: what is wrong with a torrent could name what is in it, so the dialog only says that it is not one
-    val add = rememberActionRunner(describe = { getString(Res.string.torrents_add_file_bad) })
+    val add = rememberActionRunner(describe = { if (it is TorrentsUnavailableException) getString(CoreRes.string.torrents_unavailable) else getString(Res.string.torrents_add_file_bad) })
     val link = remember(text) { torrentLink(text) }
     val chosen = file
     val picker = rememberFilePickerLauncher(type = FileKitType.File(extensions = setOf("torrent"))) { picked ->

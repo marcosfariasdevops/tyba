@@ -83,6 +83,9 @@ public class AddedTorrents(
     /** Every one, the last added first. */
     public val all: Flow<List<AddedTorrent>> = combine(sorted(db.torrents().observeAll()) { rows -> rows.map { it.shown() } }, searches) { list, now -> list.map { it.searched(now) } }.distinctUntilChanged()
 
+    /** How many there are, without reading what is in them. */
+    public val count: Flow<Int> = db.torrents().count().distinctUntilChanged()
+
     /** The one with [id]; null when it is not there. */
     public fun torrent(id: String): Flow<AddedTorrent?> = combine(sorted(db.torrents().observe(id)) { it?.shown() }, searches) { torrent, now -> torrent?.searched(now) }.distinctUntilChanged()
 
@@ -97,7 +100,7 @@ public class AddedTorrents(
         return link.id
     }
 
-    /** Adds the torrent of a `.torrent` [file] and returns its id; its list of files is known at once. Throws [IOException] when it is not one, and [TorrentsOffException] while torrents are off. */
+    /** Adds the torrent of a `.torrent` [file] and returns its id; its list of files is known at once. Throws [IOException] when it is not one, and as [Torrents.details] does. */
     public suspend fun add(file: ByteString): String {
         if (file.size > MAX_TORRENT_FILE_BYTES) throw IOException("The file is too large for a torrent")
         val details = torrents.details(TorrentSource.File(file))

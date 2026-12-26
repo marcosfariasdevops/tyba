@@ -110,6 +110,12 @@ class DesktopWebViewTest {
         assertEquals(emptyList(), parseCookieHeaderPairs("a=1", ""))
     }
 
+    @Test fun helperDoesNotTakeTheJvmOptionsOfTheAppLauncher() {
+        val environment = mutableMapOf("JAVA_TOOL_OPTIONS" to "-XX:AOTMode=record -XX:AOTConfiguration=/cache/conf", "HOME" to "/home/me")
+        dropLauncherOptions(environment)
+        assertEquals(mapOf("HOME" to "/home/me"), environment.toMap())
+    }
+
     @Test fun wkWebViewAvailabilityRequiresMacOS14OrLater() {
         assertFalse(WkWebViewDriver.isMacOS14OrLater("13.6.9"))
         assertFalse(WkWebViewDriver.isMacOS14OrLater("10.15"))

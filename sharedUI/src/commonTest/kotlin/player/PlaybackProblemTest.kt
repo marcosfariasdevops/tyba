@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDiskException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentNobodyException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpaceException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOffException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsUnavailableException
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,6 +41,7 @@ class PlaybackProblemTest {
         assertEquals(PlaybackProblem.SPACE, playbackProblem(TorrentSpaceException(2, 1)))
         assertEquals(PlaybackProblem.DISK, playbackProblem(TorrentDiskException()))
         assertEquals(PlaybackProblem.TORRENTS_OFF, playbackProblem(TorrentsOffException()))
+        assertEquals(PlaybackProblem.TORRENTS_UNAVAILABLE, playbackProblem(TorrentsUnavailableException()))
         assertEquals(PlaybackProblem.DISK, playbackProblem(TelegramException(TelegramRefusal.Full)))
         assertEquals(PlaybackProblem.NETWORK, playbackProblem(TelegramException(TelegramRefusal.NoAnswer)))
         assertEquals(PlaybackProblem.TELEGRAM_PAUSE, playbackProblem(TelegramException(TelegramRefusal.TooMany(null))))

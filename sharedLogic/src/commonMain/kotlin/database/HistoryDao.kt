@@ -131,6 +131,9 @@ public interface HistoryDao {
     @Query("DELETE FROM history")
     public suspend fun deleteAll()
 
+    @Query("SELECT itemId FROM history WHERE source = :source")
+    public suspend fun itemIds(source: String): List<String>
+
     @Query("SELECT DISTINCT source FROM history")
     public suspend fun sources(): List<String>
 
