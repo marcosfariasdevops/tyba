@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetRows
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,6 +52,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -110,6 +112,8 @@ internal class HistoryViewModel(
     gate: ContentGateUseCase,
     actions: ItemActions,
     private val art: WorkArtUseCase,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher], for narrowing the rows in memory. */
+    defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     /** What an item's menu does on the entries. */
     val menu: ItemMenuEvents = actions.menuEvents()
@@ -167,7 +171,7 @@ internal class HistoryViewModel(
             hiddenBy = c.hiddenBy,
             art = a,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), HistoryUiState(density = density.value, filter = filters.now))
+    }.flowOn(defaultDispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), HistoryUiState(density = density.value, filter = filters.now))
 
     fun search(text: String) {
         query = text
