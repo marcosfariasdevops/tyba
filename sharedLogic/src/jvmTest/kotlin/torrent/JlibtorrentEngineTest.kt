@@ -320,6 +320,21 @@ class JlibtorrentEngineTest {
         repeat(100) { engine.open(swarm.file).remove(keepData = true) }
     }
 
+    // why: libtorrent keeps what came of a neighbour nobody chose in a file of its own, and wrote it again after the data was deleted
+    @Test fun aRemovedTorrentLeavesNothingEvenLater() = Swarm(joined = true).use { joined ->
+        session(TorrentRoute.Direct) { engine ->
+            repeat(30) {
+                val torrent = engine.open(joined.file)
+                val one = torrent.files().first()
+                // The piece it shares with the next file is here, and the rest of it is not
+                torrent.reader(one).use { reader -> reader.read(one.size - 1000, ByteArray(1000)) }
+                torrent.remove()
+                delay(50)
+                assertEquals(emptyList(), folder.resolve("data").toFile().walk().filter { it.isFile }.toList(), "round $it")
+            }
+        }
+    }
+
     // why: where the system gives no file a second name, as on Android, the finished file is a copy beside the shared data
     @Test fun aFileWithoutRoomForItsCopyIsNotFetched() {
         val engine = JlibtorrentEngine(link = { _, _ -> throw IOException("no links") }) { 4_000_000 }
