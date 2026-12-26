@@ -113,7 +113,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: gh workflow run nightly-report.yml --ref "$GITHUB_REF_NAME" -f run-id="$GITHUB_RUN_ID"
 
-  # why: only macOS links the iOS app, which takes over an hour; in a run of its own, since a job here that got no runner starts again only once
+  # why: only macOS links the iOS app, which takes about an hour; in a run of its own, since a job here that got no runner starts again only once
   # this whole run is over (nightly-report.yml), and site waits for those jobs. That run attaches the .ipa to the tag's release
   ios:
     needs: gate

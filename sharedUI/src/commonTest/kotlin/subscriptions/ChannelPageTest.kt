@@ -70,6 +70,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -144,6 +145,19 @@ globalThis.extension = {
 
     // why: a card is read by one description, a row by its texts
     private fun item(title: String) = hasText(title, substring = true) or hasContentDescription(title, substring = true)
+
+    // why: #1739 counts a stored row by its extension's most adult source; what a page fetches from a source is not one
+    @Test fun aChannelPageOfAGeneralSourceBesideAnAdultOneShowsItsUploads() = runComposeUiTest(420, 1000) {
+        val graph = testGraph()
+        val manifest = """{"id":"t.ext","name":"Lamp Source","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"],"sources":[{"id":"calm","name":"Calm"},{"id":"night","name":"Night","audience":"adult"}]}"""
+        val gate = runBlocking {
+            graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
+            graph.gatekeeper.contentGate().first()
+        }
+        open(graph, remote, gate = gate)
+        waitUntilAtLeastOneExists(item("First film"), 10_000)
+        onAllNodesWithTag("gate-empty").assertCountEquals(0)
+    }
 
     @Test fun theSourcesTabsAndAboutAreOneRowAndTheNameShowsOnce() = runComposeUiTest(420, 1000) {
         open(remoteGraph(), remote)

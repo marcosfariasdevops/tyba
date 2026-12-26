@@ -58,6 +58,8 @@ Builds, assinatura e como a interface muda entre as plataformas: [Plataformas](d
 
 Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases): escolha o universal `tyba-<versão>-android.apk` ou o APK menor específico para a ABI do seu aparelho (`arm64-v8a`, `armeabi-v7a`, `x86_64` ou `x86`).
 
+Um cliente F-Droid também instala e atualiza o app, pelo repositório do próprio Tyba: adicione `https://marcosfariasdevops.github.io/tyba/fdroid/repo` ou use o botão da [página do projeto](https://marcosfariasdevops.github.io/tyba/pt-br/#android).
+
 ### iPhone e iPad (iOS 17+)
 
 Baixe `tyba-<versão>-ios.ipa` nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) e instale pelo computador. O arquivo não é assinado, então use uma ferramenta que o assine com a sua própria conta Apple, como o [iloader](https://github.com/nab138/iloader). O Tyba não está na App Store. Com uma conta Apple gratuita a assinatura dura 7 dias, e instalar de novo a renova.

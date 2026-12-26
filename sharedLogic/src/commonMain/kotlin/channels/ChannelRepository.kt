@@ -207,7 +207,7 @@ internal class RoomChannelRepository(
 
     override suspend fun uploads(source: String, creatorId: String, cursor: String?): Page<Item> = sourceCalls.callSource(source) { it.uploads(creatorId, cursor) }
 
-    override fun localItems(source: String, creatorId: String): Flow<List<FeedItem>> = gatekeeper.gated(db.feed().observeByCreator(source, creatorId))
+    override fun localItems(source: String, creatorId: String): Flow<List<FeedItem>> = gatekeeper.gatedOnPage(db.feed().observeByCreator(source, creatorId))
 
     override fun visibleLocalItems(source: String, creatorId: String): Flow<List<FeedItem>> = combine(localItems(source, creatorId), distractions()) { items, d -> items.filterNot { d.hides(Surface.CHANNEL_PAGE, it.candidate()) } }
 

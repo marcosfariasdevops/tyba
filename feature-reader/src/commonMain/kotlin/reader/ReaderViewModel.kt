@@ -125,9 +125,9 @@ class ReaderViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
 
     // why: a chapter with no work has none beside it
-    private val before = ref?.let { r -> NeighbourLookup(chapter.source, flowOf(Unit)) { _, further -> series.readerPrevious(chapter.source, r, chapter.itemId, further) } }
+    private val before = ref?.let { r -> NeighbourLookup(chapter.source, chapter.sourceId, flowOf(Unit)) { _, further -> series.readerPrevious(chapter.source, r, chapter.itemId, further) } }
     private val after = ref?.let { r ->
-        NeighbourLookup(chapter.source, workReader.setting(SkipReadPref, chapter.source, r.seriesId)) { skipRead, further ->
+        NeighbourLookup(chapter.source, chapter.sourceId, workReader.setting(SkipReadPref, chapter.source, r.seriesId)) { skipRead, further ->
             series.readerNext(chapter.source, r, chapter.itemId, skipRead, further)
         }
     }

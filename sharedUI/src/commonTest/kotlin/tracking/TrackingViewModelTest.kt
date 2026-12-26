@@ -316,6 +316,14 @@ class TrackingViewModelTest : UiTest() {
         assertNull(state.hiddenBy(gate, CollectionList()))
     }
 
+    @Test fun aSavedWorkGoesByTheMostAdultSourceOfItsExtension() {
+        val gate = ContentGate(max = ContentRating.SUGGESTIVE, storedAdultSources = setOf("x"))
+        val work = TrackedWork("x", "w", ContentType.VIDEO, "w", addedAtMillis = 1, updatedAtMillis = 1)
+        val state = TrackingUiState(rows = listOf(work))
+        assertEquals(ContentVisibility.HIDE, state.visibility(gate, work))
+        assertEquals(HiddenBy.AGE_LIMIT, state.hiddenBy(gate, CollectionList()))
+    }
+
     @Test fun theGateKeepsABlurredWorkAndSaysSo() = runTest {
         val state = stateWithAnAdultWork()
         val gate = openGate.copy(sfwMode = true, style = SfwStyle.BLUR)

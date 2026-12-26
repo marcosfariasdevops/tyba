@@ -11,11 +11,19 @@ The project's page, <https://marcosfariasdevops.github.io/tyba/>, is an [Astro](
 
 ## Downloads
 
-`site/src/release.ts` asks the GitHub API, while the page is built, for the newest release that has every package, and the page links straight to the files. A release still being uploaded is skipped. The iOS file comes over an hour after the others, so the page offers the previous one until `.github/workflows/ios.yml` attaches it and starts a new build. The script in the page only picks the button for the visitor's system; without it, the button leads to the list of downloads. Visitors' browsers never call GitHub's API, and the page loads nothing from another host.
+`site/src/release.ts` asks the GitHub API, while the page is built, for the newest release that has every package, and the page links straight to the files. A release still being uploaded is skipped. The iOS file comes some time after the others, so the page offers the previous one until `.github/workflows/ios.yml` attaches it and starts a new build. The script in the page only picks the button for the visitor's system; without it, the button leads to the list of downloads. Visitors' browsers never call GitHub's API, and the page loads nothing from another host.
 
 ## AltStore and SideStore source
 
 The page serves `altstore.json`, which AltStore Classic and SideStore read to install and update the iPhone and iPad app; the iOS row has a button for each to add it. `site/src/altstore.ts` lists, newest first, the releases among the ten newest that have `tyba-<version>-ios.ipa`, so it follows each release with the rest of the page. The permissions it declares are the usage descriptions of `iosApp/Tyba/Info.plist`, since these apps refuse a file whose permissions differ. Its address never changes, because people's apps keep it. AltStore PAL is another format, for notarized apps, and the source does not serve it.
+
+## F-Droid repository
+
+The page serves Tyba's own F-Droid repository at `fdroid/repo`, which F-Droid clients read to install and update the Android app; the Android row has a button that adds it. It is not the official F-Droid catalogue. Its address never changes, because people's clients keep it.
+
+- `scripts/release/fdroid-repo.sh` builds it with fdroidserver (pinned in `packaging/fdroid/requirements.txt` and `build-requirements.txt`) from the APKs of the newest release that has one for every ABI, without the universal one. The APKs keep the release's signature, so someone who installed one from GitHub or Obtainium updates without reinstalling. The app's texts for it are in `packaging/fdroid/metadata`.
+- The index is signed with the APK's release key (the `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASS` secrets), and `site.yml` carries that certificate's fingerprint. So the page's publication holds the key that signs app updates, in a job that runs no npm package. `scripts/release/fdroid-key.sh` moves the index to a key of its own, setting the `FDROID_KEYSTORE_B64` and `FDROID_KEYSTORE_PASS` secrets and the `FDROID_FINGERPRINT` variable; everyone who added the repository then has to add it again.
+- A pull request that runs the workflow builds the repository with a throwaway key and publishes nothing.
 
 ## App captures
 
@@ -28,6 +36,6 @@ The captures are the app's own screens, drawn offscreen in the dark theme at twi
 
 ## Publishing
 
-`.github/workflows/site.yml` builds and tests the page on a pull request that touches `site/` or `iosApp/Tyba/Info.plist`. On a push to `dev` that touches either, the same build goes to GitHub Pages, but only when Pages is on for the repository (Settings > Pages > Source: GitHub Actions): that setting is what puts the site online or takes it down. The last job of `.github/workflows/release.yml` starts the workflow again, so the version and the links follow each release.
+`.github/workflows/site.yml` builds and tests the page on a pull request that touches `site/`, `iosApp/Tyba/Info.plist`, `scripts/release/fdroid-repo.sh` or `packaging/fdroid/`. On a push to `dev` that touches any of them, the same build goes to GitHub Pages, with the repository, but only when Pages is on for the repository (Settings > Pages > Source: GitHub Actions): that setting is what puts the site online or takes it down. The last job of `.github/workflows/release.yml` starts the workflow again, so the version and the links follow each release.
 
 To work on it: `npm ci`, `npm run dev` and `npm test` in `site/`, with Node 24.

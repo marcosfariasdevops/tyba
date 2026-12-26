@@ -474,8 +474,14 @@ jobs:
     permissions:
       contents: read
       actions: write
+    name: compile-${{ matrix.side }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # why: one runner compiled the JVM and the Android side of every affected module, about 15 min; neither side needs the other
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [jvm, android]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -502,21 +508,31 @@ jobs:
       - name: compile
         env:
           TASKS: ${{ needs.checks.outputs.compile }}
+          SIDE: ${{ matrix.side }}
         # why: each JVM test compilation names its module's JVM test task (jvmTest in a KMP module, test in a JVM one); Android host
         # tests and coverage stay on the milestone's pull request into dev (#1450)
         run: |
-          tests=$(printf '%s\n' $TASKS | sed -n 's/:compileTestKotlinJvm$/:jvmTest/p; s/:compileTestKotlin$/:test/p')
-          ./gradlew --continue $TASKS $tests
+          # why: the Android tasks are compileAndroid*, and the app's compile<Variant>...Kotlin; every other one is the JVM's
+          android='(:compileAndroid|:compile(Debug|NonMinifiedRelease)[A-Za-z]*Kotlin$)'
+          if [ "$SIDE" = android ]; then
+            tasks=$(printf '%s\n' $TASKS | grep -E "$android" || true)
+          else
+            tasks=$(printf '%s\n' $TASKS | grep -vE "$android" || true)
+            tasks="$tasks $(printf '%s\n' $tasks | sed -n 's/:compileTestKotlinJvm$/:jvmTest/p; s/:compileTestKotlin$/:test/p')"
+          fi
+          [ -n "$(echo $tasks)" ] || { echo "nothing to compile on the $SIDE side"; exit 0; }
+          ./gradlew --continue $tasks
       # why: a failed test leaves its report in the build directories, which the log does not show
       - name: reports
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports-compile
+          name: reports-compile-${{ matrix.side }}
           path: '*/build/reports'
           if-no-files-found: ignore
           retention-days: 7
-      - if: ${{ success() }}
+      # why: the two sides share the job's cache keys, so the JVM one, which the next push's tests come from, saves
+      - if: ${{ success() && matrix.side == 'jvm' }}
         uses: ./.github/actions/gradle-save
 
   # why: only a build with -Pios has the iOS targets, so no other job compiles their code: a change to common code broke iOS unseen

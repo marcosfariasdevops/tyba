@@ -8,6 +8,7 @@ import "../style.css";
 import Flag from "./Flag.astro";
 import Logo from "./Logo.astro";
 import { addSourceLinks, sourceAddress } from "../altstore.ts";
+import { fdroidLink } from "../fdroid.ts";
 import { fill, type Lang, languages, texts } from "../i18n.ts";
 import { latestRelease } from "../release.ts";
 
@@ -43,8 +44,14 @@ const iosFiles = ios && [
   ["SideStore", t.get.addSource, sources.sidestore],
   [t.get.iosSteps, t.get.iosComputer, `${repo}/blob/dev/${t.get.iosGuide}`],
 ] as const;
+const fdroid = fdroidLink(process.env.FDROID_FINGERPRINT);
+const androidFiles = [
+  ["APK", files.apk.size, files.apk.url],
+  ["Obtainium", t.get.obtainium, obtainium],
+  ...(fdroid ? [["F-Droid", t.get.addSource, fdroid] as const] : []),
+] as const;
 const systems = [
-  { id: "android", name: "Android", files: [["APK", files.apk.size, files.apk.url], ["Obtainium", t.get.obtainium, obtainium]] },
+  { id: "android", name: "Android", files: androidFiles },
   ...(iosFiles ? [{ id: "ios", name: "iOS", note: t.get.iosNote, files: iosFiles } as const] : []),
   {
     id: "linux",
