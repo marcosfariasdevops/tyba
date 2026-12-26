@@ -62,7 +62,7 @@ expect yes scripts/package/WebViewSmoke.java desktopApp/build.gradle.kts desktop
     build-logic/convention/src/main/kotlin/Conventions.kt gradle/libs.versions.toml gradle/wrapper/gradle-wrapper.properties \
     build.gradle.kts settings.gradle.kts gradle.properties scripts/ci/jdk.sh scripts/release/version.sh .github/workflows/desktop.yml \
     scripts/package/VerifyJars.java scripts/package/appimage.sh scripts/package/appimage-smoke.sh scripts/package/libmpv.sh \
-    scripts/package/metainfo.sh packaging/appimage/AppRun packaging/flatpak/tyba.sh packaging/flatpak/io.gitlab.marcosfariasdev.tyba.desktop \
+    scripts/package/metainfo.sh scripts/package/msi-smoke.sh packaging/appimage/AppRun packaging/flatpak/tyba.sh packaging/flatpak/io.gitlab.marcosfariasdev.tyba.desktop \
     packaging/flatpak/io.gitlab.marcosfariasdev.tyba.svg packaging/flatpak/io.gitlab.marcosfariasdev.tyba.metainfo.xml
 
 # why: a milestone's draft builds no packages, so without this event its pull request would never build them (#1546)

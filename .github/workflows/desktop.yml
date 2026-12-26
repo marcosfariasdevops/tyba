@@ -43,6 +43,7 @@ on:
       - 'scripts/package/appimage*.sh'
       - 'scripts/package/libmpv.sh'
       - 'scripts/package/metainfo.sh'
+      - 'scripts/package/msi-smoke.sh'
       - '.github/workflows/desktop.yml'
       - '!packaging/flatpak/*.yml'
       - '!build-logic/convention/src/test/**'
@@ -66,6 +67,7 @@ on:
       - 'scripts/package/appimage*.sh'
       - 'scripts/package/libmpv.sh'
       - 'scripts/package/metainfo.sh'
+      - 'scripts/package/msi-smoke.sh'
       - '.github/workflows/desktop.yml'
       - '!packaging/flatpak/*.yml'
       - '!build-logic/convention/src/test/**'
@@ -173,6 +175,10 @@ jobs:
           ./gradlew --console=plain $isolated -PappVersion="$version" :desktopApp:packageReleaseDistributionForCurrentOS
           mkdir -p dist
           cp desktopApp/build/compose/binaries/main-release/"$FORMAT"/*."$FORMAT" "dist/tyba-$version-$TARGET.$FORMAT"
+      # why: 0.19.0 built and never opened on Windows (#2026); a package that does not start is not uploaded
+      - name: msi-smoke
+        if: ${{ runner.os == 'Windows' }}
+        run: sh scripts/package/msi-smoke.sh dist/*.msi
       - name: appimage
         if: ${{ runner.os == 'Linux' }}
         env:
