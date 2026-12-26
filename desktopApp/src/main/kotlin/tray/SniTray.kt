@@ -1,12 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.tray
 
+import io.gitlab.marcosfariasdev.tyba.desktop.openSessionBus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import org.freedesktop.dbus.DBusPath
 import org.freedesktop.dbus.Struct
 import org.freedesktop.dbus.annotations.DBusInterfaceName
 import org.freedesktop.dbus.annotations.DBusMemberName
 import org.freedesktop.dbus.annotations.Position
 import org.freedesktop.dbus.connections.impl.DBusConnection
-import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.interfaces.DBus
 import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.interfaces.Properties
@@ -119,12 +120,12 @@ class SniTray private constructor(private val connection: DBusConnection, privat
 
     companion object {
         /** Whether the session bus has a StatusNotifierWatcher, so a native item can show; false with no session bus. */
-        fun watcherPresent(): Boolean = runCatching { session().use { it.getRemoteObject("org.freedesktop.DBus", "/org/freedesktop/DBus", DBus::class.java).NameHasOwner(WATCHER) } }
+        fun watcherPresent(os: DesktopOs = DesktopOs.current()): Boolean = runCatching { openSessionBus(os).use { it.getRemoteObject("org.freedesktop.DBus", "/org/freedesktop/DBus", DBus::class.java).NameHasOwner(WATCHER) } }
             .getOrDefault(false)
 
         /** Exports the item and its [menu] on a new connection without registering it, so nothing shows yet. */
         internal fun export(title: String, pixmaps: List<IconPixmap>, menu: List<MenuEntry>, onActivate: () -> Unit): Pair<SniTray, String> {
-            val connection = session()
+            val connection = openSessionBus()
             val dbusMenu = DbusMenu(menu)
             var exported = false
             try {
@@ -155,8 +156,5 @@ class SniTray private constructor(private val connection: DBusConnection, privat
             }
             return tray
         }
-
-        // why: a private connection, since FileKit's portal dialogs share the default one and close() would cut theirs
-        private fun session(): DBusConnection = DBusConnectionBuilder.forSessionBus().withShared(false).build()
     }
 }

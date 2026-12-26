@@ -112,9 +112,17 @@ public fun linuxPackage(env: (String) -> String? = System::getenv): String? = wh
     else -> null
 }
 
-private fun hostName(): String = System.getenv("HOSTNAME")?.takeIf { it.isNotBlank() }
-    ?: runCatching { File("/etc/hostname").readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
-    ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrNull()
+/** What this computer calls itself, "Desktop" when it does not say. */
+internal fun hostName(
+    os: DesktopOs = DesktopOs.current(),
+    env: (String) -> String? = System::getenv,
+    file: File = File("/etc/hostname"),
+    command: () -> String? = { ProcessBuilder("/bin/hostname").start().inputStream.bufferedReader().use { it.readLine() } },
+    lookup: () -> String? = { java.net.InetAddress.getLocalHost().hostName },
+): String = env("HOSTNAME")?.takeIf { it.isNotBlank() }
+    ?: runCatching { file.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+    // why: getLocalHost also looks the name's address up, which kept the start waiting about 35 s on macOS (#2027); the command gives the same name
+    ?: runCatching { if (os == DesktopOs.MACOS) command() else lookup() }.getOrNull()?.takeIf { it.isNotBlank() }
     ?: "Desktop"
 
 /** The platform cache dir (XDG_CACHE_HOME/tyba, %LOCALAPPDATA%\Tyba\Cache, ~/Library/Caches/Tyba); in the Flatpak that is ~/.var/app/<id>/cache/tyba, which outlives the session, unlike its /tmp. */
