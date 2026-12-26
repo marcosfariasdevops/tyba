@@ -17,7 +17,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: windows-x64, runner: windows-2025, ext: msi }
           - { target: macos-arm64, runner: macos-15, ext: dmg }
           - { target: macos-x64, runner: macos-15-intel, ext: dmg }
     defaults:
