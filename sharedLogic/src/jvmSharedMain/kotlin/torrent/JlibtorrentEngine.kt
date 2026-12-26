@@ -409,8 +409,8 @@ public class JlibtorrentEngine(
                 lookForFullDisk(statusNow())
                 recover()
                 val resting = handle.flags().and_(TorrentFlags.PAUSED).non_zero()
-                // why: libtorrent never forgets a piece it has, so the torrent is added again without them
-                if (here.isNotEmpty()) renew(paused = true, here)
+                // why: libtorrent never forgets a piece it has, nor whom it refused, so the torrent is added again without them
+                if (here.isNotEmpty() || refusedUnheard) renew(paused = true, here)
                 places.forEach { handle.filePriority(it.index, Priority.IGNORE) }
                 giveBack(edges)
                 if (!resting) handle.unsetFlags(TorrentFlags.PAUSED)
