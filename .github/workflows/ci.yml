@@ -400,6 +400,7 @@ jobs:
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           cache: ${{ inputs.cold && 'false' || 'true' }}
+          part: ${{ matrix.part }}
       # why: the goldens render with AWT and Skia, which need these X11 and OpenGL libraries (the tests job's step, #541)
       - name: desktop-libs
         env:
@@ -432,8 +433,7 @@ jobs:
             */build/outputs/roborazzi
           if-no-files-found: ignore
           retention-days: 7
-      # why: the parts share the job's cache keys, so one of them saves
-      - if: ${{ success() && matrix.part == 'Rest' }}
+      - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
 
   lint:
@@ -619,7 +619,15 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.gradle/caches/build-cache-1
-          key: gradle-build-goldens-${{ github.sha }}
+          key: gradle-build-goldensFeed-${{ github.sha }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-goldensLibrary-${{ github.sha }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-goldensRest-${{ github.sha }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.gradle/caches/build-cache-1

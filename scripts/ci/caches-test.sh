@@ -72,7 +72,7 @@ checked bad "missing entries" "dev has no gradle-build-static- entry"
 {
     cache 1 refs/heads/dev gradle-home-a $old 1500
     cache 2 refs/heads/dev android-sdk-a $old 281
-    for job in configure static tests android-tests goldens lint; do cache 3 refs/heads/dev "gradle-build-$job-a" $old 100; done
+    for job in configure static tests android-tests goldensFeed goldensLibrary goldensRest lint; do cache 3 refs/heads/dev "gradle-build-$job-a" $old 100; done
 } > "$tmp/all"
 touch "$tmp/api-fails"
 checked bad "a failed call says so" "cannot list the caches"
