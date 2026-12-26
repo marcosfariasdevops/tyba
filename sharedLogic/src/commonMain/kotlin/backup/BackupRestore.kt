@@ -12,7 +12,7 @@ public val DEFAULT_BACKUP_SECTIONS: Set<BackupSection> = BackupSection.entries.t
 public enum class RestoreMode { MERGE, REPLACE }
 
 /** A read backup, checked, waiting for the user to pick the repos to trust and the [sections] to restore. */
-public class RestorePreview internal constructor(internal val backup: DecodedBackup, public val repos: List<RestoreRepo>) {
+public class RestorePreview internal constructor(internal val backup: CheckedBackup, public val repos: List<RestoreRepo>) {
     /** The sections the file holds. */
     public val sections: Set<BackupSection> get() = backup.sections
     public val createdAtMillis: Long get() = backup.createdAtMillis

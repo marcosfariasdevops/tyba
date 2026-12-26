@@ -53,6 +53,13 @@ public interface BookmarkDao {
     @Query("DELETE FROM bookmarks")
     public suspend fun deleteAll()
 
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM bookmarks WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<Bookmark>
+
+    @Query("SELECT * FROM bookmarks WHERE source = :source AND itemId IN (:itemIds)")
+    public suspend fun among(source: String, itemIds: List<String>): List<Bookmark>
+
     @Query("SELECT * FROM bookmarks")
     public suspend fun list(): List<Bookmark>
 

@@ -35,6 +35,10 @@ public interface DownloadDao {
     @Query("SELECT * FROM downloads ORDER BY createdAtMillis DESC")
     public fun observe(): Flow<List<DownloadEntry>>
 
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM downloads WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<DownloadEntry>
+
     @Query("SELECT * FROM downloads ORDER BY createdAtMillis")
     public suspend fun list(): List<DownloadEntry>
 
@@ -51,7 +55,8 @@ public interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE source = :source AND itemId = :itemId")
     public suspend fun get(source: String, itemId: String): DownloadEntry?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /** Adds the [entries] whose key is new; a stored one stays as it is. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     public suspend fun insertAll(entries: List<DownloadEntry>)
 
     @Upsert public suspend fun upsert(entry: DownloadEntry)

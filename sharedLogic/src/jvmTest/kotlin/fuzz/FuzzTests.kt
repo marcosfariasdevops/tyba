@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.fuzz
 import com.code_intelligence.jazzer.api.FuzzedDataProvider
 import com.code_intelligence.jazzer.junit.FuzzTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.decode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.openBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.parseNewPipeJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.parseNewPipeZip
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.parseOpml
@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.toWebVtt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.transcriptJsonToWebVtt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.readTxtRecord
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerializationException
 
 private val selectors = listOf("*", "a[href]", "div > p:nth-child(2)", "img[src], source[srcset]", "ul li:not(.x)")
@@ -50,7 +51,7 @@ class ParseOpmlFuzzTest {
 class DecodeBackupFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun decode(data: FuzzedDataProvider) {
-        rejecting(BackupRejected::class) { decode(data.consumeRemainingAsBytes(), password = "pw", maxBytes = 1 shl 20) }
+        rejecting(BackupRejected::class) { runBlocking { openBackup(data.consumeRemainingAsBytes(), password = "pw", maxBytes = 1 shl 20) } }
     }
 }
 
