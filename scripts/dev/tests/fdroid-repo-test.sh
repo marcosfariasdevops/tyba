@@ -19,7 +19,7 @@ echo jar > repo/entry.jar
 INNER
 chmod +x "$FAKE_GH/bin/fdroid"
 # why: the published index, which the script reads for the dates, is not there in a test
-printf '#!/bin/sh\nexit 22\n' > "$FAKE_GH/bin/curl"
+printf '#!/bin/sh\necho 404\n' > "$FAKE_GH/bin/curl"
 chmod +x "$FAKE_GH/bin/curl"
 
 # apks <version> <abi>...: the assets of a release

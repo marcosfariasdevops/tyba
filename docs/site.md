@@ -21,8 +21,9 @@ The page serves `altstore.json`, which AltStore Classic and SideStore read to in
 
 The page serves Tyba's own F-Droid repository at `fdroid/repo`, which F-Droid clients read to install and update the Android app; the Android row has a button that adds it. It is not the official F-Droid catalogue. Its address never changes, because people's clients keep it.
 
-- `scripts/release/fdroid-repo.sh` builds it with fdroidserver (pinned in `packaging/fdroid/requirements.txt`) from the APKs of the newest release that has one for every ABI, without the universal one. The APKs keep the release's signature, so someone who installed one from GitHub or Obtainium updates without reinstalling. The app's texts for it are in `packaging/fdroid/metadata`.
-- The index is signed with a key of its own, not the APK's. The owner creates it once with `scripts/release/fdroid-key.sh`, which sets the `FDROID_KEYSTORE_B64` and `FDROID_KEYSTORE_PASS` secrets and the `FDROID_FINGERPRINT` variable. Until the variable exists, the page has no button and publishes no repository. With another key, everyone who added the repository has to add it again.
+- `scripts/release/fdroid-repo.sh` builds it with fdroidserver (pinned in `packaging/fdroid/requirements.txt` and `build-requirements.txt`) from the APKs of the newest release that has one for every ABI, without the universal one. The APKs keep the release's signature, so someone who installed one from GitHub or Obtainium updates without reinstalling. The app's texts for it are in `packaging/fdroid/metadata`.
+- The index is signed with the APK's release key (the `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASS` secrets), and `site.yml` carries that certificate's fingerprint. So the page's publication holds the key that signs app updates, in a job that runs no npm package. `scripts/release/fdroid-key.sh` moves the index to a key of its own, setting the `FDROID_KEYSTORE_B64` and `FDROID_KEYSTORE_PASS` secrets and the `FDROID_FINGERPRINT` variable; everyone who added the repository then has to add it again.
+- A pull request that runs the workflow builds the repository with a throwaway key and publishes nothing.
 
 ## App captures
 

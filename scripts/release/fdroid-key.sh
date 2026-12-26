@@ -2,7 +2,8 @@
 # Run once by the repository's owner: creates the key that signs Tyba's F-Droid index, keeps it in <folder> (default
 # ~/.config/tyba-fdroid) and gives it to GitHub as the FDROID_KEYSTORE_B64 and FDROID_KEYSTORE_PASS secrets, with its fingerprint as
 # the FDROID_FINGERPRINT variable. Run again, it sends the same key: it never replaces one.
-# Back the folder up: with another key, everyone who added the repository has to add it again.
+# Until it runs, the index is signed with the APK's release key. Everyone who added the repository by then has to add it again, so does
+# everyone after any later change of key: back the folder up.
 # Usage: sh scripts/release/fdroid-key.sh [<folder>]   (needs a JDK's keytool and gh, signed in)
 set -eu
 dir=${1:-$HOME/.config/tyba-fdroid}

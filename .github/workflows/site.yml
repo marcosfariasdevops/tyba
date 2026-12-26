@@ -18,10 +18,15 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # why: the SHA-256 of the certificate that signs the F-Droid index, which the page's button carries. Until the repository has a key of
+  # its own (scripts/release/fdroid-key.sh sets the variable and the secrets), it is the APK's release key
+  FDROID_FINGERPRINT: ${{ vars.FDROID_FINGERPRINT || '1EE41D8C5F4A763E58866E9821F120E41C611D7415A998F77E622A15283083A0' }}
+
 jobs:
   # why: a job of its own, so the key that signs the index never sits in one that runs the page's npm packages
   fdroid:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev' && vars.FDROID_FINGERPRINT != ''
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -33,18 +38,33 @@ jobs:
       - name: fdroidserver
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
-          # why: two packages come as source, and pip would build them with whatever setuptools is newest; these are pinned too
+          # why: some packages come as source, and pip would build them with whatever setuptools is newest; these are pinned too
           "$RUNNER_TEMP/venv/bin/pip" install -q --require-hashes -r packaging/fdroid/build-requirements.txt
           "$RUNNER_TEMP/venv/bin/pip" install -q --require-hashes --no-build-isolation -r packaging/fdroid/requirements.txt
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-      - name: repository
+      # why: a pull request has no key, so it builds the repository with one made here and publishes nothing
+      - name: repository with a throwaway key
+        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-          FDROID_KEYSTORE_B64: ${{ secrets.FDROID_KEYSTORE_B64 }}
-          FDROID_KEYSTORE_PASS: ${{ secrets.FDROID_KEYSTORE_PASS }}
-          FDROID_FINGERPRINT: ${{ vars.FDROID_FINGERPRINT }}
+          FDROID_KEYSTORE_PASS: throwaway
+        run: |
+          key=$RUNNER_TEMP/throwaway.p12
+          keytool -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$FDROID_KEYSTORE_PASS" -alias throwaway -keyalg RSA \
+            -keysize 2048 -validity 1 -dname CN=throwaway
+          FDROID_KEYSTORE_B64=$(base64 -w0 "$key")
+          FDROID_FINGERPRINT=$(keytool -exportcert -keystore "$key" -storepass "$FDROID_KEYSTORE_PASS" -alias throwaway | sha256sum | cut -d' ' -f1 | tr a-f A-F)
+          export FDROID_KEYSTORE_B64 FDROID_FINGERPRINT
+          sh scripts/release/fdroid-repo.sh "$RUNNER_TEMP/fdroid"
+      - name: repository
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FDROID_KEYSTORE_B64: ${{ vars.FDROID_FINGERPRINT && secrets.FDROID_KEYSTORE_B64 || secrets.ANDROID_KEYSTORE_B64 }}
+          FDROID_KEYSTORE_PASS: ${{ vars.FDROID_FINGERPRINT && secrets.FDROID_KEYSTORE_PASS || secrets.ANDROID_KEYSTORE_PASS }}
         run: sh scripts/release/fdroid-repo.sh "$RUNNER_TEMP/fdroid"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fdroid-repo
           path: ${{ runner.temp }}/fdroid
@@ -52,7 +72,7 @@ jobs:
 
   build:
     needs: fdroid
-    # why: the job above is skipped on a pull request and until the key exists; when it fails or runs out of time (cancelled), the
+    # why: the job above is skipped on a run by hand from another branch; when it fails or runs out of time (cancelled), the
     # published page stays as it is, rather than lose the repository
     if: ${{ !cancelled() && (needs.fdroid.result == 'success' || needs.fdroid.result == 'skipped') }}
     runs-on: ubuntu-24.04
@@ -80,11 +100,10 @@ jobs:
       - name: build
         env:
           ASTRO_TELEMETRY_DISABLED: 1
-          FDROID_FINGERPRINT: ${{ vars.FDROID_FINGERPRINT }}
           GITHUB_TOKEN: ${{ github.token }}
         run: npm run build
       - name: F-Droid repository
-        if: needs.fdroid.result == 'success'
+        if: needs.fdroid.result == 'success' && github.event_name != 'pull_request'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: fdroid-repo
