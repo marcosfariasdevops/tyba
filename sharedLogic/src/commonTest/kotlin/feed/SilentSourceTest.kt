@@ -191,8 +191,11 @@ class SilentSourceTest {
 
     @Test fun feedsOfManyHostsRunSideBySideAndThoseOfOneHostStayFew() = runBlocking<Unit> {
         val many = Feeds { delay(10) }
-        assertEquals(60, many.graph(60, oneHost = false).feed.refresh(RefreshMode.ALL).refreshed)
-        assertTrue(many.most.load() in FEEDS_LEAST + 1..FEEDS_MOST, "at once: ${many.most.load()}")
+        val l = many.graph(60, oneHost = false)
+        assertEquals(60, l.feed.refresh(RefreshMode.ALL).refreshed)
+        assertTrue(many.most.load() in FEEDS_LEAST + 1..UNREAD_AT_ONCE, "at once in the first round: ${many.most.load()}")
+        assertEquals(60, l.nextRound().refreshed)
+        assertTrue(many.most.load() in UNREAD_AT_ONCE + 1..FEEDS_MOST, "at once in the next: ${many.most.load()}")
         val one = Feeds { delay(10) }
         assertEquals(30, one.graph(30, oneHost = true).feed.refresh(RefreshMode.ALL).refreshed)
         assertEquals(FEEDS_PER_HOST, one.most.load())

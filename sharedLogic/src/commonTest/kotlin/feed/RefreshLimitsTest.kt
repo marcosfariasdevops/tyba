@@ -2,10 +2,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Silent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceSilence
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -97,6 +101,35 @@ class RefreshLimitsTest {
             assertEquals(4, fetches.running.size)
         }
         fetches.endAll()
+    }
+
+    /** How many of [feeds] are at most fetched at once, each with [items], and what is known to be large after. */
+    private suspend fun TestScope.most(before: Set<Int>?, feeds: List<Subscription>, items: Int): Pair<Int, Set<Int>> {
+        val fetches = FeedFetches(StandardTestDispatcher(testScheduler), before)
+        var running = 0
+        var most = 0
+        feeds.map { sub ->
+            launch {
+                fetches.run(sub) {
+                    most = maxOf(most, ++running)
+                    delay(10)
+                    running--
+                    fetches.heard(sub.creatorId, items)
+                }
+            }
+        }.joinAll()
+        return most to fetches.large
+    }
+
+    @Test fun feedsKnownToBeLargeOrNeverReadAreFetchedAFewAtOnce() = runTest {
+        val feeds = List(60) { Subscription(RSS_SOURCE, "https://h$it/feed", "Feed $it", lastRefreshMillis = 1) }
+        val codes = feeds.mapTo(HashSet()) { it.creatorId.hashCode() }
+        assertEquals(FEEDS_MOST to emptySet(), most(emptySet(), feeds, items = 5))
+        assertEquals(UNREAD_AT_ONCE to emptySet(), most(null, feeds, items = 5))
+        assertEquals(UNREAD_AT_ONCE to emptySet(), most(emptySet(), feeds.map { it.copy(lastRefreshMillis = null) }, items = 5))
+        assertEquals(LARGE_AT_ONCE to codes, most(codes, feeds, items = LARGE_FEED))
+        assertEquals(LARGE_AT_ONCE to emptySet(), most(codes, feeds, items = 5))
+        assertEquals(LARGE_AT_ONCE to codes, most(codes, feeds, items = 0), "no entries say nothing of the size")
     }
 
     @Test fun aFetchThatFailsOrIsCancelledGivesItsPlaceBack() = runTest {
