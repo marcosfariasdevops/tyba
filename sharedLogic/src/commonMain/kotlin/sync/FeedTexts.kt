@@ -22,7 +22,7 @@ private data class FeedTexts(val rowId: Long, val title: String, val creatorName
  * Puts the texts that the Feed's search reads in normal form C (docs/library.md), in every stored row. Sync does not send the rows again
  * for it: their log entries take the new text and keep their timestamps, so an old row here never replaces a newer one of a peer.
  */
-internal suspend fun TybaDatabase.composeStoredFeedTexts() = useWriterConnection { tx ->
+internal suspend fun composeStoredFeedTexts(db: TybaDatabase) = db.useWriterConnection { tx ->
     tx.immediateTransaction {
         val cols = syncSql().columns(FEED_ITEMS)
         execSQL("UPDATE sync_state SET applying = 1 WHERE id = 0")

@@ -86,7 +86,7 @@ internal class FeedWrites(
     /** Once per device: gives the rows stored before [store] composed their texts the same form. */
     suspend fun composeStoredOnce() {
         if (prefs.prefValue(FeedTextsComposedPref)) return
-        db.composeStoredFeedTexts()
+        composeStoredFeedTexts(db)
         prefs.set(FeedTextsComposedPref, true)
     }
 
