@@ -194,19 +194,54 @@ class UnchangedFeedsTest {
         assertEquals(before.copy(lastRefreshMillis = now), lib.db.subscriptions().get(RSS_SOURCE, URL))
     }
 
-    @Test fun onceADayTheWholeFeedIsAskedForAndItsRowsCountAsFetched() = runBlocking<Unit> {
+    @Test fun onceADayTheWholeFeedIsAskedForAndOnceAWeekItsRowsCountAsFetched() = runBlocking<Unit> {
         settled()
+        val first = now
         round(23 * HOUR)
         assertNotNull(lastAsked()[HttpHeaders.IfNoneMatch])
-        assertEquals(START + HOUR, rows().getValue("one").fetchedAtMillis)
         round(HOUR)
         assertNull(lastAsked()[HttpHeaders.IfNoneMatch])
         assertNull(lastAsked()[HttpHeaders.IfModifiedSince])
+        assertTrue(rows().values.all { it.fetchedAtMillis == first })
+        round(5 * DAY)
+        assertTrue(rows().values.all { it.fetchedAtMillis == first })
+        round(DAY)
         assertFalse(wroteRows())
         assertTrue(rows().values.all { it.fetchedAtMillis == now })
         round()
         assertNotNull(lastAsked()[HttpHeaders.IfNoneMatch])
         assertFalse(wroteRows())
+    }
+
+    @Test fun aNewEpisodeWritesOneRowAndTheNextRoundFindsTheFeedUnchanged() = runBlocking<Unit> {
+        settled()
+        // why: the episode left the feed as another came, as in a feed that lists only its newest ones
+        body = rss("three", "one")
+        etag = "\"v2\""
+        round()
+        val kept = rows()
+        assertEquals(setOf("one", "two", "three"), kept.keys)
+        assertEquals(kept.getValue("one").fetchedAtMillis, kept.getValue("three").fetchedAtMillis)
+        editTitles()
+        round()
+        assertEquals("\"v2\"", lastAsked()[HttpHeaders.IfNoneMatch])
+        assertFalse(wroteRows())
+    }
+
+    @Test fun anEpisodeThatLeftAFeedThatGoesOnIsPrunedAfterNinetyDays() = runBlocking<Unit> {
+        settled()
+        val left = now
+        var n = 0
+        while (now - left < 89 * DAY) {
+            body = rss("one", "new${n++}")
+            etag = "\"n$n\""
+            round(3 * DAY)
+            assertTrue("one" in rows())
+            if (now - left < 90 * DAY) assertTrue("two" in rows())
+        }
+        round(9 * DAY)
+        assertFalse("two" in rows())
+        assertTrue("one" in rows())
     }
 
     @Test fun aServerThatChangesItsTagEveryTimeKeepsNoChainPastADay() = runBlocking<Unit> {
