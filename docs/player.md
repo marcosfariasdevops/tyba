@@ -18,7 +18,7 @@ sequenceDiagram
     UI->>PC: open(PlayItem, startMillis)
     PC->>Lib: resolveMedia(item, partIndex)
     Note over Lib: finished download or archive first, then RSS enclosure, else the extension
-    Lib->>Ext: detail(itemId) and streams(itemId)
+    Lib->>Ext: detail(itemId), with streams(itemId) beside it
     alt start fails
         Lib-->>PC: typed failure
         PC-->>UI: NowPlaying.error, transient errorCause, failed start args
@@ -28,6 +28,9 @@ sequenceDiagram
         Lib-->>PC: ResolvedMedia
         PC->>HR: resumePosition(item)
         PC->>Eng: load(MediaSource) then play()
+        opt streams came first and the item plays alone
+            Lib-->>PC: ResolvedMedia.later: the detail, put on NowPlaying without a load
+        end
         Note over Eng: Media3 uses AppNetwork.okHttp with the relay; mpv resolves ExtensionRequestHeaders media through the loopback SessionMediaBridge (its only http-proxy), else sets http-proxy to the relay URL or ProxyBridge while AppNetwork.settings.routed
         Eng-->>PC: EngineState ticks (onState) and EngineEvent.Ended
         PC->>HR: recordProgress(item, positionMillis, durationMillis, live)
@@ -41,6 +44,9 @@ sequenceDiagram
 
 `resolveMedia` tries a finished download (an archived item is one), then an RSS enclosure (`RSS_SOURCE`), then the extension. A stream that is not a web address is rejected (`ExtensionRejected`). With a paired device's relay on, `MediaSource.relay` carries it to the engine. `recordProgress` returns without a write when `recordsHistory(item.source)` is false.
 
+- **Streams beside the detail.** A video, live or music item of an extension has `streams(itemId)` asked for together with `detail(itemId)`, each in a runtime of its own (`besideDetail`). The own streams serve an item without parts; when they fail at once they are asked for again behind the detail, in its runtime, as a source may build on what its detail stored. An audiobook, a part, a download, an item played in parts before, a source being paced and one with a WebView keep one call after the other.
+  - A video or live item starts 250 ms after its streams when the detail is still out (`playsAlone`), and `PlayerController.complete` adds chapters, facts, up next and its entry when it comes, only to the playback that asked. If it then tells of parts, the item starts over at its part. The detail comes first where it can change what plays or how: an episode, an album, a source with an item played in parts here, music set to play as sound only, a source with picks kept for a series, and a watch session.
+  - Nothing checks an item's age rating between its detail and its start: an item that was opened plays, and the gate acts where items are listed ([library](library.md)).
 - **Desktop session media bridge.** When `MediaSource` carries `ExtensionRequestHeaders` (an extension `webview` session merged into `Streams.playerHeaders`), `MpvEngine` opens `SessionMediaBridge` for that load: source, extra audio, subtitles and HLS/DASH resources use high-entropy opaque loopback routes, mpv connects to 127.0.0.1 with the bridge as its `http-proxy` too, so it opens nothing else, and no header args, and the bridge resolves headers per redirect hop over `AppNetwork.okHttp(relay)`, forwards Range/HEAD, streams bodies and rewrites HLS/DASH manifests (bounded size, safe XML, fail-closed routing). It closes the bridge and cancels calls on stop, release or the next source load; non-session media keeps the existing headers, relay and `ProxyBridge` path.
 - **Files that are still arriving.** `FileServer` gives the players an address for an `ArrivingFile`, whose readers wait for their bytes, and `MediaSource.servedBy` tells the engine. Each reader starts at the first byte wanted; a seek closes it and stops what it waited for. The engine opens nothing else for such a source, whatever the file names, and the wait has no time limit of its own (on Android, Media3 gives up after ten minutes without progress).
   - Desktop: `SocketFileServer` listens on an ephemeral port of 127.0.0.1 while it serves a file, under a random path per file, and answers `GET` and `HEAD` with a single `Range`; a file that fails ends the connection before its length. It is also mpv's `http-proxy`, and refuses every other address.

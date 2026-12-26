@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isWatchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.sameItem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
@@ -226,6 +227,17 @@ public class PlayerController internal constructor(
         var changesServer = false
     }
 
+    /** The detail of the item in [NowPlaying] that started before it was known, and the job that puts it there; let go of when playback moves on. */
+    private class LateDetail(val media: Deferred<Result<ResolvedMedia>>) {
+        var job: Job? = null
+
+        fun drop() {
+            job?.cancel()
+            media.cancel()
+        }
+    }
+    private var lateDetail: LateDetail? = null
+
     /** The start of the item in [NowPlaying] while it loads. */
     private var starting: Start? = null
 
@@ -342,6 +354,7 @@ public class PlayerController internal constructor(
     private suspend fun withEntries(): NowPlaying? {
         // why: what is beside an item is known once it has loaded, and the next or previous that asks ended its load
         finishLoad()
+        lateDetail?.job?.join()
         entriesJob?.join()
         val np = _nowPlaying.value ?: return null
         val ref = np.entryRef?.takeIf { np.entriesFailed } ?: return np
@@ -542,6 +555,7 @@ public class PlayerController internal constructor(
         // why: the previous item must not keep playing under this item's loading state or error
         engine.pause()
         letGo()
+        dropLateDetail()
         _abLoop.value = AbLoop()
         abLoopWaitingForReturn = false
         engine.setSubtitleDelay(0L)
@@ -565,7 +579,11 @@ public class PlayerController internal constructor(
         val s = PlaybackSession(item, clock()).also { session = it }
         var index: Int? = null
         runCatchingExceptions {
-            val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse)
+            // why: a load that was cancelled and taken up again left the detail of its first try
+            dropLateDetail()
+            // why: everyone in a watch session starts the same part, so there the detail comes first
+            val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse, later = scope.takeIf { watchControl == null })
+            lateDetail = r.later?.let(::LateDetail)
             index = r.partIndex
             r.arriving?.let(::follow)
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles + r.arriving?.subtitles().orEmpty(), r.streams.playerHeaders))
@@ -595,9 +613,11 @@ public class PlayerController internal constructor(
             updateNavigation()
             if (r.partIndex == null && item.source != RSS_SOURCE) loadSegments(item)
             val entries = entry?.let { loadEntries(shown, it) }
+            lateDetail?.let { late -> late.job = scope.launch { guarded { complete(from, s, late.media.await().getOrNull()) } } }
             if (p.live) history.recordProgress(item, 0, null, true)
             entries?.join()
         }.onFailure { e ->
+            dropLateDetail()
             val msg = e.errorText()
             failedStart = FailedStart(from, e)
             session = null
@@ -605,6 +625,35 @@ public class PlayerController internal constructor(
             _nowPlaying.update { it?.copy(loading = false, error = msg, errorCause = e, arriving = null) }
             _notices.emit(PlayerNotice.Failed(msg))
         }
+    }
+
+    /**
+     * Gives the playing item of session [s], started as [from] without its detail, what [media] adds: chapters, facts, what is up next and the entry it is.
+     * One that turns out to have parts starts over as if the detail had come first. Null when the source did not answer: the item goes on without.
+     */
+    private fun complete(from: Start, s: PlaybackSession, media: ResolvedMedia?) {
+        val detail = media?.detail ?: return
+        if (session !== s) return
+        if (media.partIndex != null && watchControl == null) {
+            // why: a job of its own, as the load it starts ends the one that may be waiting for this
+            scope.launch {
+                // why: whoever asked for something else meanwhile goes first, and what they ask for may keep this item
+                while (loadJob?.isActive == true) loadJob?.join()
+                if (session === s) launchLoad { start(Start(from.item, reuse = detail, startMillis = from.startMillis, clip = from.clip), push = false, autoplay = engine.state.value.let { it.playWhenReady ?: it.playing }) }
+            }
+            return
+        }
+        val np = _nowPlaying.value ?: return
+        val entry = detail.item.entry ?: np.item.entry
+        val shown = np.item.copy(entry = entry)
+        _nowPlaying.value = np.copy(item = shown, detail = detail, entryRef = entry)
+        updateNavigation()
+        entry?.let { loadEntries(shown, it) }
+    }
+
+    private fun dropLateDetail() {
+        lateDetail?.drop()
+        lateDetail = null
     }
 
     /** Shows how [media] arrives, and stops the item once it fails while it plays; a failure before that ends the load. */
@@ -1130,6 +1179,7 @@ public class PlayerController internal constructor(
         saveSession()
         failedStart = null
         session = null
+        dropLateDetail()
         _abLoop.value = AbLoop()
         abLoopWaitingForReturn = false
         engine.setSubtitleDelay(0L)

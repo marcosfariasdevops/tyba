@@ -23,6 +23,9 @@ public interface PartProgressDao {
     @Query("SELECT * FROM part_progress WHERE source = :source AND itemId = :itemId")
     public fun observeForItem(source: String, itemId: String): Flow<List<PartProgress>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM part_progress WHERE source = :source)")
+    public suspend fun anyOfSource(source: String): Boolean
+
     @Query("SELECT * FROM part_progress")
     public suspend fun list(): List<PartProgress>
 
