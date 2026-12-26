@@ -5,6 +5,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SAVEPOINT_ROWS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
@@ -350,11 +351,8 @@ internal class RoomPlaylistRepository(
                 // why: the sync rewrites every row, but "added" should stay when the user first saw the item
                 val addedAt = db.playlists().entries(id).associate { (it.source to it.itemId) to it.addedAtMillis }
                 db.playlists().deleteEntries(id)
-                db.playlists().insertEntries(
-                    items.distinctBy { it.id }.mapIndexed { i, item ->
-                        item.toPlayItem(source).toEntry(id, i, addedAt[source to item.id] ?: now)
-                    },
-                )
+                val entries = items.distinctBy { it.id }.mapIndexed { i, item -> item.toPlayItem(source).toEntry(id, i, addedAt[source to item.id] ?: now) }
+                for (chunk in entries.chunked(SAVEPOINT_ROWS)) db.playlists().insertEntries(chunk)
                 db.playlists().setSynced(id, now)
                 // why: a playlist can mix channels; only guess the owner when the channel page did not say
                 if (db.playlists().get(id)?.remoteCreatorId == null) {
@@ -388,7 +386,7 @@ internal class RoomPlaylistRepository(
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val copy = db.playlists().insert(Playlist(name = n, createdAtMillis = clock()))
-                db.playlists().insertEntries(db.playlists().entries(id).map { it.copy(playlistId = copy) })
+                for (chunk in db.playlists().entries(id).chunked(SAVEPOINT_ROWS)) db.playlists().insertEntries(chunk.map { it.copy(playlistId = copy) })
                 copy
             }
         }

@@ -110,6 +110,13 @@ public interface InboxDao {
 
     @Upsert public suspend fun upsertAll(events: List<InboxEvent>)
 
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM inbox_events WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<InboxEvent>
+
+    @Query("SELECT * FROM inbox_events WHERE source = :source AND itemId IN (:itemIds)")
+    public suspend fun among(source: String, itemIds: List<String>): List<InboxEvent>
+
     @Query("SELECT * FROM inbox_events ORDER BY firstSeenAtMillis DESC, source, itemId")
     public suspend fun list(): List<InboxEvent>
 

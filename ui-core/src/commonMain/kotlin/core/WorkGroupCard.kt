@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
@@ -68,7 +69,7 @@ class WorkGroupUi(
     val expandLabel: String,
     val collapseLabel: String,
     val poster: String? = null,
-    val cover: ByteArray? = null,
+    val cover: KeptImage? = null,
     val progress: Float? = primary.status.progress,
     val source: SourceBadge? = null,
 )

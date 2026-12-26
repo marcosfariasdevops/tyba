@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
@@ -95,7 +96,7 @@ class MediaLinkItems(
     val density: FeedDensity = LayoutScreen.CHANNEL.default,
     val sources: InstalledSources = InstalledSources(),
     val statuses: ItemStatuses = ItemStatuses.EMPTY,
-    val covers: Map<Pair<String, String>, ByteArray> = emptyMap(),
+    val covers: Map<Pair<String, String>, KeptImage> = emptyMap(),
     val member: MemberContent? = null,
 )
 

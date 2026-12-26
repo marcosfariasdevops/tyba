@@ -102,7 +102,7 @@ private fun GroupMenuAction(b: SeriesBody, st: ShelfState, v: ShelfVolume, actio
         }
     }
     val art = b.artOf(v)
-    if (viewing && !blurred) CoverViewer(volumeOwnCover(b, v) ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
+    if (viewing && !blurred) CoverViewer(volumeOwnCover(b, v)?.let { keptImageModel(context, it) } ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
     if (picking) VolumePicker(b, st) { picking = false }
 }
 

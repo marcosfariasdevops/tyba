@@ -4,12 +4,16 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 
-/** [cursors]: next cursor per source that has more; [failed]: error message per source that failed this round; [failedCauses]: their typed causes while in memory. */
+/**
+ * [cursors]: next cursor per source that has more; [failed]: error message per source that failed this round; [failedCauses]: their typed causes while in memory;
+ * [groups]: the keys of the sources with results, in the order those first came, which a list grouped by source keeps.
+ */
 public data class SearchPage(
     val items: List<SourcedItem>,
     val cursors: Map<String, String>,
     val failed: Map<String, String>,
     val failedCauses: Map<String, Throwable> = emptyMap(),
+    val groups: List<String> = emptyList(),
 )
 
 /** Round-robin: the first of each list, then the second of each, ... */
@@ -41,4 +45,6 @@ internal class SourceResult(
     val cursor: String?,
     val error: String?,
     val errorCause: Throwable? = null,
-)
+) {
+    fun sourced(): List<SourcedItem> = items.map { SourcedItem(source, it, sourceId) }
+}
