@@ -5,7 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.LocalMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import kotlinx.coroutines.Deferred
 
 /**
@@ -17,7 +16,6 @@ public data class ResolvedMedia(
     val streams: Streams,
     val partIndex: Int?,
     val local: LocalMedia?,
-    val transcript: List<TranscriptCue> = emptyList(),
     val arriving: ArrivingMedia? = null,
     val later: Deferred<Detail?>? = null,
 )
