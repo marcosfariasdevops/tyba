@@ -46,7 +46,7 @@ gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$work/repo" \
 
 # why: fdroidserver keeps each version's "added" date from the index in repo/, so it gets the published one; without it, as on the
 # first publication, every version counts as new today
-curl -fsSL -o "$work/repo/index-v2.json" https://marcosfariasdevops.github.io/tyba/fdroid/repo/index-v2.json || rm -f "$work/repo/index-v2.json"
+curl -fsSL --retry 3 --max-time 60 -o "$work/repo/index-v2.json" https://marcosfariasdevops.github.io/tyba/fdroid/repo/index-v2.json || rm -f "$work/repo/index-v2.json"
 cd "$work"
 cat > config.yml <<'CONFIG'
 repo_url: https://marcosfariasdevops.github.io/tyba/fdroid/repo
