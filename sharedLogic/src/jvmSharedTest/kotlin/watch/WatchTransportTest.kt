@@ -221,7 +221,10 @@ class WatchTransportTest {
         val host = openHost()
         assertNotNull(host.port.value)
         val guest = dial(host.loopbackInvite())
-        admit(host, guest, compare(host, guest))
+        val request = compare(host, guest)
+        admit(host, guest, request)
+        // why: the guest hears that it is in before the host lists it, and an end between the two closes the link without a goodbye
+        host.participants.first { peers -> peers.any { it.id == request.id } }
         host.end()
         assertEquals(WatchEnd.HOST_ENDED, ended(guest))
         // why: end() closes the listener before it clears the port, so a null port is the transport's own closed state; probing the OS port can fail while the socket is still being released
