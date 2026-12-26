@@ -375,6 +375,7 @@ class ArchitectureTest {
         "com.fleeksoft.ksoup" to listOf(
             "sharedLogic/src/commonMain/kotlin/backup/Opml.kt",
             "sharedLogic/src/commonMain/kotlin/book/",
+            "sharedLogic/src/commonMain/kotlin/download/DashSegments.kt",
             "sharedLogic/src/commonMain/kotlin/extension/ChallengeDetector.kt",
             "sharedLogic/src/commonMain/kotlin/extension/Runtime.kt",
             "sharedLogic/src/commonMain/kotlin/feed/Rss.kt",

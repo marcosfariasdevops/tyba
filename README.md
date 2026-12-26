@@ -56,6 +56,8 @@ Builds, signing and how the interface differs between platforms: [Platforms](doc
 
 You can also install directly from [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases): download the universal `tyba-<version>-android.apk` or the smaller ABI-specific APK for your device (`arm64-v8a`, `armeabi-v7a`, `x86_64`, or `x86`).
 
+An F-Droid client can install and update it too, from Tyba's own repository: add `https://marcosfariasdevops.github.io/tyba/fdroid/repo`, or use the button on the [home page](https://marcosfariasdevops.github.io/tyba/#android).
+
 ### iPhone and iPad (iOS 17+)
 
 Download `tyba-<version>-ios.ipa` from [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) and install it from a computer. The file is unsigned, so use a tool that signs it with your own Apple account, such as [iloader](https://github.com/nab138/iloader). Tyba is not on the App Store. With a free Apple account the signature lasts 7 days, and installing again renews it.

@@ -13,7 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
  * such parts is left out; a blurred part counts. The title comes from a part that shows while there is one.
  */
 internal fun inboxGroups(parts: List<InboxGroupRow>, gate: ContentGate): List<InboxGroup> = parts
-    .map { it to gate.visibility(it.source, it.contentRating, it.creatorId) }
+    .map { it to gate.visibility(it.source, it.contentRating, it.creatorId, stored = true) }
     .filter { (_, visibility) -> visibility != ContentVisibility.HIDE }
     .groupBy { (part, _) -> part.groupKey() }
     .map { (key, kept) ->
@@ -48,7 +48,7 @@ internal data class FollowPending(val pending: Int, val streams: List<Long>) {
 
 /** What [parts] hold of each follow under [gate]; the entries the gate hides count nowhere, as in [inboxGroups]. */
 internal fun followsPending(parts: List<InboxGroupRow>, gate: ContentGate): Map<SubKey, FollowPending> = parts
-    .filter { gate.visibility(it.source, it.contentRating, it.creatorId) != ContentVisibility.HIDE }
+    .filter { gate.visibility(it.source, it.contentRating, it.creatorId, stored = true) != ContentVisibility.HIDE }
     .groupBy { SubKey(it.subSource, it.subCreatorId) }
     .mapValues { (_, own) -> FollowPending(own.sumOf { it.pendingCount }, own.flatMap { it.streams }) }
 

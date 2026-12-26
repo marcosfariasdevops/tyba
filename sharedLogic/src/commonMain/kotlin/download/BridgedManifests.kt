@@ -61,7 +61,7 @@ public class BridgedManifests(
                 try {
                     withContext(ioDispatcher) { save(withoutTls(url), proxy.address(), maxHeight, audioOnly, out, arrivals, onProgress) }
                     // why: FFmpeg skips a segment it could not get and ends well, and a damaged file is worse than a failed download
-                    arrivals.lost?.let { throw it }
+                    arrivals.finish()?.let { throw it }
                     saved = true
                 } catch (e: IOException) {
                     // why: a cancelled copy says that it was stopped, which is no fault of the media
@@ -82,6 +82,8 @@ public class BridgedManifests(
         arrivals.startSaving()
         var reported = 0L
         copier.save(url, proxy, indexes, out) { written ->
+            // why: FFmpeg has its streams before it writes the head of the file
+            if (written > 0) arrivals.streamsChosen()
             if (written - reported >= REPORT_BYTES) {
                 reported = written
                 onProgress(written)

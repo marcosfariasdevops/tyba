@@ -21,13 +21,16 @@ private const val GRACE_MILLIS = 20_000L
 /** How long the device sync that [SyncHost.deviceSyncAllowed] stops may take to begin closing. */
 private const val CLOSING_MILLIS = 3_000L
 
-/** How long what goes through another device waits for one to connect after a return to the screen, before it tries and says that none did. */
+/** How long what goes through another device waits for its own to connect after a return to the screen, before it tries and says that it did not. */
 private const val RELAY_WAIT_MILLIS = 15_000L
 
 /** Work that goes through another device, which has no way out while device sync is closed. */
 public interface RelayedWork {
     /** Stops it, as if it had not started, until [goOnRelayed]. */
     public suspend fun holdRelayed()
+
+    /** Device sync is back: lets go on what has a device to go through now, and keeps the rest waiting. Called again whenever a device offers to relay, or no longer does. */
+    public suspend fun goOnWhereRelayed()
     public suspend fun goOnRelayed()
 }
 
@@ -69,7 +72,8 @@ public class OffScreenSync(
                 // why: with no network the listener may not open, and a failure that got out would end this for as long as the app runs
                 if (restart) runCatchingContained { sync.start() }.onFailure { CrashReports.error("sync", it) }
                 restart = false
-                withTimeoutOrNull(relayWaitMillis) { sync.offers.first { offers -> offers.values.any { it.relay } } }
+                // why: a source may go through one device alone, so the first that relays does not end the wait
+                withTimeoutOrNull(relayWaitMillis) { sync.offers.collect { relayed.goOnWhereRelayed() } }
                 relayed.goOnRelayed()
                 return@collectLatest
             }

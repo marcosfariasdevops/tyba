@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -10,6 +11,7 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -82,5 +84,20 @@ class TrackerSignInsTest {
         signIns.forget()
         assertNull(signIns.current.value)
         assertTrue(signIns.begin().await())
+    }
+
+    @Test fun theLockEndsASignInThatWaitsAndNoOther() = runTest {
+        val lock = MutableStateFlow(LockState.LOCKED)
+        val signIns = signIns(graph { awaitCancellation() }.trackerLogin)
+        backgroundScope.launch { signIns.endWhenLocked(lock) }
+        runCurrent()
+        lock.value = LockState.OPEN
+        val waiting = signIns.begin()
+        runCurrent()
+        assertFalse(waiting.isCompleted)
+        lock.value = LockState.LOCKED
+        runCurrent()
+        assertTrue(waiting.isCancelled)
+        assertNull(signIns.current.value)
     }
 }

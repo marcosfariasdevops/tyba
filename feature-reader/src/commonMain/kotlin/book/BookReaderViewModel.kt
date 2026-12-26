@@ -103,7 +103,7 @@ class BookReaderViewModel(
     private val skipRead: Flow<Boolean> = seriesId?.let { workReader.setting(SkipReadPref, item.source, it) } ?: prefs.pref(SkipReadPref)
 
     private val nextLookup = item.entry?.takeIf { item.source != LOCAL_SOURCE }?.let { ref ->
-        NeighbourLookup(item.source, skipRead) { skip, further -> series.readerNext(item.source, ref, item.itemId, skip, further) }
+        NeighbourLookup(item.source, item.sourceId, skipRead) { skip, further -> series.readerNext(item.source, ref, item.itemId, skip, further) }
     }
 
     // why: a value first, so a slow lookup over an extension never holds back the bookmarks and the session

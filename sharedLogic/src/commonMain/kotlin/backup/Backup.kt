@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.hasHeaderCrcOverEmptyExtra
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.maxMemoryBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
@@ -665,19 +666,6 @@ private class CappedSource(delegate: Source, private val maxBytes: Int) : Forwar
         }
         return n
     }
-}
-
-private const val GZIP_FLAGS = 3
-private const val GZIP_FHCRC = 0x02
-private const val GZIP_FEXTRA = 0x04
-private const val GZIP_XLEN = 10
-
-// why: okio's GzipSource throws a NullPointerException, not an IOException, when it checksums an empty extra field; tyba never writes a header CRC
-private fun hasHeaderCrcOverEmptyExtra(gzip: ByteArray): Boolean {
-    if (gzip.size < GZIP_XLEN + 2) return false
-    val flags = gzip[GZIP_FLAGS].toInt()
-    val crcOverExtra = (flags and GZIP_FHCRC) != 0 && (flags and GZIP_FEXTRA) != 0
-    return crcOverExtra && gzip[GZIP_XLEN].toInt() == 0 && gzip[GZIP_XLEN + 1].toInt() == 0
 }
 
 /** Reads a backup file; an encrypted one needs its [password]. Secrets are dropped from a file that is not encrypted (ADR 0008). */

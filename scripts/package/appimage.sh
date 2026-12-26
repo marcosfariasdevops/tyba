@@ -17,7 +17,7 @@ case $(uname -m) in
   *) arch=x86_64 sha=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
 esac
 
-./gradlew -q -PappVersion="$(sh scripts/release/version.sh)" :desktopApp:createReleaseDistributable
+./gradlew --console=plain -PappVersion="$(sh scripts/release/version.sh)" :desktopApp:createReleaseDistributable
 build=build/appimage
 dir=$build/AppDir
 # why: a local build keeps the natives until the script that makes them changes
