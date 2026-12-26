@@ -105,8 +105,8 @@ class RefreshLimitsTest {
         fetches.endAll()
     }
 
-    /** How many of [feeds] are at most fetched at once, each with [items], and what is known to be large after. */
-    private suspend fun TestScope.most(before: Set<Int>?, feeds: List<Subscription>, items: Int): Pair<Int, Set<Int>> {
+    /** How many of [feeds] are at most fetched at once, each with [bytes], and what is known to be large after. */
+    private suspend fun TestScope.most(before: Set<Int>?, feeds: List<Subscription>, bytes: Int): Pair<Int, Set<Int>> {
         val fetches = FeedFetches(StandardTestDispatcher(testScheduler), before, testTimeSource)
         var running = 0
         var most = 0
@@ -116,7 +116,7 @@ class RefreshLimitsTest {
                     most = maxOf(most, ++running)
                     delay(10)
                     running--
-                    fetches.heard(sub, items)
+                    fetches.read(sub, bytes)
                 }
             }
         }.joinAll()
@@ -126,12 +126,12 @@ class RefreshLimitsTest {
     @Test fun feedsKnownToBeLargeOrNeverReadAreFetchedAFewAtOnce() = runTest {
         val feeds = List(60) { Subscription(RSS_SOURCE, "https://h$it/feed", "Feed $it", lastRefreshMillis = 1) }
         val codes = feeds.mapTo(HashSet()) { it.code }
-        assertEquals(FEEDS_MOST to emptySet(), most(emptySet(), feeds, items = 5))
-        assertEquals(UNREAD_AT_ONCE to emptySet(), most(null, feeds, items = 5))
-        assertEquals(UNREAD_AT_ONCE to emptySet(), most(emptySet(), feeds.map { it.copy(lastRefreshMillis = null) }, items = 5))
-        assertEquals(LARGE_AT_ONCE to codes, most(codes, feeds, items = LARGE_FEED))
-        assertEquals(LARGE_AT_ONCE to emptySet(), most(codes, feeds, items = 5))
-        assertEquals(LARGE_AT_ONCE to codes, most(codes, feeds, items = 0), "no entries say nothing of the size")
+        assertEquals(FEEDS_MOST to emptySet(), most(emptySet(), feeds, bytes = 5))
+        assertEquals(UNREAD_AT_ONCE to emptySet(), most(null, feeds, bytes = 5))
+        assertEquals(UNREAD_AT_ONCE to emptySet(), most(emptySet(), feeds.map { it.copy(lastRefreshMillis = null) }, bytes = 5))
+        assertEquals(LARGE_AT_ONCE to codes, most(codes, feeds, bytes = LARGE_FEED))
+        assertEquals(LARGE_AT_ONCE to emptySet(), most(codes, feeds, bytes = 5))
+        assertEquals(LARGE_AT_ONCE to codes, most(codes, feeds, bytes = 0), "it says nothing of the size")
     }
 
     @Test fun aFetchThatFailsOrIsCancelledGivesItsPlaceBack() = runTest {
@@ -207,8 +207,7 @@ class RefreshLimitsTest {
 
     @Test fun theLongestUnaskedGoFirstAndThoseThatHangLastButAfterASilentRound() {
         val subs = listOf(sub("a", 5), sub("b", 9), sub("c", 7), sub("d"), sub("e", 99))
-        fun order(before: Silent?, vararg hanging: String) =
-            SourceHearing(before, hanging.mapTo(HashSet()) { it.hashCode() }).order(subs, now = 10).joinToString("") { it.creatorId }
+        fun order(before: Silent?, vararg hanging: String) = SourceHearing(before, hanging.mapTo(HashSet()) { it.hashCode() }).order(subs, now = 10).joinToString("") { it.creatorId }
         assertEquals("deacb", order(null))
         assertEquals("debac", order(null, "c", "a"))
         assertEquals("deacb", order(Silent.UNSURE), "e was asked by a clock that ran ahead")

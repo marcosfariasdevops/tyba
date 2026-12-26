@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Silent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
@@ -11,6 +12,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -270,6 +274,30 @@ class SilentSourceTest {
         l.nextRound()
         assertEquals(SOURCE_SILENT, l.sub(A, 5).lastError)
         assertEquals(Silent.SOURCE, l.stats(A).silent)
+    }
+
+    @Test fun aLargeFeedIsKnownAsSuchAlsoWhenItDidNotChange() = runBlocking<Unit> {
+        val large = "<rss><channel><title>T</title><item><guid>1</guid><title>${"long notes ".repeat(LARGE_FEED / 10)}</title></item></channel></rss>"
+        var notModified = 0
+        val http = HttpClient(
+            MockEngine { request ->
+                if (request.headers[HttpHeaders.IfNoneMatch] == null) {
+                    respond(if ("large" in request.url.toString()) large else "<rss><channel><title>T</title></channel></rss>", headers = headersOf(HttpHeaders.ETag, "\"1\""))
+                } else {
+                    notModified++
+                    respond("", HttpStatusCode.NotModified)
+                }
+            },
+        ) { expectSuccess = true }
+        val l = testGraph(http, clock = { now })
+        val urls = listOf("https://h1/large", "https://h2/small")
+        l.db.subscriptions().insertIgnore(urls.map { Subscription(RSS_SOURCE, it, it) })
+        l.feed.refresh(RefreshMode.ALL)
+        assertEquals(setOf(urls[0].hashCode()), l.stats(RSS_SOURCE).large)
+        l.prefs.set(sourceStatsPref(RSS_SOURCE), SourceStats())
+        l.nextRound()
+        assertEquals(2, notModified)
+        assertEquals(setOf(urls[0].hashCode()), l.stats(RSS_SOURCE).large)
     }
 
     @Test fun feedsThatTakeLongAreFetchedAFewAtATime() = runBlocking<Unit> {
