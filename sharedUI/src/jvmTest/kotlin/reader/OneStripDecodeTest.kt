@@ -18,17 +18,22 @@ import coil3.request.ImageRequest
 import coil3.request.ImageResult
 import coil3.request.Options
 import coil3.request.SuccessResult
+import coil3.request.transformations
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OneStripDecode
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.StripSlice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import okio.Buffer
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
@@ -38,6 +43,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.seconds
 
 private const val SLICES = 8
 private const val WIDTH = 4
@@ -128,7 +134,7 @@ class OneStripDecodeTest {
         assertSlice(7, far.await())
     }
 
-    @Test fun whenTheFirstIsCancelledAnotherDecodesForTheRest() = runTest {
+    @Test fun aSliceThatLeavesHandsItsDecodeToTheRest() = runTest {
         gates[1] = CompletableDeferred()
         val loader = loader(backgroundScope)
         val first = load(loader, 0)
@@ -136,27 +142,88 @@ class OneStripDecodeTest {
         val others = listOf(1, 2, 6).map { load(loader, it) }
         runCurrent()
         first.cancelAndJoin()
+        gates.getValue(1).complete(Unit)
         others.awaitAll().zip(listOf(1, 2, 6)) { result, slice -> assertSlice(slice, result) }
         assertEquals(1, decodes.get())
-        assertEquals(2, fetches.get())
+        assertEquals(1, fetches.get())
     }
 
-    @Test fun afterAFailureTheOthersTryAtOnceAndEachReportsItsOwn() = runTest {
+    @Test fun aDecodeNobodyWaitsForStopsAndTheNextSliceStartsItsOwn() = runTest {
+        gates[1] = CompletableDeferred()
+        val loader = loader(backgroundScope)
+        val leaving = listOf(0, 1).map { load(loader, it) }
+        while (fetches.get() < 1) runCurrent()
+        runCurrent()
+        leaving.forEach { it.cancelAndJoin() }
+        assertSlice(3, loader.execute(request(3)))
+        assertEquals(2, fetches.get())
+        assertEquals(1, decodes.get())
+    }
+
+    @Test fun aSliceThatLeftTakesNoRoomFromOneThatWaits() = runTest {
+        gates[1] = CompletableDeferred()
+        val loader = loader(backgroundScope, cacheBytes = 2 * WIDTH * MAX_SLICE_PX * 4L)
+        val first = load(loader, 0)
+        while (fetches.get() < 1) runCurrent()
+        // why: a preload and a drawn slice may want the same rows; the one that stays still gets them
+        val left = listOf(5, 6).map { load(loader, it) }
+        val stays = load(loader, 6)
+        runCurrent()
+        left.forEach { it.cancelAndJoin() }
+        gates.getValue(1).complete(Unit)
+        assertSlice(0, first.await())
+        assertSlice(6, stays.await())
+        assertEquals(1, decodes.get())
+        loader.execute(request(5))
+        assertEquals(2, decodes.get(), "the slice that left was not cut")
+    }
+
+    @Test fun afterAFailureTheOthersTryAtOnceAndEachReportsItsOwn() = theOthersTryAtOnce({ error("no answer") }) {
+        assertEquals("no answer", assertIs<ErrorResult>(it.getOrThrow()).throwable.message)
+    }
+
+    // why: a timeout is a cancellation by its type, but the request that hit it is still there
+    @Test fun afterATimeoutTheOthersTryAtOnceToo() = theOthersTryAtOnce({ withTimeout(1) { awaitCancellation() } }) {
+        assertIs<TimeoutCancellationException>(it.exceptionOrNull())
+    }
+
+    private fun theOthersTryAtOnce(fail: suspend () -> Nothing, check: (Result<ImageResult>) -> Unit) = runTest(timeout = 20.seconds) {
         val allTrying = CompletableDeferred<Unit>()
         gates[1] = CompletableDeferred()
-        // why: the last three downloads end only once all three run, so slices trying one after the other would hang here
+        // why: the last downloads end only once all of them run, so slices trying one after the other would hang here
         download = { number ->
             if (number == SLICES) allTrying.complete(Unit)
             if (number > 1) allTrying.await()
-            error("no answer")
+            fail()
         }
         val loader = loader(backgroundScope)
-        val all = (0 until SLICES).map { load(loader, it) }
+        val all = (0 until SLICES).map { async { runCatching { loader.execute(request(it)) } } }
         while (fetches.get() < 1) runCurrent()
         runCurrent()
         gates.getValue(1).complete(Unit)
-        all.awaitAll().forEach { assertEquals("no answer", assertIs<ErrorResult>(it).throwable.message) }
+        all.awaitAll().forEach(check)
         assertEquals(SLICES, fetches.get())
+    }
+
+    @Test fun aSliceThatCannotBeCutForLaterDoesNotFailTheOneAskedFor() = runTest {
+        val slice = object : StripSlice() {
+            override val index = 0
+            override val count = SLICES
+            override val maxBytes = 1L
+            override val cacheKey = "only-the-first"
+            override fun sibling(index: Int) = if (index == this.index) this else OtherSlice(index, this)
+            override fun cutter(strip: coil3.Bitmap): (Int) -> coil3.Bitmap = { if (it == index) strip else throw OutOfMemoryError("slice $it") }
+        }
+        val result = loader(backgroundScope).execute(request(0).newBuilder().transformations(slice).build())
+        assertIs<SuccessResult>(result, "${(result as? ErrorResult)?.throwable}")
+    }
+
+    private class OtherSlice(override val index: Int, private val first: StripSlice) : StripSlice() {
+        override val count = first.count
+        override val maxBytes = first.maxBytes
+        override val cacheKey = "slice $index"
+        override fun sibling(index: Int) = if (index == first.index) first else OtherSlice(index, first)
+        override fun cutter(strip: coil3.Bitmap) = first.cutter(strip)
     }
 
     @Test fun aDamagedStripFailsAndARetryLoadsIt() = runTest {
@@ -170,6 +237,29 @@ class OneStripDecodeTest {
         val loader = loader(backgroundScope, cacheBytes = WIDTH * MAX_SLICE_PX * 4L)
         (0..2).forEach { assertSlice(it, loader.execute(request(it))) }
         assertEquals(3, decodes.get())
+    }
+
+    // why: a phone with little memory may keep one slice; the two on its screen must not wait for two decodes in a row
+    @Test fun slicesThatWaitShareTheDecodeEvenIfTheCacheHoldsOne() = runTest {
+        gates[1] = CompletableDeferred()
+        val loader = loader(backgroundScope, cacheBytes = WIDTH * MAX_SLICE_PX * 4L)
+        val both = (0..1).map { load(loader, it) }
+        while (fetches.get() < 1) runCurrent()
+        runCurrent()
+        gates.getValue(1).complete(Unit)
+        both.awaitAll().forEachIndexed(::assertSlice)
+        assertEquals(1, decodes.get())
+    }
+
+    @Test fun aCacheTooSmallForASliceLeavesEachToItsOwnDecode() = runTest {
+        gates[1] = CompletableDeferred()
+        val loader = loader(backgroundScope, cacheBytes = 1)
+        val first = load(loader, 0)
+        while (fetches.get() < 1) runCurrent()
+        assertSlice(1, loader.execute(request(1)))
+        gates.getValue(1).complete(Unit)
+        assertSlice(0, first.await())
+        assertEquals(2, decodes.get())
     }
 
     @Test fun otherCutsAndOtherStripsDecodeAgain() = runTest {
