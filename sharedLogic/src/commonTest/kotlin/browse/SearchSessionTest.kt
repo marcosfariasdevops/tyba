@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -35,7 +36,7 @@ private class SearchFx(val scope: TestScope) {
     private val lib = testGraph()
     val distractions = MutableStateFlow(Distractions())
     var busy: Set<String> = emptySet()
-    val session = SearchSession(scope.backgroundScope, SearchCache({ t }), { c, q, s, m, onPart ->
+    val session = SearchSession(scope.backgroundScope, SearchCache({ t }), { c, q, s, m, parts ->
         (lib.browse as RoomBrowseRepository).searchScopedWith({ qq, targets, tell ->
             calls += qq to targets
             val (held, ready) = answer(qq, targets).partition { it.key in gates }
@@ -48,7 +49,7 @@ private class SearchFx(val scope: TestScope) {
                     }
                 }
             }
-        }, c, q, s, m, onPart)
+        }, c, q, s, m, parts)
     }, distractions, sourceBusy = { it in busy })
 
     /** The state once the running round is over (the fetch's cache work runs off the test dispatcher). */
@@ -230,6 +231,84 @@ class SearchSessionTest {
         runCurrent()
         assertEquals(listOf("q-a", "q-c"), f.state.ids)
         assertFalse(f.state.loading)
+    }
+
+    @Test fun aScopeThatGrowsAfterTheCacheExpiredKeepsWhatIsShown() = runTest {
+        val f = SearchFx(this)
+        f.session.setScope(listOf("a", "b"))
+        f.session.submit("q")
+        f.idle()
+        f.t = SEARCH_CACHE_TTL_MILLIS
+        f.answer = { _, targets -> targets.map { if (it.first == "a") badResult("a", "boom") else okResult(it.first, "q-${it.first}", "${it.first}2") } }
+        f.hold("a", "b")
+        f.session.setScope(listOf("a", "b", "c"))
+        val first = f.until { it.ids?.contains("q-c") == true }
+        assertEquals(listOf("q-a", "q-b", "q-c", "c2"), first.ids)
+        assertEquals(listOf("q-a", "q-b", "q-c", "c2", "b2"), f.open("b") { it.ids?.size == 5 }.ids)
+        val last = f.open("a") { !it.loading }
+        assertEquals(listOf("q-a", "q-b", "q-c", "c2", "b2"), last.ids)
+        assertEquals(setOf("a"), last.failed.keys)
+    }
+
+    @Test fun aNewSearchDoesNotBringBackResultsThatExpired() = runTest {
+        val f = SearchFx(this)
+        f.answer = { _, targets -> targets.map { okResult(it.first, "${it.first}-old", it.first) } }
+        f.session.setScope(listOf("a", "b"))
+        f.session.submit("q")
+        f.idle()
+        f.t = SEARCH_CACHE_TTL_MILLIS
+        f.answer = { _, targets -> targets.map { okResult(it.first, it.first, "${it.first}-new") } }
+        f.session.clear()
+        f.session.setScope(listOf("a"))
+        f.session.submit("q")
+        f.idle()
+        f.session.clear()
+        f.session.setScope(listOf("a", "b"))
+        f.session.submit("q")
+        assertEquals(listOf("a", "a-new", "b", "b-new"), f.idle().ids)
+    }
+
+    @Test fun aFailureOfTheLastRoundIsToldUntilItsSourceAnswersAgain() = runTest {
+        val f = SearchFx(this)
+        var broken = true
+        f.answer = { _, targets -> targets.map { (key, cursor) -> if (key == "b" && cursor != null && broken) badResult("b", "boom") else okResult(key, "$key${cursor ?: 0}", cursor = "${cursor ?: 0}1") } }
+        f.session.setScope(listOf("a", "b"))
+        f.session.submit("q")
+        f.idle()
+        f.session.loadMore()
+        assertEquals(setOf("b"), f.idle().failed.keys)
+        f.hold("b")
+        val loaded = f.state.loaded
+        f.session.loadMore()
+        assertEquals(setOf("b"), f.until { it.loaded > loaded }.failed.keys)
+        assertEquals(setOf("b"), f.open("b") { !it.loading }.failed.keys)
+        broken = false
+        f.session.loadMore()
+        assertTrue(f.idle().failed.isEmpty())
+    }
+
+    @Test fun aRoundThatIsReplacedOrClearedStopsAskingItsSources() = runTest {
+        val f = SearchFx(this)
+        var stopped = 0
+        var asked = 0
+        f.answer = { _, _ ->
+            asked++
+            try {
+                awaitCancellation()
+            } finally {
+                stopped++
+            }
+        }
+        f.session.setScope(listOf("a"))
+        f.session.submit("q")
+        runCurrent()
+        f.session.submit("q")
+        f.until { asked == 2 }
+        assertEquals(1, stopped)
+        f.session.clear()
+        runCurrent()
+        assertEquals(2, stopped)
+        assertEquals(SearchState(), f.state)
     }
 
     @Test fun askingAFailedSourceAgainKeepsTheOrderOfTheOthers() = runTest {
