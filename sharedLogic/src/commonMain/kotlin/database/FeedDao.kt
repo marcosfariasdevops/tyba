@@ -20,10 +20,14 @@ internal const val RECENT_TIME = "CASE WHEN f.publishedAtMillis IS NOT NULL AND 
 
 internal const val RECENT_FIRST = " ORDER BY $RECENT_TIME DESC, f.source, f.itemId LIMIT :limit"
 
-// why: two index-friendly branches (publishedAtMillis and firstSeenAtMillis); an undated or future-dated row needs a discovery time after its follow's complete baseline
-internal const val RECENT_CLAUSE = " AND ((f.publishedAtMillis BETWEEN :recentSinceMillis AND :recentNowMillis + $FUTURE_TOLERANCE)" +
-    " OR (f.firstSeenAtMillis >= :recentSinceMillis AND (f.publishedAtMillis IS NULL OR f.publishedAtMillis > :recentNowMillis + $FUTURE_TOLERANCE)" +
-    " AND EXISTS (SELECT 1 FROM follow_states fs WHERE fs.source = f.source AND fs.creatorId = f.creatorId AND fs.baselineComplete = 1 AND f.firstSeenAtMillis > fs.baselineAtMillis)))"
+private const val DATED = "f.publishedAtMillis BETWEEN :recentSinceMillis AND :recentNowMillis + $FUTURE_TOLERANCE"
+private const val UNDATED = "(f.publishedAtMillis IS NULL OR f.publishedAtMillis > :recentNowMillis + $FUTURE_TOLERANCE)"
+
+// why: an undated or future-dated row needs a discovery time after its follow's complete baseline
+private const val DISCOVERED = "EXISTS (SELECT 1 FROM follow_states fs WHERE fs.source = f.source AND fs.creatorId = f.creatorId AND fs.baselineComplete = 1 AND f.firstSeenAtMillis > fs.baselineAtMillis)"
+
+/** The window as one condition on the row `f`, for a better copy, which is looked up by its key. */
+internal const val RECENT_CLAUSE = " AND (($DATED) OR (f.firstSeenAtMillis >= :recentSinceMillis AND $UNDATED AND $DISCOVERED))"
 
 /** How [FeedDao] matches a subscription against the `members` keys of a group: source and creator id joined by char 31. */
 internal fun SubKey.feedKey(): String = "$source${Char(31)}$creatorId"
@@ -79,9 +83,35 @@ internal const val FEED_WHERE = FEED_ROWS + FEED_PICKS + FEED_RULES + SHOWN_COPY
 private const val FEED_BY_CHANNEL_CATEGORY = FEED_ROWS + FEED_PICKS + CHANNEL_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + CHANNEL_CATEGORY + "))"
 private const val FEED_BY_ITEM_CATEGORY = FEED_ROWS + FEED_PICKS + ITEM_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + ITEM_CATEGORY + "))"
 
-internal const val RECENT_WHERE = FEED_ROWS + FEED_PICKS + RECENT_CLAUSE + FEED_RULES + SHOWN_COPY + FEED_PICKS + RECENT_CLAUSE + "))"
-private const val RECENT_BY_CHANNEL_CATEGORY = FEED_ROWS + FEED_PICKS + RECENT_CLAUSE + CHANNEL_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + RECENT_CLAUSE + CHANNEL_CATEGORY + "))"
-private const val RECENT_BY_ITEM_CATEGORY = FEED_ROWS + FEED_PICKS + RECENT_CLAUSE + ITEM_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + RECENT_CLAUSE + ITEM_CATEGORY + "))"
+// why: RECENT_TIME is an expression, so no index gives its order and one read would sort the whole window (#1995). Read apart, the dated rows and the
+// discovered ones each come in the order of an index and stop at the limit, and only those are put together, by their row ids, so that the wide rows are
+// sorted once. A `+` keeps the index of its column out, since SQLite has no statistics here to choose by
+private const val RECENT_IDS = "SELECT * FROM (SELECT f.rowid AS id FROM feed_items f WHERE "
+private const val RECENT_DATED = RECENT_IDS + FEED_PICKS + " AND " + DATED
+private const val DATED_FIRST = " ORDER BY f.publishedAtMillis DESC, f.source, f.itemId LIMIT :limit)"
+
+// why: the discovered rows are found by their missing date and then sorted, or read back from the last one seen: the first way reads every old one of them,
+// the second every dated row seen since, so the fewer of the two are read. The counts read the indexes alone and stop at 5,000; a limit of 0 skips a way
+private const val FEW_UNDATED = "(SELECT COUNT(*) FROM (SELECT 1 FROM feed_items f WHERE $UNDATED LIMIT 5001)) <= " +
+    "(SELECT COUNT(*) FROM (SELECT 1 FROM feed_items f WHERE f.firstSeenAtMillis >= :recentSinceMillis LIMIT 5000))"
+private const val RECENT_FEW = RECENT_IDS + FEED_PICKS + " AND +f.firstSeenAtMillis >= :recentSinceMillis AND " + UNDATED + " AND " + DISCOVERED
+private const val FEW_FIRST = " ORDER BY +f.firstSeenAtMillis DESC, f.source, f.itemId LIMIT CASE WHEN $FEW_UNDATED THEN :limit ELSE 0 END)"
+private const val RECENT_MANY = RECENT_IDS + FEED_PICKS + " AND f.firstSeenAtMillis >= :recentSinceMillis " +
+    "AND (+f.publishedAtMillis IS NULL OR +f.publishedAtMillis > :recentNowMillis + $FUTURE_TOLERANCE) AND " + DISCOVERED
+private const val MANY_FIRST = " ORDER BY f.firstSeenAtMillis DESC, f.source, f.itemId LIMIT CASE WHEN $FEW_UNDATED THEN 0 ELSE :limit END)"
+
+private const val RECENT_RULES = FEED_RULES + SHOWN_COPY + FEED_PICKS + RECENT_CLAUSE + "))"
+private const val RECENT_CHANNEL_RULES = CHANNEL_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + RECENT_CLAUSE + CHANNEL_CATEGORY + "))"
+private const val RECENT_ITEM_RULES = ITEM_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + RECENT_CLAUSE + ITEM_CATEGORY + "))"
+
+private const val RECENT_ROWS = ") p CROSS JOIN feed_items f ON f.rowid = p.id"
+
+internal const val RECENT_WHERE = "SELECT f.* FROM (" + RECENT_DATED + RECENT_RULES + DATED_FIRST +
+    " UNION ALL " + RECENT_FEW + RECENT_RULES + FEW_FIRST + " UNION ALL " + RECENT_MANY + RECENT_RULES + MANY_FIRST + RECENT_ROWS
+private const val RECENT_BY_CHANNEL_CATEGORY = "SELECT f.* FROM (" + RECENT_DATED + RECENT_CHANNEL_RULES + DATED_FIRST +
+    " UNION ALL " + RECENT_FEW + RECENT_CHANNEL_RULES + FEW_FIRST + " UNION ALL " + RECENT_MANY + RECENT_CHANNEL_RULES + MANY_FIRST + RECENT_ROWS
+private const val RECENT_BY_ITEM_CATEGORY = "SELECT f.* FROM (" + RECENT_DATED + RECENT_ITEM_RULES + DATED_FIRST +
+    " UNION ALL " + RECENT_FEW + RECENT_ITEM_RULES + FEW_FIRST + " UNION ALL " + RECENT_MANY + RECENT_ITEM_RULES + MANY_FIRST + RECENT_ROWS
 
 /**
  * How many items of [type] one subscription holds in the feed, and the time of the newest, for the Automatic feed type (docs/library.md);
