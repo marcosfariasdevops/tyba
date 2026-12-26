@@ -291,7 +291,7 @@ internal fun testPlayerUi(graph: TestGraph, levels: Levels = VideoDim()): Player
     return PlayerUi(graph.watchTogether, f.controller, TestPlatform(f.engine, levels), f.downloads)
 }
 
-/** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]; a build with no tracker clients. */
+/** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]. */
 internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
     includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, telegramScreensModule, torrentsModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
     single<StreamRepository> { graph.streams }

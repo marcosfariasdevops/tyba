@@ -167,6 +167,13 @@ public class SourceRelay internal constructor(private val prefs: PrefStore, priv
     /** Whether the automatic route may send [source] through a peer, once one that relays and has it is connected: only an extension's source, and only with no proxy set on this device. */
     public suspend fun mayMove(source: String): Boolean = !isBuiltInSource(source) && source != RSS_SOURCE && prefs.prefValue(relayRoutePref(source)) == RelayRoute.Auto && !proxySet()
 
+    /** Whether [source] has no device to wait for: one it may go through relays now, or its route takes none. */
+    public suspend fun isReady(source: String): Boolean = when (val r = prefs.prefValue(relayRoutePref(source))) {
+        RelayRoute.Off -> true
+        is RelayRoute.Through -> peers.relays(r.deviceId)
+        RelayRoute.Auto -> proxySet() || peers.relaying(source).isNotEmpty()
+    }
+
     /**
      * After [w]'s operation failed with [e]: true when it should run again, now through a peer. Only on the automatic route, only
      * when it looked blocked (a 403 or 429, or a block message), only once, only with no proxy set on this device, and only with a connected peer
