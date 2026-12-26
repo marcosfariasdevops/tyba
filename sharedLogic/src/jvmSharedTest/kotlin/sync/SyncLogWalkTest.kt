@@ -12,15 +12,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.props
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.long
 import io.kotest.property.checkAll
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
@@ -96,9 +95,9 @@ private class WatchedDriver(private val inner: SQLiteDriver = BundledSQLiteDrive
 }
 
 /** A device over a database file, whose reads run beside its writer as in the app; [members] are the other devices of its group. */
-private class Member(val id: String, members: List<String>, dir: File) {
+private class Member(val id: String, members: List<String>, dir: File, reads: CoroutineDispatcher) {
     val driver = WatchedDriver()
-    val db: TybaDatabase = Room.databaseBuilder<TybaDatabase>(File(dir, "$id.db").path).setDriver(driver).setQueryCoroutineContext(Dispatchers.IO).addCallback(SyncOpenCallback).build()
+    val db: TybaDatabase = Room.databaseBuilder<TybaDatabase>(File(dir, "$id.db").path).setDriver(driver).setQueryCoroutineContext(reads).addCallback(SyncOpenCallback).build()
     val library: TestGraph = testGraph(db = db, clock = { System.currentTimeMillis() })
     val store = SyncStore(db)
     val selection = SyncSelection(library.prefs, library.clock, store) { members }
@@ -162,12 +161,14 @@ class SyncLogWalkTest {
         it.delete()
         it.mkdirs()
     }
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val threads = TestThreads(16)
+    private val scope = threads.scope()
     private val members = mutableListOf<Member>()
 
     @AfterTest fun close() = runBlocking<Unit> {
         checkNotNull(scope.coroutineContext[Job]).cancelAndJoin()
         closeMembers()
+        threads.close()
         dir.deleteRecursively()
     }
 
@@ -181,7 +182,7 @@ class SyncLogWalkTest {
     }
 
     private suspend fun group(vararg ids: String): List<Member> {
-        val all = ids.map { id -> Member(id, ids.filter { it != id }, dir) }
+        val all = ids.map { id -> Member(id, ids.filter { it != id }, dir, threads.dispatcher) }
         members += all
         for (m in all) {
             m.store.start(m.id)
