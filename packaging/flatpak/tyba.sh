@@ -1,7 +1,7 @@
 #!/bin/sh
-# why: the JDK 25 AOT cache halves the time to the first window (ADR 0001). jpackage strips bin/java, which the one-step
-# -XX:AOTCacheOutput needs, so the first session records, this launcher then assembles the cache with the app launcher
-# itself (same classpath), and later sessions use it. The key changes with every build, so an update trains a new cache.
+# why: the JDK 25 AOT cache halves the time to the first window (ADR 0001). The first session
+# records, this launcher then assembles the cache with the app launcher itself (same classpath and options), and later
+# sessions use it. The key changes with every build, so an update trains a new cache.
 set -u
 # why: the AppImage (packaging/appimage/AppRun) runs this launcher too, from where its image is mounted and with a cache folder outside a sandbox
 root=${TYBA_APP:-/app/tyba}

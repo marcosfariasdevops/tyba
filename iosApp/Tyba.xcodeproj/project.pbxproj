@@ -11,6 +11,7 @@
 		7B0000000000000000000012 /* FFmpegRemuxer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B0000000000000000000025 /* FFmpegRemuxer.swift */; };
 		7B0000000000000000000013 /* Remux.c in Sources */ = {isa = PBXBuildFile; fileRef = 7B0000000000000000000026 /* Remux.c */; };
 		7B0000000000000000000014 /* LinkedWireGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B0000000000000000000028 /* LinkedWireGuard.swift */; };
+		7B0000000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7B000000000000000000002A /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,6 +25,7 @@
 		7B0000000000000000000027 /* Remux.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Remux.h; sourceTree = "<group>"; };
 		7B0000000000000000000028 /* LinkedWireGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkedWireGuard.swift; sourceTree = "<group>"; };
 		7B0000000000000000000029 /* Bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bridge.h; sourceTree = "<group>"; };
+		7B000000000000000000002A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -55,6 +57,7 @@
 				7B0000000000000000000028 /* LinkedWireGuard.swift */,
 				7B0000000000000000000029 /* Bridge.h */,
 				7B0000000000000000000022 /* Info.plist */,
+				7B000000000000000000002A /* Assets.xcassets */,
 				7B0000000000000000000024 /* Simulator.entitlements */,
 				7B0000000000000000000023 /* libmpv.xcconfig */,
 			);
@@ -80,6 +83,7 @@
 				7B0000000000000000000035 /* tunnel */,
 				7B0000000000000000000031 /* TybaKit */,
 				7B0000000000000000000032 /* Sources */,
+				7B0000000000000000000036 /* Resources */,
 				7B0000000000000000000033 /* Frameworks */,
 			);
 			buildRules = (
@@ -118,6 +122,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7B0000000000000000000036 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7B0000000000000000000015 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		7B0000000000000000000034 /* libmpv */ = {
@@ -234,6 +249,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7B0000000000000000000023 /* libmpv.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -264,6 +280,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7B0000000000000000000023 /* libmpv.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				FRAMEWORK_SEARCH_PATHS = (

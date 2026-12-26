@@ -3,10 +3,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.waitForExit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.windowsAccountName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -37,7 +39,7 @@ import kotlin.time.toJavaDuration
 private const val READY_TIMEOUT_MILLIS = 15_000L
 private const val READY_POLL_MILLIS = 250L
 private const val OUTPUT_LINES = 40
-private const val OUTPUT_DRAIN_MILLIS = 500L
+private const val OUTPUT_DRAIN_MILLIS = 5_000L
 private const val CHILD_EXIT_WAIT_MILLIS = 2_000L
 
 /**
@@ -113,19 +115,26 @@ public class WireproxyTunnel(
             val tail = ArrayDeque<String>()
             val reader = thread(isDaemon = true, name = "wireproxy-output") {
                 WireproxyOutputLog(logFile()).use { log ->
-                    proc.inputStream.bufferedReader().forEachLine { line ->
-                        synchronized(tail) {
-                            if (tail.size == OUTPUT_LINES) tail.removeFirst()
-                            tail.addLast(line)
+                    try {
+                        proc.inputStream.bufferedReader().forEachLine { line ->
+                            synchronized(tail) {
+                                if (tail.size == OUTPUT_LINES) tail.removeFirst()
+                                tail.addLast(line)
+                            }
+                            log.line(line)
                         }
-                        log.line(line)
+                    } catch (_: IOException) {
+                        // why: stopping the child closes its output under this read, and an error nobody catches ends the app on Android
                     }
                 }
             }
             val deadline = System.nanoTime() + readyTimeoutMillis * 1_000_000L
             while (!ready(infoPort)) {
-                if (!proc.isAlive) reader.join(OUTPUT_DRAIN_MILLIS)
-                if (!proc.isAlive) throw TunnelDownException(synchronized(tail) { tail.lastOrNull() } ?: "wireproxy stopped")
+                if (!proc.isAlive) {
+                    // why: the child may be gone before its last line, the reason, is read; the limit is for a program that keeps its output open
+                    runInterruptible { reader.join(OUTPUT_DRAIN_MILLIS) }
+                    throw TunnelDownException(synchronized(tail) { tail.lastOrNull() } ?: "wireproxy stopped")
+                }
                 if (System.nanoTime() > deadline) throw TunnelNoAnswerException("No answer from ${server.name} on port ${server.peer.endpointPort}")
                 delay(READY_POLL_MILLIS)
             }
@@ -166,7 +175,7 @@ public class WireproxyTunnel(
         // why: never AppNetwork's client, the health check must not go through the tunnel it checks
         val probe: OkHttpClient = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).callTimeout(1.seconds.toJavaDuration()).build()
 
-        fun freePort(): Int = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }
+        fun freePort(): Int = ServerSocket(0, 1, loopbackAddress()).use { it.localPort }
     }
 }
 
@@ -197,7 +206,8 @@ internal fun createOwnerOnlyFile(file: File) {
         return
     }
     // why: the current user, not the directory's owner: an unelevated wireproxy must read it even when the directory belongs to Administrators
-    val me = FileSystems.getDefault().userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
+    val account = windowsAccountName() ?: throw IOException("Cannot tell the current user to restrict ${file.name} to")
+    val me = FileSystems.getDefault().userPrincipalLookupService.lookupPrincipalByName(account)
     val acl = AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(me).setPermissions(EnumSet.allOf(AclEntryPermission::class.java)).build()
     Files.createFile(
         path,

@@ -56,7 +56,7 @@ data class Neighbour(val item: PlayItem? = null, val lookup: Lookup = Lookup.LOO
  * Looks up the chapter on one side of the open one, of [source], with [find], which gets the newest of [given] and reads only the pages near the open chapter
  * unless told `further`; [further] asks it to go on.
  */
-internal class NeighbourLookup<T>(private val source: String, given: Flow<T>, private val find: suspend (given: T, further: Boolean) -> Item?) {
+internal class NeighbourLookup<T>(private val source: String, private val sourceId: String?, given: Flow<T>, private val find: suspend (given: T, further: Boolean) -> Item?) {
     private val asks = MutableStateFlow(0)
     private var shown = 0
 
@@ -74,7 +74,7 @@ internal class NeighbourLookup<T>(private val source: String, given: Flow<T>, pr
     fun further() = asks.update { it + 1 }
 
     private suspend fun look(further: Boolean, find: suspend (Boolean) -> Item?): Neighbour = runCatchingExceptions {
-        Neighbour(find(further)?.toPlayItem(source), Lookup.KNOWN)
+        Neighbour(find(further)?.toPlayItem(source, sourceId), Lookup.KNOWN)
     }.getOrElse { e ->
         if (e !is WalkUnfinishedException) println("(tyba.reader) chapter lookup failed: ${e.errorText()}")
         // why: a walk that stops at its cap although told to go on would only stop there again by itself, so it waits for a press like a failed one

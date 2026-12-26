@@ -125,6 +125,28 @@ private suspend fun Device.entries(playlistId: Long) = library.db.playlists().en
 private fun Change.without(vararg keys: String) = copy(row = row?.let { JsonObject(Json.parseToJsonElement(it).jsonObject - keys.toSet()).toString() })
 
 class SyncStoreTest {
+    @Test fun aFullPullReadsTheSamePagesWhicheverIndexItUses() = runBlocking<Unit> {
+        val d = Device("a")
+        d.store.start("a")
+        repeat(7) {
+            d.library.db.subscriptions().upsert(Subscription("yt", "s$it", "s$it"))
+            d.library.db.history().upsert(HistoryEntry("yt", "h$it", ContentType.VIDEO, "h$it", "u", lastWatchedAtMillis = it.toLong()))
+        }
+        d.store.apply(listOf(Change("history", """["yt","theirs"]""", 1_000L, "b", deleted = true, seq = 1)))
+        val whole = d.store.after(0, "", limit = 1_000).filter { it.table == "history" }
+        assertEquals(8, whole.size)
+        assertEquals(8, d.store.countFull(0, setOf("history")))
+        assertEquals(15, d.store.countFull(0, setOf("history", "subscriptions")))
+        assertEquals(0, d.store.countFull(0, emptySet()))
+        // why: how many are left picks the index
+        for (left in listOf(0L, 3L, 4L, 1_000L)) {
+            assertEquals(whole.take(3), d.store.fullAfter(0, "history", left, limit = 3))
+            assertEquals(whole.takeLast(2), d.store.fullAfter(whole[5].seq, "history", left, limit = 3))
+            assertEquals(emptyList(), d.store.fullAfter(whole.last().seq, "history", left, limit = 3))
+        }
+        assertEquals(2, d.store.countFull(whole[5].seq, setOf("history")))
+    }
+
     @Test fun compositePrimaryKeyReplaysTheTriggersExactKeyAndRowBytes() = runBlocking<Unit> {
         val ddl = "CREATE TABLE grants (a TEXT NOT NULL, b TEXT NOT NULL, PRIMARY KEY (b, a))"
         val dbA = customDb("grants", ddl)

@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleFormatOf
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -68,6 +69,7 @@ private const val MAX_BOOST_GAIN_MILLIBELS = 1200
 private const val MAX_TOTAL_GAIN_MILLIBELS = 1500
 private const val PREVIEW_CACHE_BYTES = 200L * 1024 * 1024
 private const val MAX_MEDIA_REDIRECTS = 20
+private const val TICK_MILLIS = 250L
 private val MEDIA_REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
 
 /**
@@ -147,6 +149,9 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
     private var videoScaleMode = VideoScaleMode.FIT
     private var subtitleDelayMillis = 0L
     private var cueGeneration = 0
+    private var added = emptyList<AddedCaptions>()
+    private var shownAdded: AddedCaptions? = null
+    private val drawing = Runnable(::drawAdded)
     private var hasPrev = false
     private var hasNext = false
     private var released = false
@@ -171,16 +176,18 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
     private val ticker = object : Runnable {
         override fun run() {
             publish()
-            if (!released) main.postDelayed(this, 250)
+            if (!released) main.postDelayed(this, TICK_MILLIS)
         }
     }
 
     init {
+        askNoTimeServer()
         exo.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = publish()
             override fun onAudioSessionIdChanged(audioSessionId: Int) = applyAudioGain()
 
             override fun onCues(cueGroup: CueGroup) {
+                if (shownAdded != null) return
                 val texts = cueGroup.cues.mapNotNull { it.text?.toString()?.takeIf(String::isNotBlank) }
                 if (subtitleDelayMillis <= 0L) {
                     _cues.value = texts
@@ -320,6 +327,7 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         started = false
         rendered = false
         cueGeneration++
+        dropAdded()
         _cues.value = emptyList()
         val explicit = explicitRequestHeaders(source.headers)
         val http = OkHttpDataSource.Factory(sessionMediaClient(network.okHttp(source.relay), source.headers)).setDefaultRequestProperties(explicit)
@@ -411,6 +419,7 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         segmented = false
         preview = null
         cueGeneration++
+        dropAdded()
         _cues.value = emptyList()
         exo.stop()
         exo.clearMediaItems()
@@ -496,16 +505,42 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
     override fun selectSubtitle(trackId: String?) {
         cueGeneration++
         _cues.value = emptyList()
-        if (trackId == null) {
+        shownAdded = added.firstOrNull { it.track.id == trackId }
+        if (trackId == null || shownAdded != null) {
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
         } else {
             select(C.TRACK_TYPE_TEXT, trackId)
         }
+        publish()
+    }
+
+    // why: ExoPlayer takes a subtitle only with a new source, which would stop the sound and fill its buffer again; a reload has the track in its source
+    override fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>) {
+        if (exo.mediaItemCount == 0) return
+        added += AddedCaptions(Track("added:${added.size}", track.label, track.language), lines)
+        publish()
+    }
+
+    private fun dropAdded() {
+        added = emptyList()
+        shownAdded = null
+        main.removeCallbacks(drawing)
+    }
+
+    /** Shows the lines of the added captions in use for the position now, and again when they change before the next [publish]. */
+    private fun drawAdded() {
+        main.removeCallbacks(drawing)
+        val captions = shownAdded ?: return
+        val at = exo.currentPosition - subtitleDelayMillis
+        _cues.value = captions.at(at)
+        val wait = captions.nextChange(at)?.let { ((it - at) / exo.playbackParameters.speed).toLong() } ?: return
+        if (exo.isPlaying && wait < TICK_MILLIS) main.postDelayed(drawing, wait.coerceAtLeast(1))
     }
 
     private fun select(type: Int, id: String) {
-        val (g, t) = id.split(':').map { it.toInt() }
+        // why: the pick can name an added track that a load has just dropped
+        val (g, t) = id.split(':').map { it.toIntOrNull() ?: return }
         val group = exo.currentTracks.groups.getOrNull(g)?.takeIf { it.type == type } ?: return
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(type, false)
@@ -596,6 +631,7 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
             streamKind = if (merged) "video+audio" else kind.name.lowercase().replace('_', '-'),
         ).let { if (it.bitrate == 0L) it.copy(bitrate = null) else it }
         if (exo.isPlaying) started = true
+        drawAdded()
         _state.value = EngineState(
             loaded = loaded,
             started = started,
@@ -616,8 +652,8 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
             videoHeights = heights,
             audioTracks = audio,
             selectedAudio = selAudio,
-            subtitleTracks = subs,
-            selectedSubtitle = if (textOff) null else selSub,
+            subtitleTracks = subs + added.map { it.track },
+            selectedSubtitle = shownAdded?.track?.id ?: if (textOff) null else selSub,
             stats = stats,
             videoScaleMode = videoScaleMode,
             volumeBoost = volumeBoost,

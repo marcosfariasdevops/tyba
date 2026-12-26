@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.windowsAccountName
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -39,10 +40,7 @@ internal fun ownerOnlyAclEntry(owner: UserPrincipal): AclEntry = AclEntry.newBui
 
 // why: the current user still keeps control when the file was created under another effective owner (an elevated installer or a parent folder's ACL)
 private fun aclOwner(path: Path): UserPrincipal {
-    // why: an unqualified name is looked up among local accounts first, so a domain user with a same-named local account would lose access
-    val userName = System.getProperty("user.name")?.takeIf { it.isNotBlank() }?.let { name ->
-        System.getenv("USERDOMAIN")?.takeIf { it.isNotBlank() }?.let { domain -> "$domain\\$name" } ?: name
-    }
+    val userName = windowsAccountName()
     if (userName != null) {
         try {
             return path.fileSystem.userPrincipalLookupService.lookupPrincipalByName(userName)

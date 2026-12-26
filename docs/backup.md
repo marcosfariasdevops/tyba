@@ -23,9 +23,17 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - An import, an export, a backup and a restore started in Settings go on after their page is left, and tell their result or failure in a notice; a Mihon import runs in its dialog's own ViewModel instead. They run on the app's background scope (`SettingsModel.outliving`), so only the end of the app's process stops one half way.
 
 ## In code
-- `BackupTable` owns one table's name in the file, section, wire shape, export and restore. `BackupTables.all` lists them in restore order, parents first, and `backupSectionOf` routes every settings key to a section.
+- `BackupTable` owns one table's name in the file, section, wire shape, export and restore. `BackupTables.all` lists them in restore order, parents first, and `backupSectionOf` routes every settings key to a section. A `RowsTable` can have any number of rows and passes them on a chunk at a time, an `ItemsTable` (the playlists) the items of each row too, and a `LateItemsTable` (the secrets) the stored values of the extensions, which are written once the extensions are installed again; a `WholeTable` is held whole.
 - Adding a table is one entry plus its `Tables.kt` row; the tests require its round trip in merge and replace.
-- Code: `BackupRepository.kt` in `sharedLogic/src/commonMain/kotlin/backup/`, built by Koin in `repositoryModule` from its DAOs, `PrefStore`, `SourceCalls`, `ExtensionRepository` and the playlist and subscription repositories (the table registry reaches every domain's rows through `BackupStores`: the database, `PrefStore` and `ExtensionRepository`), writes and reads a backup (`export`, `previewRestore`, `restore`), runs the auto-backup (`autoBackupIfDue`), opens a picked file (`openFile`, `importFile`), imports subscription files (`importOpml`, `importTakeout`, `importNewPipe`, `importFreeTube`) and exports OPML (`exportOpml`), and maps and merges a Mihon library (`previewMihon`, `matchMihonSources`, `importMihon`). The wire shapes sit in `backup/` too: `Backup.kt`, the tables in `BackupTables.kt`, the parsers in `Imports.kt`, `Opml.kt` and `MihonBackup.kt`.
+- Code: `BackupRepository.kt` in `sharedLogic/src/commonMain/kotlin/backup/`, built by Koin in `repositoryModule` from its DAOs, `PrefStore`, `SourceCalls`, `ExtensionRepository` and the playlist and subscription repositories (the table registry reaches every domain's rows through `BackupStores`: the database, `PrefStore` and `ExtensionRepository`), writes and reads a backup (`export`, `previewRestore`, `restore`), runs the auto-backup (`autoBackupIfDue`), opens a picked file (`openFile`, `importFile`), imports subscription files (`importOpml`, `importTakeout`, `importNewPipe`, `importFreeTube`) and exports OPML (`exportOpml`), and maps and merges a Mihon library (`previewMihon`, `matchMihonSources`, `importMihon`). The wire shapes sit in `backup/` too: `Backup.kt`, the file they go in and out of in `BackupFile.kt`, the tables in `BackupTables.kt`, the parsers in `Imports.kt`, `Opml.kt` and `MihonBackup.kt`.
+
+## Memory
+A library can be larger than the heap, so no step holds all of it.
+- **Export:** each table goes from the database into the gzip stream before the next one is read, and the rows of a `RowsTable` 100 at a time (`BACKUP_CHUNK_ROWS`). The items of a playlist go the same way. All of it is one read transaction, so the tables agree with each other.
+- **Restore preview:** `openBackup` reads the file to its last byte, decodes every known table and lets it go. A truncated or damaged file (the gzip checksum is at the end) or a bad row in the last table is refused here, before anything is written.
+- **Restore:** the file is decoded a second time, inside the one write transaction, and each chunk of rows is merged and written before the next is decoded. Local rows are looked up by the keys of the chunk. If a write fails, the disk is full or the restore is cancelled, the transaction rolls back and nothing changes. (Room runs a transaction to its end whatever becomes of its caller, so the restore and the export ask at each chunk.) The playlists are read twice, first what each one is and then its items, since the items come before some of the fields that say which local playlist they belong to. A file whose tables are in another order is read once more for each table that comes too early.
+- **What stays in memory:** the compressed file (and, for an encrypted one, its sealed and its opened bytes), one chunk, the keys and ids that later rows refer to, and the tables that are held whole: repos and grants, extensions, and the three of settings. An encrypted file is opened whole, since its bytes are not to be trusted before the tag at its end is checked.
+- **Limits against a crafted file:** 512 MB of JSON in all (`MAX_BACKUP_BYTES`), in an export and in a restore on any device; and half of the heap (`backupHeldCap`) for what one piece is estimated to take once decoded, a row or a `WholeTable`: four bytes for each byte of its JSON and 128 for each value. An export applies both limits, so a device never writes a file that it would refuse itself; one with less memory may refuse it. A table this version does not know is passed over without being decoded.
 
 ## Restore
 - A section the user unticks, or the file does not hold, is never touched, except that a replace that removes a subscription also drops its pending inbox events, as unfollowing does.
@@ -53,20 +61,20 @@ flowchart TD
     D -->|"no"| S["importFile: subscription file"]
     D -->|"yes"| P["previewRestore(bytes, password)"]
     L --> P
-    P --> E["decode: version check, bad known table rejects the file, unknown table ignored"]
+    P --> E["openBackup reads the whole file, keeps no table: version check, bad known table rejects the file, unknown table ignored"]
     E --> F{"file encrypted?"}
     F -->|"no"| G["SECRETS dropped from sections and tables"]
     F -->|"yes"| H["Secrets kept"]
     G --> R["RestorePreview: user ticks sections, trusts repos, picks RestoreMode"]
     H --> R
-    R --> T["BackupRepository.restore: tables in order, MergeRule per table, then installs from trusted repos"]
+    R --> T["BackupRepository.restore: decodes again in one transaction, tables in order, MergeRule per chunk of rows, then installs from trusted repos"]
 ```
 
 ## Encryption and Secrets
 - A backup may have a password (at least 8 characters, typed twice, never stored). The file is then `TYBA-ENC` with a header and AES-256-GCM over the gzip payload; the header is the associated data. The key comes from Argon2id (3 passes, 64 MiB, 4 lanes), and the cost is stored in the file. Restore refuses a header asking for more than 10 passes, 256 MiB or 16 lanes.
 - Android and the desktop derive the key with Bouncy Castle. Apple has no Argon2id and libsodium takes one lane only, so iOS uses `Argon2id.kt` in `sharedLogic/src/commonMain/kotlin/crypto/`, which tests hold to the reference implementation and to Bouncy Castle.
 - The Secrets section is unticked by default and enabled only with a password. A file that is not encrypted never restores Secrets.
-- Restoring Secrets never turns the lock off or drops a login. The proxy login is written only when this device's proxy is the address it was made for, and the Telegram key only when no Telegram account is connected here. A restored lock starts with no failed tries.
+- Restoring Secrets never turns the lock off or drops a login. The proxy login is written only when this device's proxy is the address it was made for, and the Telegram key only when no Telegram account is connected here. The app lock comes back as fits the device: Android and iOS, where the system checks the owner, neither export nor restore a PIN, its kind or its recovery code, and a desktop that would have no PIN stays unlocked and takes only the timeout. A restored PIN starts with no failed tries.
 - Auto-backups never carry Secrets and are never encrypted.
 - Secrets sealed at rest on this device ([Secrets at rest](network.md#secrets-at-rest)) are opened before export, so the file holds them under its own password only, and a restore seals them again with this device's store (plain where it has none). A key this device holds sealed but has no store to seal again is left as it was and named in `RestoreResult.skippedSecrets`; the rest restores.
 - A forgotten password loses the file.
@@ -77,10 +85,11 @@ How `BackupRepository.export` builds a file, from the ticked sections to the opt
 flowchart TD
     A["BackupRepository.export(sections, password)"] --> B{"BackupSection.SECRETS ticked?"}
     B -->|"yes, no password"| X["refused: secrets go only in an encrypted backup"]
-    B -->|"no, or password set"| C["read: each BackupTable in BackupTables.all order, parents first"]
-    C --> D["Backup(version, createdAtMillis, sections, tables) as JSON"]
+    B -->|"no, or password set"| C["one read transaction: each BackupTable in BackupTables.all order, parents first"]
+    C --> D["TableWriter: a chunk of rows as JSON"]
     D --> E["gzip"]
-    E --> F{"password?"}
+    E -->|"next chunk, next table"| C
+    E -->|"done"| F{"password?"}
     F -->|"no"| G["plain gzip file"]
     F -->|"yes"| H["Argon2id key (3 passes, 64 MiB, 4 lanes), AES-256-GCM, header TYBA-ENC as associated data"]
     I["auto-backup"] --> J["AutoBackupSectionsPref minus SECRETS, never encrypted"]
@@ -141,7 +150,7 @@ flowchart TD
 | Synced settings (no `device.` prefix), saved views included (`view.*`, with each group's current name) | yes, `SyncType.SETTINGS` | App settings |
 | Personalization (`device.theme.*`, `device.ui.*`, `device.language`...) | no | Personalization |
 | Proxy address `device.net.proxy`, relay picks `device.relay.*` | no | Network |
-| Proxy login `device.net.proxy.user` and `.password`, the lock settings and secret (`device.lock.enabled`, `.timeout`, `.secret`, `.kind`, `.recovery`; the failure count and wait stay device-only), extension secrets (`device.ext.<id>.secret.*`), the Telegram API key `device.telegram.key` (its session, `device.telegram.session`, is in no backup) | no | Secrets, encrypted file only |
+| Proxy login `device.net.proxy.user` and `.password`, the lock settings and secret (`device.lock.enabled`, `.timeout`, and on the desktop `.secret`, `.kind`, `.recovery`; the failure count and wait stay device-only), extension secrets (`device.ext.<id>.secret.*`), the Telegram API key `device.telegram.key` (its session, `device.telegram.session`, is in no backup) | no | Secrets, encrypted file only |
 | Tunnel configs, accounts and keys (`device.net.tunnel.*`), tracker accounts (`device.trackers.*`) | no | no |
 | Sync identity key and certificate (`device.sync.identity`), its id (`device.sync.id`), sync switches, `device.autobackup.*` | no | no |
 | Sync group and peers (`sync_devices`, `sync_peers`, `sync_state`, `sync_log`) | the group list only; the rest is local | no |

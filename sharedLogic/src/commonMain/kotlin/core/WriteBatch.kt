@@ -12,6 +12,11 @@ import kotlin.time.TimeSource
 // why: every write wakes every observer of the table, so refresh and categorize write in batches, not once per subscription or item
 internal const val WRITE_BATCH: Int = 50
 
+// why: a list write of a DAO opens a savepoint in the caller's transaction, and the bundled SQLite keeps the savepoint's undo pages in an in-memory
+// linked list. A row that needs a statement journal (an update under a foreign key, any write that fires the sync triggers) can walk that list from its
+// start as it ends, so its cost grows with the savepoint: rewriting 5,000 stored feed rows took about ten times as long in one call as in calls of 50 to 200
+internal const val SAVEPOINT_ROWS: Int = 100
+
 // why: a buffer of writes is due after [size] entries or [every] since the last flush, so a slow source still shows its results
 internal class FlushRule(private val size: Int = WRITE_BATCH, private val every: Duration = 1.seconds, private val time: TimeSource = TimeSource.Monotonic) {
     private var last = time.markNow()

@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
@@ -43,6 +44,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FakeDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentAccess
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsRoutedOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -51,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDownloadsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -70,8 +75,7 @@ class DownloadsScreenTest : UiTest() {
 
     private val played = mutableListOf<String>()
 
-    private fun ComposeUiTest.show(repo: FakeDownloads, width: Dp = 900.dp, density: FeedDensity? = null, desktop: Boolean = false, direction: LayoutDirection = LayoutDirection.Ltr, gate: ContentGate = ContentGate()) {
-        val graph = testGraph()
+    private fun ComposeUiTest.show(repo: FakeDownloads, width: Dp = 900.dp, density: FeedDensity? = null, desktop: Boolean = false, direction: LayoutDirection = LayoutDirection.Ltr, gate: ContentGate = ContentGate(), graph: TestGraph = testGraph()) {
         if (density != null) runBlocking { graph.prefs.set(LayoutScreen.DOWNLOADS.pref, density) }
         val vm = sectionDownloadsViewModel(graph, repo)
         setContent { TestHost(graph, shell = testShell(rail = desktop, expanded = width >= 600.dp), desktop = desktop) { CompositionLocalProvider(LocalLayoutDirection provides direction, LocalContentGate provides gate) { DownloadsScreen({ played += it.itemId }, width, SectionBar("Downloads", null), vm) } } }
@@ -103,6 +107,32 @@ class DownloadsScreenTest : UiTest() {
         row("Video a").assert(hasText("Torrents are off", substring = true))
         row("Video b").assert(hasText("Torrents are off", substring = true).not())
     }
+
+    @Test fun aTorrentSaysWhatItWaitsFor() {
+        val waits = listOf<Pair<String, suspend (TestGraph) -> Unit>>(
+            "Waiting for Wi-Fi" to { it.get<DeviceState>().metered.value = true },
+            "Waiting for a proxy or the tunnel" to { it.prefs.set(TorrentsRoutedOnlyPref, true) },
+        )
+        for ((words, setUp) in waits) {
+            runComposeUiTest(900, 800) {
+                val graph = testGraph()
+                runBlocking {
+                    graph.prefs.set(TorrentsOnPref, true)
+                    setUp(graph)
+                }
+                show(FakeDownloads(listOf(item("a", DownloadStatus.QUEUED).copy(source = TORRENT_SOURCE), item("b", DownloadStatus.QUEUED))), graph = graph)
+                row("Video a").assert(hasText(words, substring = true))
+                row("Video b").assert(hasText(words, substring = true).not())
+            }
+        }
+    }
+
+    @Test fun withoutAnEngineATorrentDoesNotAskToTurnTorrentsOn() = runComposeUiTest(900, 800) {
+        show(FakeDownloads(listOf(item("a", DownloadStatus.QUEUED).copy(source = TORRENT_SOURCE))), graph = testGraph(torrentEngine = null))
+        row("Video a").assert(hasText("This version of Tyba cannot open torrents.", substring = true))
+    }
+
+    @Test fun aTorrentWaitsForTheTunnelToConnect() = assertEquals(TorrentHold.TUNNEL, torrentHold(available = true, on = true, TorrentAccess.ROUTE_DOWN))
 
     @Test fun aSeasonSaysSoWhenItsFirstEpisodeIsHereAlready() = runComposeUiTest(900, 800) {
         show(FakeDownloads(listOf(episode(1, DownloadStatus.DONE), episode(2, DownloadStatus.QUEUED), episode(3, DownloadStatus.QUEUED)).map { it.copy(source = TORRENT_SOURCE) }))

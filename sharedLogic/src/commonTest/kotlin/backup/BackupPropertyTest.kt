@@ -35,9 +35,9 @@ class BackupPropertyTest {
     @Test fun anEncodedBackupDecodesToTheSameEnvelope() = runTest {
         checkAll(props(), Arb.long(), Arb.int(0..6)) { created, cut ->
             val sections = BackupSection.entries.take(cut).toSet() - BackupSection.SECRETS
-            val backup = Backup(BACKUP_VERSION, created, sections)
-            val read = decode(encodeBackup(backup)).backup
-            assertEquals(backup, read)
+            val read = openBackup(ReleasedBackup(BACKUP_VERSION, created, sections).encode())
+            assertEquals(created to sections, read.createdAtMillis to read.sections)
+            assertEquals(emptyList(), read.tables)
         }
     }
 
@@ -52,7 +52,7 @@ class BackupPropertyTest {
 
     @Test fun bytesThatAreNotABackupAreRejectedNotThrown() = runTest {
         checkAll(props(), Arb.byteArray(Arb.int(0..300), Arb.byte())) { bytes ->
-            val r = runCatching { decode(bytes, "some password") }
+            val r = runCatching { openBackup(bytes, "some password") }
             r.exceptionOrNull()?.let { assertTrue(it is BackupRejected, "${it::class}: ${it.message}") }
         }
     }

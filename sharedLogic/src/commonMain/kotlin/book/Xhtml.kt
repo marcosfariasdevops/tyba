@@ -56,9 +56,14 @@ private class ListMark(val marker: String, val depth: Int) {
 
 private data class InlineLink(val target: String, val noteReference: Boolean)
 
+/** A run being built. Its text grows and is trimmed in place: a chapter of lines split by `<br>` is one run a line. */
+private class OpenRun(val marks: Set<TextMark>, val link: String?, val noteReference: Boolean) {
+    val text = StringBuilder()
+}
+
 /** Collapses whitespace as it receives text, and merges neighbouring runs that look the same. */
 private class Inline {
-    val runs = ArrayList<Run>()
+    private val runs = ArrayList<OpenRun>()
     private var space = true
 
     fun text(raw: String, marks: Set<TextMark>, link: InlineLink?) {
@@ -83,9 +88,11 @@ private class Inline {
 
     fun take(): List<Run> {
         trimEnd()
-        while (runs.isNotEmpty() && runs.first().text.trimStart { it.isHtmlSpace() }.isEmpty()) runs.removeAt(0)
-        if (runs.isNotEmpty()) runs[0] = runs[0].let { it.copy(text = it.text.trimStart { c -> c.isHtmlSpace() }) }
-        val out = runs.toList()
+        while (runs.isNotEmpty() && runs.first().text.all { it.isHtmlSpace() }) runs.removeAt(0)
+        val out = runs.mapIndexed { i, run ->
+            val text = run.text.toString()
+            Run(if (i == 0) text.trimStart { it.isHtmlSpace() } else text, run.marks, run.link, run.noteReference)
+        }
         runs.clear()
         space = true
         return out
@@ -93,24 +100,20 @@ private class Inline {
 
     private fun trimEnd() {
         while (runs.isNotEmpty()) {
-            val trimmed = runs.last().text.trimEnd { it.isHtmlSpace() }
-            if (trimmed.isEmpty()) {
-                runs.removeAt(runs.lastIndex)
-            } else {
-                runs[runs.lastIndex] = runs.last().copy(text = trimmed)
-                return
-            }
+            val text = runs.last().text
+            var end = text.length
+            while (end > 0 && text[end - 1].isHtmlSpace()) end--
+            text.setLength(end)
+            if (end > 0) return
+            runs.removeAt(runs.lastIndex)
         }
     }
 
     private fun add(s: String, marks: Set<TextMark>, link: InlineLink?) {
         if (s.isEmpty()) return
-        val last = runs.lastOrNull()
-        if (last != null && last.marks == marks && last.link == link?.target && last.noteReference == (link?.noteReference == true)) {
-            runs[runs.lastIndex] = last.copy(text = last.text + s)
-        } else {
-            runs += Run(s, marks, link?.target, link?.noteReference == true)
-        }
+        val note = link?.noteReference == true
+        val last = runs.lastOrNull()?.takeIf { it.marks == marks && it.link == link?.target && it.noteReference == note }
+        (last ?: OpenRun(marks, link?.target, note).also { runs += it }).text.append(s)
     }
 }
 

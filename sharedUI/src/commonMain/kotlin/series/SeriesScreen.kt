@@ -103,6 +103,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.incomplete
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.keptImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingEntries
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
@@ -209,9 +210,9 @@ internal fun SeriesScreen(
     // why: a volume dialog holds the shelf's own volumes and the picked chapters, which a saved state cannot hold, so the page keeps it
     var volumeDialog by remember(route) { mutableStateOf<VolumeDialog?>(null) }
     val notices = LocalNotices.current
-    val customCover = state.customCover?.bytes
+    val customCover = state.customCover
     val context = LocalPlatformContext.current
-    val cover: Any? = customCover ?: (series?.poster ?: route.poster)?.let { sourceImageModel(context, it, route.source) }
+    val cover: Any? = customCover?.let { keptImageModel(context, it) } ?: (series?.poster ?: route.poster)?.let { sourceImageModel(context, it, route.source) }
     val pickCover = rememberCoverPicker(viewModel::setCover, scope, notices)
     // why: the page's scope, not the sheet's, so the queueing outlives the sheet closing
     val queuing = rememberActionRunner(describe = { getString(body.words.queueFailed, it.errorText()) }, report = { notices.show(it) })

@@ -3,6 +3,7 @@
     <string name="secrets_no_store">此设备没有安全存储。登录信息将以纯文本保存，仅受此设备文件权限保护。</string>
     <string name="secrets_store_unavailable">%1$s 不可用。恢复前无法保存登录信息。</string>
     <string name="secrets_store_unavailable_unknown">安全存储不可用。恢复前无法保存登录信息。</string>
+    <string name="secrets_not_saved">未保存。%1$s</string>
     <string name="secrets_store_locked">设备重启后首次解锁之前，%1$s 保持锁定。在此之前无法读取或保存登录信息。</string>
     <string name="secrets_store_not_entitled">%1$s 拒绝此应用访问，因为应用安装时的签名不含访问权限。在应用以该权限重新签名之前，无法保存登录信息。</string>
     <string name="secrets_store_android_keystore">Android Keystore</string>
@@ -11,6 +12,7 @@
     <string name="secrets_store_windows_data_protection">Windows 数据保护</string>
     <string name="secrets_warning">警告</string>
     <string name="secrets_sign_in_unreadable">此设备无法打开已保存的登录信息；请重新输入。</string>
+    <string name="secrets_sign_in_withheld">安全存储不可用时无法读取已保存的登录信息。它仍被保留，解锁安全存储并重启 Tyba 后即可继续使用。</string>
     <string name="secrets_unreadable">此设备无法打开部分已保存的登录信息。请在以下位置重新输入：%1$s</string>
     <string name="secrets_group_network">网络（代理、隧道）</string>
     <string name="secrets_group_trackers">追踪服务</string>

@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -41,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtensi
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
@@ -141,6 +143,18 @@ class MediaLinkScreenTest : UiTest() {
         onAllNodesWithTag("link-tab-member").assertCountEquals(2)
     }
 
+    @Test fun aTorrentOffersNoFollow() = runComposeUiTest(420, 1000) {
+        open { mediaLinkRepository.addToMediaLink(it, Subscription(TORRENT_SOURCE, "a".repeat(40), "Harbor Lights", kind = SubscriptionKind.SERIES).asMember(ContentType.VIDEO)) }
+        openMember(2)
+        onNodeWithTag("detail-follow").assertDoesNotExist()
+        onNodeWithText("Go to series").assertExists()
+        onNodeWithText("Edit members").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("link-edit-list"), 5_000)
+        onNodeWithText("Not followed").assertDoesNotExist()
+        onAllNodesWithText("Unfollow").assertCountEquals(2)
+        onNodeWithText("Follow").assertDoesNotExist()
+    }
+
     @Test fun aMemberOpensItsOwnPage() = runComposeUiTest(420, 1000) {
         open()
         openMember(1)
@@ -168,6 +182,20 @@ class MediaLinkScreenTest : UiTest() {
         onAllNodesWithTag("link-tab-member").assertCountEquals(1)
         onNodeWithText("Lamps").assertExists()
         assertNotTold("Alpha clips")
+    }
+
+    @Test fun aMemberOfAGeneralSourceBesideAnAdultOneStaysWithItsUploads() = runComposeUiTest(420, 1600) {
+        open { link ->
+            val manifest = """{"id":"t.ext","name":"Lamp Source","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"],"sources":[{"id":"calm","name":"Calm"},{"id":"night","name":"Night","audience":"adult"}]}"""
+            extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), "globalThis.extension = {};".encodeToByteArray()), approved = setOf("t.test"))
+            val lantern = Subscription("t.ext", "c", "Lantern Films")
+            db.subscriptions().insertIgnore(listOf(lantern))
+            db.feed().upsertAll(listOf(FeedItem(lantern.source, "r1", lantern.creatorId, lantern.name, ContentType.VIDEO, "Lamp reel", "https://t.test/r1", publishedAtMillis = 2, fetchedAtMillis = 1)))
+            mediaLinkRepository.addToMediaLink(link, lantern.asMember())
+            shownGate = gatekeeper.contentGate().first()
+        }
+        waitUntilAtLeastOneExists(hasContentDescription("Lamp reel", substring = true), 5_000)
+        onAllNodesWithTag("link-tab-member").assertCountEquals(3)
     }
 
     @Test fun anAdultMemberMasksThePageInSfwMode() = runComposeUiTest(420, 1000) {

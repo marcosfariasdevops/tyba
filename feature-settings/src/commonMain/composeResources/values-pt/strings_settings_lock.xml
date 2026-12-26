@@ -3,6 +3,7 @@
     <string name="secrets_no_store">Nenhum armazenamento seguro neste aparelho. Os logins são salvos como texto simples, protegidos apenas pelas permissões de arquivo deste aparelho.</string>
     <string name="secrets_store_unavailable">%1$s não está disponível. Não é possível salvar logins até que esteja.</string>
     <string name="secrets_store_unavailable_unknown">O armazenamento seguro não está disponível. Não é possível salvar logins até que esteja.</string>
+    <string name="secrets_not_saved">Não foi salvo. %1$s</string>
     <string name="secrets_store_locked">%1$s fica bloqueado até você desbloquear este aparelho uma vez depois de reiniciar. Não é possível ler nem salvar logins até lá.</string>
     <string name="secrets_store_not_entitled">%1$s recusa este app, porque ele foi instalado com uma assinatura que não dá acesso. Não é possível salvar logins até que o app seja assinado com esse acesso.</string>
     <string name="secrets_store_android_keystore">Android Keystore</string>
@@ -11,6 +12,7 @@
     <string name="secrets_store_windows_data_protection">Proteção de dados do Windows</string>
     <string name="secrets_warning">Aviso</string>
     <string name="secrets_sign_in_unreadable">O login salvo não pode ser aberto neste aparelho; entre de novo.</string>
+    <string name="secrets_sign_in_withheld">O login salvo não pode ser lido enquanto o armazenamento seguro não estiver disponível. Ele continua guardado e volta a funcionar depois que você desbloquear o armazenamento e reiniciar o Tyba.</string>
     <string name="secrets_unreadable">Logins salvos não podem ser abertos neste aparelho. Entre de novo em: %1$s</string>
     <string name="secrets_group_network">Rede (proxy, túnel)</string>
     <string name="secrets_group_trackers">Rastreadores</string>

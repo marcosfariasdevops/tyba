@@ -375,6 +375,7 @@ class ArchitectureTest {
         "com.fleeksoft.ksoup" to listOf(
             "sharedLogic/src/commonMain/kotlin/backup/Opml.kt",
             "sharedLogic/src/commonMain/kotlin/book/",
+            "sharedLogic/src/commonMain/kotlin/download/DashSegments.kt",
             "sharedLogic/src/commonMain/kotlin/extension/ChallengeDetector.kt",
             "sharedLogic/src/commonMain/kotlin/extension/Runtime.kt",
             "sharedLogic/src/commonMain/kotlin/feed/Rss.kt",
@@ -424,7 +425,7 @@ class ArchitectureTest {
             "sharedLogic/src/jvmSharedMain/kotlin/sync/OkHttpRelayClients.kt",
         ),
         "org.bouncycastle" to listOf("harness/src/main/kotlin/Harness.kt", "sharedLogic/src/jvmSharedMain/kotlin/crypto/", "sharedLogic/src/jvmSharedMain/kotlin/sync/Identity.jvmShared.kt"),
-        "org.freedesktop.dbus" to listOf("desktopApp/src/main/kotlin/Inhibit.kt", "desktopApp/src/main/kotlin/secrets/LinuxSecretVault.kt", "desktopApp/src/main/kotlin/tray/"),
+        "org.freedesktop.dbus" to listOf("desktopApp/src/main/kotlin/Inhibit.kt", "desktopApp/src/main/kotlin/SessionBus.kt", "desktopApp/src/main/kotlin/secrets/LinuxSecretVault.kt", "desktopApp/src/main/kotlin/tray/"),
         "org.glavo.avif" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.kt"),
         "org.intellij.markdown" to listOf("sharedLogic/src/commonMain/kotlin/book/Markdown.kt"),
     )
@@ -463,6 +464,12 @@ class ArchitectureTest {
 
         val stale = outsideLibraries.flatMap { (library, homes) -> homes.filter { home -> used.none { (l, path) -> l == library && home.holds(path) } }.map { "$library: $it" } }
         assertNone("a path that no longer uses the library leaves outsideLibraries", stale)
+    }
+
+    // why: Android may answer ::1, and every loopback server of the app is handed out as 127.0.0.1
+    @Test fun loopbackServersNameTheirAddress() {
+        val found = project.files.filter { f -> mainSets.any { it in f.path } && "getLoopbackAddress" in commentsAndStrings.replace(f.text, " ") }.map { it.path }
+        assertNone("bind and dial 127.0.0.1 by its number, not InetAddress.getLoopbackAddress()", found)
     }
 
     @Test fun noMockingLibraryIsImported() {

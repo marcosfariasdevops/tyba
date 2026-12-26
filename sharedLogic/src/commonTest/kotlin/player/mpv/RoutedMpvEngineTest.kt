@@ -116,6 +116,51 @@ class RoutedMpvEngineTest {
         assertTrue(e.state.value.started)
     }
 
+    private val late = Subtitle(url = "/c/t.vtt", language = "und", label = "Transcript", format = "vtt")
+
+    @Test fun lateCaptionsWaitForTheFileToOpenAndReloadNothing() {
+        val e = engine()
+        e.load(file().copy(startMillis = 60_000))
+        e.addSubtitles(late, emptyList())
+        e.poll()
+        assertTrue("sub-add \"/c/t.vtt\" auto" !in mpv.commands)
+        mpv.playing(61.0)
+        repeat(3) { e.poll() }
+        assertEquals(1, mpv.commands.count { it == "sub-add \"/c/t.vtt\" auto" })
+        assertEquals(1, mpv.loads.size)
+        assertEquals(61_000, e.state.value.positionMillis)
+        assertEquals("Transcript", e.state.value.subtitleTracks.single().label)
+        assertNull(e.state.value.selectedSubtitle)
+    }
+
+    @Test fun lateCaptionsOpenWithTheFileWhenItIsOpenedAgain() {
+        val route = FakeMpvRoute()
+        val e = engine(route)
+        e.load(file())
+        mpv.playing(1.0)
+        e.poll()
+        e.addSubtitles(late, emptyList())
+        e.poll()
+        mpv.commands.clear()
+        listOf("two", "three").forEach { login ->
+            route.proxy = "http://tyba:$login@127.0.0.1:2"
+            e.poll()
+            mpv.playing(1.0)
+            e.poll()
+        }
+        assertEquals(3, mpv.loads.size)
+        assertEquals(List(2) { listOf("change-list sub-files clr \"\"", "change-list sub-files append \"/c/t.vtt\"") }.flatten(), mpv.commands)
+    }
+
+    @Test fun captionsForNothingLoadedAreDropped() {
+        val e = engine()
+        e.addSubtitles(late, emptyList())
+        e.load(file())
+        mpv.playing(1.0)
+        repeat(2) { e.poll() }
+        assertEquals(emptyList(), e.state.value.subtitleTracks)
+    }
+
     @Test fun aFileOfThisDeviceIsNotReopenedForAProxy() {
         val route = FakeMpvRoute()
         val e = engine(route)

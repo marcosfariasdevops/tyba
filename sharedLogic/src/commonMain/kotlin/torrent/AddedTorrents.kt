@@ -83,6 +83,9 @@ public class AddedTorrents(
     /** Every one, the last added first. */
     public val all: Flow<List<AddedTorrent>> = combine(sorted(db.torrents().observeAll()) { rows -> rows.map { it.shown() } }, searches) { list, now -> list.map { it.searched(now) } }.distinctUntilChanged()
 
+    /** How many there are, without reading what is in them. */
+    public val count: Flow<Int> = db.torrents().count().distinctUntilChanged()
+
     /** The one with [id]; null when it is not there. */
     public fun torrent(id: String): Flow<AddedTorrent?> = combine(sorted(db.torrents().observe(id)) { it?.shown() }, searches) { torrent, now -> torrent?.searched(now) }.distinctUntilChanged()
 
@@ -97,7 +100,7 @@ public class AddedTorrents(
         return link.id
     }
 
-    /** Adds the torrent of a `.torrent` [file] and returns its id; its list of files is known at once. Throws [IOException] when it is not one, and [TorrentsOffException] while torrents are off. */
+    /** Adds the torrent of a `.torrent` [file] and returns its id; its list of files is known at once. Throws [IOException] when it is not one, and as [Torrents.details] does. */
     public suspend fun add(file: ByteString): String {
         if (file.size > MAX_TORRENT_FILE_BYTES) throw IOException("The file is too large for a torrent")
         val details = torrents.details(TorrentSource.File(file))
@@ -161,7 +164,7 @@ public class AddedTorrents(
         lock.withLock { running.remove(id) }?.cancel()
         searches.update { it - id }
         val frame = db.torrents().frame(id)
-        val cover = db.customCovers().observe(TORRENT_SOURCE, id).first()?.image
+        val cover = db.customCovers().image(TORRENT_SOURCE, id)
         // why: a cover the person chose stays, as for any work of the history or the library
         if (frame != null && frame == cover?.toByteString()?.sha256()?.hex()) db.customCovers().delete(TORRENT_SOURCE, id)
         db.torrents().delete(id)

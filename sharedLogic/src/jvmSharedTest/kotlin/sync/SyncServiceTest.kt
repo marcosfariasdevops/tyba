@@ -14,10 +14,13 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -35,6 +38,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 private class Node(
     name: String,
@@ -82,6 +87,13 @@ class SyncServiceTest {
             soTimeout = 10_000
             startHandshake()
         }
+    }
+
+    // why: iOS gives an app that left the screen about 30 s, and every wait a stop could get stuck in (greeting 15 s, dial 90 s, pairing 180 s) is longer than this
+    private suspend fun assertStopsSoon(node: Node) {
+        val took = measureTime { node.sync.stop() }
+        assertTrue(took < 8.seconds, "stop() took $took")
+        assertFalse(node.sync.isRunning)
     }
 
     private val nodes = mutableListOf<Node>()
@@ -144,6 +156,91 @@ class SyncServiceTest {
         assertEquals(Message.Bye(BYE_RESTART), last)
         assertNull(channel.receive())
         channel.close()
+    }
+
+    @Test fun stoppingDoesNotWaitForConnectionsThatAreStillGreeting() = runBlocking<Unit> {
+        val a = node("A")
+        a.sync.start()
+        val port = checkNotNull(a.sync.boundPort.first { it != null })
+        val silent = threads.run { java.net.Socket("127.0.0.1", port) }
+        val channel = SocketChannel(stranger(a))
+        assertIs<Message.Hello>(channel.receive())
+        assertStopsSoon(a)
+        // why: the stop closed it, so the read ends at once instead of at its own timeout
+        assertTrue(runCatching { channel.receive() }.let { it.getOrNull() == null && it.exceptionOrNull() !is SocketTimeoutException })
+        channel.close()
+        silent.close()
+    }
+
+    // why: iOS closes sync while the person reads the code on the other device, and the dialog must not go on asking about an exchange that is gone (#1794)
+    @Test fun stoppingEndsAPairingThatWaitsForTheOtherDevice() = runBlocking<Unit> {
+        val b = node("B")
+        b.sync.openPairing()
+        val peer = DeviceIdentity.generate()
+        val channel = SocketChannel(stranger(b, peer))
+        val nonce = newNonce()
+        assertIs<Message.Hello>(channel.receive())
+        channel.send(Message.Hello("Peer", DB_VERSION, pairing = true))
+        channel.send(Message.Commit(commitment(nonce)))
+        assertIs<Message.Nonce>(channel.receive())
+        channel.send(Message.Reveal(Base64.encode(nonce)))
+        eventually { b.sync.pairing.value as? PairingState.Compare }
+        b.sync.answer(peer.id, true)
+        assertEquals(Message.Confirm(true), channel.receive())
+        eventually { b.sync.pairing.value as? PairingState.Waiting }
+        assertStopsSoon(b)
+        assertEquals(PairingState.Failed(PairingFailure.PROTOCOL), b.sync.pairing.value)
+        channel.close()
+
+        // why: the slot of the exchange that was cut off is free again
+        val a = node("A")
+        pair(a, b)
+    }
+
+    @Test fun anOpenPairingOutlivesAStop() = runBlocking<Unit> {
+        val b = node("B")
+        b.sync.openPairing()
+        b.sync.stop()
+        assertEquals(PairingState.Open, b.sync.pairing.value)
+    }
+
+    @Test fun stoppingEndsADialThatGetsNoAnswer() = runBlocking<Unit> {
+        val a = node("A")
+        a.sync.start()
+        java.net.ServerSocket(0).use { mute ->
+            val peer = DeviceIdentity.generate()
+            a.sync.setAddress(peer.id, "127.0.0.1:${mute.localPort}")
+            a.library.db.sync().putDevice(SyncDevice(peer.id, "Peer", peer.certificateText, 0))
+            threads.run {
+                mute.soTimeout = 10_000
+                mute.accept()
+            }.use { assertStopsSoon(a) }
+            // why: the member did not fail, this device stopped, so the next start dials it at once
+            assertTrue(a.sync.backoffDue(peer.id))
+            assertFalse(a.sync.status.value[peer.id]?.unreachable == true)
+        }
+    }
+
+    // why: a worker or an app that leaves the screen cancels a stop while its goodbye is on the way, and the next stop finds nothing running to clean up (#1794)
+    @Test fun aStopWhoseCallerIsCancelledStillFinishes() = runBlocking<Unit> {
+        var stops = 0
+        val discovery = object : Discovery {
+            override val found: StateFlow<List<Found>> = MutableStateFlow(emptyList())
+            override fun start(deviceId: String, name: String, port: Int) {}
+            override fun stop() {
+                stops++
+            }
+        }
+        val a = node("A", host = SyncHost(discovery = discovery, deviceName = "A"))
+        val b = node("B")
+        pair(a, b)
+        eventually { a.sync.status.value[b.id()]?.takeIf { it.connected } }
+        launch(start = CoroutineStart.UNDISPATCHED) { a.sync.stop() }.cancelAndJoin()
+        assertEquals(1, stops)
+        assertFalse(a.sync.discovering.value)
+        assertTrue(a.sync.status.value.values.none { it.connected })
+        a.sync.start()
+        assertTrue(a.sync.isRunning)
     }
 
     @Test fun aStartCancelledWhileItBindsLeavesNothingBound() = runBlocking<Unit> {

@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -24,7 +23,9 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_ot
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_telegram
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_trackers
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_no_store
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_not_saved
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_sign_in_unreadable
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_sign_in_withheld
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_android_keystore
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_keychain
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_locked
@@ -78,16 +79,12 @@ fun SecretsRow(model: SettingsModel) {
 
         SecretStore.PLAIN -> stringResource(SettingsRes.string.secrets_no_store)
 
-        SecretStore.UNAVAILABLE -> if (vault != null) {
-            stringResource(unavailableText(state.failure), storeName(vault))
-        } else {
-            stringResource(SettingsRes.string.secrets_store_unavailable_unknown)
-        }
+        SecretStore.UNAVAILABLE -> storeFailureText(vault, state.failure)
     }
     SettingRow(
         Setting.secrets,
         hint = null,
-        modifier = Modifier.testTag("secrets-row").focusable(),
+        modifier = Modifier.testTag("secrets-row"),
         supporting = { SecretSupport(support, warning) },
     )
     if (state.unreadable.isNotEmpty()) {
@@ -99,9 +96,12 @@ fun SecretsRow(model: SettingsModel) {
     }
 }
 
-/** The short warning on a sign-in row whose sealed value no longer opens. */
-@Composable
-fun SavedSignInWarning() = WarningLine(stringResource(SettingsRes.string.secrets_sign_in_unreadable))
+/** The short warning on the row of the sign-in kept under [keys]: to enter it again when it no longer opens, or that it is kept while the store withholds it; null when it reads. */
+fun savedSignInWarning(state: SecretState, vararg keys: String): (@Composable () -> Unit)? = when {
+    keys.any { it in state.unreadable } -> SettingsRes.string.secrets_sign_in_unreadable
+    keys.any { it in state.withheld } -> SettingsRes.string.secrets_sign_in_withheld
+    else -> null
+}?.let { text -> { WarningLine(stringResource(text)) } }
 
 @Composable
 private fun SecretSupport(text: String, warning: Boolean) {
@@ -119,6 +119,18 @@ private fun WarningLine(text: String) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
 }
+
+/** Why [store] keeps no secret now, and when it will; [store] is null when this device has none and [failure] when it is not known. */
+@Composable
+internal fun storeFailureText(store: SecretBackend?, failure: SecretFailure?): String = if (store != null) {
+    stringResource(unavailableText(failure), storeName(store))
+} else {
+    stringResource(SettingsRes.string.secrets_store_unavailable_unknown)
+}
+
+/** What to say where the user entered a secret that [store] refused with [failure]: that it was not saved, and why. */
+@Composable
+fun secretNotSavedText(store: SecretBackend?, failure: SecretFailure?): String = stringResource(SettingsRes.string.secrets_not_saved, storeFailureText(store, failure))
 
 private fun unavailableText(failure: SecretFailure?): StringResource = when (failure) {
     SecretFailure.LOCKED -> SettingsRes.string.secrets_store_locked

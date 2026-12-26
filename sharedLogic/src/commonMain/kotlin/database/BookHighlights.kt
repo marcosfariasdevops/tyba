@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
@@ -31,7 +32,9 @@ public enum class BookHighlightColor { YELLOW, GREEN, BLUE, PINK }
 public interface BookHighlightDao {
     @Insert public suspend fun insert(row: BookHighlight)
 
-    @Insert public suspend fun insertAll(rows: List<BookHighlight>)
+    /** Adds the [rows] whose ID is new; a stored one stays as it is. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    public suspend fun insertAll(rows: List<BookHighlight>)
 
     @Query("UPDATE book_highlights SET color = :color WHERE id = :id")
     public suspend fun setColor(id: String, color: BookHighlightColor)
@@ -44,6 +47,10 @@ public interface BookHighlightDao {
 
     @Query("DELETE FROM book_highlights")
     public suspend fun deleteAll()
+
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM book_highlights WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<BookHighlight>
 
     @Query("SELECT * FROM book_highlights")
     public suspend fun list(): List<BookHighlight>

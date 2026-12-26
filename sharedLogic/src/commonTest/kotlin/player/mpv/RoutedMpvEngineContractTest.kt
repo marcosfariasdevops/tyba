@@ -14,6 +14,9 @@ class RoutedMpvEngineContractTest : EngineContract() {
         (e as RoutedMpvEngine).poll()
     }
 
+    // why: one poll hands mpv the captions and the next one reads the track
+    override suspend fun publish(e: PlayerEngine) = repeat(2) { (e as RoutedMpvEngine).poll() }
+
     override suspend fun reachEnd(e: PlayerEngine) {
         mpv.props["eof-reached"] = "yes"
         (e as RoutedMpvEngine).poll()

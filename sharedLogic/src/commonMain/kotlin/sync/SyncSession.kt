@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -42,6 +43,14 @@ internal interface MessageChannel {
 /** How long closing a connection waits for the peer's close_notify. */
 private const val CLOSE_WAIT_MILLIS = 1
 
+/** Closes this socket without waiting for the peer, which also ends a dial, handshake, read or write under way on it. Never throws. */
+internal fun TlsSocket.closeNow() {
+    // why: closing a TLS socket reads until the peer answers its close_notify or the read timeout ends, and a peer waiting on its
+    // user (a pairing code, up to 2 min) or a silent member (90 s) answers late. Nothing is read after close, so the wait is cut short (#541)
+    runCatching { soTimeout = CLOSE_WAIT_MILLIS }
+    runCatching { close() }
+}
+
 /** The production [MessageChannel]: length-prefixed frames over a TLS socket. */
 internal class SocketChannel(private val socket: TlsSocket, private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : MessageChannel {
     private val writeLock = Mutex()
@@ -59,12 +68,7 @@ internal class SocketChannel(private val socket: TlsSocket, private val ioDispat
     }
 
     override suspend fun receive(): Message? = withContext(ioDispatcher) { socket.input.readMessage(maxFrameBytes) }
-    override fun close() {
-        // why: closing a TLS socket reads until the peer answers its close_notify or the read timeout ends, and a peer waiting on its
-        // user (a pairing code, up to 2 min) or a silent member (90 s) answers late. Nothing is read after close, so the wait is cut short (#541)
-        runCatching { socket.soTimeout = CLOSE_WAIT_MILLIS }
-        runCatching { socket.close() }
-    }
+    override fun close() = socket.closeNow()
     override fun readTimeout(millis: Int) {
         runCatching { socket.soTimeout = millis }
     }
@@ -129,7 +133,7 @@ internal class SyncSession(
     private val idle: Flow<Boolean> = flowOf(false),
     private val idlePingEveryMillis: Long = IDLE_PING_EVERY_MILLIS,
     private val idleFlushEveryMillis: Long = IDLE_FLUSH_EVERY_MILLIS,
-    /** Runs after a batch of the peer's changes is applied, with the tables it touched. */
+    /** Runs after a batch of the peer's changes is applied, or after the pages of it that arrived when the session ends half way, with the tables they touched; none for an empty batch, which a session starts with when nothing is new. */
     private val onApplied: suspend (Set<String>) -> Unit = {},
 ) {
     /**
@@ -184,11 +188,15 @@ internal class SyncSession(
             }
             val offers = launch { sendQuietly { offer.collect { channel.send(it) } } }
             sendQuietly { channel.send(Message.Pull(peers.peer(peerId)?.cursor ?: 0, selection.tables.sorted(), selection.refetch.sorted(), selection.handoff, selection.fullFrom)) }
+            // why: the work after a batch grows with the whole library, not with the page, so the pages of a first pairing share one run of it
+            val touched = mutableSetOf<String>()
             try {
-                pull(channel, peerId, asked, selection, onCaughtUp, onRemote, onIncoming, onOffer, onPull, onCount, onClockAhead, onFullPage)
+                pull(channel, peerId, asked, selection, touched, onCaughtUp, onRemote, onIncoming, onOffer, onPull, onCount, onClockAhead, onFullPage)
             } finally {
                 // why: the idle state's own collector is a child too, and the scope waits for it
                 coroutineContext.cancelChildren()
+                // why: the pages that arrived are stored whatever ended the session, a stopped sync included, and the rest may never come
+                if (touched.isNotEmpty()) withContext(NonCancellable) { batchApplied(touched) }
             }
         }
     } catch (_: IOException) {
@@ -209,6 +217,8 @@ internal class SyncSession(
         peerId: String,
         asked: CompletableDeferred<Message.Pull>,
         selection: Selection,
+        /** The tables of the pages stored since [onApplied] last ran. */
+        touched: MutableSet<String>,
         onCaughtUp: suspend () -> Unit,
         onRemote: (RemotePlayback?) -> Unit,
         onIncoming: (Long, Long) -> Unit,
@@ -237,16 +247,20 @@ internal class SyncSession(
                     val taken = carried + m.changes.filter { it.table in selection.tables }
                     var cursor = m.upTo
                     if (taken.isNotEmpty()) {
+                        // why: before the page is stored, so a session cancelled as it commits still counts it
+                        taken.mapTo(touched) { it.table }
                         val r = store.apply(taken, last = !m.more)
                         carried = r.held
                         batchTaken = true
                         batchClockAhead = batchClockAhead || r.clockAheadSeq != null
-                        onApplied(taken.map { it.table }.toSet())
                         onCount(0, r.applied)
                         // why: a change the clock check rejected or a held one is never asked for again once the cursor passes it, so the cursor stops just before it
                         val lowest = listOfNotNull(r.clockAheadSeq, r.held.minOfOrNull { it.seq }).minOrNull()
                         if (lowest != null) cursor = minOf(cursor, lowest - 1)
                     }
+                    // why: before the cursor moves, so an app that dies in between gets the last page, and this run, again; and after an empty batch too,
+                    // which is all that is left to come when the app died after the last row was stored
+                    if (!m.more) batchApplied(touched)
                     peers.advanceCursor(peerId, cursor, clock())
                     m.fullTable?.let { table ->
                         val held = carried.filter { it.table == table }.minOfOrNull { it.seq }
@@ -277,13 +291,19 @@ internal class SyncSession(
         }
     }
 
+    private suspend fun batchApplied(touched: MutableSet<String>) {
+        onApplied(touched.toSet())
+        // why: after the call, so one that a stopped sync cancelled runs again when the session ends
+        touched.clear()
+    }
+
     private suspend fun push(channel: MessageChannel, peerId: String, asked: Message.Pull, mine: Set<String>, idleNow: StateFlow<Boolean>, onSent: (Long, Set<String>) -> Unit, onCount: (Int, Int) -> Unit) {
         val tables = mine intersect asked.tables.toSet()
         val full = tables intersect asked.full.toSet()
         var after = asked.after
         // why: the first round ends with a page even when there is nothing to send, so the peer learns it is caught up
         var first = true
-        store.observeLastSeq().conflate().collect {
+        store.observeLastSeq().conflate().collect { newest ->
             // why: the flow is conflated, so changes made while held go out together; the first round is never held
             if (!first && idleNow.value) withTimeoutOrNull(idleFlushEveryMillis) { idleNow.first { !it } }
             if (first && full.isNotEmpty()) {
@@ -293,11 +313,11 @@ internal class SyncSession(
                 val delta = store.count(after, peerId, tables)
                 for ((i, table) in order.withIndex()) {
                     var from = asked.fullFrom[table] ?: 0L
-                    val later = store.count(0, EVERY_DEVICE, order.drop(i + 1).toSet())
-                    var left = store.count(from, EVERY_DEVICE, setOf(table))
+                    val later = store.countFull(0, order.drop(i + 1).toSet())
+                    var left = store.countFull(from, setOf(table))
                     while (true) {
                         // why: a full pull replaces the receiver's copy of a type (ADR 0007), so it also carries the rows the receiver wrote itself
-                        val page = store.after(from, EVERY_DEVICE, pageSize, setOf(table))
+                        val page = store.fullAfter(from, table, left, pageSize)
                         if (page.isEmpty()) break
                         from = page.last().seq
                         left = (left - page.size).coerceAtLeast(0)
@@ -323,10 +343,11 @@ internal class SyncSession(
                 onCount(page.size, 0)
                 if (!open) break
             }
+            // why: the last query saw every entry up to [newest], which was read before it and is only ever followed by greater numbers, so what it
+            // left out is the peer's own or of a table this session does not send, and a commit after either read starts another round. Without this
+            // each commit reads all of the peer's rows again. The peer is not told: a pause ends, and its stored cursor must not have passed the rows held back
+            after = maxOf(after, newest)
             onSent(after, tables)
         }
     }
 }
-
-/** Leaves out no device's changes, since no device id is empty. */
-private const val EVERY_DEVICE = ""

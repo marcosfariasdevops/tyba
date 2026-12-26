@@ -27,11 +27,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.PodcastExtras
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
@@ -44,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isWatchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.sameItem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
@@ -117,7 +120,7 @@ public data class NowPlaying(
     /** 0-based index into [parts] while a parts/entries item plays; null otherwise. */
     val partIndex: Int? = null,
     val audioQuality: AudioQuality = AudioQuality.HIGH,
-    /** The timed transcript of a podcast item (Podcasting 2.0); empty when it has none. */
+    /** The timed transcript of a podcast item (Podcasting 2.0), which comes after it starts, as its chapters do; empty when it has none. */
     val transcript: List<TranscriptCue> = emptyList(),
     /** The paired device this item loads through (ADR 0007); null when it loads directly. */
     val relay: RelayProxy? = null,
@@ -220,11 +223,26 @@ public class PlayerController internal constructor(
         private set
     private var session: PlaybackSession? = null
 
-    /** What a start loads: [partIndex] of [item] with its detail in [reuse], at [startMillis] instead of its resume point. */
-    private class Start(val item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false) {
+    /** What a start loads: [partIndex] of [item] with its detail in [reuse], at [startMillis] instead of its resume point, with [captions] that have no language. */
+    private class Start(var item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false, val captions: UnnamedCaptions? = null) {
         /** The server is still to change for this item, a new one. */
         var changesServer = false
     }
+
+    /** The detail of the item in [NowPlaying] that started before it was known, and the job that puts it there; let go of when playback moves on. */
+    private class LateDetail(val detail: Deferred<Detail?>) {
+        var job: Job? = null
+
+        /** Starts the item over at its part, once the detail told of parts. */
+        var restart: Job? = null
+
+        fun drop() {
+            job?.cancel()
+            restart?.cancel()
+            detail.cancel()
+        }
+    }
+    private var lateDetail: LateDetail? = null
 
     /** The start of the item in [NowPlaying] while it loads. */
     private var starting: Start? = null
@@ -248,6 +266,7 @@ public class PlayerController internal constructor(
     /** Whether the item being loaded plays once it is ready: as it was opened, or as [setPlaying] asked since. A failed start keeps it for its retry. */
     private var playWhenLoaded = true
     private var segmentsJob: Job? = null
+    private var extrasJob: Job? = null
     private val _loop = MutableStateFlow(false)
 
     /** Replay the current item when it ends instead of moving on in the queue. */
@@ -338,15 +357,27 @@ public class PlayerController internal constructor(
         }.also { entriesJob = it }
     }
 
-    /** The playing item once it and its entries are loaded, and loaded again when they failed. */
-    private suspend fun withEntries(): NowPlaying? {
-        // why: what is beside an item is known once it has loaded, and the next or previous that asks ended its load
+    /** The playing item once it and its entries are loaded, and loaded again when they failed; [detail]: also once a detail that is still to come names its entry. */
+    private suspend fun withEntries(detail: Boolean): NowPlaying? {
+        whileLoading()?.let { return it }
+        // why: what is beside any other item is known once it has loaded, and the next or previous that asks ended its load
         finishLoad()
+        if (detail) lateDetail?.job?.join()
         entriesJob?.join()
         val np = _nowPlaying.value ?: return null
         val ref = np.entryRef?.takeIf { np.entriesFailed } ?: return np
         loadEntries(np.item, ref)?.join()
         return _nowPlaying.value
+    }
+
+    /** The item that still loads, with its entries: a file that arrives can take minutes, and what is beside it does not wait for that. Null when only the load tells it. */
+    private suspend fun whileLoading(): NowPlaying? {
+        val np = _nowPlaying.value?.takeIf { it.loading } ?: return null
+        // why: the parts of an item come before what is beside it, and which it has is known once it has loaded
+        if (np.item.source != TORRENT_SOURCE) return null
+        val ref = np.item.entry?.takeIf { it.sectionId != null } ?: return null
+        val page = navigation.source.entries(np.item, ref)?.takeIf { !it.failed } ?: return null
+        return np.copy(entryRef = ref, entries = page.items, lastEntry = page.last, entriesCursor = page.cursor).takeIf { it.entryIndex != null }
     }
 
     /** What [find] finds on the way to the next item ([forward]) or the previous one, or what [none] does when there is nothing; null, with a notice, when the source failed. */
@@ -496,10 +527,7 @@ public class PlayerController internal constructor(
         val current = _nowPlaying.value
         val push = current == null || !sameItem(current.item, item)
         launchLoad {
-            val located = streamRepository.located(item)
-            if (watchControl === control && sameItem(item, control.state.value?.item)) {
-                start(Start(located, startMillis = startMillis), push = push, autoplay = false)
-            }
+            start(Start(item, startMillis = startMillis), push = push, autoplay = false) { watchControl === control && sameItem(item, control.state.value?.item) }
         }
     }
 
@@ -511,7 +539,32 @@ public class PlayerController internal constructor(
         }
     }
 
-    private suspend fun start(start: Start, push: Boolean, autoplay: Boolean = true) {
+    // why: the sound never waits for a podcast's chapters and transcript, which can be on a slow server
+    private fun loadExtras(s: PlaybackSession) {
+        extrasJob = scope.launch {
+            guarded { streamRepository.podcastExtras(s.item.source, s.item.itemId).collect { if (session === s) attach(it) } }
+        }
+    }
+
+    /** Puts what has come of the playing item's [extras] on it; the transcript is one more subtitle track of what plays. */
+    private fun attach(extras: PodcastExtras) {
+        val np = _nowPlaying.value ?: return
+        val transcript = extras.transcript
+        val new = transcript?.takeIf { it.track !in np.streams?.subtitles.orEmpty() }
+        _nowPlaying.update {
+            it?.copy(
+                detail = extras.detail(it.item) ?: it.detail,
+                streams = if (new == null) it.streams else it.streams?.let { s -> s.copy(subtitles = s.subtitles + new.track) },
+                transcript = transcript?.cues.orEmpty(),
+            )
+        }
+        if (new != null && np.error == null) engine.addSubtitles(new.track, new.cues)
+    }
+
+    /** Makes [start] the playing item, unless it is no longer [wanted] once this device's own link of it is known. */
+    private suspend fun start(start: Start, push: Boolean, autoplay: Boolean = true, wanted: () -> Boolean = { true }) {
+        locate(start)
+        if (!wanted()) return
         prelude(start, push, autoplay)
         load(start)
     }
@@ -528,11 +581,17 @@ public class PlayerController internal constructor(
         launchLoad { start(failed.start, push = false, autoplay = playWhenLoaded) }
     }
 
+    // why: what comes from a watch session carries no link, and the history keeps the one of the item that plays
+    private suspend fun locate(start: Start) {
+        start.item = streamRepository.located(start.item)
+    }
+
     /** The part of a [start] that changes what is playing: saves the previous item, then makes the start's the playing one (loading). */
     private suspend fun prelude(start: Start, push: Boolean, autoplay: Boolean = true) {
         val item = start.item
         failedStart = null
         segmentsJob?.cancel()
+        extrasJob?.cancel()
         val current = _nowPlaying.value
         // why: a failed save must not stop the next item from loading
         guarded {
@@ -542,6 +601,7 @@ public class PlayerController internal constructor(
         // why: the previous item must not keep playing under this item's loading state or error
         engine.pause()
         letGo()
+        dropLateDetail()
         _abLoop.value = AbLoop()
         abLoopWaitingForReturn = false
         engine.setSubtitleDelay(0L)
@@ -563,9 +623,14 @@ public class PlayerController internal constructor(
         from.changesServer = false
         var entry: EntryRef? = null
         val s = PlaybackSession(item, clock()).also { session = it }
+        s.unnamedCaptions = from.captions
         var index: Int? = null
         runCatchingExceptions {
-            val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse)
+            // why: a load that was cancelled and taken up again left the detail of its first try
+            dropLateDetail()
+            // why: everyone in a watch session starts the same part, so there the detail comes first
+            val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse, later = scope.takeIf { watchControl == null })
+            lateDetail = r.later?.let(::LateDetail)
             index = r.partIndex
             r.arriving?.let(::follow)
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles + r.arriving?.subtitles().orEmpty(), r.streams.playerHeaders))
@@ -590,14 +655,17 @@ public class PlayerController internal constructor(
             _nowPlaying.value = NowPlaying(
                 item = shown, loading = false, error = null, errorCause = null, detail = r.detail, streams = streams, live = p.live,
                 quality = p.quality, audioLanguage = p.audioLanguage, audioOnly = p.audioOnly, offline = r.local != null,
-                subtitleTranslation = translation?.language, partIndex = index, audioQuality = p.audioQuality, transcript = r.transcript, relay = relay, entryRef = entry, arriving = r.arriving, clip = from.clip,
+                subtitleTranslation = translation?.language, partIndex = index, audioQuality = p.audioQuality, relay = relay, entryRef = entry, arriving = r.arriving, clip = from.clip,
             )
             updateNavigation()
             if (r.partIndex == null && item.source != RSS_SOURCE) loadSegments(item)
+            if (r.local == null && item.source == RSS_SOURCE) loadExtras(s)
             val entries = entry?.let { loadEntries(shown, it) }
+            lateDetail?.let { late -> late.job = scope.launch { guarded { complete(from, s, late.detail.await()) } } }
             if (p.live) history.recordProgress(item, 0, null, true)
             entries?.join()
         }.onFailure { e ->
+            dropLateDetail()
             val msg = e.errorText()
             failedStart = FailedStart(from, e)
             session = null
@@ -607,12 +675,45 @@ public class PlayerController internal constructor(
         }
     }
 
+    /**
+     * Gives the playing item of session [s], started as [from] without its detail, what [detail] adds: chapters, facts, what is up next and the entry it is.
+     * One that turns out to have parts starts over as if the detail had come first, so a part that has no streams is the error it would have been. Null when
+     * the source did not answer: the item goes on without.
+     */
+    private fun complete(from: Start, s: PlaybackSession, detail: Detail?) {
+        if (detail == null || session !== s) return
+        if (detail.parts.isNotEmpty() && watchControl == null) {
+            // why: a job of its own, as the load it starts ends the one that may be waiting for this
+            lateDetail?.restart = scope.launch {
+                // why: whoever asked for something else meanwhile goes first, and what they ask for may keep this item
+                while (loadJob?.isActive == true) loadJob?.join()
+                if (session === s) launchLoad { start(Start(from.item, reuse = detail, startMillis = from.startMillis, clip = from.clip, captions = s.unnamedCaptions), push = false, autoplay = engine.state.value.let { it.playWhenReady ?: it.playing }) }
+            }
+            return
+        }
+        val np = _nowPlaying.value ?: return
+        val entry = detail.item.entry ?: np.item.entry
+        val shown = np.item.copy(entry = entry)
+        _nowPlaying.value = np.copy(item = shown, detail = detail, entryRef = entry)
+        updateNavigation()
+        entry?.let { loadEntries(shown, it) }
+    }
+
+    private fun dropLateDetail() {
+        lateDetail?.drop()
+        lateDetail = null
+    }
+
     /** Shows how [media] arrives, and stops the item once it fails while it plays; a failure before that ends the load. */
     private fun follow(media: ArrivingMedia) {
         // why: a load that was cancelled and taken up again opened its media before
         letGo()
         arriving = media
-        _nowPlaying.update { it?.copy(arriving = media) }
+        val item = _nowPlaying.value?.item
+        // why: the notification and a headset skip only when the engine knows what is beside the item, and the end of the load can be minutes away
+        val ref = item?.entry?.takeIf { it.sectionId != null }
+        _nowPlaying.update { it?.copy(arriving = media, entryRef = ref) }
+        if (ref != null) loadEntries(item, ref)
         arrivingJob = scope.launch {
             val telling = launch { combine(nowPlaying, engine.state) { np, es -> np == null || np.starves(es) }.collect(media::starving) }
             val (np, failure) = combine(nowPlaying, media.arrival) { np, arrival -> np to arrival.failure }
@@ -959,7 +1060,7 @@ public class PlayerController internal constructor(
         val track = tracks.firstOrNull { it.id == trackId }
         val language = track?.language.orEmpty()
         s.subtitleLanguage = language
-        s.subtitleLabel = track?.label?.takeIf { language.isEmpty() }
+        s.unnamedCaptions = track?.takeIf { language.isEmpty() }?.let { UnnamedCaptions.of(it, tracks) }
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
         // why: "" keeps captions off in every episode, so it takes someone turning them off: a track without a language, or an episode without captions, is not that
         val turnedOff = trackId == null && tracks.isNotEmpty()
@@ -982,7 +1083,7 @@ public class PlayerController internal constructor(
         if (own != null && np.subtitleTranslation != language) return selectSubtitle(own.id)
         if (translatedSubtitle(streams, language, null) == null) return
         s.subtitleLanguage = language
-        s.subtitleLabel = null
+        s.unnamedCaptions = null
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
         keepForSeries(::seriesSubtitlesPref, language)
         if (np.subtitleTranslation == language) {
@@ -1012,8 +1113,8 @@ public class PlayerController internal constructor(
         return if (_nowPlaying.value?.subtitleTranslation?.let(::primary) == want) matches.lastOrNull() else matches.firstOrNull()
     }
 
-    /** The captions without a language picked in this session, after a reload. */
-    private fun unnamedTrack(s: EngineState): Track? = session?.subtitleLabel?.let { label -> s.subtitleTracks.firstOrNull { it.language.isNullOrEmpty() && it.label == label } }
+    /** The captions without a language picked in this session, after a reload or a retry. */
+    private fun unnamedTrack(s: EngineState): Track? = session?.unnamedCaptions?.among(s.subtitleTracks)
 
     public fun acceptSkip(segment: Segment): Unit = seekTo((segment.endSeconds * 1000).toLong())
     public fun undoSkip(segment: Segment): Unit = seekTo((segment.startSeconds * 1000).toLong())
@@ -1027,7 +1128,8 @@ public class PlayerController internal constructor(
             val walking = currentCoroutineContext().job
             // why: the queue pointer moves only together with the item becoming the playing one, so a later request cannot cancel between them
             val target = withContext(NonCancellable) {
-                found(forward = true) { navigation.nextItem(walking, ::withEntries) }?.takeIf { !handedOver(it) }?.let(::Start)?.also { prelude(it, push = true) }
+                // why: with nothing queued only the detail can tell what is next, while the way back is open without it
+                found(forward = true) { navigation.nextItem(walking) { withEntries(detail = true) } }?.takeIf { !handedOver(it) }?.let(::Start)?.also { locate(it) }?.also { prelude(it, push = true) }
             }
             target?.let { load(it) }
         }.join()
@@ -1047,8 +1149,8 @@ public class PlayerController internal constructor(
             val back = withContext(NonCancellable) {
                 val playing = _nowPlaying.value ?: return@withContext null
                 // why: an item that was still loading starts where it is to start
-                found(forward = false, none = { if (!playing.loading) seekTo(0) }) { navigation.previousItem(playing.item, walking, ::withEntries) }
-                    ?.takeIf { !handedOver(it) }?.let(::Start)?.also { prelude(it, push = false) }
+                found(forward = false, none = { if (!playing.loading) seekTo(0) }) { navigation.previousItem(playing.item, walking) { withEntries(detail = false) } }
+                    ?.takeIf { !handedOver(it) }?.let(::Start)?.also { locate(it) }?.also { prelude(it, push = false) }
             }
             back?.let { load(it) }
         }.join()
@@ -1125,7 +1227,11 @@ public class PlayerController internal constructor(
     private suspend fun shut() {
         entriesJob?.cancel()
         segmentsJob?.cancel()
+        extrasJob?.cancel()
         sleepTimer.cancel()
+        // why: the saves suspend, and a detail that comes meanwhile must not start the item again; the session stays until they are done, as another
+        // request can end a close of a clip half way and has to save it again
+        dropLateDetail()
         saveProgress()
         saveSession()
         failedStart = null
@@ -1193,7 +1299,7 @@ public class PlayerController internal constructor(
         }
         // why: the engine only knows that its connection ended, and the file knows why
         val cause = np.arriving?.arrival?.value?.failure
-        failedStart = FailedStart(Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, np.clip), cause)
+        failedStart = FailedStart(Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, np.clip, session?.unnamedCaptions), cause)
         // why: it played, however it was opened
         playWhenLoaded = true
         if (np.arriving != null) engine.pause()

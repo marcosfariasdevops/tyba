@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
@@ -58,18 +59,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * The custom covers by source and work id. A ByteArray compares by reference, so a plain map would make every re-query look like a change in the state;
- * this compares the bytes.
- */
-internal class Covers(private val bytes: Map<Pair<String, String>, ByteArray>) {
-    operator fun get(key: Pair<String, String>): ByteArray? = bytes[key]
-
-    override fun equals(other: Any?): Boolean = other is Covers && bytes.keys == other.bytes.keys && bytes.all { (k, v) -> v.contentEquals(other.bytes.getValue(k)) }
-
-    override fun hashCode(): Int = bytes.entries.fold(0) { h, (k, v) -> h + 31 * k.hashCode() + v.contentHashCode() }
-}
-
-/**
  * What the collection and Library's list of its parts draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing saved";
  * [continuing] is what the Continue row offers, [reading] the entry opened last of each work started and not completed, and [ratings] the age ratings known of the works, which the content gate reads; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
  * [picks] is the filters and the search of the list they were made in, and [draft] what the open filter editor holds. [installed] names the sources.
@@ -80,7 +69,7 @@ internal data class TrackingUiState(
     val continuing: List<ContinueItem> = emptyList(),
     val reading: Map<SubKey, HistoryEntry> = emptyMap(),
     val ratings: Map<SubKey, ContentRating> = emptyMap(),
-    val covers: Covers = Covers(emptyMap()),
+    val covers: Map<Pair<String, String>, KeptImage> = emptyMap(),
     val picks: CollectionFilter = CollectionFilter(),
     val draft: CollectionFilter? = null,
     val installed: List<InstalledExtension> = emptyList(),
@@ -97,7 +86,7 @@ internal data class TrackingUiState(
     fun draft(list: CollectionList): FacetSelection? = draft?.takeIf { it.list == list }?.facets
 
     /** What [gate] does with [work], by the rating known of it, else by its source's. */
-    fun visibility(gate: ContentGate, work: TrackedWork): ContentVisibility = gate.visibility(work.source, ratingOf(gate, work), work.seriesId)
+    fun visibility(gate: ContentGate, work: TrackedWork): ContentVisibility = gate.visibility(work.source, ratingOf(gate, work), work.seriesId, stored = true)
 
     // why: a saved work that was never opened has no rating, and is what its channel is, not what the most adult one beside it is
     private fun ratingOf(gate: ContentGate, work: TrackedWork): ContentRating? = ratings[SubKey(work.source, work.seriesId)] ?: gate.creatorRating(work.source, work.seriesId)
@@ -112,7 +101,7 @@ internal data class TrackingUiState(
     )
 
     /** Why [gate] hides every work of [list]; null when it holds none or one shows. */
-    fun hiddenBy(gate: ContentGate, list: CollectionList): HiddenBy? = gate.emptiedBy(rows.orEmpty().collection(CollectionFilter(list)), { it.source }, { ratingOf(gate, it) }, { it.seriesId })
+    fun hiddenBy(gate: ContentGate, list: CollectionList): HiddenBy? = gate.emptiedBy(rows.orEmpty().collection(CollectionFilter(list)), { it.source }, { ratingOf(gate, it) }, { it.seriesId }, { true })
 
     /** The scale that scores of [type] show in; lives share the videos' and audiobooks the books', as their settings do. */
     fun scaleOf(type: ContentType): ScoreScale = scales.getValue(
@@ -168,7 +157,7 @@ internal class TrackingViewModel(
     // why: the search field reads its text in the frame it is typed; the filtered list follows through the state
     private var typed: CollectionFilter by mutableStateOf(filterOf(picked.value))
 
-    private val works = combine(tracking.savedWorks(), artwork.customCovers()) { saved, covers -> Works(saved, Covers(covers)) }
+    private val works = combine(tracking.savedWorks(), artwork.customCovers(), ::Works)
 
     private val narrowing = combine(picked, draftLines, sort) { p, d, order -> Narrowing(filterOf(p), draftOf(d), sortOf(order)) }
 
@@ -349,7 +338,7 @@ internal class TrackingViewModel(
     /** Takes tag [name] off every work; the caller moves its selection once this returns. */
     suspend fun deleteTag(name: String) = tracking.deleteTag(name)
 
-    private data class Works(val saved: SavedWorks, val covers: Covers)
+    private data class Works(val saved: SavedWorks, val covers: Map<Pair<String, String>, KeptImage>)
 
     private data class Narrowing(val picks: CollectionFilter, val draft: CollectionFilter?, val sort: TrackSort)
 

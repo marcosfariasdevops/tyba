@@ -179,7 +179,12 @@ public class AppNetwork(engineFactory: NetworkEngine.Factory) {
     @Volatile internal var startup: Job? = null
 
     /** True while a connection may not leave directly: the stored settings have not applied yet, or a proxy, resolver or tunnel is set. */
-    public val routed: Boolean get() = startup.let { it != null && (!it.isCompleted || it.isCancelled) } || settings.routed
+    public val routed: Boolean get() = storedPending || settings.routed
+
+    /** True while a server may not learn the user's own address: a proxy or a tunnel is set, or the stored settings, which may hold one, have not applied yet. */
+    internal val addressHidden: Boolean get() = storedPending || settings.proxy != null || settings.tunnel != null
+
+    private val storedPending: Boolean get() = startup.let { it != null && (!it.isCompleted || it.isCancelled) }
 
     /** Waits until the stored settings apply; throws [IOException] when they could not be read, so the connection fails closed. */
     internal suspend fun awaitStored() {

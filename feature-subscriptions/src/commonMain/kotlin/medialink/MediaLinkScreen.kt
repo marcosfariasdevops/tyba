@@ -111,6 +111,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -119,6 +120,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.RecentItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.canFollow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
@@ -283,7 +285,11 @@ fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: (
             viewModel::entryToContinue,
         )
     }
-    MediaLinkContent(state, items, viewModel.filters, events, route, onPlay, onBack, prefs)
+    val gate = LocalContentGate.current
+    // why: the page is fetched from its members' sources, and the stored uploads among its rows go as the rest of it does
+    CompositionLocalProvider(LocalContentGate provides remember(gate) { gate.livePage() }) {
+        MediaLinkContent(state, items, viewModel.filters, events, route, onPlay, onBack, prefs)
+    }
 }
 
 /** The strictest of what [members] count as, each its own rating or else its source's default; null with no members. */
@@ -622,7 +628,7 @@ private fun LazyGridScope.memberItem(m: MemberState, sources: InstalledSources, 
                 val open = if (v.key.kind == SubscriptionKind.CHANNEL) CoreRes.string.channel_open else CoreRes.string.series_open
                 DetailActionRow(
                     DetailActions(
-                        follow = DetailFollow(v.followed, { follow -> if (follow) events.onFollow(v.key) else onUnfollow() }),
+                        follow = DetailFollow(v.followed, { follow -> if (follow) events.onFollow(v.key) else onUnfollow() }).takeIf { v.followed || canFollow(v.key.source) },
                         secondary = listOf(DetailAction(stringResource(open), Icons.AutoMirrored.Filled.ArrowForward, onClick = onOpen)),
                     ),
                     Modifier.widthIn(max = Sizes.textMax),
@@ -733,10 +739,10 @@ private fun LazyGridScope.recentItems(
     } else {
         items(shown, key = { "recent/" + it.item.source + "/" + it.item.itemId }, contentType = { "item" }) { r ->
             val item = r.item
-            val play = item.toPlayItem()
+            val play = item.toPlayItem().copy(origin = ItemOrigin.SOURCE)
             val copies = gate.visible(r.otherCopies)
             val also = copies.map { SourceBadge(sourceLabel(it.source, extensions), icons[it.source]) }
-            val actions = copies.mapIndexed { i, copy -> ItemAction(stringResource(SubscriptionsRes.string.match_play_on, also[i].name), Icons.Default.PlayArrow) { open(copy.toPlayItem()) } }
+            val actions = copies.mapIndexed { i, copy -> ItemAction(stringResource(SubscriptionsRes.string.match_play_on, also[i].name), Icons.Default.PlayArrow) { open(copy.toPlayItem().copy(origin = ItemOrigin.SOURCE)) } }
             val meta = listOfNotNull(creatorLine(play), item.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ")
             MediaEntry(statuses.of(play), events.menu, { open(play) }, layout, meta = meta, actions = actions, source = SourceBadge(sourceLabel(item.source, extensions), icons[item.source], also))
         }
@@ -799,7 +805,7 @@ private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, st
                                 MemberIcons(listOf(m.key to m.member.type), sources, 14.dp)
                                 val status = when {
                                     m.key.isReference -> stringResource(CoreRes.string.media_link_reference)
-                                    !m.followed -> stringResource(SubscriptionsRes.string.media_link_not_followed)
+                                    !m.followed && canFollow(m.key.source) -> stringResource(SubscriptionsRes.string.media_link_not_followed)
                                     else -> null
                                 }
                                 status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
@@ -808,7 +814,7 @@ private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, st
                         if (!m.key.isReference) {
                             if (m.followed) {
                                 TextButton({ events.onUnfollow(m.key) }) { Text(stringResource(SubscriptionsRes.string.media_link_unfollow)) }
-                            } else {
+                            } else if (canFollow(m.key.source)) {
                                 TextButton({ events.onFollow(m.key) }) { Text(stringResource(SubscriptionsRes.string.media_link_follow)) }
                             }
                         }

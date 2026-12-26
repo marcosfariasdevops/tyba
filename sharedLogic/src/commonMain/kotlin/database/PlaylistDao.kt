@@ -47,6 +47,18 @@ public interface PlaylistDao {
     @Query("SELECT * FROM playlist_items WHERE playlistId = :playlistId ORDER BY position")
     public suspend fun entries(playlistId: Long): List<PlaylistEntry>
 
+    /** The position that ends the page of [limit] items of [playlistId] that starts at the position [first]; null when no item is left. */
+    @Query("SELECT MAX(position) FROM (SELECT position FROM playlist_items WHERE playlistId = :playlistId AND position >= :first ORDER BY position LIMIT :limit)")
+    public suspend fun pageEnd(playlistId: Long, first: Long, limit: Int): Long?
+
+    /** The items of [playlistId] at the positions [first]..[last], in order, for a reader that takes a playlist a page at a time. */
+    @Query("SELECT * FROM playlist_items WHERE playlistId = :playlistId AND position BETWEEN :first AND :last ORDER BY position")
+    public suspend fun page(playlistId: Long, first: Long, last: Long): List<PlaylistEntry>
+
+    /** The items of [playlistId] among [itemIds] of [source]. */
+    @Query("SELECT source, itemId FROM playlist_items WHERE playlistId = :playlistId AND source = :source AND itemId IN (:itemIds)")
+    public suspend fun among(playlistId: Long, source: String, itemIds: List<String>): List<ItemKey>
+
     @Query("DELETE FROM playlists WHERE id = :id")
     public suspend fun delete(id: Long)
 

@@ -96,6 +96,9 @@ public interface HistoryRepository {
 
     public fun observePartProgress(source: String, itemId: String): Flow<Map<String, PartProgress>>
 
+    /** Whether any item of [source] was played in parts here, so another of its items may have parts too. */
+    public suspend fun playedParts(source: String): Boolean
+
     /** The part to resume: the history row's partId; if that part is finished, the next id in [partIds]; null when there is no row or the id is gone. */
     public suspend fun resumePart(item: PlayItem, partIds: List<String>): String?
 
@@ -263,6 +266,8 @@ public class RoomHistoryRepository(
 
     override fun observePartProgress(source: String, itemId: String): Flow<Map<String, PartProgress>> = db.partProgress().observeForItem(source, itemId).map { rows -> rows.associateBy { it.partId } }
 
+    override suspend fun playedParts(source: String): Boolean = db.partProgress().anyOfSource(source)
+
     override suspend fun resumePart(item: PlayItem, partIds: List<String>): String? {
         val id = db.history().get(item.source, item.itemId)?.partId ?: return null
         val i = partIds.indexOf(id)
@@ -340,11 +345,13 @@ public class RoomHistoryRepository(
     private suspend fun unwatch(source: String, itemId: String): Set<SubKey> {
         val works = mutableSetOf<SubKey>()
         val copies = db.matches().copiesOf(source, itemId)
-        for (key in listOf(ItemKey(source, itemId)) + copies.filter { it.entry == null }.map { ItemKey(it.source, it.itemId) }) {
+        val gone = listOf(ItemKey(source, itemId)) + copies.filter { it.entry == null }.map { ItemKey(it.source, it.itemId) }
+        for (key in gone) {
             db.history().get(key.source, key.itemId)?.entry?.let { works += SubKey(key.source, it.seriesId) }
             db.history().delete(key.source, key.itemId)
             db.partProgress().deleteForItem(key.source, key.itemId)
         }
+        gone.filter { it.source == TORRENT_SOURCE }.mapTo(mutableSetOf()) { torrentOf(it.itemId) }.takeIf { it.isNotEmpty() }?.let { forgetTorrents(it) }
         for (c in copies) {
             val ref = c.entry ?: continue
             val row = db.history().get(c.source, c.itemId)?.takeIf { it.finished } ?: continue
@@ -358,6 +365,7 @@ public class RoomHistoryRepository(
         db.history().delete(source, itemId)
         db.partProgress().deleteForItem(source, itemId)
         db.watchSessions().deleteForItem(source, itemId)
+        if (source == TORRENT_SOURCE) forgetTorrents(setOf(torrentOf(itemId)))
     }
 
     override suspend fun clear() {
@@ -377,6 +385,13 @@ public class RoomHistoryRepository(
     // why: the key of a choice names its torrent, and what names a torrent goes with the history (docs/torrents.md)
     private suspend fun forgetTorrents() = db.settings().deletePrefix(seriesChoicesOf(TORRENT_SOURCE))
 
+    /** [forgetTorrents], for those of [ids] that the history has nothing of any more. */
+    private suspend fun forgetTorrents(ids: Set<String>) = (ids - torrents()).forEach { db.settings().deletePrefix("${seriesChoicesOf(TORRENT_SOURCE)}$it.") }
+
+    private suspend fun torrents() = db.history().itemIds(TORRENT_SOURCE).map(::torrentOf).toSet()
+
+    private fun torrentOf(itemId: String) = itemId.substringBefore('/')
+
     override suspend fun prune(nowMillis: Long): Int {
         val global = prefs.prefValue(HistoryKeepPref)
         val cutoffs = db.history().sources().mapNotNull { s ->
@@ -387,10 +402,12 @@ public class RoomHistoryRepository(
             tx.immediateTransaction {
                 withoutSyncDeletes {
                     var removed = 0
+                    val torrents = if (cutoffs.any { (source) -> source == TORRENT_SOURCE }) torrents() else emptySet()
                     for ((source, cutoff) in cutoffs) {
                         db.partProgress().deleteOfHistoryOlderThan(source, cutoff)
                         removed += db.history().deleteOlderThan(source, cutoff)
                     }
+                    forgetTorrents(torrents)
                     removed
                 }
             }

@@ -6,8 +6,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeout
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
@@ -73,9 +77,9 @@ class EncryptedBackupTest {
         src.withSecrets()
         assertFailsWith<IllegalArgumentException> { src.backup.export(all) }
         assertFailsWith<IllegalArgumentException> { src.backup.export(DEFAULT_BACKUP_SECTIONS, "short") }
-        val preview = testGraph().backup.previewRestore((src.backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, pw, fast), pw)
-        assertFalse(BackupSection.SECRETS in preview.sections)
-        assertTrue(preview.backup.tables.none { it.table.name == "secrets" })
+        val bytes = (src.backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, pw, fast)
+        assertFalse(BackupSection.SECRETS in testGraph().backup.previewRestore(bytes, pw).sections)
+        assertFalse("secrets" in releasedDecode(bytes, pw).tables)
     }
 
     @Test fun secretsTravelInAnEncryptedBackup() = runTest {
@@ -90,6 +94,54 @@ class EncryptedBackupTest {
         assertEquals("p", dst.db.settings().get("device.net.proxy.password"))
         assertEquals("true", dst.db.settings().get("device.lock.enabled"))
         assertEquals(Attempt.Ok, LockSecrets(dst).check("1234"))
+    }
+
+    /** The Secrets section of a backup of [this], for the lock settings it carries. */
+    private suspend fun TestGraph.lockInBackup(): Map<String, String> = releasedDecode((backup as RoomBackupRepository).export(all, pw, fast), pw).secrets().lock
+
+    // why: a PIN set on an iPhone by a version that asked for one is still stored there, and is not the person's lock any more
+    @Test fun aDeviceWhereTheSystemChecksTheOwnerExportsNoPin() = runTest {
+        val phone = testGraph(lockCheck = LockCheck.SYSTEM)
+        phone.prefs.set(LockTimeoutPref, LockTimeout.FIFTEEN_MINUTES)
+        phone.prefs.set(AppLockPref, true)
+        LockSecrets(phone).setSecret(SecretKind.PASSWORD, "correct horse", iterations = 1)
+        assertEquals(setOf("device.lock.enabled", "device.lock.timeout"), phone.lockInBackup().keys)
+        val desktop = testGraph()
+        desktop.prefs.set(AppLockPref, true)
+        LockSecrets(desktop).setSecret(SecretKind.PASSWORD, "correct horse", iterations = 1)
+        assertEquals(setOf("device.lock.enabled", "device.lock.secret", "device.lock.kind", "device.lock.recovery"), desktop.lockInBackup().keys)
+    }
+
+    @Test fun aLockWithoutAPinTurnsOnOnlyWhereItCanOpen() = runTest {
+        val phone = testGraph(lockCheck = LockCheck.SYSTEM)
+        phone.prefs.set(AppLockPref, true)
+        phone.prefs.set(LockTimeoutPref, LockTimeout.FIFTEEN_MINUTES)
+        val bytes = (phone.backup as RoomBackupRepository).export(all, pw, fast)
+        for (mode in RestoreMode.entries) {
+            val noPin = testGraph()
+            noPin.backup.restore(noPin.backup.previewRestore(bytes, pw), mode = mode)
+            assertFalse(noPin.prefs.prefValue(AppLockPref), "a desktop with no PIN, $mode")
+            assertEquals(LockTimeout.FIFTEEN_MINUTES, noPin.prefs.prefValue(LockTimeoutPref))
+            val ownPin = testGraph()
+            val code = LockSecrets(ownPin).setSecret(SecretKind.PIN, "5678", iterations = 1)
+            ownPin.backup.restore(ownPin.backup.previewRestore(bytes, pw), mode = mode)
+            assertTrue(ownPin.prefs.prefValue(AppLockPref), "a desktop with a PIN of its own, $mode")
+            assertEquals(Attempt.Ok, LockSecrets(ownPin).check("5678"))
+            assertEquals(Attempt.Ok, LockSecrets(ownPin).checkRecoveryCode(code))
+            val other = testGraph(lockCheck = LockCheck.SYSTEM)
+            other.backup.restore(other.backup.previewRestore(bytes, pw), mode = mode)
+            assertTrue(other.prefs.prefValue(AppLockPref), "another phone, $mode")
+        }
+    }
+
+    @Test fun aPhoneTakesTheLockOfADesktopWithoutItsPin() = runTest {
+        val desktop = testGraph()
+        desktop.withSecrets()
+        val phone = testGraph(lockCheck = LockCheck.SYSTEM)
+        phone.backup.restore(phone.backup.previewRestore((desktop.backup as RoomBackupRepository).export(all, pw, fast), pw))
+        assertTrue(phone.prefs.prefValue(AppLockPref))
+        assertNull(LockSecrets(phone).kind())
+        assertNull(phone.db.settings().get("device.lock.recovery"))
     }
 
     @Test fun theProxyLoginGoesOnlyOntoTheProxyItWasMadeFor() = runTest {

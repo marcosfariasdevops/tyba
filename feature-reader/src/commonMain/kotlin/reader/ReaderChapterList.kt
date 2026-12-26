@@ -73,5 +73,5 @@ internal class ReaderChapterWalk(private val series: SeriesRepository, private v
         return listed(end)
     }
 
-    private fun listed(end: ChapterListEnd) = ReaderChapterList(releases.map { it.toPlayItem(chapter.source) }, reached, end)
+    private fun listed(end: ChapterListEnd) = ReaderChapterList(releases.map { it.toPlayItem(chapter.source, chapter.sourceId) }, reached, end)
 }

@@ -46,7 +46,7 @@ import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 
 /**
- * What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]; a build with no tracker clients.
+ * What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player].
  * The [default] dispatcher runs inline, as Main does in the shots and the journey, so a click shows what it changed without a wait.
  */
 internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
@@ -113,7 +113,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
     )
 }
 
-/** [App] on an isolated Koin graph of [graph] and [player] (ADR 0002), for the shots and the journey; a build with no tracker clients. */
+/** [App] on an isolated Koin graph of [graph] and [player] (ADR 0002), for the shots and the journey. */
 @Composable
 internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null) {
     val koin = remember(graph, player) { koinApplication { modules(desktopTestAppModule(graph, player)) } }

@@ -72,7 +72,7 @@ internal suspend fun TestGraph.seedEveryTable(tag: String) {
     db.groups().addMembers(listOf(GroupMember(g, a.source, a.creatorId)))
     db.groups().addBans(listOf(GroupBan(g, b.source, b.creatorId)))
     mediaLinkRepository.renameMediaLink(mediaLinkRepository.newMediaLink(a.asMember(), b.asMember()), "L$tag")
-    db.externalIds().putAll(listOf(ExternalId("rss:c1$tag", "anilist", "1", ExternalIdOrigin.USER, true, 9)))
+    db.externalIds().insertIgnore(listOf(ExternalId("rss:c1$tag", "anilist", "1", ExternalIdOrigin.USER, true, 9)))
     db.tracked().insertAll(listOf(TrackedWork("rss", "s$tag", ContentType.COMIC, "T$tag", addedAtMillis = 1, updatedAtMillis = 5)))
     db.customVolumes().upsertAll(listOf(CustomVolume("rss", "s$tag", "v$tag", "V$tag", 0, updatedAtMillis = 5)))
     db.seriesGrouping().upsertAll(listOf(SeriesGrouping("rss", "s$tag", 15, true, 5)))
@@ -202,9 +202,9 @@ class BackupTablesTest {
         val failures = both { name, mode ->
             val (src, dst) = srcAndDst()
             val bLibrary = testGraph().also { it.seedEveryTable("b") }
-            val decoded = decode(src.backup.export()).backup
+            val decoded = releasedDecode(src.backup.export())
             val without = decoded.copy(tables = decoded.tables - name)
-            dst.backup.restore(encodeBackup(without, Int.MAX_VALUE), mode)
+            dst.backup.restore(without.encode(), mode)
             val project = cases().getValue(name)
             assertEquals(bLibrary.project(project), dst.project(project))
         }
@@ -217,7 +217,7 @@ class BackupTablesTest {
             val bLibrary = testGraph().also { it.seedEveryTable("b") }
             val section = byName(name).section
             val bytes = src.backup.export(DEFAULT_BACKUP_SECTIONS - section)
-            assertTrue(decode(bytes).backup.tables.keys.none { it == name }, "$name is in the file")
+            assertTrue(releasedDecode(bytes).tables.keys.none { it == name }, "$name is in the file")
             dst.backup.restore(bytes, mode)
             val project = cases().getValue(name)
             assertEquals(bLibrary.project(project), dst.project(project))

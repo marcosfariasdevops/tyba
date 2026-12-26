@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.OffScreenSync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerSignIns
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
@@ -185,7 +186,7 @@ private fun start(): AppLock {
         start(relayed = false)
         watchPlayback(controller, scope, clock)
     }
-    val appLock = AppLock.following(koin.get(), clock, scope, needsSecret = false)
+    val appLock = AppLock.following(koin.get(), clock, scope, koin.get())
     val cover = SnapshotCover(scope)
     val player = koin.get<IosPlayerPlatform>()
     PlaybackSession(controller, player, scope) { resumeTunnel(koin) }.start(koin.get(), koin.get())
@@ -220,6 +221,8 @@ private fun start(): AppLock {
     scope.launch { syncHost.onScreen.collectLatest { shown -> if (!shown) koin.get<DownloadManager>().downloads().finished().collect { notifyDownloaded(it, koin.get()) } } }
     koin.get<DeviceState>().onNewUploads = { if (!syncHost.onScreen.value) notifyUploads(it) }
     scope.keepRefreshing(koin.get())
+    // why: a tracker's sign-in window lies over the lock screen, and unlike an extension's it does not end with the page that opened it
+    scope.launch { koin.get<TrackerSignIns>().endWhenLocked(appLock.state) }
     scope.openTapped(koin, syncHost, appLock)
     return appLock
 }

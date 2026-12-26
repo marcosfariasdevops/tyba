@@ -119,7 +119,7 @@ class LockSecretTest {
         assertEquals(0, lib.prefs.prefValue(LockFailuresPref))
     }
 
-    @Test fun backupNeitherCarriesNorClearsALock() = runTest {
+    @Test fun aBackupWithoutSecretsNeitherCarriesNorClearsALock() = runTest {
         val keys = listOf(AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref).map { it.key }
         assertTrue(keys.all { it.startsWith("device.lock.") })
         val locked = testGraph()

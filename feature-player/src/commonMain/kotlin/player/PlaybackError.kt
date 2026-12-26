@@ -85,16 +85,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDiskException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentNobodyException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpaceException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOffException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsUnavailableException
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_open_in_browser
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_unavailable
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** What kind of failure a playback error is, told by its cause or read from the source's message. */
-enum class PlaybackProblem { AGE, BOT_CHECK, MEMBERS, REGION, UNAVAILABLE, NETWORK, NOBODY, SPACE, DISK, TORRENTS_OFF, TELEGRAM_ACCOUNT, TELEGRAM_PAUSE, OTHER }
+enum class PlaybackProblem { AGE, BOT_CHECK, MEMBERS, REGION, UNAVAILABLE, NETWORK, NOBODY, SPACE, DISK, TORRENTS_OFF, TORRENTS_UNAVAILABLE, TELEGRAM_ACCOUNT, TELEGRAM_PAUSE, OTHER }
 
 // why: sources only give a message; the first kind whose words appear wins, so "Sign in to confirm your age" reads as AGE and "Video unavailable. … in your country" as REGION
 private val PROBLEM_WORDS = listOf(
@@ -118,6 +120,8 @@ fun playbackProblem(cause: Throwable?): PlaybackProblem? = when (cause) {
     is TorrentDiskException -> PlaybackProblem.DISK
 
     is TorrentsOffException -> PlaybackProblem.TORRENTS_OFF
+
+    is TorrentsUnavailableException -> PlaybackProblem.TORRENTS_UNAVAILABLE
 
     is TelegramGoneException -> PlaybackProblem.UNAVAILABLE
 
@@ -153,6 +157,7 @@ private fun PlaybackProblem.text() = when (this) {
     PlaybackProblem.SPACE -> ProblemText(Icons.Default.Storage, PlayerRes.string.player_error_space, PlayerRes.string.player_error_space_hint)
     PlaybackProblem.DISK -> ProblemText(Icons.Default.Storage, PlayerRes.string.player_error_disk, PlayerRes.string.player_error_disk_hint)
     PlaybackProblem.TORRENTS_OFF -> ProblemText(Icons.Default.PowerSettingsNew, PlayerRes.string.player_error_off, PlayerRes.string.player_error_off_hint)
+    PlaybackProblem.TORRENTS_UNAVAILABLE -> ProblemText(Icons.Default.Block, CoreRes.string.torrents_unavailable, null)
     PlaybackProblem.TELEGRAM_ACCOUNT -> ProblemText(Icons.Default.CloudOff, PlayerRes.string.player_error_telegram_account, PlayerRes.string.player_error_telegram_account_hint)
     PlaybackProblem.TELEGRAM_PAUSE -> ProblemText(Icons.Default.CloudOff, PlayerRes.string.player_error_telegram_pause, PlayerRes.string.player_error_telegram_pause_hint)
     PlaybackProblem.OTHER -> ProblemText(Icons.Default.ErrorOutline, PlayerRes.string.player_error_other, null)
@@ -188,7 +193,8 @@ fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () 
                 )
             }
             val body = if (details || text.hint == null) errorDetails(error) else stringResource(text.hint)
-            if (roomy || details) {
+            // why: this title says all there is, and the message only says it again
+            if (problem != PlaybackProblem.TORRENTS_UNAVAILABLE && (roomy || details)) {
                 SelectionContainer {
                     Text(
                         body,

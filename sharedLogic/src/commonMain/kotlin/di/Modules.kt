@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RoomExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedChecks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedReads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
@@ -186,7 +187,7 @@ public val repositoryModule: Module get() = module {
     single { ComicArchives(get(CacheDir), get(IoDispatcher), get(Clock)) }
     single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
-    single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get()) }
+    single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get(), get()) }
     single { RefreshState() }
     single {
         Refresh(
@@ -211,7 +212,8 @@ public val repositoryModule: Module get() = module {
             mediaLinks = inject(),
         )
     }
-    single { RssFeeds(get(), get(), get(Clock)) }
+    single { FeedChecks(get(), get()) }
+    single { RssFeeds(get(), get(), get(), get(), get(Clock)) }
     single { FeedWrites(get(), get(), get(), get(), get(Clock)) }
     single { FeedReads(get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
@@ -276,7 +278,7 @@ public val playerModule: Module get() = module {
 /**
  * The Koin modules of the graph below the UI (ADR 0002): [coreModule], the app's infrastructure, then one per domain, the services' in
  * their feature packages and [startupModule] for the app's start-up. The `SyncHost`, the WireGuard `Tunnel` and the `TorrentEngine` where there is one, the
- * `PlayerEngine`, the `DownloadHost`, [AppScope] and the paths [coreModule] names come from the entry point's platform module.
+ * `PlayerEngine`, the `DownloadHost`, the `LockCheck`, [AppScope] and the paths [coreModule] names come from the entry point's platform module.
  */
 // why: a getter, so each graph that takes the list gets fresh modules (see repositoryModule)
 public val sharedLogicModules: List<Module> get() = listOf(

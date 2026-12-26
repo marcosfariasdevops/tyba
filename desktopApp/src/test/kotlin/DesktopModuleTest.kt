@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramClient
@@ -15,6 +16,7 @@ import org.koin.dsl.module
 import org.koin.test.verify.verify
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
@@ -32,6 +34,12 @@ class DesktopModuleTest {
             // uiParameterTypes are what the shared destinations pass to Koin.
             extraTypes = listOf(HttpClientEngine::class, Function0::class, FileSystem::class, TelegramClient.Factory::class, Function1::class) + uiParameterTypes,
         )
+    }
+
+    @Test
+    fun theLockAsksForAPinOfTheApp() {
+        val koin = koinApplication { modules(desktopModule(CoroutineScope(EmptyCoroutineContext), { "test" }, vault = { null }) { null }) }.koin
+        assertEquals(LockCheck.SECRET, koin.get<LockCheck>())
     }
 
     @Test

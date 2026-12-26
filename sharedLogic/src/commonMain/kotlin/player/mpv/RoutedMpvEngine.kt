@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFatal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
@@ -14,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -94,6 +96,12 @@ public class RoutedMpvEngine(
         // why: taken from the file's tracks, not from what plays: sound that goes on with the picture off (BackgroundVideo) must keep its time for it
         var picture = !source.audioOnly
 
+        /** The subtitles of [source] and the ones added since. */
+        var subtitles = source.subtitles
+
+        /** The added ones that mpv has yet to be told of. */
+        var unsent = emptyList<Subtitle>()
+
         val rewindable get() = source.live && source.kind == StreamKind.HLS && source.audioUrl == null
         val elapsedMillis get() = anchor.elapsedNow().inWholeMilliseconds
 
@@ -172,8 +180,7 @@ public class RoutedMpvEngine(
             port.set("alang", source.audioLanguage.orEmpty())
             port.set("sid", "no")
             port.set("vid", if (source.audioOnly) "no" else "auto")
-            port.command("change-list sub-files clr \"\"")
-            source.subtitles.forEach { port.command("change-list sub-files append ${quoted(playable(it.url))}") }
+            listSubtitles(l)
             // why: mpv refuses an empty value here and would start this file where the last one did
             port.set("start", if (l.pendingMillis > 0) "+${l.pendingMillis / 1000.0}" else "none")
             port.set("demuxer-lavf-o", demuxerOptions())
@@ -187,6 +194,13 @@ public class RoutedMpvEngine(
                 open(l, path)
             }
         }
+    }
+
+    /** Sets the subtitles that mpv opens with the next file. */
+    private fun listSubtitles(l: Loaded) {
+        port.command("change-list sub-files clr \"\"")
+        l.subtitles.forEach { port.command("change-list sub-files append ${quoted(playable(it.url))}") }
+        l.unsent = emptyList()
     }
 
     /** Hands mpv the file of [l]; called with the lock held. */
@@ -226,6 +240,8 @@ public class RoutedMpvEngine(
         val path = l.path ?: return
         l.started = false
         l.pendingMillis = target
+        // why: a file opened again keeps only the subtitles it opens with
+        if (l.subtitles.size > l.source.subtitles.size) listSubtitles(l)
         _state.update { it.copy(started = false, buffering = true, positionMillis = target) }
         prepare()
         open(l, path)
@@ -278,6 +294,11 @@ public class RoutedMpvEngine(
             applyFilters(l)
             l.source.maxAudioBitsPerSecond?.let { cap -> pickAudioTrack(tracks, l.source.audioLanguage, cap)?.let { port.set("aid", it) } }
             applyCap(l, tracks)
+        }
+        // why: mpv takes a track only for a file it has open
+        if (l.unsent.isNotEmpty() && tracks.isNotEmpty()) {
+            l.unsent.forEach { port.command("sub-add ${quoted(playable(it.url))} auto") }
+            l.unsent = emptyList()
         }
         val eof = port.get("eof-reached") == "yes"
         _state.value = stateOf(l, tracks, eof)
@@ -344,7 +365,7 @@ public class RoutedMpvEngine(
             videoHeights = l.variants.mapNotNull { it.height }.ifEmpty { video.mapNotNull { it.height } }.distinct().sortedDescending(),
             audioTracks = tracks.filter { it.type == "audio" }.map { Track(it.id, it.title, it.lang) },
             selectedAudio = port.get("aid")?.takeIf { it != "no" },
-            subtitleTracks = tracks.filter { it.type == "sub" }.map { subtitleOf(it, source) },
+            subtitleTracks = tracks.filter { it.type == "sub" }.map { subtitleOf(it, l.subtitles) },
             selectedSubtitle = port.get("sid")?.takeIf { it != "no" },
             stats = stats,
             videoScaleMode = videoScaleMode,
@@ -355,8 +376,8 @@ public class RoutedMpvEngine(
     }
 
     // why: mpv titles an external subtitle after its URL's file name ("timedtext?v=…"), so only the source's label counts
-    private fun subtitleOf(track: MpvTrack, source: MediaSource): Track {
-        val given = track.externalFilename?.let { name -> source.subtitles.firstOrNull { playable(it.url) == name } }
+    private fun subtitleOf(track: MpvTrack, subtitles: List<Subtitle>): Track {
+        val given = track.externalFilename?.let { name -> subtitles.firstOrNull { playable(it.url) == name } }
         return Track(track.id, if (track.externalFilename == null) track.title else given?.label, track.lang ?: given?.language)
     }
 
@@ -520,6 +541,12 @@ public class RoutedMpvEngine(
     override fun selectAudio(trackId: String): Unit = port.set("aid", trackId)
 
     override fun selectSubtitle(trackId: String?): Unit = port.set("sid", trackId ?: "no")
+
+    override fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>): Unit = lock.withLock {
+        val l = loaded ?: return@withLock
+        l.subtitles += track
+        l.unsent += track
+    }
 
     override fun frameStep(forward: Boolean): Unit = port.command(if (forward) "frame-step" else "frame-back-step")
 

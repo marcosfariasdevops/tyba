@@ -1,11 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** A libmpv stand-in that records each load with the `hls-bitrate` and `start` it was opened with. */
 private class OpensMpv : MpvPort {
@@ -18,7 +20,10 @@ private class OpensMpv : MpvPort {
     override fun set(name: String, value: String) {
         if (name != "start" || value.isNotEmpty()) props[name] = value
     }
-    override fun command(c: String) {}
+    val commands = mutableListOf<String>()
+    override fun command(c: String) {
+        commands += c
+    }
     override fun load(path: String) {
         loads += Triple(path, props["hls-bitrate"], props["start"])
         props["path"] = path
@@ -81,6 +86,23 @@ class MpvHlsQualityTest {
         assertEquals(42_000, engine.state.value.positionMillis)
         engine.setMaxHeight(720)
         assertEquals(2, mpv.loads.size)
+    }
+
+    @Test fun captionsAddedLateWaitForTheFileAndOpenWithItAfterANewCap() {
+        val add = "sub-add \"/c/t.vtt\" auto"
+        engine.load(MediaSource(url, StreamKind.HLS, maxHeight = 1080, title = "v"))
+        engine.addSubtitles(Subtitle("/c/t.vtt", "und", "Transcript", format = "vtt"), emptyList())
+        engine.poll()
+        assertTrue(add !in mpv.commands)
+        mpv.playing(42.0, 1080)
+        repeat(3) { engine.poll() }
+        assertEquals(1, mpv.commands.count { it == add })
+        assertEquals(1, mpv.loads.size)
+        mpv.commands.clear()
+        engine.setMaxHeight(720)
+        mpv.playing(42.0, 720)
+        engine.poll()
+        assertEquals(listOf("change-list sub-files clr \"\"", "change-list sub-files append \"/c/t.vtt\""), mpv.commands)
     }
 
     @Test fun aStreamThatIsNotHlsKeepsTheDefault() {
