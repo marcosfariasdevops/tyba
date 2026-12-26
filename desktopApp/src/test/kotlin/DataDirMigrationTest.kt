@@ -148,7 +148,14 @@ class DataDirMigrationTest {
         assertEquals(target, dataDirToUse(legacy, target, defaultCopy))
         assertEquals("database", File(target, "tyba.db").readText())
         assertFalse(legacy.exists())
-        assertFalse(lockFile.exists())
+        // why: a third start may already wait on this file, and one made anew would let a fourth in beside it
+        assertTrue(lockFile.exists())
+    }
+
+    // why: the temp dir can be shared, where another user could make the file first
+    @Test fun theLockSitsBesideTheDataDir() {
+        val root = tmp()
+        assertEquals(File(root, "Tyba.migrate.lock"), migrationLockFile(File(root, "Tyba")))
     }
 
     @Test fun aLockThatStaysHeldStopsTheStartInsteadOfOpeningTheLegacyLibrary() {
@@ -222,7 +229,6 @@ class DataDirMigrationTest {
         assertFalse(legacy.exists())
         assertEquals("database", File(target, "tyba.db").readText())
         assertEquals(listOf(legacy.absolutePath, target.absolutePath), File(target, DATA_MOVE_MARKER).readLines(Charsets.UTF_8))
-        assertFalse(migrationLockFile(target).exists())
     }
 
     @Test fun copyFallbackRunsWhenAtomicMoveIsUnsupported() {
