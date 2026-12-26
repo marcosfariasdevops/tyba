@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -105,7 +104,7 @@ class LinuxSecretVaultTest {
         val keyring = InMemoryKeyring()
         var sealedByTheOther = ByteArray(0)
         keyring.afterFirstExists = {
-            sealedByTheOther = runBlocking { keyringVault(keyring, lockFile, Dispatchers.Unconfined).seal("hunter2".encodeToByteArray(), AAD) }
+            sealedByTheOther = runBlocking { keyringVault(keyring, lockFile, UnconfinedTestDispatcher(testScheduler)).seal("hunter2".encodeToByteArray(), AAD) }
         }
         val vault = keyringVault(keyring, lockFile, UnconfinedTestDispatcher(testScheduler))
         vault.seal("x".encodeToByteArray(), AAD)
@@ -135,10 +134,18 @@ class LinuxSecretVaultTest {
     // why: outside the Flatpak every data dir of the user shares one keyring item, so the lock is the user's too
     @Test fun theLockIsSharedByEveryStartThatSharesTheKeyringItem() {
         val data = File("/home/u/.local/share/tyba")
-        assertEquals(File("/run/user/1000/tyba-vault.lock"), keyringLockFile(inFlatpak = false, runtimeDir = "/run/user/1000", dataDir = data))
+        assertEquals(File(dir, "tyba-vault.lock"), keyringLockFile(inFlatpak = false, runtimeDir = dir.path, dataDir = data))
         assertEquals(File(data, "tyba-vault.lock"), keyringLockFile(inFlatpak = false, runtimeDir = null, dataDir = data))
         assertEquals(File(data, "tyba-vault.lock"), keyringLockFile(inFlatpak = false, runtimeDir = "", dataDir = data))
-        assertEquals(File(data, "tyba-vault.lock"), keyringLockFile(inFlatpak = true, runtimeDir = "/run/user/1000", dataDir = data))
+        assertEquals(File(data, "tyba-vault.lock"), keyringLockFile(inFlatpak = true, runtimeDir = dir.path, dataDir = data))
+    }
+
+    @Test fun aRuntimeDirThatCannotBeUsedLeavesTheLockInTheDataDir() {
+        val data = File("/home/u/.local/share/tyba")
+        val file = File(dir, "file").apply { writeText("") }
+        for (unusable in listOf(File(dir, "missing").path, file.path, ".")) {
+            assertEquals(File(data, "tyba-vault.lock"), keyringLockFile(inFlatpak = false, runtimeDir = unusable, dataDir = data), unusable)
+        }
     }
 
     // why: taking a slow bus for no store would write new secrets in plain text
