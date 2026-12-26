@@ -132,6 +132,8 @@ class RefreshLimitsTest {
         assertEquals(LARGE_AT_ONCE to codes, most(codes, feeds, bytes = LARGE_FEED))
         assertEquals(LARGE_AT_ONCE to emptySet(), most(codes, feeds, bytes = 5))
         assertEquals(LARGE_AT_ONCE to codes, most(codes, feeds, bytes = 0), "it says nothing of the size")
+        val mixed = feeds.mapIndexed { i, sub -> if (i % 3 == 0) sub.code else 0 }.toSet()
+        assertEquals(FEEDS_MOST, most(mixed, feeds, bytes = 0).first, "large feeds that did not change slow no other down")
     }
 
     @Test fun aFetchThatFailsOrIsCancelledGivesItsPlaceBack() = runTest {
@@ -205,11 +207,11 @@ class RefreshLimitsTest {
         assertFalse(enoughAfterOne(null, setOf("h".hashCode()), feeds = true), "feeds run side by side")
     }
 
-    @Test fun theLongestUnaskedGoFirstAndThoseThatHangLastButAfterASilentRound() {
+    @Test fun theOrderGivenHoldsButForThoseThatHangAndAfterASilentRound() {
         val subs = listOf(sub("a", 5), sub("b", 9), sub("c", 7), sub("d"), sub("e", 99))
         fun order(before: Silent?, vararg hanging: String) = SourceHearing(before, hanging.mapTo(HashSet()) { it.hashCode() }).order(subs, now = 10).joinToString("") { it.creatorId }
-        assertEquals("deacb", order(null))
-        assertEquals("debac", order(null, "c", "a"))
+        assertEquals("abcde", order(null))
+        assertEquals("bdeac", order(null, "c", "a"))
         assertEquals("deacb", order(Silent.UNSURE), "e was asked by a clock that ran ahead")
         assertEquals("deacb", order(Silent.SOURCE, "d", "b"), "those that hang get their turn too")
     }
@@ -237,12 +239,12 @@ class RefreshLimitsTest {
 
     /**
      * Runs one round of a source as a round of the app does, with what each channel answers in [answers], null for one that is not due; returns the state after it and who was
-     * asked. The channels of one round get ages in the order they were asked, or all the same with [sameTime].
+     * asked. The channels of one round get ages in the order they were asked, or all the same with [sameTime]; [given] is the order the plan has them in.
      */
-    private fun round(past: Past, answers: List<Answer?>, blamed: Boolean, sameTime: Boolean): Pair<Past, List<Int>> {
+    private fun round(past: Past, answers: List<Answer?>, blamed: Boolean, sameTime: Boolean, given: List<Int> = answers.indices.toList()): Pair<Past, List<Int>> {
         val hearing = SourceHearing(past.silent, past.hanging.mapTo(HashSet()) { channels[it].code })
         val asked = ArrayList<Int>()
-        val due = past.ages.indices.filter { answers[it] != null }.map { channels[it].copy(lastRefreshMillis = past.ages[it].toLong()) }
+        val due = given.filter { answers[it] != null }.map { channels[it].copy(lastRefreshMillis = past.ages[it].toLong()) }
         for (sub in hearing.order(due, now = Long.MAX_VALUE)) {
             val i = numbers.getValue(sub.code)
             asked += i
@@ -260,8 +262,11 @@ class RefreshLimitsTest {
 
     private fun <T> choices(of: List<T>, n: Int): List<List<T>> = if (n == 0) listOf(emptyList()) else choices(of, n - 1).flatMap { head -> of.map { head + it } }
 
-    /** The most rounds in a row in which channel [healthy] of [n], which always answers, can go unasked, from any past and with each of the others giving any of [others] in each round. */
-    private fun mostRoundsUnasked(n: Int, healthy: Int, sameTime: Boolean, others: List<Answer?>): Int {
+    /**
+     * The most rounds in a row in which channel [healthy] of [n], which always answers, can go unasked, from any past, with each of the others giving
+     * any of [others] in each round and the plan having them in any of [orders].
+     */
+    private fun mostRoundsUnasked(n: Int, healthy: Int, sameTime: Boolean, others: List<Answer?>, orders: List<List<Int>>): Int {
         val answers = choices(others, n - 1).map { it.take(healthy) + Answer.OK + it.drop(healthy) }
         val rounds = HashMap<Past, Int>()
         fun most(past: Past): Int {
@@ -270,7 +275,7 @@ class RefreshLimitsTest {
                 return known
             }
             rounds[past] = -1
-            return answers.flatMap { listOf(round(past, it, blamed = false, sameTime), round(past, it, blamed = true, sameTime)) }.distinct()
+            return answers.flatMap { a -> orders.flatMap { listOf(round(past, a, blamed = false, sameTime, it), round(past, a, blamed = true, sameTime, it)) } }.distinct()
                 .maxOf { (next, asked) -> if (healthy in asked) 0 else 1 + most(next) }
                 .also { rounds[past] = it }
         }
@@ -282,11 +287,24 @@ class RefreshLimitsTest {
     }
 
     @Test fun aChannelThatAnswersIsAskedWithinAsManyRoundsAsItsSourceHasChannels() {
-        for (n in 1..4) {
-            // why: every pattern there is; with channels that are not due four take several seconds
-            val others = if (n < 4) Answer.entries + null else Answer.entries
-            for (sameTime in listOf(false, true)) assertEquals(n - 1, (0 until n).maxOf { mostRoundsUnasked(n, it, sameTime, others) }, "of $n channels")
+        for (n in 1..3) {
+            // why: what is watched most changes, and so does the order of the plan
+            val orders = choices((0 until n).toList(), n).filter { it.toSet().size == n }
+            for (sameTime in listOf(false, true)) assertEquals(n - 1, mostRoundsUnasked(n, healthy = 0, sameTime, Answer.entries + null, orders), "of $n channels")
         }
+        // why: every pattern of four and five takes a minute, so these keep the order of the plan, and five is only as many as it takes for a round
+        // that one channel answers to end before the last
+        val given = listOf(0, 1, 2, 3, 4)
+        assertEquals(3, (0 until 4).maxOf { mostRoundsUnasked(4, it, sameTime = false, Answer.entries, listOf(given.take(4))) }, "of 4 channels")
+        assertEquals(4, mostRoundsUnasked(5, healthy = 4, sameTime = false, listOf(Answer.OK, Answer.NONE), listOf(given)), "of 5 channels")
+    }
+
+    @Test fun aRoundAsksInTheOrderOfThePlanAlsoWhenItIsCutShort() {
+        val plan = listOf(3, 0, 4, 1, 2)
+        val past = Past(null, setOf(0), listOf(4, 3, 2, 1, 0))
+        fun asked(vararg hang: Int): List<Int> = round(past, List(5) { if (it in hang) Answer.NONE else Answer.OK }, blamed = false, sameTime = false, plan).second
+        assertEquals(listOf(3, 4, 1, 2, 0), asked())
+        assertEquals(listOf(3, 4, 1), asked(3, 4, 1))
     }
 
     @Test fun aSourceThatAnswersRefreshesEveryHealthyChannelWithinABoundedNumberOfRounds() {
