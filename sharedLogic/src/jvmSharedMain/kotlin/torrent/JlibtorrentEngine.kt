@@ -186,8 +186,10 @@ public class JlibtorrentEngine(
 
     private fun TorrentHandle.isChecking() = status().state().let { it == State.CHECKING_FILES || it == State.CHECKING_RESUME_DATA }
 
-    private suspend fun Session.letGo(handle: TorrentHandle) {
-        manager.remove(handle)
+    /** Takes the torrent out of the session; with [forGood], what it keeps of files nobody chose goes too. */
+    private suspend fun Session.letGo(handle: TorrentHandle, forGood: Boolean = false) {
+        // why: the library writes that file once more when it frees the torrent, which can be after its folder was deleted, unless it deletes it itself
+        if (forGood) manager.remove(handle, SessionHandle.DELETE_PARTFILE) else manager.remove(handle)
         // why: the library frees the torrent on a thread of its own, and a question about a freed one is an error
         while (runCatching { handle.inSession() }.getOrDefault(false)) delay(5)
     }
@@ -573,7 +575,7 @@ public class JlibtorrentEngine(
                 watching.cancel()
                 if (session.ended) return@native
                 session.open -= id
-                if (wasThere) session.letGo(handle)
+                if (wasThere) session.letGo(handle, forGood = !keepData)
                 session.news.update { it + 1 }
                 if (!keepData) folder.toFile().deleteRecursively()
             }
