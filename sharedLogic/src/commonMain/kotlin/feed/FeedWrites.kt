@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SAVEPOINT_ROWS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
@@ -60,15 +61,16 @@ internal class FeedWrites(
     }
 
     private suspend fun upsert(items: List<FeedItem>, at: Long, snapshot: InboxStoreSnapshot) {
-        if (items.isEmpty()) return
-        db.feed().upsertAll(
-            items.map { item ->
-                when (val stored = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)]) {
-                    null -> item.copy(firstSeenAtMillis = inbox.firstSeenAt(item, at, snapshot))
-                    else -> item.copy(firstSeenAtMillis = stored)
-                }
-            },
-        )
+        for (chunk in items.chunked(SAVEPOINT_ROWS)) {
+            db.feed().upsertAll(
+                chunk.map { item ->
+                    when (val stored = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)]) {
+                        null -> item.copy(firstSeenAtMillis = inbox.firstSeenAt(item, at, snapshot))
+                        else -> item.copy(firstSeenAtMillis = stored)
+                    }
+                },
+            )
+        }
     }
 
     /**
@@ -93,7 +95,7 @@ internal class FeedWrites(
             var position = (db.playlists().maxPosition(p.id) ?: -1) + 1
             val add = matching.filter { skip.add(it.source to it.itemId) }
                 .map { it.toPlaylistEntry(p.id, position++, now) }
-            db.playlists().insertEntries(add)
+            for (chunk in add.chunked(SAVEPOINT_ROWS)) db.playlists().insertEntries(chunk)
         }
     }
 

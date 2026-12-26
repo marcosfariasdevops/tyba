@@ -139,8 +139,8 @@ public class TorrentDownloads internal constructor(
             arrive(entry.file, arrived) { report(it, entry.file.size) }
             written += arrived
             val subtitles = entry.keptSubtitles().mapIndexedNotNull { i, subtitle ->
-                val target = folder / listOfNotNull(base, i, subtitle.language, subtitle.file.extension()).joinToString(".")
-                val part = folder / "$base.sub.part"
+                val target = folder / subtitle.keptName(base, i)
+                val part = folder / arrivingSubtitleName(base)
                 try {
                     arrive(subtitle.file, part) {}
                     written += target

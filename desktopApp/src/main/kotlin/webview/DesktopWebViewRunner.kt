@@ -122,6 +122,7 @@ internal class ProcessDesktopWebViewRunner(
         try {
             val cache = if (DesktopOs.current() == DesktopOs.WINDOWS) ensureWebView2WorkerCache(extensionId) else null
             val builder = ProcessBuilder(commandLine())
+            dropLauncherOptions(builder.environment())
             if (cache != null) builder.environment()[WEBVIEW2_WORKER_CACHE] = cache.absolutePath
             return Worker(WebViewProcess.start(builder))
         } catch (_: IOException) {

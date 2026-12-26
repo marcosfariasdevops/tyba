@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.rowActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentAccess
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
@@ -55,6 +56,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_off
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.downloads_section_archive
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_unavailable
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_wait_route
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_wait_tunnel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_wait_wifi
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -155,6 +160,30 @@ private val stateOf = mapOf(
     DownloadStatus.DONE to RowState.DONE,
 )
 
+/** What keeps the torrents of queued rows from starting, in words. Its [error] stands on those rows, only shown and never stored. */
+internal enum class TorrentHold(val text: StringResource) {
+    NO_ENGINE(CoreRes.string.torrents_unavailable),
+    OFF(Res.string.torrents_off),
+    WIFI(CoreRes.string.torrents_wait_wifi),
+    ROUTE(CoreRes.string.torrents_wait_route),
+    TUNNEL(CoreRes.string.torrents_wait_tunnel),
+    ;
+
+    val error: String = "torrent hold: $name"
+}
+
+/** The hold of torrents that are [on] or not, over what the network lets them do; null when they can start. */
+internal fun torrentHold(available: Boolean, on: Boolean, access: TorrentAccess): TorrentHold? = when {
+    !available -> TorrentHold.NO_ENGINE
+    !on -> TorrentHold.OFF
+    access == TorrentAccess.NEEDS_WIFI -> TorrentHold.WIFI
+    access == TorrentAccess.NEEDS_ROUTE -> TorrentHold.ROUTE
+    access == TorrentAccess.ROUTE_DOWN -> TorrentHold.TUNNEL
+    else -> null
+}
+
+private val DownloadEntry.torrentHold: TorrentHold? get() = TorrentHold.entries.firstOrNull { it.error == error }
+
 /** The state of [rows] together: what is still going on speaks for them before what failed, and that before what is done. */
 internal fun rowState(rows: List<DownloadEntry>): RowState = rows.minOf { stateOf.getValue(it.status) }
 
@@ -194,7 +223,7 @@ internal fun seriesMeta(s: SeriesDownloads, state: RowState, labelled: Boolean):
         s.failed > 0 && !(labelled && state == RowState.MISSING) -> stringResource(RowState.MISSING.label)
         else -> null
     }
-    return RowMeta(problem, listOf(waiting(s.rows.firstOrNull { it.error == TORRENTS_OFF } ?: s.rows.first(), state, labelled), section?.let { sectionName(Terms.of(s.type).section, it) }, seriesCount(s), bytes(s.bytes).takeIf { s.bytes > 0 }))
+    return RowMeta(problem, listOf(waiting(s.rows.firstOrNull { it.torrentHold != null } ?: s.rows.first(), state, labelled), section?.let { sectionName(Terms.of(s.type).section, it) }, seriesCount(s), bytes(s.bytes).takeIf { s.bytes > 0 }))
 }
 
 /**
@@ -232,10 +261,13 @@ internal fun itemMeta(e: DownloadEntry, who: String?, labelled: Boolean): RowMet
 }
 
 @Composable
-private fun waiting(e: DownloadEntry, state: RowState, labelled: Boolean): String? = when {
-    state == RowState.QUEUED && e.error == TORRENTS_OFF -> stringResource(Res.string.torrents_off)
-    !labelled && (state == RowState.QUEUED || state == RowState.PAUSED) -> stringResource(state.label)
-    else -> null
+private fun waiting(e: DownloadEntry, state: RowState, labelled: Boolean): String? {
+    val hold = e.torrentHold
+    return when {
+        state == RowState.QUEUED && hold != null -> stringResource(hold.text)
+        !labelled && (state == RowState.QUEUED || state == RowState.PAUSED) -> stringResource(state.label)
+        else -> null
+    }
 }
 
 /** A download's state in words, the same on a video card and on a chapter row. */
@@ -243,7 +275,7 @@ private fun waiting(e: DownloadEntry, state: RowState, labelled: Boolean): Strin
 internal fun downloadStatus(e: DownloadEntry): String {
     val count = e.pageCount ?: e.pagesDone
     return when (e.status) {
-        DownloadStatus.QUEUED -> stringResource(if (e.error == TORRENTS_OFF) Res.string.torrents_off else Res.string.downloads_queued)
+        DownloadStatus.QUEUED -> stringResource(e.torrentHold?.text ?: Res.string.downloads_queued)
 
         DownloadStatus.RUNNING -> arrivedText(e)
 

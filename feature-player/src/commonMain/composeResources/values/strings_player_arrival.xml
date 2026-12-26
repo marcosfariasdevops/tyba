@@ -3,9 +3,6 @@
     <string name="player_arrival_starting">Starting</string>
     <string name="player_arrival_waiting">Waiting for more of the file</string>
     <string name="player_arrival_looking">Looking for people who share this</string>
-    <string name="player_arrival_wifi">Waiting for Wi-Fi</string>
-    <string name="player_arrival_route">Waiting for a proxy or the tunnel</string>
-    <string name="player_arrival_tunnel">Waiting for the tunnel to connect</string>
     <string name="player_arrival_people_speed">%1$s · %2$s</string>
     <plurals name="player_arrival_people">
         <item quantity="one">%1$d person</item>

@@ -41,6 +41,10 @@ public data class TrackerRecord(
 
 @Dao
 public interface PendingProgressDao {
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM pending_progress WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<PendingProgress>
+
     @Query("SELECT * FROM pending_progress")
     public suspend fun list(): List<PendingProgress>
 
@@ -67,6 +71,13 @@ public interface PendingProgressDao {
 
 @Dao
 public interface TrackerRecordDao {
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM tracker_records WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<TrackerRecord>
+
+    @Query("SELECT * FROM tracker_records WHERE source = :source AND seriesId IN (:seriesIds)")
+    public suspend fun among(source: String, seriesIds: List<String>): List<TrackerRecord>
+
     @Query("SELECT * FROM tracker_records")
     public suspend fun list(): List<TrackerRecord>
 

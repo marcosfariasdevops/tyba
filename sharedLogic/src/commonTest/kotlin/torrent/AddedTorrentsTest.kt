@@ -43,6 +43,7 @@ class AddedTorrentsTest {
         assertEquals(link.id, added.add(link))
         assertEquals(link.id, added.add(link))
         val shown = added.all.first().single()
+        assertEquals(1, added.count.first())
         assertEquals("Harbor Lights", shown.title)
         assertNull(shown.content)
         assertEquals(TorrentSearch.IDLE, shown.search)

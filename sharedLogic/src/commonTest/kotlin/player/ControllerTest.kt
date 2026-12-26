@@ -834,6 +834,27 @@ class ControllerTest {
         assertNull(e.state.value.selectedSubtitle)
     }
 
+    @Test fun captionsOfOneNameAreToldApartAfterAReloadAndARetry() = runTest {
+        val (_, e, c) = setup()
+        val tracks = listOf(Track("1", "film", null), Track("2", "film", null))
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, subtitleTracks = tracks)
+        c.selectSubtitle("2")
+        c.setAudioOnly(true)
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertEquals("2", e.state.value.selectedSubtitle)
+        // Fails once, and once more before the retry has any captions
+        repeat(2) {
+            e.state.update { it.copy(error = "the connection ended") }
+            c.onState(e.state.value)
+            val loads = e.loaded.size
+            c.retry()
+            c.nowPlaying.await { it?.loading == false && it.error == null && e.loaded.size > loads }
+        }
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertEquals("2", e.state.value.selectedSubtitle)
+    }
+
     @Test fun aNewItemStartsAFreshSession() = runTest {
         var now = 1_000_000L
         val l = testGraph(clock = { now })

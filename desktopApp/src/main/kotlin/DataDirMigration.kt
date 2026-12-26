@@ -73,7 +73,7 @@ internal fun copyTreeNoFollow(from: File, to: File) {
  *
  * A crash after the rename leaves a pending marker: the next start removes [legacy] only if it still matches that fingerprint, so a
  * library an older build wrote there later is never deleted. The old app must be closed: files that change while they are copied fail
- * the check. Starts are serialised by a lock file in the temp dir; one waits for it (bounded) and then sees what the first one did.
+ * the check. Starts are serialised by a lock file beside [target]; one waits for it (bounded) and then sees what the first one did.
  */
 internal fun migrateLegacyData(
     legacy: File?,
@@ -92,15 +92,12 @@ private fun migrate(legacy: File?, target: File, lockWaitMillis: Long, copy: (Fi
         target.parentFile.mkdirs()
         val lockFile = migrationLockFile(target)
         var moved = false
-        var settled = false
         FileChannel.open(lockFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
             val lock = waitForLock(channel, lockWaitMillis, target)
             lock.use {
                 moved = moveTree(legacy, target, staging, copy, atomicMove)
-                settled = true
             }
         }
-        if (settled) runCatching { Files.deleteIfExists(lockFile.toPath()) }
         moved
     } catch (e: IOException) {
         log.log(System.Logger.Level.WARNING, "Moving $legacy to $target failed; the library stays in $legacy and the move is retried at the next start", e)
@@ -113,33 +110,15 @@ private fun migrate(legacy: File?, target: File, lockWaitMillis: Long, copy: (Fi
     }
 }
 
-internal fun migrationLockFile(target: File): File {
-    val key = try {
-        target.canonicalPath
-    } catch (_: IOException) {
-        target.absolutePath
-    }
-    val hash = sha256(key).take(16)
-    return File(System.getProperty("java.io.tmpdir"), "tyba-$hash.migrate.lock")
-}
+// why: beside the data dir, which is the user's own, since in a shared temp dir another user could make the file first; it is never deleted,
+// since a start may already wait on it and a file made anew would let the next start in beside that one
+internal fun migrationLockFile(target: File): File = File(target.absoluteFile.parentFile, "${target.name}.migrate.lock")
 
 // why: giving up must never fall back to the legacy folder, because the holder may still delete it after its snapshot check
 private fun waitForLock(channel: FileChannel, waitMillis: Long, target: File): java.nio.channels.FileLock {
-    val deadline = System.nanoTime() + waitMillis * 1_000_000
-    while (true) {
-        // why: inside one JVM a held lock throws instead of returning null
-        val lock = try {
-            channel.tryLock()
-        } catch (_: java.nio.channels.OverlappingFileLockException) {
-            null
-        }
-        if (lock != null) return lock
-        if (System.nanoTime() > deadline) {
-            log.log(System.Logger.Level.ERROR, "Another Tyba has been moving the library to $target for ${waitMillis / 1000} s")
-            throw DataDirLockedException("Another Tyba is still moving the library to $target. Close it and start Tyba again.")
-        }
-        Thread.sleep(50)
-    }
+    channel.lockWithin(waitMillis)?.let { return it }
+    log.log(System.Logger.Level.ERROR, "Another Tyba has been moving the library to $target for ${waitMillis / 1000} s")
+    throw DataDirLockedException("Another Tyba is still moving the library to $target. Close it and start Tyba again.")
 }
 
 private fun moveTree(legacy: File, target: File, staging: File, copy: (File, File) -> Unit, atomicMove: (Path, Path) -> Unit): Boolean {

@@ -225,6 +225,9 @@ public interface SeriesRepository {
 /** Whether the works of [source] are kept on this device, with no extension to ask. */
 private fun onDevice(source: String) = source == LOCAL_SOURCE || source == TORRENT_SOURCE
 
+/** Whether a work of [source] can be followed: nothing new comes to one that is kept on this device. */
+public fun canFollow(source: String): Boolean = !onDevice(source)
+
 /** The entries that [SeriesRepository.entriesAhead] found; [complete] is false when it could not tell what follows them: it stopped before that, or its section does not list the entry it starts from. */
 public data class EntriesAhead(val items: List<Item>, val complete: Boolean)
 
@@ -388,7 +391,7 @@ internal class RoomSeriesRepository(
     private suspend fun localEntries(hash: String): Page<Item> = Page(if (localBooks.hasCopy(hash)) listOf(localBooks.entry(hash)) else emptyList())
 
     override suspend fun followSeries(source: String, series: Series, groupIds: Set<Long>, newGroups: List<String>): List<Long> {
-        require(!onDevice(source)) { "a book on this device or a torrent cannot be followed" }
+        require(canFollow(source)) { "a book on this device or a torrent cannot be followed" }
         val row = Subscription(
             source, series.id, series.title, url = series.url, avatar = series.poster, addedAtMillis = clock(),
             description = series.description.orEmpty(), tags = tagsText(series.genres), kind = SubscriptionKind.SERIES,

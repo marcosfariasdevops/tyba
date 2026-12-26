@@ -53,6 +53,13 @@ public interface HistoryDao {
     @Query("SELECT * FROM history ORDER BY lastWatchedAtMillis DESC")
     public fun observe(): Flow<List<HistoryEntry>>
 
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM history WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<HistoryEntry>
+
+    @Query("SELECT * FROM history WHERE source = :source AND itemId IN (:itemIds)")
+    public suspend fun among(source: String, itemIds: List<String>): List<HistoryEntry>
+
     @Query("SELECT * FROM history ORDER BY lastWatchedAtMillis DESC")
     public suspend fun list(): List<HistoryEntry>
 
@@ -130,6 +137,9 @@ public interface HistoryDao {
 
     @Query("DELETE FROM history")
     public suspend fun deleteAll()
+
+    @Query("SELECT itemId FROM history WHERE source = :source")
+    public suspend fun itemIds(source: String): List<String>
 
     @Query("SELECT DISTINCT source FROM history")
     public suspend fun sources(): List<String>
