@@ -48,8 +48,12 @@ internal val backupHeldCap: Long = maxMemoryBytes() / 2
 private const val HELD_PER_BYTE = 4L
 private const val HELD_PER_VALUE = 128L
 
+// why: a reader counts a row with the comma beside it, so what is written stays a few bytes under what is read
+private const val HELD_MARGIN = 16L
+
 /** The rows of a table that are decoded, and written to the database, together. */
-internal const val BACKUP_CHUNK_ROWS = 250
+// why: a chunk is one savepoint, and with sync on SQLite walks the journal of a savepoint for each row, so 100 rows restore faster than 250
+internal const val BACKUP_CHUNK_ROWS = 100
 private const val BACKUP_CHUNK_BYTES = 1L shl 20
 private const val MAX_FIELD_HELD = 1L shl 18
 private const val COPY_BYTES = 8L * 1024
@@ -67,7 +71,7 @@ private const val SECTIONS = "sections"
 private const val TABLES = "tables"
 
 /**
- * A backup of [tables], each written by [write] straight into the gzip stream; throws [BackupRejected] past [maxBytes] of JSON, and ends when [caller] is cancelled.
+ * A backup of [tables], each written by [write] straight into the gzip stream; throws [BackupRejected] past [maxBytes] of JSON or for a piece over [maxHeldBytes], which [openBackup] would refuse, and ends when [caller] is cancelled.
  * What stays in memory is the compressed file.
  */
 internal suspend fun writeBackup(
@@ -75,6 +79,7 @@ internal suspend fun writeBackup(
     sections: Set<BackupSection>,
     tables: List<BackupTable>,
     maxBytes: Int = MAX_BACKUP_BYTES,
+    maxHeldBytes: Long = backupHeldCap,
     caller: CoroutineContext = EmptyCoroutineContext,
     write: suspend (BackupTable, TableWriter) -> Unit,
 ): ByteArray {
@@ -85,21 +90,22 @@ internal suspend fun writeBackup(
         tables.forEachIndexed { i, table ->
             if (i > 0) out.writeUtf8(",")
             out.writeUtf8("\"${table.name}\":")
-            write(table, TableWriter(out, caller))
+            write(table, TableWriter(out, maxHeldBytes, caller))
         }
         out.writeUtf8("}}")
     }
     return gzip.readByteArray()
 }
 
-/** Writes the value of one table, for as long as [caller] is active. */
+/** The shape of a table whose rows, of [row], each have any number of items, of [item], in their field [field]. */
+internal class ItemRows<W, I>(val row: KSerializer<W>, val field: String, val item: KSerializer<I>)
+
+/** Writes the value of one table, for as long as [caller] is active; a piece a restore would refuse for its size ([maxHeldBytes]) is refused here. */
 // why: Room runs a transaction to its end when its caller is cancelled, so what works through a library in one asks the caller itself
-internal class TableWriter(private val out: BufferedSink, private val caller: CoroutineContext) {
-    @OptIn(ExperimentalSerializationApi::class)
-    fun <W> whole(serializer: KSerializer<W>, value: W) = json.encodeToBufferedSink(serializer, value, out)
+internal class TableWriter(private val out: BufferedSink, private val maxHeldBytes: Long, private val caller: CoroutineContext) {
+    fun <W> whole(serializer: KSerializer<W>, value: W) = piece(serializer, value).let { out.write(it, it.size) }
 
     /** The [rows] as one array, encoded as they come. */
-    @OptIn(ExperimentalSerializationApi::class)
     suspend fun <W> rows(wire: KSerializer<W>, rows: Flow<List<W>>) {
         var first = true
         out.writeUtf8("[")
@@ -107,10 +113,45 @@ internal class TableWriter(private val out: BufferedSink, private val caller: Co
             caller.ensureActive()
             for (row in chunk) {
                 if (first) first = false else out.writeUtf8(",")
-                json.encodeToBufferedSink(wire, row, out)
+                whole(wire, row)
             }
         }
         out.writeUtf8("]")
+    }
+
+    /** The rows of [table] as one array, each with its items in place of the empty list its own field holds. */
+    suspend fun <W, I> itemRows(shape: ItemRows<W, I>, table: Flow<Pair<W, Flow<List<I>>>>) {
+        var first = true
+        out.writeUtf8("[")
+        table.collect { (row, items) ->
+            out.writeUtf8(if (first) "{" else ",{")
+            first = false
+            val fields = piece(shape.row, row)
+            val members = JsonMembers(fields)
+            var name = members.next()
+            while (name != null) {
+                out.writeName(name)
+                if (name == shape.field) {
+                    fields.skipValue()
+                    rows(shape.item, items)
+                } else {
+                    out.writeAll(JsonValue(fields))
+                }
+                name = members.next()
+                if (name != null) out.writeUtf8(",")
+            }
+            out.writeUtf8("}")
+        }
+        out.writeUtf8("]")
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    private fun <W> piece(serializer: KSerializer<W>, value: W): Buffer {
+        val text = Buffer()
+        json.encodeToBufferedSink(serializer, value, text)
+        // why: the values are counted only in a text long enough to be over the limit if every byte were one
+        if ((text.size + HELD_MARGIN) * (HELD_PER_BYTE + HELD_PER_VALUE) > maxHeldBytes) JsonValue(text.peek(), maxHeldBytes - HELD_MARGIN * HELD_PER_BYTE).buffer().readAll(blackholeSink())
+        return text
     }
 }
 
@@ -136,6 +177,43 @@ internal class TableReader(private val input: BufferedSource, private val maxHel
         }
         if (chunk.isNotEmpty()) emit(chunk)
     }
+
+    /**
+     * The rows of an array whose items come a few at a time: [items] gets each chunk with the index of its row, or they are passed over when it is
+     * null, and then [row] the row without them. The fields of a row are in any order, so its items can come before what the row is.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    suspend fun <W, I> itemRows(shape: ItemRows<W, I>, items: (suspend (Int, List<I>) -> Unit)?, row: suspend (Int, W) -> Unit) {
+        val table = JsonList(input, '[', ']')
+        var index = 0
+        while (table.next()) {
+            caller.ensureActive()
+            val at = index++
+            val fields = fields(shape.field) { if (items == null) input.skipValue() else rows(shape.item).collect { items(at, it) } }
+            row(at, json.decodeFromBufferedSource(shape.row, JsonValue(fields, maxHeldBytes).buffer()))
+        }
+    }
+
+    /** The object [input] is at without its field [apart], whose value [read] reads. */
+    private suspend fun fields(apart: String, read: suspend () -> Unit): Buffer {
+        val kept = Buffer().writeUtf8("{")
+        val members = JsonMembers(input)
+        var wasRead = false
+        while (true) {
+            val name = members.next() ?: break
+            if (name == apart) {
+                if (wasRead) throw SerializationException("$apart is there twice")
+                wasRead = true
+                read()
+                continue
+            }
+            if (kept.size > 1) kept.writeUtf8(",")
+            kept.writeName(name)
+            kept.writeAll(JsonValue(input, maxHeldBytes))
+            if (kept.size * HELD_PER_BYTE > maxHeldBytes) throw BackupRejected("Backup is too large")
+        }
+        return kept.writeUtf8("}")
+    }
 }
 
 /**
@@ -145,28 +223,28 @@ internal class TableReader(private val input: BufferedSource, private val maxHel
 internal class CheckedBackup(private val file: PlainBackup, val createdAtMillis: Long, val sections: Set<BackupSection>, private val inFile: List<String>, val repos: List<BRepo>) {
     val tables: List<BackupTable> = BackupTables.all.filter { it.name in inFile }
 
-    /** Hands each of [wanted], which are [tables] of this file, to [read] in the order given, whatever their order in the file; ends when [caller] is cancelled. */
-    suspend fun read(wanted: List<BackupTable>, caller: CoroutineContext, read: suspend (BackupTable, TableReader) -> Unit) {
+    /** Hands each of [wanted], which are of [tables] of this file, to [read] in the order given, whatever their order in the file; ends when [caller] is cancelled. */
+    suspend fun read(wanted: List<TableReading>, caller: CoroutineContext, read: suspend (TableReading, TableReader) -> Unit) {
         for (pass in readingPasses(wanted, inFile)) {
             file.open { input ->
                 val members = JsonMembers(input)
                 while (members.next() != TABLES) input.skipValue()
                 val names = JsonMembers(input)
-                for (table in pass) {
-                    while (names.next() != table.name) input.skipValue()
-                    read(table, TableReader(input, file.maxHeldBytes, caller))
+                for (reading in pass) {
+                    while (names.next() != reading.table) input.skipValue()
+                    read(reading, TableReader(input, file.maxHeldBytes, caller))
                 }
             }
         }
     }
 }
 
-// why: a table must come after the ones it refers to, and a file is read from front to back; Tyba writes them in that order, so its files take one pass
-private fun readingPasses(wanted: List<BackupTable>, inFile: List<String>): List<List<BackupTable>> {
-    val passes = mutableListOf<MutableList<BackupTable>>()
-    for (table in wanted) {
-        val pass = passes.lastOrNull()?.takeIf { inFile.indexOf(it.last().name) < inFile.indexOf(table.name) } ?: mutableListOf<BackupTable>().also { passes += it }
-        pass += table
+// why: a table must come after the ones it refers to, and a file is read from front to back; Tyba writes them in that order, so only a table that is read twice takes one more pass
+private fun readingPasses(wanted: List<TableReading>, inFile: List<String>): List<List<TableReading>> {
+    val passes = mutableListOf<MutableList<TableReading>>()
+    for (reading in wanted) {
+        val pass = passes.lastOrNull()?.takeIf { inFile.indexOf(it.last().table) < inFile.indexOf(reading.table) } ?: mutableListOf<TableReading>().also { passes += it }
+        pass += reading
     }
     return passes
 }
@@ -269,27 +347,36 @@ private class BackupCheck(private val input: BufferedSource, private val known: 
  * object's own shape is checked here; whoever decodes a value checks that.
  */
 private class JsonMembers(private val input: BufferedSource) {
-    private var started = false
+    private val members = JsonList(input, '{', '}')
 
     /** The next name, or null at the end of the object. */
     fun next(): String? {
-        if (!started) {
-            started = true
-            input.token('{')
-            if (input.peekToken() == '}') {
-                input.token('}')
-                return null
-            }
-        } else {
-            if (input.peekToken() == '}') {
-                input.token('}')
-                return null
-            }
-            input.token(',')
-        }
+        if (!members.next()) return null
         if (input.peekToken() != '"') throw SerializationException("a name was expected")
         return input.smallValue(String.serializer()).also { input.token(':') }
     }
+}
+
+/** The entries between [open] and [close] at [input], one at a time: each must be read to its end before the next one. */
+private class JsonList(private val input: BufferedSource, private val open: Char, private val close: Char) {
+    private var started = false
+
+    /** Whether there is one more entry, which [input] is then at; past [close] when there is none. */
+    fun next(): Boolean {
+        val first = !started
+        started = true
+        if (first) input.token(open)
+        if (input.peekToken() == close) {
+            input.token(close)
+            return false
+        }
+        if (!first) input.token(',')
+        return true
+    }
+}
+
+private fun BufferedSink.writeName(name: String) {
+    writeUtf8(json.encodeToString(String.serializer(), name)).writeUtf8(":")
 }
 
 /** Skips white space; false at the end of the input. */
@@ -389,7 +476,7 @@ private class JsonValue(private val input: BufferedSource, private val maxHeldBy
 
             '['.code, '{'.code -> {
                 depth++
-                values++
+                if (byElement && depth == 1) heldFrom = at + 1 else values++
             }
 
             ']'.code, '}'.code -> {

@@ -10,8 +10,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolderMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
@@ -133,6 +135,12 @@ internal class RestoreRun(val createdAtMillis: Long, val trusted: Set<String>) {
 
     /** This device's id of each backup folder, by index. */
     var folderIds: List<Long> = emptyList()
+
+    /** This device's playlists by what matches one of the backup to them. */
+    val playlistIds: MutableMap<String, Long> = mutableMapOf()
+
+    /** Where the items of each backup playlist go, by index. */
+    val playlists: MutableList<PlaylistTarget> = mutableListOf()
     var droppedGrants: Int = 0
     val extensions: MutableList<ExtensionRestore> = mutableListOf()
 
@@ -142,6 +150,12 @@ internal class RestoreRun(val createdAtMillis: Long, val trusted: Set<String>) {
     /** What waits for the restore's transaction to commit (reinstalls, the extension store), in table order. */
     val afterCommit: MutableList<suspend () -> Unit> = mutableListOf()
 }
+
+/** The playlist [id] of this device that a restore fills; [matched] when it was there before, so the items are added after its own. */
+internal class PlaylistTarget(val id: Long, val matched: Boolean)
+
+/** One reading of [table] in a restore, inside its one write transaction. */
+internal class TableReading(val table: String, val restore: suspend (BackupStores, TableReader, Boolean, RestoreRun) -> Unit)
 
 /**
  * One table a backup carries (ADR 0008): its [name] in the file's `tables`, its [section], the Room tables it holds ([roomTables]), its export and
@@ -160,8 +174,8 @@ internal sealed class BackupTable(
     /** Decodes all of the table, so one that does not decode refuses the file; its value where the table is read whole, else null. */
     abstract suspend fun check(input: TableReader): Any?
 
-    /** Runs inside the restore's one write transaction. */
-    abstract suspend fun restore(lib: BackupStores, input: TableReader, replace: Boolean, run: RestoreRun)
+    /** How a restore reads the table: once, unless a part of each row has to be known before the rest is read. */
+    abstract val readings: List<TableReading>
 }
 
 /** A [BackupTable] held whole in memory, for one that stays small or whose rows need each other. [afterCommit] runs after the restore's transaction. */
@@ -180,11 +194,13 @@ internal class WholeTable<W>(
 
     override suspend fun check(input: TableReader): Any? = input.whole(serializer)
 
-    override suspend fun restore(lib: BackupStores, input: TableReader, replace: Boolean, run: RestoreRun) {
-        val value = input.whole(serializer)
-        lib.restore(value, replace, run)
-        if (afterCommit != null) run.afterCommit += { afterCommit(lib, value, replace, run) }
-    }
+    override val readings: List<TableReading> = listOf(
+        TableReading(name) { lib, input, replace, run ->
+            val value = input.whole(serializer)
+            lib.restore(value, replace, run)
+            if (afterCommit != null) run.afterCommit += { afterCommit(lib, value, replace, run) }
+        },
+    )
 }
 
 /** A [BackupTable] that can have any number of rows: they go out and come in a chunk at a time, so it takes the memory of one chunk. */
@@ -205,14 +221,46 @@ internal class RowsTable<W>(
         return null
     }
 
-    override suspend fun restore(lib: BackupStores, input: TableReader, replace: Boolean, run: RestoreRun) = lib.restore(input.rows(wire), replace, run)
+    override val readings: List<TableReading> = listOf(TableReading(name) { lib, input, replace, run -> lib.restore(input.rows(wire), replace, run) })
+}
+
+/** A [BackupTable] whose rows each have any number of items ([shape]), which go out and come in a chunk at a time too. */
+internal class ItemsTable<W, I>(
+    name: String,
+    section: BackupSection,
+    private val shape: ItemRows<W, I>,
+    roomTables: Set<String>,
+    rule: MergeRule,
+    private val export: suspend BackupStores.(ExportRun) -> Flow<Pair<W, Flow<List<I>>>>,
+    restoreRow: suspend BackupStores.(W, RestoreRun) -> Unit,
+    beforeRows: suspend BackupStores.(Boolean, RestoreRun) -> Unit,
+    restoreItems: suspend BackupStores.(Int, List<I>, RestoreRun) -> Unit,
+) : BackupTable(name, section, roomTables, rule, replaceKeepsLocal = false) {
+    override suspend fun export(lib: BackupStores, run: ExportRun, out: TableWriter) = out.itemRows(shape, lib.export(run))
+
+    override suspend fun check(input: TableReader): Any? {
+        input.itemRows(shape, items = { _, _ -> }) { _, _ -> }
+        return null
+    }
+
+    // why: the items come before some of the fields that say which local row they belong to, so all rows are restored before any item
+    override val readings: List<TableReading> = listOf(
+        TableReading(name) { lib, input, replace, run ->
+            lib.beforeRows(replace, run)
+            input.itemRows(shape, items = null) { _, row -> lib.restoreRow(row, run) }
+        },
+        TableReading(name) { lib, input, _, run -> input.itemRows(shape, items = { row, chunk -> lib.restoreItems(row, chunk, run) }) { _, _ -> } },
+    )
 }
 
 /** The rows of the Room table [room] in the order they are stored, a chunk at a time; [page] reads those of a range of rowids. */
-private fun <E> BackupStores.pages(room: String, page: suspend BackupStores.(first: Long, last: Long) -> List<E>): Flow<List<E>> = flow {
+private fun <E> BackupStores.pages(room: String, page: suspend BackupStores.(first: Long, last: Long) -> List<E>): Flow<List<E>> = pagesOf({ lastRowId(db, room, it) }) { first, last -> page(first, last) }
+
+/** The rows of ranges that follow each other: [end] is the last number of the range that starts at the one given, null when no row is left. */
+private fun <E> pagesOf(end: suspend (first: Long) -> Long?, page: suspend (first: Long, last: Long) -> List<E>): Flow<List<E>> = flow {
     var first = Long.MIN_VALUE
     while (true) {
-        val last = db.lastRowId(room, first) ?: break
+        val last = end(first) ?: break
         emit(page(first, last))
         if (last == Long.MAX_VALUE) break
         first = last + 1
@@ -220,7 +268,7 @@ private fun <E> BackupStores.pages(room: String, page: suspend BackupStores.(fir
 }
 
 /** The rowid that ends the chunk of [table] that starts at [first]; null when no row is left. */
-private suspend fun TybaDatabase.lastRowId(table: String, first: Long): Long? = useReaderConnection { c ->
+private suspend fun lastRowId(db: TybaDatabase, table: String, first: Long): Long? = db.useReaderConnection { c ->
     c.usePrepared("SELECT MAX(rowid) FROM (SELECT rowid FROM $table WHERE rowid >= ? ORDER BY rowid LIMIT $BACKUP_CHUNK_ROWS)") { st ->
         st.bindLong(1, first)
         if (st.step() && !st.isNull(0)) st.getLong(0) else null
@@ -257,7 +305,7 @@ internal fun <E, W, K> rowTable(
 }
 
 /** What [read] gives for the ids of each source among [this], so a chunk's rows are looked up by their key's index. */
-private suspend fun <E> List<E>.bySource(source: (E) -> String, id: (E) -> String, read: suspend (source: String, ids: List<String>) -> List<E>): List<E> = groupBy(source, id).flatMap { (s, ids) -> read(s, ids.distinct()) }
+private suspend fun <E, R> List<E>.bySource(source: (E) -> String, id: (E) -> String, read: suspend (source: String, ids: List<String>) -> List<R>): List<R> = groupBy(source, id).flatMap { (s, ids) -> read(s, ids.distinct()) }
 
 /** The repos and grants of the Extensions section (ADR 0008). */
 @Serializable internal data class BTrust(val repos: List<BRepo> = emptyList(), val grants: List<BGrant> = emptyList())
@@ -358,30 +406,34 @@ private fun Subscription.filledFrom(other: Subscription) = copy(
     tags = tags.ifEmpty { other.tags },
 )
 
-private fun subscriptions() = WholeTable(
+private fun subscriptions() = RowsTable(
     "subscriptions",
     BackupSection.TITLES,
-    ListSerializer(BSub.serializer()),
+    BSub.serializer(),
     setOf("subscriptions"),
     MergeRule.MATCH,
-    export = { db.subscriptions().list().map { it.toWire() } },
-) { value, replace, run ->
-    val localSubs = db.subscriptions().list().associateBy { it.key }
-    val backupKeys = value.map { SubKey(it.source, it.creatorId) }.toSet()
+    export = { pages("subscriptions") { first, last -> db.subscriptions().page(first, last) }.map { rows -> rows.map { it.toWire() } } },
+) { rows, replace, run ->
+    val localKeys = db.subscriptions().keys()
+    val backupKeys = mutableSetOf<SubKey>()
+    rows.collect { chunk ->
+        val local = chunk.bySource({ it.source }, { it.creatorId }) { source, ids -> db.subscriptions().among(source, ids) }.associateBy { it.key }
+        for (s in chunk) {
+            val mine = local[SubKey(s.source, s.creatorId)]
+            val restored = s.toEntity(mine)
+            db.subscriptions().upsert(if (replace || mine == null) restored else mine.filledFrom(restored))
+            backupKeys += restored.key
+        }
+    }
     // why: deleting every subscription would cascade away the whole feed; only the ones the backup lacks go
     if (replace) {
-        localSubs.values.filter { it.key !in backupKeys }.forEach {
+        localKeys.filter { it !in backupKeys }.forEach {
             db.subscriptions().delete(it.source, it.creatorId)
             // why: a backup without inbox events leaves that table alone, and a follow that is gone has nothing pending; what was read stays as history
             db.inbox().deletePending(it.source, it.creatorId)
         }
     }
-    for (s in value) {
-        val local = localSubs[SubKey(s.source, s.creatorId)]
-        val restored = s.toEntity(local)
-        db.subscriptions().upsert(if (replace || local == null) restored else local.filledFrom(restored))
-    }
-    run.present = if (replace) backupKeys else backupKeys + localSubs.keys
+    run.present = if (replace) backupKeys else backupKeys + localKeys
 }
 
 /** A merge matches a media link to a local one by name, ignoring case, and a shared member; a replace never matches. */
@@ -485,7 +537,7 @@ private fun followStates() = WholeTable(
         }
     }
     if (replace) db.followStates().deleteAll()
-    db.followStates().upsertAll(rows)
+    rows.chunked(BACKUP_CHUNK_ROWS).forEach { db.followStates().upsertAll(it) }
 }
 
 private fun inboxEvents() = RowsTable(
@@ -540,52 +592,63 @@ private fun playlistMatchKey(builtin: String?, remoteSource: String?, remoteId: 
     else -> "name:${name.lowercase()}"
 }
 
-/** Each playlist is one row of the file with its items in it, so the largest one is what is held. */
-private fun playlists() = RowsTable(
+private fun playlists() = ItemsTable(
     "playlists",
     BackupSection.PLAYLISTS,
-    BPlaylist.serializer(),
+    ItemRows(BPlaylist.serializer(), "items", BPlaylistItem.serializer()),
     setOf("playlists", "playlist_items", "playlist_folder_members", "smart_exclusions"),
     MergeRule.MATCH,
     export = { run ->
         val playlistFolders = db.playlists().listFolderMembers().groupBy({ it.playlistId }, { run.folderIndex.getValue(it.folderId) })
         val excluded = db.playlists().listExclusions().groupBy { it.playlistId }
-        db.playlists().list().asFlow().map { listOf(it.toWire(db.playlists().entries(it.id), playlistFolders[it.id].orEmpty().sorted(), excluded[it.id].orEmpty())) }
-    },
-) { rows, replace, run ->
-    if (replace) db.playlists().deleteAll()
-    val local = if (replace) mutableMapOf() else db.playlists().list().associateBy({ playlistMatchKey(it.builtin?.name, it.remoteSource, it.remoteId, it.name) }, { it.id }).toMutableMap()
-    rows.collect { chunk ->
-        for (p in chunk) {
-            val entity = p.toEntity()
-            val key = playlistMatchKey(entity.builtin?.name, entity.remoteSource, entity.remoteId, entity.name)
-            val match = local[key]
-            val id = match ?: db.playlists().insert(entity).also { local[key] = it }
-            val have = if (match == null) emptySet() else db.playlists().entries(id).map { it.source to it.itemId }.toSet()
-            val start = if (match == null) 0 else (db.playlists().maxPosition(id) ?: -1) + 1
-            val items = p.items.filter { (it.source to it.itemId) !in have }.sortedBy { it.position }
-            db.playlists().insertEntries(items.mapIndexed { i, item -> item.toEntity(playlistId = id).let { if (match == null) it else it.copy(position = start + i) } })
-            db.playlists().insertFolderMembers(p.folders.mapNotNull { run.folderIds.getOrNull(it) }.map { PlaylistFolderMember(it, id) })
-            db.playlists().insertExclusions(p.excluded.map { SmartExclusion(id, it.source, it.itemId) })
+        db.playlists().list().asFlow().map { p ->
+            val items = pagesOf({ db.playlists().pageEnd(p.id, it, BACKUP_CHUNK_ROWS) }) { first, last -> db.playlists().page(p.id, first, last) }
+            p.toWire(playlistFolders[p.id].orEmpty().sorted(), excluded[p.id].orEmpty()) to items.map { rows -> rows.map { it.toWire() } }
         }
-    }
+    },
+    beforeRows = { replace, run ->
+        if (replace) db.playlists().deleteAll()
+        db.playlists().list().associateByTo(run.playlistIds, { playlistMatchKey(it.builtin?.name, it.remoteSource, it.remoteId, it.name) }, { it.id })
+    },
+    restoreRow = { p, run ->
+        val entity = p.toEntity()
+        val key = playlistMatchKey(entity.builtin?.name, entity.remoteSource, entity.remoteId, entity.name)
+        val match = run.playlistIds[key]
+        val id = match ?: db.playlists().insert(entity).also { run.playlistIds[key] = it }
+        run.playlists += PlaylistTarget(id, matched = match != null)
+        db.playlists().insertFolderMembers(p.folders.mapNotNull { run.folderIds.getOrNull(it) }.map { PlaylistFolderMember(it, id) })
+        db.playlists().insertExclusions(p.excluded.map { SmartExclusion(id, it.source, it.itemId) })
+    },
+    restoreItems = { row, items, run ->
+        val target = run.playlists[row]
+        val entries = items.map { it.toEntity(target.id) }
+        db.playlists().insertEntries(if (target.matched) entriesAfterLocal(target.id, entries) else entries)
+    },
+)
+
+/** The [entries] that the playlist [id] lacks, at the positions after its last one, in the order of the file. */
+private suspend fun BackupStores.entriesAfterLocal(id: Long, entries: List<PlaylistEntry>): List<PlaylistEntry> {
+    val have = entries.bySource({ it.source }, { it.itemId }) { source, ids -> db.playlists().among(id, source, ids) }.toSet()
+    val start = (db.playlists().maxPosition(id) ?: -1) + 1
+    return entries.filter { ItemKey(it.source, it.itemId) !in have }.mapIndexed { i, e -> e.copy(position = start + i) }
 }
 
-private fun queue() = WholeTable(
+private fun queue() = RowsTable(
     "queue",
     BackupSection.PLAYLISTS,
-    ListSerializer(BQueueItem.serializer()),
+    BQueueItem.serializer(),
     setOf("queue"),
     MergeRule.APPEND,
-    export = { db.queue().list().map { it.toWire() } },
-) { value, replace, _ ->
+    export = { pagesOf({ db.queue().pageEnd(it, BACKUP_CHUNK_ROWS) }) { first, last -> db.queue().page(first, last) }.map { rows -> rows.map { it.toWire() } } },
+) { rows, replace, _ ->
     if (replace) db.queue().deleteAll()
-    val local = db.queue().list()
-    val have = local.map { it.source to it.itemId }.toSet()
-    val hasCurrent = local.any { it.current }
-    val start = (local.maxOfOrNull { it.position } ?: -1) + 1
-    value.filter { (it.source to it.itemId) !in have }.distinctBy { it.source to it.itemId }.forEachIndexed { i, q ->
-        db.queue().insert(q.toEntity(start + i, current = q.current && !hasCurrent))
+    val seen = db.queue().keys().toMutableSet()
+    val hasCurrent = db.queue().hasCurrent()
+    var next = (db.queue().maxPosition() ?: -1) + 1
+    rows.collect { chunk ->
+        for (q in chunk) {
+            if (seen.add(ItemKey(q.source, q.itemId))) db.queue().insert(q.toEntity(next++, current = q.current && !hasCurrent))
+        }
     }
 }
 

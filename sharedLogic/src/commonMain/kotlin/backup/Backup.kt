@@ -531,8 +531,9 @@ internal fun BDownload.toEntity(status: DownloadStatus) = DownloadEntry(
     pagesDone = pagesDone, pageCount = pageCount, detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating, itemKind = itemKind,
 )
 
-internal fun Playlist.toWire(entries: List<PlaylistEntry>, folders: List<Int> = emptyList(), excluded: List<SmartExclusion> = emptyList()) = BPlaylist(
-    name = name, builtin = builtin, createdAtMillis = createdAtMillis, items = entries.map { it.toWire() },
+/** The playlist without its items, which a backup reads a page at a time. */
+internal fun Playlist.toWire(folders: List<Int> = emptyList(), excluded: List<SmartExclusion> = emptyList()) = BPlaylist(
+    name = name, builtin = builtin, createdAtMillis = createdAtMillis,
     remoteSource = remoteSource, remoteId = remoteId, syncedAtMillis = syncedAtMillis,
     remoteCreatorId = remoteCreatorId, remoteCreatorName = remoteCreatorName, remoteCreatorAvatar = remoteCreatorAvatar,
     rules = rules, folders = folders, excluded = excluded.map { BItemKey(it.source, it.itemId) },
