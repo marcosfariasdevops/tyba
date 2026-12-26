@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.htmlBlocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.webTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TRANSCRIPTS_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
@@ -225,8 +226,11 @@ private class OwnStreams(private val answer: Result<Streams>, private val atOnce
 
 /** The ask for an item's own streams that runs beside the one for its detail. */
 private class OwnAsk(val streams: Deferred<OwnStreams>) {
-    /** Done once the source answered for the detail, whatever it said: from then on only that answer tells what plays. */
-    val detailCame = CompletableDeferred<Unit>()
+    /** What the source answered for the detail, null when it failed: from then on only that answer tells what plays. */
+    val detail = CompletableDeferred<Detail?>()
+
+    /** Whether [detail] tells of parts; set before it is done. */
+    var hasParts = false
 }
 
 /** [StreamRepository] over the source calls, the downloads table, history's resume point, the segment and vote services, the settings and the HTTP client. */
@@ -250,6 +254,8 @@ public class RoomStreamRepository(
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : StreamRepository {
+    // why: a source whose history is off records no parts, so what this session saw stands in for them ([playsAlone])
+    private val partSources = concurrentSet<String>()
 
     override suspend fun located(item: PlayItem): PlayItem = if (item.source == TORRENT_SOURCE && item.url.isEmpty()) item.copy(url = torrents.link(item.itemId).orEmpty()) else item
 
@@ -270,8 +276,10 @@ public class RoomStreamRepository(
         return sourceCalls.callSource(item.source, item.sourceId) {
             // why: user-triggered; the detail only adds chapters and metadata, so what the source throws for it is a missing detail, not a failed play; a cancellation is not caught
             val d = reuse ?: runCatchingContained { it.detail(item.itemId) }.getOrNull()
-            own?.detailCame?.complete(Unit)
             val parts = d?.parts.orEmpty()
+            if (parts.isNotEmpty()) partSources += item.source
+            own?.hasParts = parts.isNotEmpty()
+            own?.detail?.complete(d)
             if (forDownload || parts.isEmpty()) {
                 // why: callSource runs this again through a peer after a block, where the streams asked for on the blocked way say nothing
                 val given = asked.also { asked = null }?.await()?.orAskAgain()
@@ -303,15 +311,20 @@ public class RoomStreamRepository(
                 null
             } else {
                 select<Streams?> {
-                    own.detailCame.onAwait { null }
+                    own.detail.onAwait { null }
                     whole.onJoin { null }
                     own.streams.onAwait { it.streams }
                 }
             }
             // why: on a real dispatcher, so the timeout is real time also under runTest's virtual clock, as in the runtime's own calls
-            val waits = alone == null || withContext(dispatcher) { withTimeoutOrNull(DETAIL_GRACE_MILLIS) { own.detailCame.await() } } != null
+            val waits = alone == null || withContext(dispatcher) { withTimeoutOrNull(DETAIL_GRACE_MILLIS) { own.detail.join() } } != null
             if (waits) return@coroutineScope whole.await().getOrThrow()
-            ResolvedMedia(null, sourceCalls.streamsWithWebViewHeaders(item.source, alone), null, null, later = whole).also { goesOn = true }
+            ResolvedMedia(null, sourceCalls.streamsWithWebViewHeaders(item.source, alone), null, null, later = own.detail).also {
+                goesOn = true
+                // why: a source that could not be asked has no detail, and only the detail is wanted now: whoever takes it asks for the streams of its parts
+                whole.invokeOnCompletion { own.detail.complete(null) }
+                own.detail.invokeOnCompletion { e -> if (e != null || own.hasParts) whole.cancel() }
+            }
         } finally {
             if (!goesOn) {
                 own.streams.cancel()
@@ -344,7 +357,7 @@ public class RoomStreamRepository(
      * any item of a source that had some; a detail also tells which series an item belongs to, whose picks it starts with, and that a video is music.
      */
     private suspend fun playsAlone(item: PlayItem): Boolean = item.type != ContentType.MUSIC && item.entry == null &&
-        !history.playedParts(item.source) &&
+        item.source !in partSources && !history.playedParts(item.source) &&
         !prefs.prefValue(MusicAudioOnlyPref) &&
         prefs.prefRows.value?.none { (key, value) -> value.isNotEmpty() && key.startsWith(seriesChoicesOf(item.source)) } == true
 

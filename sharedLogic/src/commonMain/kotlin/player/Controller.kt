@@ -228,12 +228,12 @@ public class PlayerController internal constructor(
     }
 
     /** The detail of the item in [NowPlaying] that started before it was known, and the job that puts it there; let go of when playback moves on. */
-    private class LateDetail(val media: Deferred<Result<ResolvedMedia>>) {
+    private class LateDetail(val detail: Deferred<Detail?>) {
         var job: Job? = null
 
         fun drop() {
             job?.cancel()
-            media.cancel()
+            detail.cancel()
         }
     }
     private var lateDetail: LateDetail? = null
@@ -350,11 +350,11 @@ public class PlayerController internal constructor(
         }.also { entriesJob = it }
     }
 
-    /** The playing item once it and its entries are loaded, and loaded again when they failed. */
-    private suspend fun withEntries(): NowPlaying? {
+    /** The playing item once it and its entries are loaded, and loaded again when they failed; [detail]: also once a detail that is still to come names its entry. */
+    private suspend fun withEntries(detail: Boolean): NowPlaying? {
         // why: what is beside an item is known once it has loaded, and the next or previous that asks ended its load
         finishLoad()
-        lateDetail?.job?.join()
+        if (detail) lateDetail?.job?.join()
         entriesJob?.join()
         val np = _nowPlaying.value ?: return null
         val ref = np.entryRef?.takeIf { np.entriesFailed } ?: return np
@@ -613,7 +613,7 @@ public class PlayerController internal constructor(
             updateNavigation()
             if (r.partIndex == null && item.source != RSS_SOURCE) loadSegments(item)
             val entries = entry?.let { loadEntries(shown, it) }
-            lateDetail?.let { late -> late.job = scope.launch { guarded { complete(from, s, late.media.await().getOrNull()) } } }
+            lateDetail?.let { late -> late.job = scope.launch { guarded { complete(from, s, late.detail.await()) } } }
             if (p.live) history.recordProgress(item, 0, null, true)
             entries?.join()
         }.onFailure { e ->
@@ -628,13 +628,13 @@ public class PlayerController internal constructor(
     }
 
     /**
-     * Gives the playing item of session [s], started as [from] without its detail, what [media] adds: chapters, facts, what is up next and the entry it is.
-     * One that turns out to have parts starts over as if the detail had come first. Null when the source did not answer: the item goes on without.
+     * Gives the playing item of session [s], started as [from] without its detail, what [detail] adds: chapters, facts, what is up next and the entry it is.
+     * One that turns out to have parts starts over as if the detail had come first, so a part that has no streams is the error it would have been. Null when
+     * the source did not answer: the item goes on without.
      */
-    private fun complete(from: Start, s: PlaybackSession, media: ResolvedMedia?) {
-        val detail = media?.detail ?: return
-        if (session !== s) return
-        if (media.partIndex != null && watchControl == null) {
+    private fun complete(from: Start, s: PlaybackSession, detail: Detail?) {
+        if (detail == null || session !== s) return
+        if (detail.parts.isNotEmpty() && watchControl == null) {
             // why: a job of its own, as the load it starts ends the one that may be waiting for this
             scope.launch {
                 // why: whoever asked for something else meanwhile goes first, and what they ask for may keep this item
@@ -1076,7 +1076,8 @@ public class PlayerController internal constructor(
             val walking = currentCoroutineContext().job
             // why: the queue pointer moves only together with the item becoming the playing one, so a later request cannot cancel between them
             val target = withContext(NonCancellable) {
-                found(forward = true) { navigation.nextItem(walking, ::withEntries) }?.takeIf { !handedOver(it) }?.let(::Start)?.also { prelude(it, push = true) }
+                // why: with nothing queued only the detail can tell what is next, while the way back is open without it
+                found(forward = true) { navigation.nextItem(walking) { withEntries(detail = true) } }?.takeIf { !handedOver(it) }?.let(::Start)?.also { prelude(it, push = true) }
             }
             target?.let { load(it) }
         }.join()
@@ -1096,7 +1097,7 @@ public class PlayerController internal constructor(
             val back = withContext(NonCancellable) {
                 val playing = _nowPlaying.value ?: return@withContext null
                 // why: an item that was still loading starts where it is to start
-                found(forward = false, none = { if (!playing.loading) seekTo(0) }) { navigation.previousItem(playing.item, walking, ::withEntries) }
+                found(forward = false, none = { if (!playing.loading) seekTo(0) }) { navigation.previousItem(playing.item, walking) { withEntries(detail = false) } }
                     ?.takeIf { !handedOver(it) }?.let(::Start)?.also { prelude(it, push = false) }
             }
             back?.let { load(it) }
@@ -1175,11 +1176,13 @@ public class PlayerController internal constructor(
         entriesJob?.cancel()
         segmentsJob?.cancel()
         sleepTimer.cancel()
-        saveProgress()
-        saveSession()
-        failedStart = null
+        // why: the saves suspend, and a detail that comes meanwhile must not start the item again
+        val ending = session
         session = null
         dropLateDetail()
+        saveProgress()
+        _nowPlaying.value?.let { np -> ending?.let { saveSession(np, it) } }
+        failedStart = null
         _abLoop.value = AbLoop()
         abLoopWaitingForReturn = false
         engine.setSubtitleDelay(0L)

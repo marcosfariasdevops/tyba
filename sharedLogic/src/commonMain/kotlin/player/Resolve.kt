@@ -10,7 +10,7 @@ import kotlinx.coroutines.Deferred
 
 /**
  * What an item plays. [streams] subtitles are not prepared yet. Who asked for it closes [arriving], which is null unless the file is still arriving, and
- * cancels [later], which is null unless the source's detail is still to come: this one is then playable without it, and [later] has the whole of it.
+ * cancels [later], which is null unless the source's detail is still to come: this one is then playable without it, and [later] gives the detail, or null when the source has none.
  */
 public data class ResolvedMedia(
     val detail: Detail?,
@@ -19,7 +19,7 @@ public data class ResolvedMedia(
     val local: LocalMedia?,
     val transcript: List<TranscriptCue> = emptyList(),
     val arriving: ArrivingMedia? = null,
-    val later: Deferred<Result<ResolvedMedia>>? = null,
+    val later: Deferred<Detail?>? = null,
 )
 
 private val WEB_URL = Regex("^(?i)https?://[^/?#\\s]+")
