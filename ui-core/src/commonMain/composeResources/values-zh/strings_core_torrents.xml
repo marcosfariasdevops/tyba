@@ -16,6 +16,9 @@
     <string name="torrents_needs_wifi">种子正在等待 Wi-Fi。</string>
     <string name="torrents_needs_route">种子正在等待代理或隧道。</string>
     <string name="torrents_route_down">隧道已断开，种子正在等待。</string>
+    <string name="torrents_wait_wifi">正在等待 Wi-Fi</string>
+    <string name="torrents_wait_route">正在等待代理或隧道</string>
+    <string name="torrents_wait_tunnel">正在等待隧道连接</string>
     <string name="torrent_source_name">种子</string>
     <string name="torrents_unavailable">此版本的 Tyba 无法打开种子。</string>
 </resources>

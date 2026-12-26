@@ -3,9 +3,6 @@
     <string name="player_arrival_starting">正在开始</string>
     <string name="player_arrival_waiting">正在等待文件的后续内容</string>
     <string name="player_arrival_looking">正在查找分享此内容的人</string>
-    <string name="player_arrival_wifi">正在等待 Wi-Fi</string>
-    <string name="player_arrival_route">正在等待代理或隧道</string>
-    <string name="player_arrival_tunnel">正在等待隧道连接</string>
     <string name="player_arrival_people_speed">%1$s · %2$s</string>
     <plurals name="player_arrival_people">
         <item quantity="other">%1$d 人</item>

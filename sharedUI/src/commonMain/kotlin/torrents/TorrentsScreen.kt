@@ -62,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CreateExtendedFab
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
@@ -138,8 +139,10 @@ internal fun TorrentsScreen(width: Dp, bar: SectionBar, viewModel: TorrentsViewM
 
                     !on -> TorrentsIntro(viewModel.events)
 
-                    state.shown != null -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
-                        TorrentNote(MagnetIcon, stringResource(Res.string.torrents_empty), stringResource(Res.string.torrents_empty_text))
+                    state.shown != null -> GateOrEmpty(state.hiddenBy, viewModel.events.sfwOff) {
+                        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
+                            TorrentNote(MagnetIcon, stringResource(Res.string.torrents_empty), stringResource(Res.string.torrents_empty_text))
+                        }
                     }
                 }
             }
