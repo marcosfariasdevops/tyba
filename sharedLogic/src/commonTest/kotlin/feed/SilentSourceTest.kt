@@ -167,8 +167,8 @@ class SilentSourceTest {
         l.nextRound()
         a.onUploads = { if (it in dead) throw timeout() }
         b.onUploads = {}
-        // why: of the four that hang one was asked while nothing answered, and each round gets past one more
-        assertEquals(listOf(3, 3, 3, 7, 7), List(5) { l.nextRound().refreshed })
+        // why: while nothing answered the others were asked, so the four that hang are the longest unasked, and each round gets past one
+        assertEquals(listOf(3, 3, 3, 3, 7), List(5) { l.nextRound().refreshed })
         for (i in listOf(1, 3, 5, 7)) assertNull(l.sub(A, i).lastError)
     }
 

@@ -207,13 +207,13 @@ class RefreshLimitsTest {
         assertFalse(enoughAfterOne(null, setOf("h".hashCode()), feeds = true), "feeds run side by side")
     }
 
-    @Test fun theOrderGivenHoldsButForThoseThatHangAndAfterASilentRound() {
+    @Test fun theOrderGivenHoldsButForThoseThatHang() {
         val subs = listOf(sub("a", 5), sub("b", 9), sub("c", 7), sub("d"), sub("e", 99))
         fun order(before: Silent?, vararg hanging: String) = SourceHearing(before, hanging.mapTo(HashSet()) { it.hashCode() }).order(subs, now = 10).joinToString("") { it.creatorId }
-        assertEquals("abcde", order(null))
-        assertEquals("bdeac", order(null, "c", "a"))
-        assertEquals("deacb", order(Silent.UNSURE), "e was asked by a clock that ran ahead")
-        assertEquals("deacb", order(Silent.SOURCE, "d", "b"), "those that hang get their turn too")
+        for (before in listOf(null, Silent.UNSURE, Silent.SOURCE)) {
+            assertEquals("abcde", order(before), "$before")
+            assertEquals("bdeac", order(before, "c", "a"), "$before: e was asked by a clock that ran ahead")
+        }
     }
 
     @Test fun aChannelHangsFromAMissUntilItAnswers() {
@@ -305,6 +305,15 @@ class RefreshLimitsTest {
         fun asked(vararg hang: Int): List<Int> = round(past, List(5) { if (it in hang) Answer.NONE else Answer.OK }, blamed = false, sameTime = false, plan).second
         assertEquals(listOf(3, 4, 1, 2, 0), asked())
         assertEquals(listOf(3, 4, 1), asked(3, 4, 1))
+    }
+
+    @Test fun aRoundWhoseOnlyChannelDueTimedOutLeavesTheOrderOfThePlan() {
+        val plan = listOf(3, 0, 4, 1, 2)
+        for (blamed in listOf(false, true)) {
+            val (past, first) = round(Past(null, emptySet(), listOf(4, 3, 2, 1, 0)), List(5) { if (it == 3) Answer.NONE else null }, blamed, sameTime = false, plan)
+            assertEquals(listOf(3), first)
+            assertEquals(listOf(0, 4, 1, 2, 3), round(past, List(5) { Answer.OK }, blamed, sameTime = false, plan).second)
+        }
     }
 
     @Test fun aSourceThatAnswersRefreshesEveryHealthyChannelWithinABoundedNumberOfRounds() {
