@@ -146,6 +146,40 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         else -> dao.afterIn(seq, peer, tables.toList(), limit)
     }.map { it.toChange() }
 
+    /**
+     * The parents the rows of [page] point at whose own entry [after] returns only past [page]. Those in [seen] are left out, and every
+     * parent looked up is added to it.
+     */
+    internal suspend fun parentsLoggedLater(page: List<Change>, peer: String, tables: Set<String>, seen: MutableSet<RowKey>): List<Change> {
+        val upTo = page.last().seq
+        return parentsOf(page).flatten().filter { it.table in tables && seen.add(it) }
+            .mapNotNull { dao.entry(it.table, it.pk) }
+            .filter { it.seq > upTo && !it.deleted && it.ts > 0 && it.device != peer }
+            .map { it.toChange() }
+    }
+
+    /** The keys of the rows that each of [changes] points at, in the order of [changes]. */
+    internal suspend fun parentsOf(changes: List<Change>): List<List<RowKey>> {
+        val parents = List(changes.size) { mutableListOf<RowKey>() }
+        val tables = changes.withIndex().filter { it.value.row != null }.groupBy { it.value.table }
+        if (tables.isEmpty()) return parents
+        db.useReaderConnection { c ->
+            for ((table, rows) in tables) {
+                val keys = parentKeys(c, table)
+                if (keys.isEmpty()) continue
+                val list = rows.joinToString(",", "[", "]") { it.value.row.orEmpty() }
+                for (key in keys) {
+                    val from = columns(c, key.parent).pk.map { pk -> "json_extract(J.value, '$.${quoted(key.from[key.to.indexOf(pk)])}')" }
+                    c.usePrepared("SELECT J.key, json_array(${from.joinToString()}) FROM json_each(?1) J WHERE ${from.joinToString(" AND ") { "$it IS NOT NULL" }}") { st ->
+                        st.bindText(1, list)
+                        while (st.step()) parents[rows[st.getLong(0).toInt()].index] += RowKey(key.parent, st.getText(1))
+                    }
+                }
+            }
+        }
+        return parents
+    }
+
     /** How many changes of [tables] [after] would still return past [seq]. */
     public suspend fun count(seq: Long, peer: String, tables: Set<String>): Long = if (tables.isEmpty()) 0 else dao.countAfter(seq, peer, tables.toList())
 
