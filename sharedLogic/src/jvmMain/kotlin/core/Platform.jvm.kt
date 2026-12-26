@@ -121,7 +121,8 @@ internal fun hostName(
     lookup: () -> String? = { java.net.InetAddress.getLocalHost().hostName },
 ): String = env("HOSTNAME")?.takeIf { it.isNotBlank() }
     ?: runCatching { file.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
-    // why: getLocalHost also looks the name's address up, which kept the start waiting about 35 s on macOS (#2027); the command gives the same name
+    // why: getLocalHost also looks the name's address up, which macOS holds for about 35 s until the user
+    // answers its local network permission, and the start waits for this name (#2027); the command gives the same name
     ?: runCatching { if (os == DesktopOs.MACOS) command() else lookup() }.getOrNull()?.takeIf { it.isNotBlank() }
     ?: "Desktop"
 
