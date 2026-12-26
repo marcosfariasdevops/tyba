@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.htmlBlocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.webTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TRANSCRIPTS_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
@@ -63,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.capabilitiesOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
@@ -83,6 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.resumes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MusicAudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SegmentAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Surface
@@ -92,14 +95,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.podcastStreams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesChoicesOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleCues
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentPlayback
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -112,10 +118,13 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.runningReduce
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.Path
 import okio.Path.Companion.toPath
+import kotlin.time.TimeSource
 
 /**
  * Streams and what plays beside them (docs/player.md): what an item plays (a finished download, an RSS enclosure or the extension's streams),
@@ -128,8 +137,10 @@ public interface StreamRepository {
      * only [forDownload]), else the file of a torrent, which the caller closes ([ResolvedMedia.arriving]), else the extension:
      * detail ([reuse] when given) and the streams of part [part] (else the resumed part, else the first) for a parts item.
      * [forDownload]: skips local media and parts and asks for the item's own streams, as the downloader always did.
+     * [later]: where a detail that is slower than the streams goes on, when the item can play without it (docs/player.md, "Pipeline"); the answer then has
+     * no detail and carries [ResolvedMedia.later]. Null: the answer waits for the detail.
      */
-    public suspend fun resolveMedia(item: PlayItem, part: Int? = null, reuse: Detail? = null, forDownload: Boolean = false): ResolvedMedia
+    public suspend fun resolveMedia(item: PlayItem, part: Int? = null, reuse: Detail? = null, forDownload: Boolean = false, later: CoroutineScope? = null): ResolvedMedia
 
     /** [item] with the address this device has for it, when it came without one: other people never send the link of a torrent (docs/torrents.md). */
     public suspend fun located(item: PlayItem): PlayItem
@@ -204,6 +215,70 @@ private const val EXTRAS_MAX_BYTES = 2L * 1024 * 1024
 // why: the source is asked while the book opens, so a slow server delays the first chapter by at most this, then the local place stands
 private const val PULL_TIMEOUT_MILLIS = 5_000L
 
+// why: a detail that comes with the streams, or right after them, is there before the first frame, so the player neither fills in late nor learns of parts late
+private const val DETAIL_GRACE_MILLIS = 250L
+
+// why: opening an engine needs no server, so it tells how fast the device is now; a detail that only waits for a busy device is not a slow one, and may
+// tell of parts, so it gets this many times as long as the opening took
+private const val DETAIL_GRACE_OPENINGS = 4
+
+// why: a detail that never comes must not hold the item for many times a slow opening
+private const val DETAIL_GRACE_MAX_MILLIS = 2_000L
+
+// why: a source that kept the item waiting this long failed for its server, which a second ask would wait for again
+private const val ASK_AGAIN_WITHIN_MILLIS = 3_000L
+
+/** What a source answered for an item's own streams beside its detail. After a failure [atOnce] it is asked again behind the detail, which its streams may build on. */
+private class OwnStreams(private val answer: Result<Streams>, private val atOnce: Boolean, openMillis: Long) {
+    /** What there is to play; null when the source gave nothing. */
+    val streams: Streams? = answer.getOrNull()?.takeIf { it.streams.isNotEmpty() }
+
+    /** How long the detail may still take once these are in and it was asked for. */
+    val graceMillis: Long = (openMillis * DETAIL_GRACE_OPENINGS).coerceIn(DETAIL_GRACE_MILLIS, DETAIL_GRACE_MAX_MILLIS)
+
+    /** [streams], or null when the source is to be asked again; throws the failure when it is not. */
+    fun orAskAgain(): Streams? = streams ?: if (atOnce) null else answer.getOrThrow()
+}
+
+/**
+ * The [ask] for an item's own streams that runs beside the one for its detail. One that ended answers null, "ask the source yourself": were the ask itself
+ * there to wait for, whoever did would be cancelled with it, and a load that takes itself for cancelled says nothing and never ends.
+ */
+private class OwnAsk(scope: CoroutineScope, dispatcher: CoroutineDispatcher, ask: suspend () -> OwnStreams) {
+    /** Done once the engine that is asked for the detail is open and has the call, or never will. */
+    val detailAsked = CompletableDeferred<Unit>()
+
+    /** What the source answered for the detail, null when it failed: from then on only that answer tells what plays. */
+    val detail = CompletableDeferred<Detail?>()
+
+    /** Whether [detail] tells of parts; set before it is done. */
+    var hasParts = false
+
+    private val answer = CompletableDeferred<OwnStreams?>()
+    private val job = scope.launch(dispatcher) { answer.complete(ask()) }
+    private var taken = false
+
+    /** Selects what the source answered, without taking it. */
+    val onAnswer get() = answer.onAwait
+
+    init {
+        job.invokeOnCompletion { answer.complete(null) }
+    }
+
+    /** What the source answered; null once it was taken or [end] was called. */
+    suspend fun take(): OwnStreams? {
+        if (taken) return null
+        taken = true
+        return answer.await()
+    }
+
+    fun end() {
+        taken = true
+        answer.complete(null)
+        job.cancel()
+    }
+}
+
 /** [StreamRepository] over the source calls, the downloads table, history's resume point, the segment and vote services, the settings and the HTTP client. */
 public class RoomStreamRepository(
     private val feedDao: FeedDao,
@@ -225,25 +300,39 @@ public class RoomStreamRepository(
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : StreamRepository {
+    // why: a source whose history is off records no parts, so what this session saw stands in for them ([playsAlone])
+    private val partSources = concurrentSet<String>()
 
     override suspend fun located(item: PlayItem): PlayItem = if (item.source == TORRENT_SOURCE && item.url.isEmpty()) item.copy(url = torrents.link(item.itemId).orEmpty()) else item
 
-    override suspend fun resolveMedia(item: PlayItem, part: Int?, reuse: Detail?, forDownload: Boolean): ResolvedMedia {
+    override suspend fun resolveMedia(item: PlayItem, part: Int?, reuse: Detail?, forDownload: Boolean, later: CoroutineScope?): ResolvedMedia {
         if (!forDownload) localAudiobookMedia(item, part)?.let { return it }
         val local = if (forDownload) null else localMedia(item.source, item.itemId)
         if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
         if (item.source == RSS_SOURCE) return if (forDownload) podcastDownload(item) else ResolvedMedia(null, podcastStreams(item), null, null)
         if (item.source == TORRENT_SOURCE && !forDownload) return torrents.open(item.itemId, item.url)
         if (!forDownload) sourceCalls.play(item.source, item.itemId)?.let { return it }
-        // why: only a source's output is gated; finished downloads and transcripts are the app's own files and come from the branches above
+        return if (forDownload || part != null || reuse != null || !takesTwoCalls(item)) detailFirst(item, part, reuse, forDownload) else besideDetail(item, later?.takeIf { playsAlone(item) })
+    }
+
+    /** Asks the source for the detail, then for the streams of what the detail says to play; [own] saves the second ask for an item without parts. */
+    private suspend fun detailFirst(item: PlayItem, part: Int?, reuse: Detail?, forDownload: Boolean, own: OwnAsk? = null): ResolvedMedia {
+        // why: only a source's output is gated; finished downloads and transcripts are the app's own files and come from the branches of resolveMedia
         return sourceCalls.callSource(item.source, item.sourceId) {
             // why: user-triggered; the detail only adds chapters and metadata, so what the source throws for it is a missing detail, not a failed play; a cancellation is not caught
+            own?.detailAsked?.complete(Unit)
             val d = reuse ?: runCatchingContained { it.detail(item.itemId) }.getOrNull()
             val parts = d?.parts.orEmpty()
+            if (parts.isNotEmpty()) partSources += item.source
+            own?.hasParts = parts.isNotEmpty()
+            own?.detail?.complete(d)
             if (forDownload || parts.isEmpty()) {
-                val streams = it.streams(item.itemId).fromSource(item.source)
+                // why: callSource runs this again through a peer after a block, where the streams asked for on the blocked way say nothing
+                val given = own?.take()?.orAskAgain()
+                val streams = given ?: it.streams(item.itemId).fromSource(item.source)
                 ResolvedMedia(d, sourceCalls.streamsWithWebViewHeaders(item.source, streams), null, null)
             } else {
+                own?.end()
                 // why: docs/library.md, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
                 if (part == null) pullProgress(it, item, parts)
                 val i = part ?: parts.map { p -> p.id }.let { ids -> history.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
@@ -253,13 +342,86 @@ public class RoomStreamRepository(
         }
     }
 
-    // why: off the caller's thread, which is the main one while the item plays: a transcript of hours is parsed and written here
+    /**
+     * [detailFirst] with the item's own streams asked for at the same time, each call in a runtime of its own, as one runtime takes one call at a time. With
+     * [later], streams that are there [OwnStreams.graceMillis] before the detail are the answer, and the rest goes on in that scope.
+     */
+    private suspend fun besideDetail(item: PlayItem, later: CoroutineScope?, dispatcher: CoroutineDispatcher = Dispatchers.Default): ResolvedMedia = coroutineScope {
+        val scope = later ?: this
+        // why: opening a runtime checks its signature, so the second one opens off the caller's thread, the main one for the player
+        val own = OwnAsk(scope, dispatcher) { ownStreams(item) }
+        val whole = scope.async { runCatchingExceptions { detailFirst(item, part = null, reuse = null, forDownload = false, own) } }
+        whole.invokeOnCompletion { own.detailAsked.complete(Unit) }
+        var goesOn = false
+        try {
+            val alone = if (later == null) {
+                null
+            } else {
+                select<OwnStreams?> {
+                    own.detail.onAwait { null }
+                    whole.onJoin { null }
+                    own.onAnswer { answer -> answer?.takeIf { it.streams != null } }
+                }
+            }
+            // why: on a real dispatcher, so the timeout is real time also under runTest's virtual clock, as in the runtime's own calls
+            val streams = alone?.takeUnless {
+                own.detailAsked.await()
+                withContext(dispatcher) { withTimeoutOrNull(it.graceMillis) { own.detail.join() } } != null
+            }?.streams ?: return@coroutineScope whole.await().getOrThrow()
+            ResolvedMedia(null, sourceCalls.streamsWithWebViewHeaders(item.source, streams), null, null, later = own.detail).also {
+                goesOn = true
+                // why: a source that could not be asked has no detail, and only the detail is wanted now: whoever takes it asks for the streams of its parts
+                whole.invokeOnCompletion { own.detail.complete(null) }
+                own.detail.invokeOnCompletion { e -> if (e != null || own.hasParts) whole.cancel() }
+            }
+        } finally {
+            if (!goesOn) {
+                whole.cancel()
+                own.end()
+            }
+        }
+    }
+
+    private suspend fun ownStreams(item: PlayItem): OwnStreams {
+        val start = TimeSource.Monotonic.markNow()
+        // why: not callSource, so a block here moves the source to no peer: the call behind the detail does, and asks for both again there
+        var openMillis = 0L
+        val answer = runCatchingContained {
+            val opened = sourceCalls.open(item.source, item.sourceId) ?: throw sourceCalls.absence(item.source)
+            openMillis = start.elapsedNow().inWholeMilliseconds
+            opened.use { it.streams(item.itemId) }.fromSource(item.source)
+        }
+        return OwnStreams(answer, atOnce = start.elapsedNow().inWholeMilliseconds < ASK_AGAIN_WITHIN_MILLIS, openMillis)
+    }
+
+    /**
+     * Whether the source may be asked for [item]'s streams beside its detail. Not one that is being paced, nor one with a WebView, whose loads wait for each
+     * other and whose second call uses the session the first one got; and not an item known to have parts, whose own streams are never played.
+     */
+    private suspend fun takesTwoCalls(item: PlayItem): Boolean = !isBuiltInSource(item.source) &&
+        (item.type == ContentType.VIDEO || item.type == ContentType.LIVE || item.type == ContentType.MUSIC) &&
+        !channels.sourceBusy(item.source) &&
+        Capability.WEBVIEW !in sourceCalls.capabilitiesOf(item.source) &&
+        history.partProgress(item.source, item.itemId).isEmpty()
+
+    /**
+     * Whether [item] may start before its detail is known: nothing in it can then change what plays or how. An album or an episode may have parts, and so may
+     * any item of a source that had some; a detail also tells which series an item belongs to, whose picks it starts with, and that a video is music.
+     */
+    private suspend fun playsAlone(item: PlayItem): Boolean = item.type != ContentType.MUSIC && item.entry == null &&
+        item.source !in partSources && !history.playedParts(item.source) &&
+        !prefs.prefValue(MusicAudioOnlyPref) &&
+        prefs.prefRows.value?.none { (key, value) -> value.isNotEmpty() && key.startsWith(seriesChoicesOf(item.source)) } == true
+
     override fun podcastExtras(source: String, itemId: String): Flow<PodcastExtras> = flow {
+        // why: read where the caller is, as the start's other queries are, so no other thread holds the database beside what the player does next
         val row = feedDao.get(source, itemId) ?: return@flow
         val chapters = flow { row.chaptersUrl?.let { fetchText(it) }?.let(::parseChaptersJson)?.takeIf { it.isNotEmpty() }?.let { emit(PodcastExtras(it)) } }
         val transcript = flow { transcriptOf(row)?.let { emit(PodcastExtras(transcript = it)) } }
-        emitAll(merge(chapters, transcript).runningReduce { come, one -> PodcastExtras(come.chapters + one.chapters, come.transcript ?: one.transcript) })
-    }.flowOn(ioDispatcher)
+        val both = merge(chapters, transcript).runningReduce { come, one -> PodcastExtras(come.chapters + one.chapters, come.transcript ?: one.transcript) }
+        // why: off the caller's thread, which is the main one while the item plays: a transcript of hours is parsed and written here
+        emitAll(both.flowOn(ioDispatcher))
+    }
 
     private suspend fun transcriptOf(row: FeedItem): PodcastTranscript? {
         val vtt = rankTranscripts(decodeTranscripts(row.transcripts)).firstNotNullOfOrNull { t -> fetchText(t.url)?.let { transcriptToVtt(it, t.type) } } ?: return null
