@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
@@ -14,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -65,11 +68,15 @@ private class Side(
     /** The tables told to each run of the work after a batch, and how often this side was caught up by then. */
     val applied = java.util.concurrent.CopyOnWriteArrayList<Pair<Set<String>, Int>>()
     private val catchUps = AtomicInteger()
+    var workAfterBatch: suspend (Set<String>) -> Unit = {}
     var selection = Selection.ALL
 
     fun CoroutineScope.run(channel: MessageChannel): Deferred<String?> = async {
         while (caughtUp.tryReceive().isSuccess) continue
-        SyncSession(store, library.db.sync(), library.clock, playback, pageSize = SMALL_PAGE, pingEveryMillis = pingEveryMillis, idle = idle, idleFlushEveryMillis = idleFlushEveryMillis, onApplied = { applied += it to catchUps.get() })
+        SyncSession(store, library.db.sync(), library.clock, playback, pageSize = SMALL_PAGE, pingEveryMillis = pingEveryMillis, idle = idle, idleFlushEveryMillis = idleFlushEveryMillis, onApplied = {
+            applied += it to catchUps.get()
+            workAfterBatch(it)
+        })
             .run(
                 channel,
                 peer,
@@ -475,6 +482,32 @@ class SyncSessionTest {
         endB.cancelAndJoin()
         assertEquals(listOf(setOf("subscriptions") to 0), b.applied.toList())
         pipe.cut()
+    }
+
+    @Test fun anEmptyBatchFinishesWhatARunThatDiedLeft() = runTest {
+        val (a, b) = pair()
+        val yt = Subscription("yt", "s0", "Alice")
+        val pt = Subscription("pt", "s1", "Alice")
+        a.library.db.subscriptions().insertIgnore(listOf(yt, pt))
+        a.library.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
+        fun video(sub: Subscription, id: String) = FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, "Rockets explained", "https://x/$id", durationSeconds = 600, publishedAtMillis = 1_700_000_000_000L)
+        a.library.feedWrites.store(listOf(video(yt, "v0"), video(pt, "v1")))
+        assertEquals(2, a.library.db.matches().list().size)
+        // why: a run that stored every row and died before the work after them, which this side leaves out here
+        val died = Pipe()
+        connect(a, b, died)
+        b.awaitCaughtUp()
+        died.cut()
+        assertEquals(2, b.library.db.feed().observeCount().first())
+        assertEquals(emptyList(), b.library.db.matches().list())
+
+        b.workAfterBatch = b.library.copies::rematchAfterSync
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertTrue(again.fromA.pages().all { it.changes.isEmpty() })
+        assertEquals(setOf("v0", "v1"), b.library.db.matches().list().map { it.itemId }.toSet())
+        again.cut()
     }
 
     @Test fun aFullPullResumesPerTable() = runTest {
