@@ -141,6 +141,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.clockTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dayLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.duration
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadFailed
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.onSecondaryClick
