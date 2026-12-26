@@ -3,16 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Silent
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceSilence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNoAnswer
 import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlin.concurrent.atomics.AtomicInt
-import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -95,10 +91,10 @@ internal class FetchLimit(private val least: Int = FEEDS_LEAST, private val most
 }
 
 /**
- * The RSS feeds of one round: how many are fetched at once, over all hosts and to one, and whether any answers. [before] are the hash codes of
- * those that were large when last read, null when no round has noted that.
+ * The RSS feeds of one round: how many are fetched at once, over all hosts and to one. [before] are the hash codes of those that were large when
+ * last read, null when no round has noted that.
  */
-internal class FeedFetches(dispatcher: CoroutineDispatcher, private val before: Set<Int>?) {
+internal class FeedFetches(dispatcher: CoroutineDispatcher, private val before: Set<Int>?, time: TimeSource = TimeSource.Monotonic) {
     // why: a feed read into its tree takes several times its size in memory, so no more are read at once than were before more were fetched at once.
     private val reading = try {
         dispatcher.limitedParallelism(FEEDS_LEAST)
@@ -106,40 +102,28 @@ internal class FeedFetches(dispatcher: CoroutineDispatcher, private val before: 
         // why: an unconfined dispatcher (a test's) has no threads to limit
         dispatcher
     }
-    private val limit = FetchLimit()
+    private val limit = FetchLimit(time = time)
     private val hosts = concurrentMap<String, Semaphore>()
     private val largeOnes = Semaphore(LARGE_AT_ONCE)
     private val unreadOnes = Semaphore(UNREAD_AT_ONCE)
     private val read = concurrentMap<Int, Boolean>()
-    private val silent = AtomicInt(0)
-
-    /** Whether so many feeds in a row did not answer that the rest are left for the next round. */
-    val allSilent: Boolean get() = silent.load() >= SILENT_FEEDS
 
     /** Which feeds are large after the round: those it read, and what was known of the others. */
     val large: Set<Int> get() = before.orEmpty().filterTo(HashSet()) { it !in read } + read.filterValues { it }.keys
 
     // why: the host's turn comes first, so feeds that wait for a busy host take no fetch from the others
     suspend fun run(sub: Subscription, fetch: suspend () -> Unit): Unit = hosts.getOrCreate(feedHost(sub.creatorId)) { Semaphore(FEEDS_PER_HOST) }.withPermit {
-        val feed = sub.creatorId.hashCode()
-        val fetched = suspend { limit.run(large = { read[feed] == true }) { withContext(reading) { fetch() } } }
+        val fetched = suspend { limit.run(large = { read[sub.code] == true }) { withContext(reading) { fetch() } } }
         when {
             before == null || sub.lastRefreshMillis == null || sub.failed -> unreadOnes.withPermit { fetched() }
-            feed in before -> largeOnes.withPermit { fetched() }
+            sub.code in before -> largeOnes.withPermit { fetched() }
             else -> fetched()
         }
     }
 
-    /** The feed at [feedUrl] was answered, with [items] to store; none says nothing of its size. */
-    fun heard(feedUrl: String, items: Int) {
-        silent.store(0)
-        if (items > 0) read[feedUrl.hashCode()] = items >= LARGE_FEED
-    }
-
-    /** A feed failed with [error]; returns whether that was no answer. */
-    fun failed(error: Throwable): Boolean {
-        if (error.isNoAnswer()) silent.incrementAndFetch() else silent.store(0)
-        return error.isNoAnswer()
+    /** [sub] was answered with [items] to store; none says nothing of its size. */
+    fun heard(sub: Subscription, items: Int) {
+        if (items > 0) read[sub.code] = items >= LARGE_FEED
     }
 
     /** The host a feed's requests go to, before any redirect; the URL itself when it has none. */
@@ -170,51 +154,74 @@ internal class RoundEcho {
     fun onlySilent(source: String, since: Int): Boolean = lock.withLock { answered > since && silent.none { (other, call) -> other != source && call > answered } }
 }
 
-/**
- * One source's calls of a round that got no answer, after what the rounds before heard of it ([before]).
- * It says when to stop asking, since a source that is down takes a timeout for every channel.
- */
-internal class SourceHearing(private val before: Silent?) {
-    private var inARow = 0
+/** A subscription as [SourceStats][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats] keeps it: a clash of two only makes a round more careful. */
+internal val Subscription.code: Int get() = creatorId.hashCode()
 
-    /** Whether the source answered in this round. */
-    var answered = false
-        private set
+/**
+ * Which of one source's channels answer in a round, after what the rounds before heard: whether the source was silent ([before]) and which channels
+ * did not answer while others did ([hanging]). It says in which order to ask and when to stop, since a call with no answer takes a whole timeout.
+ *
+ * A source that answers has every channel that answers refreshed within a number of rounds that depends only on how many channels do not: a round
+ * ends early only after a channel that does not answer, and that one is asked after the others from then on.
+ */
+internal class SourceHearing(private val before: Silent?, private val hanging: List<Int>, private val feeds: Boolean = false) {
+    private val lock = newLock()
+    private val known = hanging.toSet()
+    private val missed = LinkedHashSet<Int>()
+    private val answered = HashSet<Int>()
+    private var inARow = 0
+    private var most = SILENT_CALLS
 
     /** The first call in a row with no answer. */
-    var silentFrom = 0
+    var silentFrom: Int = 0
         private set
 
-    fun heard() {
+    /** Whether so many calls in a row had no answer that what is left waits for the next round. */
+    val enough: Boolean get() = lock.withLock { inARow >= most }
+
+    fun hangs(sub: Subscription): Boolean = sub.code in known
+
+    /** [subs] in the order to ask them: those that hang at the end, and after a silent round the longest unasked first, so each gets its turn. */
+    fun order(subs: List<Subscription>): List<Subscription> {
+        val turn = hanging.withIndex().associate { (i, code) -> code to i }
+        val (last, first) = subs.partition(::hangs)
+        return (if (before == null) first else first.sortedBy { it.lastRefreshMillis ?: 0 }) + last.sortedBy { turn[it.code] }
+    }
+
+    fun answered(sub: Subscription): Unit = lock.withLock {
         inARow = 0
-        answered = true
+        answered += sub.code
     }
 
-    /**
-     * Takes down that [call] had no answer; [again]: it was for a channel that had none before either. Returns whether the round has asked enough:
-     * after [SILENT_CALLS] in a row, or after one where it is known already that the source, or such channels, do not answer.
-     */
-    fun missed(call: Int, again: Boolean): Boolean {
+    /** A call failed in another way than with no answer, which says nothing of who answers. */
+    fun refused(): Unit = lock.withLock { inARow = 0 }
+
+    /** [call], for [sub], had no answer. */
+    fun missed(sub: Subscription, call: Int): Unit = lock.withLock {
         if (inARow++ == 0) silentFrom = call
-        val known = channelsOnly(again) || (before == Silent.SOURCE && !answered)
-        return inARow >= if (known) 1 else SILENT_CALLS
+        missed += sub.code
+        most = when {
+            feeds -> SILENT_FEEDS
+            hangs(sub) || (before == Silent.SOURCE && answered.isEmpty()) -> 1
+            else -> SILENT_CALLS
+        }
     }
 
-    /** Whether the silence is that of channels which had no answer before, on a source that answers for others. */
-    fun channelsOnly(again: Boolean): Boolean = again && (answered || before == Silent.CHANNELS)
+    /** What the next round has to know of the source; [blamed]: the silence was the source's. */
+    fun silent(blamed: Boolean): Silent? = lock.withLock {
+        when {
+            answered.isNotEmpty() -> null
+            missed.all { it in known } -> before
+            blamed -> Silent.SOURCE
+            else -> before ?: Silent.UNSURE
+        }
+    }
 
-    /** What of the source is silent as far as its own answers tell. */
-    val silent: Silent get() = if (answered) Silent.CHANNELS else before ?: Silent.UNSURE
-}
-
-/** Whether this channel had no answer when it was last asked, as far as [silence] of its source tells. */
-internal fun Subscription.unanswered(silence: SourceSilence?): Boolean = silence != null && failed && (lastRefreshMillis ?: 0) >= silence.sinceMillis
-
-/**
- * This list with the [unanswered] channels at its end, the longest unasked first: one that never answers holds up no other, and where only one of
- * them is asked it is another one each round.
- */
-internal fun List<Subscription>.unansweredLast(silences: Map<String, SourceSilence?>): List<Subscription> {
-    val (silent, first) = partition { it.unanswered(silences[it.source]) }
-    return first + silent.sortedBy { it.lastRefreshMillis }
+    /** The channels that hang after this round, the next to ask first: those new to it, which may only have been slow, then the others in turn. */
+    fun hanging(): List<Int> = lock.withLock {
+        // why: when nothing answered, it says nothing of a single channel
+        val new = if (answered.isEmpty()) emptyList() else missed.filter { it !in known }
+        val (again, waiting) = hanging.partition { it in missed }
+        (new + waiting + again).filter { it !in answered }
+    }
 }

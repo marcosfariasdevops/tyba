@@ -39,18 +39,15 @@ public fun ImagePrefs.underHeavyLoad(): ImagePrefs = copy(quality = quality + (I
 @Serializable
 public data class HourCount(val hour: Long, val calls: Int, val refusals: Int)
 
-/** What of a source does not answer: some of its [CHANNELS], the [SOURCE], or either of them or the device's own connection ([UNSURE]). */
+/** What did not answer when a round asked a source and heard nothing: the [SOURCE], or either it or the device's own connection ([UNSURE]). */
 @Serializable
-public enum class Silent { UNSURE, CHANNELS, SOURCE }
-
-/** A source with channels that get no answer since [sinceMillis], as far as the last round could tell what is [silent]. */
-@Serializable
-public data class SourceSilence(val sinceMillis: Long, val silent: Silent)
+public enum class Silent { UNSURE, SOURCE }
 
 /**
  * What the device knows about refreshing one source: calls by hour (last 24 h), whether it is under heavy load,
  * the last round (failures, channels skipped by upload cadence), the last round that checked every subscription, when a source limit lets it
- * retry, what of it does not answer, and the hash codes of the RSS feeds that were large when last read (null: no round has noted that yet).
+ * retry, whether it was [silent] in the last round, and by the hash code of their id its channels that did not answer while others did ([hanging],
+ * in the order to ask them again) and its RSS feeds that were [large] when last read (null: no round has noted that yet).
  */
 @Serializable
 public data class SourceStats(
@@ -61,7 +58,8 @@ public data class SourceStats(
     val failures: Int = 0,
     val skippedByCadence: Int = 0,
     val retryAtMillis: Long? = null,
-    val silence: SourceSilence? = null,
+    val silent: Silent? = null,
+    val hanging: List<Int> = emptyList(),
     val large: Set<Int>? = null,
 )
 
