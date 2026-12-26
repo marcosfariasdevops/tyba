@@ -20,6 +20,9 @@ public interface SavedViewRepository {
     /** The id of the view [surface] opens with on this device; null for its default. It can name a view that is gone. */
     public fun startView(surface: ViewSurface): StateFlow<String?>
 
+    /** The view [surface] opens with on this device, read from the store, for a list made before [startView] has loaded; null for its default or a view that is gone. */
+    public suspend fun openingView(surface: ViewSurface): SavedView?
+
     /** Saves [query] as a new view called [name] and returns its id. */
     public suspend fun create(surface: ViewSurface, name: String, query: ViewQuery): String
 
@@ -71,6 +74,11 @@ internal class StoredSavedViewRepository(private val prefs: PrefStore, private v
     }
 
     override fun startView(surface: ViewSurface): StateFlow<String?> = prefs.prefState(startViewPref(surface))
+
+    override suspend fun openingView(surface: ViewSurface): SavedView? {
+        val id = prefs.prefValue(startViewPref(surface)) ?: return null
+        return prefs.prefValue(savedViewPref(surface, id))?.let { savedViewOf(id, it) }
+    }
 
     override suspend fun create(surface: ViewSurface, name: String, query: ViewQuery): String {
         val id = Uuid.random().toString()
