@@ -79,6 +79,9 @@ globalThis.extension = {
   detail(id) { work(500); return { item: { id, type: "video", title: id, url: "https://e/" + id }, parts: [{ id: "p1", title: "A" }, { id: "p2", title: "B" }] }; },
   streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
 
+// why: a device whose engines take very long to open
+private const val SLOW_BUNDLE = "const start = Date.now(); while (Date.now() - start < 1500);$BUNDLE"
+
 /** docs/player.md, "Pipeline": an item's streams are asked for beside its detail, and which items start before the detail is there. */
 class StreamsBesideDetailTest {
     private val threads = TestThreads()
@@ -216,6 +219,16 @@ class StreamsBesideDetailTest {
     @Test fun aDetailThatIsSlowOnlyForTheDeviceIsWaitedFor() = player(bundle = BUSY_BUNDLE) {
         main.run { controller.play(item("film")) }
         assertEquals(listOf("p1"), loaded)
+    }
+
+    @Test fun aDetailThatHangsHoldsTheItemForTwoSecondsHoweverSlowTheDevice() = player(bundle = SLOW_BUNDLE) {
+        server.gate("detail/a")
+        main.run { controller.open(item("a")) }
+        awaitAsked("streams/a")
+        awaitAsked("detail/a")
+        // why: a wait of four openings would take 6 s
+        withTimeout(4_000) { while (engine.loaded.isEmpty()) delay(5) }
+        assertNull(playing.detail)
     }
 
     @Test fun partsWhoseStreamsAreSlowDoNotLetTheItemStartAlone() = player {
@@ -411,6 +424,20 @@ class StreamsBesideDetailTest {
             assertEquals("about a", playing.detail?.description)
             assertEquals("peer-1", playing.relay?.deviceId)
             assertEquals(listOf("https://example.org/detail/a", "https://example.org/streams/a"), peers.fetched.toList())
+        }
+    }
+
+    @Test fun anItemWhosePartsAreBlockedAndWhoseDetailThePeerCannotGetIsAskedForAgain() = FakePeers(failing = setOf("https://example.org/detail/film")).let { peers ->
+        player(peers) {
+            // why: the parts end the ask for the item's own streams while it still runs, and through the peer nothing tells of parts
+            server.gate("streams/film")
+            server.status["streams/p1"] = 403
+            withTimeout(5_000) { main.run { controller.play(item("film")) } }
+            assertFalse(playing.loading)
+            assertNull(playing.error)
+            assertEquals(listOf("film"), loaded)
+            assertEquals("peer-1", playing.relay?.deviceId)
+            assertEquals(listOf("https://example.org/detail/film", "https://example.org/streams/film"), peers.fetched.toList())
         }
     }
 
