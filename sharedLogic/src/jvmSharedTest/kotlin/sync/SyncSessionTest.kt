@@ -6,10 +6,17 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolderMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SmartExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
@@ -568,6 +575,146 @@ class SyncSessionTest {
         assertEquals(List(5) { "v$it" }.sorted(), b.library.db.playlists().entries(mix.id).map { it.itemId }.sorted())
         assertEquals(a.store.lastSeq(), b.cursor())
         again.cut()
+    }
+
+    /** Connects the two until neither has anything new for the other. */
+    private suspend fun CoroutineScope.settle(a: Side, b: Side) = repeat(4) {
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        pipe.cut()
+    }
+
+    /** Connects the two and drops the connection when [a]'s [page]th page would go, before any of [b]'s own changes reached [a]. */
+    private suspend fun CoroutineScope.dropAtPage(page: Int, a: Side, b: Side) {
+        val cutting = Pipe()
+        cutting.cutAtPage(page)
+        cutting.relayFromB = { m -> if (m is Message.Changes) emptyList() else listOf(m) }
+        val (endA, endB) = connect(a, b, cutting)
+        assertNull(withTimeout(5_000) { endA.await() })
+        assertNull(withTimeout(5_000) { endB.await() })
+    }
+
+    private fun entry(playlist: Long, id: String, position: Int) = PlaylistEntry(playlist, "yt", id, ContentType.VIDEO, id, "u", position = position, addedAtMillis = 1)
+
+    private suspend fun Side.items() = library.db.playlists().listEntries().map { it.playlistId to it.itemId }.toSet()
+
+    /** Both made a playlist "Mix": [b]'s has the smaller id, so it is the one that stays, and [a]'s has more items than fit a page. */
+    private suspend fun mixOnBoth(a: Side, b: Side) {
+        b.library.db.playlists().insert(Playlist(id = 1, name = "Mix"))
+        b.library.db.playlists().insertEntry(entry(1, "b0", 0))
+        a.library.db.playlists().insert(Playlist(id = 2, name = "Mix"))
+        repeat(8) { a.library.db.playlists().insertEntry(entry(2, "a$it", it)) }
+    }
+
+    private val merged = (List(8) { "a$it" } + "b0").map { 1L to it }.toSet()
+
+    @Test fun aRestartInTheMiddleOfASameNamedPlaylistKeepsItsItems() = runTest {
+        val (a, b) = pair()
+        mixOnBoth(a, b)
+        dropAtPage(2, a, b)
+        assertEquals(setOf(1L to "b0", 2L to "a0", 2L to "a1"), b.items())
+        b.store.start("b")
+        assertEquals(setOf(1L to "b0", 1L to "a0", 1L to "a1"), b.items())
+        settle(a, b)
+        assertEquals(merged, a.items())
+        assertEquals(merged, b.items())
+    }
+
+    @Test fun anotherPeersBatchInTheMiddleOfASameNamedPlaylistKeepsItsItems() = runTest {
+        val (a, b) = pair()
+        mixOnBoth(a, b)
+        dropAtPage(2, a, b)
+        b.store.apply(listOf(Change("history", """["yt","none"]""", 5, "c", deleted = true, seq = 1)))
+        assertEquals(setOf(1L to "b0", 1L to "a0", 1L to "a1"), b.items())
+        settle(a, b)
+        assertEquals(merged, a.items())
+        assertEquals(merged, b.items())
+    }
+
+    @Test fun anItemTakenOutAfterTheMergeStaysOut() = runTest {
+        val (a, b) = pair()
+        mixOnBoth(a, b)
+        dropAtPage(2, a, b)
+        b.store.start("b")
+        b.library.db.playlists().deleteEntry(1, "yt", "a0")
+        settle(a, b)
+        assertEquals(merged - (1L to "a0"), a.items())
+        assertEquals(merged - (1L to "a0"), b.items())
+    }
+
+    @Test fun aSurvivorEditedAfterTheMergeStillTakesTheItems() = runTest {
+        val (a, b) = pair()
+        mixOnBoth(a, b)
+        dropAtPage(2, a, b)
+        b.store.start("b")
+        // why: the playlist that stays is now logged behind the deletion of the other
+        b.library.db.playlists().rename(1, "MIX")
+        settle(a, b)
+        assertEquals(merged, a.items())
+        assertEquals(merged, b.items())
+    }
+
+    @Test fun aPlaylistDeletedAfterTheMergeLeavesNothingBehind() = runTest {
+        val (a, b) = pair()
+        a.library.db.playlists().insert(Playlist(id = 2, name = "Mix"))
+        a.library.db.playlists().insertEntry(entry(2, "a0", 0))
+        b.library.db.playlists().insert(Playlist(id = 1, name = "Mix"))
+        a.store.apply(b.store.after(0, "a"), last = false)
+        b.store.apply(a.store.after(0, "b"))
+        b.library.db.playlists().delete(1)
+        settle(a, b)
+        for (side in listOf(a, b)) assertEquals(emptyList(), side.library.db.playlists().list())
+    }
+
+    @Test fun aRestartInTheMiddleOfASameNamedGroupKeepsItsChannels() = runTest {
+        val (a, b) = pair()
+        b.library.db.groups().insert(Group(id = 1, name = "Music", position = 0))
+        a.add(ids(8))
+        a.library.db.groups().insert(Group(id = 2, name = "music", position = 0))
+        ids(8).forEach { a.library.db.groups().addMembers(listOf(GroupMember(2, "yt", it))) }
+        a.library.db.groups().addBans(listOf(GroupBan(2, "yt", "s7")))
+        dropAtPage(5, a, b)
+        assertEquals(3, b.library.db.groups().membersOf(2).size)
+        b.store.start("b")
+        settle(a, b)
+        for (side in listOf(a, b)) {
+            assertEquals(listOf(1L), side.library.db.groups().list().map { it.id })
+            assertEquals(ids(8), side.library.db.groups().membersOf(1).map { it.creatorId }.sorted())
+            assertEquals(listOf("s7"), side.library.db.groups().bansOf(1).map { it.creatorId })
+        }
+    }
+
+    @Test fun aRestartInTheMiddleOfASameNamedFolderKeepsItsPlaylists() = runTest {
+        val (a, b) = pair()
+        b.library.db.playlists().insertFolder(PlaylistFolder(id = 1, name = "Shows"))
+        repeat(8) { a.library.db.playlists().insert(Playlist(id = 10L + it, name = "P$it")) }
+        a.library.db.playlists().insertFolder(PlaylistFolder(id = 2, name = "Shows"))
+        repeat(8) { a.library.db.playlists().insertFolderMembers(listOf(PlaylistFolderMember(2, 10L + it))) }
+        dropAtPage(5, a, b)
+        assertEquals(3, b.library.db.playlists().listFolderMembers().size)
+        b.store.start("b")
+        settle(a, b)
+        for (side in listOf(a, b)) {
+            assertEquals(listOf(1L), side.library.db.playlists().listFolders().map { it.id })
+            assertEquals(List(8) { PlaylistFolderMember(1, 10L + it) }.toSet(), side.library.db.playlists().listFolderMembers().toSet())
+        }
+    }
+
+    @Test fun aPlaylistDeletedOnAPeerGoesWithItsItemsWhateverPageSaysSo() = runTest {
+        val (a, b) = pair()
+        mixOnBoth(a, b)
+        settle(a, b)
+        a.library.db.playlists().delete(1)
+        repeat(8) { a.watch("h$it") }
+        settle(a, b)
+        for (side in listOf(a, b)) {
+            assertEquals(emptyList(), side.library.db.playlists().list())
+            assertEquals(emptySet(), side.items())
+            assertEquals(8, side.watched().size)
+        }
+        assertEquals(a.store.after(0, "b", limit = 1_000).last().seq, b.cursor())
     }
 
     @Test fun aDuplicatedPageChangesNothing() = runTest {
