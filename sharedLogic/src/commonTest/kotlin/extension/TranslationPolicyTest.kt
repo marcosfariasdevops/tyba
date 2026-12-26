@@ -1,0 +1,34 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class TranslationPolicyTest {
+    private val policy = TranslationPolicy(enabled = true, target = "pt-BR", kept = listOf("en-US"))
+    private val field = TranslationField("Bonjour", "fr", "こんにちは", "ja")
+
+    @Test
+    fun prefersTheOriginalForTranslation() {
+        assertEquals(TranslationInput("こんにちは", "ja", "pt-BR"), policy.input(field))
+        assertEquals(TranslationInput("Bonjour", "fr", "pt-BR"), policy.input(TranslationField("Bonjour", "fr")))
+        assertEquals(TranslationInput("Bonjour", "fr", "pt-BR"), policy.input(field.copy(original = " ")))
+    }
+
+    @Test
+    fun skipsTextTheSourceAlreadyOffersOrTheUserReads() {
+        assertNull(policy.input(field.copy(language = "PT_pt")))
+        assertNull(policy.input(field.copy(originalLanguage = "pt")))
+        assertNull(policy.input(field.copy(language = "en")))
+        assertNull(policy.input(field.copy(originalLanguage = "EN-gb")))
+        assertNull(policy.input(field.copy(availableLanguages = listOf("de", "pt-PT"))))
+    }
+
+    @Test
+    fun requiresOptInAndKnownLanguages() {
+        assertNull(policy.copy(enabled = false).input(field))
+        for (target in listOf(ORIGINAL_TEXT, "", "und")) assertNull(policy.copy(target = target).input(field))
+        for (language in listOf(null, " ", "und")) assertNull(policy.input(TranslationField("Bonjour", language)))
+        assertNull(policy.input(TranslationField(" ", "fr")))
+    }
+}
