@@ -122,7 +122,8 @@ internal fun hostName(
 ): String = env("HOSTNAME")?.takeIf { it.isNotBlank() }
     ?: runCatching { file.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
     // why: getLocalHost also looks the name's address up, which macOS holds for about 35 s until the user
-    // answers its local network permission, and the start waits for this name (#2027); the command gives the same name
+    // answers its local network permission, and the start waits for this name (#2027); the command gives the same name,
+    // and gives it too on a Mac whose name has no address, where getLocalHost fails
     ?: runCatching { if (os == DesktopOs.MACOS) command() else lookup() }.getOrNull()?.takeIf { it.isNotBlank() }
     ?: "Desktop"
 

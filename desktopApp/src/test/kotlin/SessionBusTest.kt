@@ -7,7 +7,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 
 class SessionBusTest {
-    // why: #2027, dbus-java looks for a bus for about 45 s on macOS, which has none, and the window waited for the answer
+    // why: #2027, macOS has no bus, and dbus-java looks this computer's name up and then tries for about 10 s before it says so, while the window waits
     @Test
     fun aSystemWithoutASessionBusIsNotAskedForOne() {
         listOf(DesktopOs.MACOS, DesktopOs.WINDOWS).forEach { os ->
