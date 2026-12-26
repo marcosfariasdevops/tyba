@@ -58,7 +58,7 @@ internal data class RemoteEntry(val ui: MediaItemUi, val publishedAtMillis: Long
  * What a source playlist's page draws (docs/library.md). [items] is what the content gate leaves of the loaded ones, null until the first page answers,
  * [partial] says that it hides some and [hiddenBy] that it hides them all; [covers] are the pictures of the first ones it shows in clear; [cursor] is the next page's, null on the last;
  * [stalled] says that the last pages added nothing, which stops the paging too; [busy] is a page loading, [loadingAll] every page left, and [saving] a save running; [saved] is the library's copy of this playlist, null while it is not saved;
- * [error] is the text of the last failed load or save, [loadFailed] whether that was the load, which stops paging; [density] is the page's layout,
+ * [error] is the text of the last failed load or save, and [moreError] that of a further page that failed, shown at the end of the rows; [loadFailed] is whether either load failed, which stops paging; [density] is the page's layout,
  * [sources] the installed extensions, which name its source, and [resume] where the playlist goes on among [items].
  */
 @Immutable
@@ -74,6 +74,7 @@ internal data class RemotePlaylistUiState(
     val saving: Boolean = false,
     val saved: Playlist? = null,
     val error: String? = null,
+    val moreError: String? = null,
     val loadFailed: Boolean = false,
     val density: FeedDensity = LayoutScreen.REMOTE_PLAYLIST.default,
     val sources: InstalledSources = InstalledSources(),
@@ -131,7 +132,8 @@ internal class RemotePlaylistViewModel(
             loadingAll = p.all,
             saving = p.saving,
             saved = s,
-            error = p.loadError ?: p.saveError,
+            error = p.loadError?.takeUnless { p.moreFailed } ?: p.saveError,
+            moreError = p.loadError?.takeIf { p.moreFailed },
             loadFailed = p.loadError != null,
             density = d,
             sources = i,
@@ -154,6 +156,9 @@ internal class RemotePlaylistViewModel(
     fun loadMore() {
         if (!paging.value.stalled) load(more = true)
     }
+
+    /** Asks again for the further page that failed, also when the pages before it added nothing. */
+    fun retryMore() = load(more = true)
 
     /**
      * Loads every page left, for a search or an order over all of the playlist. A failure stops it and keeps what was loaded; another call goes on from there.
@@ -223,7 +228,7 @@ internal class RemotePlaylistViewModel(
                     }
                 }.onFailure { e ->
                     // why: a failed page is shown, never fatal
-                    paging.update { it.copy(loadError = e.errorText(), allLeft = 0) }
+                    paging.update { it.copy(loadError = e.errorText(), moreFailed = more, allLeft = 0) }
                 }
             } finally {
                 // why: a first page that failed still leaves the error state with an empty list, never the skeleton
@@ -249,6 +254,7 @@ internal class RemotePlaylistViewModel(
         val allLeft: Int = 0,
         val saving: Boolean = false,
         val loadError: String? = null,
+        val moreFailed: Boolean = false,
         val saveError: String? = null,
     ) {
         val all: Boolean get() = allLeft > 0

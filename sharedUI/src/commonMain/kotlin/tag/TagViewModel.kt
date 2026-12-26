@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 /**
  * What the tag page draws (docs/library.md). [items] is null until the first page answers, so the first frame is a skeleton and not "nothing here",
  * each with its watched mark, progress and pinned thumbnail; [cursor] is the next page's, null on the last; [busy] is a page loading; [error] is
- * the text of the last failed load; [density] is the page's layout, which it shares with Browse.
+ * the text of a failed first page or refresh, and [moreError] that of a further page, shown at the end of the works; [density] is the page's layout, which it shares with Browse.
  */
 @Immutable
 internal data class TagUiState(
@@ -40,6 +40,7 @@ internal data class TagUiState(
     val cursor: String? = null,
     val busy: Boolean = false,
     val error: String? = null,
+    val moreError: String? = null,
     val density: FeedDensity = LayoutScreen.BROWSE.default,
 )
 
@@ -59,7 +60,7 @@ internal class TagViewModel(
     private val density = layout.density(LayoutScreen.BROWSE)
 
     val uiState: StateFlow<TagUiState> = combine(paging, itemStatus.statuses().onStart { emit(itemStatus.statusesNow()) }, density) { p, statuses, d ->
-        TagUiState(p.items?.map { statuses.of(it.toPlayItem(route.source)) }, p.cursor, p.loading, p.error, d)
+        TagUiState(p.items?.map { statuses.of(it.toPlayItem(route.source)) }, p.cursor, p.loading, p.error.takeUnless { p.moreFailed }, p.error.takeIf { p.moreFailed }, d)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), TagUiState(density = density.value))
 
     /** What the items' menus offer and do. */
@@ -95,7 +96,7 @@ internal class TagViewModel(
                     paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor) }
                 }.onFailure { e ->
                     // why: a failed page is shown, never fatal
-                    paging.update { it.copy(error = e.errorText()) }
+                    paging.update { it.copy(error = e.errorText(), moreFailed = more) }
                 }
             } finally {
                 // why: a first page that failed still leaves the skeleton, for the error and the empty state
@@ -104,7 +105,7 @@ internal class TagViewModel(
         }
     }
 
-    private data class Paging(val items: List<Item>? = null, val cursor: String? = null, val loading: Boolean = false, val error: String? = null)
+    private data class Paging(val items: List<Item>? = null, val cursor: String? = null, val loading: Boolean = false, val error: String? = null, val moreFailed: Boolean = false)
 
     private companion object {
         // why: the page keeps its state through a configuration change, then stops once nothing reads it
