@@ -50,16 +50,17 @@ public class PrefStore(
     public suspend fun <T> prefValue(p: Pref<T>): T = secrets.get(p.key)?.let(p.decode) ?: p.default
 
     /** Writes [value] only while [p] still holds [expected], in one write transaction; false when it changed meanwhile. */
-    public suspend fun <T> setIf(p: Pref<T>, expected: T, value: T): Boolean = db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            if (prefValue(p) != expected) {
-                false
-            } else {
-                set(p, value)
-                true
-            }
+    public suspend fun <T> setIf(p: Pref<T>, expected: T, value: T): Boolean = atOnce {
+        if (prefValue(p) != expected) {
+            false
+        } else {
+            set(p, value)
+            true
         }
     }
+
+    /** Runs [block], which reads and writes settings, in one write transaction. */
+    internal suspend fun <R> atOnce(block: suspend () -> R): R = db.useWriterConnection { tx -> tx.immediateTransaction { block() } }
 
     /** The default deletes the key. A secret key is sealed ([SecretSettings]), and throws a SecretVaultException rather than go in plain text where it was sealed. */
     public suspend fun <T> set(p: Pref<T>, value: T) {

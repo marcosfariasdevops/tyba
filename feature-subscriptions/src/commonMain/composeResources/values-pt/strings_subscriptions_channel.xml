@@ -15,4 +15,31 @@
     <string name="channel_post_image">Imagem da postagem</string>
     <string name="channel_search">Pesquisar neste canal</string>
     <string name="channel_search_loaded">A pesquisa cobre só o que já foi carregado</string>
+    <string name="channel_media">Mídia</string>
+    <string name="channel_audience_general">Livre</string>
+    <string name="channel_audience_mixed">Misto</string>
+    <string name="channel_audience_adult">Adulto</string>
+    <string name="channel_media_all">Tudo</string>
+    <string name="channel_media_pictures">Fotos</string>
+    <string name="channel_media_videos">Vídeos</string>
+    <string name="channel_media_audio">Áudio</string>
+    <string name="channel_media_files">Arquivos</string>
+    <string name="channel_media_grid">Grade</string>
+    <string name="channel_media_timeline">Linha do tempo</string>
+    <string name="channel_media_empty">Nada para ver ainda</string>
+    <string name="channel_media_empty_hint">Este canal só tem texto até agora. Novas fotos e vídeos aparecem aqui.</string>
+    <string name="channel_media_closed">Este canal está fechado para você</string>
+    <string name="channel_media_closed_hint">Você saiu dele, ou ele ficou privado. O que você baixou continua na Biblioteca.</string>
+    <string name="channel_media_downloads">Abrir Downloads</string>
+    <string name="channel_media_picture">Foto</string>
+    <string name="channel_media_sound">Áudio</string>
+    <string name="channel_media_file">Arquivo</string>
+    <string name="channel_media_album">Álbum: %1$s</string>
+    <plurals name="channel_media_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d itens</item>
+    </plurals>
+    <string name="channel_works_empty">Nenhuma série encontrada ainda</string>
+    <string name="channel_works_empty_hint">Os episódios são reunidos pelo nome, como "S01E02".</string>
+    <string name="channel_media_first">Esta é a primeira mensagem do canal</string>
 </resources>

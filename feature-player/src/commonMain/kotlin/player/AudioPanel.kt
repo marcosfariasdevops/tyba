@@ -94,7 +94,7 @@ fun AudioPanel(
 ) {
     val host = LocalPlayerActions.current
     val upNext = host.upNext()
-    val related = upNext.items.withoutHidden({ n.item.source }, { it.contentRating })
+    val related = upNext.items.withoutHidden({ n.item.source }, { it.contentRating }, { it.creator?.id })
     val feedback = LocalQueueFeedback.current
     val controller = player.controller
     val comments = data.comments

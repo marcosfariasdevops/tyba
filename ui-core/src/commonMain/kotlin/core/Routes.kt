@@ -64,6 +64,18 @@ data class TrackerKeyRoute(val service: TrackerService) : PlaceRoute {
     override val root: PlaceRoot get() = SettingsRoute
 }
 
+/** The Telegram account: its key, the sign-in, and the page of a connected one (docs/telegram.md). */
+@Serializable
+data object TelegramAccountRoute : PlaceRoute {
+    override val root: PlaceRoot get() = SettingsRoute
+}
+
+/** The picker of the account's channels. */
+@Serializable
+data object TelegramChannelsRoute : PlaceRoute {
+    override val root: PlaceRoot get() = SettingsRoute
+}
+
 /** Every top-level place in the nav's order; the Feed's back stack lies under whichever place shows. */
 val places: List<PlaceRoot> = listOf(FeedRoute, LibraryRoute, BrowseRoute, SettingsRoute)
 

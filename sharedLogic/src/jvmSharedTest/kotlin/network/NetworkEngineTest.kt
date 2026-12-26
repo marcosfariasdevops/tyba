@@ -3,11 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 import okhttp3.Request
 import java.io.IOException
 import java.net.ServerSocket
+import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 class NetworkEngineTest {
     private val network = AppNetwork(OkHttpNetworkEngine)
@@ -37,5 +41,38 @@ class NetworkEngineTest {
     @Test fun `a custom resolver without a URL fails lookups instead of asking the system`() {
         network.apply(NetworkSettings(doh = DohProvider.CUSTOM, dohUrl = ""))
         assertFailsWith<UnknownHostException> { network.lookup("example.com") }
+    }
+
+    private fun behindHttpProxy(proxy: ServerSocket) = AppNetwork { OkHttpNetworkEngine(it, proxyReplyTimeoutMillis = 300) }
+        .apply { apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort))) }
+
+    @Test fun `an HTTP proxy that never answers CONNECT fails the dial and gets its connection back`() {
+        ServerSocket(0).use { proxy ->
+            val hungUp = CompletableFuture<Int>()
+            thread(isDaemon = true) {
+                proxy.accept().use { s ->
+                    readHead(s.getInputStream())
+                    hungUp.complete(s.getInputStream().read())
+                }
+            }
+            val dial = CompletableFuture.supplyAsync { runCatching { behindHttpProxy(proxy).okHttpEngine.dial("a.example", 443, publicOnly = false) } }
+            assertIs<SocketTimeoutException>(dial.get(10, TimeUnit.SECONDS).exceptionOrNull())
+            assertEquals(-1, hungUp.get(10, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test fun `the time limit for CONNECT ends with its answer, so a quiet connection stays open`() {
+        ServerSocket(0).use { proxy ->
+            thread(isDaemon = true) {
+                proxy.accept().use { s ->
+                    readHead(s.getInputStream())
+                    s.getOutputStream().write("HTTP/1.1 200 Connection established\r\n\r\n".toByteArray())
+                    s.getInputStream().read()
+                }
+            }
+            behindHttpProxy(proxy).okHttpEngine.dial("a.example", 443, publicOnly = false).use {
+                assertEquals(0, assertIs<SocketUpstream>(it).socket.soTimeout)
+            }
+        }
     }
 }

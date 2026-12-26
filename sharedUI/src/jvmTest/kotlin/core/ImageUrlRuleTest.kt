@@ -2,10 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import coil3.ImageLoader
 import coil3.PlatformContext
+import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import kotlinx.coroutines.runBlocking
+import okio.ByteString.Companion.toByteString
 import okio.Path.Companion.toOkioPath
 import java.awt.image.BufferedImage
 import java.io.File
@@ -80,11 +82,32 @@ class ImageUrlRuleTest {
 
     @Test fun theLoaderRefusesFilesOutsideTheRoots() {
         val loader = ImageLoader.Builder(PlatformContext.INSTANCE).components { add(OnlyAllowedImages { roots }) }.build()
-        fun run(f: File) = runBlocking { loader.execute(ImageRequest.Builder(PlatformContext.INSTANCE).data(f.toURI().toString()).build()) }
-        assertIs<SuccessResult>(run(png(root)))
-        val blocked = run(png(outside))
+        fun run(data: Any) = runBlocking { loader.execute(ImageRequest.Builder(PlatformContext.INSTANCE).data(data).build()) }
+        assertIs<SuccessResult>(run(png(root).toURI().toString()))
+        assertIs<SuccessResult>(run(png(outside).readBytes()), "a picture held in memory, such as a Telegram channel's")
+        val blocked = run(png(outside).toURI().toString())
         assertIs<ErrorResult>(blocked)
         assertIs<BlockedImageUrl>(blocked.throwable)
+    }
+
+    @Test fun aTelegramPictureComesFromTheAccount() {
+        val asked = mutableListOf<String>()
+        val loader = ImageLoader.Builder(PlatformContext.INSTANCE).components {
+            add(OnlyAllowedImages { roots })
+            add(
+                TelegramPictures { url ->
+                    asked += url
+                    if (url.endsWith("/7")) png(outside).readBytes().toByteString() else null
+                },
+            )
+        }.build()
+        fun run(url: String, network: CachePolicy = CachePolicy.ENABLED) = runBlocking { loader.execute(ImageRequest.Builder(PlatformContext.INSTANCE).data(url).networkCachePolicy(network).build()) }
+        assertIs<ErrorResult>(run("tyba-telegram://-1001/7", CachePolicy.DISABLED), "the data saver keeps it off the network")
+        assertEquals(emptyList(), asked)
+        assertIs<SuccessResult>(run("tyba-telegram://-1001/7"))
+        assertIs<ErrorResult>(run("tyba-telegram://-1001/8"))
+        assertIs<BlockedImageUrl>(assertIs<ErrorResult>(run("tyba-telegram://-1001/etc/passwd")).throwable)
+        assertEquals(listOf("tyba-telegram://-1001/7", "tyba-telegram://-1001/8"), asked)
     }
 
     @Test fun aBlockedUrlIsPermanent() {

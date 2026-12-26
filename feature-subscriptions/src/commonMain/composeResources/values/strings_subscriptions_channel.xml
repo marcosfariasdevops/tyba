@@ -15,4 +15,31 @@
     <string name="channel_post_image">Post image</string>
     <string name="channel_search">Search this channel</string>
     <string name="channel_search_loaded">Only what has loaded is searched</string>
+    <string name="channel_media">Media</string>
+    <string name="channel_audience_general">General</string>
+    <string name="channel_audience_mixed">Mixed</string>
+    <string name="channel_audience_adult">Adult</string>
+    <string name="channel_media_all">All</string>
+    <string name="channel_media_pictures">Pictures</string>
+    <string name="channel_media_videos">Videos</string>
+    <string name="channel_media_audio">Audio</string>
+    <string name="channel_media_files">Files</string>
+    <string name="channel_media_grid">Grid</string>
+    <string name="channel_media_timeline">Timeline</string>
+    <string name="channel_media_empty">Nothing to see yet</string>
+    <string name="channel_media_empty_hint">This channel has only text so far. New pictures and videos appear here.</string>
+    <string name="channel_media_closed">This channel is closed to you</string>
+    <string name="channel_media_closed_hint">You left it, or it became private. What you downloaded is still in Library.</string>
+    <string name="channel_media_downloads">Open Downloads</string>
+    <string name="channel_media_picture">Picture</string>
+    <string name="channel_media_sound">Audio</string>
+    <string name="channel_media_file">File</string>
+    <string name="channel_media_album">Album: %1$s</string>
+    <plurals name="channel_media_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="channel_works_empty">No series found yet</string>
+    <string name="channel_works_empty_hint">Episodes are put together by their names, such as "S01E02".</string>
+    <string name="channel_media_first">This is the first message of the channel</string>
 </resources>

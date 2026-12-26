@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
@@ -59,10 +61,11 @@ class TunnelProvidersTest {
 
     private class Seen(val log: MutableList<String> = mutableListOf())
 
-    private fun client(seen: Seen, relays: HttpStatusCode = HttpStatusCode.OK, remove: HttpStatusCode = HttpStatusCode.NoContent): HttpClient {
+    private fun client(seen: Seen, relays: HttpStatusCode = HttpStatusCode.OK, remove: HttpStatusCode = HttpStatusCode.NoContent, onRelays: () -> Unit = {}): HttpClient {
         val handler: MockRequestHandler = { req ->
             val path = req.url.encodedPath
             seen.log += "${req.method.value} $path"
+            if (path.startsWith("/serverlist/") || path.startsWith("/public/relays/")) onRelays()
             when {
                 path == "/auth/v1/token" -> respond("""{"access_token":"tok","expiry":"x"}""", HttpStatusCode.OK, json)
                 path == "/accounts/v1/devices" -> respond(device, HttpStatusCode.Created, json)
@@ -111,6 +114,43 @@ class TunnelProvidersTest {
         assertEquals(ProviderFailure.NETWORK, assertIs<ProviderAdd.Failed>(r).reason)
         assertTrue("DELETE /accounts/v1/devices/d1" in seen.log)
         assertNull(lib.prefs.prefValue(TunnelProviderPref))
+    }
+
+    private val notStored = ProviderAdd.Failed(ProviderFailure.SECRET_NOT_STORED, secret = SecretFailure.LOCKED)
+
+    private fun FakeSecretVault.lock() {
+        available = false
+        failure = SecretFailure.LOCKED
+    }
+
+    @Test fun aFailingSecretStoreRegistersNoDeviceAndKeepsTheOldAccount() = runBlocking {
+        val vault = FakeSecretVault()
+        val lib = testGraph(now = now, secretVault = vault)
+        TunnelProviders(lib).addMullvad("1234567890123456", client(Seen()))
+        lib.prefs.set(TunnelFreeOnlyPref, true)
+        val before = lib.db.settings().list()
+        vault.lock()
+        val seen = Seen()
+        assertEquals(notStored, TunnelProviders(lib).addMullvad("6543210987654321", client(seen)))
+        assertEquals(notStored, TunnelProviders(lib).addWindscribe(windscribeConfig(), client(seen)))
+        assertEquals(emptyList(), seen.log)
+        assertEquals(before, lib.db.settings().list())
+    }
+
+    @Test fun aSecretStoreThatFailsAfterTheDeviceWasRegisteredDeletesItAndStoresNothing() = runBlocking {
+        val vault = FakeSecretVault()
+        val lib = testGraph(now = now, secretVault = vault)
+        val seen = Seen()
+        assertEquals(notStored, TunnelProviders(lib).addMullvad("1234567890123456", client(seen) { vault.lock() }))
+        assertTrue("DELETE /accounts/v1/devices/d1" in seen.log)
+        assertEquals(emptyList(), lib.db.settings().list())
+    }
+
+    @Test fun aSecretStoreThatFailsWhileTheWindscribeServersAreFetchedStoresNothing() = runBlocking {
+        val vault = FakeSecretVault()
+        val lib = testGraph(now = now, secretVault = vault)
+        assertEquals(notStored, TunnelProviders(lib).addWindscribe(windscribeConfig(), client(Seen()) { vault.lock() }))
+        assertEquals(emptyList(), lib.db.settings().list())
     }
 
     @Test fun aCancelDuringTheDeviceRollbackStopsTheAdd() = runBlocking<Unit> {

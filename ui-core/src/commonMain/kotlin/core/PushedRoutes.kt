@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaFilter
 import kotlinx.serialization.Serializable
 
 /** One source's page over Browse (docs/library.md): one of its sections at a time as a paged grid, picked from chips. [source] is the source key. */
@@ -13,6 +14,10 @@ data class BrowseSectionRoute(val source: String, val section: String) : PushedR
 /** "See all N" of a search: the full results of [query] in one source. */
 @Serializable
 data class BrowseResultsRoute(val source: String, val query: String) : PushedRoute
+
+/** The media of all the channels chosen in [source] as one list, narrowed to [filter] at first. */
+@Serializable
+data class JointMediaRoute(val source: String, val filter: MediaFilter) : PushedRoute
 
 /** A channel's page, pushed over a top-level destination: [source] and [creatorId] name it, [name] and [avatar] show while it loads. */
 @Serializable

@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -197,5 +199,16 @@ class TunnelControlTest {
         val lib = lib(FakeTunnel())
         assertEquals(TunnelImport.Invalid(ConfigProblem.NO_PEER), lib.tunnelControl.importServer("a.conf", "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n"))
         assertEquals(emptyList(), lib.prefs.prefValue(TunnelServersPref))
+    }
+
+    @Test fun `a server the secret store cannot take is not stored and says why`() = runBlocking {
+        val vault = FakeSecretVault()
+        val lib = TestGraph(testDatabase(), tunnel = FakeTunnel(), secretVault = vault)
+        lib.tunnelControl.importServer("a.conf", conf("a.example"))
+        vault.available = false
+        vault.failure = SecretFailure.NOT_ENTITLED
+        assertEquals(TunnelImport.NotStored(SecretFailure.NOT_ENTITLED), lib.tunnelControl.importServer("b.conf", conf("b.example")))
+        vault.available = true
+        assertEquals(listOf("a"), lib.prefs.prefValue(TunnelServersPref).map { it.name })
     }
 }

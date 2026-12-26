@@ -751,6 +751,8 @@ fun MediaCard(
     title: String? = null,
     /** Whether a series' cover says so; a list that holds only comics and books leaves it off. A screen reader hears it all the same. */
     seriesBadge: Boolean = true,
+    /** Whether a square cover names its type; a list of one type leaves it off. */
+    typeBadge: Boolean = true,
 ) {
     val item = ui.item
     val watched = ui.status.watched
@@ -792,7 +794,7 @@ fun MediaCard(
                 val text = with(LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() + small.lineHeight.toDp() } + Spacing.sm + 2.dp
                 val h = maxWidth * (9f / 16f) + text
                 Row(Modifier.height(h)) {
-                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * CardShape.PORTRAIT.aspect).testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = CardShape.PORTRAIT.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * CardShape.PORTRAIT.aspect).testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, typeBadge = typeBadge, aspect = CardShape.PORTRAIT.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                         TitleRow(item.entry?.seriesTitle ?: displayTitle)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -810,7 +812,7 @@ fun MediaCard(
             }
         } else {
             Column(Modifier.padding(horizontal = cell?.inset ?: Spacing.sm, vertical = Spacing.sm)) {
-                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred, height = cell?.height)
+                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, typeBadge = typeBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred, height = cell?.height)
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
                     // why: a compact card, or a narrow one of a justified row, has no room beside its title for a picture
@@ -1248,6 +1250,8 @@ fun MediaEntry(
     title: String? = null,
     /** Whether a series' cover says so; a list that holds only comics and books leaves it off. A screen reader hears it all the same. */
     seriesBadge: Boolean = true,
+    /** Whether a square cover names its type; a list of one type leaves it off. */
+    typeBadge: Boolean = true,
 ) {
     if (layout.list) {
         MediaRow(
@@ -1265,7 +1269,7 @@ fun MediaEntry(
             actions = listOfNotNull(primary) + actions, queueActions = queueActions,
             creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
             beside = beside.takeUnless { compact }, largeAvatar = layout.columns == 1 && !compact && cell == null, cell = cell, title = title,
-            seriesBadge = seriesBadge,
+            seriesBadge = seriesBadge, typeBadge = typeBadge,
         )
     }
 }

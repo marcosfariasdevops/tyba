@@ -69,10 +69,18 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_regio
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_region_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_space
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_space_hint
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_telegram_account
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_telegram_account_hint
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_telegram_pause
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_telegram_pause_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_unavailable
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_unavailable_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_retry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramGoneException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSignedOutException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDiskException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentNobodyException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpaceException
@@ -86,7 +94,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** What kind of failure a playback error is, told by its cause or read from the source's message. */
-enum class PlaybackProblem { AGE, BOT_CHECK, MEMBERS, REGION, UNAVAILABLE, NETWORK, NOBODY, SPACE, DISK, TORRENTS_OFF, OTHER }
+enum class PlaybackProblem { AGE, BOT_CHECK, MEMBERS, REGION, UNAVAILABLE, NETWORK, NOBODY, SPACE, DISK, TORRENTS_OFF, TELEGRAM_ACCOUNT, TELEGRAM_PAUSE, OTHER }
 
 // why: sources only give a message; the first kind whose words appear wins, so "Sign in to confirm your age" reads as AGE and "Video unavailable. … in your country" as REGION
 private val PROBLEM_WORDS = listOf(
@@ -104,9 +112,24 @@ fun errorDetails(error: String): String = error.lineSequence().filterNot { it.tr
 /** The kind of a failure the app itself knows; null for one that only its message tells. */
 fun playbackProblem(cause: Throwable?): PlaybackProblem? = when (cause) {
     is TorrentNobodyException -> PlaybackProblem.NOBODY
+
     is TorrentSpaceException -> PlaybackProblem.SPACE
+
     is TorrentDiskException -> PlaybackProblem.DISK
+
     is TorrentsOffException -> PlaybackProblem.TORRENTS_OFF
+
+    is TelegramGoneException -> PlaybackProblem.UNAVAILABLE
+
+    is TelegramSignedOutException -> PlaybackProblem.TELEGRAM_ACCOUNT
+
+    is TelegramException -> when (cause.refusal) {
+        TelegramRefusal.Full -> PlaybackProblem.DISK
+        TelegramRefusal.NoAnswer -> PlaybackProblem.NETWORK
+        is TelegramRefusal.TooMany -> PlaybackProblem.TELEGRAM_PAUSE
+        else -> null
+    }
+
     else -> null
 }
 
@@ -130,6 +153,8 @@ private fun PlaybackProblem.text() = when (this) {
     PlaybackProblem.SPACE -> ProblemText(Icons.Default.Storage, PlayerRes.string.player_error_space, PlayerRes.string.player_error_space_hint)
     PlaybackProblem.DISK -> ProblemText(Icons.Default.Storage, PlayerRes.string.player_error_disk, PlayerRes.string.player_error_disk_hint)
     PlaybackProblem.TORRENTS_OFF -> ProblemText(Icons.Default.PowerSettingsNew, PlayerRes.string.player_error_off, PlayerRes.string.player_error_off_hint)
+    PlaybackProblem.TELEGRAM_ACCOUNT -> ProblemText(Icons.Default.CloudOff, PlayerRes.string.player_error_telegram_account, PlayerRes.string.player_error_telegram_account_hint)
+    PlaybackProblem.TELEGRAM_PAUSE -> ProblemText(Icons.Default.CloudOff, PlayerRes.string.player_error_telegram_pause, PlayerRes.string.player_error_telegram_pause_hint)
     PlaybackProblem.OTHER -> ProblemText(Icons.Default.ErrorOutline, PlayerRes.string.player_error_other, null)
 }
 

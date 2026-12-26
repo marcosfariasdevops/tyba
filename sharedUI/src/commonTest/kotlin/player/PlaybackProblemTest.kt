@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramGoneException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSignedOutException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDiskException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentNobodyException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpaceException
@@ -36,6 +40,12 @@ class PlaybackProblemTest {
         assertEquals(PlaybackProblem.SPACE, playbackProblem(TorrentSpaceException(2, 1)))
         assertEquals(PlaybackProblem.DISK, playbackProblem(TorrentDiskException()))
         assertEquals(PlaybackProblem.TORRENTS_OFF, playbackProblem(TorrentsOffException()))
+        assertEquals(PlaybackProblem.DISK, playbackProblem(TelegramException(TelegramRefusal.Full)))
+        assertEquals(PlaybackProblem.NETWORK, playbackProblem(TelegramException(TelegramRefusal.NoAnswer)))
+        assertEquals(PlaybackProblem.TELEGRAM_PAUSE, playbackProblem(TelegramException(TelegramRefusal.TooMany(null))))
+        assertEquals(PlaybackProblem.TELEGRAM_ACCOUNT, playbackProblem(TelegramSignedOutException()))
+        assertEquals(PlaybackProblem.UNAVAILABLE, playbackProblem(TelegramGoneException("gone")))
+        assertNull(playbackProblem(TelegramException(TelegramRefusal.Other)))
         assertNull(playbackProblem(null))
     }
 

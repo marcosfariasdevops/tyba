@@ -1,0 +1,10 @@
+{
+  "uniqueId": "org.openssl:openssl",
+  "artifactVersion": "3",
+  "name": "OpenSSL",
+  "description": "The cryptography library TDLib uses",
+  "website": "https://www.openssl.org",
+  "licenses": [
+    "Apache-2.0"
+  ]
+}

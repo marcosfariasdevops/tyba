@@ -11,7 +11,7 @@ Users want to keep someone holding their phone or sitting at their computer from
 - The desktop uses an in-app PIN or password, rate limited, with a one-time recovery code.
 - OS prompts sit behind one port; Windows Hello or Touch ID on the Mac would be later adapters, and any helper or Flatpak permission they need takes its own ADR.
 - Locking never stops playback, downloads or refreshes, and nothing new starts from outside while locked.
-- Lock settings are device-local, so backups neither carry nor restore a lock.
+- Lock settings are device-local: they never sync, and only the Secrets section of an encrypted backup carries them. The PIN and the recovery code travel from desktop to desktop only, and a desktop with no PIN does not take a lock it could not open.
 - Details: [docs/ui.md](../ui.md).
 
 ## Alternatives

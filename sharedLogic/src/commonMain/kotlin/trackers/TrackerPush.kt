@@ -128,7 +128,8 @@ internal class TrackerPush(
         suspend fun flush() {
             if (pushed == persisted) return
             persisted = pushed.toMap()
-            prefs.set(pushedPref, persisted)
+            // why: another person may have signed in meanwhile, and what this pass sent did not go to their account
+            prefs.atOnce { if (prefs.prefValue(accountPref)?.userName == signedIn.userName) prefs.set(pushedPref, persisted) }
         }
 
         suspend fun trySend(w: PushWork, entry: TrackerEntry): Sent = runCatchingContained {

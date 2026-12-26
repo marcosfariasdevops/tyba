@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Flag
@@ -31,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.library_all_works
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_telegram
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_current
 import org.jetbrains.compose.resources.StringResource
@@ -51,6 +53,9 @@ enum class LibrarySection(val label: StringResource, val icon: ImageVector, val 
     BOOKS(CoreRes.string.feed_kind_books, Icons.AutoMirrored.Outlined.MenuBook, FeedKind.BOOKS),
     AUDIOBOOKS(CoreRes.string.feed_kind_audiobooks, Icons.Outlined.Headphones, FeedKind.AUDIOBOOKS),
     TORRENTS(CoreRes.string.torrents_title, MagnetIcon),
+
+    /** The channels chosen in Telegram and what is kept from them (docs/telegram.md); it stands with the types of media, where this version has Telegram. */
+    TELEGRAM(CoreRes.string.settings_section_telegram, Icons.AutoMirrored.Outlined.Send),
 
     /** One tag of the collection, or the works in progress as a start choice; which one shows is the screen's own state. */
     TRACKING(CoreRes.string.tracking_current, Icons.Outlined.PlayArrow),
