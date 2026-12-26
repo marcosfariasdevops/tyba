@@ -12,6 +12,7 @@
     <string name="secrets_store_windows_data_protection">Proteção de dados do Windows</string>
     <string name="secrets_warning">Aviso</string>
     <string name="secrets_sign_in_unreadable">O login salvo não pode ser aberto neste aparelho; entre de novo.</string>
+    <string name="secrets_sign_in_withheld">O login salvo não pode ser lido enquanto o armazenamento seguro não estiver disponível. Ele continua guardado e volta a funcionar quando estiver.</string>
     <string name="secrets_unreadable">Logins salvos não podem ser abertos neste aparelho. Entre de novo em: %1$s</string>
     <string name="secrets_group_network">Rede (proxy, túnel)</string>
     <string name="secrets_group_trackers">Rastreadores</string>
