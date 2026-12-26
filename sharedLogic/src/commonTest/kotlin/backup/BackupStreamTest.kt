@@ -8,8 +8,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.gunzipText
@@ -37,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -44,15 +48,24 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import okio.Buffer
+import okio.ForwardingSink
+import okio.ForwardingSource
+import okio.IOException
+import okio.Source
+import okio.blackholeSink
+import okio.buffer
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.io.encoding.Base64
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 private const val PASSWORD = "correct horse"
+private const val NO_LIMIT = Long.MAX_VALUE
 
 /** Tables are read and written a chunk of rows at a time: what a file holds and what a restore does must not show it. */
 class BackupStreamTest {
@@ -299,7 +312,7 @@ class BackupStreamTest {
         }
     }
 
-    private fun file(tables: String) = gzipOf("""{"version":5,"createdAtMillis":1,"sections":["TITLES","HISTORY"],"tables":{$tables}}""")
+    private fun file(tables: String) = gzipOf("""{"version":5,"createdAtMillis":1,"sections":["TITLES","HISTORY","PLAYLISTS"],"tables":{$tables}}""")
 
     private fun historyRows(n: Int) = (0 until n).joinToString(",") { """{"source":"rss","itemId":"h$it","type":"VIDEO","title":"T","url":"u","lastWatchedAtMillis":1}""" }
 
@@ -357,14 +370,155 @@ class BackupStreamTest {
         for (rows in listOf(long, "$long,${historyRows(3)}", "${historyRows(3)},$long")) {
             assertEquals("Backup is too large", assertFailsWith<BackupRejected> { openBackup(file(""""history":[$rows]"""), maxHeldBytes = held) }.message)
         }
-        val subs = (0 until 200).joinToString(",") { """{"source":"rss","creatorId":"c$it","name":"C"}""" }
-        assertFailsWith<BackupRejected>("a table that is read whole has the limit for all of it") { openBackup(file(""""subscriptions":[$subs]"""), maxHeldBytes = held) }
+        val states = (0 until 200).joinToString(",") { """{"source":"rss","creatorId":"c$it"}""" }
+        assertFailsWith<BackupRejected>("a table that is read whole has the limit for all of it") { openBackup(file(""""followStates":[$states]"""), maxHeldBytes = held) }
         // why: an empty text is 3 bytes of JSON and some 30 of memory, so a limit on the JSON alone would let such a file fill the heap
         val empty = List(150) { "\"\"" }.joinToString(",")
         val dense = file(""""groups":[{"name":"g","position":0,"excludes":[$empty]}]""")
         assertEquals("Backup is too large", assertFailsWith<BackupRejected> { openBackup(dense, maxHeldBytes = held) }.message)
         assertEquals(listOf("groups"), openBackup(dense, maxHeldBytes = 2 * held).tables.map { it.name })
         assertFailsWith<BackupRejected>("a name too") { openBackup(file(""""${"x".repeat(100_000)}":[]""")) }
+    }
+
+    private fun usualFields(id: String) = """"source":"youtube","itemId":"$id","type":"VIDEO","title":"A title of a video of a usual length, number $id","url":"https://www.youtube.com/watch?v=$id","creatorId":"UCaaaaaaaaaaaaaaaaaaaaaa","creatorName":"Some channel","thumbnail":"https://i.ytimg.com/vi/$id/hqdefault.jpg","durationSeconds":600,"thumbnails":[{"url":"https://i.ytimg.com/vi/$id/hqdefault.jpg","width":336,"height":188}]"""
+
+    // why: the released versions restored 40,000 of each of these on a heap of 192 MB
+    @Test fun whatAReleasedVersionTookOnASmallHeapIsNotRefused() = runTest {
+        val held = 192L * 1024 * 1024 / 2
+        fun rows(row: (Int) -> String) = (0 until 40_000).joinToString(",", "[", "]") { "{${row(it)}}" }
+        val items = rows { """${usualFields("v$it")},"position":$it,"addedAtMillis":1700000000000""" }
+        assertEquals(listOf("playlists"), openBackup(file(""""playlists":[{"name":"Big","items":$items,"remoteSource":null}]"""), maxHeldBytes = held).tables.map { it.name })
+        assertEquals(listOf("queue"), openBackup(file(""""queue":${rows { usualFields("v$it") }}"""), maxHeldBytes = held).tables.map { it.name })
+        val subs = rows { """"source":"youtube","creatorId":"UCaaaaaaaaaaa$it","name":"Channel $it","url":"https://www.youtube.com/channel/UCaaaaaaaaaaa$it","avatar":"https://yt3.ggpht.com/${"a".repeat(60)}","addedAtMillis":1700000000000,"lastRefreshMillis":null,"category":"Music"""" }
+        assertEquals(listOf("subscriptions"), openBackup(file(""""subscriptions":$subs"""), maxHeldBytes = held).tables.map { it.name })
+    }
+
+    // why: a device that writes a file it cannot restore gives its user a backup in name only
+    @Test fun whatAnExportWritesTheSameDeviceReads() = runTest {
+        val held = 16_384L
+        suspend fun outcomes(table: String, write: suspend TableWriter.(size: Int) -> Unit) = (3_000..4_100).map { size ->
+            val written = runCatching { writeBackup(1, all, BackupTables.all.filter { it.name == table }, maxHeldBytes = held) { _, out -> out.write(size) } }
+            written.exceptionOrNull()?.let { assertIs<BackupRejected>(it) }
+            written.onSuccess { assertEquals(listOf(table), openBackup(it, maxHeldBytes = held).tables.map { t -> t.name }) }.isSuccess
+        }
+        val byTable = listOf(
+            outcomes("settings") { whole(MapSerializer(String.serializer(), String.serializer()), mapOf("k" to "x".repeat(it))) },
+            outcomes("bookmarks") { size -> rows(BBookmark.serializer(), flowOf(List(3) { BBookmark("rss", "b$it", ContentType.VIDEO, "x".repeat(size), "u", positionMillis = 1, createdAtMillis = 1) })) },
+            outcomes("playlists") { itemRows(ItemRows(BPlaylist.serializer(), "items", BPlaylistItem.serializer()), flowOf(BPlaylist("x".repeat(it)) to flowOf(emptyList()))) },
+        )
+        for (written in byTable) assertEquals(setOf(true, false), written.toSet(), "the sizes cross the limit")
+    }
+
+    @Test fun aPlaylistOfAnyLengthTravelsAndAMergeAddsWhatIsMissingAfterItsOwn() = runTest {
+        fun item(playlist: Long, id: Int, at: Int) = PlaylistEntry(playlist, "rss", "i$id", ContentType.VIDEO, "T", "u", position = at, addedAtMillis = 1)
+        val many = 2 * BACKUP_CHUNK_ROWS + 7
+        val src = testGraph()
+        val long = src.db.playlists().insert(Playlist(name = "Long", createdAtMillis = 1))
+        src.db.playlists().insertEntries((0 until many).map { item(long, it, at = 3 * it) })
+        src.db.playlists().insert(Playlist(name = "Empty", createdAtMillis = 2))
+        (0 until many).forEach { src.db.queue().insert(QueueEntry(0, it, "rss", "q$it", ContentType.VIDEO, "T", "u", current = it == 1)) }
+        val file = src.backup.export()
+        for (mode in RestoreMode.entries) {
+            val dst = testGraph()
+            val mine = dst.db.playlists().insert(Playlist(name = "long", createdAtMillis = 1))
+            dst.db.playlists().insertEntries(listOf(item(mine, many + 1, at = 4), item(mine, 300, at = 9)))
+            dst.db.queue().insert(QueueEntry(0, 5, "rss", "q300", ContentType.VIDEO, "T", "u", current = true))
+            dst.backup.restore(file, mode)
+            val restored = dst.db.playlists().list().filter { it.name.lowercase() == "long" }.map { dst.db.playlists().entries(it.id) }.single()
+            val queue = dst.db.queue().list()
+            if (mode == RestoreMode.REPLACE) {
+                assertEquals((0 until many).map { "i$it" to 3 * it }, restored.map { it.itemId to it.position })
+                assertEquals((0 until many).map { "q$it" }, queue.map { it.itemId })
+                assertEquals("q1", queue.single { it.current }.itemId)
+            } else {
+                assertEquals(listOf("i${many + 1}", "i300") + (0 until many).filter { it != 300 }.map { "i$it" }, restored.map { it.itemId })
+                assertEquals(restored.size, restored.map { it.position }.toSet().size)
+                assertEquals(listOf("q300") + (0 until many).filter { it != 300 }.map { "q$it" }, queue.map { it.itemId })
+                assertEquals("q300", queue.single { it.current }.itemId)
+            }
+            assertEquals(1, dst.db.playlists().list().count { it.name == "Empty" })
+        }
+    }
+
+    @Test fun theFieldsOfAPlaylistComeInAnyOrder() = runTest {
+        val items = """"items":[{"source":"rss","itemId":"a","type":"VIDEO","title":"T","url":"u","position":0,"addedAtMillis":1}]"""
+        val lib = testGraph()
+        lib.backup.restore(file(""""playlists":[{$items,"fromTheFuture":{"items":[1]},"name":"First"},{"name":"None"},{"name":"Last",$items},{"items":[],"name":"No items"}]"""))
+        val names = lib.db.playlists().list().filter { it.builtin == null }.associate { it.name to lib.db.playlists().entries(it.id).size }
+        assertEquals(mapOf("First" to 1, "None" to 0, "Last" to 1, "No items" to 0), names)
+        for (bad in listOf("""{"name":"Twice",$items,$items}""", """{$items}""", """{"name":"N","items":null}""", """{"name":"N","items":[{}]}""", """{"name":"N",}""", "7", """{"name":"N"""")) {
+            assertFailsWith<BackupRejected>(bad) { openBackup(file(""""playlists":[$bad]""")) }
+        }
+    }
+
+    private val long = listOf("subscriptions", "history", "inboxEvents", "bookmarks", "playlists", "queue")
+
+    private suspend fun TestGraph.seedLongTables(rows: Int) {
+        val playlist = db.playlists().insert(Playlist(name = "Long", createdAtMillis = 1))
+        db.playlists().insertEntries((0 until rows).map { PlaylistEntry(playlist, "rss", "i$it", ContentType.VIDEO, "T", "u", position = it, addedAtMillis = 1) })
+        db.subscriptions().insertIgnore((0 until rows).map { Subscription("rss", "c$it", "C") })
+        for (i in 0 until rows) {
+            db.history().upsert(entry("h$i", 1))
+            db.queue().insert(QueueEntry(0, i, "rss", "q$i", ContentType.VIDEO, "T", "u"))
+        }
+        db.bookmarks().insertAll((0 until rows).map { Bookmark(source = "rss", itemId = "b$it", type = ContentType.VIDEO, title = "T", url = "u", positionMillis = 1, createdAtMillis = 1) })
+        db.inbox().insertAll((0 until rows).map { inboxEvent("e$it") })
+    }
+
+    private fun TestGraph.stores() = BackupStores(db, get(), get(), get())
+
+    private suspend fun TestGraph.rowsOf(table: String) = when (table) {
+        "subscriptions" -> db.subscriptions().list().size
+        "history" -> db.history().list().size
+        "inboxEvents" -> db.inbox().list().size
+        "bookmarks" -> db.bookmarks().list().size
+        "playlists" -> db.playlists().listEntries().size
+        else -> db.queue().list().size
+    }
+
+    /** Does [then] at every byte after the first [bytes]. */
+    private class After(private var bytes: Long, private val then: () -> Unit) {
+        fun passed(n: Long) {
+            bytes -= n
+            if (bytes < 0) then()
+        }
+    }
+
+    // why: a table that is gathered whole gives the same file and the same library, so only what happens half-way tells
+    @Test fun aLongTableIsWrittenAChunkAtATime() = runTest {
+        val lib = testGraph().also { it.seedLongTables(8 * BACKUP_CHUNK_ROWS) }
+        for (table in BackupTables.all.filter { it.name in long }) {
+            val whole = Buffer().also { table.export(lib.stores(), ExportRun(), TableWriter(it, NO_LIMIT, EmptyCoroutineContext)) }.size
+            val caller = Job()
+            val stop = After(whole / 8) { caller.cancel() }
+            var written = 0L
+            val out = object : ForwardingSink(blackholeSink()) {
+                override fun write(source: Buffer, byteCount: Long) {
+                    written += byteCount
+                    super.write(source, byteCount)
+                    stop.passed(byteCount)
+                }
+            }.buffer()
+            assertFailsWith<CancellationException>(table.name) { table.export(lib.stores(), ExportRun(), TableWriter(out, NO_LIMIT, caller)) }
+            assertTrue(written < whole / 2, "${table.name} wrote $written of $whole bytes after its caller was gone")
+        }
+    }
+
+    @Test fun aLongTableIsRestoredAChunkAtATime() = runTest {
+        val src = testGraph().also { it.seedLongTables(8 * BACKUP_CHUNK_ROWS) }
+        for (table in BackupTables.all.filter { it.name in long }) {
+            val text = Buffer().also { table.export(src.stores(), ExportRun(), TableWriter(it, NO_LIMIT, EmptyCoroutineContext)) }.readByteString()
+            val lib = testGraph()
+            val run = RestoreRun(1, emptySet())
+            fun reader(source: Source) = TableReader(source.buffer(), NO_LIMIT, EmptyCoroutineContext)
+            for (reading in table.readings.dropLast(1)) reading.restore(lib.stores(), reader(Buffer().write(text)), false, run)
+            val stop = After(text.size / 2L) { throw IOException("the file ends here") }
+            val half = object : ForwardingSource(Buffer().write(text)) {
+                override fun read(sink: Buffer, byteCount: Long): Long = super.read(sink, byteCount).also { stop.passed(it) }
+            }
+            assertFailsWith<IOException>(table.name) { table.readings.last().restore(lib.stores(), reader(half), false, run) }
+            assertTrue(lib.rowsOf(table.name) >= BACKUP_CHUNK_ROWS, "${table.name} had no row written when half of it was read")
+        }
     }
 
     @Test fun ofTwoRowsOfAFileWithOneKeyTheNewerIsRestored() = runTest {
@@ -447,12 +601,12 @@ class BackupStreamTest {
         var chunks = 0
         val numbers = Buffer().writeUtf8((0 until 5 * BACKUP_CHUNK_ROWS).joinToString(",", "[", "]"))
         assertFailsWith<CancellationException> {
-            TableReader(numbers, Long.MAX_VALUE, caller).rows(Int.serializer()).collect {
+            TableReader(numbers, NO_LIMIT, caller).rows(Int.serializer()).collect {
                 chunks++
                 caller.cancel()
             }
         }
         assertEquals(1, chunks)
-        assertFailsWith<CancellationException> { TableWriter(Buffer(), caller).rows(Int.serializer(), flowOf(listOf(1))) }
+        assertFailsWith<CancellationException> { TableWriter(Buffer(), NO_LIMIT, caller).rows(Int.serializer(), flowOf(listOf(1))) }
     }
 }
