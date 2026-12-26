@@ -46,6 +46,7 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - A file is named by its path inside the torrent. Files that only pad it are not listed.
 - The place being read says what to fetch first, and the reader that moved last leads.
 - The sharing ratio is counted above the engine.
+- libtorrent does not tell when the last few KB of a write find the disk full: the piece looks damaged, and it refuses who sent it. The adapter takes damage on a full disk for the full disk, and lets those people send again once a file is asked for anew.
 
 The players and the downloads reach a torrent's bytes the same way whatever the engine is.
 

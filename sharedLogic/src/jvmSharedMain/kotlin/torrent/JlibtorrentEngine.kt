@@ -64,6 +64,7 @@ private val GIVE_BACK_WAIT = 2.seconds
 private val LINGER = 5.seconds
 private const val COPY_BYTES = 256 * 1024
 private const val SAME_ROOM_BYTES = 64L * 1024 * 1024
+private const val NO_ROOM_BYTES = 1024L * 1024
 
 // why: nothing listens there, so an engine that dialed while blocked would reach nobody
 private val NOWHERE = TorrentRoute.Proxy("127.0.0.1", 1)
@@ -279,6 +280,12 @@ public class JlibtorrentEngine(
         /** The engine gave up on the torrent, which happens when it cannot write to the disk. */
         @Volatile private var broken = false
 
+        /** The people libtorrent refuses may only have sent what a full disk then lost. */
+        private var refusedUnheard = false
+
+        /** How much had arrived damaged at the last look. */
+        private var damaged = 0L
+
         /** Nothing more is sent until a file is wanted again. */
         private var silenced = false
 
@@ -291,9 +298,13 @@ public class JlibtorrentEngine(
                     if (!isThere) return@native
                     val now = handle.status()
                     status.value = read(now)
-                    // why: a full disk is no error to libtorrent, which then only stops asking for more
-                    if ((now.errorCode().isError || handle.hasFlag(TorrentFlags.UPLOAD_MODE)) && !broken) {
+                    val lost = now.totalFailedBytes() > damaged && usableBytes(folder.toFile()) < NO_ROOM_BYTES
+                    damaged = now.totalFailedBytes()
+                    // why: a full disk is no error to libtorrent, which then only stops asking for more; and it never tells that the last few KB of a write
+                    // found no room, so the piece only looks damaged
+                    if ((now.errorCode().isError || handle.hasFlag(TorrentFlags.UPLOAD_MODE) || lost) && !broken) {
                         broken = true
+                        refusedUnheard = true
                         session.news.update { it + 1 }
                     }
                 }
@@ -345,12 +356,18 @@ public class JlibtorrentEngine(
             // why: a disk that filled just now is not known to be full yet, and the state would keep the torrent from writing
             state.flags(state.flags().and_(TorrentFlags.UPLOAD_MODE.inv()))
             if (paused) state.flags(state.flags().or_(TorrentFlags.PAUSED))
+            if (refusedUnheard) {
+                state.peers(state.peers() + state.bannedPeers())
+                state.bannedPeers(emptyList())
+            }
             state.forget(dropped.flatMap { it.pieces })
             // why: a caller cancelled in between would leave every other holder without the torrent
             withContext(NonCancellable) {
                 session.letGo(handle)
                 dropped.forEach { it.file.delete() }
                 handle = session.add(state)
+                refusedUnheard = false
+                damaged = 0
                 leader?.forget()
             }
         }
@@ -448,7 +465,7 @@ public class JlibtorrentEngine(
             val now = open().status()
             // why: once everything wanted has arrived, or while only the file list was wanted, libtorrent forgets how to go back to the people who then hung up, and the next file
             // waits for ever; added again from its own state, the torrent starts with a clean list of people
-            if (now.isFinished && !place.pieces.all(handle::havePiece)) {
+            if ((now.isFinished || refusedUnheard) && !place.pieces.all(handle::havePiece)) {
                 // why: at rest until the file is wanted; connected before that, it hangs up again and waits for ever
                 renew(paused = true)
             }
