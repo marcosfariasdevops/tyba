@@ -87,7 +87,8 @@ internal class TagViewModel(
     }
 
     private fun load(more: Boolean) {
-        if (paging.value.loading) return
+        // why: the end of the list can ask once more after the last page has landed, which would read the first one again
+        if (paging.value.loading || (more && paging.value.cursor == null)) return
         paging.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             try {
