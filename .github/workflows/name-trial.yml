@@ -1,0 +1,26 @@
+name: name-trial
+# Temporary, for #2027: which name the installed macOS app reads; this branch is never merged
+on:
+  push:
+    branches: [trial/2027-mac-name]
+permissions:
+  contents: read
+jobs:
+  name:
+    name: name-${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          cache: 'false'
+          android-sdk: 'false'
+      - run: ./gradlew --console=plain -PappVersion=0.19.1 :desktopApp:packageReleaseDistributionForCurrentOS
+      - run: bash .github/start-trial/name.sh desktopApp/build/compose/binaries/main-release/dmg/*.dmg
