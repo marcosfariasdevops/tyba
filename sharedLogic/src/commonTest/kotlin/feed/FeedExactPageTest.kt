@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedMatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
@@ -215,6 +216,7 @@ class FeedExactPageTest {
         lib.fetched(
             item("title", title = decomposeNfd("Ação e Reação")),
             item("stacked", title = decomposeNfd("Người Việt")),
+            item("comma", title = decomposeNfd("Știință")),
             item("channel", creator = "c2").copy(creatorName = decomposeNfd("Época")),
             item("series", creator = "c3", type = ContentType.COMIC).copy(entry = EntryRef("s", decomposeNfd("Žižek"), number = 12.0)),
             item("kana", title = decomposeNfd("ガンダム")),
@@ -224,10 +226,20 @@ class FeedExactPageTest {
         assertEquals(setOf("title"), lib.found("Ação"))
         assertEquals(setOf("title"), lib.found(decomposeNfd("ação")))
         assertEquals(setOf("stacked"), lib.found("nguoi viet"))
+        assertEquals(setOf("comma"), lib.found("stiinta"))
         assertEquals(setOf("stacked"), lib.found("việt"))
         assertEquals(setOf("channel"), lib.found("epoca"))
         assertEquals(setOf("series"), lib.found("zizek"))
         assertEquals(setOf("kana"), lib.found("ガンダム"))
+    }
+
+    @Test fun theInboxRecordsAFetchedItemWithTheTextsTheFeedStores() = runTest {
+        val lib = testGraph()
+        lib.db.followStates().upsert(FollowState("a", "c1", baselineComplete = true, baselineAtMillis = 0))
+        lib.fetched(item("new", at = 500_000, title = decomposeNfd("Ação")))
+
+        assertEquals("Ação", lib.db.feed().get("a", "new")?.title)
+        assertEquals(listOf("Ação"), lib.db.inbox().currentEventsByItemIds("a", listOf("new")).map { it.title })
     }
 
     @Test fun aViewsHideFinishedWinsOverTheDefaultWithoutWritingIt() = runTest {
