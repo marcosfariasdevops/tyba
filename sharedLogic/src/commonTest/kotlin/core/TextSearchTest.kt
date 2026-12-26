@@ -18,6 +18,7 @@ class TextSearchTest {
         assertTrue(TextSearch("acao").matches("Ação e Reação"))
         assertTrue(TextSearch("AÇÃO").matches("acao"))
         assertTrue(TextSearch("žižek").matches("Zizek"))
+        assertTrue(TextSearch("nguoi viet").matches("Người Việt"))
     }
 
     // why: SQLite refuses a GLOB pattern of more than 50,000 bytes

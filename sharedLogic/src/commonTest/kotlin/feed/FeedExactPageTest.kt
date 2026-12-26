@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -201,6 +202,32 @@ class FeedExactPageTest {
         assertEquals(emptySet(), lib.found("moon acao"))
         assertEquals(4, lib.found("  ").size)
         assertEquals(setOf("chapter"), lib.found("moon", FeedFilter(categories = emptySet(), types = setOf(ContentType.COMIC))))
+    }
+
+    /** Stores [items] as a fetch does, their follows first. */
+    private suspend fun TestGraph.fetched(vararg items: FeedItem) {
+        db.subscriptions().insertIgnore(items.map { Subscription(it.source, it.creatorId, it.creatorName) }.distinct())
+        get<FeedWrites>().store(items.toList())
+    }
+
+    @Test fun aSearchFindsFetchedTextsWhoseAccentsAreSeparateMarks() = runTest {
+        val lib = testGraph()
+        lib.fetched(
+            item("title", title = decomposeNfd("Ação e Reação")),
+            item("stacked", title = decomposeNfd("Người Việt")),
+            item("channel", creator = "c2").copy(creatorName = decomposeNfd("Época")),
+            item("series", creator = "c3", type = ContentType.COMIC).copy(entry = EntryRef("s", decomposeNfd("Žižek"), number = 12.0)),
+            item("kana", title = decomposeNfd("ガンダム")),
+        )
+
+        assertEquals(setOf("title"), lib.found("acao"))
+        assertEquals(setOf("title"), lib.found("Ação"))
+        assertEquals(setOf("title"), lib.found(decomposeNfd("ação")))
+        assertEquals(setOf("stacked"), lib.found("nguoi viet"))
+        assertEquals(setOf("stacked"), lib.found("việt"))
+        assertEquals(setOf("channel"), lib.found("epoca"))
+        assertEquals(setOf("series"), lib.found("zizek"))
+        assertEquals(setOf("kana"), lib.found("ガンダム"))
     }
 
     @Test fun aViewsHideFinishedWinsOverTheDefaultWithoutWritingIt() = runTest {
