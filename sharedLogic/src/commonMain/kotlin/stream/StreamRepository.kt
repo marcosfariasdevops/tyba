@@ -114,6 +114,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -216,6 +217,9 @@ private const val DETAIL_GRACE_MILLIS = 250L
 // tell of parts, so it gets this many times as long as the opening took
 private const val DETAIL_GRACE_OPENINGS = 4
 
+// why: a detail that never comes must not hold the item for many times a slow opening
+private const val DETAIL_GRACE_MAX_MILLIS = 2_000L
+
 // why: a source that kept the item waiting this long failed for its server, which a second ask would wait for again
 private const val ASK_AGAIN_WITHIN_MILLIS = 3_000L
 
@@ -225,14 +229,17 @@ private class OwnStreams(private val answer: Result<Streams>, private val atOnce
     val streams: Streams? = answer.getOrNull()?.takeIf { it.streams.isNotEmpty() }
 
     /** How long the detail may still take once these are in and it was asked for. */
-    val graceMillis: Long = maxOf(DETAIL_GRACE_MILLIS, openMillis * DETAIL_GRACE_OPENINGS)
+    val graceMillis: Long = (openMillis * DETAIL_GRACE_OPENINGS).coerceIn(DETAIL_GRACE_MILLIS, DETAIL_GRACE_MAX_MILLIS)
 
     /** [streams], or null when the source is to be asked again; throws the failure when it is not. */
     fun orAskAgain(): Streams? = streams ?: if (atOnce) null else answer.getOrThrow()
 }
 
-/** The ask for an item's own streams that runs beside the one for its detail. */
-private class OwnAsk(val streams: Deferred<OwnStreams>) {
+/**
+ * The [ask] for an item's own streams that runs beside the one for its detail. One that ended answers null, "ask the source yourself": were the ask itself
+ * there to wait for, whoever did would be cancelled with it, and a load that takes itself for cancelled says nothing and never ends.
+ */
+private class OwnAsk(scope: CoroutineScope, dispatcher: CoroutineDispatcher, ask: suspend () -> OwnStreams) {
     /** Done once the engine that is asked for the detail is open and has the call, or never will. */
     val detailAsked = CompletableDeferred<Unit>()
 
@@ -241,6 +248,30 @@ private class OwnAsk(val streams: Deferred<OwnStreams>) {
 
     /** Whether [detail] tells of parts; set before it is done. */
     var hasParts = false
+
+    private val answer = CompletableDeferred<OwnStreams?>()
+    private val job = scope.launch(dispatcher) { answer.complete(ask()) }
+    private var taken = false
+
+    /** Selects what the source answered, without taking it. */
+    val onAnswer get() = answer.onAwait
+
+    init {
+        job.invokeOnCompletion { answer.complete(null) }
+    }
+
+    /** What the source answered; null once it was taken or [end] was called. */
+    suspend fun take(): OwnStreams? {
+        if (taken) return null
+        taken = true
+        return answer.await()
+    }
+
+    fun end() {
+        taken = true
+        answer.complete(null)
+        job.cancel()
+    }
 }
 
 /** [StreamRepository] over the source calls, the downloads table, history's resume point, the segment and vote services, the settings and the HTTP client. */
@@ -281,7 +312,6 @@ public class RoomStreamRepository(
 
     /** Asks the source for the detail, then for the streams of what the detail says to play; [own] saves the second ask for an item without parts. */
     private suspend fun detailFirst(item: PlayItem, part: Int?, reuse: Detail?, forDownload: Boolean, own: OwnAsk? = null): ResolvedMedia {
-        var asked = own?.streams
         // why: only a source's output is gated; finished downloads and transcripts are the app's own files and come from the branches of resolveMedia
         return sourceCalls.callSource(item.source, item.sourceId) {
             // why: user-triggered; the detail only adds chapters and metadata, so what the source throws for it is a missing detail, not a failed play; a cancellation is not caught
@@ -293,11 +323,11 @@ public class RoomStreamRepository(
             own?.detail?.complete(d)
             if (forDownload || parts.isEmpty()) {
                 // why: callSource runs this again through a peer after a block, where the streams asked for on the blocked way say nothing
-                val given = asked.also { asked = null }?.await()?.orAskAgain()
+                val given = own?.take()?.orAskAgain()
                 val streams = given ?: it.streams(item.itemId).fromSource(item.source)
                 ResolvedMedia(d, sourceCalls.streamsWithWebViewHeaders(item.source, streams), null, null)
             } else {
-                own?.streams?.cancel()
+                own?.end()
                 // why: docs/library.md, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
                 if (part == null) pullProgress(it, item, parts)
                 val i = part ?: parts.map { p -> p.id }.let { ids -> history.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
@@ -314,7 +344,7 @@ public class RoomStreamRepository(
     private suspend fun besideDetail(item: PlayItem, later: CoroutineScope?, dispatcher: CoroutineDispatcher = Dispatchers.Default): ResolvedMedia = coroutineScope {
         val scope = later ?: this
         // why: opening a runtime checks its signature, so the second one opens off the caller's thread, the main one for the player
-        val own = OwnAsk(scope.async(dispatcher) { ownStreams(item) })
+        val own = OwnAsk(scope, dispatcher) { ownStreams(item) }
         val whole = scope.async { runCatchingExceptions { detailFirst(item, part = null, reuse = null, forDownload = false, own) } }
         whole.invokeOnCompletion { own.detailAsked.complete(Unit) }
         var goesOn = false
@@ -325,8 +355,7 @@ public class RoomStreamRepository(
                 select<OwnStreams?> {
                     own.detail.onAwait { null }
                     whole.onJoin { null }
-                    // why: not onAwait, which throws as if this load were cancelled when the detail told of parts and so ended the ask for these
-                    own.streams.onJoin { if (own.streams.isCancelled) null else own.streams.await().takeIf { it.streams != null } }
+                    own.onAnswer { answer -> answer?.takeIf { it.streams != null } }
                 }
             }
             // why: on a real dispatcher, so the timeout is real time also under runTest's virtual clock, as in the runtime's own calls
@@ -342,8 +371,8 @@ public class RoomStreamRepository(
             }
         } finally {
             if (!goesOn) {
-                own.streams.cancel()
                 whole.cancel()
+                own.end()
             }
         }
     }
