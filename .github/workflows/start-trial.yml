@@ -8,11 +8,32 @@ permissions:
 concurrency:
   group: start-trial-macos
   cancel-in-progress: true
+env:
+  RELEASED: https://github.com/marcosfariasdevops/tyba/releases/download/v0.19.0/tyba-0.19.0
 jobs:
-  trial:
-    name: trial-${{ matrix.target }}
+  lookup:
+    name: lookup-${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-14, macos-15, macos-26]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/tyba.dmg" "$RELEASED-macos-arm64.dmg"
+          python3 .github/start-trial/lookup.py "$RUNNER_TEMP/tyba.dmg"
+  compare:
+    name: compare-${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -23,11 +44,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: ./.github/actions/gradle
         with:
-          distribution: temurin
-          java-version: '25'
-      - name: measure
-        run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/tyba.dmg" "https://github.com/marcosfariasdevops/tyba/releases/download/v0.19.0/tyba-0.19.0-${{ matrix.target }}.dmg"
-          python3 .github/start-trial/measure.py "$RUNNER_TEMP/tyba.dmg"
+          cache: 'false'
+          android-sdk: 'false'
+      - run: ./gradlew --console=plain -PappVersion=0.19.1 :desktopApp:packageReleaseDistributionForCurrentOS
+      - run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/old.dmg" "$RELEASED-${{ matrix.target }}.dmg"
+          python3 .github/start-trial/compare.py "$RUNNER_TEMP/old.dmg" desktopApp/build/compose/binaries/main-release/dmg/*.dmg
