@@ -155,6 +155,15 @@ class TunnelControlTest {
         assertEquals(before, lib.tunnelControl.restartsAsked)
     }
 
+    // why: a restart asked while the tunnel was off reached the start that followed and ran it twice, when the runner was busy (#1947)
+    @Test fun `a restart while the tunnel is off asks for no start`() = runBlocking {
+        val lib = lib(FakeTunnel())
+
+        lib.tunnelControl.restart()
+
+        assertEquals(0, lib.tunnelControl.restartsAsked)
+    }
+
     @Test fun `a start that fails is Failed with no port`() = runBlocking {
         val tunnel = FakeTunnel().also { it.failNext = true }
         val lib = lib(tunnel)
