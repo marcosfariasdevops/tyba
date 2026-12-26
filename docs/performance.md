@@ -61,7 +61,7 @@ First composition of the App (cold JVM): 1.2–2.0 s. Memory after scrolling bot
 
 ## Rules for database writes
 
-- A list write that can take thousands of rows goes to its DAO in chunks of `SAVEPOINT_ROWS` (100), inside one `immediateTransaction`, as `FeedWrites` and `PlaylistRepository` do. A DAO opens a savepoint for each call, and SQLite's cost per row grows with the savepoint: with 15,000 stored feed rows, a round that rewrites them all took 2.4 s in one call per batch and 1.3 s in chunks, and with device sync on, whose triggers add writes to each row, 10.9 s and 1.1 s (JVM, 2026-12-26). A larger page cache does not help, and the bundled SQLite is built to keep that journal in memory, so no pragma changes it.
+- A list write that can take thousands of rows goes to its DAO in chunks of `SAVEPOINT_ROWS` (100), inside one `immediateTransaction`, as `FeedWrites` and `PlaylistRepository` do. Restoring a backup (`BackupTables.kt`) still writes each table in one call. A DAO opens a savepoint for each call, and SQLite's cost per row grows with the savepoint: with 15,000 stored feed rows, a round that rewrites them all took 2.4 s in one call per batch and 1.3 s in chunks, and with device sync on, whose triggers add writes to each row, 10.9 s and 1.1 s (JVM, 2026-12-26). A larger page cache does not help, and the bundled SQLite is built to keep that journal in memory, so no pragma changes it.
 
 ## Memory diagnostics
 
