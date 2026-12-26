@@ -22,7 +22,28 @@ public class Bench {
         Thread t = new Thread(Bench::watch, "trial-watch");
         t.setDaemon(true);
         t.start();
+        if (System.getenv("TRIAL_STACKS") != null) {
+            Thread d = new Thread(Bench::stacks, "trial-stacks");
+            d.setDaemon(true);
+            d.start();
+        }
         io.gitlab.marcosfariasdev.tyba.desktop.MainKt.main(args);
+    }
+
+    /** Where main and the event thread are, each second, when it is not where it was a second before. */
+    static void stacks() {
+        Map<String, String> last = new HashMap<>();
+        for (int i = 0; i < 70; i++) {
+            try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+            for (Map.Entry<Thread, StackTraceElement[]> e : Thread.getAllStackTraces().entrySet()) {
+                String n = e.getKey().getName();
+                if (!n.equals("main") && !n.startsWith("AWT-EventQueue") && !n.startsWith("AppKit")) continue;
+                StringBuilder b = new StringBuilder();
+                StackTraceElement[] st = e.getValue();
+                for (int k = 0; k < Math.min(45, st.length); k++) b.append("\n      at ").append(st[k]);
+                if (!b.toString().equals(last.put(n, b.toString()))) System.err.println("STACK " + (System.currentTimeMillis() - spawn) + " " + n + b);
+            }
+        }
     }
 
     static boolean eventQueueRuns() {

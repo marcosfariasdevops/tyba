@@ -1,55 +1,44 @@
-"""Temporary (#2006): the released 0.19.0 package, installed as a user would, with and without a cache trained in place."""
-import os, shutil, subprocess, sys
+"""Temporary (#2006): the released 0.19.0 package as shipped, then where its start waits."""
+import os, shutil, subprocess, sys, time
 from trial import *
 
 pkg = sys.argv[1]
 os.makedirs(os.path.join(TMP, "shots"), exist_ok=True)
 sh = lambda *a, **k: subprocess.run(a, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **k)
-
 if WIN:
-    seen = {}
-    log = os.path.join(TMP, "msi.log")
-    installed = r"C:\Program Files\Tyba"
-    for zone in ("UTC",):
-        sh("tzutil", "/s", zone)
-        r = sh("msiexec", "/i", pkg, "/qn", "/l*", log)
-        print(zone, "install exit", r.returncode, os.path.isdir(installed))
-        app = App(installed)
-        s = stamps(app)
-        seen[zone] = s
-        for k in list(s)[:3]:
-            print("  ", k, s[k])
-        if zone != "UTC":
-            print("uninstall", sh("msiexec", "/x", pkg, "/qn").returncode)
-    names = list(seen["UTC"])
-    for z, s in seen.items():
-        print("STAMPS", z, "minus UTC, seconds:", sorted({s[n] - seen["UTC"][n] for n in names}))
-    root = os.path.join(TMP, "Tyba")
-    shutil.copytree(installed, root)
+    print("install", sh("msiexec", "/i", pkg, "/qn").returncode)
+    root = r"C:\Program Files\Tyba"
 else:
     mount = os.path.join(TMP, "mnt")
-    r = sh("hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mount, pkg)
-    print(r.stdout.decode()[-300:])
-    root = os.path.join(TMP, "Tyba.app")
+    sh("hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mount, pkg)
+    root = "/Applications/Tyba.app"
     sh("ditto", os.path.join(mount, "Tyba.app"), root)
-    a, b = stamps(App(os.path.join(mount, "Tyba.app"))), stamps(App(root))
-    print("STAMPS dmg to copy, seconds:", sorted({b[k] - a[k] for k in a}))
-    print(list(a.items())[:3])
-    print(sh("codesign", "-dvv", root).stdout.decode())
 
+# as shipped: nothing changed, nothing in the environment, watched from outside
 app = App(root)
-print("size of the app", sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(root) for f in fs))
+with open(os.path.join(TMP, "shipped.log"), "wb") as f:
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("JAVA", "GITHUB", "RUNNER"))}
+    p = subprocess.Popen([app.exe], env=env, stdout=f, stderr=subprocess.STDOUT)
+    for s in (5, 10, 20, 65):
+        time.sleep(s if s == 5 else 10 if s < 65 else 45)
+        screen(os.path.join(TMP, "shots", f"shipped-{s}s.png"))
+        print("as shipped, after", s, "s: running", p.poll() is None)
+    subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)] if WIN else ["kill", str(p.pid)])
+    p.wait()
+print("AS SHIPPED", open(os.path.join(TMP, "shipped.log"), encoding="utf-8", errors="replace").read()[:6000])
+
+copy = os.path.join(TMP, "Tyba" if WIN else "Tyba.app")
+shutil.copytree(root, copy, symlinks=True)
+app = App(copy)
 bench_jar(app)
 options(app)
-print("first start:", *run(app, stay=8000, shot=os.path.join(TMP, "shots", "first.png"))[:3])
-sep = "\\" if WIN else "/"
-on = "-XX:AOTCache=$APPDIR" + sep + "tyba.aot"
-if train(app, TMP):
-    options(app, on, "-Xlog:aot*=info")
-    print("with the cache, verbose:", run(app)[3][:3000])
-    missing = "-XX:AOTCache=$APPDIR" + sep + "none.aot"
-    compare(app, {"none": [], "cache": [on], "missing": [missing]}, 6)
-    os.utime(app.jars()[0], (1, 1))
-    options(app, on)
-    code, took, marks, log = run(app)
-    print("a jar with another time:", code, summary(marks), tail(log))
+if WIN:
+    # why: only to look past the call of a C library named "c", which Windows has not
+    shutil.copy2(r"C:\Windows\System32\msvcrt.dll", os.path.join(app.dir, "resources", "c.dll"))
+code, took, marks, log = run(app, shot=os.path.join(TMP, "shots", "stacks.png"), env={"TRIAL_STACKS": "1"})
+print("STACKS exit", code, marks)
+print(log[:60000])
+if WIN and marks and "window" in summary(marks):
+    on = "-XX:AOTCache=$APPDIR\\tyba.aot"
+    if train(app, TMP):
+        compare(app, {"none": [], "cache": [on]}, 5)
