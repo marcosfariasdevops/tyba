@@ -12,7 +12,7 @@
     <string name="secrets_store_windows_data_protection">Windows 数据保护</string>
     <string name="secrets_warning">警告</string>
     <string name="secrets_sign_in_unreadable">此设备无法打开已保存的登录信息；请重新输入。</string>
-    <string name="secrets_sign_in_withheld">安全存储不可用时无法读取已保存的登录信息。它仍被保留，恢复后即可继续使用。</string>
+    <string name="secrets_sign_in_withheld">安全存储不可用时无法读取已保存的登录信息。它仍被保留，解锁安全存储并重启 Tyba 后即可继续使用。</string>
     <string name="secrets_unreadable">此设备无法打开部分已保存的登录信息。请在以下位置重新输入：%1$s</string>
     <string name="secrets_group_network">网络（代理、隧道）</string>
     <string name="secrets_group_trackers">追踪服务</string>

@@ -56,9 +56,13 @@ internal fun keyringVault(keyring: Keyring, lockFile: File, io: CoroutineDispatc
 
 /**
  * The file locked while the key is made: in the user's own [runtimeDir] outside the Flatpak, where every data dir shares one keyring item, and in
- * [dataDir] in the Flatpak, whose runtime dir is private to each run while its keyring file is not.
+ * [dataDir] in the Flatpak, whose runtime dir is private to each run while its keyring file is not, or when [runtimeDir] cannot be written.
  */
-internal fun keyringLockFile(inFlatpak: Boolean, runtimeDir: String? = System.getenv("XDG_RUNTIME_DIR"), dataDir: File = desktopDataDir()): File = File(runtimeDir?.takeIf { it.isNotEmpty() && !inFlatpak }?.let(::File) ?: dataDir, LOCK_FILE)
+internal fun keyringLockFile(inFlatpak: Boolean, runtimeDir: String? = System.getenv("XDG_RUNTIME_DIR"), dataDir: File = desktopDataDir()): File {
+    // why: a login without its session (su, some containers) keeps the variable with no such directory, which must not cost the user the store
+    val runtime = runtimeDir?.let(::File)?.takeIf { !inFlatpak && it.isAbsolute && it.isDirectory && it.canWrite() }
+    return File(runtime ?: dataDir, LOCK_FILE)
+}
 
 private class KeyringKey(private val keyring: Keyring, private val lockFile: File, private val io: CoroutineDispatcher, private val lockWaitMillis: Long) {
     private val lock = Mutex()

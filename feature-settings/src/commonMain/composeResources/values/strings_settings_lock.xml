@@ -12,7 +12,7 @@
     <string name="secrets_store_windows_data_protection">Windows data protection</string>
     <string name="secrets_warning">Warning</string>
     <string name="secrets_sign_in_unreadable">Saved sign-in can't be opened on this device; enter it again.</string>
-    <string name="secrets_sign_in_withheld">Saved sign-in can't be read while the secure store is not available. It is kept, and works again once the store is.</string>
+    <string name="secrets_sign_in_withheld">Saved sign-in can't be read while the secure store is not available. It is kept, and works again after you unlock the store and restart Tyba.</string>
     <string name="secrets_unreadable">Saved sign-ins can't be opened on this device. Enter them again in: %1$s</string>
     <string name="secrets_group_network">Network (proxy, tunnel)</string>
     <string name="secrets_group_trackers">Trackers</string>
