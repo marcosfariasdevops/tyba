@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
@@ -70,6 +71,11 @@ internal class PairingSession(
 
     fun fail(reason: PairingFailure) {
         _state.value = PairingState.Failed(reason)
+    }
+
+    /** Sync stopped: a pairing under way failed with its connection, while one that is still [open] goes on at the next start. */
+    fun interrupted() {
+        _state.update { if (it is PairingState.Connecting || it is PairingState.Compare || it is PairingState.Waiting) PairingState.Failed(PairingFailure.PROTOCOL) else it }
     }
 
     /** The user's answer for [peerId]'s code; ignored when another peer's code is shown. */

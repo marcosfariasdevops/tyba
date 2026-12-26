@@ -75,14 +75,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.a11y_sr_playlist_open
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_audience_adult
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_audience_general
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_audience_mixed
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_empty
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_local_note
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_media
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_media_first
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_search
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_search_loaded
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_subscribers
@@ -99,6 +105,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelUploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaLayoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaPlace
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.TabPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.TabState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.TabView
@@ -111,7 +119,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -120,6 +130,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdAtEnd
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdPlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge
@@ -142,10 +154,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaViewing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchSpec
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SetUpNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
@@ -204,6 +219,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_load_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_playlist_count
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_tab_empty
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_series
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_no_match
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hide
@@ -216,6 +232,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -248,7 +265,7 @@ private fun SkeletonBox(modifier: Modifier) = Box(modifier.background(MaterialTh
  * [rememberChannelBody]'s, shared with a media link's channel tab, and their tabs are the page's own. An item's tap goes to [onPlay].
  */
 @Composable
-fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel(parameters = channelParameters(route))) {
+fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (MediaViewing) -> Unit, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel(parameters = channelParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val info = state.info
     val sub = state.subscription
@@ -257,21 +274,44 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val avatar = info?.avatar ?: sub?.avatar ?: route.avatar
     val density = state.density
     // why: DetailPage masks the page itself; a dialog opened over it has to mask the name too
-    val blurred = LocalContentGate.current.visibility(route.source, null) == ContentVisibility.BLUR
+    val gate = LocalContentGate.current
+    val rating = gate.creatorRating(route.source, route.creatorId)
+    val blurred = gate.visibility(route.source, rating) == ContentVisibility.BLUR
     val nav = LocalShell.current.nav
     val uri = LocalUriHandler.current
     val prefs = koinInject<PrefStore>()
     val query = viewModel.query
     val find = query?.takeIf { it.isNotBlank() }?.let { q -> remember(q) { ChannelSearch(q) { viewModel.search("") } } }
-    val body = rememberChannelBody(viewModel.holder, state.local, route.source, route.creatorId, route.name, route.avatar, info, prefs, find)
+    // why: the section picked before the header came, or before the process died, still counts
+    var section by rememberSaveable(route.source, route.creatorId) { mutableStateOf<String?>(null) }
+    val showsMedia = info?.media != null && if (section == null) info.media == MediaPlace.FIRST else section == MEDIA_SECTION
+    val works by viewModel.works.state.collectAsStateWithLifecycle()
+    val showsWorks = section == WORKS_SECTION && works.works != null
+    SideEffect(showsWorks) { if (showsWorks) viewModel.works.start() }
+    val body = rememberChannelBody(viewModel.holder, state.local, route.source, route.creatorId, route.name, route.avatar, info, prefs, find, open = !showsMedia && !showsWorks)
     val remote = body.remote
+    val media by viewModel.media.state.collectAsStateWithLifecycle()
+    SideEffect(showsMedia) { if (showsMedia) viewModel.media.start() }
+    val ads = remember(viewModel) { AdPlace(viewModel.ads, viewModel.links).takeIf { viewModel.ads.any } }
+    // why: Telegram has an ad asked for when the page opens, and its end is where it shows
+    viewModel.ads.ad.collectAsStateWithLifecycle()
+    val mediaLayout = rememberPref(prefs, MediaLayoutPref)
     val items = remember(state.statuses, state.hiddenBy, onPlay) { ChannelItemsUi(state.statuses, viewModel.menu, viewModel.links, state.hiddenBy, { viewModel.setSfw(false) }, viewModel.playlistArt, onPlay) }
 
     val tabs = body.state
-    val refreshing = if (remote) tabs?.loading == true && tabs.loadingMore.not() else state.refreshingLocal
+    val refreshing = when {
+        showsWorks -> works.loading && !works.loadingOlder && works.works?.readBackToMillis != null
+        showsMedia -> media.loading && !media.loadingMore && media.posts != null
+        remote -> tabs?.loading == true && tabs.loadingMore.not()
+        else -> state.refreshingLocal
+    }
     // why: a channel with its own tabs refetches the open tab; one that shows the stored feed refreshes its subscription, which a channel not subscribed to has none of
     val refresh: () -> Unit = {
-        if (remote) {
+        if (showsWorks) {
+            viewModel.works.refresh()
+        } else if (showsMedia) {
+            viewModel.media.refresh()
+        } else if (remote) {
             body.holder.refresh()
         } else if (sub != null) {
             viewModel.refreshLocal()
@@ -293,12 +333,13 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val url = if (info?.hasUploads == true) info.url?.takeIf { it.isNotBlank() } else null
     val openSource: (() -> Unit)? = if (url == null) null else ({ uri.openWeb(url) })
     // why: About waits for the header, as the uploads' tabs beside it do, so the tab row arrives once and whole
-    val about = if (info == null || (text == null && url == null && info.tags.isEmpty() && state.memberOf.isEmpty())) {
+    val about = if (info == null || (text == null && url == null && info.tags.isEmpty() && state.memberOf.isEmpty() && info.media == null)) {
         null
     } else {
         DetailAbout(
             text?.let { DetailSynopsis(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay = onPlay) },
-            facts = listOf(DetailFact(DetailFactKind.GROUPS, state.memberOf.map { g -> DetailTag(g.name) { nav.openGroups(GroupsFocus.UserGroup(g.id)) } })),
+            facts = chosenFacts(info, gate.creatorAudience(route.source, route.creatorId), nav::openTelegramChannels) +
+                DetailFact(DetailFactKind.GROUPS, state.memberOf.map { g -> DetailTag(g.name) { nav.openGroups(GroupsFocus.UserGroup(g.id)) } }),
             tags = info.tags.map { DetailTag(it) },
             onOpenSource = openSource,
         )
@@ -311,6 +352,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
             DetailArt.Portrait(avatar, banner = DetailBanner(info?.banner)),
             sourceName = sourceLabel(route.source, state.sources.installed.orEmpty()),
             summary = info?.subscribers?.let { stringResource(SubscriptionsRes.string.channel_subscribers, compactCount(it)) },
+            rating = rating,
         ),
         DetailActions(
             follow = DetailFollow(
@@ -329,17 +371,51 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
             ),
         ),
         about = about,
-        notice = channelNotice(info, state.linkedIn, retry) { l -> nav.openMediaLink(MediaLinkRoute(l.id, l.name)) },
+        // why: the media says by itself that the channel is closed
+        notice = channelNotice(if (showsMedia && media.closed) info.copy(error = null) else info, state.linkedIn, retry) { l -> nav.openMediaLink(MediaLinkRoute(l.id, l.name)) },
     )
     var viewing by remember { mutableStateOf(false) }
     var focusing by remember { mutableStateOf(false) }
     val searchLabel = stringResource(SubscriptionsRes.string.channel_search)
+    val mediaView = rememberMediaView(
+        route.source,
+        MediaChannel(route.creatorId, name, avatar, blurred),
+        viewModel.media,
+        mediaLayout.value,
+        gate,
+        find,
+        ChannelMediaEvents(viewModel.menu, viewModel.links, onPlay, { post, piece -> onView(MediaViewing(route.source, CreatorRef(route.creatorId, name, avatar), viewModel.media, post.id, piece.id, find?.text.orEmpty(), ads.takeIf { find == null })) }, mediaLayout::set, nav::openDownloads, { viewModel.setSfw(false) }),
+    )
+    val worksView = rememberWorksView(route.source, route.creatorId, works, gate, find, ChannelWorksEvents(viewModel.works::refresh, { viewModel.works.readOlder() }, { nav.openSeries(SeriesRoute(route.source, it.id, it.title, it.poster)) }) { viewModel.setSfw(false) })
     val uploads = DetailContents(
         stringResource(SubscriptionsRes.string.channel_uploads),
-        { channelLayout(density, it, body) },
-        { layout, _ -> channelBody(body, layout, layout.width, items, onPlay, onOpenPlaylist, ownTabs = false) },
-        channelSections(body),
-        loading = body.loading,
+        { w ->
+            when {
+                showsWorks -> worksGridLayout(w)
+                showsMedia -> mediaGridLayout(w)
+                else -> channelLayout(density, w, body)
+            }
+        },
+        { layout, _ ->
+            when {
+                showsWorks -> channelWorks(worksView, layout)
+                showsMedia -> channelMedia(mediaView, layout)
+                else -> channelBody(body, layout, layout.width, items, onPlay, onOpenPlaylist, ownTabs = false)
+            }
+            val over = when {
+                find != null -> false
+                showsWorks -> !works.loading && works.error == null && worksView.shown.isNotEmpty()
+                showsMedia -> mediaView.over
+                else -> body.over
+            }
+            if (ads != null && over) channelAd(ads, layout, first = showsMedia && mediaView.reachesFirst)
+        },
+        channelSections(body, own = if (showsWorks) WORKS_SECTION else MEDIA_SECTION.takeIf { showsMedia }, works = works.works != null) { section = it },
+        loading = when {
+            showsWorks -> works.loading && works.works?.readBackToMillis == null
+            showsMedia -> media.posts == null && media.error == null
+            else -> body.loading
+        },
         search = DetailSearch(
             query,
             DetailAction(searchLabel, Icons.Default.Search) {
@@ -347,7 +423,8 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
                 viewModel.search("")
             },
         ),
-        overflow = listOf(DetailAction(stringResource(CoreRes.string.feed_view), viewIcon(density)) { viewing = true }),
+        // why: the media has its own two layouts, in its own row, and the series are always covers
+        overflow = if (showsMedia || showsWorks) emptyList() else listOf(DetailAction(stringResource(CoreRes.string.feed_view), viewIcon(density)) { viewing = true }),
     )
     val close: () -> Unit = { viewModel.search(null) }
     BackHandler(enabled = query != null, onBack = close)
@@ -360,7 +437,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
             "channel",
             onSfwOff = { viewModel.setSfw(false) },
             bar = { bar ->
-                val view: @Composable () -> Unit = { if (bar.beside) ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity) }
+                val view: @Composable () -> Unit = { if (bar.beside && !showsMedia && !showsWorks) ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity) }
                 if (query != null) {
                     AppBar(searchLabel, onBack = close, search = channelSearch(query, viewModel::search, searchLabel, focusing) { focusing = false }, container = bar.container) { view() }
                 } else {
@@ -373,7 +450,13 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
                         }
                     }
                 }
-                LoadingBar(tabs?.loading == true)
+                LoadingBar(
+                    when {
+                        showsWorks -> works.loading
+                        showsMedia -> media.loading
+                        else -> tabs?.loading == true
+                    },
+                )
             },
             // why: a bar that is a field stays, so nothing under it may take the scroll
             barScroll = scroll.takeIf { query == null },
@@ -400,6 +483,20 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     }
 }
 
+/** What the person set for a channel chosen in the app itself, which has a media list: what its page opens on and who it is for, each leading to where that is changed ([onChange]). */
+@Composable
+private fun chosenFacts(info: ChannelInfo, audience: Audience?, onChange: () -> Unit): List<DetailFact> {
+    val place = info.media ?: return emptyList()
+    val opensOn = stringResource(if (place == MediaPlace.FIRST) SubscriptionsRes.string.channel_media else SubscriptionsRes.string.channel_uploads)
+    return listOfNotNull(DetailFact(DetailFactKind.OPENS_ON, opensOn, onChange), audience?.let { DetailFact(DetailFactKind.AUDIENCE, stringResource(it.label), onChange) })
+}
+
+private val Audience.label: StringResource get() = when (this) {
+    Audience.GENERAL -> SubscriptionsRes.string.channel_audience_general
+    Audience.MIXED -> SubscriptionsRes.string.channel_audience_mixed
+    Audience.ADULT -> SubscriptionsRes.string.channel_audience_adult
+}
+
 /** The grid of [b]'s open tab, [width] wide. */
 // why: a phone's Auto gives each of a channel's videos and playlists a row, as the approved frame does; shorts and covers leave a wide card half empty, so they keep Auto's columns
 @Composable
@@ -422,23 +519,46 @@ private fun channelSearch(query: String, onQuery: (String) -> Unit, hint: String
     return rememberBarSearch(query, onQuery).spec(hint, fieldModifier = Modifier.focusRequester(focus))
 }
 
-/** [b]'s tabs from its source as the channel page's own; null while they are unknown and for the stored feed, which is one list. */
+private const val MEDIA_SECTION = "MEDIA"
+private const val WORKS_SECTION = "WORKS"
+
+/** [b]'s tabs from its source as the channel page's own, after its media and with its series among them where it has those lists; [own] is the one of these two that shows. Null while they are unknown and for the stored feed, which is one list. */
 @Composable
-private fun channelSections(b: ChannelBody): DetailSections? {
+private fun channelSections(b: ChannelBody, own: String?, works: Boolean, onSection: (String) -> Unit): DetailSections? {
     if (!b.remote) return null
-    return DetailSections(b.tabs.map { DetailSection(it.name, it.label()) }, b.tab?.name.orEmpty()) { key -> b.tabs.firstOrNull { it.name == key }?.let(b.select) }
+    val media = b.info?.media != null
+    // why: the uploads list is not open while the media shows, so its tabs are the header's
+    val tabs = b.tabs.ifEmpty { b.info?.tabs.orEmpty() }
+    val first = if (media) listOf(DetailSection(MEDIA_SECTION, stringResource(SubscriptionsRes.string.channel_media))) else emptyList()
+    // why: such a source puts sounds and books in its one list too
+    val uploads = tabs.map { DetailSection(it.name, if (media && it == CreatorTab.VIDEOS) stringResource(SubscriptionsRes.string.channel_uploads) else it.label()) }
+    val series = if (works) listOf(DetailSection(WORKS_SECTION, stringResource(CoreRes.string.feed_kind_series))) else emptyList()
+    return DetailSections(first + uploads.take(1) + series + uploads.drop(1), own ?: b.tab?.name ?: tabs.firstOrNull()?.name.orEmpty()) { key ->
+        onSection(key)
+        tabs.firstOrNull { it.name == key }?.let(b.select)
+    }
 }
 
-/** What went wrong with the header ([onRetry]), that the source has no page for the channel, and the media link it is in ([onOpenLink]); null when there is none of these. */
+/** The end of the channel's list: that it holds the [first] message, and the ad. */
+private fun LazyGridScope.channelAd(place: AdPlace, layout: GridLayout, first: Boolean) = item(key = "ad", span = { GridItemSpan(maxLineSpan) }, contentType = "ad") {
+    Column(Modifier.fillMaxWidth().padding(horizontal = layout.inset), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (first) Text(stringResource(SubscriptionsRes.string.channel_media_first), Modifier.padding(vertical = Spacing.xl), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        AdAtEnd(place, Modifier.padding(top = if (first) 0.dp else Spacing.xl, bottom = Spacing.lg))
+    }
+}
+
+/** What went wrong with the header ([onRetry]), what this device lacks to open the channel, that the source has no page for it, and the media link it is in ([onOpenLink]); null when there is none of these. */
 private fun channelNotice(info: ChannelInfo?, linkedIn: MediaLinkView?, onRetry: () -> Unit, onOpenLink: (MediaLinkView) -> Unit): (@Composable () -> Unit)? {
     val error = info?.error
-    val local = info?.hasUploads == false
-    if (error == null && !local && linkedIn == null) return null
-    return { ChannelNotice(error, local, linkedIn, onRetry, onOpenLink) }
+    val lacks = info?.lacks
+    // why: what this device lacks says why only the stored items show
+    val local = info?.hasUploads == false && lacks == null
+    if (error == null && lacks == null && !local && linkedIn == null) return null
+    return { ChannelNotice(error, lacks, local, linkedIn, onRetry, onOpenLink) }
 }
 
 @Composable
-private fun ChannelNotice(error: String?, local: Boolean, linkedIn: MediaLinkView?, onRetry: () -> Unit, onOpenLink: (MediaLinkView) -> Unit) = Column(Modifier.testTag("channel-notice")) {
+private fun ChannelNotice(error: String?, lacks: SourceErrorKind?, local: Boolean, linkedIn: MediaLinkView?, onRetry: () -> Unit, onOpenLink: (MediaLinkView) -> Unit) = Column(Modifier.testTag("channel-notice")) {
     error?.let {
         Text(
             stringResource(CoreRes.string.channel_failed, errorSummary(it)),
@@ -451,6 +571,7 @@ private fun ChannelNotice(error: String?, local: Boolean, linkedIn: MediaLinkVie
             ErrorDetailsButton(it, "channel-notice")
         }
     }
+    lacks?.let { SetUpNotice(it) }
     if (local) Text(stringResource(SubscriptionsRes.string.channel_local_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     linkedIn?.let { l ->
         val open = stringResource(CoreRes.string.media_link_open)
@@ -464,7 +585,7 @@ private fun ChannelNotice(error: String?, local: Boolean, linkedIn: MediaLinkVie
 
 /** A search of the loaded rows for [text], which is not blank; [clear] shows them all again. */
 @Stable
-class ChannelSearch(text: String, val clear: () -> Unit) {
+class ChannelSearch(val text: String, val clear: () -> Unit) {
     private val words = TextSearch(text)
 
     fun finds(vararg texts: String?): Boolean = words.matches(*texts)
@@ -497,27 +618,32 @@ class ChannelBody(
 
     /** Where the uploads come from, the open tab's first page or the stored list is still to come, so there are only loading rows. */
     val loading: Boolean get() = if (uploads == ChannelUploads.LOCAL) local == null else state?.page == null
+
+    /** All that its source lists in the open tab is there and shown, and there is something. */
+    val over: Boolean get() = remote && !more && state != null && !state.loading && state.error == null && state.page?.let(::showsAny) == true
+
+    private fun showsAny(page: TabPage) = page.playlists.isNotEmpty() || page.items.any { gate.shows(source, it.contentRating, creatorId) } || page.posts.any { gate.shows(source, it.video?.contentRating, creatorId) }
 }
 
 /**
  * A channel's stored feed items, as its page lists them when its source lists no uploads of its own: what a ViewModel holds while
  * `ChannelInfo.uploads` is LOCAL.
  */
-fun ChannelRepository.channelItems(source: String, creatorId: String): Flow<List<ChannelItem>> = visibleLocalItems(source, creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
+fun ChannelRepository.channelItems(source: String, creatorId: String): Flow<List<ChannelItem>> = visibleLocalItems(source, creatorId).map { list -> list.map { ChannelItem(it.toPlayItem().copy(origin = ItemOrigin.SOURCE), it.publishedAtMillis) } }
 
 /**
  * The [ChannelBody] of channel [creatorId] on [source] once [info] is known, over a ViewModel's [holder] (`ChannelRepository.tabs` in its scope)
- * and [local] ([channelItems] while the uploads are LOCAL, else null); the picked tab survives recreation.
+ * and [local] ([channelItems] while the uploads are LOCAL, else null); the picked tab survives recreation. Nothing is asked of the source while it is not [open].
  */
 @Composable
-fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: String, creatorId: String, name: String?, avatar: String?, info: ChannelInfo?, prefs: PrefStore? = null, search: ChannelSearch? = null): ChannelBody {
+fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: String, creatorId: String, name: String?, avatar: String?, info: ChannelInfo?, prefs: PrefStore? = null, search: ChannelSearch? = null, open: Boolean = true): ChannelBody {
     var savedTab by rememberSaveable(source, creatorId) { mutableStateOf<String?>(null) }
     val end by holder.end.collectAsStateWithLifecycle()
     val more by holder.more.collectAsStateWithLifecycle()
     val tabs by holder.tabs.collectAsStateWithLifecycle()
     val uploads = info.uploads
-    DisposableEffect(holder, info) {
-        info?.takeIf { it.uploads == ChannelUploads.REMOTE }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
+    DisposableEffect(holder, info, open) {
+        info?.takeIf { open && it.uploads == ChannelUploads.REMOTE }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
         onDispose {}
     }
     val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsStateWithLifecycle().value
@@ -627,9 +753,7 @@ fun LazyGridScope.channelBody(
             list == null -> if (b.info != null) loadingSkeletons(layout, shape = shape, delayed = true)
 
             list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                GateOrEmpty(items.hiddenBy, items.onSfwOff) {
-                    EmptyState(Icons.Outlined.VideoLibrary, stringResource(SubscriptionsRes.string.channel_empty), Modifier.heightIn(max = 320.dp))
-                }
+                EmptyRoom { GateOrEmpty(items.hiddenBy, items.onSfwOff) { EmptyState(Icons.Outlined.VideoLibrary, stringResource(SubscriptionsRes.string.channel_empty), Modifier.heightIn(max = 320.dp)) } }
             }
 
             else -> {
@@ -643,14 +767,14 @@ fun LazyGridScope.channelBody(
     } else if (state != null) {
         val raw = state.page ?: TabPage()
         val page = raw.copy(
-            items = raw.items.filter { b.gate.shows(b.source, it.contentRating) && b.search.finds(it.title) },
+            items = raw.items.filter { b.gate.shows(b.source, it.contentRating, b.creatorId) && b.search.finds(it.title) },
             playlists = raw.playlists.filter { b.search.finds(it.title) },
-            posts = raw.posts.filter { b.gate.shows(b.source, it.video?.contentRating) && b.search.finds(it.text, it.video?.title) },
+            posts = raw.posts.filter { b.gate.shows(b.source, it.video?.contentRating, b.creatorId) && b.search.finds(it.text, it.video?.title) },
         )
         // why: a page of items or posts that the gate hides every one of is not an empty tab; say what hides it instead of an empty grid
         val view = state.view(tab)
         val hiddenBy = if (view == TabView.ITEMS || view == TabView.POSTS) {
-            b.gate.emptiedBy(raw.items.map { it.contentRating } + raw.posts.map { it.video?.contentRating }, { b.source }, { it })
+            b.gate.emptiedBy(raw.items.map { it.contentRating } + raw.posts.map { it.video?.contentRating }, { b.source }, { it }, { b.creatorId })
         } else {
             null
         }
@@ -660,7 +784,7 @@ fun LazyGridScope.channelBody(
         if (b.search != null && hiddenBy == null && rows == 0 && view != TabView.LOADING && view != TabView.EMPTY) noneFound(b.search)
         when (if (hiddenBy != null) null else view) {
             null -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                GateOrEmpty(hiddenBy, items.onSfwOff) {}
+                EmptyRoom { GateOrEmpty(hiddenBy, items.onSfwOff) {} }
             }
 
             TabView.LOADING -> if (tab == CreatorTab.COMMUNITY) {
@@ -740,7 +864,11 @@ fun LazyGridScope.channelBody(
 /** Whether this search, if there is one, leaves a row with these [texts]. */
 private fun ChannelSearch?.finds(vararg texts: String?): Boolean = this == null || finds(*texts)
 
-private fun LazyGridScope.noneFound(search: ChannelSearch) = item(key = "none-found", span = { GridItemSpan(maxLineSpan) }) {
+/** An empty state's room in a grid, which gives it none of its own to scroll in; larger text gets more. */
+@Composable
+internal fun EmptyRoom(content: @Composable () -> Unit) = Box(Modifier.heightIn(max = 420.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))) { content() }
+
+internal fun LazyGridScope.noneFound(search: ChannelSearch) = item(key = "none-found", span = { GridItemSpan(maxLineSpan) }) {
     EmptyState(
         Icons.Default.Search,
         stringResource(CoreRes.string.filter_no_match),
@@ -752,7 +880,7 @@ private fun LazyGridScope.noneFound(search: ChannelSearch) = item(key = "none-fo
 }
 
 /** What went wrong with a page whose tab still has rows to show, with the way to ask for it again. */
-private fun LazyGridScope.loadFailed(key: String, layout: GridLayout, error: String, onRetry: () -> Unit) = item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "error") {
+internal fun LazyGridScope.loadFailed(key: String, layout: GridLayout, error: String, onRetry: () -> Unit) = item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "error") {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.sm).testTag("channel-error"),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -772,7 +900,7 @@ private fun LazyGridScope.loadFailed(key: String, layout: GridLayout, error: Str
 }
 
 /** The end of the rows a search found while the tab has more to load: only the user asks for them, as a search that finds little would ask for page after page. */
-private fun LazyGridScope.searchMore(list: PagedList) = item(key = "search-more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+internal fun LazyGridScope.searchMore(list: PagedList) = item(key = "search-more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
     Column(Modifier.fillMaxWidth().padding(Spacing.lg), Arrangement.spacedBy(Spacing.sm), Alignment.CenterHorizontally) {
         Text(stringResource(SubscriptionsRes.string.channel_search_loaded), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         FilledTonalButton(list::loadMore) { Text(stringResource(CoreRes.string.channel_load_more)) }

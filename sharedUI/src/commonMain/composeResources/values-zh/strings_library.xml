@@ -20,4 +20,14 @@
     <plurals name="library_videos">
         <item quantity="other">%1$d 个视频</item>
     </plurals>
+    <string name="library_telegram_videos">已保存的视频</string>
+    <string name="library_telegram_music">已保存的音乐</string>
+    <string name="library_telegram_comics">已保存的漫画</string>
+    <string name="library_telegram_books">已保存的图书</string>
+    <string name="library_telegram_off">尚未连接 Telegram</string>
+    <string name="library_telegram_off_body">连接你的账号并选择频道。你从中保存的内容会留在这里。</string>
+    <string name="library_telegram_unchosen">尚未选择频道</string>
+    <string name="library_telegram_unchosen_body">你选择的频道以及从中保存的内容会留在这里。</string>
+    <string name="library_telegram_off_note">连接你的账号以查看你的频道。</string>
+    <string name="library_telegram_unchosen_note">尚未选择频道。</string>
 </resources>

@@ -37,6 +37,12 @@ public class OpenedBook internal constructor(
     public fun image(src: String): BookImage? = images(src)
 
     override fun close(): Unit = onClose()
+
+    /** This book, with [then] run once it has closed. */
+    internal fun closing(then: () -> Unit): OpenedBook = OpenedBook(document, images) {
+        onClose()
+        then()
+    }
 }
 
 private val bookJson = Json { ignoreUnknownKeys = true }

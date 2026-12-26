@@ -143,14 +143,14 @@ private fun QuickCard(pick: QuickPick, modifier: Modifier, playable: Boolean) {
 @Composable
 private fun IconActionTonal(icon: ImageVector, label: String, onClick: () -> Unit) = Tip(label) { FilledTonalIconButton(onClick) { Icon(icon, label) } }
 
-/** A titled row of cards that scrolls to the edges of the pane, with See all where a part of the page lists the rest. */
+/** A titled row of cards that scrolls to the edges of the pane, with See all where a part of the page lists the rest. The cards leave [cardInset] around their own artwork. */
 @Composable
-internal fun Shelf(title: String, key: String, onSeeAll: (() -> Unit)?, content: LazyListScope.() -> Unit) = Column(Modifier.testTag("shelf-$key")) {
+internal fun Shelf(title: String, key: String, onSeeAll: (() -> Unit)?, cardInset: Dp = 0.dp, content: LazyListScope.() -> Unit) = Column(Modifier.testTag("shelf-$key")) {
     val margin = LocalGridMargin.current
     val state = rememberLazyListState()
     ShelfHeader(title, key, onSeeAll)
     HorizontalScrollFrame(state) {
-        LazyRow(state = state, contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(Spacing.md), content = content)
+        LazyRow(state = state, contentPadding = PaddingValues(horizontal = margin - cardInset), horizontalArrangement = Arrangement.spacedBy(maxOf(0.dp, Spacing.md - cardInset * 2)), content = content)
     }
 }
 

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -9,11 +10,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentGateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
@@ -302,6 +305,23 @@ class TrackingViewModelTest : UiTest() {
         assertEquals(HiddenBy.SFW_MODE, state.hiddenBy(openGate.copy(sfwMode = true, style = SfwStyle.HIDE), cozy))
         assertEquals(HiddenBy.AGE_LIMIT, state.hiddenBy(ContentGate(max = ContentRating.SUGGESTIVE), cozy))
         assertNull(state.hiddenBy(ContentGate(max = ContentRating.SUGGESTIVE), CollectionList()))
+    }
+
+    @Test fun aWorkOfAChannelGoesByItsChannel() {
+        fun own(channel: String?, audience: Audience) = BrowseSource("@own", channel, "c", null, emptySet(), audience)
+        val gate = contentGateOf(ContentRating.SAFE, sfwMode = false, SfwStyle.HIDE, listOf(own(null, Audience.ADULT), own("-1", Audience.GENERAL), own("-2", Audience.ADULT)))
+        fun of(id: String) = TrackedWork("@own", id, ContentType.VIDEO, id, addedAtMillis = 1, updatedAtMillis = 1)
+        val state = TrackingUiState(rows = listOf(of("-1:video:calm"), of("-2:video:night")))
+        assertEquals(listOf("-1:video:calm"), state.shown(gate).rows?.map { it.seriesId })
+        assertNull(state.hiddenBy(gate, CollectionList()))
+    }
+
+    @Test fun aSavedWorkGoesByTheMostAdultSourceOfItsExtension() {
+        val gate = ContentGate(max = ContentRating.SUGGESTIVE, storedAdultSources = setOf("x"))
+        val work = TrackedWork("x", "w", ContentType.VIDEO, "w", addedAtMillis = 1, updatedAtMillis = 1)
+        val state = TrackingUiState(rows = listOf(work))
+        assertEquals(ContentVisibility.HIDE, state.visibility(gate, work))
+        assertEquals(HiddenBy.AGE_LIMIT, state.hiddenBy(gate, CollectionList()))
     }
 
     @Test fun theGateKeepsABlurredWorkAndSaysSo() = runTest {

@@ -1,12 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.OpenedChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
@@ -22,6 +26,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -127,11 +132,36 @@ globalThis.extension = {
         assertEquals(1, ready.start)
     }
 
+    @Test fun thePagesOfAnExtensionMayBeKept() = runTest {
+        val lib = seededGraph()
+        assertTrue(assertIs<ChapterLoad.Ready>(viewModel(lib, chapter(1)).uiState.first { (it.load as? ChapterLoad.Ready)?.mayKeep == true }.load).mayKeep)
+    }
+
     @Test fun aStartPageWinsOverHistory() = runTest {
         val lib = seededGraph()
         lib.history.recordPageProgress(chapter(1), 1, 5)
         val ready = assertIs<ChapterLoad.Ready>(viewModel(lib, chapter(1), startPage = 2).uiState.first { it.load !is ChapterLoad.Loading }.load)
         assertEquals(2, ready.start)
+    }
+
+    @Test fun aChapterThatComesWholeTellsHowMuchIsHereAndClosesWithTheReader() = runTest {
+        val lib = seededGraph()
+        val rest = CompletableDeferred<Unit>()
+        val closed = MutableStateFlow(false)
+        val whole = object : SeriesRepository by lib.seriesRepository {
+            override suspend fun openChapter(source: String, itemId: String, onProgress: (done: Long, total: Long) -> Unit): OpenedChapter {
+                onProgress(42, 100)
+                rest.await()
+                return OpenedChapter(Pages(listOf(PageImage("file:///1.jpg")))) { closed.value = true }
+            }
+        }
+        val vm = viewModel(lib, loose, series = whole)
+        vm.uiState.first { it.load == ChapterLoad.Loading(42) }
+        rest.complete(Unit)
+        vm.uiState.first { it.load is ChapterLoad.Ready }
+        assertFalse(closed.value)
+        ViewModelStore().apply { put("reader", vm) }.clear()
+        closed.first { it }
     }
 
     @Test fun aSourceWithoutPagesCannotOpenTheChapter() = runTest {
@@ -261,6 +291,12 @@ globalThis.extension = {
         val more = vm.chapters(further = true)
         assertEquals(3, more.items.size)
         assertEquals(ChapterListEnd.FAILED, more.end)
+    }
+
+    @Test fun theChaptersAroundKeepTheNamedSourceBeingRead() = runTest {
+        val vm = viewModel(seededGraph(), chapter(2).copy(sourceId = "calm"))
+        assertEquals(listOf("calm", "calm", "calm"), vm.chapters().items.map { it.sourceId })
+        assertEquals("calm", vm.uiState.first { it.around.looked }.around.after.item?.sourceId)
     }
 
     @Test fun theListLoadsOnlyAsFarAsTheOpenChapterAndThenAPageMore() = runTest {

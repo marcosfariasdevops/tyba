@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.iosSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.IosSystemDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.IosLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
@@ -51,9 +52,10 @@ internal fun iosModule(scope: CoroutineScope, network: NetworkEngine.Factory, ap
     single<Path>(DatabaseFile) { dataDir() / "tyba.db" }
     single<Path>(CacheDir) { appDir(NSCachesDirectory) }
     single<Path>(BooksDir) { dataDir() / "books" }
+    single<LockCheck> { LockCheck.SYSTEM }
     single<SyncHost> { iosSyncHost(appVersion) }
     single<SyncSockets> { IosSyncSockets() }
-    single<LoopbackRedirects> { IosLoopbackRedirects(::showSignIn) }
+    single<LoopbackRedirects> { IosLoopbackRedirects { page, onClosed -> showSignIn(page, onClosed = onClosed) } }
     single<NetworkEngine.Factory> { network }
     single<LoopbackProxies> { IosLoopbackProxies() }
     single { iosTunnel(appWireGuard, get()) } bind Tunnel::class

@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyBellAction
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_added
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_audience
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_category
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_creator
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_duration
@@ -26,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_groups
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_items
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_likes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_narrator
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_opens_on
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_original_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_published
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_rating
@@ -79,6 +81,8 @@ class DetailIdentity(
     val art: DetailArt? = null,
     val rating: ContentRating? = null,
     val ratingPending: Boolean = false,
+    /** Who made it where the content gate also goes by them (`ContentGate.creatorRating`). */
+    val creatorId: String? = null,
     val sourceName: String? = null,
     val creators: List<DetailCreator> = emptyList(),
     val type: ContentType? = null,
@@ -265,6 +269,10 @@ enum class DetailFactKind(val label: StringResource) {
     NARRATOR(CoreRes.string.detail_fact_narrator),
     LANGUAGES(CoreRes.string.langrows_languages),
     SOURCE(CoreRes.string.detail_fact_source),
+
+    /** What a creator's page shows first. */
+    OPENS_ON(CoreRes.string.detail_fact_opens_on),
+    AUDIENCE(CoreRes.string.detail_fact_audience),
 
     /** The user's groups that hold a creator. */
     GROUPS(CoreRes.string.detail_fact_groups),

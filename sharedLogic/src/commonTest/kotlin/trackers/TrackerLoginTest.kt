@@ -170,6 +170,16 @@ class TrackerLoginTest {
         }
     }
 
+    // why: disconnecting leaves the list to the next push, and the next sign-in can come before it
+    @Test fun aListLeftByADisconnectedAccountIsNotTheNextOnes() = runBlocking {
+        val lib = graph()
+        val pushed = trackerPushedPref(TrackerService.ANILIST)
+        lib.prefs.set(pushed, mapOf("work" to "entry"))
+        val state = Url(lib.trackerLogin.begin(TrackerService.ANILIST, "id")).parameters["state"]
+        assertIs<TrackerLoginResult.SignedIn>(lib.trackerLogin.complete("http://localhost:47615/callback#access_token=tok&expires_in=5&state=$state"))
+        assertEquals(emptyMap(), lib.prefs.prefValue(pushed))
+    }
+
     @Test fun eachServiceKnowsItsClientIds() {
         assertTrue(TrackerService.ANILIST.isClientId("31482"))
         assertTrue(TrackerService.MAL.isClientId("0123456789abcdef".repeat(2)))

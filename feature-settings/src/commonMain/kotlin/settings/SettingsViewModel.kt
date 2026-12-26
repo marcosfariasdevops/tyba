@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentAccess
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerSignIns
@@ -77,6 +78,7 @@ class SettingsViewModel(
     private val books: LocalBookRepository,
     private val platform: PlayerPlatform,
     torrents: Torrents,
+    telegram: Telegram,
     // why: work a page starts that must outlive it (the downloads move, a restore from the removed list, a backup or an import) runs here, not in viewModelScope
     private val background: CoroutineScope,
     private val clock: () -> Long,
@@ -90,6 +92,7 @@ class SettingsViewModel(
     override val tunnelState: StateFlow<TunnelState> = tunnel.state
     override val updates: StateFlow<UpdatesState> = feed.updates
     override val torrentAccess: Flow<TorrentAccess>? = if (torrents.available) torrents.access else null
+    override val hasTelegram: Boolean = telegram.available
     override val offersSystemLevels: Boolean get() = platform.levels.offersSystem
     override val offersAudioFilters: Boolean get() = platform.engine.audioFilters
 

@@ -16,5 +16,10 @@
     "@fontsource/atkinson-hyperlegible-next": "5.3.1",
     "@fontsource/lexend": "5.3.1",
     "astro": "7.5.3"
+  },
+  "overrides": {
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.0"
   }
 }

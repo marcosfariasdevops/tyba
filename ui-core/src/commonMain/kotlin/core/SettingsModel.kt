@@ -65,6 +65,9 @@ interface SettingsModel {
     /** What the network lets torrents do now (ADR 0028); null in a build without an engine for them. */
     val torrentAccess: Flow<TorrentAccess>?
 
+    /** Whether this build has Telegram (ADR 0029). */
+    val hasTelegram: Boolean
+
     /** The wall clock, in epoch milliseconds. */
     fun now(): Long
 

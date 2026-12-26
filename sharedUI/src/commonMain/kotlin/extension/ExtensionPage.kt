@@ -105,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.extension_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.secretNotSavedText
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import org.jetbrains.compose.resources.getString
@@ -282,13 +283,16 @@ private fun DeclaredSettingRow(extensionId: String, spec: SettingSpec, specs: Li
 
         SETTING_SERVER -> ServerSettingField(title.orEmpty(), hint, stored, "ext-setting-${spec.key}", ::save)
 
-        SETTING_SECRET -> SecretSettingField(
-            spec,
-            title.orEmpty(),
-            hint,
-            cleartextServer(specs.filter { it.type == SETTING_SERVER }.map { page.settings[it.key] }),
-            spec.key in page.secrets,
-        ) { events.onSecret(spec.key, it) }
+        SETTING_SECRET -> {
+            SecretSettingField(
+                spec,
+                title.orEmpty(),
+                hint,
+                cleartextServer(specs.filter { it.type == SETTING_SERVER }.map { page.settings[it.key] }),
+                spec.key in page.secrets,
+            ) { events.onSecret(spec.key, it) }
+            page.refusedSecrets[spec.key]?.let { SettingNote(secretNotSavedText(page.secretStore, it), color = MaterialTheme.colorScheme.error) }
+        }
     }
 }
 

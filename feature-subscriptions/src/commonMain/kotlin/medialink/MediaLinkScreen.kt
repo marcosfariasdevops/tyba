@@ -111,6 +111,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -201,6 +202,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.NoMatchState
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.facetName
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelItemsUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.EmptyRoom
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PlaylistArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.rememberChannelBody
@@ -282,11 +284,18 @@ fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: (
             viewModel::entryToContinue,
         )
     }
-    MediaLinkContent(state, items, viewModel.filters, events, route, onPlay, onBack, prefs)
+    val gate = LocalContentGate.current
+    // why: the page is fetched from its members' sources, and the stored uploads among its rows go as the rest of it does
+    CompositionLocalProvider(LocalContentGate provides remember(gate) { gate.livePage() }) {
+        MediaLinkContent(state, items, viewModel.filters, events, route, onPlay, onBack, prefs)
+    }
 }
 
 /** The strictest of what [members] count as, each its own rating or else its source's default; null with no members. */
-private fun ContentGate.strictest(members: List<MemberState>): ContentRating? = members.maxOfOrNull { effective(it.view.key.source, it.rating) }
+private fun ContentGate.strictest(members: List<MemberState>): ContentRating? = members.maxOfOrNull { effective(it.view.key.source, ratingOf(it)) }
+
+/** The rating of [member]'s own page, or of its channel where that is a source of its own; null while neither says. */
+private fun ContentGate.ratingOf(member: MemberState): ContentRating? = member.rating ?: member.view.key.let { creatorRating(it.source, it.refId) }
 
 @Composable
 private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, filters: FacetFilters, events: MediaLinkEvents, route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, prefs: PrefStore? = null) {
@@ -294,7 +303,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
     val link = page?.link
     val gate = LocalContentGate.current
     // why: the page passes its strictest member's rating, so a member the gate hides is left out rather than hiding the others with it
-    val members = remember(page, gate) { page?.members.orEmpty().filter { gate.shows(it.view.key.source, it.rating) } }
+    val members = remember(page, gate) { page?.members.orEmpty().filter { gate.shows(it.view.key.source, gate.ratingOf(it)) } }
     // why: while the open series' own rating loads, its source's default would pass for it and show what the header then masks
     val ratingPending = page == null || (state.ratingPending && members.any { it.view.tabKey == state.tabKey })
     val rating = if (ratingPending) null else gate.strictest(members.ifEmpty { page.members })
@@ -720,17 +729,19 @@ private fun LazyGridScope.recentItems(
         loadingSkeletons(layout)
     } else if (shown.isEmpty()) {
         item(key = "recent-empty", span = { GridItemSpan(maxLineSpan) }) {
-            GateOrEmpty(gate.emptiedBy(recent.map { it.item }), events.onSfwOff) {
-                EmptyState(Icons.Outlined.VideoLibrary, stringResource(SubscriptionsRes.string.media_link_recent_empty), Modifier.heightIn(max = 320.dp))
+            EmptyRoom {
+                GateOrEmpty(gate.emptiedBy(recent.map { it.item }), events.onSfwOff) {
+                    EmptyState(Icons.Outlined.VideoLibrary, stringResource(SubscriptionsRes.string.media_link_recent_empty), Modifier.heightIn(max = 320.dp))
+                }
             }
         }
     } else {
         items(shown, key = { "recent/" + it.item.source + "/" + it.item.itemId }, contentType = { "item" }) { r ->
             val item = r.item
-            val play = item.toPlayItem()
+            val play = item.toPlayItem().copy(origin = ItemOrigin.SOURCE)
             val copies = gate.visible(r.otherCopies)
             val also = copies.map { SourceBadge(sourceLabel(it.source, extensions), icons[it.source]) }
-            val actions = copies.mapIndexed { i, copy -> ItemAction(stringResource(SubscriptionsRes.string.match_play_on, also[i].name), Icons.Default.PlayArrow) { open(copy.toPlayItem()) } }
+            val actions = copies.mapIndexed { i, copy -> ItemAction(stringResource(SubscriptionsRes.string.match_play_on, also[i].name), Icons.Default.PlayArrow) { open(copy.toPlayItem().copy(origin = ItemOrigin.SOURCE)) } }
             val meta = listOfNotNull(creatorLine(play), item.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ")
             MediaEntry(statuses.of(play), events.menu, { open(play) }, layout, meta = meta, actions = actions, source = SourceBadge(sourceLabel(item.source, extensions), icons[item.source], also))
         }

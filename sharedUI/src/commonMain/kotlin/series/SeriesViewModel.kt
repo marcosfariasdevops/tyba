@@ -13,6 +13,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorksState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
@@ -177,6 +180,7 @@ internal class SeriesViewModel(
     titleLanguagesUseCase: TitleLanguagesUseCase,
     inbox: InboxRepository,
     private val history: HistoryRepository,
+    private val channels: ChannelRepository,
     private val torrents: AddedTorrents,
     torrentLayer: Torrents,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
@@ -257,6 +261,23 @@ internal class SeriesViewModel(
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
         SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
     }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
+
+    // why: who published the series is known once it loads
+    private val worksOf: StateFlow<ChannelWorks?> = data.map { it.info?.series?.creator?.id }.distinctUntilChanged().map { id -> id?.let { channels.works(viewModelScope, source, it) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
+
+    /** How far back the channel of a series that was put together by names was read; without works for every other series. */
+    val works: StateFlow<WorksState> = worksOf.flatMapLatest { it?.state ?: flowOf(WorksState()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), WorksState())
+
+    /** Reads older messages of that channel, then the entries again. */
+    fun readOlder() {
+        val reading = worksOf.value?.readOlder() ?: return
+        viewModelScope.launch {
+            reading.join()
+            seriesRepository.forgetPages(source, seriesId)
+            reload()
+        }
+    }
 
     /** The stored languages the user reads, raw (comma-separated); the page resolves them against the app language. */
     val keptLanguages: StateFlow<String> = prefs.prefState(KeptLanguagesPref)

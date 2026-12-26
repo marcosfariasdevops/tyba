@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.isSecretKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.secretRefusal
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -87,6 +88,9 @@ internal class SecretSettings(private val dao: SettingsDao, private val vault: S
     suspend fun list(): List<Setting> = dao.list().mapNotNull { r -> reveal(r.key, r.value)?.let { Setting(r.key, it) } }
 
     suspend fun put(key: String, value: String) = dao.put(Setting(key, conceal(key, value)))
+
+    /** Why a value for [key] could not be stored now, or null when it could, for work that must not start if its secret has nowhere to go. */
+    suspend fun refusal(key: String): SecretFailure? = secretRefusal { conceal(key, "") }
 
     fun state(): Flow<SecretState> = combine(dao.observeAll(), failed) { rows, _ ->
         val sealed = rows.filter { it.value.startsWith(SEALED_PREFIX) }

@@ -58,9 +58,13 @@ Builds, assinatura e como a interface muda entre as plataformas: [Plataformas](d
 
 Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases): escolha o universal `tyba-<versão>-android.apk` ou o APK menor específico para a ABI do seu aparelho (`arm64-v8a`, `armeabi-v7a`, `x86_64` ou `x86`).
 
+Um cliente F-Droid também instala e atualiza o app, pelo repositório do próprio Tyba: adicione `https://marcosfariasdevops.github.io/tyba/fdroid/repo` ou use o botão da [página do projeto](https://marcosfariasdevops.github.io/tyba/pt-br/#android).
+
 ### iPhone e iPad (iOS 17+)
 
 Baixe `tyba-<versão>-ios.ipa` nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) e instale pelo computador. O arquivo não é assinado, então use uma ferramenta que o assine com a sua própria conta Apple, como o [iloader](https://github.com/nab138/iloader). O Tyba não está na App Store. Com uma conta Apple gratuita a assinatura dura 7 dias, e instalar de novo a renova.
+
+O [AltStore Classic](https://altstore.io) e o [SideStore](https://sidestore.io) também instalam e atualizam o app: adicione a fonte `https://marcosfariasdevops.github.io/tyba/altstore.json` ou use os botões da [página do projeto](https://marcosfariasdevops.github.io/tyba/pt-br/#ios).
 
 Alguns recursos ainda não existem no iOS: a lista está em [Plataformas](docs/platforms.md).
 
@@ -112,6 +116,7 @@ Alguns recursos ainda não existem no iOS: a lista está em [Plataformas](docs/p
 | Privacidade | Proxy e DNS-over-HTTPS | Proxy HTTP ou SOCKS5 para todas as requisições; presets de DNS-over-HTTPS (Cloudflare, Google, Quad9, AdGuard para anúncios e rastreadores, CleanBrowsing, OpenDNS) ou o seu próprio |
 | | WireGuard | Túnel integrado para o tráfego do próprio app, a partir de arquivos de configuração ou de uma conta Mullvad ou Windscribe; bloqueia o tráfego se cair |
 | | Bloqueio do app | Bloqueio opcional de toda a interface, com a credencial do aparelho no Android e no iOS e PIN ou senha no desktop |
+| Telegram | Seus próprios canais | Conecte sua conta com a sua própria chave de API e escolha os canais que o Tyba pode ler; ele não envia mensagens nem marca nada como lido. Os canais terminam com os anúncios que o Telegram pede que todo aplicativo mostre, e o Telegram fica sabendo quando você vê, abre ou denuncia um. O Tyba usa a API do Telegram e faz parte do ecossistema do Telegram; não é um aplicativo oficial do Telegram |
 | Em todo lugar | Idiomas | Inglês, português do Brasil e chinês simplificado; segue o sistema ou pode ser escolhido em **Configurações › Aparência e acessibilidade › Idioma do app** |
 
 <a id="extensions"></a>

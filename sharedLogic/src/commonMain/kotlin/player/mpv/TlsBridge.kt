@@ -158,7 +158,7 @@ internal class TlsBridge(private val http: HttpClient, private val headersFor: (
         val asked = withoutTls(address)
         val target = response.headers[HttpHeaders.Location]?.let { resolved(asked, it) }
         when {
-            response.status.value >= HttpStatusCode.BadRequest.value -> arrivals?.failed(asked, "answered ${response.status.value}", missing = true)
+            response.status.value >= HttpStatusCode.BadRequest.value -> arrivals?.refused(asked, response.status.value)
             response.status.value in REDIRECTS && target == null -> arrivals?.failed(asked, "redirects to no address")
             else -> arrivals?.came(asked, target)
         }

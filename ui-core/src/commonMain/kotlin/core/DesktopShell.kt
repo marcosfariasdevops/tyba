@@ -251,8 +251,9 @@ fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
  */
 @Composable
 fun FloatingPlayer(player: PlayerUi, anchor: MiniPlayerAnchor, onMove: (MiniPlayerAnchor) -> Unit, modifier: Modifier = Modifier) {
-    if (player.expanded) return
-    val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value ?: return
+    // why: at most one place draws the video, and a clip only plays in its viewer
+    if (player.expanded || player.viewing != null) return
+    val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value?.takeUnless { it.clip } ?: return
     val scope = rememberCoroutineScope()
     val shape = MaterialTheme.shapes.extraLarge
     val reduce = reduceMotion()

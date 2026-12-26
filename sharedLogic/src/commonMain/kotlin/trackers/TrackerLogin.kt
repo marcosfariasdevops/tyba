@@ -76,10 +76,13 @@ public class TrackerLogin internal constructor(
 
     private suspend fun guarded(service: TrackerService, account: suspend () -> TrackerAccount): TrackerLoginResult = runCatchingExceptions {
         val a = account()
-        val before = prefs.prefValue(trackerAccountPref(service))
-        // why: what was sent went to the account before, so another one has none of it yet
-        if (before != null && before.userName != a.userName) prefs.set(trackerPushedPref(service), emptyMap())
-        prefs.set(trackerAccountPref(service), a)
+        // why: in one transaction, so a push that still runs finds either the account before with its list or this one with its own
+        prefs.atOnce {
+            val before = prefs.prefValue(trackerAccountPref(service))
+            prefs.set(trackerAccountPref(service), a)
+            // why: what was sent went to the account before, so another one has none of it yet
+            if (before?.userName != a.userName) prefs.set(trackerPushedPref(service), emptyMap())
+        }
         pending.remove(service)
         TrackerLoginResult.SignedIn(service, a.userName)
     }.getOrElse { e ->

@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
@@ -27,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadable
@@ -42,9 +44,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.pickAudio
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playbackPrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.COMIC_ARCHIVE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicLimits
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.unpackComic
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntriesAhead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
@@ -100,6 +106,14 @@ private const val REMOVED_KEPT = 500
 /** Not finished and not going to run until it is resumed. */
 private val DownloadEntry.stopped: Boolean get() = status == DownloadStatus.PAUSED || status == DownloadStatus.FAILED || status == DownloadStatus.MISSING
 
+/** What waits while nothing can go through another device: the [sources] that did as the wait began, and the [rows], by key, that were blocked since. */
+private data class RelayWaits(
+    val sources: Set<String> = emptySet(),
+    val rows: Set<String> = emptySet(),
+    /** The app is back: a row waits only for a device of its own source ([DownloadManager.goOnWhereRelayed]). */
+    val returning: Boolean = false,
+)
+
 public class DownloadManager(
     private val db: TybaDatabase,
     private val prefs: PrefStore,
@@ -142,8 +156,8 @@ public class DownloadManager(
     /** True between [hold] and [goOn]; nothing is claimed meanwhile. Guarded by [lock]. */
     private var held = false
 
-    /** While what goes through another device waits ([holdRelayed]): the sources that did so as the wait began, or were blocked since. Null when nothing waits. */
-    private val relayedWaits = MutableStateFlow<Set<String>?>(null)
+    /** Set from [holdRelayed] to [goOnRelayed]. */
+    private val relayedWaits = MutableStateFlow<RelayWaits?>(null)
     private val _busy = MutableStateFlow(false)
 
     public fun downloads(): Flow<List<DownloadEntry>> = gatekeeper.gated(dao.observe())
@@ -164,14 +178,18 @@ public class DownloadManager(
      */
     override fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), prefs.pref(ArchiveWifiOnlyPref), torrents.ready, torrents.busy, relayedWaits) { rows, wifiOnly, torrentsReady, _, _ ->
         // why: read now, since a download that is done and its sharing are told of apart, and the worker ends at the first false
-        torrents.isBusy || rows.any { it.status == DownloadStatus.RUNNING || !(waitsForNetwork(it.source, it.kind, wifiOnly, torrentsReady) || waitsForRelay(it.source)) }
+        torrents.isBusy || rows.any { it.status == DownloadStatus.RUNNING || !(waitsForNetwork(it.source, it.kind, wifiOnly, torrentsReady) || waitsForRelay(it.source, it.itemId)) }
     }.distinctUntilChanged()
 
     /** Whether a queued row waits for the network: an archive for Wi-Fi, a torrent for one it may use, or to be turned on. */
     private fun waitsForNetwork(source: String, kind: DownloadKind, wifiOnly: Boolean, torrentsReady: Boolean) = (kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered()) || (source == TORRENT_SOURCE && !torrentsReady)
 
     // why: a source on the automatic route goes direct once its device is gone, where it was blocked before
-    private suspend fun waitsForRelay(source: String) = relayedWaits.value?.let { source in it || !isDirect(source) } == true
+    private suspend fun waitsForRelay(source: String, itemId: String): Boolean {
+        val waits = relayedWaits.value ?: return false
+        if (source !in waits.sources && downloadKey(source, itemId) !in waits.rows && isDirect(source)) return false
+        return !(waits.returning && sourceRelay.isReady(source))
+    }
 
     /** True while at least one download runs (004.5 keeps an Android foreground worker alive on it). */
     public val busy: StateFlow<Boolean> get() = _busy
@@ -278,6 +296,8 @@ public class DownloadManager(
         val key = downloadKey(item.source, item.itemId)
         if (prefs.prefValue(RemovedDownloadsPref).any { it.key == key }) return
         val plan = streamRepository.archivePlan(item, height, audioOnly) ?: return
+        // why: nobody asked for this copy, so one that may not stay leaves no failed row; a source that cannot say now is asked again by the download
+        if (runCatchingContained { sourceCalls.file(item.source, item.itemId)?.mayBeKept }.getOrNull() == false) return
         dao.upsert(item.toDownloadEntry(DownloadKind.ARCHIVE, plan.audioOnly, plan.height, clock()))
         kick()
     }
@@ -393,7 +413,7 @@ public class DownloadManager(
     /** Once per process: RUNNING rows -> QUEUED (RELAUNCH), DONE rows whose file is gone -> MISSING, start the runner, queue always-archive items whenever the feed changes. Idempotent. Not [relayed]: as after [holdRelayed]. */
     public fun start(relayed: Boolean = true) {
         if (!started.compareAndSet(false, true)) return
-        if (!relayed) relayedWaits.value = emptySet()
+        if (!relayed) relayedWaits.value = RelayWaits()
         scope.launch {
             for (e in dao.list()) {
                 val next = nextStatus(e.status, DownloadEvent.RELAUNCH)
@@ -430,7 +450,18 @@ public class DownloadManager(
     override suspend fun hold(): Unit = putBack({ held = true }) { true }
 
     /** [hold] for the rows whose source goes through another device, until [goOnRelayed]; the others go on. */
-    override suspend fun holdRelayed(): Unit = putBack({ relayedWaits.value = relayedWaits.value.orEmpty() + sourceRelay.moved.value.keys }) { waitsForRelay(it.source) }
+    override suspend fun holdRelayed() {
+        val close = {
+            val before = relayedWaits.value ?: RelayWaits()
+            relayedWaits.value = before.copy(sources = before.sources + sourceRelay.moved.value.keys, returning = false)
+        }
+        putBack(close) { waitsForRelay(it.source, it.itemId) }
+    }
+
+    override suspend fun goOnWhereRelayed() {
+        lock.withLock { relayedWaits.value = relayedWaits.value?.copy(returning = true) }
+        kick()
+    }
 
     override suspend fun goOnRelayed() {
         lock.withLock { relayedWaits.value = null }
@@ -479,7 +510,7 @@ public class DownloadManager(
         val torrentsReady = torrents.ready.first()
         val now = clock()
         for (e in dao.runnable(now)) {
-            if (e.key in running || waitsForNetwork(e.source, e.kind, wifiOnly, torrentsReady) || waitsForRelay(e.source)) continue
+            if (e.key in running || waitsForNetwork(e.source, e.kind, wifiOnly, torrentsReady) || waitsForRelay(e.source, e.itemId)) continue
             if (dao.markRunning(e.source, e.itemId) != 1) continue
             running[e.key] = null
             return e.copy(status = DownloadStatus.RUNNING)
@@ -514,6 +545,7 @@ public class DownloadManager(
             val dir = currentLocation().path.toPath().also { it.mkdirs() }
             val base = fileBase(e)
             if (e.kind == DownloadKind.ARCHIVE) evictArchive()
+            sourceCalls.file(e.source, e.itemId, e.height, e.audioOnly)?.let { return processFile(e, it, dir, base) }
             if (e.type.paged) return processChapter(e, dir, base)
             if (e.type == ContentType.BOOK) return processBook(e, dir, base)
             if (e.type.downloadsChapters) return processAudiobook(e, dir, base)
@@ -574,6 +606,59 @@ public class DownloadManager(
         }
     }
 
+    /** Saves [from] as one file, or a comic's as the chapter it holds. */
+    private suspend fun processFile(e: DownloadEntry, from: SourceFile, dir: Path, base: String) {
+        if (!from.mayBeKept) {
+            store.deletePartials(base)
+            dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, FORBIDDEN_ERROR)
+            return
+        }
+        val part = dir / "$base.part"
+        val size = totalFile(part)
+        // why: another size is another file (a different quality, or one that took its place), so what is there is not its start
+        if (!size.isFile() || size.readText() != from.size.toString()) part.deleteQuietly()
+        val comic = e.type.paged && from.extension == COMIC_ARCHIVE
+        if (comic && refused(e, base) { ComicLimits().checkFile(from.size) }) return
+        size.writeText(from.size.toString())
+        val report = reporter(e)
+        from.save(part) { done -> report(done, from.size) }
+        if (comic) return keepComic(e, part, dir, base)
+        size.deleteQuietly()
+        val file = dir / "$base.${from.extension}"
+        check(part.renameOver(file)) { "cannot move ${part.name} to ${file.name}" }
+        // why: a pause after the last byte still wins, and then the file is not a download
+        if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), encodeDetail(from.detail), null) == 0) {
+            file.deleteQuietly()
+            return
+        }
+        store.deleteReplaced(e, file)
+        if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
+    }
+
+    /** Unpacks the comic [archive] into the same folder a chapter fetched page by page gets. */
+    private suspend fun keepComic(e: DownloadEntry, archive: Path, dir: Path, base: String) {
+        val temp = chapterTempDir(dir, base)
+        // why: a page is not renamed when it is whole, so what an attempt that ended halfway left says nothing
+        temp.deleteTree()
+        temp.mkdirs()
+        var names = emptyList<String>()
+        if (refused(e, base) { names = unpackComic(archive, temp) }) return
+        writeChapterIndex(temp, names.map { PageImage(it) }, names)
+        archive.deleteQuietly()
+        totalFile(archive).deleteQuietly()
+        keepChapter(e, temp, dir, base, names)
+    }
+
+    /** Whether [check] refused the comic of [e]: another try would not help, so the row fails and nothing of it stays. */
+    private suspend fun refused(e: DownloadEntry, base: String, check: suspend () -> Unit): Boolean = try {
+        check()
+        false
+    } catch (r: ComicRejected) {
+        store.deletePartials(base)
+        dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, r.message ?: UNAVAILABLE_ERROR)
+        true
+    }
+
     private suspend fun processTorrent(e: DownloadEntry, dir: Path, base: String) {
         try {
             val there = torrents.fetch(e.itemId, e.url, dir, base, reporter(e)) { got ->
@@ -589,14 +674,21 @@ public class DownloadManager(
     }
 
     // why: with device sync closed nothing says which sources the automatic route sent through a device in an earlier run, until one is blocked
-    private suspend fun waitsForItsRelay(source: String, t: Throwable): Boolean {
-        if (relayedWaits.value == null || !looksBlocked(t) || !prefs.prefValue(SyncOnPref) || !sourceRelay.mayMove(source)) return false
-        return lock.withLock { relayedWaits.value?.let { relayedWaits.value = it + source } != null }
+    private suspend fun waitsForItsRelay(e: DownloadEntry, t: Throwable): Boolean {
+        if (relayedWaits.value == null || !looksBlocked(t) || !prefs.prefValue(SyncOnPref) || !sourceRelay.mayMove(e.source)) return false
+        return lock.withLock {
+            val waits = relayedWaits.value
+            // why: with a device there the row would not wait but start again at once, and be blocked again
+            if (waits == null || (waits.returning && sourceRelay.isReady(e.source))) return false
+            // why: the row alone, since one may be blocked for what it is (a region lock) and its source's others not
+            relayedWaits.value = waits.copy(rows = waits.rows + e.key)
+            true
+        }
     }
 
     private suspend fun recordFailedAttempt(e: DownloadEntry, t: Throwable) {
         val row = dao.get(e.source, e.itemId)?.takeIf { it.status == DownloadStatus.RUNNING } ?: return
-        if (waitsForItsRelay(e.source, t)) {
+        if (waitsForItsRelay(e, t)) {
             dao.requeueIfRunning(e.source, e.itemId, row.attempts, 0)
             return
         }
@@ -628,8 +720,13 @@ public class DownloadManager(
         val have = pages.images.indices.count { (temp / pageFileName(it, count, pages.images[it].url)).exists() }
         dao.setPages(e.source, e.itemId, have, count)
         val relay = sourceRelay.proxyFor(e.source)
-        val names = fetchChapter(relay?.http ?: http, pages, temp) { done -> dao.setPages(e.source, e.itemId, done, count) }
+        val names = fetchChapter(relay?.http ?: http, pages, temp, { sourceCalls.picture(e.source, it) }) { done -> dao.setPages(e.source, e.itemId, done, count) }
         writeChapterIndex(temp, pages.images, names)
+        keepChapter(e, temp, dir, base, names)
+    }
+
+    /** Makes the folder [temp], with every page of [names] in it, the finished chapter of [e]. */
+    private suspend fun keepChapter(e: DownloadEntry, temp: Path, dir: Path, base: String, names: List<String>) {
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
             temp.deleteTree()
             return
@@ -639,7 +736,7 @@ public class DownloadManager(
         check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val size = names.sumOf { (folder / it).size() }
         // why: a pause after the check above still wins, and then the folder is not a download
-        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, clock()) == 0) folder.deleteTree() else store.deleteReplaced(e, folder)
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, names.size, clock()) == 0) folder.deleteTree() else store.deleteReplaced(e, folder)
     }
 
     // why: chapters go to `<base>.audiobook.part`, one file each, and the folder is renamed only when all are there, so a half book never looks finished (ADR 0010 and docs/library.md)

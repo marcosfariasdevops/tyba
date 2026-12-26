@@ -56,17 +56,24 @@ class DesktopDownloadHost(
         val relay = currentCoroutineContext()[RelayContext]?.proxy
         DownloadBridge(network.okHttp(relay)) { hop -> requestHeadersFor(hop, headers) }.use { bridge ->
             val input = bridge.url(url)
-            val streams = parseProbe(run(ffprobe, probeArgs(input), bridge.address))
-            val indexes = pickManifestStreams(streams, maxHeight, audioOnly)
+            val probe = run(ffprobe, probeArgs(input), bridge.address)
+            val indexes = pickManifestStreams(parseProbe(probe), maxHeight, audioOnly)
             if (indexes.isEmpty()) throw IOException("no streams in manifest")
-            bridge.startSaving()
+            val apart = isDash(probe)
+            bridge.startSaving(tracksEndApart = apart)
             try {
-                run(ffmpeg, manifestArgs(input, indexes, out.toString()), bridge.address) { line -> progressBytes(line)?.let(onProgress) }
+                run(ffmpeg, manifestArgs(input, indexes, out.toString(), apart), bridge.address) { line ->
+                    progressBytes(line)?.let { bytes ->
+                        // why: ffmpeg has its streams before it writes the head of the file
+                        if (bytes > 0) bridge.streamsChosen()
+                        onProgress(bytes)
+                    }
+                }
             } catch (e: IOException) {
                 throw bridge.lost ?: e
             }
             // why: ffmpeg skips a segment it could not get and exits with 0, and a damaged file is worse than a failed download
-            bridge.lost?.let { throw it }
+            bridge.finish()?.let { throw it }
         }
     }
 

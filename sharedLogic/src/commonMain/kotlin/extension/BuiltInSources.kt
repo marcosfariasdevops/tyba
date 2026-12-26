@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -10,12 +11,18 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorkSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import okio.ByteString
+import okio.IOException
 
 // why: an extension's id starts with a letter or a digit (requireLoadable), so nothing installed, restored or synced can have an id with this mark
 private const val BUILT_IN_MARK = '@'
@@ -35,6 +42,8 @@ internal fun namesBuiltIn(name: String): Boolean = name.startsWith(BUILT_IN_MARK
  * Sources the app has itself, written in Kotlin, under one [id] as an extension has its own (docs/extensions.md). They are the app's code, so
  * they have no signature, trust, domain allowlist or relay. Whoever provides them adds them to Koin under a type of its own, bound to this one
  * (`single { MySources(get()) } bind BuiltInSources::class`); [SourceCalls] then opens them by id for every repository.
+ *
+ * A creator id of theirs holds no colon, and the id of a work, such as a series, begins with it and a colon, so whatever knows only the work finds the creator.
  */
 public interface BuiltInSources {
     /** `@` and then what an extension's id may have, such as `@name`; [LOCAL_SOURCE] and [TORRENT_SOURCE] are taken. */
@@ -47,6 +56,15 @@ public interface BuiltInSources {
     public val sources: Flow<List<BrowseSource>>
 
     /**
+     * What the content gate goes by: [sources], and those the person chose that are away for now, as after a sign-out. What was stored of
+     * them stays as sensitive as they are. The same rules as for [sources].
+     */
+    public val rated: Flow<List<BrowseSource>> get() = sources
+
+    /** Whether the pages and headers it answers may be stored, which also sends them to the paired devices (docs/network.md). Without it the keys of its sources stay on this device too. */
+    public val keepsPages: Boolean get() = true
+
+    /**
      * Opens [sourceId], one of [sources], for a call or a batch, which closes it. It is null for a call that names only an item, a creator or
      * a work (a feed refresh, a download), so [id] alone has to be enough to find one. Such an id may be of a source that is not in [sources]
      * any more, or come from sync, a backup or a watch together host: the provider itself refuses what the person has not picked.
@@ -57,6 +75,36 @@ public interface BuiltInSources {
      * A call must end by itself: no limit is set on it here.
      */
     public suspend fun open(sourceId: String?): ExtensionRuntime?
+
+    /**
+     * What this device lacks to answer for a creator, for the person to set up, as a [BuiltInFailure]; without a creator, for any. Null when it
+     * lacks nothing, or when it cannot be set up here, which reads as an extension that is not installed. Again on each change, as [sources].
+     */
+    public val lacks: Flow<(creatorId: String?) -> IOException?> get() = flowOf { null }
+
+    /**
+     * What plays [itemId] when it reaches the players through the app rather than from an address of its own: the caller closes
+     * [ResolvedMedia.arriving]. Null when it plays as a source's streams do, through [open]. It is never asked for a download.
+     */
+    public suspend fun play(itemId: String): ResolvedMedia? = null
+
+    /**
+     * [itemId] as a file the provider saves by itself, no taller than [height] where there is a choice (null: as it was published), with
+     * its sound only when [audioOnly] and it can. Null when it downloads as a source's streams, pages or books do, through [open].
+     */
+    public suspend fun file(itemId: String, height: Int?, audioOnly: Boolean): SourceFile? = null
+
+    /** The picture of an item or a page named by [url] when it is an address of the provider's own; null for one on the web. */
+    public suspend fun picture(url: String): ByteString? = null
+
+    /** The pictures, videos, sounds and files its creators publish, in one list; null when it has no such list. */
+    public val media: MediaSource? get() = null
+
+    /** The works it finds among what its creators publish; null when it has none, or says itself what belongs to a work. */
+    public val works: WorkSource? get() = null
+
+    /** The ads its service has the app show; null for one that has none. */
+    public val ads: AdSource? get() = null
 }
 
 /** The registered [BuiltInSources], by id. */
@@ -72,22 +120,65 @@ public class BuiltInSourceRegistry internal constructor(
 
     /** Every built-in source there is now, again on each change. */
     public val sources: Flow<List<BrowseSource>>
-        get() = if (byId.isEmpty()) flowOf(emptyList()) else combine(byId.values.map { it.own() }) { it.toList().flatten() }
+        get() = all { it.sources }
+
+    /** See [BuiltInSources.rated]. */
+    internal val rated: Flow<List<BrowseSource>> get() = all { it.rated }
 
     /** The sources of [id] now; empty when it is not registered. */
-    internal suspend fun of(id: String): List<BrowseSource> = byId[id]?.own()?.first().orEmpty()
+    internal suspend fun of(id: String): List<BrowseSource> = byId[id]?.let { it.own(it.sources) }?.first().orEmpty()
+
+    /** See [BuiltInSources.picture]. */
+    internal suspend fun picture(source: String, url: String): ByteString? = byId[parseSourceKey(source).first]?.picture(url)
+
+    /** See [BuiltInSources.media]. */
+    internal fun media(source: String): MediaSource? = byId[parseSourceKey(source).first]?.media
+
+    /** See [BuiltInSources.works]. */
+    internal fun works(source: String): WorkSource? = byId[parseSourceKey(source).first]?.works
+
+    /** See [BuiltInSources.ads]. */
+    internal fun ads(source: String): AdSource? = byId[parseSourceKey(source).first]?.ads
+
+    /** The creators chosen in each source that has any ([MediaSource.creators]), by its id. */
+    internal val mediaCreators: Flow<Map<String, List<CreatorRef>>>
+        get() = byId.values.mapNotNull { p -> p.media?.let { m -> m.creators.map { p.id to it } } }.let { all -> if (all.isEmpty()) flowOf(emptyMap()) else combine(all) { each -> each.filter { it.second.isNotEmpty() }.toMap() } }
+
+    /** Whether the pages of [source], an id or a [sourceKey], may be stored; an extension's always. */
+    internal fun keepsPages(source: String): Boolean = byId[parseSourceKey(source).first]?.keepsPages != false
+
+    /** See [BuiltInSources.play]; null too for a [source] that is not here now. */
+    internal suspend fun play(source: String, itemId: String): ResolvedMedia? = parseSourceKey(source).first.let { id -> if (of(id).isEmpty()) null else byId.getValue(id).play(itemId) }
+
+    /** See [BuiltInSources.file]; null too for a [source] that is not here now. */
+    internal suspend fun file(source: String, itemId: String, height: Int?, audioOnly: Boolean): SourceFile? = parseSourceKey(source).first.let { id -> if (of(id).isEmpty()) null else byId.getValue(id).file(itemId, height, audioOnly) }
 
     /** Opens [sourceId] of [id]; null when it is not there now. */
     internal suspend fun open(id: String, sourceId: String?): ExtensionRuntime? = if (of(id).pick(sourceId) == null) null else byId.getValue(id).open(sourceId)
 
+    /** See [BuiltInSources.lacks]. */
+    internal val lacks: Flow<(source: String, creatorId: String?) -> IOException?>
+        get() = if (byId.isEmpty()) {
+            flowOf { _, _ -> null }
+        } else {
+            combine(byId.values.map { p -> p.lacks.map { p.id to it } }) { all ->
+                val byProvider = all.toMap()
+                return@combine { source: String, creatorId: String? -> byProvider[parseSourceKey(source).first]?.invoke(creatorId) }
+            }
+        }
+
+    internal suspend fun lacks(source: String, creatorId: String?): IOException? = byId[parseSourceKey(source).first]?.lacks?.first()?.invoke(creatorId)
+
+    private fun all(which: (BuiltInSources) -> Flow<List<BrowseSource>>) = if (byId.isEmpty()) flowOf(emptyList()) else combine(byId.values.map { it.own(which(it)) }) { it.toList().flatten() }
+
     // why: a provider speaks only for its own id
-    private fun BuiltInSources.own(): Flow<List<BrowseSource>> = sources.map { all -> all.filter { it.extensionId == id } }
+    private fun BuiltInSources.own(sources: Flow<List<BrowseSource>>): Flow<List<BrowseSource>> = sources.map { all -> all.filter { it.extensionId == id } }
 }
 
 /** The source [sourceId] names; the first one without it, as an extension's default source is. */
 internal fun List<BrowseSource>.pick(sourceId: String?): BrowseSource? = firstOrNull { sourceId == null || it.sourceId == sourceId }
 
-/** One entry per built-in id, with the most adult audience among its sources: what counts where only the id is known, as in a stored row. */
+/** One entry per id, an extension's or a built-in one, with the most adult audience among its sources: what counts where only the id is known, as in a stored row. */
 internal fun List<BrowseSource>.byIdAlone(): List<BrowseSource> = groupBy { it.extensionId }.values.map { own -> own.maxBy { it.audience }.copy(sourceId = null) }
 
 /**

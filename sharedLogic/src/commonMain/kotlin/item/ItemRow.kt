@@ -55,7 +55,7 @@ public fun ItemRow.toPlayItem(): PlayItem = when (this) {
     else -> converted()
 }
 
-private fun ItemRow.converted() = PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating, kind = itemKind)
+private fun ItemRow.converted() = PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating, kind = itemKind, origin = ItemOrigin.ROW)
 
 /** The playlist row for this item at [position]. */
 public fun ItemRow.toPlaylistEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry = PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry, thumbnails, contentRating, kind = itemKind)

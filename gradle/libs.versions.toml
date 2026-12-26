@@ -26,6 +26,8 @@ lifecycle = "2.11.0"
 savedstate = "1.4.0"
 icons = "1.7.3"
 quickjs = "1.0.18"
+# why: ADR 0029, TDLib for Kotlin with its native libraries for Android and the desktops (Apache-2.0); behind TelegramClient, so another one changes only the adapter
+tdl = "20.0.0"
 ktor = "3.6.1"
 # why: #1625, only the iOS target of -Pios uses it (Apache-2.0)
 cryptography = "0.6.0"
@@ -124,6 +126,7 @@ savedstate = { module = "org.jetbrains.androidx.savedstate:savedstate", version.
 navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
 material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "icons" }
 material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "icons" }
+tdl-coroutines = { module = "dev.g000sha256:tdl-coroutines", version.ref = "tdl" }
 quickjs = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjs" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 cryptography-provider-cryptokit = { module = "dev.whyoleg.cryptography:cryptography-provider-cryptokit", version.ref = "cryptography" }

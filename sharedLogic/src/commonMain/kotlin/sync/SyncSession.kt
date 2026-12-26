@@ -42,6 +42,14 @@ internal interface MessageChannel {
 /** How long closing a connection waits for the peer's close_notify. */
 private const val CLOSE_WAIT_MILLIS = 1
 
+/** Closes this socket without waiting for the peer, which also ends a dial, handshake, read or write under way on it. Never throws. */
+internal fun TlsSocket.closeNow() {
+    // why: closing a TLS socket reads until the peer answers its close_notify or the read timeout ends, and a peer waiting on its
+    // user (a pairing code, up to 2 min) or a silent member (90 s) answers late. Nothing is read after close, so the wait is cut short (#541)
+    runCatching { soTimeout = CLOSE_WAIT_MILLIS }
+    runCatching { close() }
+}
+
 /** The production [MessageChannel]: length-prefixed frames over a TLS socket. */
 internal class SocketChannel(private val socket: TlsSocket, private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : MessageChannel {
     private val writeLock = Mutex()
@@ -59,12 +67,7 @@ internal class SocketChannel(private val socket: TlsSocket, private val ioDispat
     }
 
     override suspend fun receive(): Message? = withContext(ioDispatcher) { socket.input.readMessage(maxFrameBytes) }
-    override fun close() {
-        // why: closing a TLS socket reads until the peer answers its close_notify or the read timeout ends, and a peer waiting on its
-        // user (a pairing code, up to 2 min) or a silent member (90 s) answers late. Nothing is read after close, so the wait is cut short (#541)
-        runCatching { socket.soTimeout = CLOSE_WAIT_MILLIS }
-        runCatching { socket.close() }
-    }
+    override fun close() = socket.closeNow()
     override fun readTimeout(millis: Int) {
         runCatching { socket.soTimeout = millis }
     }

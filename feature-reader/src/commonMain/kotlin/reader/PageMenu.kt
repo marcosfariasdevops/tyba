@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_page_save
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_page_share
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PageActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.encodePng
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

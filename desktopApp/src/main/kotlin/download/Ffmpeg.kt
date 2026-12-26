@@ -19,8 +19,8 @@ private val LOCAL_INPUT = listOf("-protocol_whitelist", "file")
 /** ffmpeg args that join [video] and [audio] (local files only) into [out] (Matroska, stream copy). */
 internal fun muxArgs(video: String, audio: String, out: String): List<String> = listOf("-hide_banner", "-nostdin", "-y") + LOCAL_INPUT + listOf("-i", video) + LOCAL_INPUT + listOf("-i", audio) + listOf("-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-f", "matroska", out)
 
-/** ffprobe args (network inputs only) listing the streams of [url] as `[STREAM]` blocks of key=value lines. */
-internal fun probeArgs(url: String): List<String> = listOf("-v", "error") + NETWORK_INPUT + listOf("-show_entries", "stream=index,codec_type,height,bit_rate", "-of", "default", "-i", url)
+/** ffprobe args (network inputs only) listing the streams of [url] as `[STREAM]` blocks of key=value lines, and its format in a `[FORMAT]` block. */
+internal fun probeArgs(url: String): List<String> = listOf("-v", "error") + NETWORK_INPUT + listOf("-show_entries", "stream=index,codec_type,height,bit_rate:format=format_name", "-of", "default", "-i", url)
 
 /** Parses ffprobe's default writer output ("[STREAM]", "index=0", "codec_type=video", "height=1080", "bit_rate=N/A", "[/STREAM]"). */
 internal fun parseProbe(output: String): List<ManifestStream> {
@@ -48,9 +48,17 @@ internal fun parseProbe(output: String): List<ManifestStream> {
     return out
 }
 
-/** ffmpeg args that save [url] (HLS/DASH) into [out] (Matroska, stream copy), mapping [indexes], progress as key=value on stdout. */
-internal fun manifestArgs(url: String, indexes: List<Int>, out: String): List<String> = listOf("-hide_banner", "-nostdin", "-y") + NETWORK_INPUT + listOf("-i", url) +
-    indexes.flatMap { listOf("-map", "0:$it") } + listOf("-c", "copy", "-f", "matroska", "-progress", "pipe:1", "-nostats", out)
+/** Whether ffprobe's [output] names a DASH manifest. */
+internal fun isDash(output: String): Boolean = output.lineSequence().any { it.trim() == "format_name=dash" }
+
+/**
+ * ffmpeg args that save [url] (HLS/DASH) into [out] (Matroska, stream copy), mapping [indexes], progress as key=value on stdout. [apart]: with an
+ * input for each of them, which reads only that stream.
+ */
+// why: ffmpeg ends a DASH input with the first track that ends, so in one input a track that ends early cuts the others off
+internal fun manifestArgs(url: String, indexes: List<Int>, out: String, apart: Boolean = false): List<String> = listOf("-hide_banner", "-nostdin", "-y") +
+    List(if (apart) indexes.size else 1) { NETWORK_INPUT + listOf("-i", url) }.flatten() +
+    indexes.flatMapIndexed { input, index -> listOf("-map", "${if (apart) input else 0}:$index") } + listOf("-c", "copy", "-f", "matroska", "-progress", "pipe:1", "-nostats", out)
 
 /** The byte count of a `-progress` line ("total_size=12345"), else null. */
 internal fun progressBytes(line: String): Long? = if (line.startsWith("total_size=")) line.substringAfter('=').trim().toLongOrNull() else null

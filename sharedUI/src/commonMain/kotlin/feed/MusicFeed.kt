@@ -67,7 +67,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_artists
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_new_releases
@@ -100,14 +99,14 @@ internal fun List<MusicShelfContent>.withoutHiddenCards(): List<MusicShelfConten
             when (shelf.shelf) {
                 MusicShelf.ARTISTS -> {
                     val artists = shelf.artists.mapNotNull { artist ->
-                        val items = artist.items.filter { gate.shows(it.source, it.contentRating) }
+                        val items = artist.items.filter { gate.visibility(it) != ContentVisibility.HIDE }
                         if (items.isEmpty()) null else artist.copy(items = items)
                     }
                     if (artists.isEmpty()) null else shelf.copy(artists = artists)
                 }
 
                 else -> {
-                    val items = shelf.items.filter { gate.shows(it.source, it.contentRating) }
+                    val items = shelf.items.filter { gate.visibility(it) != ContentVisibility.HIDE }
                     if (items.isEmpty()) null else shelf.copy(items = items)
                 }
             }
@@ -212,7 +211,7 @@ private fun ArtistsRow(artists: List<MusicArtist>, margin: Dp, onOpenArtist: (Mu
 internal fun MusicArtistCard(artist: MusicArtist, onClick: () -> Unit) {
     val gate = LocalContentGate.current
     val blurred = remember(artist, gate) {
-        artist.items.isNotEmpty() && artist.items.all { gate.visibility(it.source, it.contentRating) == ContentVisibility.BLUR }
+        artist.items.isNotEmpty() && artist.items.all { gate.visibility(it) == ContentVisibility.BLUR }
     }
     ArtistCard(artist.name, artist.avatar, artist.source, blurred, Modifier.testTag("music-artist/${artist.creatorId}"), onClick)
 }

@@ -31,6 +31,8 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.DpRect
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -47,6 +49,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentGateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -65,6 +70,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -130,7 +136,7 @@ globalThis.extension = {
                         onDispose { dispatcher?.removeInput(input) }
                     }
                     systemBack = { input.backCompleted() }
-                    ChannelScreen(route, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel })
+                    ChannelScreen(route, {}, onView = {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel })
                 }
             }
         }
@@ -139,6 +145,19 @@ globalThis.extension = {
 
     // why: a card is read by one description, a row by its texts
     private fun item(title: String) = hasText(title, substring = true) or hasContentDescription(title, substring = true)
+
+    // why: #1739 counts a stored row by its extension's most adult source; what a page fetches from a source is not one
+    @Test fun aChannelPageOfAGeneralSourceBesideAnAdultOneShowsItsUploads() = runComposeUiTest(420, 1000) {
+        val graph = testGraph()
+        val manifest = """{"id":"t.ext","name":"Lamp Source","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"],"sources":[{"id":"calm","name":"Calm"},{"id":"night","name":"Night","audience":"adult"}]}"""
+        val gate = runBlocking {
+            graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
+            graph.gatekeeper.contentGate().first()
+        }
+        open(graph, remote, gate = gate)
+        waitUntilAtLeastOneExists(item("First film"), 10_000)
+        onAllNodesWithTag("gate-empty").assertCountEquals(0)
+    }
 
     @Test fun theSourcesTabsAndAboutAreOneRowAndTheNameShowsOnce() = runComposeUiTest(420, 1000) {
         open(remoteGraph(), remote)
@@ -446,6 +465,19 @@ globalThis.extension = {
         onAllNodes(item("Lantern Films"), useUnmergedTree = true).assertCountEquals(0)
     }
 
+    @Test fun anAdultChannelOfTheAppsOwnSourceIsMaskedAndTheOneBesideItIsNot() {
+        val own = FakeBuiltInSources("@own").apply { sources.value = listOf(listed("calm"), listed("night", Audience.ADULT)) }
+        val gate = contentGateOf(ContentRating.PORNOGRAPHIC, sfwMode = true, SfwStyle.BLUR, own.sources.value + own.sources.value.last().copy(sourceId = null))
+        for ((channel, named) in listOf("night" to false, "calm" to true)) {
+            runComposeUiTest(420, 1000) {
+                open(testGraph(builtInSources = listOf(own)), ChannelRoute("@own", channel, "Channel $channel"), gate = gate)
+                waitUntilAtLeastOneExists(hasTestTag("detail-follow"), 10_000)
+                waitForIdle()
+                assertEquals(named, onAllNodes(item("Channel $channel"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(), channel)
+            }
+        }
+    }
+
     @Test fun aChannelLeftFarDownOpensAgainOnTheSameUpload() = runComposeUiTest(420, 1000) {
         val graph = localGraph(alpha)
         runBlocking {
@@ -456,7 +488,7 @@ globalThis.extension = {
         val page = ReopenedPage()
         setContent {
             TestHost(graph) {
-                page.Content { ChannelScreen(local, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, local) }) }
+                page.Content { ChannelScreen(local, {}, onView = {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, local) }) }
             }
         }
         waitUntilAtLeastOneExists(item("Upload 10"), 5_000)
