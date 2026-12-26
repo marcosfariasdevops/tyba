@@ -18,7 +18,7 @@ sequenceDiagram
     UI->>PC: open(PlayItem, startMillis)
     PC->>Lib: resolveMedia(item, partIndex)
     Note over Lib: finished download or archive first, then RSS enclosure, else the extension
-    Lib->>Ext: detail(itemId) and streams(itemId)
+    Lib->>Ext: detail(itemId), with streams(itemId) beside it
     alt start fails
         Lib-->>PC: typed failure
         PC-->>UI: NowPlaying.error, transient errorCause, failed start args
@@ -28,6 +28,9 @@ sequenceDiagram
         Lib-->>PC: ResolvedMedia
         PC->>HR: resumePosition(item)
         PC->>Eng: load(MediaSource) then play()
+        opt streams came first and the item plays alone
+            Lib-->>PC: ResolvedMedia.later: the detail, put on NowPlaying without a load
+        end
         opt podcast episode that is not downloaded
             Lib-->>PC: podcastExtras: chapters and transcript, each as it comes
             PC->>Eng: addSubtitles(track, lines) for the transcript
@@ -45,6 +48,9 @@ sequenceDiagram
 
 `resolveMedia` tries a finished download (an archived item is one), then an RSS enclosure (`RSS_SOURCE`), then the extension. A stream that is not a web address is rejected (`ExtensionRejected`). With a paired device's relay on, `MediaSource.relay` carries it to the engine. `recordProgress` returns without a write when `recordsHistory(item.source)` is false.
 
+- **Streams beside the detail.** A video, live or music item of an extension has `streams(itemId)` asked for together with `detail(itemId)`, each in a runtime of its own (`besideDetail`). The own streams serve an item without parts; when they fail at once they are asked for again behind the detail, in its runtime, as a source may build on what its detail stored. An audiobook, a part, a download, an item played in parts before, a source being paced and one with a WebView keep one call after the other.
+  - A video or live item starts 250 ms after its streams when the detail is still out (`playsAlone`), or up to 2 s after them on a busy device (four times what the engine took to open), and `PlayerController.complete` adds chapters, facts, up next and its entry when it comes, only to the playback that asked. If it then tells of parts, the item starts over at its part, as if the detail had come first: a part without streams is the error shown. Next waits for it when nothing is queued, previous never does. The detail comes first where it can change what plays or how: an episode, an album, a source with an item played in parts here or seen with parts since the app started, music set to play as sound only, a source with picks kept for a series, and a watch session.
+  - Nothing checks an item's age rating between its detail and its start: an item that was opened plays, and the gate acts where items are listed ([library](library.md)).
 - **Desktop session media bridge.** When `MediaSource` carries `ExtensionRequestHeaders` (an extension `webview` session merged into `Streams.playerHeaders`), `MpvEngine` opens `SessionMediaBridge` for that load: source, extra audio, subtitles and HLS/DASH resources use high-entropy opaque loopback routes, mpv connects to 127.0.0.1 with the bridge as its `http-proxy` too, so it opens nothing else, and no header args, and the bridge resolves headers per redirect hop over `AppNetwork.okHttp(relay)`, forwards Range/HEAD, streams bodies and rewrites HLS/DASH manifests (bounded size, safe XML, fail-closed routing). It closes the bridge and cancels calls on stop, release or the next source load; non-session media keeps the existing headers, relay and `ProxyBridge` path.
 - **A podcast's chapters and transcript** come after the sound: the controller loads the enclosure at once, then puts each on `NowPlaying` as it comes (`podcastExtras`), without a load or a seek, and gives up on both when the item changes or closes. The transcript becomes one more subtitle track (`PlayerEngine.addSubtitles`), and shows by itself when its language is the one picked last and no captions show yet. mpv adds the file to the one it plays (`sub-add`), once that is open. ExoPlayer takes a subtitle only with a new source, so `Media3Engine` lists the track and draws its lines by the player's clock (`AddedCaptions.kt`). A later reload has the track in its `MediaSource`.
 - **Files that are still arriving.** `FileServer` gives the players an address for an `ArrivingFile`, whose readers wait for their bytes, and `MediaSource.servedBy` tells the engine. Each reader starts at the first byte wanted; a seek closes it and stops what it waited for. The engine opens nothing else for such a source, whatever the file names, and the wait has no time limit of its own (on Android, Media3 gives up after ten minutes without progress).

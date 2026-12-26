@@ -96,6 +96,9 @@ public interface HistoryRepository {
 
     public fun observePartProgress(source: String, itemId: String): Flow<Map<String, PartProgress>>
 
+    /** Whether any item of [source] was played in parts here, so another of its items may have parts too. */
+    public suspend fun playedParts(source: String): Boolean
+
     /** The part to resume: the history row's partId; if that part is finished, the next id in [partIds]; null when there is no row or the id is gone. */
     public suspend fun resumePart(item: PlayItem, partIds: List<String>): String?
 
@@ -262,6 +265,8 @@ public class RoomHistoryRepository(
     override suspend fun partProgress(source: String, itemId: String): Map<String, PartProgress> = db.partProgress().forItem(source, itemId).associateBy { it.partId }
 
     override fun observePartProgress(source: String, itemId: String): Flow<Map<String, PartProgress>> = db.partProgress().observeForItem(source, itemId).map { rows -> rows.associateBy { it.partId } }
+
+    override suspend fun playedParts(source: String): Boolean = db.partProgress().anyOfSource(source)
 
     override suspend fun resumePart(item: PlayItem, partIds: List<String>): String? {
         val id = db.history().get(item.source, item.itemId)?.partId ?: return null

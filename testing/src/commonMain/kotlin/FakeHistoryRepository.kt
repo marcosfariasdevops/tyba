@@ -77,6 +77,8 @@ public class FakeHistoryRepository(rows: List<HistoryEntry> = emptyList(), devic
 
     override fun observePartProgress(source: String, itemId: String): Flow<Map<String, PartProgress>> = unfaked()
 
+    override suspend fun playedParts(source: String): Boolean = unfaked()
+
     override suspend fun resumePart(item: PlayItem, partIds: List<String>): String? = unfaked()
 
     override suspend fun resumePartPosition(item: PlayItem, partId: String): Long = unfaked()
