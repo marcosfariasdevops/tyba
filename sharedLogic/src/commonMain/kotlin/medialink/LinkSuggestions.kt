@@ -289,8 +289,7 @@ public fun nameCandidates(subscriptions: List<Subscription>, links: MediaLinks, 
         for (j in i + 1 until channels.size) {
             val a = channels[i]
             val b = channels[j]
-            // why: with thousands of follows there are millions of pairs, and nearly all of them end at this cheap refusal
-            if (!names[i].same(names[j]) || a.source == b.source) continue
+            if (a.source == b.source || !names[i].same(names[j])) continue
             if (settled(a, b, links, dismissed)) continue
             out += a to b
         }

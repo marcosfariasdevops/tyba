@@ -108,6 +108,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -126,10 +127,16 @@ fun SubscriptionsScreen(onManageGroups: () -> Unit, onBack: () -> Unit, modifier
 
 /** Where the grid of follows stands when its rows, their order or the suggested links above them change. */
 private class ListPlace {
-    /** The person pressed the list, so nothing may move under the finger any more. */
+    /** The person pressed or scrolled the list, so nothing may move under the finger or the cursor any more. */
     var held = false
     private var sort: SubscriptionSort? = null
     private var suggested = false
+
+    /** Takes the list as held once it has left its start: a wheel, a key and the scrollbar scroll it with no press on it. */
+    suspend fun watch(grid: LazyGridState) {
+        snapshotFlow { grid.canScrollBackward }.first { it }
+        held = true
+    }
 
     /** Keeps the start of the list in view through a change; [suggests] is whether the suggested links have their entry above the first follow. */
     fun keep(grid: LazyGridState, order: SubscriptionSort, suggests: Boolean) {
@@ -213,6 +220,7 @@ private fun SubscriptionsContent(
     }
 
     val place = remember { ListPlace() }
+    LaunchedEffect(gridState) { place.watch(gridState) }
     SideEffect(rows, state.sort, suggested > 0) { if (loaded != null) place.keep(gridState, state.sort, suggested > 0) }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
