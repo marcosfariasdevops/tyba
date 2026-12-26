@@ -187,7 +187,8 @@ class FeedTest {
         val day = 86_400_000L
         val l = testGraph(HttpClient(MockEngine { respond(RSS) }) { expectSuccess = true }, now = 200 * day)
         l.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://h/good", "Good"))
-        l.db.feed().upsertAll(listOf(item("old", RSS_SOURCE, "https://h/good").copy(fetchedAtMillis = 200 * day - 91 * day), item("fresh", RSS_SOURCE, "https://h/good").copy(fetchedAtMillis = 200 * day - 1 * day)))
+        // why: a stamp can be a week older than the last refresh that found the item, and the item is kept 90 days from that
+        l.db.feed().upsertAll(listOf(item("old", RSS_SOURCE, "https://h/good").copy(fetchedAtMillis = 200 * day - 98 * day), item("fresh", RSS_SOURCE, "https://h/good").copy(fetchedAtMillis = 200 * day - 96 * day)))
         l.feed.refresh()
         assertTrue("old" !in l.db.feed().observe().first().map { it.itemId })
         assertTrue("fresh" in l.db.feed().observe().first().map { it.itemId })

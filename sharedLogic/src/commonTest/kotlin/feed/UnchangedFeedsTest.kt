@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
@@ -194,19 +195,54 @@ class UnchangedFeedsTest {
         assertEquals(before.copy(lastRefreshMillis = now), lib.db.subscriptions().get(RSS_SOURCE, URL))
     }
 
-    @Test fun onceADayTheWholeFeedIsAskedForAndItsRowsCountAsFetched() = runBlocking<Unit> {
+    @Test fun onceADayTheWholeFeedIsAskedForAndOnceAWeekItsRowsCountAsFetched() = runBlocking<Unit> {
         settled()
+        val first = now
         round(23 * HOUR)
         assertNotNull(lastAsked()[HttpHeaders.IfNoneMatch])
-        assertEquals(START + HOUR, rows().getValue("one").fetchedAtMillis)
         round(HOUR)
         assertNull(lastAsked()[HttpHeaders.IfNoneMatch])
         assertNull(lastAsked()[HttpHeaders.IfModifiedSince])
+        assertTrue(rows().values.all { it.fetchedAtMillis == first })
+        round(5 * DAY)
+        assertTrue(rows().values.all { it.fetchedAtMillis == first })
+        round(DAY)
         assertFalse(wroteRows())
         assertTrue(rows().values.all { it.fetchedAtMillis == now })
         round()
         assertNotNull(lastAsked()[HttpHeaders.IfNoneMatch])
         assertFalse(wroteRows())
+    }
+
+    @Test fun aNewEpisodeWritesOneRowAndTheNextRoundFindsTheFeedUnchanged() = runBlocking<Unit> {
+        settled()
+        // why: the episode left the feed as another came, as in a feed that lists only its newest ones
+        body = rss("three", "one")
+        etag = "\"v2\""
+        round()
+        val kept = rows()
+        assertEquals(setOf("one", "two", "three"), kept.keys)
+        assertEquals(kept.getValue("one").fetchedAtMillis, kept.getValue("three").fetchedAtMillis)
+        editTitles()
+        round()
+        assertEquals("\"v2\"", lastAsked()[HttpHeaders.IfNoneMatch])
+        assertFalse(wroteRows())
+    }
+
+    @Test fun anEpisodeThatLeftAFeedThatGoesOnIsPrunedAfterNinetyDays() = runBlocking<Unit> {
+        settled()
+        val left = now
+        var n = 0
+        while (now - left < 89 * DAY) {
+            body = rss("one", "new${n++}")
+            etag = "\"n$n\""
+            round(3 * DAY)
+            assertTrue("one" in rows())
+            if (now - left < 90 * DAY) assertTrue("two" in rows())
+        }
+        round(9 * DAY)
+        assertFalse("two" in rows())
+        assertTrue("one" in rows())
     }
 
     @Test fun aServerThatChangesItsTagEveryTimeKeepsNoChainPastADay() = runBlocking<Unit> {
@@ -281,12 +317,62 @@ class UnchangedFeedsTest {
         assertTrue(wroteRows())
     }
 
-    @Test fun rowsAPeerWroteAreReadAgain() = runBlocking<Unit> {
+    /** Two devices that hold the same rows; [writes] runs on the other one and its changes come back here. */
+    private suspend fun peerWrites(writes: suspend (TestGraph) -> Unit) {
+        val here = SyncStore(lib.db).also { it.start("a") }
+        val peer = testGraph(clock = { now })
+        val there = SyncStore(peer.db).also { it.start("b") }
+        there.apply(here.after(0, "b", 1000))
+        val seq = there.lastSeq()
+        writes(peer)
+        here.apply(there.after(seq, "a", 1000))
+    }
+
+    @Test fun aTitleAPeerWroteWithTheSameStampIsCorrected() = runBlocking<Unit> {
+        follow()
+        round()
+        val before = rows()
+        peerWrites { peer -> peer.db.feed().upsertAll(peer.db.feed().list().filter { it.itemId.endsWith("#two") }.map { it.copy(title = EDITED) }) }
+        assertEquals(EDITED, rows().getValue("two").title)
+        round()
+        assertNull(lastAsked()[HttpHeaders.IfNoneMatch])
+        assertEquals(before, rows())
+        round()
+        assertNotNull(lastAsked()[HttpHeaders.IfNoneMatch])
+    }
+
+    @Test fun aTitleAPeerWroteWhileTheFeedWasAskedForIsCorrectedByTheNextRound() = runBlocking<Unit> {
+        follow()
+        round()
+        // why: a week later the unchanged round stamps the rows and writes down again what it remembers
+        holds = { peerWrites { peer -> peer.db.feed().upsertAll(peer.db.feed().list().map { it.copy(title = EDITED) }) } }
+        round(8 * DAY)
+        holds = {}
+        round()
+        assertTrue(wroteRows())
+    }
+
+    @Test fun rowsAPeerOnlyStampedLeaveTheFeedUnchanged() = runBlocking<Unit> {
         settled()
-        lib.db.feed().upsertAll(lib.db.feed().list().map { it.copy(fetchedAtMillis = now + 1) })
+        peerWrites { peer -> peer.db.feed().upsertAll(peer.db.feed().list().map { it.copy(fetchedAtMillis = now + HOUR / 2, firstSeenAtMillis = now + HOUR / 2) }) }
+        val stamped = now + HOUR / 2
+        assertTrue(rows().values.all { it.fetchedAtMillis == stamped })
+        round()
+        assertNotNull(lastAsked()[HttpHeaders.IfNoneMatch])
+        assertFalse(wroteRows())
+        assertTrue(rows().values.all { it.fetchedAtMillis == stamped })
+        round(8 * DAY)
+        assertFalse(wroteRows())
+        assertTrue(rows().values.all { it.fetchedAtMillis == now })
+    }
+
+    @Test fun aPeerThatStampedOnlySomeRowsBringsTheWholeFeedBack() = runBlocking<Unit> {
+        settled()
+        peerWrites { peer -> peer.db.feed().upsertAll(peer.db.feed().list().filter { it.itemId.endsWith("#two") }.map { it.copy(fetchedAtMillis = now + 1) }) }
         round()
         assertNull(lastAsked()[HttpHeaders.IfNoneMatch])
         assertTrue(wroteRows())
+        assertEquals(1, rows().values.distinctBy { it.fetchedAtMillis }.size)
     }
 
     @Test fun followingAgainFetchesTheWholeFeed() = runBlocking<Unit> {

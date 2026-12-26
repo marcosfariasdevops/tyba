@@ -20,8 +20,8 @@ private const val SYNC_EVENT_WINDOW_MILLIS: Long = 30L * 24 * 60 * 60 * 1000
 /** One follow as it was before a store: an absent row is a pending baseline at generation 0, and a follow without feed rows may come from sync. */
 internal class FollowSnapshot(val state: FollowState, val hadFeedRows: Boolean)
 
-/** What the feed and follow tables held before a store, read once for both stamping and recording. */
-internal class InboxStoreSnapshot(val storedFirstSeen: Map<ItemKey, Long>, val follows: Map<SubKey, FollowSnapshot>)
+/** What the feed and follow tables held before a store, read once for stamping, writing and recording. */
+internal class InboxStoreSnapshot(val stored: Map<ItemKey, FeedItem>, val follows: Map<SubKey, FollowSnapshot>)
 
 /**
  * The follow epoch and Inbox recorder (issue #1461, docs/library.md): keeps follow_states in step with subscriptions and records new
@@ -50,10 +50,10 @@ internal class InboxRecorder(private val db: TybaDatabase) {
     /** Reads the feed rows and follow states of one store before its write changes them. */
     suspend fun snapshot(items: List<FeedItem>, checked: Set<SubKey>): InboxStoreSnapshot {
         val unique = items.distinctBy { ItemKey(it.source, it.itemId) }
-        val storedFirstSeen = HashMap<ItemKey, Long>()
+        val stored = HashMap<ItemKey, FeedItem>()
         for ((source, rows) in unique.groupBy { it.source }) {
             for (ids in rows.map { it.itemId }.distinct().chunked(KEY_CHUNK)) {
-                for (row in db.feed().firstSeenIn(source, ids)) storedFirstSeen[ItemKey(row.source, row.itemId)] = row.firstSeenAtMillis
+                for (row in db.feed().rowsIn(source, ids)) stored[ItemKey(row.source, row.itemId)] = row
             }
         }
         val follows = HashMap<SubKey, FollowSnapshot>()
@@ -61,7 +61,7 @@ internal class InboxRecorder(private val db: TybaDatabase) {
             val state = db.followStates().get(key.source, key.creatorId) ?: FollowState(key.source, key.creatorId)
             follows[key] = FollowSnapshot(state, hadFeedRows = db.feed().recent(key.source, key.creatorId, 1).isNotEmpty())
         }
-        return InboxStoreSnapshot(storedFirstSeen, follows)
+        return InboxStoreSnapshot(stored, follows)
     }
 
     /** The first-seen time of a new row of [item]: [at], or the completed baseline when that is earlier and [snapshot] says the follow had no feed rows here, so its state came by sync. */
@@ -109,7 +109,7 @@ internal class InboxRecorder(private val db: TybaDatabase) {
         val baseline = state.baselineAtMillis
         if (!state.baselineComplete || baseline == null) return null
         val item = unique[index]
-        val stored = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)]
+        val stored = snapshot.stored[ItemKey(item.source, item.itemId)]?.firstSeenAtMillis
         val published = item.publishedAtMillis
         if (published == null) return if (stored == null && isOnNewSide(index, unique, snapshot)) InboxDiscovery.UNDATED else null
         // why: acknowledged events go after INBOX_ACK_KEEP_MILLIS, so an older item could be a resolved entry coming back
@@ -123,7 +123,7 @@ internal class InboxRecorder(private val db: TybaDatabase) {
     // item with no known neighbour is ambiguous and records nothing
     private fun isOnNewSide(index: Int, unique: List<FeedItem>, snapshot: InboxStoreSnapshot): Boolean {
         val item = unique[index]
-        val known = unique.withIndex().filter { (_, other) -> other.source == item.source && ItemKey(other.source, other.itemId) in snapshot.storedFirstSeen }
+        val known = unique.withIndex().filter { (_, other) -> other.source == item.source && ItemKey(other.source, other.itemId) in snapshot.stored }
         val entry = item.entry
         val number = entry?.number
         if (entry != null && number != null) {
