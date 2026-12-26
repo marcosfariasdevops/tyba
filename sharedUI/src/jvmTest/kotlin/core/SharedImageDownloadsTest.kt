@@ -5,14 +5,17 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
+import coil3.decode.DataSource
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.sliceRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -218,5 +221,13 @@ class SharedImageDownloadsTest : UiTest() {
         host.answer(5) { whole() }
         assertIs<SuccessResult>(drawn.await())
         cover.cancelAndJoin()
+    }
+
+    @Test fun theNextSliceOfAStripIsCutByTheDecodeOfTheFirst() = withLoader { loader, host ->
+        val slices = (0..1).map { sliceRequest(context, PageImage(PAGE), emptyMap(), it, count = 2, columnPx = 16, attempt = 0, cropSides = false) }
+        val first = async { loader.execute(slices[0]) }
+        host.answer(1) { whole() }
+        assertIs<SuccessResult>(first.await())
+        assertEquals(DataSource.MEMORY_CACHE, assertIs<SuccessResult>(loader.execute(slices[1])).dataSource)
     }
 }
