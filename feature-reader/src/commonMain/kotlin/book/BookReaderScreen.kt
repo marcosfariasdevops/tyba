@@ -12,11 +12,15 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -946,14 +950,20 @@ private fun BookPagedMode(
     var localChapter by remember { mutableIntStateOf(doc.positionOf(offset).chapter) }
     var landing by remember { mutableStateOf<BookLanding>(doc.positionOf(offset).let { BookLanding.At(it.block, it.char) }) }
     val chapter = target?.chapter ?: localChapter
+    val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val topInset = with(density) { bars.getTop(this).toDp() }
+    val bottomInset = with(density) { bars.getBottom(this).toDp() }
+    val statusReserve = if (statusBar) BookStatusBarHeight else 0.dp
+    val pageTop = bookPageTopPadding(style, topInset)
+    val pageBottom = bookPageBottomPadding(style, bottomInset, statusReserve)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val expanded = paneSizeClass(maxWidth).atLeastExpanded
         val landscape = maxWidth > maxHeight
         val spread = bookSpreads(BookFlow.PAGED, perScreen, expanded, landscape)
-        val statusReserve = if (statusBar) BookStatusBarHeight else 0.dp
-        val statusReservePx = with(density) { statusReserve.roundToPx() }
         val widthPx = bookColumnWidthPx(constraints.maxWidth, style, density, spread)
-        val heightPx = (constraints.maxHeight - with(density) { 2 * style.margin.roundToPx() } - statusReservePx).coerceAtLeast(1)
+        val topPx = with(density) { pageTop.roundToPx() }
+        val bottomPx = with(density) { pageBottom.roundToPx() }
+        val heightPx = (constraints.maxHeight - topPx - bottomPx).coerceAtLeast(1)
         suspend fun measure(index: Int): BookPagedLayout {
             val entry = doc.chapters[index]
             return withContext(measureOn) {
@@ -995,7 +1005,7 @@ private fun BookPagedMode(
 
             else -> key(ready) {
                 BookPager(
-                    book, ready, statusReserve, landing, rtl, moves, onLink, onRead, onPageProgress, onZoom, endPage,
+                    book, ready, pageTop, pageBottom, landing, rtl, moves, onLink, onRead, onPageProgress, onZoom, endPage,
                     watch = watch,
                     target = target,
                     onPlace = { block, char -> landing = BookLanding.At(block, char) },
@@ -1022,7 +1032,8 @@ private fun BookPagedMode(
 private fun BookPager(
     book: OpenedBook,
     layout: BookPagedLayout,
-    statusReserve: Dp,
+    pageTop: Dp,
+    pageBottom: Dp,
     landing: BookLanding,
     rtl: Boolean,
     moves: BookReaderMoves,
@@ -1095,7 +1106,7 @@ private fun BookPager(
     } else {
         WatchBookPager(watch, doc, pager, layout, screens, lead, target, moves, onLeave)
     }
-    val pagePadding = Modifier.padding(top = layout.style.margin, bottom = layout.style.margin + statusReserve)
+    val pagePadding = Modifier.padding(top = pageTop, bottom = pageBottom)
     val swipeTurn = rememberUpdatedState<(Int) -> Unit> { moves.turn(it) }
     val swipe = if (watch == null) Modifier else Modifier.watchBookSwipe(rtl, swipeTurn)
     HorizontalPager(
@@ -1169,9 +1180,12 @@ private fun BookScrollMode(
     val list = rememberLazyListState(initialFirstVisibleItemIndex = remember { indexOf(doc.positionOf(offset)) })
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val topInset = with(density) { bars.getTop(this).toDp() }
+    val bottomInset = with(density) { bars.getBottom(this).toDp() }
     val layouts = remember(doc, style) { mutableStateMapOf<Int, TextLayoutResult>() }
     var jumpJob by remember { mutableStateOf<Job?>(null) }
-    fun topPadding(index: Int, chapter: Int, block: Int): Int = with(density) {
+    fun itemTopGapPx(index: Int, chapter: Int, block: Int): Int = with(density) {
         val gap = if (index == starts[chapter] && chapter > 0) style.paragraphGap * CHAPTER_BREAK_GAPS else 0.dp
         gap.roundToPx() + style.gapBefore(doc.chapters[chapter].blocks[block]).roundToPx()
     }
@@ -1192,7 +1206,7 @@ private fun BookScrollMode(
                     val item = doc.chapters[chapter].blocks[block]
                     // why: the drawn text of a list item starts with its marker; a position counts only the block's own text
                     val into = layouts[first.index]?.let { layout ->
-                        val y = list.firstVisibleItemScrollOffset - topPadding(first.index, chapter, block)
+                        val y = list.firstVisibleItemScrollOffset - itemTopGapPx(first.index, chapter, block)
                         item.canonicalOffset(layout.getLineStart(layout.getLineForVerticalPosition(y.toFloat())))
                     } ?: 0
                     doc.offsetOf(BookPosition(chapter, block, into))
@@ -1220,18 +1234,19 @@ private fun BookScrollMode(
                 if (p.char > 0 && index < total && block != null && block.length > 1) {
                     val layout = snapshotFlow { layouts[index] }.filterNotNull().first()
                     val line = layout.getLineForOffset(block.drawnOffset(p.char).coerceAtMost(layout.layoutInput.text.length))
-                    val y = layout.getLineTop(line).toInt() + topPadding(index, chapter, p.block)
+                    val y = layout.getLineTop(line).toInt() + itemTopGapPx(index, chapter, p.block)
                     list.scrollToItem(index, y)
                 }
             }
         }
     }
-    val bottomPadding = style.margin + (if (statusBar) BookStatusBarHeight else 0.dp)
+    val topPadding = bookPageTopPadding(style, topInset)
+    val bottomPadding = bookPageBottomPadding(style, bottomInset, if (statusBar) BookStatusBarHeight else 0.dp)
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize().testTag("book-scroll"),
             list,
-            contentPadding = PaddingValues(top = style.margin, bottom = bottomPadding),
+            contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
         ) {
             items(total, key = { i ->
                 val chapter = starts.chapterOfItem(i)

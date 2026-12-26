@@ -158,7 +158,7 @@ The caches share the repository's 10 GB, and GitHub evicts the least recently us
 |---|---|---|---|
 | `gradle-home-<hash of the build files>` | the `gradle-home` job of `ci.yml`, on a push to `dev` whose build files have none yet (it runs the gate's tasks without the tests) | every job | 1.45 GB |
 | `android-sdk-<hash>` | a push to `dev` | every job but the desktop packages | 281 MB |
-| `gradle-build-<job>-<commit>` | each Gradle job but `ios`, on a push to `dev`; each part of `goldens` has its own (`goldensFeed`, ...) | the job on every branch; `gradle-home` reads all but `configure`'s; `compile`, `ios`, `fuzz`, `pitest` and `build-perf` read `tests`', `release-builds` reads `android-tests`' and `record-screenshots` reads `goldensRest`'s | 327 MB for the six: `static` 85, `android-tests` 75, `tests` 69, `lint` 66, `goldens` 29, `configure` 3 |
+| `gradle-build-<job>-<commit>` | each Gradle job but `ios`, on a push to `dev` | the job on every branch; `gradle-home` reads all but `configure`'s; `compile`, `ios`, `fuzz`, `pitest` and `build-perf` read `tests`', `release-builds` reads `android-tests`' and `record-screenshots` reads `goldens`' | 327 MB for the six: `static` 85, `android-tests` 75, `tests` 69, `lint` 66, `goldens` 29, `configure` 3 |
 | `gradle-pr-<job>-<commit>` | each Gradle job of a pull request but `ios` | its next push, on top of the base's entry | into `dev`: 82 MB after an edit in `feature-settings`, 278 MB after one in `sharedLogic`; into a milestone: 28 and 84 MB for `compile` alone, before `static` and `lint` ran there |
 | `gradle-config-<job>-<hash>-<commit>` | the same runs | the same job | 1 to 6 MB |
 

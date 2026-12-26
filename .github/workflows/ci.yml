@@ -384,14 +384,8 @@ jobs:
     permissions:
       contents: read
       actions: write
-    name: goldens-${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    # why: sharedUI's parts (its build.gradle.kts) shared one 4-core runner; each has one to itself. The English captures go with Rest
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [Feed, Library, Rest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -402,7 +396,6 @@ jobs:
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           cache: ${{ inputs.cold && 'false' || 'true' }}
-          part: ${{ matrix.part }}
       # why: the goldens render with AWT and Skia, which need these X11 and OpenGL libraries (the tests job's step, #541)
       - name: desktop-libs
         env:
@@ -419,17 +412,13 @@ jobs:
       - name: gradle
         env:
           TASKS: ${{ needs.checks.outputs.goldens }}
-          PART: ${{ matrix.part }}
-        run: |
-          tasks=$(printf '%s\n' $TASKS | sed "s/:verifyScreenshots$/:verifyScreenshots$PART/")
-          [ "$PART" != Rest ] || tasks="$tasks :sharedUI:recordCapturesEn"
-          ./gradlew --continue $tasks
+        run: ./gradlew --continue $TASKS
       # why: a failed task leaves its report (and a failed screenshot its diff images) in the build directories, which the log does not show
       - name: reports
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports-goldens-${{ matrix.part }}
+          name: reports-goldens
           path: |
             */build/reports
             */build/outputs/roborazzi
@@ -621,15 +610,7 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.gradle/caches/build-cache-1
-          key: gradle-build-goldensFeed-${{ github.sha }}
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.gradle/caches/build-cache-1
-          key: gradle-build-goldensLibrary-${{ github.sha }}
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.gradle/caches/build-cache-1
-          key: gradle-build-goldensRest-${{ github.sha }}
+          key: gradle-build-goldens-${{ github.sha }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.gradle/caches/build-cache-1

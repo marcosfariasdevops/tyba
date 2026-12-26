@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TYPING_PAUSE_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -34,7 +35,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.coroutines.CoroutineContext
@@ -395,9 +398,16 @@ class FeedSavedViewsTest : UiTest() {
         val vm = viewModel()
         vm.loaded()
         vm.selectMode(FeedMode.INBOX)
-        assertTrue(vm.inboxSettled.first())
+        var settled = false
+        backgroundScope.launch { vm.inboxSettled.collect { settled = it } }
+        runCurrent()
+        assertTrue(settled)
         vm.search("tides")
-        assertFalse(vm.inboxSettled.first())
+        advanceTimeBy(TYPING_PAUSE_MILLIS + 1)
+        runCurrent()
+        // why: the pause is over, but nothing has listed the search yet
+        assertFalse(settled)
+        backgroundScope.launch { vm.inboxGroups.collect {} }
         assertTrue(vm.inboxSettled.first { it })
     }
 

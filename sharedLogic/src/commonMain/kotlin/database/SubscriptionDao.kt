@@ -93,4 +93,8 @@ public interface SubscriptionDao {
 
     @Query("UPDATE subscriptions SET lastError = :error WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setError(source: String, creatorId: String, error: String?)
+
+    /** [setError] for several of [source]'s subscriptions; at most a few hundred at once, since each takes a bind variable. */
+    @Query("UPDATE subscriptions SET lastError = :error WHERE source = :source AND creatorId IN (:creatorIds) AND lastError IS NOT :error")
+    public suspend fun setErrors(source: String, creatorIds: List<String>, error: String)
 }
