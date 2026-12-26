@@ -13,11 +13,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorkSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Built-in sources under [id], one per channel in [listed], which a test changes while the graph runs. They answer from [items], each item in
  * the channel its creator names, a stream being an address on this device; [failure] fails every call. [opened] and [closed] count the runtimes.
+ * [onUploads] runs before the uploads of a channel are answered, which it can hold up or fail; [uploadsAsked] are the channels asked for.
  */
 public class FakeBuiltInSources(
     override val id: String = "@fake",
@@ -27,6 +29,8 @@ public class FakeBuiltInSources(
     override val sources: MutableStateFlow<List<BrowseSource>> = MutableStateFlow(channels.map { listed(it) })
 
     public var failure: Exception? = null
+    public var onUploads: suspend (creatorId: String) -> Unit = {}
+    public val uploadsAsked: MutableList<String> = copyOnWriteList()
     override var keepsPages: Boolean = true
 
     /** The media its channels have, for those that a test gives any. */
@@ -60,7 +64,12 @@ public class FakeBuiltInSources(
         override suspend fun feeds(): List<FeedSection> = listOf(FeedSection("newest", "Newest"))
         override suspend fun feed(cursor: String?, section: String?): Page<Item> = Page(ofChannel(sourceId))
         override suspend fun creator(id: String): Creator = Creator(id, "Channel $id", "https://fake.test/$id")
-        override suspend fun uploads(creatorId: String, cursor: String?): Page<Item> = Page(ofChannel(creatorId))
+        override suspend fun uploads(creatorId: String, cursor: String?): Page<Item> {
+            uploadsAsked += creatorId
+            onUploads(creatorId)
+            return Page(ofChannel(creatorId))
+        }
+
         override suspend fun detail(id: String): Detail = Detail(ofChannel(null).first { it.id == id }, description = "About $id")
         override suspend fun streams(id: String): Streams = Streams(listOf(Stream("http://127.0.0.1:8080/$id", StreamKind.PROGRESSIVE)))
 

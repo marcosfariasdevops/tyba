@@ -1,28 +1,58 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** Runs what is dispatched during [holding] only once [release] is called, as a thread that gets no processor would. */
+private class LateDispatcher(private val inner: CoroutineDispatcher) : CoroutineDispatcher() {
+    private val held = copyOnWriteList<Pair<CoroutineContext, Runnable>>()
+
+    @Volatile private var isHolding = false
+
+    val holds get() = held.isNotEmpty()
+
+    fun holding(block: () -> Unit) {
+        isHolding = true
+        block()
+        isHolding = false
+    }
+
+    fun release() = held.forEach { (context, task) -> inner.dispatch(context, task) }
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        if (isHolding) held += context to block else inner.dispatch(context, block)
+    }
+}
+
 class TunnelControlTest {
     private val key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     private fun conf(host: String) = "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = $host:51820\n"
 
-    private fun lib(tunnel: Tunnel?, startup: Job? = null) = TestGraph(testDatabase(), tunnel = tunnel).also {
+    private fun lib(tunnel: Tunnel?, startup: Job? = null, graph: TestGraph = TestGraph(testDatabase(), tunnel = tunnel)) = graph.also {
         it.network.startup = startup
         it.tunnelControl.start()
     }
@@ -82,6 +112,30 @@ class TunnelControlTest {
         withTimeout(10_000) { while (tunnel.started.size < 2) delay(10) }
         lib.tunnelControl.reach { it == TunnelState.Up("a") }
         assertEquals(listOf("a", "a"), tunnel.started)
+    }
+
+    // why: a slow thread can hand on the news of a restart after the tunnel it was not meant for has started
+    @Test fun `a restart asked while the tunnel is off does not start it twice when its news comes late`() = runBlocking {
+        TestThreads().use { threads ->
+            val late = LateDispatcher(threads.dispatcher)
+            val tunnel = FakeTunnel()
+            val lib = lib(tunnel, graph = TestGraph(testDatabase(), tunnel = tunnel, scope = CoroutineScope(SupervisorJob() + late)))
+            lib.tunnelControl.importServer("a.conf", conf("a.example"))
+            withTimeout(10_000) {
+                while (!late.holds) {
+                    late.holding { lib.tunnelControl.restart() }
+                    delay(10)
+                }
+            }
+            lib.prefs.set(TunnelOnPref, true)
+            // why: a control that waits for the news before it starts is right too, so the news comes in any case
+            withTimeoutOrNull(500) { while (tunnel.started.isEmpty()) delay(5) }
+            late.release()
+            lib.tunnelControl.reach { it == TunnelState.Up("a") }
+            delay(300)
+            assertEquals(listOf("a"), tunnel.started)
+            lib.stop()
+        }
     }
 
     @Test fun `a tunnel that is up and gets its sockets back does not start again after a pause, and one that does not starts anew`() = runBlocking {

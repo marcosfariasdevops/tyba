@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
@@ -52,7 +53,7 @@ class BookHighlightsTest : UiTest() {
     /** Opens the book with the chrome hidden, so no bar covers the text the tests press on. */
     private fun ComposeUiTest.openBook(graph: TestGraph, hash: String, ready: String, vararg chapters: Pair<String, String>): PlayItem {
         graph.localBooks.file(hash).toFile().writeBytes(testEpub(chapters = chapters.toList()))
-        runBlocking { graph.prefs.set(TapZonesSeenPref, true) }
+        runBlocking { graph.prefs.setAndShow(TapZonesSeenPref, true) }
         val book = item(hash)
         lateinit var ui: PlayerUi
         setContent {

@@ -41,7 +41,7 @@ private suspend fun SyncSql.texts(sql: String, vararg args: String): List<List<S
     }
 }
 
-private suspend fun SyncSql.columns(table: String): Columns = prepared("PRAGMA table_info(${quoted(table)})") { st ->
+internal suspend fun SyncSql.columns(table: String): Columns = prepared("PRAGMA table_info(${quoted(table)})") { st ->
     val all = mutableListOf<String>()
     val pk = mutableListOf<Pair<Int, String>>()
     while (st.step()) {

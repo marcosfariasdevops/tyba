@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderDefaultsSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
@@ -135,7 +136,7 @@ class BookSettingsTest {
 
     private fun ComposeUiTest.mountReader(graph: TestGraph, item: PlayItem) {
         // why: the overlay of the tap zones would cover the first book a device opens
-        runBlocking { graph.prefs.set(TapZonesSeenPref, true) }
+        runBlocking { graph.prefs.setAndShow(TapZonesSeenPref, true) }
         setContent {
             PlayerTestHost(graph) { ui ->
                 ui.readingBook = item

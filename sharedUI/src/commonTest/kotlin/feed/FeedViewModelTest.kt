@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -49,11 +50,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -1670,78 +1674,86 @@ class FeedViewModelTest : UiTest() {
     }
 
     @Test fun clearAppliedEmptiesTheAppliedListAndKeepsQueryAndPresentation() = runTest {
-        db.subscriptions().upsert(Subscription("comicA", "ca0", "Comic A 0", uploadGapMillis = 2 * DAY, family = "COMIC"))
-        db.subscriptions().upsert(Subscription("comicA", "ca1", "Comic A 1", uploadGapMillis = 2 * DAY, family = "COMIC"))
-        db.subscriptions().upsert(Subscription("comicB", "cb0", "Comic B 0", uploadGapMillis = 2 * DAY, family = "COMIC"))
-        db.subscriptions().upsert(Subscription("comicB", "cb1", "Comic B 1", uploadGapMillis = 2 * DAY, family = "COMIC"))
-        db.subscriptions().upsert(Subscription("vid", "v1", "Video", uploadGapMillis = HOUR, family = "VIDEO"))
-        db.feed().upsertAll(
-            listOf(
-                FeedItem("comicA", "ca0item", "ca0", "Comic A 0", ContentType.COMIC, "Comic A zero", "ua0", publishedAtMillis = recentAt(5), fetchedAtMillis = recentAt(5)),
-                FeedItem("comicA", "ca1item", "ca1", "Comic A 1", ContentType.COMIC, "Comic A one", "ua1", publishedAtMillis = recentAt(4), fetchedAtMillis = recentAt(4)),
-                FeedItem("comicB", "cb0item", "cb0", "Comic B 0", ContentType.COMIC, "Comic B zero", "ub0", publishedAtMillis = recentAt(3), fetchedAtMillis = recentAt(3)),
-                FeedItem("comicB", "cb1item", "cb1", "Comic B 1", ContentType.COMIC, "Comic B one", "ub1", publishedAtMillis = recentAt(2), fetchedAtMillis = recentAt(2)),
-                FeedItem("vid", "v1item", "v1", "Video", ContentType.VIDEO, "Video upload", "uv1", publishedAtMillis = recentAt(6), fetchedAtMillis = recentAt(6)),
-            ),
-        )
-        graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
-        graph.prefs.set(VideoCategoriesPref, true)
-        db.itemCategories().putAll(listOf(ItemCategory("comicA", "ca0item", "Story")))
-        val groupId = graph.groups.create("Faves", members = listOf(SubKey("comicA", "ca0")))
-        val vm = viewModel()
-        vm.uiState.first {
-            it.kind == FeedKind.DYNAMIC && it.offeredSources.toSet() == setOf("comicA", "comicB", "vid") &&
-                it.frequencies == listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY) &&
-                it.choices?.groups?.any { g -> g.id == groupId } == true && it.choices.categories.contains("Story")
+        // why: this Main runs the ViewModel on the test's thread alone, as the app does on its main thread; the unconfined one runs it on whatever thread
+        // a query ends on, where the choices that arrive could write the old picks back over the ones clearApplied had just lifted
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            db.subscriptions().upsert(Subscription("comicA", "ca0", "Comic A 0", uploadGapMillis = 2 * DAY, family = "COMIC"))
+            db.subscriptions().upsert(Subscription("comicA", "ca1", "Comic A 1", uploadGapMillis = 2 * DAY, family = "COMIC"))
+            db.subscriptions().upsert(Subscription("comicB", "cb0", "Comic B 0", uploadGapMillis = 2 * DAY, family = "COMIC"))
+            db.subscriptions().upsert(Subscription("comicB", "cb1", "Comic B 1", uploadGapMillis = 2 * DAY, family = "COMIC"))
+            db.subscriptions().upsert(Subscription("vid", "v1", "Video", uploadGapMillis = HOUR, family = "VIDEO"))
+            db.feed().upsertAll(
+                listOf(
+                    FeedItem("comicA", "ca0item", "ca0", "Comic A 0", ContentType.COMIC, "Comic A zero", "ua0", publishedAtMillis = recentAt(5), fetchedAtMillis = recentAt(5)),
+                    FeedItem("comicA", "ca1item", "ca1", "Comic A 1", ContentType.COMIC, "Comic A one", "ua1", publishedAtMillis = recentAt(4), fetchedAtMillis = recentAt(4)),
+                    FeedItem("comicB", "cb0item", "cb0", "Comic B 0", ContentType.COMIC, "Comic B zero", "ub0", publishedAtMillis = recentAt(3), fetchedAtMillis = recentAt(3)),
+                    FeedItem("comicB", "cb1item", "cb1", "Comic B 1", ContentType.COMIC, "Comic B one", "ub1", publishedAtMillis = recentAt(2), fetchedAtMillis = recentAt(2)),
+                    FeedItem("vid", "v1item", "v1", "Video", ContentType.VIDEO, "Video upload", "uv1", publishedAtMillis = recentAt(6), fetchedAtMillis = recentAt(6)),
+                ),
+            )
+            graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
+            graph.prefs.set(VideoCategoriesPref, true)
+            db.itemCategories().putAll(listOf(ItemCategory("comicA", "ca0item", "Story")))
+            val groupId = graph.groups.create("Faves", members = listOf(SubKey("comicA", "ca0")))
+            val vm = viewModel()
+            vm.uiState.first {
+                it.kind == FeedKind.DYNAMIC && it.offeredSources.toSet() == setOf("comicA", "comicB", "vid") &&
+                    it.frequencies == listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY) &&
+                    it.choices?.groups?.any { g -> g.id == groupId } == true && it.choices.categories.contains("Story")
+            }
+            val picked = FeedFilter(
+                groupId = groupId,
+                types = setOf(ContentType.COMIC),
+                sources = setOf("vid"),
+                categories = setOf("Story"),
+                frequencies = setOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY),
+                excludedTypes = setOf(ContentType.MUSIC),
+            )
+            vm.select(picked)
+            vm.uiState.first { it.selection == picked && AppliedChoice.Source("vid", excluded = false) in it.applied }
+            vm.hideWatched(true)
+            vm.uiState.first { it.hideWatched && AppliedChoice.HideWatched in it.applied && it.selection == picked }
+
+            vm.setKind(FeedKind.AUTOMATIC)
+
+            vm.uiState.first {
+                it.kind == FeedKind.AUTOMATIC && it.resolved == FeedKind.COMICS && it.effective == FeedKind.COMICS &&
+                    it.offeredSources.toSet() == setOf("comicA", "comicB", "vid") && it.frequencies == listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY) && it.selection == picked
+            }
+            vm.search("comic")
+            vm.openChannelView(graph.get(), "comicA/ca0", picked)
+            val expectedApplied = setOf(
+                AppliedChoice.Group(groupId, excluded = false),
+                AppliedChoice.Source("vid", excluded = false),
+                AppliedChoice.Category("Story", excluded = false),
+                AppliedChoice.Type(ContentType.COMIC, excluded = false),
+                AppliedChoice.Type(ContentType.MUSIC, excluded = true),
+                AppliedChoice.Frequency(UploadFrequency.DAILY, excluded = false),
+                AppliedChoice.Frequency(UploadFrequency.WEEKLY, excluded = false),
+                AppliedChoice.Channel("comicA/ca0"),
+                AppliedChoice.HideWatched,
+            )
+            val ready = vm.uiState.first {
+                it.channel == "comicA/ca0" && it.kind == FeedKind.AUTOMATIC && it.effective == FeedKind.COMICS &&
+                    it.selection == picked && it.applied.toSet() == expectedApplied
+            }
+            assertEquals(expectedApplied, ready.applied.toSet())
+
+            vm.clearApplied()
+
+            val cleared = vm.uiState.first { it.selection == FeedFilter() && it.applied.isEmpty() && !it.hideWatched && it.channel == null }
+            assertEquals(FeedFilter(), cleared.selection)
+            assertEquals(emptyList<AppliedChoice>(), cleared.applied)
+            assertFalse(cleared.hideWatched)
+            assertFalse(graph.prefs.pref(HideWatchedPref).first())
+            assertEquals("comic", vm.query)
+            assertNull(cleared.channel)
+            assertEquals(FeedKind.AUTOMATIC, cleared.kind)
+            assertEquals(FeedKind.COMICS, cleared.effective)
+        } finally {
+            // why: this Main runs only while the test does, so the ViewModel's work has to end here and not in reset
+            made.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
         }
-        val picked = FeedFilter(
-            groupId = groupId,
-            types = setOf(ContentType.COMIC),
-            sources = setOf("vid"),
-            categories = setOf("Story"),
-            frequencies = setOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY),
-            excludedTypes = setOf(ContentType.MUSIC),
-        )
-        vm.select(picked)
-        vm.uiState.first { it.selection == picked && AppliedChoice.Source("vid", excluded = false) in it.applied }
-        vm.hideWatched(true)
-        vm.uiState.first { it.hideWatched && AppliedChoice.HideWatched in it.applied && it.selection == picked }
-
-        vm.setKind(FeedKind.AUTOMATIC)
-
-        vm.uiState.first {
-            it.kind == FeedKind.AUTOMATIC && it.resolved == FeedKind.COMICS && it.effective == FeedKind.COMICS &&
-                it.offeredSources.toSet() == setOf("comicA", "comicB", "vid") && it.frequencies == listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY) && it.selection == picked
-        }
-        vm.search("comic")
-        vm.openChannelView(graph.get(), "comicA/ca0", picked)
-        val expectedApplied = setOf(
-            AppliedChoice.Group(groupId, excluded = false),
-            AppliedChoice.Source("vid", excluded = false),
-            AppliedChoice.Category("Story", excluded = false),
-            AppliedChoice.Type(ContentType.COMIC, excluded = false),
-            AppliedChoice.Type(ContentType.MUSIC, excluded = true),
-            AppliedChoice.Frequency(UploadFrequency.DAILY, excluded = false),
-            AppliedChoice.Frequency(UploadFrequency.WEEKLY, excluded = false),
-            AppliedChoice.Channel("comicA/ca0"),
-            AppliedChoice.HideWatched,
-        )
-        val ready = vm.uiState.first {
-            it.channel == "comicA/ca0" && it.kind == FeedKind.AUTOMATIC && it.effective == FeedKind.COMICS &&
-                it.selection == picked && it.applied.toSet() == expectedApplied
-        }
-        assertEquals(expectedApplied, ready.applied.toSet())
-
-        vm.clearApplied()
-
-        val cleared = vm.uiState.first { it.selection == FeedFilter() && it.applied.isEmpty() && !it.hideWatched && it.channel == null }
-        assertEquals(FeedFilter(), cleared.selection)
-        assertEquals(emptyList<AppliedChoice>(), cleared.applied)
-        assertFalse(cleared.hideWatched)
-        assertFalse(graph.prefs.pref(HideWatchedPref).first())
-        assertEquals("comic", vm.query)
-        assertNull(cleared.channel)
-        assertEquals(FeedKind.AUTOMATIC, cleared.kind)
-        assertEquals(FeedKind.COMICS, cleared.effective)
     }
 }

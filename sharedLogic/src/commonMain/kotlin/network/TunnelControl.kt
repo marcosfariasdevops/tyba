@@ -158,7 +158,10 @@ public class TunnelControl internal constructor(
                         .current(rows.read(TunnelProviderCurrentPref))?.let { Target.Provider(account, it) } ?: Target.NoMatch
                 }
             }
-        }.distinctUntilChanged().combine(restarts) { target, _ -> target }.collectLatest { target -> apply(target) }
+        }.distinctUntilChanged().collectLatest { target ->
+            // why: read anew for each target, so a restart asked before it counts as done by its start; combined, news of that restart could come after the start and start it twice
+            restarts.collectLatest { apply(target) }
+        }
     }
 
     private suspend fun apply(target: Target?) {

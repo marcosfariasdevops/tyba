@@ -64,7 +64,7 @@ check() {
     list=$(printf '%s' "$list" | jq -s .)
     failed=0
     for prefix in gradle-home- android-sdk- gradle-build-configure- gradle-build-static- gradle-build-tests- gradle-build-android-tests- \
-        gradle-build-goldensFeed- gradle-build-goldensLibrary- gradle-build-goldensRest- gradle-build-lint-; do
+        gradle-build-goldens- gradle-build-lint-; do
         printf '%s' "$list" | jq -e --arg p "$prefix" 'any(.[]; .ref == "refs/heads/dev" and (.key | startswith($p)))' > /dev/null || {
             echo "::error::caches: dev has no $prefix entry, so its jobs start cold; run dev's last ci run that ran Gradle again"
             failed=1

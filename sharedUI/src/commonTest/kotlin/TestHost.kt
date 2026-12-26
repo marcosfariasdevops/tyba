@@ -57,6 +57,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
@@ -143,6 +145,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -446,6 +449,13 @@ internal fun runComposeUiTest(
     main: CoroutineDispatcher = Dispatchers.Unconfined,
     block: suspend ComposeUiTest.() -> Unit,
 ) = withScreenTestMain(main) { runPlatformComposeUiTest(width, height, block) }
+
+/** Stores [value] for [pref] and waits until a screen that opens now shows it. */
+// why: screens read [PrefStore.prefState], a copy of the rows in memory that gets a write a moment after [PrefStore.set] returns; a reader opened in between showed the tap-zones overlay, which took the test's press
+internal suspend fun <T> PrefStore.setAndShow(pref: Pref<T>, value: T) {
+    set(pref, value)
+    withTimeout(20_000) { prefState(pref).first { it == value } }
+}
 
 /** Waits for [done], a condition on a plain value the screen or its work sets. */
 // why: on the Android host nothing composes until the test idles or looks at the tree, so `waitUntil` on such a condition alone may wait for ever (#1503)

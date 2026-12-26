@@ -174,12 +174,20 @@ internal class CallLanguages(val default: List<String>) {
 internal class HostFailures {
     @Volatile private var last: Throwable? = null
 
+    /** The failure of the last host call when nothing answered it ([isNoAnswer]): the script sees only its text, and may put its own in place of it. */
+    @Volatile var noAnswer: Throwable? = null
+        private set
+
     fun clear() {
         last = null
+        noAnswer = null
     }
 
     inline fun <T> tracked(block: () -> T): T = runCatchingExceptions(block).onFailure {
         last = it.takeIf { diagnoseSourceError(it) != SourceErrorKind.OTHER }
+        noAnswer = it.takeIf(Throwable::isNoAnswer)
+    }.onSuccess {
+        noAnswer = null
     }.getOrThrow()
 
     fun originalFor(e: QuickJsException): Throwable? {
@@ -257,7 +265,7 @@ public class QuickJsRuntime internal constructor(
         try {
             js.evaluate<Boolean>("typeof globalThis.extension?.[${lenientJson.encodeToString(fn)}] === \"function\"", "has.js")
         } catch (e: QuickJsInterruptedException) {
-            throw ExtensionRejected("${manifest.id}.$fn timed out")
+            throw ExtensionTimedOut("${manifest.id}.$fn timed out")
         }
     }
     override suspend fun creator(id: String): Creator = call<Creator>("creator", JsonPrimitive(id)).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
@@ -402,6 +410,7 @@ public class QuickJsRuntime internal constructor(
                         null
                     } catch (e: QuickJsException) {
                         hostFailures.originalFor(e)?.let { throw it }
+                        hostFailures.noAnswer?.let(e::addSuppressed)
                         if (e.message?.contains(QUICKJS_OUT_OF_MEMORY) == true) throw ExtensionRejected("${manifest.id}.$fn ran out of memory")
                         throw e
                     } finally {
@@ -414,7 +423,7 @@ public class QuickJsRuntime internal constructor(
             } finally {
                 hostFailures.clear()
             }
-        } ?: throw ExtensionRejected("${manifest.id}.$fn timed out")
+        } ?: throw ExtensionTimedOut("${manifest.id}.$fn timed out")
         return runCatching {
             val result = lenientJson.parseToJsonElement(out).withPickedImages(images)
             val rated = if (seriesRating == null) result else result.withRatingDefault(seriesRating)
@@ -654,7 +663,7 @@ public interface ExtensionRuntime : AutoCloseable {
                                     proxies.open(policy, relay).use { proxy ->
                                         backend.loadHeadless(policy, proxy, normalizedReq, snap.cookies, storageDir)
                                     }
-                                } ?: throw ExtensionRejected("${ext.manifest.id}.webViewLoad timed out")
+                                } ?: throw ExtensionTimedOut("${ext.manifest.id}.webViewLoad timed out")
                                 val filteredCookies = loaded.cookies.filter(policy::isCookieAllowed)
                                 val ua = loaded.userAgent?.takeIf { it.isNotBlank() } ?: snap.userAgent
                                 session.replace(filteredCookies, ua)

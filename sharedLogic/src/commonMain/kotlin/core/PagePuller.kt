@@ -43,6 +43,7 @@ public interface PagedList {
  * The one page-pull policy: autoload pulls when the end is near, a button otherwise, and a source under heavy load stops at
  * a button until the next page arrives. The owning list feeds it with [update] and gets its page pulled through [pull].
  * With [firstPageIgnoresBusy] a busy source does not stop the first page.
+ * Nothing is pulled near the end before [autoload]'s first value: a [nearEnd] that comes earlier waits for it.
  * Not thread-safe: call from one dispatcher (the UI's).
  */
 public class PagePuller(
@@ -52,7 +53,11 @@ public class PagePuller(
     private val firstPageIgnoresBusy: Boolean = false,
     private val pull: () -> Unit,
 ) : PagedList {
-    private var auto = true
+    /** Null until the setting is read; [end] is [ListEnd.AUTO] meanwhile, so no button shows and goes. */
+    private var auto: Boolean? = null
+
+    /** The end came near before the setting was read, and no page was asked for since. */
+    private var nearUnread = false
     private var hasMore = false
     private var loading = false
     private var count = 0
@@ -66,6 +71,10 @@ public class PagePuller(
             autoload.collect {
                 auto = it
                 refresh()
+                if (nearUnread) {
+                    nearUnread = false
+                    nearEnd()
+                }
             }
         }
     }
@@ -80,6 +89,7 @@ public class PagePuller(
         this.loading = loading
         // why: the pause lasts until the next page arrives
         if (loaded != count) paused = false
+        if (loading) nearUnread = false
         count = loaded
         loadedFlow.value = loaded
         moreFlow.value = hasMore
@@ -92,13 +102,17 @@ public class PagePuller(
         endFlow.value = when {
             !hasMore || loading -> ListEnd.NONE
             paused -> ListEnd.BUSY
-            auto -> ListEnd.AUTO
-            else -> ListEnd.BUTTON
+            auto == false -> ListEnd.BUTTON
+            else -> ListEnd.AUTO
         }
     }
 
     override fun nearEnd() {
         if (endFlow.value != ListEnd.AUTO) return
+        if (auto == null) {
+            nearUnread = true
+            return
+        }
         // why: a source under load would only refuse more calls
         if (!first() && busy()) {
             paused = true
@@ -110,6 +124,7 @@ public class PagePuller(
 
     override fun loadMore() {
         paused = false
+        nearUnread = false
         refresh()
         pull()
     }

@@ -14,6 +14,9 @@ public interface BuiltInFailure {
 
     /** How long the source asks to be left alone; null when it does not. */
     public val pause: Duration? get() = null
+
+    /** Whether the source said nothing in time, and not that something is wrong. */
+    public val noAnswer: Boolean get() = false
 }
 
 /** Whether this is something this device has yet to set up, which another of the person's devices may have: it is never stored, since what is stored syncs. */

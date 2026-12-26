@@ -38,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadFailed
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.moreSkeletons
@@ -96,7 +97,7 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
                     when {
                         list == null -> if (state.error == null) loadingSkeletons(layout, shape = shape, delayed = true)
 
-                        list.isEmpty() -> if (state.error == null) {
+                        list.isEmpty() -> if (state.error == null && state.moreError == null) {
                             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                                 GateOrEmpty(LocalContentGate.current.emptiedBy(items.orEmpty().map { it.item }), events.onSfwOff) {
                                     EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_tag_empty), Modifier.heightIn(max = 320.dp))
@@ -109,7 +110,7 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
                         }
                     }
                     cursor?.let { more ->
-                        if (items != null && state.error == null) {
+                        if (items != null && state.error == null && state.moreError == null) {
                             // why: full width, so the trigger takes no grid cell and the first skeleton row starts in the first column
                             item(key = "more-trigger", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                                 // why: coming into view pulls the next page, and again when it lands while the tail is still in view
@@ -121,6 +122,7 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
                             moreSkeletons(layout, shape = shape)
                         }
                     }
+                    state.moreError?.let { loadFailed("more-error", layout, it, events.onMore, CoreRes.string.series_failed) }
                 }
             }
         }

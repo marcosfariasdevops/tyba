@@ -41,11 +41,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -53,7 +53,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -144,6 +143,13 @@ public interface MediaLinkRepository {
 
     /** Never suggests [s]'s pair again. */
     public suspend fun dismissLinkSuggestion(s: LinkSuggestion)
+}
+
+/** Whether [a] and [b] are the same follows as far as a [LinkSuggestion] reads them: what a pair is found by, and what linking it stores ([asMember]). */
+private fun sameForLinks(a: List<Subscription>, b: List<Subscription>): Boolean = a.size == b.size && a.indices.all { i ->
+    val x = a[i]
+    val y = b[i]
+    x.key == y.key && x.kind == y.kind && x.name == y.name && x.url == y.url && x.avatar == y.avatar
 }
 
 /**
@@ -373,20 +379,28 @@ internal class RoomMediaLinkRepository(
 
     override suspend fun rematchAll(): Unit = copies.rematchAll()
 
-    @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    override fun linkSuggestions(): Flow<List<LinkSuggestion>> = combine(db.subscriptions().observe(), db.linkRows(), prefs.pref(DismissedLinksPref), copies.feedChanges()) { subs, (c, m), dismissed, _ ->
-        Triple(subs, mediaLinks(c, m, subs), dismissed)
-    }.mapLatest { (subs, links, dismissed) ->
+    override fun linkSuggestions(): Flow<List<LinkSuggestion>> {
+        // why: a refresh round stamps every follow it checks, and nothing of that changes a pair
+        val follows = db.subscriptions().observe().distinctUntilChanged(::sameForLinks)
+        // why: conflated and never cancelled, so changes that keep coming delay the next answer but cannot take this one away
+        val pairs = combine(follows, db.linkRows().distinctUntilChanged(), prefs.pref(DismissedLinksPref).distinctUntilChanged()) { subs, (l, m), dismissed ->
+            Triple(subs, mediaLinks(l, m, subs), dismissed)
+        }.conflate().map { (subs, links, dismissed) -> LinkPairs(nameCandidates(subs, links, dismissed), seriesCandidates(subs, links, dismissed), links) }
+        return combine(pairs, copies.feedChanges()) { p, _ -> p }.conflate().map(::suggestionsOf).distinctUntilChanged().flowOn(defaultDispatcher)
+    }
+
+    /** The pairs of follows worth reading the items of, with the [links] they were found under. */
+    private class LinkPairs(val channels: List<Pair<Subscription, Subscription>>, val series: List<Pair<Subscription, Subscription>>, val links: MediaLinks)
+
+    private suspend fun suggestionsOf(pairs: LinkPairs): List<LinkSuggestion> {
         val cache = HashMap<SubKey, List<FeedItem>>()
         suspend fun items(s: Subscription) = cache.getOrPut(s.key) { db.feed().recent(s.source, s.creatorId, SUGGEST_ITEMS) }
-        val channels = nameCandidates(subs, links, dismissed).mapNotNull { p -> suggestion(p, items(p.first), items(p.second)) }
+        val channels = pairs.channels.mapNotNull { p -> suggestion(p, items(p.first), items(p.second)) }
         val types = HashMap<SubKey, ContentType?>()
-        suspend fun type(s: Subscription) = types.getOrPut(s.key) { seriesType(s, items(s), links) }
-        val series = seriesCandidates(subs, links, dismissed).mapNotNull { p ->
-            seriesSuggestion(p, items(p.first), items(p.second), type(p.first), type(p.second))
-        }
-        (channels + series).sortedWith(compareByDescending<LinkSuggestion> { it.weight }.thenBy { it.a.name.lowercase() })
-    }.flowOn(defaultDispatcher)
+        suspend fun type(s: Subscription) = types.getOrPut(s.key) { seriesType(s, items(s), pairs.links) }
+        val series = pairs.series.mapNotNull { p -> seriesSuggestion(p, items(p.first), items(p.second), type(p.first), type(p.second)) }
+        return (channels + series).sortedWith(compareByDescending<LinkSuggestion> { it.weight }.thenBy { it.a.name.lowercase() })
+    }
 
     override suspend fun seriesTypeOf(key: MemberKey): ContentType? {
         if (key.kind != SubscriptionKind.SERIES || key.isReference) return null

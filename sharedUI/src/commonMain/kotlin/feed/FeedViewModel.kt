@@ -485,12 +485,12 @@ internal class FeedViewModel(
     @OptIn(FlowPreview::class)
     private val inboxText: Flow<String> = handle.getStateFlow(QUERY_INBOX, "").map { it.trim() }.distinctUntilChanged().debounce { if (it.isEmpty()) 0L else TYPING_PAUSE_MILLIS }
 
-    /** Whether the Inbox lists what its search field says; false during the typing pause, when an act that names the search would reach other entries. */
-    val inboxSettled: Flow<Boolean> = combine(handle.getStateFlow(QUERY_INBOX, ""), inboxText.onStart { emit("") }) { typed, read -> typed.trim() == read }.distinctUntilChanged()
-
     private val inboxPlaces = InboxPlaces()
 
     private val inboxView = inbox.view(combine(inboxPicks, inboxText) { picks, text -> picks.copy(text = text) })
+
+    /** Whether the Inbox lists what its search field says; false until the list shows it, when an act that names the search would reach other entries. */
+    val inboxSettled: Flow<Boolean> = combine(handle.getStateFlow(QUERY_INBOX, ""), inboxView.listed) { typed, listed -> typed.trim() == listed?.text.orEmpty() }.distinctUntilChanged()
 
     /** The pending Inbox groups with the entries that pass the search and the media of the picked feed with the picks both tabs share, or the highlight's scope, in the order of [InboxPlaces]. */
     val inboxGroups: Flow<List<InboxGroup>> = inboxView.listing.map(inboxPlaces::ordered).onStart { inboxPlaces.clear() }

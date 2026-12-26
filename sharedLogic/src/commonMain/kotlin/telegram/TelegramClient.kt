@@ -98,6 +98,7 @@ public class TelegramException(public val refusal: TelegramRefusal, code: Int = 
     IOException(if (refusal == TelegramRefusal.NoAnswer) "Telegram did not answer" else "Telegram refused: $code $name".trimEnd()),
     BuiltInFailure {
     override val pause: Duration? get() = (refusal as? TelegramRefusal.TooMany)?.let { it.wait ?: UNSAID_WAIT }
+    override val noAnswer: Boolean get() = refusal == TelegramRefusal.NoAnswer
 }
 
 /** Nobody is signed in to Telegram on this device. */

@@ -181,6 +181,19 @@ class BookPageTest {
         assertEquals(TextAlign.Justify, styles[BookTheme.SEPIA]?.body?.textAlign)
     }
 
+    @Test fun thePagePaddingUsesTwiceTheSideMarginAndClearsSystemInsets() = runComposeUiTest {
+        var style: BookStyle? = null
+        setContent { style = bookStyle(BookFont.SERIF, 18, BookLineSpacing.NORMAL, BookMargins.NORMAL, BookTheme.LIGHT) }
+        waitForIdle()
+        val normal = checkNotNull(style)
+        assertEquals(48.dp, normal.verticalMargin)
+        assertEquals(48.dp, bookPageTopPadding(normal))
+        assertEquals(72.dp, bookPageTopPadding(normal, topInset = 24.dp))
+        assertEquals(48.dp, bookPageBottomPadding(normal))
+        assertEquals(72.dp, bookPageBottomPadding(normal, bottomInset = 24.dp))
+        assertEquals(108.dp, bookPageBottomPadding(normal, bottomInset = 24.dp, statusReserve = BookStatusBarHeight))
+    }
+
     @Test fun bundledFontsLoadAndMeasureCleanly() = runComposeUiTest {
         val chapter = chapterOf(p("Typography sample with regular, bold and italic words."))
         val measured = mutableMapOf<BookFont, List<MeasuredBlock>>()

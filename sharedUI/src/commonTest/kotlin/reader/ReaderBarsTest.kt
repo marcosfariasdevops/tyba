@@ -69,6 +69,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
 import io.gitlab.marcosfariasdev.tyba.sharedui.testAppModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
@@ -154,9 +155,9 @@ class ReaderBarsTest : UiTest() {
         volume = OneVolume(graph.seriesRepository, pages, before).also { it.longBefore = longBefore }
         // why: the overlay of the tap zones covers the first chapter a device opens
         runBlocking {
-            graph.prefs.set(TapZonesSeenPref, true)
-            graph.prefs.set(ReadingModePref, mode)
-            graph.prefs.set(FirstPageAlonePref, false)
+            graph.prefs.setAndShow(TapZonesSeenPref, true)
+            graph.prefs.setAndShow(ReadingModePref, mode)
+            graph.prefs.setAndShow(FirstPageAlonePref, false)
         }
         setContent {
             PlayerTestHost(graph, desktop = true) { player ->

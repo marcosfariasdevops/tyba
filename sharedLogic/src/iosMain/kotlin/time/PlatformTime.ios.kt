@@ -28,6 +28,7 @@ import platform.Foundation.NSString
 import platform.Foundation.create
 import platform.Foundation.decomposedStringWithCanonicalMapping
 import platform.Foundation.numberWithInt
+import platform.Foundation.precomposedStringWithCanonicalMapping
 import kotlin.time.Instant
 
 private const val DAYS_PER_WEEK = 7
@@ -68,6 +69,8 @@ public actual fun shortDayName(day: DayOfWeek): String = NSDateFormatter().short
 public actual fun shortMonthName(month: Month): String = NSDateFormatter().shortMonthSymbols[month.number - 1] as String
 
 public actual fun decomposeNfd(text: String): String = NSString.create(string = text).decomposedStringWithCanonicalMapping
+
+internal actual fun composeNfc(text: String): String = NSString.create(string = text).precomposedStringWithCanonicalMapping
 
 private val DAY_NAMES = DayOfWeek.entries.map { it.name.take(3) }
 private val RFC_DATE = Regex("""(?:([A-Za-z]{3}), )?(\d{1,2})([ -])([A-Za-z]{3})\3(\d{4}|\d{2}) (\d{1,2}):(\d{2})(?::(\d{2}))? (GMT|UTC|UT|Z|[+-]\d{4})""", RegexOption.IGNORE_CASE)

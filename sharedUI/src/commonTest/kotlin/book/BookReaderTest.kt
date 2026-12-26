@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.assertBarLeavesThePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
 import io.gitlab.marcosfariasdev.tyba.sharedui.signManifestBundle
 import io.gitlab.marcosfariasdev.tyba.sharedui.testAppModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -123,7 +124,7 @@ class BookReaderTest : UiTest() {
     /** The reader as the App hosts it, with the pages measured at once and a system back event wired to its Back handler. */
     private fun ComposeUiTest.mount(graph: TestGraph, zonesSeen: Boolean = true, series: SeriesRepository = graph.seriesRepository) {
         // why: the overlay of the tap zones covers the first book a device opens; the tests that are not about it have it seen
-        runBlocking { graph.prefs.set(TapZonesSeenPref, zonesSeen) }
+        runBlocking { graph.prefs.setAndShow(TapZonesSeenPref, zonesSeen) }
         setContent {
             PlayerTestHost(graph) { player ->
                 ui = player
@@ -175,6 +176,36 @@ class BookReaderTest : UiTest() {
         open(item("b1", SOURCE))
         waitForText("Body text of the entry")
         assertTrue(onAllNodesWithText("Hello Book").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun aPagedBookKeepsTwiceTheSideMarginAboveTheText() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        writeBook(graph, "page-space", "c1.xhtml" to paragraphs(60))
+        mount(graph)
+        open(item("page-space"))
+        waitForText("P001")
+        val viewport = onNodeWithTag("book-pager").fetchSemanticsNode().boundsInRoot
+        val texts = onAllNodesWithText("P0", substring = true).fetchSemanticsNodes()
+            .map { it.boundsInRoot }
+            .filter { it.left >= viewport.left && it.right <= viewport.right }
+        val first = texts.minBy { it.top }
+        val side = first.left - viewport.left
+        val top = first.top - viewport.top
+        assertTrue(top >= 2 * side - 1f, "top gap $top is not twice the side margin $side")
+    }
+
+    @Test fun aScrolledBookKeepsTheSameVerticalMargin() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(BookFlowPref, BookFlow.SCROLL) }
+        writeBook(graph, "scroll-space", "c1.xhtml" to paragraphs(60))
+        mount(graph)
+        open(item("scroll-space"))
+        waitForText("P001")
+        val viewport = onNodeWithTag("book-scroll").fetchSemanticsNode().boundsInRoot
+        val first = onNodeWithText("P001", substring = true).fetchSemanticsNode().boundsInRoot
+        val side = first.left - viewport.left
+        val top = first.top - viewport.top
+        assertTrue(top >= 2 * side - 1f, "top gap $top is not twice the side margin $side")
     }
 
     @Test fun aBookThatIsNotOnThisDeviceStillHasItsInfoAndClosingItKeepsTheReader() = runComposeUiTest(400, 800) {

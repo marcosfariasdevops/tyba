@@ -15,8 +15,14 @@ private const val PLACEHOLDER_RATIO = 2f / 3f
 /** Space between the two columns in a dual-page spread (docs/reader.md). */
 val BookSpreadGutter: Dp = 24.dp
 
-/** Height reserved at the bottom of paged mode for [BookStatusBar] when enabled. */
+/** Height reserved at the bottom of the book reader for [BookStatusBar] when enabled. */
 val BookStatusBarHeight: Dp = 36.dp
+
+/** Space above a book text column: [BookStyle.verticalMargin] plus the top system inset. */
+fun bookPageTopPadding(style: BookStyle, topInset: Dp = 0.dp): Dp = style.verticalMargin + topInset
+
+/** Space below a book text column: [BookStyle.verticalMargin], the bottom system inset and [statusReserve]. */
+fun bookPageBottomPadding(style: BookStyle, bottomInset: Dp = 0.dp, statusReserve: Dp = 0.dp): Dp = style.verticalMargin + bottomInset + statusReserve
 
 /** The width of one text column inside a page [totalWidthPx] wide: at most the style's column, less the margins on both sides. */
 fun bookColumnWidthPx(totalWidthPx: Int, style: BookStyle, density: Density, spread: Boolean = false): Int = with(density) {

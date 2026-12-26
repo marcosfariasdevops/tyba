@@ -2,9 +2,6 @@ name: gradle
 description: The JDK, Gradle and Android SDK every Gradle job needs (run after actions/checkout)
 
 inputs:
-  part:
-    description: "A matrix job's part, so each keeps cache entries of its own"
-    default: ''
   cache:
     description: "'false' builds without the Gradle and Android SDK caches, as the release does"
     default: 'true'
@@ -147,11 +144,10 @@ runs:
       shell: bash
       env:
         PREFIX: ${{ github.event_name == 'pull_request' && 'gradle-pr' || 'gradle-build' }}
-        JOB: ${{ github.job }}${{ inputs.part }}
+        JOB: ${{ github.job }}
         SHA: ${{ github.sha }}
-        CONFIG_KEY: gradle-config-${{ github.job }}${{ inputs.part }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml') }}-${{ github.sha }}
+        CONFIG_KEY: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml') }}-${{ github.sha }}
       run: |
-        echo "GRADLE_JOB=$JOB" >> "$GITHUB_ENV"
         echo "GRADLE_BUILD_KEY=$PREFIX-$JOB-$SHA" >> "$GITHUB_ENV"
         echo "GRADLE_CONFIG_KEY=$CONFIG_KEY" >> "$GITHUB_ENV"
     - if: ${{ inputs.cache == 'true' }}
@@ -159,8 +155,8 @@ runs:
       with:
         path: ~/.gradle/caches/build-cache-1
         # why: a job with a fallback-job saves no entry on a push to dev, so one of its own there is left over and only older
-        key: gradle-build-${{ inputs.fallback-job || format('{0}{1}', github.job, inputs.part) }}-${{ github.sha }}
-        restore-keys: gradle-build-${{ inputs.fallback-job || format('{0}{1}', github.job, inputs.part) }}-
+        key: gradle-build-${{ inputs.fallback-job || github.job }}-${{ github.sha }}
+        restore-keys: gradle-build-${{ inputs.fallback-job || github.job }}-
     - if: ${{ inputs.cache == 'true' && github.event_name == 'pull_request' }}
       shell: bash
       run: sh scripts/ci/build-cache.sh base
@@ -169,7 +165,7 @@ runs:
       with:
         path: ~/.gradle/caches/build-cache-1
         key: ${{ env.GRADLE_BUILD_KEY }}
-        restore-keys: gradle-pr-${{ github.job }}${{ inputs.part }}-
+        restore-keys: gradle-pr-${{ github.job }}-
     - if: ${{ inputs.cache == 'true' }}
       shell: bash
       run: sh scripts/ci/build-cache.sh start
@@ -186,7 +182,7 @@ runs:
           build-logic/convention/build
           build-logic/.gradle/*/executionHistory
         key: ${{ env.GRADLE_CONFIG_KEY }}
-        restore-keys: gradle-config-${{ github.job }}${{ inputs.part }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml') }}-
+        restore-keys: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml') }}-
     # why: #789, a configuration cache entry points at the plugin jars of the Gradle home it was stored with. With no Gradle home
     # restored (an entry GitHub evicted), the restored entry failed the build at configuration ("Class
     # 'org.jetbrains.kotlin.gradle.plugin.internal.CustomPropertiesFileValueSource' not found in class loader" of build-logic), so the

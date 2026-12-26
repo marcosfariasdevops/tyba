@@ -184,6 +184,21 @@ class FeedHighlightsTest : UiTest() {
         onNodeWithTag("feed-inbox-older").assertDoesNotExist()
     }
 
+    @Test fun olderPendingEntriesLeadToTheInboxWhileTheEditorTakesThePane() = runComposeUiTest(1300, 900) {
+        val lib = seeded(drowned = true)
+        val old = now - 60 * DAY
+        runBlocking { lib.publish(listOf(upload("h0", "hourly").copy(publishedAtMillis = old, fetchedAtMillis = old))) }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-weekly"))
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
+        // why: the pane ended with the line, and the editor has the pane now
+        waitUntil { onAllNodes(hasTestTag("feed-highlights-pane")).fetchSemanticsNodes().isEmpty() }
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-older"))
+        onNodeWithTag("feed-inbox-older").assertTextEquals("1 group with older items in the Inbox").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-group-publisher/rss/hourly"))
+    }
+
     @Test fun thePaneShowsACardPerWorkOnAnExpandedWindow() = runComposeUiTest(1300, 900) {
         val lib = seeded(drowned = true)
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }

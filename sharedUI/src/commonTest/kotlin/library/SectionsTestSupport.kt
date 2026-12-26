@@ -64,12 +64,13 @@ internal fun sectionAutoload(graph: TestGraph) = AutoloadUseCase(graph.channels)
 
 internal fun sectionTitles(graph: TestGraph) = TitlesChangesUseCase(graph.titles)
 
-/** History's ViewModel over [graph], as Koin builds it at the destination (docs/ui.md); [history] and [paused] stand in for the library's own when a test fakes them. */
+/** History's ViewModel over [graph], as Koin builds it at the destination (docs/ui.md); [history] and [paused] stand in for the library's own when a test fakes them, and its work is done inline by [default]. */
 internal fun sectionHistoryViewModel(
     graph: TestGraph,
     handle: SavedStateHandle = SavedStateHandle(),
     history: HistoryRepository = graph.history,
     paused: HistoryPaused = HistoryPaused { graph.prefs.pref(HistoryPausedPref) },
+    default: CoroutineDispatcher = Dispatchers.Unconfined,
 ): HistoryViewModel = HistoryViewModel(
     history,
     paused,
@@ -82,6 +83,7 @@ internal fun sectionHistoryViewModel(
     sectionContentGate(graph),
     sectionItemActions(graph),
     WorkArtUseCase(graph.subscriptions, graph.artwork),
+    default,
 )
 
 /** Downloads' ViewModel over [graph] and the downloads of [repo], as Koin builds it at the destination (docs/ui.md), with its work done inline by [default]. */

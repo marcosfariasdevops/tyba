@@ -2,12 +2,18 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -29,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ReorderTest : UiTest() {
@@ -56,6 +63,56 @@ class ReorderTest : UiTest() {
             }
         }
         waitForIdle()
+    }
+
+    private val commits = mutableListOf<List<String>>()
+
+    private fun ComposeUiTest.settingsList() {
+        setContent {
+            TestHost(testGraph()) {
+                var items by remember { mutableStateOf(rows) }
+                Column(Modifier.fillMaxWidth()) {
+                    ReorderableItems(items, onCommit = {
+                        commits += it
+                        items = it
+                    }) { r, reorder ->
+                        val actions = moveActions(reorder.index > 0, reorder.index < reorder.last, reorder.move)
+                        Box(Modifier.fillMaxWidth().height(100.dp).testTag("row-$r").semantics { customActions = actions }) {
+                            Box(reorder.handle.height(48.dp).fillMaxWidth().testTag("grip-$r"))
+                        }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.top(row: String) = onNodeWithTag("row-$row").fetchSemanticsNode().positionInRoot.y
+
+    @Test fun aSecondDragOfARowMovesTheOtherRowsAsTheFirstDid() = runComposeUiTest {
+        settingsList()
+        onNodeWithTag("grip-a").performTouchInput { swipeDown(startY = 10f, endY = 110f) }
+        waitForIdle()
+        onNodeWithTag("grip-a").performTouchInput {
+            down(Offset(centerX, 10f))
+            moveTo(Offset(centerX, 110f))
+        }
+        waitForIdle()
+        assertTrue(top("c") < 150f * density.density, "c did not move up while a was dragged over it")
+        onNodeWithTag("grip-a").performTouchInput { up() }
+        waitForIdle()
+        assertEquals(listOf(listOf("b", "a", "c"), listOf("b", "c", "a")), commits)
+    }
+
+    @Test fun aDragAfterAnotherMoveStartsFromTheNewOrder() = runComposeUiTest {
+        settingsList()
+        onNodeWithTag("grip-a").performTouchInput { swipeDown(startY = 10f, endY = 110f) }
+        waitForIdle()
+        onNodeWithTag("row-a").fetchSemanticsNode().config[SemanticsActions.CustomActions].last().action()
+        waitForIdle()
+        onNodeWithTag("grip-a").performTouchInput { swipeUp(startY = 10f, endY = -90f) }
+        waitForIdle()
+        assertEquals(listOf(listOf("b", "a", "c"), listOf("b", "c", "a"), listOf("b", "a", "c")), commits)
     }
 
     private fun ComposeUiTest.labels(row: String) = onNodeWithTag("row-$row").fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }

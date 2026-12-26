@@ -1,15 +1,20 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.startup
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupFolderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupInterval
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MemoryBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OfficialRepoRemovedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingSeededPref
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -74,6 +79,29 @@ class StartupTest {
         val notices = withTimeout(10_000) { l.startup.notices.take(3).toList() }
         assertEquals(listOf(StartupNotice.CategoriesSplit, StartupNotice.RefreshFailed(1), StartupNotice.NoExtension(1)), notices)
         assertEquals(null, l.db.groups().get(edited)!!.autoCategory)
+    }
+
+    @Test fun storedFeedTextsAreComposedAtStartWithoutANewChangeForPeers() = startupTest { scope ->
+        val l = testGraph()
+        SyncStore(l.db).start("a")
+        l.db.subscriptions().insertIgnore(listOf(Subscription("yt", "c", "C")))
+        val entry = EntryRef("s", decomposeNfd("Época"), number = 12.0)
+        l.db.feed().upsertAll(
+            listOf(
+                FeedItem("yt", "old", "c", decomposeNfd("Vovó"), ContentType.VIDEO, decomposeNfd("Ação"), "u", entry = entry),
+                FeedItem("yt", "plain", "c", "C", ContentType.VIDEO, "Plain", "u"),
+            ),
+        )
+        val before = SyncStore(l.db).after(0, "b").filter { it.table == "feed_items" }
+
+        l.startup.start(scope, backupFolder = MemoryBackupFolder())
+        val stored = withTimeout(10_000) { l.db.feed().observe().first { rows -> rows.any { it.title == "Ação" } } }.first { it.itemId == "old" }
+
+        assertEquals("Vovó", stored.creatorName)
+        assertEquals(entry.copy(seriesTitle = "Época"), stored.entry)
+        val after = SyncStore(l.db).after(0, "b").filter { it.table == "feed_items" }
+        assertEquals(before.map { it.copy(row = null) }, after.map { it.copy(row = null) })
+        assertTrue(after.any { "Ação" in it.row.orEmpty() }, "the log holds the row as it is stored")
     }
 
     @Test fun theOfficialRepoIsPreAddedAtStart() = startupTest { scope ->

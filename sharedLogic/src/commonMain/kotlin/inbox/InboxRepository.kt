@@ -24,6 +24,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -98,6 +100,9 @@ public data class InboxListing(val filter: InboxFilter, val groups: List<InboxGr
 public interface InboxView {
     /** The pending groups under the filter, as [InboxRepository.pendingGroups] lists them, with the filter that listed them. */
     public val listing: Flow<InboxListing>
+
+    /** The filter of the last [listing], null before the first. It reads nothing by itself. */
+    public val listed: StateFlow<InboxFilter?>
 
     /** The groups of [listing]. */
     public val groups: Flow<List<InboxGroup>> get() = listing.map { it.groups }.distinctUntilChanged()
@@ -208,7 +213,9 @@ internal class RoomInboxRepository(
         private val narrows = this.filter.flow.map { it.narrows }.distinctUntilChanged()
 
         // why: the filter the listed groups came from; the one picked or typed since may still be on its way to the screen
-        private val listed = MutableStateFlow<InboxFilter?>(null)
+        private val lastListed = MutableStateFlow<InboxFilter?>(null)
+
+        override val listed: StateFlow<InboxFilter?> = lastListed.asStateFlow()
 
         private val narrowed = SharedRead(
             backgroundScope,
@@ -222,7 +229,7 @@ internal class RoomInboxRepository(
 
         override val listing: Flow<InboxListing> = narrows.flatMapLatest { on ->
             if (on) narrowed.flow.map { InboxListing(it.filter, it.groups) } else unfiltered.flow.map { InboxListing(InboxFilter(), it.groups) }
-        }.onEach { listed.value = it.filter }.distinctUntilChanged()
+        }.onEach { lastListed.value = it.filter }.distinctUntilChanged()
 
         override fun entries(key: InboxGroupKey): Flow<List<InboxEvent>> = narrows.flatMapLatest { on ->
             if (on) {
@@ -234,7 +241,7 @@ internal class RoomInboxRepository(
             }
         }.distinctUntilChanged()
 
-        override suspend fun acknowledge(keys: Set<InboxGroupKey>, olderThanMillis: Long?): AckToken = acknowledgeAll(keys, olderThanMillis, listed.value ?: filter.flow.first())
+        override suspend fun acknowledge(keys: Set<InboxGroupKey>, olderThanMillis: Long?): AckToken = acknowledgeAll(keys, olderThanMillis, lastListed.value ?: filter.flow.first())
     }
 
     /** The pending events of one group that the distraction rules leave, without a filter. */

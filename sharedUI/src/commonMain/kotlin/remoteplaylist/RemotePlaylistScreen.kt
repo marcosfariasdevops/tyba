@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadFailed
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.moreSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
@@ -95,6 +96,7 @@ import org.koin.compose.viewmodel.koinViewModel
 private class RemotePlaylistEvents(
     val onRefresh: () -> Unit,
     val onMore: () -> Unit,
+    val onRetryMore: () -> Unit,
     val onAll: () -> Unit,
     val onSave: () -> Unit,
     val onDensity: (FeedDensity) -> Unit,
@@ -109,7 +111,7 @@ internal fun RemotePlaylistScreen(route: RemotePlaylistRoute, onPlay: (PlayItem)
     val prefs = koinInject<PrefStore>()
     val lastShape = rememberPref(prefs, lastCardShapePref("remoteplaylist/${route.source}"))
     val events = remember(viewModel) {
-        RemotePlaylistEvents(viewModel::refresh, viewModel::loadMore, viewModel::loadAll, viewModel::save, viewModel::setDensity, viewModel::sfwOff, viewModel.menu)
+        RemotePlaylistEvents(viewModel::refresh, viewModel::loadMore, viewModel::retryMore, viewModel::loadAll, viewModel::save, viewModel::setDensity, viewModel::sfwOff, viewModel.menu)
     }
     RemotePlaylistContent(state, events, route, onPlay, onBack, lastShape)
 }
@@ -256,4 +258,5 @@ private fun LazyGridScope.remoteRows(list: RemoteRows, events: RemotePlaylistEve
             if (layout.list) playlistSkeletons(layout, count = 3) else moreSkeletons(layout, shape = list.shape)
         }
     }
+    state.moreError?.let { loadFailed("more-error", layout, it, events.onRetryMore) }
 }

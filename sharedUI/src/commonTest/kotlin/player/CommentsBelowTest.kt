@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
@@ -60,7 +61,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 @OptIn(ExperimentalTestApi::class)
-class CommentsBelowTest {
+class CommentsBelowTest : UiTest() {
     private val item = PlayItem("s", "v", ContentType.VIDEO, "t", "u")
 
     @Composable
@@ -208,11 +209,12 @@ class CommentsBelowTest {
         onNodeWithText("Copy text").assertExists()
     }
 
-    @Test fun aLongPressOpensTheSameMenu() = runComposeUiTest {
-        setContent { TestHost(testGraph()) { Chapters(listOf(timeline)) } }
-        waitUntil { runCatching { onNodeWithText("0:00 Intro", substring = true).assertExists() }.isSuccess }
-        onNodeWithText("0:00 Intro", substring = true).performTouchInput { longClick() }
-        onNodeWithText("Use as chapters (3)").assertExists()
+    @Test fun aLongPressBesideTheTextOpensTheSameMenu() = runComposeUiTest {
+        // why: the avatar of an author with no channel takes no press of its own; a long press on the text itself is CommentTextLongPressTest's
+        setContent { TestHost(testGraph()) { Chapters(listOf(Comment("np", "so good", CreatorRef("", "@anon")))) } }
+        waitUntil { runCatching { onNodeWithTag("comment-avatar-np").assertExists() }.isSuccess }
+        onNodeWithTag("comment-avatar-np").performTouchInput { longClick() }
+        onNodeWithText("Copy text").assertExists()
     }
 
     @Test fun withoutATimelineUseAsChaptersIsDisabled() = runComposeUiTest {

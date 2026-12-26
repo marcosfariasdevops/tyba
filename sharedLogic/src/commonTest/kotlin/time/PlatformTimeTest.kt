@@ -11,6 +11,8 @@ import kotlin.test.assertNull
 class PlatformTimeTest {
     @Test fun decomposesAccentedLettersIntoLetterAndMark() = assertEquals("e" + 0x301.toChar(), decomposeNfd(0xE9.toChar().toString()))
 
+    @Test fun composesALetterAndItsMarksIntoTheAccentedLetter() = assertEquals(0xE9.toChar().toString(), composeNfc("e" + 0x301.toChar()))
+
     @Test fun localDateOfCutsTheDayInTheGivenZone() {
         val oneAmUtc = 1L * 3_600_000
         assertEquals(LocalDate(1970, 1, 1), localDateOf(oneAmUtc, TimeZone.UTC))

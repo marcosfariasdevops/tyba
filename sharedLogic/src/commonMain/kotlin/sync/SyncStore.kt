@@ -37,7 +37,7 @@ public data class Change(
     val device: String,
     val deleted: Boolean,
     val row: String? = null,
-    /** The sender's log position of this change; the receiver keeps the highest as its cursor. */
+    /** The sender's log position of this change. A parent sent ahead of its rows has one past its page's `upTo`, which is what the receiver keeps as its cursor. */
     val seq: Long = 0,
 )
 
@@ -49,7 +49,10 @@ public data class Applied(
     val orphansRemoved: Int,
     // why: the lowest seq among changes rejected for a timestamp over a day ahead of this clock, so the cursor can stop before it; null when none
     val clockAheadSeq: Long? = null,
-    /** Changes whose row was left without its parent on a page that is not the last; not written, to be applied again with the next page. */
+    /**
+     * Changes that wait on a page that is not the last: a row whose parent is not here, and the deletion of a group, playlist or folder.
+     * Not written, to be applied again with the next page.
+     */
     val held: List<Change> = emptyList(),
 )
 
@@ -145,6 +148,41 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         tables.isEmpty() -> emptyList()
         else -> dao.afterIn(seq, peer, tables.toList(), limit)
     }.map { it.toChange() }
+
+    /**
+     * The parents the rows of [page] point at whose own entry [after] returns only past [page]. Those in [seen] are left out, and every
+     * parent looked up is added to it. A group, playlist or folder is never among them: stored with only some of its children, a merge by name
+     * in the middle of the pull would delete it and lose the others.
+     */
+    internal suspend fun parentsLoggedLater(page: List<Change>, peer: String, tables: Set<String>, seen: MutableSet<RowKey>): List<Change> {
+        val upTo = page.last().seq
+        return parentsOf(page).flatten().filter { it.table in tables && !mergesByName(it.table) && seen.add(it) }
+            .mapNotNull { dao.entry(it.table, it.pk) }
+            .filter { it.seq > upTo && !it.deleted && it.ts > 0 && it.device != peer }
+            .map { it.toChange() }
+    }
+
+    /** The keys of the rows that each of [changes] points at, in the order of [changes]. */
+    internal suspend fun parentsOf(changes: List<Change>): List<List<RowKey>> {
+        val parents = List(changes.size) { mutableListOf<RowKey>() }
+        val tables = changes.withIndex().filter { it.value.row != null }.groupBy { it.value.table }
+        if (tables.isEmpty()) return parents
+        db.useReaderConnection { c ->
+            for ((table, rows) in tables) {
+                val keys = parentKeys(c, table)
+                if (keys.isEmpty()) continue
+                val list = rows.joinToString(",", "[", "]") { it.value.row.orEmpty() }
+                for (key in keys) {
+                    val from = columns(c, key.parent).pk.map { pk -> "json_extract(J.value, '$.${quoted(key.from[key.to.indexOf(pk)])}')" }
+                    c.usePrepared("SELECT J.key, json_array(${from.joinToString()}) FROM json_each(?1) J WHERE ${from.joinToString(" AND ") { "$it IS NOT NULL" }}") { st ->
+                        st.bindText(1, list)
+                        while (st.step()) parents[rows[st.getLong(0).toInt()].index] += RowKey(key.parent, st.getText(1))
+                    }
+                }
+            }
+        }
+        return parents
+    }
 
     /** How many changes of [tables] [after] would still return past [seq]. */
     public suspend fun count(seq: Long, peer: String, tables: Set<String>): Long = if (tables.isEmpty()) 0 else dao.countAfter(seq, peer, tables.toList())
@@ -319,7 +357,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
      * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), and rows left without their
      * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
      * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
-     * next page, and nothing is merged, since a merge could delete a parent that a later page's children need.
+     * next page, and nothing is merged, since a merge could delete a parent that a later page's children need. A deletion of a group,
+     * playlist or folder waits there too: when a same-named row takes its place here, the merge moves the children the peer never had.
      */
     public suspend fun apply(changes: List<Change>, last: Boolean = true): Applied = db.useWriterConnection { tx ->
         tx.immediateTransaction {
@@ -332,10 +371,12 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             var clockAhead: Long? = null
             var newest = self.clock
             val written = mutableMapOf<Pair<String, String>, Change>()
+            val waiting = mutableListOf<Change>()
             val known = changes.filter { Tables.applyRank(it.table) != null }
             val ordered = known
                 .groupBy { it.table to it.pk }.values.map { same -> same.maxWith(compareBy<Change>({ it.ts }, { it.device })) }
-                .sortedWith(compareBy<Change>({ Tables.applyRank(it.table) }, { it.seq }))
+                // why: a deletion of a same-named row after the rows it may merge into, and the smallest id first, so a survivor that goes too is gone by then
+                .sortedWith(compareBy<Change>({ Tables.applyRank(it.table) }, { mergeableDeletion(it) ?: Long.MIN_VALUE }, { it.seq }))
             rejected += changes.size - known.size
             for (ch in ordered) {
                 if (ch.ts > clock() + MAX_FUTURE_MILLIS) {
@@ -382,6 +423,19 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     rejected++
                     continue
                 }
+                val mergeable = if (local?.deleted == false) mergeableDeletion(ch) else null
+                if (mergeable != null) {
+                    // why: a peer interrupted in the middle of a pull may have merged the row with only some of its children (#2068), and deleting it
+                    // here would take the others; the merge below moves them instead. Only the last page tells whether the row it merges into is here
+                    if (!last) {
+                        waiting += ch
+                        continue
+                    }
+                    if (mergesAway(this, ch.table, mergeable)) {
+                        skipped++
+                        continue
+                    }
+                }
                 val row = if (ch.deleted) {
                     usePrepared("DELETE FROM ${quoted(ch.table)} WHERE ${pkMatch(cols, prefix = "")}") { st ->
                         st.bindText(1, pk)
@@ -400,6 +454,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                             st.bindText(1, ch.row ?: "{}")
                             st.step()
                         }
+                        if (ch.table == FEED_ITEMS) composeFeedTexts(cols, pk)
                     }.isSuccess
                     val stored = if (wrote) currentRow(this, ch.table, cols, pk) else null
                     if (stored == null) {
@@ -428,15 +483,15 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             // why: with the triggers off, so an orphan is dropped quietly instead of logging a newer tombstone that would travel back to the peer
             val removed = removeOrphans(this, written.filterValues { !it.deleted }.keys)
             val orphansRemoved = if (last) removed.size else 0
-            val held = if (last) emptyList() else removed.mapNotNull { written[it] }
-            applied -= held.size
+            val orphans = if (last) emptyList() else removed.mapNotNull { written[it] }
+            applied -= orphans.size
             usePrepared("UPDATE sync_state SET applying = 0, clock = MAX(clock, ?1) WHERE id = 0") { st ->
                 st.bindLong(1, newest)
                 st.step()
             }
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
             if (last) mergeSameNamed(this)
-            Applied(applied, skipped, rejected, orphansRemoved, clockAhead, held)
+            Applied(applied, skipped, rejected, orphansRemoved, clockAhead, orphans + waiting)
         }
     }
 

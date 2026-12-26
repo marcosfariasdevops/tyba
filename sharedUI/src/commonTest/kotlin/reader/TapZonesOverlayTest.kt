@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -39,7 +40,7 @@ class TapZonesOverlayTest : UiTest() {
 
     @Test fun aDeviceThatHasSeenThemShowsNothingUntilAsked() = runComposeUiTest {
         val graph = testGraph()
-        runBlocking { graph.prefs.set(TapZonesSeenPref, true) }
+        runBlocking { graph.prefs.setAndShow(TapZonesSeenPref, true) }
         setContent {
             TestHost(graph) {
                 val hint = rememberTapZonesHint(graph.prefs, TapZones.KINDLE)
