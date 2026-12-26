@@ -40,22 +40,23 @@ internal class FeedWrites(
     private val clock: () -> Long,
 ) {
     /**
-     * The one write path for fetched feed items. In a single transaction it has five effects, in order:
-     * 1. upserts [items] into the feed, stamping new rows with [at] (or a synced baseline's time);
+     * The one write path for [fetched] feed items, their texts composed first ([composed]). In a single transaction it has five effects, in order:
+     * 1. upserts them into the feed, stamping new rows with [at] (or a synced baseline's time);
      * 2. appends the matching ones to every smart playlist ([collectSmart], docs/library.md);
-     * 3. stores the upload gap of every channel in [items] ([storeUploadGaps]);
-     * 4. rebuilds the match groups of the media links in [items] ([Copies.rematchFor], docs/library.md);
+     * 3. stores the upload gap of every channel in [fetched] ([storeUploadGaps]);
+     * 4. rebuilds the match groups of the media links in [fetched] ([Copies.rematchFor], docs/library.md);
      * 5. records the Inbox events and completes the baseline of each follow in [checked] ([InboxRecorder]).
      * [alongside] runs last in the same transaction.
-     * Nothing is written when [items] is empty, [checked] is empty and there is no [alongside].
+     * Nothing is written when [fetched] is empty, [checked] is empty and there is no [alongside].
      */
     suspend fun store(
-        items: List<FeedItem>,
+        fetched: List<FeedItem>,
         at: Long = clock(),
         checked: Set<SubKey> = emptySet(),
         alongside: (suspend () -> Unit)? = null,
     ) {
-        if (items.isEmpty() && checked.isEmpty() && alongside == null) return
+        if (fetched.isEmpty() && checked.isEmpty() && alongside == null) return
+        val items = fetched.map { it.composed() }
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val snapshot = inbox.snapshot(items, checked)
@@ -69,23 +70,20 @@ internal class FeedWrites(
         }
     }
 
-    // why: SQL matches a search one stored char at a time, so an accented letter must be one char (docs/library.md)
     private suspend fun upsert(items: List<FeedItem>, at: Long, snapshot: InboxStoreSnapshot) {
         for (chunk in items.chunked(SAVEPOINT_ROWS)) {
             db.feed().upsertAll(
                 chunk.map { item ->
-                    item.copy(
-                        creatorName = composeNfc(item.creatorName),
-                        title = composeNfc(item.title),
-                        entry = item.entry?.let { it.copy(seriesTitle = composeNfc(it.seriesTitle)) },
-                        firstSeenAtMillis = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)] ?: inbox.firstSeenAt(item, at, snapshot),
-                    )
+                    when (val stored = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)]) {
+                        null -> item.copy(firstSeenAtMillis = inbox.firstSeenAt(item, at, snapshot))
+                        else -> item.copy(firstSeenAtMillis = stored)
+                    }
                 },
             )
         }
     }
 
-    /** Once per device: gives the rows stored before [upsert] composed its texts the same form. */
+    /** Once per device: gives the rows stored before [store] composed their texts the same form. */
     suspend fun composeStoredOnce() {
         if (prefs.prefValue(FeedTextsComposedPref)) return
         db.composeStoredFeedTexts()
@@ -147,3 +145,10 @@ internal class FeedWrites(
         }
     }
 }
+
+// why: SQL matches a search one stored char at a time, so an accented letter must be one char (docs/library.md)
+private fun FeedItem.composed(): FeedItem = copy(
+    creatorName = composeNfc(creatorName),
+    title = composeNfc(title),
+    entry = entry?.let { it.copy(seriesTitle = composeNfc(it.seriesTitle)) },
+)

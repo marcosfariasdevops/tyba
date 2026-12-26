@@ -36,14 +36,16 @@ public class TextSearch(text: String) {
 /** How long a list waits after a letter is typed before it searches, so a word typed at once is one search. */
 public const val TYPING_PAUSE_MILLIS: Long = 200L
 
-// why: SQLite takes a GLOB pattern of 50,000 bytes at most and a letter's class is up to about 130, so a long pasted word is looked for by its start
+// why: SQLite takes a GLOB pattern of 50,000 bytes at most and a letter's class is up to about 180, so a long pasted word is looked for by its start
 private const val MAX_WORD = 200
 
 // why: commonMain has no Unicode normalizer; this folds the Latin letters with diacritics to their base letter, one char to one char
 private const val ACCENTED = "àáâãäåāăąçćĉċčďđèéêëēĕėęěĝğġģĥħìíîïĩīĭįıĵķĺļľŀłñńņňòóôõöøōŏőŕŗřśŝşšţťŧùúûüũūŭůűųŵýÿŷźżž" +
-    "ảạấầẩẫậắằẳẵặẻẽẹếềểễệỉịỏọốồổỗộơớờởỡợủụưứừửữựỳỷỹỵ"
+    "ảạấầẩẫậắằẳẵặẻẽẹếềểễệỉịỏọốồổỗộơớờởỡợủụưứừửữựỳỷỹỵ" +
+    "ǎǟǡǻȁȃȧḁḃḅḇḉḋḍḏḑḓȅȇȩḕḗḙḛḝḟǧǵḡȟḣḥḧḩḫẖǐȉȋḭḯǰǩḱḳḵḷḹḻḽḿṁṃǹṅṇṉṋǒǫǭȍȏȫȭȯȱṍṏṑṓṕṗȑȓṙṛṝṟșṡṣṥṧṩțṫṭṯṱẗǔǖǘǚǜȕȗṳṵṷṹṻṽṿẁẃẅẇẉẘẋẍȳẏẙẑẓẕ"
 private const val BASE = "aaaaaaaaacccccddeeeeeeeeegggghhiiiiiiiiijklllllnnnnooooooooorrrsssstttuuuuuuuuuuwyyyzzz" +
-    "aaaaaaaaaaaaeeeeeeeeiiooooooooooooouuuuuuuuyyyy"
+    "aaaaaaaaaaaaeeeeeeeeiiooooooooooooouuuuuuuuyyyy" +
+    "aaaaaaaabbbcdddddeeeeeeeefggghhhhhhhiiiiijkkkkllllmmmnnnnnooooooooooooopprrrrrrssssssttttttuuuuuuuuuuuuvvwwwwwwxxyyyzzz"
 
 /** [text] in lower case without diacritics, for a match that ignores both. */
 internal fun foldText(text: String): String = buildString(text.length) {
