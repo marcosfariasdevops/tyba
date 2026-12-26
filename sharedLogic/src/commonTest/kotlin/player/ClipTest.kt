@@ -35,8 +35,14 @@ private const val LONG = 600_000L
 class ClipTest {
     private val threads = TestThreads()
 
+    // why: the app's player runs on one thread, the main one
+    private val main = TestThreads(threads = 1)
+
     @AfterTest
-    fun closeThreads() = threads.close()
+    fun closeThreads() {
+        threads.close()
+        main.close()
+    }
 
     private class Fixture(val graph: TestGraph, val engine: FakeEngine, val controller: PlayerController) {
         val item get() = controller.nowPlaying.value?.item?.itemId
@@ -57,12 +63,12 @@ class ClipTest {
         suspend fun kept(id: String) = graph.db.history().get(RSS_SOURCE, id)
     }
 
-    private fun player(block: suspend Fixture.() -> Unit) = runTest {
+    private fun player(on: TestThreads = threads, block: suspend Fixture.() -> Unit) = runTest {
         val graph = testGraph()
         val engine = FakeEngine()
-        val scope = CoroutineScope(threads.dispatcher + Job())
+        val scope = CoroutineScope(on.dispatcher + Job())
         try {
-            threads.run { Fixture(graph, engine, PlayerController(graph, engine, scope)).block() }
+            on.run { Fixture(graph, engine, PlayerController(graph, engine, scope)).block() }
         } finally {
             scope.cancel()
         }
@@ -81,8 +87,6 @@ class ClipTest {
     @Test fun aSecondCloseWhileTheFirstOneSavesKeepsTheWatchTime() = runTest {
         var now = 1_000_000L
         val graph = testGraph(clock = { now })
-        // why: the app's player runs on one thread, the main one
-        val main = TestThreads(threads = 1)
         val scope = CoroutineScope(main.dispatcher + Job())
         try {
             threads.run {
@@ -121,7 +125,6 @@ class ClipTest {
             }
         } finally {
             scope.cancel()
-            main.close()
         }
     }
 
@@ -166,13 +169,41 @@ class ClipTest {
         assertTrue(engine.state.value.playing)
     }
 
-    @Test fun oneClosedBeforeItIsOpenNeverPlays() = player {
+    // why: on several threads the clip can be open before the close comes, and is then rightly seen
+    @Test fun oneClosedBeforeItIsOpenNeverPlays() = player(main) {
         controller.clip(video("a"))
         controller.closeClip()
+        neverPlays()
+    }
+
+    @Test fun oneClosedWhileItOpensNeverPlays() = player(main) {
+        coroutineScope {
+            // why: with the database held, the clip stays in its load until it is closed
+            val held = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            launch {
+                graph.db.useWriterConnection { tx ->
+                    tx.immediateTransaction {
+                        held.complete(Unit)
+                        release.await()
+                    }
+                }
+            }
+            held.await()
+            controller.clip(video("a"))
+            withTimeout(10_000) { controller.nowPlaying.first { it?.loading == true } }
+            controller.closeClip()
+            release.complete(Unit)
+        }
+        neverPlays()
+    }
+
+    private suspend fun Fixture.neverPlays() {
         // why: the load answers on real time, and nothing says that it will not come
         val came = withTimeoutOrNull(1_000) { controller.nowPlaying.first { it?.loading == false } }
         assertNull(came)
         assertNull(item)
+        assertEquals(emptyList(), engine.loaded)
     }
 
     @Test fun aClipHasItsPictureWhateverThePlayerIsSetTo() = player {
