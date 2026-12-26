@@ -25,8 +25,9 @@ internal const val FEEDS_LEAST: Int = 4
 // why: 32 still end a round sooner (#1990), but leave only half of the 64 requests that the HTTP client runs at once to the screen, and hold more feeds in memory
 internal const val FEEDS_MOST: Int = 16
 
-/** A feed with this many entries, some 2 MB, is large: it counts as a slow one, and the round after fetches no more than [LARGE_AT_ONCE] of them at once. */
-internal const val LARGE_FEED: Int = 1_000
+/** A feed of this many bytes is large: it counts as a slow one, and the round after fetches no more than [LARGE_AT_ONCE] of them at once. */
+// why: 16 feeds under it hold no more memory than 4 of the largest that a round takes (8 MB)
+internal const val LARGE_FEED: Int = 2 * 1024 * 1024
 
 // why: a round fetched this many at once before it knew of large ones, and with 16 answers of 7 MB in memory an app with a heap of 256 MB runs out of it
 internal const val LARGE_AT_ONCE: Int = 4
@@ -121,9 +122,9 @@ internal class FeedFetches(dispatcher: CoroutineDispatcher, private val before: 
         }
     }
 
-    /** [sub] was answered with [items] to store; none says nothing of its size. */
-    fun heard(sub: Subscription, items: Int) {
-        if (items > 0) read[sub.code] = items >= LARGE_FEED
+    /** The feed of [sub] has [bytes]; 0 when that is not known. */
+    fun read(sub: Subscription, bytes: Int) {
+        if (bytes > 0) read[sub.code] = bytes >= LARGE_FEED
     }
 
     /** The host a feed's requests go to, before any redirect; the URL itself when it has none. */
@@ -202,8 +203,10 @@ internal class SourceHearing(private val before: Silent?, private val known: Set
         missed += sub.code
         most = when {
             feeds -> SILENT_FEEDS
+
             // why: after a silent round those that hang are asked among the others, so one of them must not end the round for those behind it
             if (before == null) hangs(sub) else before == Silent.SOURCE && answered.isEmpty() -> 1
+
             else -> SILENT_CALLS
         }
     }

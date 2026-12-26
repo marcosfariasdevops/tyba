@@ -478,7 +478,6 @@ private class Round(
         writes.add(sub, items, null, alongside)
         refresh.rememberFailure(sub.key, null, null)
         lock.withLock { refreshed++ }
-        if (sub.source == RSS_SOURCE) feeds.heard(sub, items.size)
         advance(sub, 1, true)
     }
 
@@ -535,6 +534,7 @@ private class Round(
                         val call = echo.ask()
                         runCatchingContained {
                             val fetched = refresh.rssFeeds.refresh(sub.creatorId, collects)
+                            feeds.read(sub, fetched.bytes)
                             ok(sub, fetched.items, fetched.alongside)
                         }.onFailure { e ->
                             // why: as forEachOfSource does for the other sources of the round: an Error is logged and fails this subscription, and a VM failure leaves after that

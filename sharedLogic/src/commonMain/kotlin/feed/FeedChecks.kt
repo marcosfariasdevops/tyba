@@ -69,6 +69,8 @@ internal data class FeedCheck(
     /** Some row has no publish time, so the lists order it by when it was fetched. */
     val undated: Boolean,
     val validators: FeedValidators?,
+    /** The size of the body, 0 when the round that wrote this did not keep it. */
+    val bytes: Int = 0,
     /** Set by [FeedChecks.wrote]. */
     val collects: String = "",
 )
