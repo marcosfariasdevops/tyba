@@ -21,7 +21,7 @@ internal class SearchMerge(private val shown: MergedSearch, private val idSpace:
     /** Adds the items of [lists] (source key to items) that are not here yet, interleaved in the given order and de-duplicated by (id space, id). */
     suspend fun add(lists: List<Pair<String, List<SourcedItem>>>) {
         val id = { i: SourcedItem -> (spaces[i.source] ?: i.source) to i.item.id }
-        read(lists.map { parseSourceKey(it.first).first })
+        prepare(lists.map { it.first })
         val here = known ?: run {
             read(shown.items.map { it.source })
             shown.items.mapTo(HashSet(), id).also { known = it }
@@ -31,6 +31,9 @@ internal class SearchMerge(private val shown: MergedSearch, private val idSpace:
         val from = added.mapTo(HashSet()) { it.key }
         lists.forEach { (key, _) -> if (key in from) groups += key }
     }
+
+    /** Reads the id spaces of the sources [keys] ahead of their results. */
+    suspend fun prepare(keys: List<String>): Unit = read(keys.map { parseSourceKey(it).first })
 
     private suspend fun read(sources: List<String>) = sources.forEach { if (it !in spaces) spaces[it] = idSpace(it) }
 }
@@ -64,6 +67,9 @@ internal class SearchRound(
     }
 
     private fun held() = sources.mapNotNull { s -> cache.entry(query, s)?.let { s to it } }
+
+    /** Gets ready to list what the [targets] answer, while they are out. */
+    suspend fun prepare(): Unit = merge.prepare(targets.map { it.first })
 
     /** Lists everything the cache holds for the round's sources that is not listed yet. */
     suspend fun listHeld(): Unit = merge.add(held().map { (s, e) -> s to e.items })

@@ -255,6 +255,8 @@ public class RoomBrowseRepository(
             tell()
         }
         val answers = answers(fetch, query, round.targets)
+        // why: with many sources these reads are the longest part of listing an answer, and nothing has answered yet
+        round.prepare()
         for (first in answers) {
             // why: answers that wait together are one step for the screen
             val batch = generateSequence(first) { answers.tryReceive().getOrNull() }.toList()
