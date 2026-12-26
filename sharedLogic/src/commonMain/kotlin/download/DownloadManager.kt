@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -162,8 +163,18 @@ public class DownloadManager(
 
     public fun downloads(): Flow<List<DownloadEntry>> = gatekeeper.gated(dao.observe())
 
-    /** Every download row, before the content gate: what an item's own actions read. */
-    internal fun rows(): Flow<List<DownloadEntry>> = dao.observe()
+    /** How many downloads run or are queued, without those the content gate hides. */
+    // why: read all the time the app is open, and progress writes change the table twice a second per download, so it never reads the finished rows with their details
+    public fun activeCount(): Flow<Int> = combine(dao.observeActive().distinctUntilChanged(), gatekeeper.contentGate()) { rows, gate ->
+        rows.count { gate.visibility(it.source, it.contentRating, it.creatorId, stored = true) != ContentVisibility.HIDE }
+    }.distinctUntilChanged()
+
+    /** The downloads that run, with their progress, without those the content gate hides. */
+    public fun running(): Flow<List<DownloadEntry>> = gatekeeper.gated(dao.observeRunning().distinctUntilChanged())
+
+    /** The download row of one item, before the content gate: what the item's own actions read. */
+    internal fun row(source: String, itemId: String): Flow<DownloadEntry?> = dao.observeOne(source, itemId).distinctUntilChanged()
+
     public val supportsManifests: Boolean get() = host.manifests != null
     public fun locations(): List<DownloadLocation> = store.locations()
 
