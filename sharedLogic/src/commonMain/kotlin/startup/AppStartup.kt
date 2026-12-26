@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshTrigger
@@ -98,6 +99,7 @@ public class AppStartup internal constructor(
     private val localBooks: LocalBookRepository,
     private val comics: ComicArchives,
     private val feed: FeedRepository,
+    private val feedWrites: FeedWrites,
     private val playlists: PlaylistRepository,
     private val backup: BackupRepository,
     private val deviceSync: SyncService,
@@ -139,6 +141,7 @@ public class AppStartup internal constructor(
             if (attempt { groups.splitCategoriesOnce() } == true) channel.send(StartupNotice.CategoriesSplit)
             attempt { tracking.seedScoreScales() }
             attempt { tracking.seedOnce() }
+            attempt { feedWrites.composeStoredOnce() }
             // why: disk work off the start path, so sync and the first refresh do not wait on it
             launch { attempt { localBooks.prune() } }
             launch { attempt { comics.prune() } }
@@ -220,6 +223,7 @@ public val startupModule: Module get() = module {
             localBooks = get(),
             comics = get(),
             feed = get(),
+            feedWrites = get(),
             playlists = get(),
             backup = get(),
             deviceSync = get(),

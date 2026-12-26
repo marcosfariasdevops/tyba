@@ -93,8 +93,8 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
     return ParsedFeed(title, link, image, items)
 }
 
-/** What a round got from a feed: the [items] to write, none when it did not change, and what goes [alongside] them in the same transaction. */
-internal class FetchedFeed(val items: List<FeedItem>, val alongside: (suspend () -> Unit)?)
+/** What a round got from a feed: the [bytes] of its body, 0 when the server sent none, the [items] to write, none when it did not change, and what goes [alongside] them in the same transaction. */
+internal class FetchedFeed(val bytes: Int, val items: List<FeedItem>, val alongside: (suspend () -> Unit)?)
 
 /** Fetches RSS and Atom feeds for a round and for a new follow. */
 internal class RssFeeds(
@@ -121,16 +121,16 @@ internal class RssFeeds(
         val known = collects?.let { checks.of(feedUrl, it) }
         val answer = ask(feedUrl, known?.validators?.takeIf { it.last(clock()) })
         val now = clock()
-        if (known != null && answer == null) return FetchedFeed(emptyList(), checks.unchanged(feedUrl, known, known.validators, now))
+        if (known != null && answer == null) return FetchedFeed(0, emptyList(), checks.unchanged(feedUrl, known, known.validators, now))
         checkNotNull(answer)
         val hash = answer.body.toByteString().sha256().hex()
         if (known?.body == hash) {
             // why: behind a proxy or a tunnel no validator is kept, and those of the open address wait for it
-            return FetchedFeed(emptyList(), checks.unchanged(feedUrl, known, if (answer.hidden) known.validators else answer.validators, now))
+            return FetchedFeed(answer.body.size, emptyList(), checks.unchanged(feedUrl, known, if (answer.hidden) known.validators else answer.validators, now))
         }
         val (parsed, settled) = read(feedUrl, answer.body, now)
         // why: a publish time cut to now is another one in the next round, so that feed has to be read again
-        if (!settled) return FetchedFeed(parsed.items, null)
+        if (!settled) return FetchedFeed(answer.body.size, parsed.items, null)
         val check = FeedCheck(
             FEED_PARSER_VERSION,
             hash,
@@ -139,7 +139,7 @@ internal class RssFeeds(
             undated = parsed.items.any { it.publishedAtMillis == null },
             answer.validators,
         )
-        return FetchedFeed(parsed.items) { checks.wrote(feedUrl, check, now) }
+        return FetchedFeed(answer.body.size, parsed.items) { checks.wrote(feedUrl, check, now) }
     }
 
     /** Drops what is remembered of [feedUrl], for one no longer followed. */

@@ -228,8 +228,8 @@ internal class SyncSession(
         onClockAhead: (Boolean) -> Unit,
         onFullPage: suspend (String, Long) -> Unit,
     ): String? {
-        // why: changes whose parent has not arrived yet wait for the next page, so each page commits on its own
-        var carried = emptyList<Change>()
+        // why: changes whose parent has not arrived yet wait for the page that brings it, so each page commits on its own
+        val waiting = HeldRows()
         var batchReceived = 0L
         var batchClockAhead = false
         var batchTaken = false
@@ -241,36 +241,39 @@ internal class SyncSession(
                 }
 
                 is Message.Changes -> {
-                    batchReceived += m.changes.size
+                    // why: a parent sent ahead of its rows comes again in its own turn, and only that one is in the sender's count
+                    batchReceived += if (m.fullTable != null) m.changes.size else m.changes.count { it.seq <= m.upTo }
                     onIncoming(batchReceived, m.remaining)
                     // why: a table this device does not take is never applied, whatever the peer sent
-                    val taken = carried + m.changes.filter { it.table in selection.tables }
+                    val fresh = m.changes.filter { it.table in selection.tables }
+                    val taken = (if (m.more) waiting.release(fresh) else waiting.releaseAll()) + fresh
                     var cursor = m.upTo
                     if (taken.isNotEmpty()) {
                         // why: before the page is stored, so a session cancelled as it commits still counts it
                         taken.mapTo(touched) { it.table }
                         val r = store.apply(taken, last = !m.more)
-                        carried = r.held
+                        r.held.zip(store.parentsOf(r.held)) { ch, parents ->
+                            // why: a parent of a type this device does not take never comes, so its rows are not kept in memory for the last page
+                            if (parents.isEmpty() || parents.any { it.table in selection.tables }) waiting.hold(ch, parents) else waiting.drop(ch)
+                        }
                         batchTaken = true
                         batchClockAhead = batchClockAhead || r.clockAheadSeq != null
                         onCount(0, r.applied)
-                        // why: a change the clock check rejected or a held one is never asked for again once the cursor passes it, so the cursor stops just before it
-                        val lowest = listOfNotNull(r.clockAheadSeq, r.held.minOfOrNull { it.seq }).minOrNull()
-                        if (lowest != null) cursor = minOf(cursor, lowest - 1)
+                        // why: a change the clock check rejected or a held or dropped one is never asked for again once the cursor passes it, so the cursor stops just before it
+                        r.clockAheadSeq?.let { cursor = minOf(cursor, it - 1) }
                     }
+                    waiting.lowestSeq()?.let { cursor = minOf(cursor, it - 1) }
                     // why: before the cursor moves, so an app that dies in between gets the last page, and this run, again; and after an empty batch too,
                     // which is all that is left to come when the app died after the last row was stored
                     if (!m.more) batchApplied(touched)
                     peers.advanceCursor(peerId, cursor, clock())
                     m.fullTable?.let { table ->
-                        val held = carried.filter { it.table == table }.minOfOrNull { it.seq }
-                        val seq = held?.let { it - 1 } ?: m.changes.lastOrNull { it.table == table }?.seq
+                        val seq = waiting.lowestSeq(table)?.let { it - 1 } ?: m.changes.lastOrNull { it.table == table }?.seq
                         if (seq != null) onFullPage(table, seq)
                     }
                     if (!m.more) {
                         if (batchTaken) onClockAhead(batchClockAhead)
                         onCaughtUp()
-                        carried = emptyList()
                         batchReceived = 0
                         batchClockAhead = false
                         batchTaken = false
@@ -329,6 +332,8 @@ internal class SyncSession(
             var open = first
             first = false
             var pending: Long? = null
+            // why: once per round, since a parent changed since then has a newer entry that comes with its own page
+            val ahead = HashSet<RowKey>()
             while (true) {
                 val page = store.after(after, peerId, pageSize, tables)
                 if (page.isEmpty()) {
@@ -339,7 +344,10 @@ internal class SyncSession(
                 open = page.size == pageSize
                 // why: counted at the first full page and lowered by each later one, so a round of one page costs no COUNT over the log
                 pending = if (!open) 0 else pending?.let { (it - page.size).coerceAtLeast(0) } ?: store.count(after, peerId, tables)
-                channel.send(Message.Changes(page, more = open, upTo = after, remaining = pending))
+                // why: a parent changed after its rows is logged behind them, and the peer would take those rows back out until it comes; the
+                // parent goes again in its own turn, where the peer skips it, so [after] and the counts are the page's own
+                val parents = if (open) store.parentsLoggedLater(page, peerId, tables, ahead) else emptyList()
+                channel.send(Message.Changes(parents + page, more = open, upTo = after, remaining = pending))
                 onCount(page.size, 0)
                 if (!open) break
             }

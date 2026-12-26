@@ -66,36 +66,39 @@ fun <T : Any> ReorderableItems(items: List<T>, onCommit: (List<T>) -> Unit, row:
 
     order.forEachIndexed { index, item ->
         key(item) {
+            // why: a running handler keeps what it was started with, while the list behind `order` is a new state for every new `items` (#1521)
+            val start by rememberUpdatedState {
+                dragged = item
+                offset = 0f
+            }
+            val end by rememberUpdatedState {
+                dragged = null
+                offset = 0f
+                onCommit(order)
+            }
+            val cancel by rememberUpdatedState {
+                dragged = null
+                offset = 0f
+                order = items
+            }
+            val drag by rememberUpdatedState<(Float) -> Unit> { dy ->
+                offset += dy
+                val at = order.indexOf(item)
+                // why: the row swaps with a neighbour once it is half past it, and the offset gives that distance back so the row stays under the finger
+                val below = order.getOrNull(at + 1)
+                val above = order.getOrNull(at - 1)
+                if (below != null && offset > (heights[below] ?: 0) / 2f) {
+                    offset -= (heights[below] ?: 0) + gap
+                    swap(at, at + 1)
+                } else if (above != null && offset < -(heights[above] ?: 0) / 2f) {
+                    offset += (heights[above] ?: 0) + gap
+                    swap(at, at - 1)
+                }
+            }
             val handle = Modifier.pointerInput(item) {
-                detectVerticalDragGestures(
-                    onDragStart = {
-                        dragged = item
-                        offset = 0f
-                    },
-                    onDragEnd = {
-                        dragged = null
-                        offset = 0f
-                        onCommit(order)
-                    },
-                    onDragCancel = {
-                        dragged = null
-                        offset = 0f
-                        order = items
-                    },
-                ) { change, dy ->
+                detectVerticalDragGestures(onDragStart = { start() }, onDragEnd = { end() }, onDragCancel = { cancel() }) { change, dy ->
                     change.consume()
-                    offset += dy
-                    val at = order.indexOf(item)
-                    // why: the row swaps with a neighbour once it is half past it, and the offset gives that distance back so the row stays under the finger
-                    val below = order.getOrNull(at + 1)
-                    val above = order.getOrNull(at - 1)
-                    if (below != null && offset > (heights[below] ?: 0) / 2f) {
-                        offset -= (heights[below] ?: 0) + gap
-                        swap(at, at + 1)
-                    } else if (above != null && offset < -(heights[above] ?: 0) / 2f) {
-                        offset += (heights[above] ?: 0) + gap
-                        swap(at, at - 1)
-                    }
+                    drag(dy)
                 }
             }
             val isDragged = dragged == item
