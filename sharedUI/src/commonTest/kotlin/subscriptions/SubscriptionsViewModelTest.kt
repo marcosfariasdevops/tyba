@@ -15,7 +15,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.FollowNews
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.LinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SubscriptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SuggestionEvidence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -28,11 +30,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -84,6 +88,24 @@ class SubscriptionsViewModelTest : UiTest() {
         seed()
         val vm = subscriptions()
         assertEquals(setOf("Alpha", "Beta"), vm.uiState.first { it.subscriptions != null }.subscriptions.orEmpty().map { it.name }.toSet())
+    }
+
+    @Test fun theListDoesNotWaitForTheSuggestedLinksAndKeepsThemWhenItIsReadAgain() = runTest {
+        seed()
+        val found = MutableSharedFlow<List<LinkSuggestion>>()
+        val vm = testSubscriptionsViewModel(graph, mediaLinks = suggesting(graph, found)).tracked()
+        val watching = launch { vm.uiState.collect {} }
+        assertEquals(null, vm.uiState.first { it.rows.size == 2 }.suggestions)
+        val pair = LinkSuggestion(alpha, beta, SuggestionEvidence.SimilarTitles(null))
+        found.subscriptionCount.first { it > 0 }
+        found.emit(listOf(pair))
+        assertEquals(listOf(pair), vm.uiState.first { it.suggestions != null }.suggestions)
+        // why: past what the list outlives its last reader, so it starts over while the links are compared again
+        watching.cancel()
+        advanceTimeBy(10_000)
+        backgroundScope.launch { vm.uiState.collect {} }
+        db.subscriptions().upsert(alpha.copy(name = "Alpha two"))
+        assertEquals(listOf(pair), vm.uiState.first { s -> s.rows.any { it.name == "Alpha two" } }.suggestions)
     }
 
     @Test fun theUnsubscribeQuestionIsRestoredAndConfirmingRemovesTheChannel() = runTest {
