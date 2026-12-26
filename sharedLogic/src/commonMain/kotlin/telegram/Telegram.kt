@@ -95,13 +95,18 @@ public class Telegram(
     /** Whether this build has Telegram at all; [TelegramState.Unavailable] otherwise. */
     public val available: Boolean get() = host != null
 
-    public val state: Flow<TelegramState> = combine(prefs.pref(TelegramKeyPref), prefs.pref(TelegramSessionPref), signing, endedElsewhere) { key, session, step, ended ->
+    public val state: Flow<TelegramState> = combine(prefs.pref(TelegramKeyPref), prefs.pref(TelegramSessionPref), signing, endedElsewhere) { key, session, step, _ ->
         when {
             host == null -> TelegramState.Unavailable
+
             session != null -> TelegramState.SignedIn(session.account)
+
             step != null -> TelegramState.SigningIn(step)
+
             key == null -> TelegramState.NeedsKey
-            else -> TelegramState.SignedOut(ended)
+
+            // why: read now, since it is set before the session goes, and what it told this flow can come after the news of the session
+            else -> TelegramState.SignedOut(endedElsewhere.value)
         }
     }.distinctUntilChanged()
 
