@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterState
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetRows
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,9 +53,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -112,6 +115,8 @@ class SubscriptionsViewModel(
     layout: LayoutDensityUseCase,
     installedSources: InstalledSourcesUseCase,
     handle: SavedStateHandle,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher], for narrowing and sorting the rows in memory. */
+    defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     /** What narrows the rows by media, group, source, category, upload frequency and status. */
     val filters = FacetFilters(handle)
@@ -139,9 +144,10 @@ class SubscriptionsViewModel(
         Data(subs, links, grouped, memberships)
     }
 
+    // why: shared from viewModelScope, so the picks are dropped on Main, where the filters are edited, before the rows are narrowed by them
     private val listed = combine(data, categoriesOf, choices, feed.familiesByFollow()) { d, cats, c, families ->
         Listed(d, cats, c, SubscriptionFacets(d.grouped, cats, c, families))
-    }.onEach { filters.retain(it.facets::has) }
+    }.flowOn(defaultDispatcher).onEach { filters.retain(it.facets::has) }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
 
     private val narrowed = combine(listed, filters.state, queryFlow) { l, f, q ->
         val search = TextSearch(q)
@@ -182,7 +188,7 @@ class SubscriptionsViewModel(
             dlg.groupsFor, dlg.groupsLink, dlg.linkFor, dlg.suggesting, ask.unsubFor?.let { u -> d.subscriptions.firstOrNull { it.key == decode(u) } },
             inspectOf(ask.inspecting, n.listed.choices), ask.categories, shown.density, shown.sources, shown.refreshing, shown.newUploads, shown.notifyFor,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SubscriptionsUiState(density = density.value, filter = filters.now))
+    }.flowOn(defaultDispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SubscriptionsUiState(density = density.value, filter = filters.now))
 
     fun search(text: String) {
         query = text
