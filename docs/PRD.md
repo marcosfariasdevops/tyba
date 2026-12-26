@@ -97,7 +97,7 @@ Out of scope: casting.
 ### Updates
 - Linux: a `.flatpak` bundle and an `.AppImage` from releases; there is no Flathub listing.
 - Windows, macOS and iOS: the packages from releases, updated by hand.
-- Android: the APK from releases (Obtainium works too); there is no in-app update check and no F-Droid listing ([docs/platforms.md](platforms.md)).
+- Android: the APK from releases (Obtainium works too), or an F-Droid client with Tyba's own repository; there is no in-app update check and no listing in the official F-Droid catalogue ([docs/platforms.md](platforms.md)).
 - Extensions: a daily index check.
 - Background refresh (on by default): checks subscriptions every 30 min to 12 h on its own switch and interval, independent of new-upload notifications.
 - New uploads (off by default): notifies about new items, per channel muteable; notifications only decide whether an OS notification posts. A channel that posts on the same weekday at the same time is checked right after that slot. On the desktop, closing the window can minimize the app (to the system tray where there is one) instead of quitting.
