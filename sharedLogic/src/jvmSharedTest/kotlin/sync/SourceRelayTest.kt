@@ -131,6 +131,26 @@ class SourceRelayTest {
         assertEquals(listOf("https://example.org/b"), peers.fetched)
     }
 
+    @Test fun `a source is ready once a device it may go through relays`() = runBlocking<Unit> {
+        val peers = FakePeers(relaying = listOf("another"))
+        val l = graph(peers)
+        l.prefs.set(relayRoutePref(EXT), RelayRoute.Through(PEER))
+        assertFalse(l.sourceRelay.isReady(EXT))
+        peers.relaying = listOf("another", PEER)
+        assertTrue(l.sourceRelay.isReady(EXT))
+
+        l.prefs.set(relayRoutePref(EXT), RelayRoute.Auto)
+        assertTrue(l.sourceRelay.isReady(EXT))
+        peers.relaying = emptyList()
+        assertFalse(l.sourceRelay.isReady(EXT))
+        // why: with one of them set the source goes through no device, so there is nothing to wait for
+        l.prefs.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
+        assertTrue(l.sourceRelay.isReady(EXT))
+        l.prefs.set(ProxyPref, null)
+        l.prefs.set(relayRoutePref(EXT), RelayRoute.Off)
+        assertTrue(l.sourceRelay.isReady(EXT))
+    }
+
     @Test fun `a peer that fails too puts the source back on direct`() = runBlocking<Unit> {
         val peers = FakePeers(status = 403)
         val l = graph(peers)

@@ -293,6 +293,12 @@ globalThis.extension = {
         assertEquals(ChapterListEnd.FAILED, more.end)
     }
 
+    @Test fun theChaptersAroundKeepTheNamedSourceBeingRead() = runTest {
+        val vm = viewModel(seededGraph(), chapter(2).copy(sourceId = "calm"))
+        assertEquals(listOf("calm", "calm", "calm"), vm.chapters().items.map { it.sourceId })
+        assertEquals("calm", vm.uiState.first { it.around.looked }.around.after.item?.sourceId)
+    }
+
     @Test fun theListLoadsOnlyAsFarAsTheOpenChapterAndThenAPageMore() = runTest {
         val vm = viewModel(seededGraph(endless), chapter(12))
         val list = vm.chapters()

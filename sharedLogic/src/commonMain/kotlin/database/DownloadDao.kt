@@ -11,14 +11,14 @@ import kotlinx.coroutines.flow.Flow
 public data class DownloadState(val source: String, val itemId: String, val status: DownloadStatus, val error: String?)
 
 /** What a download that is running or queued is. */
-public data class ActiveDownload(val source: String, val status: DownloadStatus, val kind: DownloadKind)
+public data class ActiveDownload(val source: String, val itemId: String, val status: DownloadStatus, val kind: DownloadKind)
 
 @Dao
 public interface DownloadDao {
     @Query("SELECT source, itemId, status, error FROM downloads")
     public fun observeStates(): Flow<List<DownloadState>>
 
-    @Query("SELECT DISTINCT source, status, kind FROM downloads WHERE status IN ('RUNNING', 'QUEUED')")
+    @Query("SELECT source, itemId, status, kind FROM downloads WHERE status IN ('RUNNING', 'QUEUED')")
     public fun observeActive(): Flow<List<ActiveDownload>>
 
     /** Bytes of the archive files that count against the cap (see [isEvictable]). */

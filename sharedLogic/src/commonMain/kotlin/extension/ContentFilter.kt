@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
@@ -106,7 +107,8 @@ public fun adultSourcesShown(max: ContentRating, sfwMode: Boolean): Boolean = ad
 /**
  * What every list applies to stored and listed rows (docs/library.md): the limit, SFW mode and its [style].
  * [adultSources] and [mixedSources] are the keys rows carry in [ItemRow.source] for installed adult and mixed sources; [builtInSources] are the
- * keys of the app's own ones, whatever their audience.
+ * keys of the app's own ones, whatever their audience. [storedAdultSources] and [storedMixedSources] are the ids of extensions with an adult or a
+ * mixed source among them: a stored row keeps only the id, so it counts by the most adult of its extension's sources.
  */
 public data class ContentGate(
     val max: ContentRating = ContentRating.PORNOGRAPHIC,
@@ -115,13 +117,15 @@ public data class ContentGate(
     val adultSources: Set<String> = emptySet(),
     val mixedSources: Set<String> = emptySet(),
     val builtInSources: Set<String> = emptySet(),
+    val storedAdultSources: Set<String> = emptySet(),
+    val storedMixedSources: Set<String> = emptySet(),
 ) {
     /** What something of [source] counts as: its own [rating], else the source's default ([effectiveRating]). */
     public fun effective(source: String, rating: ContentRating?): ContentRating = effectiveRating(rating, audience(source))
 
-    private fun audience(source: String) = when (source) {
-        in adultSources -> Audience.ADULT
-        in mixedSources -> Audience.MIXED
+    private fun audience(source: String, stored: Boolean = false) = when {
+        source in adultSources || (stored && source in storedAdultSources) -> Audience.ADULT
+        source in mixedSources || (stored && source in storedMixedSources) -> Audience.MIXED
         else -> Audience.GENERAL
     }
 
@@ -132,19 +136,20 @@ public data class ContentGate(
     public fun creatorRating(source: String, creatorId: String): ContentRating? = creatorAudience(source, creatorId)?.let { effectiveRating(null, it) }
 
     /** Who such a creator is for ([creatorRating]); null for any other. */
-    public fun creatorAudience(source: String, creatorId: String): Audience? = if (isBuiltInSource(source)) sourceKey(source, creatorId.substringBefore(':')).takeIf { it in builtInSources }?.let(::audience) else null
+    public fun creatorAudience(source: String, creatorId: String): Audience? = if (isBuiltInSource(source)) sourceKey(source, creatorId.substringBefore(':')).takeIf { it in builtInSources }?.let { audience(it) } else null
 
     /**
      * What the gate does with something of [source] rated [rating], made by [creatorId] where that is known: it counts as [effective], and at
-     * least as its creator does now ([creatorRating]), since a stored rating is from when it was listed.
+     * least as its creator does now ([creatorRating]), since a stored rating is from when it was listed. [stored]: it is of a stored row
+     * ([storedAdultSources]), not of a page or a list fetched from its source.
      */
-    public fun visibility(source: String, rating: ContentRating?, creatorId: String? = null): ContentVisibility {
+    public fun visibility(source: String, rating: ContentRating?, creatorId: String? = null, stored: Boolean = false): ContentVisibility {
         val creator = creatorId?.let { creatorRating(source, it) }
-        val own = effective(source, rating)
+        val own = effectiveRating(rating, audience(source, stored))
         return contentVisibility(if (creator == null) own else maxOf(own, creator), max, sfwMode, style)
     }
 
-    public fun visibility(row: ItemRow): ContentVisibility = visibility(row.source, row.contentRating, row.creatorId)
+    public fun visibility(row: ItemRow): ContentVisibility = visibility(row.source, row.contentRating, row.creatorId, isStored(row))
 
     /** Whether a notification may name [row]: not when the gate blurs or hides it, since a lock screen shows it to anyone. */
     public fun mayName(row: ItemRow): Boolean = visibility(row) == ContentVisibility.SHOW
@@ -153,18 +158,24 @@ public data class ContentGate(
     public fun <T : ItemRow> visible(rows: List<T>): List<T> = rows.filter { visibility(it) != ContentVisibility.HIDE }
 
     /** Why [items] show nothing under this gate: null when the list is empty or at least one item shows (or blurs), else [HiddenBy]. */
-    public fun <T> emptiedBy(items: List<T>, source: (T) -> String, rating: (T) -> ContentRating?, creatorId: (T) -> String? = { null }): HiddenBy? {
-        if (items.isEmpty() || items.any { visibility(source(it), rating(it), creatorId(it)) != ContentVisibility.HIDE }) return null
+    public fun <T> emptiedBy(items: List<T>, source: (T) -> String, rating: (T) -> ContentRating?, creatorId: (T) -> String? = { null }, stored: (T) -> Boolean = { false }): HiddenBy? {
+        if (items.isEmpty() || items.any { visibility(source(it), rating(it), creatorId(it), stored(it)) != ContentVisibility.HIDE }) return null
         // why: with SFW mode off, an item that would show means SFW mode is what hides it; otherwise only the age limit does
         val open = copy(sfwMode = false)
-        return if (sfwMode && items.any { open.visibility(source(it), rating(it), creatorId(it)) != ContentVisibility.HIDE }) HiddenBy.SFW_MODE else HiddenBy.AGE_LIMIT
+        return if (sfwMode && items.any { open.visibility(source(it), rating(it), creatorId(it), stored(it)) != ContentVisibility.HIDE }) HiddenBy.SFW_MODE else HiddenBy.AGE_LIMIT
     }
 
-    public fun emptiedBy(rows: List<ItemRow>): HiddenBy? = emptiedBy(rows, { it.source }, { it.contentRating }, { it.creatorId })
+    public fun emptiedBy(rows: List<ItemRow>): HiddenBy? = emptiedBy(rows, { it.source }, { it.contentRating }, { it.creatorId }, ::isStored)
+
+    /** This gate on a page fetched from its source, such as a channel's or a media link's: the stored rows it shows go as the rest of it does. */
+    public fun livePage(): ContentGate = copy(storedAdultSources = emptySet(), storedMixedSources = emptySet())
+
+    // why: of the rows, only a PlayItem can be what a source has just listed
+    private fun isStored(row: ItemRow): Boolean = row !is PlayItem || row.origin.storedRow
 }
 
-/** The gate for [max], [sfwMode] and [style] over the installed [sources], with the keys of the adult and mixed ones. */
-public fun contentGateOf(max: ContentRating, sfwMode: Boolean, style: SfwStyle, sources: List<BrowseSource>): ContentGate = ContentGate(
+/** The gate for [max], [sfwMode] and [style] over the installed [sources], with the keys of the adult and mixed ones; [stored]: one entry per id that stored rows keep. */
+public fun contentGateOf(max: ContentRating, sfwMode: Boolean, style: SfwStyle, sources: List<BrowseSource>, stored: List<BrowseSource> = emptyList()): ContentGate = ContentGate(
     max,
     sfwMode,
     style,
@@ -172,6 +183,8 @@ public fun contentGateOf(max: ContentRating, sfwMode: Boolean, style: SfwStyle, 
     // why: nobody rates what is in a torrent
     mixedSources = sources.filter { it.audience == Audience.MIXED }.mapTo(hashSetOf(TORRENT_SOURCE)) { it.key },
     builtInSources = sources.filter { it.sourceId != null && isBuiltInSource(it.extensionId) }.mapTo(HashSet()) { it.key },
+    storedAdultSources = stored.filter { it.audience == Audience.ADULT }.mapTo(HashSet()) { it.key },
+    storedMixedSources = stored.filter { it.audience == Audience.MIXED }.mapTo(HashSet()) { it.key },
 )
 
 /** What empties a list the gate hides every item of: SFW mode (the way out is turning it off) or the age limit (raising it). */

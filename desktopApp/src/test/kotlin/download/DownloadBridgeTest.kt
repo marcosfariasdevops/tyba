@@ -19,11 +19,13 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -120,6 +122,13 @@ class DownloadBridgeTest {
         serve("https://cdn.example/m.mpd", manifest, "application/dash+xml")
         val expected = manifest.replace("https://cdn.example", "http://cdn.example:443").replace("https://seg.example", "http://seg.example:443")
         assertEquals(expected, text(bridge.url("https://cdn.example/m.mpd")))
+    }
+
+    // why: ffmpeg takes such a timeline for one segment, or for the wrong number of them
+    @Test fun `a DASH timeline without an end gets one`() {
+        val manifest = "<MPD mediaPresentationDuration=\"PT40S\"><Period><AdaptationSet><SegmentTemplate media=\"${'$'}Number${'$'}.m4s\"><SegmentTimeline><S d=\"4\" r=\"-1\"/></SegmentTimeline></SegmentTemplate><Representation id=\"1\"/></AdaptationSet></Period></MPD>"
+        serve("https://cdn.example/m.mpd", manifest)
+        assertEquals(manifest.replace("-1", "9"), text(bridge.url("https://cdn.example/m.mpd")))
     }
 
     @Test fun `a manifest longer than a megabyte and one sent as gzip are rewritten too`() {
@@ -312,6 +321,136 @@ class DownloadBridgeTest {
         val counted = "<?xml version=\"1.0\"?><MPD><SegmentTemplate timescale=\"1\" duration=\"4\" media=\"v\"/></MPD>"
         assertEquals(listOf(false, false, false, true, true), listOf(lost(counted), lost(counted, 6), lost(counted, 5, 6), lost(counted, 4, 5, 6), lost(counted, 3)))
         assertTrue(lost("<MPD><SegmentTemplate media=\"v\"><SegmentTimeline><S d=\"4\" r=\"5\"/></SegmentTimeline></SegmentTemplate></MPD>", 6))
+    }
+
+    // why: #1671, ffprobe asks for every segment of a playlist, and three tries for each of a thousand take a quarter of an hour
+    @Test fun `a server that keeps failing is not asked again, until it answers`() {
+        fun triesFor(name: String): Int {
+            val before = asked.size
+            get(bridge.url("https://cdn.example/$name")) { it.code }
+            return asked.size - before
+        }
+        for (n in 1..6) served["https://cdn.example/$n.ts"] = { if (n % 2 == 0) code(503) else throw IOException("refused") }
+        assertEquals(listOf(3, 3, 3, 1, 1, 1), (1..6).map { triesFor("$it.ts") })
+        served["https://cdn.example/none.ts"] = { code(404) }
+        served["https://other.example/1.ts"] = { code(500) }
+        assertEquals(502, get(bridge.url("https://other.example/2.ts")) { it.code })
+        assertEquals(listOf(1, 3), listOf(triesFor("none.ts"), triesFor("1.ts")))
+    }
+
+    @Test fun `a server that is busy is asked again when it says`() {
+        val tries = mutableMapOf<String, Int>()
+        fun busy(code: Int, after: String?): Response.Builder.() -> Unit = {
+            val url = asked.last().url.toString()
+            if (tries.merge(url, 1, Int::plus) == 1) code(code).apply { after?.let { header("Retry-After", it) } } else body("segment".toResponseBody())
+        }
+        served["https://cdn.example/1.ts"] = busy(429, "1")
+        served["https://cdn.example/2.ts"] = busy(408, null)
+        served["https://cdn.example/3.ts"] = busy(503, "Wed, 21 Oct 2015 07:28:00 GMT")
+        served["https://cdn.example/4.ts"] = busy(429, "3600")
+        bridge.startSaving()
+        val began = System.nanoTime()
+        assertEquals("segment", text(bridge.url("https://cdn.example/1.ts")))
+        assertTrue(System.nanoTime() - began >= 1_000_000_000)
+        assertEquals(listOf("segment", "segment"), listOf(2, 3).map { text(bridge.url("https://cdn.example/$it.ts")) })
+        assertNull(bridge.lost)
+        // why: longer than ffmpeg waits, so the attempt ends and the queue comes back later
+        assertEquals(429, get(bridge.url("https://cdn.example/4.ts")) { it.code })
+        assertEquals(1, tries["https://cdn.example/4.ts"])
+        assertTrue("429" in assertNotNull(bridge.lost).message.orEmpty())
+    }
+
+    @Test fun `closing it ends a wait for a busy server`() {
+        served["https://cdn.example/1.ts"] = { code(429).header("Retry-After", "40") }
+        val wait = thread { runCatching { text(bridge.url("https://cdn.example/1.ts")) } }
+        while (asked.isEmpty()) Thread.sleep(10)
+        bridge.close()
+        wait.join(10_000)
+        assertFalse(wait.isAlive)
+        assertEquals(1, asked.size)
+    }
+
+    // why: ffmpeg opens every variant and rendition to see what is in it, and reads on only what it saves
+    @Test fun `a variant that is not saved may lack its first segment`() {
+        serve("https://h.example/master.m3u8", "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9\nhigh.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlow.m3u8\n")
+        for (name in listOf("high", "low")) {
+            serve("https://h.example/$name.m3u8", "#EXTM3U\n" + (1..4).joinToString("") { "#EXTINF:4,\n$name$it.ts\n" } + "#EXT-X-ENDLIST\n")
+            for (n in 1..4) serve("https://h.example/$name$n.ts", "$name$n")
+        }
+        served["https://h.example/high1.ts"] = { code(404) }
+        fun codes(vararg names: String) = names.map { name -> get(bridge.url("https://h.example/$name")) { it.code } }
+        bridge.startSaving()
+        codes("master.m3u8", "high.m3u8", "low.m3u8")
+        assertEquals(listOf(404, 200, 200, 200), codes("high1.ts", "high2.ts", "low1.ts", "low2.ts"))
+        bridge.streamsChosen()
+        assertEquals(listOf(200, 200), codes("low3.ts", "low4.ts"))
+        assertNull(bridge.finish())
+        codes("high3.ts")
+        assertNotNull(bridge.finish())
+    }
+
+    @Test fun `a part of a file is cut out when the server sends all of it`() {
+        val file = ByteArray(300_000) { (it * 7).toByte() }
+        served["https://cdn.example/v.mp4"] = { body(file.toResponseBody()).header("Accept-Ranges", "none") }
+        fun part(range: String, url: String = "https://cdn.example/v.mp4") = get(bridge.url(url), "Range" to range) { Triple(it.code, it.header("Content-Range"), it.body.bytes()) }
+        bridge.startSaving()
+        val (code, range, bytes) = part("bytes=100000-199999")
+        assertEquals(206 to "bytes 100000-199999/300000", code to range)
+        assertContentEquals(file.copyOfRange(100_000, 200_000), bytes)
+        assertContentEquals(file.copyOfRange(250_000, 300_000), part("bytes=250000-").third)
+        assertContentEquals(file.copyOfRange(299_000, 300_000), part("bytes=299000-400000").third)
+        assertEquals(200, part("bytes=0-99").first)
+        // why: a body of no known length
+        served["https://cdn.example/w.mp4"] = { body(Buffer().write(file).asResponseBody()) }
+        assertContentEquals(file.copyOfRange(1000, 1100), part("bytes=1000-1099", "https://cdn.example/w.mp4").third)
+        assertContentEquals(file.copyOfRange(299_000, 300_000), part("bytes=299000-", "https://cdn.example/w.mp4").third)
+        assertNull(bridge.lost)
+    }
+
+    // why: ffmpeg skips a segment it does not get in full, so what cannot be cut out has to count
+    @Test fun `a part that cannot be cut out is a loss`() {
+        val zeros = object : Source {
+            override fun read(sink: Buffer, byteCount: Long): Long = byteCount.also { sink.write(ByteArray(it.toInt())) }
+            override fun timeout() = Timeout.NONE
+            override fun close() {}
+        }
+        val cases = mapOf<String, Response.Builder.() -> Unit>(
+            "bytes=300000000-300000009" to { body(zeros.buffer().asResponseBody(contentLength = 400_000_000)) },
+            "bytes=10-19" to { body("short".toResponseBody()) },
+            "bytes=3-9" to { body(Buffer().writeUtf8("short").asResponseBody()) },
+            "bytes=2-3" to { body("short".toResponseBody()).header("Content-Encoding", "br") },
+            "bytes=1-2" to { code(206).header("Content-Range", "bytes 0-1/5").body("sh".toResponseBody()) },
+        )
+        for ((range, answer) in cases) {
+            served["https://cdn.example/v.mp4"] = answer
+            DownloadBridge(network) { emptyMap() }.use { bridge ->
+                bridge.startSaving()
+                val client = client(URI(bridge.address).userInfo, URI(bridge.address).port)
+                runCatching { client.newCall(Request.Builder().url(bridge.url("https://cdn.example/v.mp4")).header("Range", range).build()).execute().use { it.body.bytes() } }
+                assertNotNull(bridge.lost, range)
+            }
+        }
+    }
+
+    // why: okio throws a NullPointerException, not an IOException, on a gzip header with a checksum over an empty extra field
+    @Test fun `damaged gzip is a loss`() {
+        val header = byteArrayOf(0x1f, 0x8b.toByte(), 8, 6, 0, 0, 0, 0, 0, 0, 0, 0)
+        served["https://cdn.example/1.ts"] = { body(header.toResponseBody()).header("Content-Encoding", "gzip") }
+        bridge.startSaving()
+        assertContentEquals(header, get(bridge.url("https://cdn.example/1.ts"), "Accept-Encoding" to "identity") { it.body.bytes() })
+        assertTrue("or damaged gzip" in assertNotNull(bridge.lost).message.orEmpty())
+    }
+
+    @Test fun `a body whose reader fails in any way is a loss`() {
+        val broken = object : Source {
+            override fun read(sink: Buffer, byteCount: Long): Long = throw NullPointerException("head")
+            override fun timeout() = Timeout.NONE
+            override fun close() {}
+        }
+        served["https://cdn.example/1.ts"] = { body(broken.buffer().asResponseBody()) }
+        bridge.startSaving()
+        assertFailsWith<IOException> { text(bridge.url("https://cdn.example/1.ts")) }
+        assertNotNull(bridge.lost)
     }
 
     @Test fun `closing it ends its server`() {

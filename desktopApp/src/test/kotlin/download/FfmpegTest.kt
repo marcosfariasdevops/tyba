@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.download
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -59,6 +60,18 @@ class FfmpegTest {
         assertEquals(4096L, progressBytes("total_size=4096"))
         assertNull(progressBytes("out_time=00:00:01"))
         assertNull(progressBytes("total_size=N/A"))
+    }
+
+    // why: ffmpeg ends a DASH input with the first track that ends, which would cut off a video longer than its sound
+    @Test fun eachTrackOfADashManifestHasAnInputOfItsOwn() {
+        val a = manifestArgs("u", listOf(1, 2), "o", apart = true)
+        assertEquals(listOf("0:1", "1:2"), a.zipWithNext().filter { it.first == "-map" }.map { it.second })
+        assertEquals(2, a.zipWithNext().count { it == "-i" to "u" })
+        assertEquals(2, a.count { it == "-protocol_whitelist" })
+        assertTrue(isDash("$fixture\n[FORMAT]\nformat_name=dash\n[/FORMAT]\n"))
+        assertFalse(isDash("$fixture\n[FORMAT]\nformat_name=hls\n[/FORMAT]\n"))
+        assertEquals(5, parseProbe("$fixture\n[FORMAT]\nformat_name=dash\n[/FORMAT]\n").size)
+        assertTrue(probeArgs("u").any { "format=format_name" in it })
     }
 
     @Test fun probeArgsPassTheUrlAsInput() = assertEquals(listOf("-i", "http://x/m.m3u8"), probeArgs("http://x/m.m3u8").takeLast(2))

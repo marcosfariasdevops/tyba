@@ -103,6 +103,27 @@ class BridgedManifestsTest {
         assertTrue(proxies.opened.all { it.isClosed })
     }
 
+    // why: FFmpeg opens every variant, and once it writes it reads on only those it saves
+    @Test fun aVariantThatIsNotSavedMayLackASegment() = runTest {
+        engine.answer = {
+            when (it.url.encodedPath) {
+                "/m.m3u8" -> respond("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9\nhigh.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=8\nlow.m3u8\n")
+                "/high.m3u8", "/low.m3u8" -> respond("#EXTM3U\n" + (1..3).joinToString("") { n -> "#EXTINF:4,\n${it.url.encodedPath.drop(1).take(3)}$n.ts\n" } + "#EXT-X-ENDLIST\n")
+                "/low1.ts" -> respond("", HttpStatusCode.NotFound)
+                else -> respond("segment")
+            }
+        }
+        var more = "/hig2.ts"
+        saving = { proceed ->
+            for (path in listOf("/m.m3u8", "/high.m3u8", "/low.m3u8", "/hig1.ts", "/low1.ts")) get(path)
+            assertTrue(proceed(1))
+            get(more)
+        }
+        fetch()
+        more = "/low2.ts"
+        assertTrue("answered 404" in assertFailsWith<IOException> { fetch() }.message.orEmpty())
+    }
+
     @Test fun aSegmentWithoutTlsFailsTheDownload() = runTest {
         saving = { get("/1.ts", port = 80) }
         assertTrue("h.example is not encrypted" in assertFailsWith<IOException> { fetch() }.message.orEmpty())

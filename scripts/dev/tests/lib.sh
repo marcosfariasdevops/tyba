@@ -16,11 +16,12 @@ cat > "$FAKE_GH/bin/gh" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >> "$FAKE_GH/calls"
 i=0
-while IFS= read -r line; do
+# why: the rules come on their own descriptor, so an answer can read what the script piped to gh
+while IFS= read -r line <&3; do
     i=$((i + 1))
     # shellcheck disable=SC2254 # the rule is a glob on purpose
     case "$*" in ${line#* }) sh "$FAKE_GH/answer.$i" "$@"; exit "${line%% *}" ;; esac
-done < "$FAKE_GH/rules"
+done 3< "$FAKE_GH/rules"
 echo "fake gh: no rule for: $*" >&2
 exit 99
 EOF

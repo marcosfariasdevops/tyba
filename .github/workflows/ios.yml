@@ -245,6 +245,11 @@ jobs:
         run: |
           xcrun simctl shutdown "$UDID"
           sh scripts/ios/floating-proof.sh "$APP" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
+      # why: the steps above took the newest iOS. Not on a pull request, which would wait some four minutes more; at night the .ipa's build takes longer
+      # than this job anyway. Its names are the ones the extension step added to /etc/hosts
+      - name: oldest
+        if: ${{ !cancelled() && env.INSTALLED == 'true' && github.event_name != 'pull_request' }}
+        run: sh scripts/ios/oldest-proof.sh "$APP" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist" loopback.tyba-proof.example private.tyba-proof.example
       - name: app-output
         if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         run: |

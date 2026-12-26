@@ -111,6 +111,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -283,7 +284,11 @@ fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: (
             viewModel::entryToContinue,
         )
     }
-    MediaLinkContent(state, items, viewModel.filters, events, route, onPlay, onBack, prefs)
+    val gate = LocalContentGate.current
+    // why: the page is fetched from its members' sources, and the stored uploads among its rows go as the rest of it does
+    CompositionLocalProvider(LocalContentGate provides remember(gate) { gate.livePage() }) {
+        MediaLinkContent(state, items, viewModel.filters, events, route, onPlay, onBack, prefs)
+    }
 }
 
 /** The strictest of what [members] count as, each its own rating or else its source's default; null with no members. */
@@ -733,10 +738,10 @@ private fun LazyGridScope.recentItems(
     } else {
         items(shown, key = { "recent/" + it.item.source + "/" + it.item.itemId }, contentType = { "item" }) { r ->
             val item = r.item
-            val play = item.toPlayItem()
+            val play = item.toPlayItem().copy(origin = ItemOrigin.SOURCE)
             val copies = gate.visible(r.otherCopies)
             val also = copies.map { SourceBadge(sourceLabel(it.source, extensions), icons[it.source]) }
-            val actions = copies.mapIndexed { i, copy -> ItemAction(stringResource(SubscriptionsRes.string.match_play_on, also[i].name), Icons.Default.PlayArrow) { open(copy.toPlayItem()) } }
+            val actions = copies.mapIndexed { i, copy -> ItemAction(stringResource(SubscriptionsRes.string.match_play_on, also[i].name), Icons.Default.PlayArrow) { open(copy.toPlayItem().copy(origin = ItemOrigin.SOURCE)) } }
             val meta = listOfNotNull(creatorLine(play), item.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ")
             MediaEntry(statuses.of(play), events.menu, { open(play) }, layout, meta = meta, actions = actions, source = SourceBadge(sourceLabel(item.source, extensions), icons[item.source], also))
         }
