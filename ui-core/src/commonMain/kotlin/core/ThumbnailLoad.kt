@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import coil3.network.HttpException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
 import kotlinx.coroutines.sync.Semaphore
 
 enum class LoadFailure { TRANSIENT, PERMANENT, REFUSED }
@@ -15,7 +17,11 @@ fun classify(httpCode: Int?, decodeFailed: Boolean): LoadFailure = when {
 }
 
 // why: Coil reports an empty body or an unreadable image as an IllegalStateException (no decoder, no body), never as an HTTP code
-fun classify(t: Throwable?): LoadFailure = if (t is HttpException) classify(t.response.code, false) else classify(null, t is IllegalStateException)
+fun classify(t: Throwable?): LoadFailure = when {
+    t is HttpException -> classify(t.response.code, false)
+    t is TelegramException && t.refusal is TelegramRefusal.TooMany -> LoadFailure.REFUSED
+    else -> classify(null, t is IllegalStateException)
+}
 
 val RETRY_DELAYS_MILLIS: List<Long> = listOf(2_000, 8_000, 30_000)
 

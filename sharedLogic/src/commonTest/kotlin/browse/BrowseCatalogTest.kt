@@ -113,6 +113,77 @@ class BrowseCatalogTest {
         assertEquals(listOf(Triple<String, String, String?>("a", "s2", null)), f.loads)
     }
 
+    /** #1769: a Telegram channel that the person says holds something else. */
+    @Test fun aSourceWhoseTypesChangeIsAskedAgain() = runTest {
+        val f = CatalogFx(this)
+        f.sections["a"] = listOf(catSec("new"), catSec("clips", ContentType.VIDEO))
+        f.sections["b"] = listOf(catSec("b", ContentType.VIDEO))
+        f.pages[Triple("a", "new", null)] = Page(listOf(catItem("1")))
+        f.catalog.show(listOf(catSource("a"), catSource("b")))
+        val shelf = f.catalog.shelf(ShelfPin("a", "new"))
+        runCurrent()
+        assertEquals(listOf("1"), shelf.value.items.map { it.item.id })
+        f.sections["a"] = listOf(catSec("new"))
+        f.pages[Triple("a", "new", null)] = Page(listOf(catItem("2", ContentType.COMIC)))
+        // why: taken out and chosen again is the same change
+        f.catalog.show(listOf(catSource("b")))
+        f.catalog.show(listOf(catSource("a", ContentType.COMIC), catSource("b")))
+        runCurrent()
+        assertEquals(listOf("a", "b", "a"), f.sectionLoads)
+        assertEquals(listOf("new" to ContentType.COMIC), f.source("a").sections!!.map { it.id to it.type })
+        assertEquals(listOf("2"), shelf.value.items.map { it.item.id })
+        f.catalog.show(listOf(catSource("a", ContentType.COMIC), catSource("b")))
+        runCurrent()
+        assertEquals(3, f.sectionLoads.size)
+    }
+
+    @Test fun anOpenFeedStartsOverWhenTheTypesChange() = runTest {
+        val f = CatalogFx(this)
+        f.sections["a"] = listOf(catSec("s"))
+        f.pages[Triple("a", "s", null)] = Page(listOf(catItem("1")), "p2")
+        f.pages[Triple("a", "s", "p2")] = Page(listOf(catItem("2")), "p3")
+        f.pages[Triple("a", "s", "p3")] = Page(listOf(catItem("3")))
+        f.catalog.show(listOf(catSource("a", ContentType.VIDEO)))
+        val feed = f.catalog.section("a", "s")
+        runCurrent()
+        feed.loadMore()
+        runCurrent()
+        assertEquals(listOf("1", "2"), feed.state.value.items.map { it.item.id })
+        val gate = CompletableDeferred<Unit>()
+        f.gate = gate
+        feed.loadMore()
+        runCurrent()
+        f.gate = null
+        f.pages[Triple("a", "s", null)] = Page(listOf(catItem("comic", ContentType.COMIC)))
+        f.catalog.show(listOf(catSource("a", ContentType.COMIC)))
+        runCurrent()
+        assertEquals(listOf("comic"), feed.state.value.items.map { it.item.id })
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("comic"), feed.state.value.items.map { it.item.id }, "a page asked for before is no page of it")
+        assertFalse(feed.state.value.loading)
+    }
+
+    @Test fun whatWasAskedBeforeTheTypesChangedIsNoAnswer() = runTest {
+        val f = CatalogFx(this)
+        val gate = CompletableDeferred<Unit>()
+        f.gate = gate
+        f.sections["a"] = listOf(catSec("s"))
+        f.pages[Triple("a", "s", null)] = Page(listOf(catItem("old")))
+        f.catalog.show(listOf(catSource("a")))
+        val shelf = f.catalog.shelf(ShelfPin("a", "s"))
+        runCurrent()
+        f.gate = null
+        f.catalog.show(listOf(catSource("a", ContentType.COMIC)))
+        runCurrent()
+        assertEquals(listOf("old"), shelf.value.items.map { it.item.id })
+        f.pages[Triple("a", "s", null)] = Page(listOf(catItem("late")))
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("old"), shelf.value.items.map { it.item.id })
+        assertEquals(2, f.loads.size)
+    }
+
     @Test fun anUndeclaredSectionIsTypedByItsFirstPageAndTheShelfReusesIt() = runTest {
         val f = CatalogFx(this)
         f.sections["a"] = listOf(catSec("s"))

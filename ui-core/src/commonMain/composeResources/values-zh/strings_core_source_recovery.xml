@@ -10,4 +10,8 @@
     <string name="source_recovery_browser_error">无法打开浏览器。</string>
     <string name="source_recovery_webview_unavailable">此设备上没有可用的浏览器。</string>
     <string name="source_recovery_other">此来源无法完成请求。</string>
+    <string name="source_recovery_account">此设备尚未连接 Telegram。</string>
+    <string name="source_recovery_account_action">连接 Telegram</string>
+    <string name="source_recovery_not_chosen">请在此设备上选择要在这里查看的 Telegram 频道。</string>
+    <string name="source_recovery_not_chosen_action">选择频道</string>
 </resources>

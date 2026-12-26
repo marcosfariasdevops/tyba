@@ -87,6 +87,7 @@ fun readerDetail(item: PlayItem, work: InfoWork, sourceName: String?, events: Re
             art = if (covers.isEmpty()) null else DetailArt.Cover(covers, item.type, CardShape.PORTRAIT),
             rating = item.contentRating ?: series?.contentRating,
             ratingPending = work.loading && item.contentRating == null,
+            creatorId = item.creatorId,
             sourceName = sourceName,
             creators = detailCreators(item, creators),
             type = item.type,

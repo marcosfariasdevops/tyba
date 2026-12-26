@@ -53,6 +53,7 @@ fun playerDetail(n: NowPlaying, onSeek: (Long) -> Unit, text: LocalizedText? = n
             title = text?.title ?: rememberBranded(item).title,
             source = item.source,
             rating = n.contentRating,
+            creatorId = item.creatorId,
             ratingPending = d == null && n.error == null && item.contentRating == null,
             sourceName = host.sourceName(),
             creators = creators,
@@ -74,7 +75,7 @@ fun playingTitle(n: NowPlaying, text: LocalizedText? = null): String = numberedT
 /** Whether the content gate shows the About of [n]. A blurred item's description and facts would tell what it is, so there is then nothing to open. */
 @Composable
 @ReadOnlyComposable
-fun showsAbout(n: NowPlaying): Boolean = LocalContentGate.current.visibility(n.item.source, n.contentRating) == ContentVisibility.SHOW
+fun showsAbout(n: NowPlaying): Boolean = LocalContentGate.current.visibility(n.item.source, n.contentRating, n.item.creatorId) == ContentVisibility.SHOW
 
 private val NowPlaying.contentRating get() = detail?.item?.contentRating ?: item.contentRating
 

@@ -399,6 +399,7 @@ class ArchitectureTest {
             "desktopApp/src/main/kotlin/webview/",
         ),
         "com.traneptora.jxlatte" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.kt"),
+        "dev.g000sha256" to listOf("sharedLogic/src/jvmSharedMain/kotlin/telegram/TdlTelegramClient.kt"),
         "dev.whyoleg.cryptography" to listOf("sharedLogic/src/iosMain/kotlin/crypto/", "sharedLogic/src/iosMain/kotlin/sync/Identity.ios.kt"),
         "io.github.vinceglb.filekit" to listOf(
             "feature-reader/src/commonMain/kotlin/book/BookNotes.kt",
@@ -462,6 +463,12 @@ class ArchitectureTest {
 
         val stale = outsideLibraries.flatMap { (library, homes) -> homes.filter { home -> used.none { (l, path) -> l == library && home.holds(path) } }.map { "$library: $it" } }
         assertNone("a path that no longer uses the library leaves outsideLibraries", stale)
+    }
+
+    // why: Android may answer ::1, and every loopback server of the app is handed out as 127.0.0.1
+    @Test fun loopbackServersNameTheirAddress() {
+        val found = project.files.filter { f -> mainSets.any { it in f.path } && "getLoopbackAddress" in commentsAndStrings.replace(f.text, " ") }.map { it.path }
+        assertNone("bind and dial 127.0.0.1 by its number, not InetAddress.getLoopbackAddress()", found)
     }
 
     @Test fun noMockingLibraryIsImported() {

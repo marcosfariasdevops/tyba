@@ -86,6 +86,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_impor
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_invalid
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_mullvad_number
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_mullvad_number_hint
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_not_saved
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_over_proxy
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_problem_bad_key
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_problem_more_than_one_peer
@@ -158,6 +159,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseDohUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.qrServerName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
@@ -218,6 +222,7 @@ private fun NetworkRows(model: SettingsModel) {
     val networkPrefs = model.networkPreferences
     val dohUrl = rememberPref(model.prefs, DohUrlPref).value
     var editProxy by remember { mutableStateOf(false) }
+    var proxyRefusal by remember { mutableStateOf<SecretFailure?>(null) }
     var editUrl by remember { mutableStateOf(false) }
     SettingNote(stringResource(SettingsRes.string.net_hint))
     SettingRow(
@@ -227,6 +232,7 @@ private fun NetworkRows(model: SettingsModel) {
         onClick = { editProxy = true },
         supporting = proxyWarning,
     ) { OpensIcon() }
+    proxyRefusal?.let { SettingNote(secretNotSavedText(model.prefs.secretStore, it), color = MaterialTheme.colorScheme.error) }
     val services = DohService.entries.map { it to (it.brand ?: stringResource(if (it == DohService.OFF) SettingsRes.string.net_doh_off else SettingsRes.string.net_doh_custom)) }
     ChoiceRow(Setting.netDoh, services, doh.service) { pick ->
         if (pick == DohService.CUSTOM) {
@@ -255,7 +261,7 @@ private fun NetworkRows(model: SettingsModel) {
     if (editProxy) {
         ProxyDialog(proxy, { editProxy = false }) { next ->
             editProxy = false
-            scope.launch { networkPrefs.setProxy(next) }
+            scope.launch { proxyRefusal = networkPrefs.setProxy(next) }
         }
     }
     if (editUrl) {
@@ -289,7 +295,7 @@ fun WireGuardRows(model: SettingsModel) {
     val windscribePort = rememberPref(model.prefs, TunnelWindscribePortPref).value
     val state = model.tunnelState.collectAsStateWithLifecycle().value
     // why: a failed import stays on screen until the next one, so the user can read why the file was refused
-    var invalid by remember { mutableStateOf<List<Pair<String, ConfigProblem>>>(emptyList()) }
+    var refused by remember { mutableStateOf<List<Pair<String, TunnelImport>>>(emptyList()) }
     var adding by remember { mutableStateOf(false) }
     var addFailure by remember { mutableStateOf<ProviderAdd.Failed?>(null) }
     var mullvadDialog by remember { mutableStateOf(false) }
@@ -299,9 +305,7 @@ fun WireGuardRows(model: SettingsModel) {
     val picker = rememberFilePickerLauncher(type = FileKitType.File(extensions = setOf("conf")), mode = FileKitMode.Multiple()) { files ->
         if (!files.isNullOrEmpty()) {
             scope.launch {
-                invalid = files.mapNotNull { f ->
-                    (model.importServer(f.name, f.readBytes().decodeToString()) as? TunnelImport.Invalid)?.let { f.name to it.problem }
-                }
+                refused = files.map { f -> f.name to model.importServer(f.name, f.readBytes().decodeToString()) }.filter { it.second !is TunnelImport.Added }
             }
         }
     }
@@ -319,7 +323,7 @@ fun WireGuardRows(model: SettingsModel) {
     val importText = { text: String ->
         scope.launch {
             val name = qrServerName(text)
-            invalid = ((model.importServer(name, text) as? TunnelImport.Invalid)?.let { listOf(name to it.problem) }).orEmpty()
+            refused = listOf(name to model.importServer(name, text)).filter { it.second !is TunnelImport.Added }
         }
         Unit
     }
@@ -381,7 +385,7 @@ fun WireGuardRows(model: SettingsModel) {
                     enabled = !adding,
                 ) { windscribePicker.launch() }
             }
-            addFailure?.let { SettingNote(failureText(it), color = MaterialTheme.colorScheme.error) }
+            addFailure?.let { SettingNote(failureText(it, model.prefs.secretStore), color = MaterialTheme.colorScheme.error) }
         } else {
             val title = when (account) {
                 is MullvadAccount -> stringResource(SettingsRes.string.net_tunnel_provider_mullvad, account.deviceName)
@@ -409,8 +413,13 @@ fun WireGuardRows(model: SettingsModel) {
             }
         }
         if (noQr) SettingNote(stringResource(SettingsRes.string.net_tunnel_qr_none), color = MaterialTheme.colorScheme.error)
-        invalid.forEach { (name, problem) ->
-            SettingNote(stringResource(SettingsRes.string.net_tunnel_invalid, name, problemText(problem)), color = MaterialTheme.colorScheme.error)
+        refused.forEach { (name, result) ->
+            val note = when (result) {
+                is TunnelImport.Added -> null
+                is TunnelImport.Invalid -> stringResource(SettingsRes.string.net_tunnel_invalid, name, problemText(result.problem))
+                is TunnelImport.NotStored -> stringResource(SettingsRes.string.net_tunnel_not_saved, name, storeFailureText(model.prefs.secretStore, result.failure))
+            }
+            note?.let { SettingNote(it, color = MaterialTheme.colorScheme.error) }
         }
     }
 
@@ -498,7 +507,7 @@ fun WireGuardRows(model: SettingsModel) {
 // why: the page's headers sit outside its groups, lined up with the rows' text as a category page's section headers are
 
 @Composable
-private fun failureText(f: ProviderAdd.Failed): String = when (f.reason) {
+private fun failureText(f: ProviderAdd.Failed, store: SecretBackend?): String = when (f.reason) {
     ProviderFailure.BAD_ACCOUNT_NUMBER -> stringResource(SettingsRes.string.net_tunnel_fail_bad_number)
     ProviderFailure.INVALID_ACCOUNT -> stringResource(SettingsRes.string.net_tunnel_fail_invalid_account)
     ProviderFailure.TOO_MANY_DEVICES -> stringResource(SettingsRes.string.net_tunnel_fail_too_many_devices)
@@ -506,6 +515,7 @@ private fun failureText(f: ProviderAdd.Failed): String = when (f.reason) {
     ProviderFailure.NO_PRESHARED_KEY -> stringResource(SettingsRes.string.net_tunnel_fail_no_psk)
     ProviderFailure.NO_SERVERS -> stringResource(SettingsRes.string.net_tunnel_fail_no_servers)
     ProviderFailure.NETWORK -> stringResource(SettingsRes.string.net_tunnel_fail_network, f.detail.orEmpty())
+    ProviderFailure.SECRET_NOT_STORED -> secretNotSavedText(store, f.secret)
 }
 
 @Composable

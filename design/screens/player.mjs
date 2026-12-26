@@ -451,4 +451,34 @@ export function player(H, penpot) {
   };
   side("Player · on its side · compact", 0, 1800);
   tracksPanel(side("Player · audio and subtitles on its side · compact", 924, 1800, true), 172, 12, 640, 366);
+
+  // Telegram's own ad over a fullscreen video of a channel: the video goes on beside it, and it can be closed once its shortest time is over
+  const videoAd = (f, x, y, w, left) => {
+    const small = w < 300,
+      up = small ? 8 : 0,
+      h = small ? 148 : 152,
+      a = H.box(f, "sponsored message", x, y, w, h, BAR, 20);
+    const l = H.box(a, "label", 16, 14 - up / 2, 32, 20, "tertiaryContainer", 4);
+    H.text(l, "Ad", 0, 2, 12, 600, "onTertiaryContainer", { w: 32, lh: 16, align: "center" });
+    if (!small) H.text(a, "Shown by Telegram", 56, 16, 12, 400, "onSurfaceVariant", { lh: 16 });
+    H.icon(a, "more", w - 84, 12 - up / 2, 24, "onSurface");
+    if (left) {
+      const c = H.box(a, "seconds left", w - 40, 10 - up / 2, 28, 28, { c: "#FFFFFF", o: 0.14 }, 14);
+      H.text(c, String(left), 0, 6, 12, 600, "onSurface", { w: 28, lh: 16, align: "center" });
+    } else mi(a, "close", w - 38, 12 - up / 2);
+    H.text(a, "Paper Press", 16, 46 - up, 14, 600, "onSurface", { lh: 20 });
+    H.text(a, "Small books about the sea, posted weekly.", 16, 68 - up, 14, 400, "onSurface", { w: w - 32, lh: 20 });
+    H.btn(a, "View channel", 16, h - (small ? 46 : 52), 148, 40, "secondaryContainer", "onSecondaryContainer");
+  };
+  const bare = (name, x, y, W, Hh, sub, size) => {
+    const f = H.box(null, name, x, y, W, Hh, "#000000");
+    f.clipContent = true;
+    scene(f, W, Hh);
+    subtitle(f, W, sub, size);
+    return f;
+  };
+  videoAd(bare("Player · Telegram ad · expanded", 0, 2400, 1280, 720, 650, 26), 24, 544, 344, 5);
+  videoAd(full("Player · Telegram ad with the controls · expanded", 1360, 2400), 24, 408, 344);
+  videoAd(bare("Player · Telegram ad on its side · compact", 0, 3200, 844, 390, 346, 20), 32, 192, 226, 5);
+  videoAd(side("Player · Telegram ad with the controls on its side · compact", 924, 3200), 32, 73, 226);
 }

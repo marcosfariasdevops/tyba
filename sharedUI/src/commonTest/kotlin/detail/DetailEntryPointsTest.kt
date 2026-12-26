@@ -73,7 +73,7 @@ globalThis.extension = {
         val graph = testGraph()
         runBlocking { graph.db.subscriptions().upsert(Subscription("rss", "https://h/a", "Alpha")) }
         val route = ChannelRoute("rss", "https://h/a", "Alpha")
-        open(graph, wide) { ChannelScreen(route, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, route) }) }
+        open(graph, wide) { ChannelScreen(route, {}, onView = {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, route) }) }
         waitUntilAtLeastOneExists(hasText("Alpha"), 5_000)
         assertHeaderBeside("channel", wide)
     }

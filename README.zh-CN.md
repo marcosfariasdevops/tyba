@@ -62,6 +62,8 @@
 
 从 [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) 下载 `tyba-<版本>-ios.ipa`，在电脑上安装。该文件未签名，请使用能以你自己的 Apple 账户签名的工具，例如 [iloader](https://github.com/nab138/iloader)。Tyba 不在 App Store 上架。使用免费 Apple 账户时，签名有效期为 7 天，重新安装即可续期。
 
+[AltStore Classic](https://altstore.io) 和 [SideStore](https://sidestore.io) 也可以安装并更新它：添加软件源 `https://marcosfariasdevops.github.io/tyba/altstore.json`，或使用[项目主页](https://marcosfariasdevops.github.io/tyba/zh-cn/#ios)上的按钮。
+
 部分功能在 iOS 上尚不可用：详见[平台](docs/platforms.md)。
 
 ### 桌面端
@@ -112,6 +114,7 @@
 | 隐私 | 代理与 DNS-over-HTTPS | 为所有请求使用 HTTP 或 SOCKS5 代理；提供 DNS-over-HTTPS 预设（Cloudflare、Google、Quad9、过滤广告与追踪器的 AdGuard、CleanBrowsing、OpenDNS），也可自定义 |
 | | WireGuard | 内置隧道，承载应用自身的流量，配置来自配置文件或 Mullvad、Windscribe 账号；断开时阻断流量 |
 | | 应用锁 | 可选的整个界面锁定，Android 和 iOS 使用设备凭据，桌面端使用 PIN 或密码 |
+| Telegram | 你自己的频道 | 用你自己的 API 密钥连接账号，并选择 Tyba 可以读取的频道；它不发送消息，也不会将任何内容标为已读。频道末尾会显示 Telegram 要求所有应用展示的广告；当你看到、打开或举报广告时，Telegram 会得知。Tyba 使用 Telegram API，是 Telegram 生态系统的一部分，但不是 Telegram 官方应用 |
 | 通用 | 语言 | 英语、巴西葡萄牙语与简体中文；默认跟随系统，也可在 **设置 › 外观与无障碍 › 应用语言** 中选择 |
 
 <a id="extensions"></a>

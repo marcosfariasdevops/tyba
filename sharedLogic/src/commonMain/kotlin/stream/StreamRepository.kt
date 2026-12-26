@@ -20,8 +20,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.formatOfCopy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.htmlBlocks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.webTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
@@ -48,7 +49,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.exists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.fileUri
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isAudiobookDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isBookDir
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isChapterDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.openBookFolder
@@ -75,7 +75,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.normalizeServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.archivable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
@@ -230,6 +229,7 @@ public class RoomStreamRepository(
         if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
         if (item.source == RSS_SOURCE) return podcastMedia(item)
         if (item.source == TORRENT_SOURCE && !forDownload) return torrents.open(item.itemId, item.url)
+        if (!forDownload) sourceCalls.play(item.source, item.itemId)?.let { return it }
         // why: only a source's output is gated; finished downloads and transcripts are the app's own files and come from the branches above
         return sourceCalls.callSource(item.source, item.sourceId) {
             // why: user-triggered; the detail only adds chapters and metadata, so what the source throws for it is a missing detail, not a failed play; a cancellation is not caught
@@ -411,7 +411,8 @@ public class RoomStreamRepository(
 
     override suspend fun localMedia(source: String, itemId: String): LocalMedia? {
         val e = downloads.get(source, itemId) ?: return null
-        if (e.type.readable || e.type.downloadsChapters) return null
+        // why: an audiobook of several chapters is a folder ([localAudiobook]); one that is a single file plays as a sound does
+        if (e.type.readable) return null
         val path = e.path ?: return null
         if (e.status != DownloadStatus.DONE || !path.toPath().isFile()) return null
         return LocalMedia(path, e.audioOnly, decodeDetail(e.detailJson), decodeSubtitles(e.subtitlesJson).filter { it.url.toPath().exists() })
@@ -436,8 +437,8 @@ public class RoomStreamRepository(
         val path = e.path?.toPath() ?: return null
         return withContext(ioDispatcher) {
             when {
-                path.isBookFile() -> openEpubFile(path)
                 path.isBookDir() -> openBookFolder(path, e.title, itemId)
+                path.isFile() -> formatOfCopy(path)?.let { openBookFile(path, it) }
                 else -> null
             }
         }

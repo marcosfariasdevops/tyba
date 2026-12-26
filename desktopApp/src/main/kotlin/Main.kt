@@ -157,8 +157,7 @@ fun main(args: Array<String>) {
     }
     val player = koin.get<PlayerUi>()
     inhibitWhilePlaying(controller, prefs, device, scope)
-    // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0012)
-    val lock = AppLock.following(prefs, clock, scope, needsSecret = true)
+    val lock = AppLock.following(prefs, clock, scope, koin.get())
     // why: escape hatch for window managers where the app-drawn frame misbehaves
     val decorated = System.getenv("TYBA_DECORATED") == "1"
     // why: AWT's tray is XEmbed, which KDE bridges with a white fringe; a StatusNotifierWatcher on the bus takes a native item instead (docs/ui.md)

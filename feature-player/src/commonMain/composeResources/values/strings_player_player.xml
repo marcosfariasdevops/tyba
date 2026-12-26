@@ -119,4 +119,6 @@
     <string name="player_subtitle_sample">This is how subtitles look</string>
     <string name="player_subtitle_delay_less">Subtitles earlier</string>
     <string name="player_subtitle_delay_more">Subtitles later</string>
+    <string name="player_ad_close">Close ad</string>
+    <string name="player_ad_closes_in">This ad can be closed in %1$d s</string>
 </resources>

@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SettingsDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
@@ -112,6 +113,7 @@ class CoreModuleTest {
                         single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
                         single<NetworkEngine.Factory> { OkHttpNetworkEngine }
                         single<LoopbackProxies> { SocketLoopbackProxies(get()) }
+                        single<LockCheck> { LockCheck.SECRET }
                     },
             )
         }.koin

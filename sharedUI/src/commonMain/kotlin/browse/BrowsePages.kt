@@ -183,7 +183,7 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
             val layout = gridLayout(env.density, width)
             val list = st.results
             val shape = lastShape.value
-            val gateHid = list?.let { LocalContentGate.current.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }) }
+            val gateHid = list?.let { LocalContentGate.current.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }, { r -> r.item.creator?.id }) }
             when {
                 list == null -> if (st.loading) MediaGrid(layout) { loadingSkeletons(layout, shape = shape) }
 

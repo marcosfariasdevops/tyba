@@ -10,6 +10,7 @@
     <string name="downloads_progress">%1$s / %2$s</string>
     <string name="downloads_paused">已暂停</string>
     <string name="downloads_unavailable">无法下载</string>
+    <string name="downloads_forbidden">发布者不允许保存副本</string>
     <string name="downloads_missing">文件丢失</string>
     <string name="downloads_pinned">已固定</string>
     <string name="downloads_audio">仅音频</string>

@@ -31,6 +31,8 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.DpRect
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -47,6 +49,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentGateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -130,7 +135,7 @@ globalThis.extension = {
                         onDispose { dispatcher?.removeInput(input) }
                     }
                     systemBack = { input.backCompleted() }
-                    ChannelScreen(route, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel })
+                    ChannelScreen(route, {}, onView = {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel })
                 }
             }
         }
@@ -446,6 +451,19 @@ globalThis.extension = {
         onAllNodes(item("Lantern Films"), useUnmergedTree = true).assertCountEquals(0)
     }
 
+    @Test fun anAdultChannelOfTheAppsOwnSourceIsMaskedAndTheOneBesideItIsNot() {
+        val own = FakeBuiltInSources("@own").apply { sources.value = listOf(listed("calm"), listed("night", Audience.ADULT)) }
+        val gate = contentGateOf(ContentRating.PORNOGRAPHIC, sfwMode = true, SfwStyle.BLUR, own.sources.value + own.sources.value.last().copy(sourceId = null))
+        for ((channel, named) in listOf("night" to false, "calm" to true)) {
+            runComposeUiTest(420, 1000) {
+                open(testGraph(builtInSources = listOf(own)), ChannelRoute("@own", channel, "Channel $channel"), gate = gate)
+                waitUntilAtLeastOneExists(hasTestTag("detail-follow"), 10_000)
+                waitForIdle()
+                assertEquals(named, onAllNodes(item("Channel $channel"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(), channel)
+            }
+        }
+    }
+
     @Test fun aChannelLeftFarDownOpensAgainOnTheSameUpload() = runComposeUiTest(420, 1000) {
         val graph = localGraph(alpha)
         runBlocking {
@@ -456,7 +474,7 @@ globalThis.extension = {
         val page = ReopenedPage()
         setContent {
             TestHost(graph) {
-                page.Content { ChannelScreen(local, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, local) }) }
+                page.Content { ChannelScreen(local, {}, onView = {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, local) }) }
             }
         }
         waitUntilAtLeastOneExists(item("Upload 10"), 5_000)
