@@ -423,6 +423,14 @@ public interface FeedDao {
     )
     public suspend fun deleteFetchedBefore(before: Long)
 
+    /** How many rows of one subscription were last fetched exactly at [at]. */
+    @Query("SELECT COUNT(*) FROM feed_items WHERE source = :source AND creatorId = :creatorId AND fetchedAtMillis = :at")
+    public suspend fun countFetchedAt(source: String, creatorId: String, at: Long): Int
+
+    /** Counts the rows of one subscription that were last fetched at [was] as fetched at [now]; the ones that left its upload list before keep their time. */
+    @Query("UPDATE feed_items SET fetchedAtMillis = :now WHERE source = :source AND creatorId = :creatorId AND fetchedAtMillis = :was")
+    public suspend fun setFetchedAt(source: String, creatorId: String, was: Long, now: Long)
+
     @Query("SELECT * FROM feed_items WHERE source = :source AND itemId = :itemId")
     public suspend fun get(source: String, itemId: String): FeedItem?
 
