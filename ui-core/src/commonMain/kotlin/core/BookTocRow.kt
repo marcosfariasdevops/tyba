@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ListItem
@@ -19,6 +20,8 @@ import androidx.compose.ui.text.style.TextOverflow
 @Composable
 fun BookTocRow(title: String, depth: Int, here: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) = ListItem(
     headlineContent = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (here) FontWeight.Bold else null) },
-    modifier = modifier.semantics { selected = here }.clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(start = Spacing.lg * depth),
-    colors = if (here) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(containerColor = Color.Transparent),
+    // why: the highlight is drawn here, before the indent, so it spans the row at every depth and only the words move in
+    modifier = modifier.semantics { selected = here }.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        .background(if (here) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).padding(start = Spacing.lg * depth),
+    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
 )
