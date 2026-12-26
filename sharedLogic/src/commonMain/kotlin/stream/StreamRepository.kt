@@ -212,13 +212,20 @@ private const val PULL_TIMEOUT_MILLIS = 5_000L
 // why: a detail that comes with the streams, or right after them, is there before the first frame, so the player neither fills in late nor learns of parts late
 private const val DETAIL_GRACE_MILLIS = 250L
 
+// why: opening an engine needs no server, so it tells how fast the device is now; a detail that only waits for a busy device is not a slow one, and may
+// tell of parts, so it gets this many times as long as the opening took
+private const val DETAIL_GRACE_OPENINGS = 4
+
 // why: a source that kept the item waiting this long failed for its server, which a second ask would wait for again
 private const val ASK_AGAIN_WITHIN_MILLIS = 3_000L
 
 /** What a source answered for an item's own streams beside its detail. After a failure [atOnce] it is asked again behind the detail, which its streams may build on. */
-private class OwnStreams(private val answer: Result<Streams>, private val atOnce: Boolean) {
+private class OwnStreams(private val answer: Result<Streams>, private val atOnce: Boolean, openMillis: Long) {
     /** What there is to play; null when the source gave nothing. */
     val streams: Streams? = answer.getOrNull()?.takeIf { it.streams.isNotEmpty() }
+
+    /** How long the detail may still take once these are in and it was asked for. */
+    val graceMillis: Long = maxOf(DETAIL_GRACE_MILLIS, openMillis * DETAIL_GRACE_OPENINGS)
 
     /** [streams], or null when the source is to be asked again; throws the failure when it is not. */
     fun orAskAgain(): Streams? = streams ?: if (atOnce) null else answer.getOrThrow()
@@ -226,6 +233,9 @@ private class OwnStreams(private val answer: Result<Streams>, private val atOnce
 
 /** The ask for an item's own streams that runs beside the one for its detail. */
 private class OwnAsk(val streams: Deferred<OwnStreams>) {
+    /** Done once the engine that is asked for the detail is open and has the call, or never will. */
+    val detailAsked = CompletableDeferred<Unit>()
+
     /** What the source answered for the detail, null when it failed: from then on only that answer tells what plays. */
     val detail = CompletableDeferred<Detail?>()
 
@@ -275,6 +285,7 @@ public class RoomStreamRepository(
         // why: only a source's output is gated; finished downloads and transcripts are the app's own files and come from the branches of resolveMedia
         return sourceCalls.callSource(item.source, item.sourceId) {
             // why: user-triggered; the detail only adds chapters and metadata, so what the source throws for it is a missing detail, not a failed play; a cancellation is not caught
+            own?.detailAsked?.complete(Unit)
             val d = reuse ?: runCatchingContained { it.detail(item.itemId) }.getOrNull()
             val parts = d?.parts.orEmpty()
             if (parts.isNotEmpty()) partSources += item.source
@@ -298,28 +309,32 @@ public class RoomStreamRepository(
 
     /**
      * [detailFirst] with the item's own streams asked for at the same time, each call in a runtime of its own, as one runtime takes one call at a time. With
-     * [later], streams that are there [DETAIL_GRACE_MILLIS] before the detail are the answer, and the rest goes on in that scope.
+     * [later], streams that are there [OwnStreams.graceMillis] before the detail are the answer, and the rest goes on in that scope.
      */
     private suspend fun besideDetail(item: PlayItem, later: CoroutineScope?, dispatcher: CoroutineDispatcher = Dispatchers.Default): ResolvedMedia = coroutineScope {
         val scope = later ?: this
         // why: opening a runtime checks its signature, so the second one opens off the caller's thread, the main one for the player
         val own = OwnAsk(scope.async(dispatcher) { ownStreams(item) })
         val whole = scope.async { runCatchingExceptions { detailFirst(item, part = null, reuse = null, forDownload = false, own) } }
+        whole.invokeOnCompletion { own.detailAsked.complete(Unit) }
         var goesOn = false
         try {
             val alone = if (later == null) {
                 null
             } else {
-                select<Streams?> {
+                select<OwnStreams?> {
                     own.detail.onAwait { null }
                     whole.onJoin { null }
-                    own.streams.onAwait { it.streams }
+                    // why: not onAwait, which throws as if this load were cancelled when the detail told of parts and so ended the ask for these
+                    own.streams.onJoin { if (own.streams.isCancelled) null else own.streams.await().takeIf { it.streams != null } }
                 }
             }
             // why: on a real dispatcher, so the timeout is real time also under runTest's virtual clock, as in the runtime's own calls
-            val waits = alone == null || withContext(dispatcher) { withTimeoutOrNull(DETAIL_GRACE_MILLIS) { own.detail.join() } } != null
-            if (waits) return@coroutineScope whole.await().getOrThrow()
-            ResolvedMedia(null, sourceCalls.streamsWithWebViewHeaders(item.source, alone), null, null, later = own.detail).also {
+            val streams = alone?.takeUnless {
+                own.detailAsked.await()
+                withContext(dispatcher) { withTimeoutOrNull(it.graceMillis) { own.detail.join() } } != null
+            }?.streams ?: return@coroutineScope whole.await().getOrThrow()
+            ResolvedMedia(null, sourceCalls.streamsWithWebViewHeaders(item.source, streams), null, null, later = own.detail).also {
                 goesOn = true
                 // why: a source that could not be asked has no detail, and only the detail is wanted now: whoever takes it asks for the streams of its parts
                 whole.invokeOnCompletion { own.detail.complete(null) }
@@ -336,10 +351,13 @@ public class RoomStreamRepository(
     private suspend fun ownStreams(item: PlayItem): OwnStreams {
         val start = TimeSource.Monotonic.markNow()
         // why: not callSource, so a block here moves the source to no peer: the call behind the detail does, and asks for both again there
+        var openMillis = 0L
         val answer = runCatchingContained {
-            (sourceCalls.open(item.source, item.sourceId) ?: throw sourceCalls.absence(item.source)).use { it.streams(item.itemId) }.fromSource(item.source)
+            val opened = sourceCalls.open(item.source, item.sourceId) ?: throw sourceCalls.absence(item.source)
+            openMillis = start.elapsedNow().inWholeMilliseconds
+            opened.use { it.streams(item.itemId) }.fromSource(item.source)
         }
-        return OwnStreams(answer, atOnce = start.elapsedNow().inWholeMilliseconds < ASK_AGAIN_WITHIN_MILLIS)
+        return OwnStreams(answer, atOnce = start.elapsedNow().inWholeMilliseconds < ASK_AGAIN_WITHIN_MILLIS, openMillis)
     }
 
     /**
