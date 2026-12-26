@@ -14,7 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
@@ -35,17 +34,16 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
         val torrents = get<TorrentDownloads>()
         setForeground(info(emptyList(), false))
         // why: sample throttles to one notification update per second
-        combine(m.downloads(), m.pending(), torrents.sharing.map { it.isNotEmpty() }, ::Triple).takeWhile { it.second }.sample(1000).collect { (rows, _, sharing) -> setForeground(info(rows, sharing)) }
+        combine(m.running(), m.pending(), torrents.sharing.map { it.isNotEmpty() }, ::Triple).takeWhile { it.second }.sample(1000).collect { (running, _, sharing) -> setForeground(info(running, sharing)) }
         return Result.success()
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo = info(emptyList(), false)
 
-    private fun info(all: List<DownloadEntry>, sharing: Boolean): ForegroundInfo {
+    private fun info(running: List<DownloadEntry>, sharing: Boolean): ForegroundInfo {
         val ctx = applicationContext
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.download_channel), NotificationManager.IMPORTANCE_LOW))
-        val running = all.filter { it.status == DownloadStatus.RUNNING }
         val title = when (running.size) {
             0 -> if (sharing) ctx.getString(R.string.sharing_notification) else ctx.resources.getQuantityString(R.plurals.download_notification_title, 0, 0)
             1 -> ctx.getString(R.string.download_notification_one, running[0].title)
