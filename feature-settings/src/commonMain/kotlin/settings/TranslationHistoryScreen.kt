@@ -46,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_langu
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_model
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_more
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_original
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_pair
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_provider
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_search
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_select
@@ -184,7 +185,7 @@ private fun HistoryList(
         SettingsGroup {
             entries.forEach { entry ->
                 val time = localizedTime(Instant.fromEpochMilliseconds(entry.createdAtMillis).toLocalDateTime(zone).time, TextLength.SHORT)
-                SettingRow(entry.displayTitle(), "${fieldName(entry.field)} · ${entry.sourceLanguage} → ${entry.targetLanguage}\n${entry.model} · $time", onClick = { onSelect(entry.id) })
+                SettingRow(entry.displayTitle(), "${fieldName(entry.field)} · ${languagePair(entry)}\n${entry.model} · $time", onClick = { onSelect(entry.id) })
             }
         }
     }
@@ -200,7 +201,7 @@ private fun HistoryDetails(entry: TranslationHistory, onDelete: () -> Unit) {
 
         ComparisonText(stringResource(SettingsRes.string.ai_history_original), entry.sourceText, false)
         ComparisonText(stringResource(SettingsRes.string.ai_history_translation), entry.result, true)
-        DetailValue(stringResource(SettingsRes.string.ai_history_languages), "${entry.sourceLanguage} → ${entry.targetLanguage}")
+        DetailValue(stringResource(SettingsRes.string.ai_history_languages), languagePair(entry))
         DetailValue(stringResource(SettingsRes.string.ai_history_type), fieldName(entry.field))
         DetailValue(stringResource(SettingsRes.string.ai_history_provider), entry.provider)
         DetailValue(stringResource(SettingsRes.string.ai_history_model), entry.model)
@@ -210,6 +211,9 @@ private fun HistoryDetails(entry: TranslationHistory, onDelete: () -> Unit) {
         TextButton(onDelete) { Text(stringResource(SettingsRes.string.ai_history_delete)) }
     }
 }
+
+@Composable
+private fun languagePair(entry: TranslationHistory): String = stringResource(SettingsRes.string.ai_history_pair, entry.sourceLanguage, entry.targetLanguage)
 
 private fun TranslationHistory.displayTitle(): String = if (field == "title") result else titleReference
 

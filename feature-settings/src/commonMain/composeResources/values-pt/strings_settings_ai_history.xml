@@ -26,4 +26,5 @@
     <string name="ai_history_date_error">Insira datas válidas em ordem.</string>
     <string name="ai_history_apply">Aplicar</string>
     <string name="ai_history_all">Todos</string>
+    <string name="ai_history_pair">%1$s para %2$s</string>
 </resources>
