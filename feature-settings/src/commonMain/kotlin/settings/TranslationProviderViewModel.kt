@@ -31,7 +31,7 @@ internal val translationProviderModule: Module = module { viewModel { Translatio
  * alone, so another address asks for it again. [models] is what the last test listed.
  */
 data class ProviderForm(val draft: ProviderDraft, val saved: SavedProvider? = null, val allowedHost: String? = null, val models: List<ProviderModel> = emptyList()) {
-    val host: String? get() = providerHost(draft.baseUrl)
+    val host: String? get() = providerHost(draft.baseUrl.trim())
     val allowed: Boolean get() = host != null && host == allowedHost
 
     /** Whether the address is still of the host the provider was saved with, to which alone its key goes. */
@@ -49,8 +49,8 @@ data class ProviderForm(val draft: ProviderDraft, val saved: SavedProvider? = nu
     /** The draft without the spaces around what was typed, and with no key when none was given. */
     fun sent(): ProviderDraft {
         val key = draft.key?.let { KeyDraft(it.alias.trim(), it.secret?.trim()) }
-        // why: a removed key leaves its name in the form for the next one; on its own it is no key
-        val none = key != null && key.secret?.isEmpty() == true && (key.alias.isEmpty() || key.alias == saved?.key?.alias)
+        // why: a removed key still names itself, so only a person who clears its name too says the provider asks for none
+        val none = key != null && !keepsKey && key.alias.isEmpty() && key.secret.isNullOrEmpty()
         val model = draft.model.trim()
         return draft.copy(name = draft.name.trim(), baseUrl = draft.baseUrl.trim(), model = model, modelName = draft.modelName.trim().ifEmpty { model }, key = key.takeIf { !none })
     }
@@ -166,10 +166,7 @@ class TranslationProviderViewModel(private val providers: TranslationProviders) 
 
     override fun edit(id: String) {
         val saved = state.value.saved.firstOrNull { it.id == id } ?: return
-        val draft = saved.draft()
-        // why: the name of a removed key stays, so the next one can take it
-        val key = draft.key ?: saved.key?.let { KeyDraft(it.alias, "") }
-        open(ProviderForm(draft.copy(key = key), saved, saved.allowedAtMillis?.let { providerHost(saved.baseUrl) }))
+        open(ProviderForm(saved.draft(), saved, saved.allowedAtMillis?.let { providerHost(saved.baseUrl) }))
     }
 
     private fun open(form: ProviderForm) {
@@ -190,8 +187,8 @@ class TranslationProviderViewModel(private val providers: TranslationProviders) 
     override fun changeAlias(alias: String) = change { it.copy(key = (it.key ?: KeyDraft("", "")).copy(alias = alias)) }
 
     override fun changeKey(secret: String) {
-        val kept = state.value.form?.saved?.key?.saved == true
-        change { it.copy(key = (it.key ?: KeyDraft("", "")).copy(secret = secret.ifEmpty { if (kept) null else "" })) }
+        val had = state.value.form?.saved?.key != null
+        change { it.copy(key = (it.key ?: KeyDraft("", "")).copy(secret = secret.ifEmpty { if (had) null else "" })) }
     }
 
     override fun changeModel(model: ProviderModel) = change { it.copy(model = model.id, modelName = model.name) }
@@ -256,7 +253,9 @@ class TranslationProviderViewModel(private val providers: TranslationProviders) 
         mutableState.update { it.copy(refused = null) }
         testing = viewModelScope.launch {
             providers.test(draft).collect { step ->
-                val models = (step as? ProviderTest.Connected)?.models ?: (step as? ProviderTest.Failed)?.models.orEmpty()
+                val listed = (step as? ProviderTest.Connected)?.models ?: (step as? ProviderTest.Failed)?.models.orEmpty()
+                // why: a provider can list a model twice, and the picker keys its rows by id
+                val models = listed.distinctBy { it.id }
                 mutableState.update { it.copy(test = step, form = if (models.isEmpty()) it.form else it.form?.copy(models = models)) }
             }
         }
@@ -304,9 +303,10 @@ class TranslationProviderViewModel(private val providers: TranslationProviders) 
     override fun removeKey() {
         val saved = state.value.form?.saved ?: return
         stopTest()
+        closeReplace()
         viewModelScope.launch {
             providers.removeKey(saved.id)
-            follow(saved.id) { now -> now.copy(replacing = false, form = now.form?.copy(draft = now.form.draft.copy(key = KeyDraft(saved.key?.alias.orEmpty(), "")))) }
+            follow(saved.id) { now -> now.copy(form = now.form?.copy(draft = now.form.draft.copy(key = KeyDraft(saved.key?.alias.orEmpty())))) }
         }
     }
 

@@ -35,12 +35,15 @@
     <string name="ai_provider_key_paste_hint">粘贴到这里</string>
     <string name="ai_provider_key_paste">粘贴密钥</string>
     <string name="ai_provider_key_note">仅保存在此设备的安全存储中</string>
+    <string name="ai_provider_key_removed">密钥已移除。请粘贴新密钥；如果不需要密钥，请清空密钥名称</string>
     <string name="ai_provider_key_optional">如果服务器不需要密钥，请留空</string>
     <string name="ai_provider_key_blocked">现在无法保存</string>
     <string name="ai_provider_model">模型</string>
     <string name="ai_provider_model_hint">测试连接以列出模型</string>
     <string name="ai_provider_model_open">选择模型</string>
-    <string name="ai_provider_model_search">搜索 %1$s 个模型</string>
+    <plurals name="ai_provider_model_search">
+        <item quantity="other">搜索 %1$s 个模型</item>
+    </plurals>
     <string name="ai_provider_model_none">没有匹配的模型。</string>
     <string name="ai_provider_model_other">其他模型</string>
     <string name="ai_provider_model_other_hint">输入提供商使用的名称</string>
@@ -61,6 +64,7 @@
     <string name="ai_provider_connected">已连接</string>
     <string name="ai_provider_connected_key">密钥有效，%1$s 在 %2$s 秒内响应。</string>
     <string name="ai_provider_connected_no_key">%1$s 在 %2$s 秒内响应。</string>
+    <string name="ai_provider_seconds">%1$d.%2$d</string>
     <string name="ai_provider_connected_no_model">该地址有响应。请选择模型以完成设置。</string>
     <string name="ai_provider_waiting_text">连接正常。在你允许之前，不会在此翻译任何内容。</string>
     <string name="ai_provider_silent_title">无法连接</string>

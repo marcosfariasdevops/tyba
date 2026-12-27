@@ -35,12 +35,16 @@
     <string name="ai_provider_key_paste_hint">Cole aqui</string>
     <string name="ai_provider_key_paste">Colar a chave</string>
     <string name="ai_provider_key_note">Fica neste aparelho, trancada no cofre seguro dele</string>
+    <string name="ai_provider_key_removed">A chave foi removida. Cole outra ou apague o nome da chave se nenhuma for pedida</string>
     <string name="ai_provider_key_optional">Deixe vazio se o seu servidor não pede uma</string>
     <string name="ai_provider_key_blocked">Não pode ser salva agora</string>
     <string name="ai_provider_model">Modelo</string>
     <string name="ai_provider_model_hint">Teste a conexão para listar os modelos</string>
     <string name="ai_provider_model_open">Escolher o modelo</string>
-    <string name="ai_provider_model_search">Buscar em %1$s modelos</string>
+    <plurals name="ai_provider_model_search">
+        <item quantity="one">Buscar em %1$s modelo</item>
+        <item quantity="other">Buscar em %1$s modelos</item>
+    </plurals>
     <string name="ai_provider_model_none">Nenhum modelo corresponde à busca.</string>
     <string name="ai_provider_model_other">Outro modelo</string>
     <string name="ai_provider_model_other_hint">Digite o nome que o provedor usa</string>
@@ -61,6 +65,7 @@
     <string name="ai_provider_connected">Conectado</string>
     <string name="ai_provider_connected_key">A chave funciona e %1$s respondeu em %2$s s.</string>
     <string name="ai_provider_connected_no_key">%1$s respondeu em %2$s s.</string>
+    <string name="ai_provider_seconds">%1$d,%2$d</string>
     <string name="ai_provider_connected_no_model">O endereço responde. Escolha um modelo para terminar.</string>
     <string name="ai_provider_waiting_text">A conexão funciona. Nada é traduzido aqui até você permitir.</string>
     <string name="ai_provider_silent_title">Não foi possível conectar</string>

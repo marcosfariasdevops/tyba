@@ -33,7 +33,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -79,6 +78,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_clear
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Asks whether text may go to [host], and says what is and is not sent. [onRefuse] is the answer "Not now", [onDismiss] no answer. */
@@ -181,7 +181,7 @@ private fun ModelSearch(query: String, models: Int, onQuery: (String) -> Unit) =
     query,
     onQuery,
     Modifier.fillMaxWidth().padding(bottom = Spacing.md).testTag("ai-provider-model-search"),
-    placeholder = { Text(stringResource(SettingsRes.string.ai_provider_model_search, count(models))) },
+    placeholder = { Text(pluralStringResource(SettingsRes.plurals.ai_provider_model_search, models, count(models))) },
     leadingIcon = { Icon(Icons.Default.Search, null) },
     trailingIcon = if (query.isEmpty()) null else ({ IconAction(Icons.Default.Close, stringResource(CoreRes.string.search_clear), { onQuery("") }) }),
     singleLine = true,

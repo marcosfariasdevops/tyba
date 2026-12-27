@@ -35,12 +35,16 @@
     <string name="ai_provider_key_paste_hint">Paste it here</string>
     <string name="ai_provider_key_paste">Paste the key</string>
     <string name="ai_provider_key_note">Stays on this device, locked in its secure store</string>
+    <string name="ai_provider_key_removed">Its key was removed. Paste another, or clear the key name if none is asked for</string>
     <string name="ai_provider_key_optional">Leave it empty if your server asks for none</string>
     <string name="ai_provider_key_blocked">Can't be saved now</string>
     <string name="ai_provider_model">Model</string>
     <string name="ai_provider_model_hint">Test the connection to list them</string>
     <string name="ai_provider_model_open">Choose the model</string>
-    <string name="ai_provider_model_search">Search %1$s models</string>
+    <plurals name="ai_provider_model_search">
+        <item quantity="one">Search %1$s model</item>
+        <item quantity="other">Search %1$s models</item>
+    </plurals>
     <string name="ai_provider_model_none">No model matches the search.</string>
     <string name="ai_provider_model_other">Another model</string>
     <string name="ai_provider_model_other_hint">Type the name the provider uses</string>
@@ -61,6 +65,7 @@
     <string name="ai_provider_connected">Connected</string>
     <string name="ai_provider_connected_key">The key works and %1$s answered in %2$s s.</string>
     <string name="ai_provider_connected_no_key">%1$s answered in %2$s s.</string>
+    <string name="ai_provider_seconds">%1$d.%2$d</string>
     <string name="ai_provider_connected_no_model">The address answers. Choose a model to finish.</string>
     <string name="ai_provider_waiting_text">The connection works. Nothing is translated here until you allow it.</string>
     <string name="ai_provider_silent_title">Could not connect</string>

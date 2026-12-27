@@ -23,7 +23,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -47,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_refu
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_rejected_none_text
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_rejected_none_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_rejected_text
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_seconds
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_silent_local
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_silent_outside
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_silent_title
@@ -184,9 +184,10 @@ private fun ConnectedNotice(test: ProviderTest.Connected, form: ProviderForm) {
 }
 
 /** [millis] in seconds with one decimal, never less than a tenth. */
-internal fun seconds(millis: Long): String {
+@Composable
+private fun seconds(millis: Long): String {
     val tenths = ((millis + 50) / 100).coerceAtLeast(1)
-    return "${tenths / 10}.${tenths % 10}"
+    return stringResource(SettingsRes.string.ai_provider_seconds, tenths / 10, tenths % 10)
 }
 
 @Composable

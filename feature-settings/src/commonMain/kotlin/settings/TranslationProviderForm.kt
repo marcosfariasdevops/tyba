@@ -26,7 +26,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -62,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_key_
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_key_optional
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_key_paste
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_key_paste_hint
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_key_removed
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_model
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_model_hint
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_model_missing
@@ -310,7 +310,12 @@ private fun AddressField(value: String, onValue: (String) -> Unit, error: String
 @Composable
 private fun KeyField(state: TranslationProviderState, form: ProviderForm, actions: ProviderFormActions, error: StringResource?, modifier: Modifier) {
     val blocked = state.store != null
-    val note = error ?: if (form.draft.external || form.sent().key != null) SettingsRes.string.ai_provider_key_note else SettingsRes.string.ai_provider_key_optional
+    val key = form.sent().key
+    val note = error ?: when {
+        form.saved?.key?.saved == false && key != null && key.secret == null -> SettingsRes.string.ai_provider_key_removed
+        form.draft.external || key != null -> SettingsRes.string.ai_provider_key_note
+        else -> SettingsRes.string.ai_provider_key_optional
+    }
     if (form.keepsKey && !blocked) {
         PickField(MASK, stringResource(SettingsRes.string.ai_provider_key), null, Icons.Default.Edit, stringResource(SettingsRes.string.ai_provider_replace), note, error != null, modifier, actions::openReplace)
     } else {
