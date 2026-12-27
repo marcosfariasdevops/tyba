@@ -202,10 +202,14 @@ internal class RoomBackupRepository(
             val caller = currentCoroutineContext()
             db.useWriterConnection { tx ->
                 tx.immediateTransaction {
+                    val titles = BackupSection.TITLES in pick
+                    // why: a paired device keeps the later home of a source, so with the times of the file the homes replaced here would come back from it
+                    val homesAt = if (replace && titles) maxOf(clock(), (db.workSources().lastHomeAt() ?: 0) + 1) else null
                     if (replace) BackupTables.all.filter { it.section in pick && it !in b.tables }.forEach { it.replaceAbsent?.invoke(tables) }
                     b.read(todo.flatMap { it.readings }, caller) { reading, input -> reading.restore(tables, input, replace, run) }
                     // why: a source joined to one work here and to another in the backup would point at a home that is one no more
-                    if (BackupSection.TITLES in pick) flattenWorks(db)
+                    if (titles) flattenWorks(db)
+                    homesAt?.let { db.workSources().setHomesAt(it) }
                     // why: Room would commit what a cancelled caller no longer waits for
                     caller.ensureActive()
                 }

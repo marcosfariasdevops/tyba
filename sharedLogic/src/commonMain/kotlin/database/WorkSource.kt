@@ -56,6 +56,13 @@ public interface WorkSourceDao {
     @Query("UPDATE work_sources SET homeSource = :homeSource, homeSeriesId = :homeSeriesId, homeAtMillis = :homeAtMillis WHERE source = :source AND seriesId = :seriesId AND homeAtMillis < :homeAtMillis")
     public suspend fun setLaterHome(source: String, seriesId: String, homeSource: String, homeSeriesId: String, homeAtMillis: Long)
 
+    /** The latest time a source came to its home; null without rows. */
+    @Query("SELECT MAX(homeAtMillis) FROM work_sources")
+    public suspend fun lastHomeAt(): Long?
+
+    @Query("UPDATE work_sources SET homeAtMillis = :homeAtMillis")
+    public suspend fun setHomesAt(homeAtMillis: Long)
+
     /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
     @Query("SELECT * FROM work_sources WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
     public suspend fun page(first: Long, last: Long): List<WorkSource>
