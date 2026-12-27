@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,15 +13,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PushPin
@@ -78,7 +84,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OfferIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -94,7 +99,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_unavailab
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_unpin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_all
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_by_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_pinned
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_collapsed
@@ -154,50 +158,44 @@ internal fun SourcesPane(session: BrowseViewModel, open: String?, pane: ListDeta
     }
 }
 
-/** The rows of the list of sources: All sources with their number, the pinned ones in the user's order, then the rest by name. A pinned row moves by a long press and drag, by Alt+Up and Alt+Down, and by an action of the row. */
+/** The list of sources as tiles: All sources with their number across the top, the pinned ones in the user's order, then the rest by name. A pinned tile moves by a long press and drag, by Alt+Up and Alt+Down, and by an action of the tile. */
 @Composable
-internal fun SourceListRows(list: SourceList, state: LazyListState, padding: PaddingValues, modifier: Modifier = Modifier) {
+internal fun SourceListRows(list: SourceList, state: LazyGridState, padding: PaddingValues, modifier: Modifier = Modifier) {
     val pinned = list.rows.pinned
     val reorder = rememberLazyReorder(state::slots) { from, onto -> list.drop(from as String, onto as String) }
     Box(modifier) {
-        LazyColumn(Modifier.fillMaxWidth().selectableGroup().testTag("browse-sources"), state, padding) {
-            item(key = ALL_KEY, contentType = "source") {
+        LazyVerticalGrid(
+            GridCells.Adaptive(SourceTileMinWidth),
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.sm).selectableGroup().testTag("browse-sources"),
+            state,
+            padding,
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            item(key = ALL_KEY, span = { GridItemSpan(maxLineSpan) }, contentType = "all") { AllSourcesItem(list.open == null, list.rows.count) { list.onPick(null) } }
+            itemsIndexed(pinned, key = { _, s -> s.key }, contentType = { _, _ -> "source" }) { i, source ->
+                val move = { by: Int -> pinned.getOrNull(i + by)?.let { list.drop(source.key, it.key) } ?: Unit }
                 SourceItem(
-                    stringResource(Res.string.browse_sources_all),
-                    list.open == null,
-                    { list.onPick(null) },
-                    icon = { Icon(Icons.Default.GridView, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    trailing = { Text(list.rows.count.toString(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    source,
+                    list,
+                    Modifier.animateItem().reorderShift(reorder, source.key).moveKeys(i > 0, i < pinned.lastIndex, move).longPressReorder(reorder, source.key),
+                    pinned = true,
+                    moves = moveActions(i > 0, i < pinned.lastIndex, move),
                 )
             }
-            if (pinned.isNotEmpty()) {
-                item(key = PINNED_KEY, contentType = "heading") { SectionHeader(stringResource(Res.string.browse_sources_pinned), inset = Spacing.xl) }
-                itemsIndexed(pinned, key = { _, s -> s.key }, contentType = { _, _ -> "source" }) { i, source ->
-                    val move = { by: Int -> pinned.getOrNull(i + by)?.let { list.drop(source.key, it.key) } ?: Unit }
-                    SourceItem(
-                        source,
-                        list,
-                        Modifier.animateItem().reorderShift(reorder, source.key).moveKeys(i > 0, i < pinned.lastIndex, move).longPressReorder(reorder, source.key),
-                        pinned = true,
-                        moves = moveActions(i > 0, i < pinned.lastIndex, move),
-                    )
-                }
-            }
-            if (list.rows.others.isNotEmpty()) {
-                item(key = OTHERS_KEY, contentType = "heading") { SectionHeader(stringResource(Res.string.browse_sources_by_name), inset = Spacing.xl) }
-                items(list.rows.others, key = { it.key }, contentType = { "source" }) { source -> SourceItem(source, list, Modifier.animateItem(), pinned = false) }
-            }
+            items(list.rows.others, key = { it.key }, contentType = { "source" }) { source -> SourceItem(source, list, Modifier.animateItem(), pinned = false) }
         }
         ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
 
+private val SourceTileMinWidth = 120.dp
+private val SourceTileHeight = 88.dp
+
 // why: a source's key is an extension id, which never starts with a slash
 private const val ALL_KEY = "/all"
-private const val PINNED_KEY = "/pinned"
-private const val OTHERS_KEY = "/others"
 
-/** Drags the row [key] of [reorder] up and down once it is pressed for long, which leaves a plain press to open it and a swipe to scroll the list. */
+/** Drags the tile [key] of [reorder] once it is pressed for long, which leaves a plain press to open it and a swipe to scroll the list. */
 private fun Modifier.longPressReorder(reorder: LazyReorder, key: Any): Modifier = pointerInput(reorder, key) {
     detectDragGesturesAfterLongPress(
         onDragStart = { reorder.start(key) },
@@ -205,59 +203,71 @@ private fun Modifier.longPressReorder(reorder: LazyReorder, key: Any): Modifier 
         onDragCancel = reorder::cancel,
     ) { change, delta ->
         change.consume()
-        reorder.dragBy(Offset(0f, delta.y))
+        reorder.dragBy(delta)
     }
 }
 
-/** A source's row; [moves] are its reorder actions while it is [pinned]. */
+/** The entry for every source, a row across the grid. */
+@Composable
+private fun AllSourcesItem(selected: Boolean, count: Int, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clip(CircleShape)
+            .background(if (selected) c.secondaryContainer else c.surfaceContainerHigh)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = Spacing.lg).heightIn(min = Sizes.touchTarget),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val content = if (selected) c.onSecondaryContainer else c.onSurface
+        Icon(Icons.Default.GridView, null, Modifier.size(24.dp), tint = content)
+        Spacer(Modifier.width(Spacing.md))
+        Text(stringResource(Res.string.browse_sources_all), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = content)
+        Text(count.toString(), style = MaterialTheme.typography.labelLarge, color = content)
+    }
+}
+
+/** A source's tile, filled with the colour of its icon; [moves] are its reorder actions while it is [pinned]. */
 @Composable
 private fun SourceItem(source: SourceRow, list: SourceList, modifier: Modifier, pinned: Boolean, moves: List<CustomAccessibilityAction> = emptyList()) {
     val pin = stringResource(if (pinned) Res.string.browse_source_unpin else Res.string.browse_source_pin)
-    SourceItem(
-        source.name,
-        list.open == source.key,
-        { list.onPick(source.key) },
-        modifier.semantics { customActions = moves + CustomAccessibilityAction(pin) { list.onPin(source.key).let { true } } }.testTag("browse-source-${source.key}"),
-        icon = { ExtensionIcon(source.name, list.icons[source.key], OfferIcon) },
-        trouble = source.trouble,
-        trailing = { if (pinned) Icon(Icons.Default.PushPin, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-    )
-}
-
-@Composable
-private fun SourceItem(
-    name: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    trouble: SourceTrouble? = null,
-    icon: @Composable () -> Unit,
-    trailing: @Composable () -> Unit,
-) {
-    val c = MaterialTheme.colorScheme
-    Row(
-        modifier.fillMaxWidth().padding(horizontal = Spacing.sm).clip(CircleShape)
-            .background(if (selected) c.secondaryContainer else Color.Transparent)
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .padding(start = Spacing.md, end = Spacing.lg).heightIn(min = Sizes.touchTarget),
-        verticalAlignment = Alignment.CenterVertically,
+    val pinnedState = stringResource(Res.string.browse_sources_pinned)
+    val selected = list.open == source.key
+    val icon = list.icons[source.key]
+    val colour = remember(icon, source.key) { sourceColour(icon, source.key) }
+    val shape = MaterialTheme.shapes.large
+    Box(
+        modifier.fillMaxWidth().height(SourceTileHeight).clip(shape).background(colour)
+            .then(if (selected) Modifier.border(SourceTileBorder, MaterialTheme.colorScheme.primary, shape) else Modifier)
+            .selectable(selected, role = Role.RadioButton) { list.onPick(source.key) }
+            .semantics {
+                customActions = moves + CustomAccessibilityAction(pin) { list.onPin(source.key).let { true } }
+                if (pinned) stateDescription = pinnedState
+            }
+            .testTag("browse-source-${source.key}")
+            .padding(Spacing.md),
     ) {
-        Box(Modifier.size(OfferIcon), contentAlignment = Alignment.Center) { icon() }
-        Spacer(Modifier.width(Spacing.md))
-        Column(Modifier.weight(1f).padding(vertical = Spacing.xs)) {
-            Text(name, style = MaterialTheme.typography.labelLarge, color = if (selected) c.onSecondaryContainer else c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (trouble != null) TroubleLine(trouble)
+        if (pinned) Icon(Icons.Default.PushPin, null, Modifier.size(18.dp).align(Alignment.TopStart), tint = Color.White)
+        val type = source.types.singleOrNull()
+        Icon(type?.let(::typeIcon) ?: Icons.Default.Explore, null, Modifier.size(24.dp).align(Alignment.TopEnd), tint = Color.White)
+        Column(Modifier.align(Alignment.BottomStart)) {
+            // why: with a trouble line under it the name keeps to one, so both fit the tile
+            Text(source.name, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = if (source.trouble == null) 2 else 1, overflow = TextOverflow.Ellipsis)
+            source.trouble?.let { TroubleLine(it) }
         }
-        trailing()
     }
 }
 
-/** Why a source shows nothing, in a line of its row. */
+private val SourceTileBorder = 3.dp
+
+/** Why a source shows nothing, in a line of its tile; white, as the tile's colour is dark in either theme. */
 @Composable
-private fun TroubleLine(trouble: SourceTrouble) = when (trouble) {
-    SourceTrouble.SETUP -> Text(stringResource(Res.string.browse_source_needs_setup), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-    SourceTrouble.FAILED -> Text(stringResource(Res.string.browse_source_unavailable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-}
+private fun TroubleLine(trouble: SourceTrouble) = Text(
+    stringResource(if (trouble == SourceTrouble.SETUP) Res.string.browse_source_needs_setup else Res.string.browse_source_unavailable),
+    style = MaterialTheme.typography.bodySmall,
+    color = Color.White,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+)
 
 /** The chip that stands for the list where it has no pane: it says what is open, [label], and opens the list in a bottom sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -282,7 +292,7 @@ internal fun SourcesChip(list: SourceList, label: String) {
             list.onMove,
         )
         ModalBottomSheet({ open = false }, Modifier.testTag("browse-sources-sheet").semantics { paneTitle = title }) {
-            SourceListRows(picking, rememberLazyListState(), PaddingValues(bottom = Spacing.xl))
+            SourceListRows(picking, rememberLazyGridState(), PaddingValues(bottom = Spacing.xl))
         }
     }
 }

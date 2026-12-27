@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
@@ -19,14 +23,26 @@ import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,6 +112,7 @@ internal fun BrowseSearchBar(
     val first = places.rows(session.query.trim(), leave)
     val rows = first + (offered.history + offered.sources).map { { submit(it) } }
     val expand: () -> Unit = { coroutines.launch { state.animateToExpanded() } }
+    val opening = rememberOpening(expanded, expand)
     // why: opening offers past searches and suggestions for the text; closing without a search puts the field back to the results on screen
     DisposableEffect(expanded) {
         if (expanded) {
@@ -109,7 +126,11 @@ internal fun BrowseSearchBar(
     val inputField: @Composable () -> Unit = {
         SearchBarDefaults.InputField(
             query = session.query,
-            onQueryChange = onQuery,
+            // why: text typed into a field focused from the keyboard is a search, which opens the view
+            onQueryChange = {
+                if (!expanded && it.isNotEmpty()) expand()
+                onQuery(it)
+            },
             // why: the keyboard's search key does what Enter does
             onSearch = {
                 val row = rows.getOrNull(session.highlighted)
@@ -120,11 +141,15 @@ internal fun BrowseSearchBar(
                 }
             },
             expanded = expanded,
-            onExpandedChange = { if (it) expand() else collapse() },
-            modifier = Modifier.onPreviewKeyEvent { e ->
+            // why: Material asks to open on any focus, also one the system hands to the page's first field, so only [opening] and typing do
+            onExpandedChange = { if (!it) collapse() },
+            interactionSource = opening.interactions,
+            modifier = opening.modifier.onPreviewKeyEvent { e ->
                 val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
                 if (escape) collapse()
-                escape || session.offerKey(e, rows.size) { rows[it]() }
+                val down = e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown && !expanded
+                if (down) expand()
+                escape || down || session.offerKey(e, rows.size) { rows[it]() }
             },
             placeholder = { SearchHint(hint) },
             leadingIcon = {
@@ -156,6 +181,41 @@ internal fun BrowseSearchBar(
     } else {
         DockedSearchView(state, inputField, panel)
     }
+}
+
+/** How a press opens the search: the field's [interactions] and the [modifier] that keeps it from taking a focus nobody asked for. */
+private class Opening(val interactions: MutableInteractionSource, val modifier: Modifier)
+
+/**
+ * In touch mode the field takes focus, and with it the keyboard, only once it is pressed or the search is [expanded]; a press and release,
+ * or a screen reader's click, opens the search with [expand]. From a keyboard it stays focusable, so Tab reaches it.
+ */
+@Composable
+private fun rememberOpening(expanded: Boolean, expand: () -> Unit): Opening {
+    val interactions = remember { MutableInteractionSource() }
+    var pressed by remember { mutableStateOf(false) }
+    val open by rememberUpdatedState(expand)
+    val touch = LocalInputModeManager.current.inputMode == InputMode.Touch
+    LaunchedEffect(interactions) {
+        interactions.interactions.collect { if (it is PressInteraction.Release) open() }
+    }
+    if (expanded) pressed = false
+    val modifier = Modifier
+        .pointerInput(Unit) {
+            // why: the initial pass, so the field may take focus by the time it sees the same press
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                pressed = true
+            }
+        }
+        .focusProperties { canFocus = !touch || expanded || pressed }
+        .semantics {
+            onClick {
+                open()
+                true
+            }
+        }
+    return Opening(interactions, modifier)
 }
 
 /** Where the typed text can lead besides a search of the page's own: the sources it may be the name of ([matches]) and the ones it can be searched in ([within]; every source comes before them). */
