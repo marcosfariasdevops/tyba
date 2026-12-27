@@ -108,6 +108,8 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
     val uri = LocalUriHandler.current
     val shell = LocalShell.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    // why: a post carries no rating of its own, so it follows the attached video's rating, or the source's default
+    val blurred = LocalContentGate.current.visibility(source, post.video?.contentRating) == ContentVisibility.BLUR
     // why: a post can credit several channels; the row opens the list when it does (docs/library.md)
     val channels = post.creators.ifEmpty { listOfNotNull(post.creator) }
     var channelsOpen by remember(post.id) { mutableStateOf(false) }
@@ -130,7 +132,7 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
                 post.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.bodySmall, color = muted) }
                 if (post.membersOnly) Box(Modifier.padding(start = Spacing.sm)) { MembersOnlyBadge() }
             }
-            if (channelsOpen) ChannelListScreen(source, post.video?.id, channels, onDismiss = { channelsOpen = false })
+            if (channelsOpen) ChannelListScreen(source, post.video?.id, channels, blurred, onDismiss = { channelsOpen = false })
             if (post.text.isNotBlank()) {
                 var expanded by remember(post.id) { mutableStateOf(false) }
                 var overflow by remember(post.id) { mutableStateOf(false) }
@@ -148,8 +150,6 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
                 if (overflow && !expanded) TextButton({ expanded = true }) { Text(stringResource(SubscriptionsRes.string.channel_post_show_more)) }
             }
             val image = stringResource(SubscriptionsRes.string.channel_post_image)
-            // why: a post carries no rating of its own, so its images follow the attached video's rating, or the source's default
-            val blurred = LocalContentGate.current.visibility(source, post.video?.contentRating) == ContentVisibility.BLUR
             when (post.images.size) {
                 0 -> {}
 

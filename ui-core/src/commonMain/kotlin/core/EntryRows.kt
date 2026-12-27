@@ -479,7 +479,7 @@ fun SongRow(ui: MediaItemUi, menu: ItemMenuEvents, inset: Dp, wide: Boolean, lik
             }
         }
     }
-    channels?.let { ChannelListScreen(it, onDismiss = { channels = null }) }
+    channels?.let { ChannelListScreen(it, blurred, onDismiss = { channels = null }) }
 }
 
 // why: the row says the state itself, so the mark has no name of its own to say twice
