@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,6 +119,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_installed_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_no_repos
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_repos_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_order_title
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -127,6 +132,27 @@ internal data class Available(val repoUrl: String, val entry: IndexEntry)
 
 internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List<String>> = previews.filter { it.key != KeyCheck.Mismatch }.flatMap { p -> p.index.extensions.map { Available(p.url, it) } } to
     previews.filter { it.key == KeyCheck.Mismatch }.map { it.url }
+
+// why: a small cap, so a long list of repos does not open a connection and hold an index for each of them at once
+private const val REPOS_AT_ONCE = 4
+
+/**
+ * Asks each repo of [urls] for its index, [REPOS_AT_ONCE] at a time. After each answer [onAnswer] gets the previews that came so far and the error
+ * of the last repo of [urls] that failed, both in the order of [urls] and not in that of the answers. Call it on one thread, as the screen does.
+ */
+internal suspend fun previewRepos(urls: List<String>, preview: suspend (String) -> RepoPreview, onAnswer: (List<RepoPreview>, String?) -> Unit) {
+    val previews = arrayOfNulls<RepoPreview>(urls.size)
+    val errors = arrayOfNulls<String>(urls.size)
+    val slots = Semaphore(REPOS_AT_ONCE)
+    coroutineScope {
+        urls.forEachIndexed { i, url ->
+            launch {
+                slots.withPermit { runCatchingExceptions { preview(url) }.fold({ previews[i] = it }, { errors[i] = it.errorText() }) }
+                onAnswer(previews.filterNotNull(), errors.lastOrNull { it != null })
+            }
+        }
+    }
+}
 
 internal fun visibleOffers(offers: List<Available>, adultShown: Boolean): List<Available> = if (adultShown) offers else offers.filterNot { it.entry.audience == Audience.ADULT }
 
@@ -152,7 +178,9 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     val installed = installedList.orEmpty()
     val grants = state.grants
     val r = rememberActionRunner()
+    // why: [offered] waits for every repo, since an update is picked by the repos' order; Add extension lists [arrived] as each one answers
     var offered by remember { mutableStateOf<List<Available>?>(null) }
+    var arrived by remember { mutableStateOf<List<Available>>(emptyList()) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var mismatched by remember { mutableStateOf<List<String>>(emptyList()) }
     var approval by remember { mutableStateOf<Triple<String, IndexEntry, Set<String>>?>(null) }
@@ -181,20 +209,17 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
 
     LaunchedEffect(repos, reload) {
         offered = null
+        arrived = emptyList()
         mismatched = emptyList()
         r.error = null
         loadError = null
-        val previews = repos.mapNotNull { repo ->
-            runCatchingExceptions {
-                viewModel.previewRepo(repo.url)
-            }.getOrElse { e ->
-                loadError = e.errorText()
-                null
-            }
+        previewRepos(repos.map { it.url }, viewModel::previewRepo) { previews, error ->
+            val (offers, bad) = offersFrom(previews)
+            arrived = offers
+            mismatched = bad
+            loadError = error
         }
-        val (offers, bad) = offersFrom(previews)
-        offered = offers
-        mismatched = bad
+        offered = arrived
     }
 
     // why: the hit's page is there only once the stored page follows it and the installed extensions are read
@@ -336,11 +361,12 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
             ExtPage.ADD -> SubPage(stringResource(CoreRes.string.ext_add_title), leave) {
                 Section(SettingsSection.AVAILABLE, null) {
                     val gate = LocalContentGate.current
-                    val available = remember(offered, installed, gate) {
-                        visibleOffers(offered.orEmpty(), adultSourcesShown(gate.max, gate.sfwMode)).filter { a -> installed.none { it.id == a.entry.id } }
+                    val available = remember(arrived, installed, gate) {
+                        visibleOffers(arrived, adultSourcesShown(gate.max, gate.sfwMode)).filter { a -> installed.none { it.id == a.entry.id } }
                     }
                     status()
-                    available.forEach { a -> AvailableRow(a, r.busy) { doInstall(a.repoUrl, a.entry, emptySet()) } }
+                    // why: an earlier repo's late offers go in above these, so each row keeps its identity, and a press on it its offer
+                    available.forEach { a -> key(a.repoUrl, a.entry.id) { AvailableRow(a, r.busy) { doInstall(a.repoUrl, a.entry, emptySet()) } } }
                     if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
                     if (loaded && available.isEmpty()) {
                         SettingNote(
