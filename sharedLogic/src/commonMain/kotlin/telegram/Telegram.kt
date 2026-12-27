@@ -149,7 +149,8 @@ public class Telegram(
             val last = started.client.step.onEach { signing.value = it }.first { it == TelegramStep.SignedIn || it.isLast }
             if (last.isLast) throw TelegramSignedOutException()
             withContext(NonCancellable) {
-                val account = started.client.account()
+                // why: nothing cancels this wait, and whoever changes the key or signs in again waits for this sign-in to end
+                val account = answered { started.client.account() }
                 lock.withLock {
                     // why: the key was changed or removed meanwhile, and no session may outlive the key it was made with
                     if (run !== started) throw TelegramSignedOutException()

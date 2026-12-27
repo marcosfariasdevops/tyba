@@ -144,6 +144,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDailyLimitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDescriptionsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiLengthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiTitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
@@ -166,6 +171,20 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_libraries_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_license
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_license_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_source
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_daily_limit
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_descriptions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_entry
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_history
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_languages
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_languages_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_max_length
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_privacy
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_provider
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_titles
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_usage
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_use
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_use_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_what
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.aniskip_enable
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.aniskip_enable_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_images_avatars
@@ -751,6 +770,18 @@ class Setting private constructor(
         val playbackCaptions = add(SettingsSection.CAPTIONS, CoreRes.string.playback_captions, CoreRes.string.playback_captions_hint, scope = CaptionsLanguagePref.scope)
         val keptLanguages = add(SettingsSection.TITLES, CoreRes.string.lang_kept, CoreRes.string.lang_kept_hint, scope = KeptLanguagesPref.scope)
         val otherLanguages = add(SettingsSection.TITLES, CoreRes.string.lang_other, CoreRes.string.lang_other_hint, scope = OtherLanguagesPref.scope)
+        val aiEntry = add(SettingsSection.TITLES, CoreRes.string.ai_entry)
+        val aiUse = add(SettingsSection.AI, CoreRes.string.ai_use, CoreRes.string.ai_use_hint, pref = AiEnabledPref)
+        val aiWhat = add(SettingsSection.AI, CoreRes.string.ai_what, under = aiUse)
+        val aiLanguages = add(SettingsSection.AI, CoreRes.string.ai_languages, CoreRes.string.ai_languages_hint, under = aiUse)
+        val aiProvider = add(SettingsSection.AI, CoreRes.string.ai_provider, under = aiUse)
+        val aiHistory = add(SettingsSection.AI, CoreRes.string.ai_history)
+        val aiUsage = add(SettingsSection.AI, CoreRes.string.ai_usage)
+        val aiPrivacy = add(SettingsSection.AI, CoreRes.string.ai_privacy)
+        val aiTitles = add(SettingsSection.AI, CoreRes.string.ai_titles, pref = AiTitlesPref, under = aiUse)
+        val aiDescriptions = add(SettingsSection.AI, CoreRes.string.ai_descriptions, pref = AiDescriptionsPref, under = aiUse)
+        val aiDailyLimit = add(SettingsSection.AI, CoreRes.string.ai_daily_limit, pref = AiDailyLimitPref)
+        val aiMaxLength = add(SettingsSection.AI, CoreRes.string.ai_max_length, pref = AiLengthPref)
         val readingLanguages = add(SettingsSection.READING, CoreRes.string.lang_reading, CoreRes.string.lang_reading_hint, scope = ReadingLanguagesPref.scope)
 
         val distractionsShorts = add(SettingsSection.DISTRACTIONS, CoreRes.string.distractions_shorts, CoreRes.string.distractions_shorts_hint, pref = HideShortsPref)

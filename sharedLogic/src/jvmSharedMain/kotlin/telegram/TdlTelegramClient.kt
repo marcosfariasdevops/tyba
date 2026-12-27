@@ -139,8 +139,8 @@ public class TdlTelegramClient private constructor(
     private val client: TdlClient,
     /** How many bytes still fit in a folder. */
     private val room: (Path) -> Long,
-    dispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    dispatcher: CoroutineDispatcher,
+    private val ioDispatcher: CoroutineDispatcher,
 ) : TelegramClient {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     override val step: MutableStateFlow<TelegramStep> = MutableStateFlow(TelegramStep.Starting)
@@ -617,10 +617,17 @@ public class TdlTelegramClient private constructor(
         else -> 0
     }
 
-    /** Makes the clients; [room] says how many bytes still fit in a folder, which each platform asks in its own way. */
-    public class Factory(private val room: (Path) -> Long) : TelegramClient.Factory {
+    /**
+     * Makes the clients: [dispatcher] is where they follow what TDLib says and [ioDispatcher] where they touch files.
+     * [room] says how many bytes still fit in a folder, which each platform asks in its own way.
+     */
+    public class Factory(
+        private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+        private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+        private val room: (Path) -> Long,
+    ) : TelegramClient.Factory {
         override fun create(): TelegramClient = try {
-            TdlTelegramClient(TdlClient.create(), room)
+            TdlTelegramClient(TdlClient.create(), room, dispatcher, ioDispatcher)
         } catch (e: LinkageError) {
             // why: a Linux without OpenSSL 3 or with an older glibc, or a system the library has no build for, must not take the app down
             throw TelegramException(TelegramRefusal.NoLibrary, name = e::class.simpleName.orEmpty())

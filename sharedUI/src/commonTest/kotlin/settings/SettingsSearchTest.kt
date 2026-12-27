@@ -163,7 +163,7 @@ class SettingsSearchTest : UiTest() {
         val titles = Setting.all.filter { it.section == SettingsSection.TITLES }.map { s ->
             SettingText(s, getString(s.title), s.searchHint?.let { getString(it) }, getString(s.section.category.title), getString(s.section.title))
         }
-        assertEquals(2, titles.size)
+        assertEquals(3, titles.size)
         assertEquals(getString(CoreRes.string.lang_kept), searchSettings(getString(CoreRes.string.lang_kept), titles).first().title)
         assertEquals(getString(CoreRes.string.lang_other), searchSettings(getString(CoreRes.string.lang_other), titles).first().title)
     }

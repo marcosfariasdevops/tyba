@@ -1,0 +1,22 @@
+<resources>
+    <string name="ai_provider_title">Provedor de tradução</string>
+    <string name="ai_provider_description">Configure um provedor para tradução por IA. Salvar substitui o provedor atual.</string>
+    <string name="ai_provider_name">Nome do provedor</string>
+    <string name="ai_provider_address">Endereço da API</string>
+    <string name="ai_provider_model">Modelo</string>
+    <string name="ai_provider_alias">Apelido da chave (opcional)</string>
+    <string name="ai_provider_key">Chave da API (opcional)</string>
+    <string name="ai_provider_key_hint">Para substituir um provedor com chave, informe novamente o apelido e a chave.</string>
+    <string name="ai_provider_consent">Concordo em enviar texto a um provedor externo via HTTPS.</string>
+    <string name="ai_provider_error">Não foi possível salvar ou excluir o provedor. Verifique o endereço, o consentimento e as credenciais.</string>
+    <string name="ai_provider_test_success">Conexão bem-sucedida.</string>
+    <string name="ai_provider_test_failed">Falha na conexão. Verifique a configuração salva.</string>
+    <string name="ai_provider_save">Salvar provedor</string>
+    <string name="ai_provider_testing">Testando…</string>
+    <string name="ai_provider_test">Testar conexão</string>
+    <string name="ai_provider_test_hint">Salve as alterações antes de testar. O teste envia um texto de exemplo ao provedor salvo.</string>
+    <string name="ai_provider_delete">Excluir provedor</string>
+    <string name="ai_provider_delete_title">Excluir provedor?</string>
+    <string name="ai_provider_delete_message">A tradução será desativada neste dispositivo.</string>
+    <string name="ai_provider_test_limit">O limite diário de solicitações ou o de caracteres foi atingido.</string>
+</resources>

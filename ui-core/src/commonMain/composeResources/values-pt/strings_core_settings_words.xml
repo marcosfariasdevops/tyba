@@ -75,4 +75,5 @@
     <string name="settings_words_notify_system">permissão, bloqueadas, permitir</string>
     <string name="settings_words_notify_follows">silenciar, por canal, Mostrar em Pendentes</string>
     <string name="settings_words_refresh_battery">Doze, otimização, economia de bateria, restrito, atraso</string>
+    <string name="settings_words_ai">IA, LLM, Ollama, tradução automática</string>
 </resources>

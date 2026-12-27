@@ -227,6 +227,9 @@ public class PlayerController internal constructor(
     private class Start(var item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false, val captions: UnnamedCaptions? = null) {
         /** The server is still to change for this item, a new one. */
         var changesServer = false
+
+        /** The clip was closed while it was the item in [NowPlaying]; a request that cancels the close ends it instead of loading it. */
+        var closed = false
     }
 
     /** The detail of the item in [NowPlaying] that started before it was known, and the job that puts it there; let go of when playback moves on. */
@@ -461,10 +464,11 @@ public class PlayerController internal constructor(
         }.also { loadJob = it }
     }
 
-    /** Loads the item on screen whose load was cancelled, if any. */
+    /** Loads the item on screen whose load was cancelled, if any, or ends it when it is a closed clip. */
     private suspend fun finishLoad() {
         val np = _nowPlaying.value?.takeIf { it.loading } ?: return
-        starting?.takeIf { sameItem(it.item, np.item) }?.let { load(it) }
+        val start = starting?.takeIf { sameItem(it.item, np.item) } ?: return
+        if (start.clip && start.closed) shut() else load(start)
     }
 
     /** Starts [item]; [startMillis] overrides the resume point (a bookmark). */
@@ -500,6 +504,8 @@ public class PlayerController internal constructor(
 
     /** Ends the clip that plays; whatever else plays goes on. */
     public fun closeClip() {
+        // why: another request in the same instant cancels the close before it has run
+        if (_nowPlaying.value?.clip == true) starting?.closed = true
         // why: one asked for a moment ago is not on yet, and would play on with nothing to stop it by
         if (_nowPlaying.value?.clip == true || clipJob?.isActive == true) launchLoad { if (_nowPlaying.value?.clip == true) shut() }
     }
@@ -611,6 +617,8 @@ public class PlayerController internal constructor(
         playWhenLoaded = autoplay
         if (newVideo) entriesJob?.cancel()
         start.changesServer = newVideo
+        // why: a retry starts the same one again, also when it was closed a moment before
+        start.closed = false
         starting = start
         _nowPlaying.value = NowPlaying(item, clip = start.clip)
         if (start.clip) updateNavigation()

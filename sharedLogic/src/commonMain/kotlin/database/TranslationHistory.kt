@@ -64,7 +64,8 @@ public interface TranslationHistoryDao {
     @Query(
         "SELECT * FROM translation_history WHERE (:provider IS NULL OR provider = :provider) AND (:field IS NULL OR field = :field) " +
             "AND (:sourceLanguage IS NULL OR sourceLanguage = :sourceLanguage) AND (:model IS NULL OR model = :model) " +
-            "AND (:credentialAlias IS NULL OR credentialAlias = :credentialAlias) AND (:title IS NULL OR titleReference LIKE '%' || :title || '%') " +
+            "AND (:credentialAlias IS NULL OR credentialAlias = :credentialAlias) AND (:title IS NULL OR instr(lower(titleReference), lower(:title)) > 0 " +
+            "OR (field = 'title' AND (instr(lower(sourceText), lower(:title)) > 0 OR instr(lower(result), lower(:title)) > 0))) " +
             "AND (:afterMillis IS NULL OR createdAtMillis >= :afterMillis) AND (:beforeMillis IS NULL OR createdAtMillis <= :beforeMillis) " +
             "ORDER BY createdAtMillis DESC, id DESC LIMIT :limit OFFSET :offset",
     )
@@ -80,6 +81,15 @@ public interface TranslationHistoryDao {
         limit: Int,
         offset: Int,
     ): List<TranslationHistory>
+
+    @Query("SELECT DISTINCT provider FROM translation_history ORDER BY provider")
+    public suspend fun providers(): List<String>
+
+    @Query("SELECT DISTINCT model FROM translation_history ORDER BY model")
+    public suspend fun models(): List<String>
+
+    @Query("SELECT DISTINCT credentialAlias FROM translation_history WHERE credentialAlias IS NOT NULL ORDER BY credentialAlias")
+    public suspend fun credentialAliases(): List<String>
 
     @Query("DELETE FROM translation_history WHERE id = :id")
     public suspend fun delete(id: String)

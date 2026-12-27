@@ -1,0 +1,22 @@
+<resources>
+    <string name="ai_provider_title">翻译服务提供商</string>
+    <string name="ai_provider_description">配置一个 AI 翻译服务提供商。保存会替换当前提供商。</string>
+    <string name="ai_provider_name">提供商名称</string>
+    <string name="ai_provider_address">API 地址</string>
+    <string name="ai_provider_model">模型</string>
+    <string name="ai_provider_alias">密钥别名（可选）</string>
+    <string name="ai_provider_key">API 密钥（可选）</string>
+    <string name="ai_provider_key_hint">替换使用密钥的提供商时，请重新输入别名和密钥。</string>
+    <string name="ai_provider_consent">我同意通过 HTTPS 向外部提供商发送文本。</string>
+    <string name="ai_provider_error">无法保存或删除提供商。请检查地址、同意选项和凭据。</string>
+    <string name="ai_provider_test_success">连接成功。</string>
+    <string name="ai_provider_test_failed">连接失败。请检查已保存的配置。</string>
+    <string name="ai_provider_save">保存提供商</string>
+    <string name="ai_provider_testing">正在测试…</string>
+    <string name="ai_provider_test">测试连接</string>
+    <string name="ai_provider_test_hint">测试前请保存更改。测试会向已保存的提供商发送示例文本。</string>
+    <string name="ai_provider_delete">删除提供商</string>
+    <string name="ai_provider_delete_title">删除提供商？</string>
+    <string name="ai_provider_delete_message">此设备上的翻译将被停用。</string>
+    <string name="ai_provider_test_limit">已达到每日请求上限或字符上限。</string>
+</resources>
