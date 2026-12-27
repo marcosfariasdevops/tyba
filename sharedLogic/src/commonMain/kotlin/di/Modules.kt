@@ -83,6 +83,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkSourceRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -154,6 +156,7 @@ public val repositoryModule: Module get() = module {
     }
     single<QueueRepository> { RoomQueueRepository(get(), get()) }
     single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
+    single<WorkSourceRepository> { RoomWorkSourceRepository(get(), get(Clock)) }
     single<SavedViewRepository> { StoredSavedViewRepository(get(), get(Clock)) }
     single<StreamRepository> {
         RoomStreamRepository(

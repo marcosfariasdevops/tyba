@@ -64,6 +64,9 @@ public interface TrackedDao {
     @Query("SELECT * FROM tracked WHERE source = :source AND seriesId = :seriesId")
     public suspend fun get(source: String, seriesId: String): TrackedWork?
 
+    @Query("SELECT EXISTS(SELECT 1 FROM tracked WHERE source = :source AND seriesId = :seriesId)")
+    public suspend fun has(source: String, seriesId: String): Boolean
+
     @Upsert public suspend fun upsert(row: TrackedWork)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

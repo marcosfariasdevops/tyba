@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlacedEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
@@ -37,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.categoryGroupId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.derivedPlaylistId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.newRowId
@@ -261,6 +263,33 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
 )
 internal fun SeriesGrouping.toWire() = BSeriesGrouping(source, seriesId, blockSize, overSource, updatedAtMillis)
 internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, blockSize, overSource, updatedAtMillis)
+
+@Serializable internal data class BWorkSource(
+    val source: String,
+    val seriesId: String,
+    val homeSource: String,
+    val homeSeriesId: String,
+    val position: Int = 0,
+    val name: String,
+    val url: String = "",
+    val poster: String? = null,
+    val type: ContentType,
+    val updatedAtMillis: Long = 0,
+    val homeAtMillis: Long = 0,
+)
+internal fun WorkSource.toWire() = BWorkSource(source, seriesId, homeSource, homeSeriesId, position, name, url, poster, type, updatedAtMillis, homeAtMillis)
+internal fun BWorkSource.toEntity() = WorkSource(source, seriesId, homeSource, homeSeriesId, position, name, url, poster, type, updatedAtMillis, homeAtMillis)
+
+@Serializable internal data class BEntryPlace(
+    val source: String,
+    val itemId: String,
+    val seriesId: String,
+    val section: Int? = null,
+    val number: Double? = null,
+    val updatedAtMillis: Long = 0,
+)
+internal fun PlacedEntry.toWire() = BEntryPlace(source, itemId, seriesId, section, number, updatedAtMillis)
+internal fun BEntryPlace.toEntity() = PlacedEntry(source, itemId, seriesId, section, number, updatedAtMillis)
 
 @Serializable internal data class BTracked(
     val source: String,

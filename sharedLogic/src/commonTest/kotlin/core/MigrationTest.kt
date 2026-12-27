@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TorrentRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.builtinPlaylistId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.categoryGroupId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.remotePlaylistId
@@ -860,6 +861,30 @@ class MigrationTest {
             assertEquals(InboxAckOrigin.CONSUMED, event.ackOrigin)
         } finally {
             lib.stop()
+            db.close()
+            file.deleteQuietly()
+        }
+    }
+
+    @Test fun v58To59AddsWorkSourcesAndKeepsWhatIsSaved() = runBlocking<Unit> {
+        val file = fileAt(58) {
+            execSQL("INSERT INTO tracked (source, seriesId, type, title, url, status, progress, repeats, notes, addedAtMillis, updatedAtMillis, tags) VALUES ('m', 's', 'COMIC', 'T', 'u', 'CURRENT', 3, 0, 'n', 1, 2, 'x')")
+            execSQL("INSERT INTO custom_volumes (source, seriesId, id, title, position, itemIds, updatedAtMillis) VALUES ('m', 's', 'v', 'Vol', 0, '[]', 1)")
+            execSQL("INSERT INTO series_grouping (source, seriesId, blockSize, overSource, updatedAtMillis) VALUES ('m', 's', 20, 1, 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        try {
+            val work = db.tracked().list().single()
+            assertEquals(listOf<Any>("T", 3, "n", "x"), listOf(work.title, work.progress, work.notes, work.tags))
+            assertEquals(listOf("Vol"), db.customVolumes().listAll().map { it.title })
+            assertEquals(listOf(20), db.seriesGrouping().listAll().map { it.blockSize })
+            // why: a series without a row is a work with one source, so none is made for the ones already saved
+            assertEquals(emptyList(), db.workSources().listAll())
+            assertEquals(emptyList(), db.entryPlaces().listAll())
+            val source = WorkSource("m", "s", "m", "s", 0, "T", "u", null, ContentType.COMIC, 5)
+            db.workSources().upsertAll(listOf(source))
+            assertEquals(listOf(source), db.workSources().listAll())
+        } finally {
             db.close()
             file.deleteQuietly()
         }

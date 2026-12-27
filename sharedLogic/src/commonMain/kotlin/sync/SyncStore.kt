@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.forgetFeedCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.flattenWorks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -63,6 +64,10 @@ public data class Applied(
 internal fun newer(ch: Change, local: SyncLogEntry): Boolean = ch.ts > local.ts || (ch.ts == local.ts && ch.device > local.device)
 
 private const val FOLLOW_STATES = "follow_states"
+private const val WORK_SOURCES = "work_sources"
+
+/** The home that the series [seriesId] of [source] came to at [atMillis] (ADR 0030). */
+private class LaterHome(val source: String, val seriesId: String, val homeSource: String, val homeSeriesId: String, val atMillis: Long)
 
 // why: the times differ between devices that read the same feed, and the next full read keeps the ones stored
 private val FEED_TIMES = setOf("fetchedAtMillis", "firstSeenAtMillis")
@@ -117,7 +122,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     /**
      * Turns sync on for [deviceId] (idempotent), makes sure every synced table has current triggers and every row a log entry,
-     * and merges same-named groups, playlists and folders already in the database (ADR 0007).
+     * and merges same-named groups, playlists and folders already in the database (ADR 0007) and works joined in a row ([flattenWorks]).
      */
     public suspend fun start(deviceId: String) {
         db.useWriterConnection { tx ->
@@ -130,6 +135,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 }
                 installSync(syncSql())
                 mergeSameNamed(this)
+                flattenWorks(db)
             }
         }
     }
@@ -373,7 +379,9 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
      * are two exceptions, while the local log entry is not distrusted (timestamp 0, which loses as for other tables). In
      * `follow_states` a peer row wins on higher generation, then a completed baseline, then a later baseline. In `inbox_events` an
      * acknowledgement wins over a pending row and the earlier acknowledgement over the later; an undo follows the later write.
-     * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), and rows left without their
+     * In `work_sources` the row that wins still takes the later home of the two (ADR 0030), so a new order does not undo a removal.
+     * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), works joined on both sides get one
+     * home ([flattenWorks]), and rows left without their
      * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
      * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
      * next page, and nothing is merged, since a merge could delete a parent that a later page's children need. A deletion of a group,
@@ -391,6 +399,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             var newest = self.clock
             val written = mutableMapOf<Pair<String, String>, Change>()
             val waiting = mutableListOf<Change>()
+            val homes = mutableListOf<LaterHome>()
             val known = changes.filter { Tables.applyRank(it.table) != null }
             val ordered = known
                 .groupBy { it.table to it.pk }.values.map { same -> same.maxWith(compareBy<Change>({ it.ts }, { it.device })) }
@@ -415,6 +424,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     skipped++
                     continue
                 }
+                val home = if (ch.table == WORK_SOURCES) laterHome(ch, local) else null
                 val inbox = if (ch.table == "inbox_events" && local != null && local.ts > 0) inboxChangeDecision(ch, local) else null
                 val follow = if (ch.table == FOLLOW_STATES && !ch.deleted && (local == null || local.ts > 0)) {
                     currentRow(this, ch.table, cols, pk)?.let { current ->
@@ -429,6 +439,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 }
                 if (local != null && !newer(ch, local) && inbox != true && (follow == null || follow <= 0)) {
                     skipped++
+                    home?.let { homes += it }
                     // why: the peer deleted a row this device edited later; the cascade's child tombstones that follow would empty it, so its children are logged anew to win over them
                     if (ch.deleted && !local.deleted) relogChildren(this, ch.table, pk)
                     continue
@@ -483,6 +494,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     if (ch.table == FEED_ITEMS) changedFeed(local?.row, stored)?.let { forgetFeedCheck(db.textVariants(), it) }
                     stored
                 }
+                home?.let { homes += it }
                 execSQL(NEXT_SEQ)
                 usePrepared(
                     "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES (?1, ?2, ?3, ?4, ?5, (SELECT lastSeq FROM sync_state WHERE id = 0), ?6) " +
@@ -509,10 +521,32 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 st.bindLong(1, newest)
                 st.step()
             }
+            // why: with the triggers on, since a row that takes its home from one side and the rest from the other is new to both
+            for (h in homes) db.workSources().setLaterHome(h.source, h.seriesId, h.homeSource, h.homeSeriesId, h.atMillis)
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
-            if (last) mergeSameNamed(this)
+            if (last) {
+                mergeSameNamed(this)
+                flattenWorks(db)
+            }
             Applied(applied, skipped, rejected, orphansRemoved, clockAhead, orphans + waiting)
         }
+    }
+
+    /** The later home of the two rows of a source, whichever row wins; null when one is deleted, the local one is distrusted or the homes are as old. */
+    private fun laterHome(ch: Change, local: SyncLogEntry?): LaterHome? {
+        if (ch.deleted || local == null || local.deleted || local.ts <= 0) return null
+        val rows = listOfNotNull(ch.row, local.row).mapNotNull { row -> parseRow(row)?.let(::homeIn) }
+        return if (rows.size == 2 && rows[0].atMillis != rows[1].atMillis) rows.maxBy { it.atMillis } else null
+    }
+
+    private fun homeIn(row: JsonObject): LaterHome? {
+        return LaterHome(
+            row.stringValue("source") ?: return null,
+            row.stringValue("seriesId") ?: return null,
+            row.stringValue("homeSource") ?: return null,
+            row.stringValue("homeSeriesId") ?: return null,
+            row.longValue("homeAtMillis") ?: return null,
+        )
     }
 
     private suspend fun olderInboxGeneration(c: PooledConnection, row: String?): Boolean {

@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.flattenWorks
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -73,8 +74,8 @@ public interface BackupRepository {
     public suspend fun restore(bytes: ByteArray, mode: RestoreMode = RestoreMode.MERGE): RestoreResult
 
     /**
-     * Restores the [sections] the file holds, by [mode] (ADR 0008): a table the file lacks is not touched; a table it has is merged or
-     * replaced by its own rule. Repos: only the [trusted] ones are added (a different key replaces the pinned one). Grants: only those an installed
+     * Restores the [sections] the file holds, by [mode] (ADR 0008): a table the file lacks is not touched, but for the sources of works and
+     * their placed entries, which a replace empties; a table it has is merged or replaced by its own rule. Repos: only the [trusted] ones are added (a different key replaces the pinned one). Grants: only those an installed
      * extension accepts, or that wait for an extension not installed yet. Extensions are then installed again from their trusted repos, and their
      * stored values follow. Downloads are merged; one without its file is MISSING. A subscription keeps its last refresh, and its local upload gap,
      * description and tags when the backup lacks them (docs/backup.md). Nothing is touched if the backup is invalid, a write fails or the caller is
@@ -201,7 +202,14 @@ internal class RoomBackupRepository(
             val caller = currentCoroutineContext()
             db.useWriterConnection { tx ->
                 tx.immediateTransaction {
+                    val titles = BackupSection.TITLES in pick
+                    // why: a paired device keeps the later home of a source, so with the times of the file the homes replaced here would come back from it
+                    val homesAt = if (replace && titles) maxOf(clock(), (db.workSources().lastHomeAt() ?: 0) + 1) else null
+                    if (replace) BackupTables.all.filter { it.section in pick && it !in b.tables }.forEach { it.replaceAbsent?.invoke(tables) }
                     b.read(todo.flatMap { it.readings }, caller) { reading, input -> reading.restore(tables, input, replace, run) }
+                    // why: a source joined to one work here and to another in the backup would point at a home that is one no more
+                    if (titles) flattenWorks(db)
+                    homesAt?.let { db.workSources().setHomesAt(it) }
                     // why: Room would commit what a cancelled caller no longer waits for
                     caller.ensureActive()
                 }

@@ -230,6 +230,12 @@ internal object Tables {
             BackupRole.Mapped(setOf("source", "seriesId", "type", "title", "url", "poster", "status", "score", "progress", "total", "ongoing", "repeats", "startedOn", "finishedOn", "notes", "addedAtMillis", "updatedAtMillis", "tags")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis"),
         ),
+        Table(
+            "work_sources",
+            BackupRole.Mapped(setOf("source", "seriesId", "homeSource", "homeSeriesId", "position", "name", "url", "poster", "type", "updatedAtMillis", "homeAtMillis")),
+            SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis"),
+        ),
+        Table("entry_places", BackupRole.Mapped(setOf("source", "itemId", "seriesId", "section", "number", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis")),
         Table("part_progress", BackupRole.Mapped(setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis")),
         Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis", "deviceId", "deviceName")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.endedAtMillis")),
         Table(
