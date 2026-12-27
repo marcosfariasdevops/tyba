@@ -14,12 +14,14 @@ internal data class TranslationInput(val text: String, val source: String, val t
 /** Applied after resolving the source override and the app language with [contentLanguageFor]. */
 internal data class TranslationPolicy(val enabled: Boolean, val target: String, val kept: List<String>) {
     fun input(field: TranslationField): TranslationInput? {
-        if (!enabled || !target.isKnownLanguage() || isRead(target, field.availableLanguages)) return null
+        if (!enabled || !target.isKnownLanguage() || isReadKnown(target, field.availableLanguages)) return null
         val preferred = kept + target
-        if (isRead(field.language, preferred)) return null
-        if (!field.original.isNullOrBlank() && isRead(field.originalLanguage, preferred)) return null
+        if (isReadKnown(field.language, preferred)) return null
+        if (!field.original.isNullOrBlank() && isReadKnown(field.originalLanguage, preferred)) return null
         return candidate(field.original, field.originalLanguage) ?: candidate(field.text, field.language)
     }
+
+    private fun isReadKnown(tag: String?, kept: List<String>): Boolean = tag?.isKnownLanguage() == true && isRead(tag, kept)
 
     private fun candidate(text: String?, language: String?): TranslationInput? {
         if (text.isNullOrBlank() || language == null || !language.isKnownLanguage()) return null
