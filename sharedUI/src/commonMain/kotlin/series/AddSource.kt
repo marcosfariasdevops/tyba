@@ -31,7 +31,7 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -115,9 +115,9 @@ internal fun AddSourceDialog(work: SoughtWork, search: SearchSession, installed:
     val searchable = installed.browseSources?.filter { Capability.SEARCH in it.capabilities }
     val asked = searchable.orEmpty().filter { wide || !typed || work.type in it.types }
     val keys = asked.map { it.key }
-    LaunchedEffect(search, keys) { search.setScope(keys) }
+    SideEffect(search, keys) { search.setScope(keys) }
     // why: the same work most often has the same title elsewhere; a page drawn again after a resize keeps the search it had
-    LaunchedEffect(search) { if (search.state.value.searched.isEmpty()) search.submit(query) }
+    SideEffect(search) { if (search.state.value.searched.isEmpty()) search.submit(query) }
     val state by search.state.collectAsStateWithLifecycle()
     val close = {
         search.clear()
