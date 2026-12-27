@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking
 
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
@@ -15,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagsText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -32,6 +31,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
@@ -62,11 +62,26 @@ public interface TrackingRepository {
     /** Drops the tracked row of [source]/[seriesId] with its imported progress and tracker records. */
     public suspend fun untrack(source: String, seriesId: String)
 
-    /** Renames tag [from] on every work that has it; a work that has [to] already keeps it once. */
+    /** Renames tag [from], the list of that name, on every work that has it; a work that has [to] already keeps it once. Its mark moves with it. */
     public suspend fun renameTag(from: String, to: String)
 
-    /** Takes tag [name] off every work. */
+    /** Takes tag [name], the list of that name, off every work, with its mark. */
     public suspend fun deleteTag(name: String)
+
+    /** What is kept of the user's lists besides their works, by name (docs/library.md); the lists that are only names on works have none. */
+    public fun listMarks(): Flow<Map<String, ListMark>>
+
+    /** The names of the user's lists, those with no work in them too, each once and sorted ignoring case. */
+    public fun listNames(): Flow<List<String>>
+
+    /** Makes an empty list called [name] and returns the name it has: the spelling of the list that is there already when the two differ only by case. */
+    public suspend fun createList(name: String): String
+
+    /** Puts [work] in [list] or takes it out, on the row stored now, so an older copy of it changes nothing else. A work not saved yet is saved as it is given. */
+    public suspend fun setInList(work: TrackedWork, list: String, inList: Boolean)
+
+    /** Pins the list called [name] over the others, or lets it go. */
+    public suspend fun pinList(name: String, pinned: Boolean)
 
     /**
      * Once per device (docs/library.md): series with finished episodes become In progress (Completed when every entry of an ended series is finished),
@@ -156,8 +171,19 @@ internal class RoomTrackingRepository(
         return TrackedWork(source, series.id, series.type, series.title, series.url, series.poster, total = series.totalEntries(), ongoing = series.ongoing, addedAtMillis = now, updatedAtMillis = now)
     }
 
-    override suspend fun save(row: TrackedWork) {
+    override suspend fun save(row: TrackedWork) = prefs.atOnce { put(db.tracked().get(row.source, row.seriesId), row) }
+
+    /** Stores [row] in place of [old]; it runs in a transaction. */
+    private suspend fun put(old: TrackedWork?, row: TrackedWork) {
         db.tracked().upsert(row.copy(progress = db.tracked().finishedEntries(row.source, row.seriesId), updatedAtMillis = clock()))
+        keepEmptied(old?.tagList.orEmpty() - row.tagList.toSet())
+    }
+
+    // why: a list is a name on its works, and one that lost the last of them is still the user's until they delete it
+    private suspend fun keepEmptied(left: List<String>) {
+        if (left.isEmpty()) return
+        val used = trackTags(db.tracked().list()).toSet()
+        for (name in left - used) if (prefs.prefValue(listMarkPref(name)) == null) prefs.set(listMarkPref(name), ListMark(madeAtMillis = clock()))
     }
 
     override suspend fun setStatus(source: String, seriesId: String, status: TrackStatus, zone: TimeZone) {
@@ -166,25 +192,60 @@ internal class RoomTrackingRepository(
     }
 
     override suspend fun untrack(source: String, seriesId: String) {
-        db.useWriterConnection { tx ->
-            tx.immediateTransaction {
-                db.tracked().delete(source, seriesId)
-                db.pendingProgress().deleteForWork(source, seriesId)
-                db.trackerRecords().deleteForWork(source, seriesId)
-            }
+        prefs.atOnce {
+            val lists = db.tracked().get(source, seriesId)?.tagList.orEmpty()
+            db.tracked().delete(source, seriesId)
+            db.pendingProgress().deleteForWork(source, seriesId)
+            db.trackerRecords().deleteForWork(source, seriesId)
+            keepEmptied(lists)
         }
     }
 
     override suspend fun renameTag(from: String, to: String) {
-        val name = to.trim()
+        val name = tagsText(listOf(to))
         if (name.isEmpty() || name == from) return
-        retag(from) { tags -> tags.map { if (it == from) name else it } }
+        prefs.atOnce {
+            retag(from) { tags -> tags.map { if (it == from) name else it } }
+            val mark = prefs.prefValue(listMarkPref(from))
+            if (mark != null) {
+                val there = prefs.prefValue(listMarkPref(name))
+                prefs.set(listMarkPref(name), mark.copy(pinned = mark.pinned || there?.pinned == true))
+                prefs.set(listMarkPref(from), null)
+            }
+        }
     }
 
-    override suspend fun deleteTag(name: String) {
+    override suspend fun deleteTag(name: String) = prefs.atOnce {
         retag(name) { tags -> tags - name }
+        prefs.set(listMarkPref(name), null)
     }
 
+    override fun listMarks(): Flow<Map<String, ListMark>> = prefs.prefRows.filterNotNull().map { it.listMarks() }.distinctUntilChanged()
+
+    override fun listNames(): Flow<List<String>> = combine(works(), listMarks()) { works, marks -> (trackTags(works) + marks.keys).distinct().sortedBy { it.lowercase() } }.distinctUntilChanged()
+
+    override suspend fun createList(name: String): String {
+        val wanted = tagsText(listOf(name))
+        require(wanted.isNotEmpty()) { "A list needs a name" }
+        return prefs.atOnce {
+            val lists = trackTags(db.tracked().list()) + db.settings().list().associate { it.key to it.value }.listMarks().keys
+            lists.firstOrNull { it == wanted } ?: lists.firstOrNull { it.equals(wanted, ignoreCase = true) }
+                ?: wanted.also { prefs.set(listMarkPref(it), ListMark(madeAtMillis = clock())) }
+        }
+    }
+
+    override suspend fun setInList(work: TrackedWork, list: String, inList: Boolean) = prefs.atOnce {
+        val stored = db.tracked().get(work.source, work.seriesId)
+        val row = stored ?: work.takeIf { inList }
+        if (row != null && (list in row.tagList != inList || stored == null)) put(stored, row.withTags(if (inList) row.tagList + list else row.tagList - list))
+    }
+
+    override suspend fun pinList(name: String, pinned: Boolean) = prefs.atOnce {
+        val mark = prefs.prefValue(listMarkPref(name)) ?: ListMark(madeAtMillis = clock())
+        prefs.set(listMarkPref(name), mark.copy(pinned = pinned))
+    }
+
+    /** Changes the tags of every work that has [tag]; it runs in a transaction. */
     private suspend fun retag(tag: String, change: (List<String>) -> List<String>) {
         val now = clock()
         db.tracked().list().filter { tag in it.tagList }.forEach { db.tracked().upsert(it.withTags(change(it.tagList)).copy(updatedAtMillis = now)) }
