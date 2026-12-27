@@ -167,6 +167,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
@@ -190,7 +191,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.FabClearance
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MemberIcons
@@ -205,6 +208,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.drawn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
@@ -222,6 +226,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.toggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.visibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.members
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -350,6 +355,7 @@ private fun GroupsList(
     }
     val d = state.density
     val margin = LocalShell.current.window.windowMargin
+    val gate = LocalContentGate.current
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
@@ -395,7 +401,8 @@ private fun GroupsList(
                         }
                     }
                     itemsIndexed(groups, key = { _, g -> groupKey(g) }) { i, g ->
-                        val count = all.countOf(g.id)
+                        val members = remember(all, g.id, gate) { all.membersOf(g.id).filter { gate.visibility(it) != ContentVisibility.HIDE } }
+                        val count = members.size
                         val typeNames = g.types.map { stringResource(typeLabel(it)) }
                         val sourceNames = g.sources.map { s -> sourceLabel(s, installed) }
                         val summary = listOfNotNull(
@@ -413,7 +420,7 @@ private fun GroupsList(
                         }
                         Box(Modifier.reorderShift(reorder, groupKey(g))) {
                             GroupEntry(
-                                d.list, g.name, channelsLabel(g.allChannels, count), summary, all.membersOf(g.id), count,
+                                d.list, g.name, channelsLabel(g.allChannels, count), summary, members, count,
                                 stringResource(CoreRes.string.groups_edit), edit, menu = { GroupMenuItems(edit, channels, delete, it) }, trailing = trailing,
                                 modifier = Modifier.moveKeys(i > 0, i < groups.lastIndex, move),
                                 moveActions = moveActions(i > 0, i < groups.lastIndex, move),
@@ -432,7 +439,8 @@ private fun GroupsList(
                             }
                         }
                         gridItems(categories, key = { it.id }) { c ->
-                            val count = all.countOf(c.id)
+                            val members = remember(all, c.id, gate) { all.membersOf(c.id).filter { gate.visibility(it) != ContentVisibility.HIDE } }
+                            val count = members.size
                             val name = categoryLabelOrSourceName(c.name)
                             val isHidden = c.autoCategory in hidden
                             val hide = { events.onSetCategoryHidden(checkNotNull(c.autoCategory), !isHidden) }
@@ -442,7 +450,7 @@ private fun GroupsList(
                             val channels = { events.onShowChannels(c) }
                             GroupEntry(
                                 d.list, name, channelsLabel(false, count), if (isHidden) stringResource(SubscriptionsRes.string.groups_category_hidden) else "",
-                                all.membersOf(c.id), count, stringResource(SubscriptionsRes.string.groups_category_channels), channels,
+                                members, count, stringResource(SubscriptionsRes.string.groups_category_channels), channels,
                                 dimmed = isHidden,
                                 icon = categoryIcon(c.name),
                                 menu = { CategoryMenuItems(isHidden, hide, copy, channels, it) },
@@ -569,10 +577,11 @@ private const val DIMMED = 0.5f
 // why: the last slot becomes the "+n" circle when members overflow, so the row never exceeds [max] circles
 @Composable
 private fun AvatarStack(avatars: List<Subscription>, total: Int, size: Dp, ring: Color, plusStyle: TextStyle, max: Int = SHOWN_AVATARS) {
+    val gate = LocalContentGate.current
     val shown = if (total > max) max - 1 else avatars.size.coerceAtMost(max)
     // why: initials and the "+n" are pictures; the card's channel count says it
     Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(-size / 4)) {
-        avatars.take(shown).forEach { Box(Modifier.border(2.dp, ring, CircleShape)) { Avatar(it.name, it.avatar, size, source = it.source) } }
+        avatars.take(shown).map(gate::drawn).forEach { Box(Modifier.border(2.dp, ring, CircleShape)) { Avatar(it.name, it.avatar, size, source = it.source) } }
         if (total > max) {
             Box(
                 Modifier.size(size).border(2.dp, ring, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
@@ -642,6 +651,8 @@ private fun CategoryMenuItems(hidden: Boolean, onHide: () -> Unit, onCopy: () ->
 
 @Composable
 private fun CategoryChannelsDialog(name: String, members: List<Subscription>, onRemove: ((Subscription) -> Unit)?, onDismiss: () -> Unit) {
+    val gate = LocalContentGate.current
+    val left = remember(members, gate) { members.filter { gate.visibility(it) != ContentVisibility.HIDE } }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(SubscriptionsRes.string.groups_category_channels_title, name), Modifier.semantics { heading() }) },
@@ -657,14 +668,16 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
                         )
                     }
                 }
-                items(members, key = { "${it.source}/${it.creatorId}" }) { sub ->
+                items(left, key = { "${it.source}/${it.creatorId}" }) { sub ->
+                    val shown = gate.drawn(sub)
                     ListItem(
-                        headlineContent = { Text(sub.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar, source = sub.source) } },
-                        trailingContent = onRemove?.let { remove -> { IconAction(Icons.Default.Close, stringResource(SubscriptionsRes.string.groups_category_remove, sub.name), { remove(sub) }) } },
+                        headlineContent = { Text(shown.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(shown.name, shown.avatar, source = sub.source) } },
+                        trailingContent = onRemove?.let { remove -> { IconAction(Icons.Default.Close, stringResource(SubscriptionsRes.string.groups_category_remove, shown.name), { remove(sub) }) } },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
                 }
+                if (left.size < members.size) item(key = "left-out") { LeftOutNote(members.size - left.size, Modifier.padding(vertical = Spacing.sm)) }
             }
         },
         confirmButton = { ConfirmButton(stringResource(CoreRes.string.common_done), Icons.Default.Check, onDismiss) },
@@ -701,11 +714,16 @@ fun GroupEditor(
     val groupId = draft.groupId
     val members = draft.members
     // why: sorting 1000+ channels on every keystroke elsewhere in the form would stutter; only these inputs change the list
-    val rows = remember(draft.listed, members, draft.query) {
+    val listed = remember(draft.listed, members, draft.query) {
         val picked = members.mapTo(HashSet()) { it.key }
         pickerRows(draft.listed, { it in picked }, draft.query)
     }
-    val bannedRows = remember(draft.bannedListed, draft.query) { pickerRows(draft.bannedListed, { false }, draft.query) }
+    val bannedListed = remember(draft.bannedListed, draft.query) { pickerRows(draft.bannedListed, { false }, draft.query) }
+    // why: the gate only changes what is drawn and counted; the draft keeps every member, so saving takes none out
+    val gate = LocalContentGate.current
+    val hidden = remember(allSubs, gate) { allSubs.filter { gate.visibility(it) == ContentVisibility.HIDE }.mapTo(HashSet()) { it.key } }
+    val rows = remember(listed, hidden) { listed.filter { it.key !in hidden } }
+    val bannedRows = remember(bannedListed, hidden) { bannedListed.filter { it.key !in hidden } }
     val shell = LocalShell.current
     val margin = shell.window.windowMargin
     val open = { sub: Subscription -> shell.nav.openSubscription(sub) }
@@ -759,7 +777,7 @@ fun GroupEditor(
                 item { ModeRow(draft.allChannels) { draft.allChannels = it } }
                 if (!draft.allChannels) {
                     item {
-                        RuleSection(draft.fields, { draft.fields = it }, draft.ruleText, { draft.ruleText = it }, draft.regex, { draft.regex = it }, GroupRule(draft.fields, draft.ruleText, draft.regex).error, draft.matchedInSources())
+                        RuleSection(draft.fields, { draft.fields = it }, draft.ruleText, { draft.ruleText = it }, draft.regex, { draft.regex = it }, GroupRule(draft.fields, draft.ruleText, draft.regex).error, draft.matchedInSources(hidden))
                         if (draft.rule != null && draft.others.isNotEmpty()) ExclusionChips(draft.others, draft.excluded) { draft.excluded = it }
                     }
                 }
@@ -770,7 +788,7 @@ fun GroupEditor(
                         Row(Modifier.fillMaxWidth().padding(end = Spacing.gutter), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { SectionHeader(stringResource(CoreRes.string.groups_channels)) }
                             Text(
-                                stringResource(SubscriptionsRes.string.groups_selected_count, members.size),
+                                stringResource(SubscriptionsRes.string.groups_selected_count, members.count { it.key !in hidden }),
                                 Modifier.testTag("selected-count"),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -801,7 +819,8 @@ fun GroupEditor(
                             }
                         }
                     }
-                    val linkRows = draft.listedMediaLinks
+                    val linkRows = draft.listedMediaLinks.filter { gate.visibility(it) != ContentVisibility.HIDE }
+                    val leftOut = listed.size - rows.size + bannedListed.size - bannedRows.size + draft.listedMediaLinks.size - linkRows.size
                     if (linkRows.isNotEmpty()) {
                         item("media-links") {
                             SectionHeader(stringResource(SubscriptionsRes.string.groups_media_links))
@@ -809,7 +828,7 @@ fun GroupEditor(
                         }
                     }
                     items(linkRows, key = { "link/${it.id}" }) { l -> MediaLinkTickRow(sources, l, l.id in draft.mediaLinks) { draft.toggleMediaLink(l.id) } }
-                    if (rows.isEmpty() && bannedRows.isEmpty()) item { Hint(stringResource(SubscriptionsRes.string.groups_channels_none)) }
+                    if (listed.isEmpty() && bannedListed.isEmpty()) item { Hint(stringResource(SubscriptionsRes.string.groups_channels_none)) }
                     items(rows, key = { "${it.source}/${it.creatorId}" }) { sub ->
                         val key = sub.key
                         val member = draft.isMember(key)
@@ -825,17 +844,19 @@ fun GroupEditor(
                         ) { draft.toggle(key) }
                     }
                     items(bannedRows, key = { "banned/${it.source}/${it.creatorId}" }) { sub ->
+                        val shown = gate.drawn(sub)
                         Row(
                             Modifier.testTag("banned-row").fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar, source = sub.source) }
-                            Text(sub.name, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            val label = stringResource(SubscriptionsRes.string.groups_unban_a11y, sub.name)
+                            Box(Modifier.clearAndSetSemantics {}) { Avatar(shown.name, shown.avatar, source = sub.source) }
+                            Text(shown.name, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val label = stringResource(SubscriptionsRes.string.groups_unban_a11y, shown.name)
                             TextButton({ draft.unban(sub.key) }, Modifier.semantics { contentDescription = label }) { Text(stringResource(SubscriptionsRes.string.groups_unban)) }
-                            OpenChannelButton(sub) { open(sub) }
+                            OpenChannelButton(shown.name) { open(sub) }
                         }
                     }
+                    if (leftOut > 0) item("left-out") { LeftOutNote(leftOut, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs)) }
                 } else {
                     item { Hint(stringResource(SubscriptionsRes.string.groups_all_channels_hint)) }
                 }
@@ -960,7 +981,7 @@ private fun ExclusionChips(others: List<Group>, excluded: Set<Long>, onChange: (
 }
 
 @Composable
-private fun OpenChannelButton(sub: Subscription, onOpen: () -> Unit) = IconAction(Icons.AutoMirrored.Filled.OpenInNew, stringResource(SubscriptionsRes.string.groups_open_channel, sub.name), onOpen, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun OpenChannelButton(name: String, onOpen: () -> Unit) = IconAction(Icons.AutoMirrored.Filled.OpenInNew, stringResource(SubscriptionsRes.string.groups_open_channel, name), onOpen, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /**
  * A channel the user ticks in or out; [matched] shows a sparkle and [added] a pin (docs/library.md). A match the rule leaves out is dimmed and
@@ -979,8 +1000,9 @@ private fun ChannelRow(
     onToggle: () -> Unit,
 ) {
     val fade = if (leftOutIn.isEmpty()) Modifier else Modifier.alpha(DIMMED)
+    val shown = LocalContentGate.current.drawn(sub)
     ListItem(
-        headlineContent = { Text(sub.name, Modifier.then(fade), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        headlineContent = { Text(shown.name, Modifier.then(fade), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = Modifier.testTag("channel-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() },
         supportingContent = {
             Column(fade) {
@@ -989,11 +1011,11 @@ private fun ChannelRow(
                 if (leftOutIn.isNotEmpty()) Text(stringResource(SubscriptionsRes.string.groups_left_out_in, leftOutIn.joinToString()), Modifier.testTag("left-out"), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
-        leadingContent = { Box(Modifier.clearAndSetSemantics {}.then(fade)) { Avatar(sub.name, sub.avatar, source = sub.source) } },
+        leadingContent = { Box(Modifier.clearAndSetSemantics {}.then(fade)) { Avatar(shown.name, shown.avatar, source = sub.source) } },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(fade) { Row(verticalAlignment = Alignment.CenterVertically) { ReasonIcons(matched, added) } }
-                OpenChannelButton(sub, onOpen)
+                OpenChannelButton(shown.name, onOpen)
                 Checkbox(checked, null)
             }
         },
@@ -1004,11 +1026,12 @@ private fun ChannelRow(
 /** A media link the group can tick (ADR 0006): its avatar, name and each member's source and type icons. Ticking it ticks none of its members. */
 @Composable
 private fun MediaLinkTickRow(sources: InstalledSources, link: MediaLinkView, checked: Boolean, onToggle: () -> Unit) {
+    val shown = LocalContentGate.current.drawn(link)
     ListItem(
-        headlineContent = { Text(link.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        headlineContent = { Text(shown.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = Modifier.testTag("media-link-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() },
-        supportingContent = { MemberIcons(link.members.map { it.key to it.member.type }, sources, 14.dp) },
-        leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar, source = link.avatarMember?.source) } },
+        supportingContent = { MemberIcons(shown.members.map { it.key to it.member.type }, sources, 14.dp) },
+        leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(shown.name, shown.avatar, source = shown.avatarMember?.source) } },
         trailingContent = { Checkbox(checked, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )

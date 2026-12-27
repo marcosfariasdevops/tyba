@@ -47,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReuseHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WatchTier
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
@@ -69,6 +70,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -87,6 +90,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.clockTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.drawn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledExtensions
@@ -480,18 +484,22 @@ internal fun channelCadenceLine(c: ChannelUpdate, now: Long): String {
 }
 
 @Composable
-private fun ChannelsList(model: SettingsModel, source: String, name: String, onDismiss: () -> Unit) {
+internal fun ChannelsList(model: SettingsModel, source: String, name: String, onDismiss: () -> Unit) {
     val lines by produceState<List<ChannelUpdate>?>(null, source) { value = model.channelUpdates(source) }
     val now = remember { model.now() }
+    val gate = LocalContentGate.current
+    val shown = remember(lines, gate) { lines.orEmpty().filter { gate.visibility(it.sub) != ContentVisibility.HIDE } }
+    val leftOut = lines.orEmpty().size - shown.size
     val body: @Composable () -> Unit = {
         LazyColumn(Modifier.testTag("channel-cadences")) {
-            items(lines.orEmpty(), key = { it.sub.creatorId }) { c ->
+            items(shown, key = { it.sub.creatorId }) { c ->
                 ListItem(
-                    { Text(c.sub.name) },
+                    { Text(gate.drawn(c.sub).name) },
                     supportingContent = { Text(channelCadenceLine(c, now)) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
             }
+            if (leftOut > 0) item(key = "left-out") { LeftOutNote(leftOut, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) }
         }
     }
     AdaptiveDialog(name, onDismiss, confirmButton = { ConfirmButton(stringResource(CoreRes.string.common_done), Icons.Default.Check, onDismiss) }, tag = "channel-cadences-dialog") { body() }
