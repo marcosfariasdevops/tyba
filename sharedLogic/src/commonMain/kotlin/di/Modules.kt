@@ -251,6 +251,7 @@ public val downloadModule: Module get() = module {
             host = get(),
             scope = get(BackgroundScope),
             http = get(MediaHttpClient),
+            network = get(),
         )
     }
 }
