@@ -15,6 +15,7 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -169,6 +170,92 @@ class MetadataTranslatorTest {
         translator.translate(title("2"), "Title 2")
         assertEquals("Title 2 pt", translator.state(title("2")).first { it?.failure != null }?.shown)
         listOf(first, second).forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun aTextThatChangesDuringItsRequestGetsItsOwnTranslation() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val model = Model(this) {
+            started.complete(Unit)
+            gate.await()
+            translated(it)
+        }
+        val graph = graph(model)
+        val old = show(graph, "1", text = "Old title")
+        started.await()
+        old.cancel()
+        val shown = show(graph, "1", text = "New title")
+        assertEquals("New title", graph.translator.await(title("1"), FieldStatus.RUNNING).text)
+        gate.complete(Unit)
+        assertEquals("New title pt", graph.translator.await(title("1"), FieldStatus.DONE).shown)
+        assertEquals(listOf("Old title", "New title"), model.asked)
+        shown.cancel()
+        graph.end()
+    }
+
+    @Test fun aSettledOrCancelledTextIsAskedAgainWhileItsBatchGoesOn() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        val model = Model(this) {
+            if (it == "Title 2") {
+                second.complete(Unit)
+                gate.await()
+            }
+            if (it.startsWith("[")) "Sure! Here you go" else "$it pt"
+        }
+        val graph = graph(model)
+        val translator = graph.translator
+        val shown = listOf("1", "2", "3").map { show(graph, it) }
+        second.await()
+        val first = translator.await(title("1"), FieldStatus.DONE).entry?.id
+        translator.translate(title("1"), "Title 1")
+        translator.await(title("1"), FieldStatus.RUNNING)
+        translator.cancel(title("3"))
+        translator.await(title("3"), FieldStatus.OFFERED)
+        translator.translate(title("3"), "Title 3")
+        translator.await(title("3"), FieldStatus.RUNNING)
+        gate.complete(Unit)
+        assertEquals("Title 3 pt", translator.await(title("3"), FieldStatus.DONE).shown)
+        assertTrue(translator.await(title("1"), FieldStatus.DONE).entry?.id != first)
+        shown.forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun whatWaitsWhenARequestFailsIsNotSent() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val model = Model(this) {
+            started.complete(Unit)
+            gate.await()
+            null
+        }
+        val graph = graph(model)
+        val first = show(graph, "1")
+        started.await()
+        val second = show(graph, "2")
+        graph.translator.await(title("2"), FieldStatus.RUNNING)
+        gate.complete(Unit)
+        assertEquals(TranslationFailure.NO_ANSWER, graph.translator.await(title("2"), FieldStatus.FAILED).failure)
+        assertEquals(listOf("Title 1"), model.asked)
+        listOf(first, second).forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun onlyTheLastTitlesSeenAreRemembered() = runTest {
+        val graph = graph(Model(this))
+        val translator = graph.translator
+        graph.prefs.set(AiTitlesPref, "manual")
+        val shown = show(graph, "shown")
+        translator.await(title("shown"), FieldStatus.OFFERED)
+        repeat(300) {
+            val job = show(graph, "$it")
+            translator.await(title("$it"), FieldStatus.OFFERED)
+            job.cancelAndJoin()
+        }
+        assertNull(translator.stateNow(title("0")))
+        listOf("shown", "299").forEach { assertNotNull(translator.stateNow(title(it))) }
+        shown.cancel()
         graph.end()
     }
 

@@ -1,6 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -18,19 +22,27 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AI_FOR_SOURCE_NEVER
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDescriptionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiTitlesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationEndpoint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.sourceAiPref
@@ -66,6 +78,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 @OptIn(ExperimentalTestApi::class)
 class AiTranslationTest : UiTest() {
     private var answers = true
+    private val asked = mutableListOf<String>()
 
     /** Answers each text with "<text> PT", also in a list. */
     private val http = HttpClient(MockEngine) {
@@ -73,6 +86,7 @@ class AiTranslationTest : UiTest() {
         engine {
             addHandler { request ->
                 val text = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject.getValue("messages").jsonArray.last().jsonObject.getValue("content").jsonPrimitive.content
+                asked += text
                 val reply = if (text.startsWith("[")) Json.encodeToString(Json.decodeFromString<List<String>>(text).map { "$it PT" }) else "$text PT"
                 if (answers) respond("""{"model":"m1","choices":[{"message":{"content":${JsonPrimitive(reply)}}}]}""") else respond("", HttpStatusCode.InternalServerError)
             }
@@ -221,6 +235,29 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasText("Home server"), 10_000)
         onAllNodes(hasText("Maré baixa")).onFirst().assertExists()
         assertEquals(null, shell.nav.translationFocus)
+    }
+
+    @Test fun aPageTheGateHidesSendsNothing() = runComposeUiTest(420, 2000) {
+        val graph = graph()
+        graph.prefs.set(AiDescriptionsPref, "auto")
+        var gate by mutableStateOf(ContentGate(sfwMode = true, style = SfwStyle.HIDE, adultSources = setOf("c.ext")))
+        setContent {
+            TestHost(graph) {
+                CompositionLocalProvider(LocalContentGate provides gate) {
+                    SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(graph, SeriesRoute("c.ext", "m")) })
+                }
+            }
+        }
+        waitUntilAtLeastOneExists(hasText("Everything here is hidden while SFW mode is on."), 10_000)
+        // why: longer than a title has to stay on screen before it is sent
+        mainClock.advanceTimeBy(2_000)
+        waitForIdle()
+        val key = FieldKey("c.ext", "m", TextVariantKind.SERIES, TranslatedField.TITLE)
+        val translator = graph.get<MetadataTranslator>()
+        listOf(key, key.copy(field = TranslatedField.DESCRIPTION)).forEach { assertEquals(null, translator.stateNow(it)) }
+        assertEquals(emptyList(), asked.toList())
+        gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = false)
+        waitUntilAtLeastOneExists(title("Lighthouse PT"), 10_000)
     }
 
     @Test fun nothingShowsWhileAiIsOff() = runComposeUiTest(420, 2000) {
