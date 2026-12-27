@@ -32,7 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.work_related
 import org.jetbrains.compose.resources.stringResource
 
-/** The page's work in another format ([type]), as a card that opens it: its [title] for a screen reader, its [poster] from [source] a [line] on where the user is in it and whether the content gate has its cover [blurred]. */
+/** The page's work in another format ([type]), as a card that opens it: its [title] for a screen reader, its [poster] from [source], a [line] on where the user is in it and whether the content gate has its cover [blurred]. */
 @Immutable
 class DetailRelatedWork(val title: String, val type: ContentType, val poster: String?, val source: String, val line: String?, val blurred: Boolean, val onOpen: () -> Unit)
 

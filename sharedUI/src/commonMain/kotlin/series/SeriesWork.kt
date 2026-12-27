@@ -106,8 +106,10 @@ internal class SeriesSources(
             flowOf(Shown()).onStart { held.value = Shown() }
         }
     }
+
+    // why: the ratings come again on each history write, and the same related works must not build the listing again
     private val related: Flow<List<RelatedWork>> = known.map { it?.let(::infoOf) }.distinctUntilChanged().flatMapLatest { info ->
-        if (info == null) flowOf(emptyList()) else combine(works.related(info), ratings) { all, rated -> all.map { RelatedWork(it, rated[SubKey(it.home.source, it.home.seriesId)]) } }
+        if (info == null) flowOf(emptyList()) else combine(works.related(info), ratings) { all, rated -> all.map { RelatedWork(it, rated[SubKey(it.home.source, it.home.seriesId)]) } }.distinctUntilChanged()
     }
 
     val state: StateFlow<SeriesWork> = combine(joined, merges, shown, known, related.onStart { emit(emptyList()) }) { all, on, now, s, alike ->
