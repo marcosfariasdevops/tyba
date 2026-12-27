@@ -147,4 +147,41 @@ class WorkReadingTest {
         val there = l.seriesRepository.progress(B, listOf("vb1.2")).first().getValue("vb1.2")
         assertTrue(l.seriesRepository.progress(A, ids).first().getValue("va1.2").lastWatchedAtMillis < there.lastWatchedAtMillis, "it was watched there, not here")
     }
+
+    /** The merged page of the work while only the source A has answered. */
+    private suspend fun TestGraph.pageOfA(id: String): WorkListing {
+        val series = seriesRepository.info(A, id).series
+        val listed = Listed(seriesRepository.allChapters(A, series), null, series.sections)
+        return WorkListing(workEntries(listOf(WorkKey(A, id), WorkKey(B, "${id.take(1)}b")), mapOf(WorkKey(A, id) to listed), emptyMap()), series)
+    }
+
+    private suspend fun TestGraph.continuedOn(page: WorkListing, id: String): Pair<String, String>? {
+        val merged = page.over(seriesRepository)
+        val next = merged.seriesContinue(A, id).first()?.item?.let { page.play(it.itemId) ?: it }
+        assertEquals(next?.itemId, merged.entryToContinue(A, id)?.let { page.play(it.itemId) ?: it }?.itemId)
+        return next?.let { it.source to it.itemId }
+    }
+
+    @Test fun theMergedPageGoesOnFromASourceThatIsStillLoading() = runBlocking<Unit> {
+        val l = graph("c")
+        val page = l.pageOfA("ca")
+        assertNull(l.continuedOn(page, "ca"))
+        l.read(onB("c", 1, 1))
+        l.read(onB("c", 1, 2))
+        assertEquals(A to "ca2.1", l.continuedOn(page, "ca"))
+        l.read(onB("c", 2, 1))
+        assertEquals(B to "cb2.2", l.continuedOn(page, "ca"), "only the source still loading has it")
+    }
+
+    @Test fun theMergedPageDoesNotGoBackToWhatWasReadHereBefore() = runBlocking<Unit> {
+        val l = graph("c")
+        val page = l.pageOfA("ca")
+        l.read(PlayItem(A, "ca1.1", ContentType.COMIC, "E1", "", entry = EntryRef("ca", "Show", "s1", 1, 1.0)))
+        assertEquals(A to "ca1.2", l.continuedOn(page, "ca"))
+        l.read(onB("c", 1, 2))
+        assertEquals(A to "ca2.1", l.continuedOn(page, "ca"))
+        now += 1_000
+        l.history.recordPageProgress(onB("c", 2, 2), 3, 20)
+        assertEquals(B to "cb2.2", l.continuedOn(page, "ca"), "only the source still loading has the chapter begun last")
+    }
 }
