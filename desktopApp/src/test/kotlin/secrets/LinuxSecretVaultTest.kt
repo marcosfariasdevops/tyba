@@ -4,8 +4,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.channels.FileChannel
@@ -20,6 +26,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /** A keyring holding at most the one vault key item; [locked] keeps it from being read, as a locked collection whose prompt was dismissed. */
 private class InMemoryKeyring(var item: String? = null) : Keyring {
@@ -120,8 +127,47 @@ class LinuxSecretVaultTest {
             val vault = keyringVault(keyring, lockFile, UnconfinedTestDispatcher(testScheduler), lockWaitMillis = 100)
             assertEquals(SecretFailure.STORE_FAILED, assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }.reason)
         }
+        assertEquals(100L, currentTime, "it waits for as long as its limit and no longer")
         assertEquals(0, keyring.stores)
         assertNotNull(keyringVault(keyring, lockFile, UnconfinedTestDispatcher(testScheduler)).seal("x".encodeToByteArray(), AAD))
+    }
+
+    /** How often this process has the lock file open; always 0 where the system does not say. */
+    private fun lockFileHandles(): Int = File("/proc/self/fd").listFiles().orEmpty().count { runCatching { Files.readSymbolicLink(it.toPath()).toString() }.getOrNull() == lockFile.canonicalPath }
+
+    // why: the time here is virtual, so a wait that kept its thread would run into its limit before the test could cancel it
+    @Test fun aCancelledWaitForTheLockEndsAtOnceAndLeavesNothingBehind() = runTest {
+        val keyring = InMemoryKeyring()
+        val vault = keyringVault(keyring, lockFile, UnconfinedTestDispatcher(testScheduler), lockWaitMillis = 100)
+        lockFile.parentFile.mkdirs()
+        FileChannel.open(lockFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { held ->
+            held.lock()
+            val handles = lockFileHandles()
+            val waiting = launch(start = CoroutineStart.UNDISPATCHED) { vault.seal("x".encodeToByteArray(), AAD) }
+            assertTrue(waiting.isActive, "the wait gives its thread back")
+            waiting.cancelAndJoin()
+            assertEquals(0L, currentTime)
+            assertEquals(handles, lockFileHandles())
+        }
+        assertEquals(0, keyring.stores)
+        vault.seal("x".encodeToByteArray(), AAD)
+        assertEquals(1, keyring.stores, "neither the file nor the vault is still locked, and giving up is no failure of the store")
+    }
+
+    @Test fun aStartThatWaitsForTheLockUsesTheKeyTheOtherOneMade() = runTest {
+        val keyring = InMemoryKeyring()
+        val vault = keyringVault(keyring, lockFile, UnconfinedTestDispatcher(testScheduler), lockWaitMillis = 1_000)
+        lockFile.parentFile.mkdirs()
+        val waiting = FileChannel.open(lockFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { held ->
+            held.lock()
+            val seal = async(start = CoroutineStart.UNDISPATCHED) { vault.seal("x".encodeToByteArray(), AAD) }
+            advanceTimeBy(900)
+            assertTrue(seal.isActive)
+            keyring.item = Base64.getEncoder().encodeToString(ByteArray(32))
+            seal
+        }
+        waiting.await()
+        assertEquals(0, keyring.stores, "the key the other start made is not replaced")
     }
 
     @Test fun aLockFileThatCannotBeMadeIsNoStoreAndMakesNoKey() = runTest {

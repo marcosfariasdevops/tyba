@@ -5,18 +5,22 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.CreatorWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
@@ -36,17 +40,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import okio.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -291,5 +302,37 @@ class SeriesViewModelTest : UiTest() {
         val state = viewModel(graph = graph, series = waiting).uiState.first { it.storedRating != null }
         assertEquals(ContentRating.EROTICA, state.storedRating)
         assertNull(state.info)
+    }
+
+    @Test fun theChannelsReadingIsStillThereOnReturnToThePage() = runTest {
+        val asked = mutableListOf<String>()
+        val channel = object : WorkSource {
+            override fun works(creatorId: String): Flow<CreatorWorks?> = flowOf(CreatorWorks(readBackToMillis = 1)).also { asked += creatorId }
+            override suspend fun read(creatorId: String, further: Boolean): Unit = throw IOException("no line")
+        }
+        val graph = testGraph(builtInSources = listOf(FakeBuiltInSources("@own").apply { works = channel }))
+        val answers = MutableStateFlow(true)
+        val published = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun info(source: String, seriesId: String): SeriesInfo {
+                answers.first { it }
+                return SeriesInfo(source, Series(seriesId, "Title", "https://s.test/m", creator = CreatorRef("harbor", "Harbor Clips")), followed = false)
+            }
+        }
+        val vm = testSeriesViewModel(graph, SeriesRoute("@own", "m", "Title"), series = published).also { made += it }
+        val visit = launch(start = CoroutineStart.UNDISPATCHED) { vm.works.collect {} }
+        vm.works.first { it.works != null }
+        vm.readOlder()
+        val error = assertNotNull(vm.works.first { it.error != null }.error)
+
+        visit.cancelAndJoin()
+        answers.value = false
+        // why: the page's flows feed each other, so each stops its own timeout after the one that reads it
+        advanceTimeBy(60_000)
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { vm.works.collect {} }
+        // why: the kept value shows until the series is asked for again; held here, so the state after it is the one the return made
+        vm.works.first { it.works == null }
+        answers.value = true
+        assertEquals(error, vm.works.first { it.works != null }.error)
+        assertEquals(listOf("harbor"), asked)
     }
 }

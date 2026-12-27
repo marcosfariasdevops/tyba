@@ -60,6 +60,18 @@ class ConcurrentTest {
         assertTrue(map.isEmpty())
     }
 
+    @Test fun aCopyOfACollectionWhoseOnlyElementLeftIsEmpty() {
+        // as another thread leaves it between the two questions: one element by its size, none by the time it is read
+        val leaving = object : AbstractCollection<String>() {
+            override val size = 1
+
+            override fun iterator(): Iterator<String> = emptyList<String>().iterator()
+        }
+        assertFailsWith<NoSuchElementException> { leaving.toList() }
+        assertEquals(emptyList(), leaving.copied())
+        assertEquals(listOf("a"), setOf("a").copied())
+    }
+
     @Test fun setAndListBehaveAsCollections() {
         val set = concurrentSet<String>()
         assertTrue(set.add("a"))

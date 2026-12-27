@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.explicitRequestHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StillFrame
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.StripSlice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.UnsupportedImageFormat
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.bitmapHeight
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.bitmapPixels
@@ -88,7 +89,7 @@ fun sliceRequest(
     .size(Size(Dimension(columnPx), Dimension.Undefined))
     .precision(Precision.INEXACT)
     .maxBitmapSize(Size(Dimension(columnPx.coerceAtLeast(page.descramble?.width ?: page.width ?: columnPx)), Dimension(Int.MAX_VALUE)))
-    .transformations(SliceRows(index, count, cropSides, onScan))
+    .transformations(SliceRows(index, count, columnPx, cropSides, onScan))
     .apply { extras[StillFrame] = true }
     .build()
 
@@ -121,17 +122,23 @@ data object OnlyStillPagesSubsample : CoilComposeSubsamplingImageGenerator {
     }
 }
 
-/** Keeps rows [index]/[count] to ([index]+1)/[count] of the bitmap, after trimming its side margins when [cropSides]. */
-private class SliceRows(private val index: Int, private val count: Int, private val cropSides: Boolean, private val onScan: (PageScan) -> Unit) : Transformation() {
+/** Keeps rows [index]/[count] to ([index]+1)/[count] of a strip decoded [columnPx] wide, after trimming its side margins when [cropSides]. */
+private class SliceRows(override val index: Int, override val count: Int, private val columnPx: Int, private val cropSides: Boolean, private val onScan: (PageScan) -> Unit) : StripSlice() {
     override val cacheKey: String = "slice-$index-$count-$cropSides"
-    override suspend fun transform(input: Bitmap, size: Size): Bitmap {
-        val w = bitmapWidth(input)
-        val h = bitmapHeight(input)
-        val kept = if (cropSides) detectBorders(w, h, CropAxes.SIDES, bitmapPixels(input)) else CropRect(0, 0, w, h)
+    override val maxBytes: Long get() = columnPx.coerceAtLeast(1).toLong() * MAX_SLICE_PX * BYTES_PER_PIXEL
+
+    override fun sibling(index: Int): StripSlice = SliceRows(index, count, columnPx, cropSides, onScan)
+
+    override fun cutter(strip: Bitmap): (Int) -> Bitmap {
+        val w = bitmapWidth(strip)
+        val h = bitmapHeight(strip)
+        val kept = if (cropSides) detectBorders(w, h, CropAxes.SIDES, bitmapPixels(strip)) else CropRect(0, 0, w, h)
         onScan(PageScan(PageSize(w, h), PageSize(kept.width, h)))
-        return cropRect(input, kept.left, h * index / count, kept.right, h * (index + 1) / count)
+        return { cropRect(strip, kept.left, h * it / count, kept.right, h * (it + 1) / count) }
     }
 }
+
+private const val BYTES_PER_PIXEL = 4
 
 /** Keeps [region] of the bitmap. */
 private class RegionOf(private val region: PageRegion, private val onScan: (PageScan) -> Unit) : Transformation() {

@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidSyncHost
@@ -65,7 +66,7 @@ internal val androidModule: Module get() = module {
     single<SecretVault> { KeystoreVault() }
     single<LockCheck> { LockCheck.SYSTEM }
     single<SyncHost> { androidSyncHost(androidContext()) }
-    single<TelegramHost> { androidTelegramHost(androidContext()) }
+    single<TelegramHost> { androidTelegramHost(androidContext(), get(DefaultDispatcher), get(IoDispatcher)) }
     single<SyncSockets> { JsseSyncSockets() }
     single<LoopbackRedirects> { SignInRedirects(androidContext(), SocketLoopbackRedirects(get(IoDispatcher))) }
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }

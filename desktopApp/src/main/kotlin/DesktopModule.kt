@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopCacheDir
@@ -68,7 +69,7 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0012)
     single<LockCheck> { LockCheck.SECRET }
     single<SyncHost> { desktopSyncHost(appVersion) }
-    single<TelegramHost> { desktopTelegramHost(desktopDataDir(), appVersion) }
+    single<TelegramHost> { desktopTelegramHost(desktopDataDir(), get(DefaultDispatcher), get(IoDispatcher), appVersion) }
     single<SyncSockets> { JsseSyncSockets() }
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }

@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncLogEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
@@ -18,6 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.forgetFeedCheck
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -61,6 +64,16 @@ internal fun newer(ch: Change, local: SyncLogEntry): Boolean = ch.ts > local.ts 
 
 private const val FOLLOW_STATES = "follow_states"
 
+// why: the times differ between devices that read the same feed, and the next full read keeps the ones stored
+private val FEED_TIMES = setOf("fetchedAtMillis", "firstSeenAtMillis")
+
+/** The RSS feed whose row a peer changed [from] (null: it was not here) [to] something else than other times, null for any other change. */
+private fun changedFeed(from: String?, to: String): String? {
+    if (from == to) return null
+    val row = parseRow(to)?.takeIf { it.stringValue("source") == RSS_SOURCE } ?: return null
+    return if (from?.let(::parseRow)?.minus(FEED_TIMES) == row.minus(FEED_TIMES)) null else row.stringValue("creatorId")
+}
+
 private fun JsonObject.flag(name: String): Boolean = this[name]?.jsonPrimitive?.contentOrNull.let { it == "1" || it == "true" }
 
 /** Positive when the peer's follow state wins: higher generation, then complete baseline, then later completed baseline time; 0 when equal, negative when the local row wins. */
@@ -91,6 +104,12 @@ private val rowParser = Json { ignoreUnknownKeys = true }
  */
 public class SyncStore(private val db: TybaDatabase, private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() }) {
     private val dao get() = db.sync()
+
+    /**
+     * The tables of the types turned back on, from before their entries get new numbers ([renumber], [distrust]) until the type is turned off again.
+     * A session that leaves them out, begun before the switch was stored, sends no further change: a later number would take the peer's cursor past them.
+     */
+    internal val returning: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
 
     public suspend fun enabled(): Boolean = dao.state() != null
 
@@ -461,6 +480,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                         rejected++
                         continue
                     }
+                    if (ch.table == FEED_ITEMS) changedFeed(local?.row, stored)?.let { forgetFeedCheck(db.textVariants(), it) }
                     stored
                 }
                 execSQL(NEXT_SEQ)

@@ -61,10 +61,14 @@ import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
 import okio.Path
+import org.koin.core.Koin
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
@@ -91,6 +95,18 @@ class KoinModulesTest {
         single<LockCheck> { LockCheck.SECRET }
         single<PlayerPlatform> { TestPlatform(get(), VideoDim()) }
         single<CoroutineScope>(AppScope) { scope }
+    }
+
+    private fun TestScope.appScope() = CoroutineScope(backgroundScope.coroutineContext + SupervisorJob(backgroundScope.coroutineContext.job))
+
+    /** Ends the work of [app] and of this graph's own background scope, then closes the graph and the database of [f]. */
+    // why: the graph reads settings on a scope of its own, which f.close() does not know. A query still running when the database closes throws, and the
+    // next runTest or Compose test of the JVM reports that as its own failure (#2025). app ends first, since what waits on it would start while this waits
+    private suspend fun Koin.end(app: CoroutineScope, f: AppFixture) {
+        app.coroutineContext.job.cancelAndJoin()
+        get<CoroutineScope>(BackgroundScope).coroutineContext.job.cancelAndJoin()
+        close()
+        f.close()
     }
 
     // why: Koin still marks verify() experimental; it is the static check koin-test offers in place of the removed checkModules
@@ -124,7 +140,8 @@ class KoinModulesTest {
 
     @Test fun theGraphResolvesOverThePlatformFakes() = runTest {
         val f = testFixture()
-        val koin = koinApplication { modules(sharedLogicModules + uiModule + platformFakes(f, backgroundScope)) }.koin
+        val app = appScope()
+        val koin = koinApplication { modules(sharedLogicModules + uiModule + platformFakes(f, app)) }.koin
         try {
             val ui = koin.get<PlayerUi>()
             assertSame(koin.get<PlayerController>(), ui.controller)
@@ -159,21 +176,19 @@ class KoinModulesTest {
             assertSame(koin.get<MediaLinkRepository>(), koin.get<MediaLinkRepository>())
             assertSame(koin.get<BackupRepository>(), koin.get<BackupRepository>())
         } finally {
-            koin.get<CoroutineScope>(BackgroundScope).cancel()
-            koin.close()
-            f.close()
+            koin.end(app, f)
         }
     }
 
     @Test fun aTestModuleOverridesADefinition() = runTest {
         val f = testFixture()
+        val app = appScope()
         val own = DownloadManager(f.graph, FakeDownloadHost())
-        val koin = koinApplication { modules(sharedLogicModules + uiModule + platformFakes(f, backgroundScope) + module { single { own } }) }.koin
+        val koin = koinApplication { modules(sharedLogicModules + uiModule + platformFakes(f, app) + module { single { own } }) }.koin
         try {
             assertSame(own, koin.get<PlayerUi>().downloads)
         } finally {
-            koin.close()
-            f.close()
+            koin.end(app, f)
         }
     }
 }
