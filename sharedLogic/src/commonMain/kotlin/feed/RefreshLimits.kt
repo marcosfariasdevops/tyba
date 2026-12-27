@@ -126,10 +126,10 @@ internal class FeedFetches(dispatcher: CoroutineDispatcher, private val before: 
     fun read(sub: Subscription, bytes: Int) {
         if (bytes > 0) read[sub.code] = bytes >= LARGE_FEED
     }
-
-    /** The host a feed's requests go to, before any redirect; the URL itself when it has none. */
-    private fun feedHost(feedUrl: String): String = runCatching { Url(feedUrl).host.lowercase() }.getOrDefault(feedUrl)
 }
+
+/** The host a feed's requests go to, before any redirect; the URL itself when it has none. */
+public fun feedHost(feedUrl: String): String = runCatching { Url(feedUrl).host.lowercase() }.getOrDefault(feedUrl)
 
 /**
  * What a round heard and did not hear, to tell a source that does not answer from a device that lost its connection. Every call gets a number as it

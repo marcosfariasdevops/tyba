@@ -112,16 +112,20 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
     private suspend fun write(rows: List<RefreshRow>) {
         val channels = notifying ?: notifyingChannels().also { notifying = it }
         val kept = rows.flatMap { it.items }
-        val fresh = if (channels.isEmpty()) emptyList() else refresh.copies.onlyFirstCopies(newUploadsAmong(kept, channels))
-        refresh.feedWrites.store(
-            kept,
-            at = roundAt,
-            checked = rows.filter { it.error == null }.mapTo(HashSet()) { it.sub },
-        ) {
-            for (r in rows) {
-                refresh.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
-                r.alongside?.invoke()
+        // why: one refresh at a time looks for what is new and stores it, or two that end at once would each announce their copy of one upload
+        val fresh = refresh.writing.withLock {
+            val fresh = if (channels.isEmpty()) emptyList() else refresh.copies.onlyFirstCopies(newUploadsAmong(kept, channels))
+            refresh.feedWrites.store(
+                kept,
+                at = roundAt,
+                checked = rows.filter { it.error == null }.mapTo(HashSet()) { it.sub },
+            ) {
+                for (r in rows) {
+                    refresh.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
+                    r.alongside?.invoke()
+                }
             }
+            fresh
         }
         announce(fresh)
     }
@@ -199,6 +203,9 @@ internal class Refresh(
     val feed: FeedRepository by feed
     val mediaLinkRepository: MediaLinkRepository by mediaLinks
     private val lock = Mutex()
+
+    /** Held while a refresh, a round's or one subscription's, looks for new uploads and stores them. */
+    val writing = Mutex()
     private val uploads = Uploads(this)
     private val retries = concurrentMap<String, Job>()
     private val failureMap = MutableStateFlow<Map<SubKey, Throwable>>(emptyMap())

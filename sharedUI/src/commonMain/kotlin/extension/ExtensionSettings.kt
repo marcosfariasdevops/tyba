@@ -137,21 +137,32 @@ internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List
 private const val REPOS_AT_ONCE = 4
 
 /**
- * Asks each repo of [urls] for its index, [REPOS_AT_ONCE] at a time. After each answer [onAnswer] gets the previews that came so far and the error
- * of the last repo of [urls] that failed, both in the order of [urls] and not in that of the answers. Call it on one thread, as the screen does.
+ * Asks each repo of [urls] for its index, [REPOS_AT_ONCE] at a time, and returns what answered in the order of [urls]. After each answer [onAnswer]
+ * gets the previews so far in the order they came, so a list made of them only grows at its end, and the error of the last repo of [urls] that
+ * failed. Call it on one thread, as the screen does.
  */
-internal suspend fun previewRepos(urls: List<String>, preview: suspend (String) -> RepoPreview, onAnswer: (List<RepoPreview>, String?) -> Unit) {
+internal suspend fun previewRepos(urls: List<String>, preview: suspend (String) -> RepoPreview, onAnswer: (List<RepoPreview>, String?) -> Unit): List<RepoPreview> {
     val previews = arrayOfNulls<RepoPreview>(urls.size)
+    val arrived = mutableListOf<RepoPreview>()
     val errors = arrayOfNulls<String>(urls.size)
     val slots = Semaphore(REPOS_AT_ONCE)
     coroutineScope {
         urls.forEachIndexed { i, url ->
             launch {
-                slots.withPermit { runCatchingExceptions { preview(url) }.fold({ previews[i] = it }, { errors[i] = it.errorText() }) }
-                onAnswer(previews.filterNotNull(), errors.lastOrNull { it != null })
+                slots.withPermit {
+                    runCatchingExceptions { preview(url) }.fold(
+                        {
+                            previews[i] = it
+                            arrived += it
+                        },
+                        { errors[i] = it.errorText() },
+                    )
+                }
+                onAnswer(arrived.toList(), errors.lastOrNull { it != null })
             }
         }
     }
+    return previews.filterNotNull()
 }
 
 internal fun visibleOffers(offers: List<Available>, adultShown: Boolean): List<Available> = if (adultShown) offers else offers.filterNot { it.entry.audience == Audience.ADULT }
@@ -178,7 +189,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     val installed = installedList.orEmpty()
     val grants = state.grants
     val r = rememberActionRunner()
-    // why: [offered] waits for every repo, since an update is picked by the repos' order; Add extension lists [arrived] as each one answers
+    // why: [offered] waits for every repo, since an update is picked by the repos' order; Add extension lists [arrived], which only grows at its end
     var offered by remember { mutableStateOf<List<Available>?>(null) }
     var arrived by remember { mutableStateOf<List<Available>>(emptyList()) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -213,13 +224,13 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
         mismatched = emptyList()
         r.error = null
         loadError = null
-        previewRepos(repos.map { it.url }, viewModel::previewRepo) { previews, error ->
+        val inOrder = previewRepos(repos.map { it.url }, viewModel::previewRepo) { previews, error ->
             val (offers, bad) = offersFrom(previews)
             arrived = offers
             mismatched = bad
             loadError = error
         }
-        offered = arrived
+        offered = offersFrom(inOrder).first
     }
 
     // why: the hit's page is there only once the stored page follows it and the installed extensions are read
@@ -255,12 +266,18 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
 
     val loaded = offered != null || repos.isEmpty()
     val updates = installed.count { updateFor(it, offered) != null }
-    val status: @Composable () -> Unit = {
-        if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+    val actionError: @Composable () -> Unit = {
         r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+    }
+    val loadNotes: @Composable () -> Unit = {
         // why: the whole text of a failed fetch runs to many lines, so the row names the failure and keeps the text for Details
         if (r.error == null) loadError?.let { ErrorNote(it, stringResource(Res.string.ext_repo_unreachable), { reload++ }, "ext-repo-error") }
         mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", color = MaterialTheme.colorScheme.error) }
+    }
+    val status: @Composable () -> Unit = {
+        if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+        actionError()
+        loadNotes()
     }
 
     if (open != null) {
@@ -364,10 +381,12 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                     val available = remember(arrived, installed, gate) {
                         visibleOffers(arrived, adultSourcesShown(gate.max, gate.sfwMode)).filter { a -> installed.none { it.id == a.entry.id } }
                     }
-                    status()
-                    // why: an earlier repo's late offers go in above these, so each row keeps its identity, and a press on it its offer
+                    // why: what a late answer brings goes below the rows, so none of them moves under the finger
+                    if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+                    actionError()
                     available.forEach { a -> key(a.repoUrl, a.entry.id) { AvailableRow(a, r.busy) { doInstall(a.repoUrl, a.entry, emptySet()) } } }
                     if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+                    loadNotes()
                     if (loaded && available.isEmpty()) {
                         SettingNote(
                             stringResource(

@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -303,13 +304,12 @@ class MediaLinkViewModel(
         }
     }
 
-    // why: as a round does (RefreshLimits): one source's channels one after another, so it gets no more calls at once than before; RSS feeds sit on
-    // hosts of their own, so each goes by itself
+    // why: one source's channels one after another, and the RSS feeds of one host too, so neither gets more calls at once than one by one
     private suspend fun refreshMembers(members: List<Subscription>) = coroutineScope {
         val slots = Semaphore(MEMBERS_AT_ONCE)
-        members.groupBy { if (it.source == RSS_SOURCE) it.creatorId else it.source }.values.forEach { ofSource ->
+        members.groupBy { it.source to if (it.source == RSS_SOURCE) feedHost(it.creatorId) else "" }.values.forEach { inTurn ->
             launch {
-                for (member in ofSource) {
+                for (member in inTurn) {
                     slots.withPermit {
                         runCatchingExceptions { feed.refreshSubscription(member.source, member.creatorId) }.onFailure { e ->
                             // why: a member that fails to refresh shows on its own tab, so the failure is only logged here
