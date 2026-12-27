@@ -286,6 +286,39 @@ class SyncedPlaylistsTest {
         }
     }
 
+    // why: the peer deleted the playlist, and this device syncs it with its source before the two exchange; either may pull first
+    @Test fun aPeersDeletionWinsOverASyncThatFoundNothingNewInEitherPullOrder() = runTest {
+        for (peerPullsFirst in listOf(true, false)) {
+            val tables = setOf("playlists", "playlist_items")
+            val here = graph()
+            val peer = graph()
+            val mine = SyncStore(here.db).also { it.start("here") }
+            val theirs = SyncStore(peer.db).also { it.start("peer") }
+            val id = here.import()
+            theirs.apply(mine.after(0, "peer", tables = tables))
+            val sentToPeer = mine.lastSeq()
+            val sentHere = theirs.lastSeq()
+            peer.playlistRepository.deletePlaylist(id)
+            now += SYNC_EVERY_MILLIS
+            here.playlistRepository.syncPlaylist(id)
+
+            suspend fun peerPulls() = theirs.apply(mine.after(sentToPeer, "peer", tables = tables))
+            suspend fun herePulls() = mine.apply(theirs.after(sentHere, "here", tables = tables))
+            if (peerPullsFirst) {
+                peerPulls()
+                herePulls()
+            } else {
+                herePulls()
+                peerPulls()
+            }
+
+            for (lib in listOf(here, peer)) {
+                assertNull(lib.db.playlists().get(id), "peer pulls first: $peerPullsFirst")
+                assertEquals(emptyList(), lib.db.playlists().entries(id), "peer pulls first: $peerPullsFirst")
+            }
+        }
+    }
+
     @Test fun cloneIsAnEditableCopy() = runTest {
         val lib = graph()
         val synced = lib.playlistRepository.addSyncedPlaylist("p.ext", lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
