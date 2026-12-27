@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -180,6 +181,31 @@ class DetailPageTest : UiTest() {
             DetailModel(sparseDetail().identity, about = DetailAbout(synopsis = synopsis))
         }
         onNodeWithText("Show more").performClick()
+        waitForIdle()
+        onNodeWithText("Show less").assertExists()
+    }
+
+    @Test fun anExpandedSynopsisCanStillBeCollapsedAfterThePageIsRestored() = runComposeUiTest(1300, 900) {
+        val graph = testGraph()
+        var shown by mutableStateOf(true)
+        setContent {
+            TestHost(graph) {
+                val kept = rememberSaveableStateHolder()
+                val events = remember { testLinkEvents(graph) }
+                if (shown) {
+                    kept.SaveableStateProvider("page") {
+                        val synopsis = DetailSynopsis("A lamplighter walks the harbor at night. ".repeat(30), LinkContext("t.ext"), events, NoMenu) {}
+                        Page(DetailModel(sparseDetail().identity, about = DetailAbout(synopsis = synopsis)), rows())
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithText("Show more").performClick()
+        waitForIdle()
+        shown = false
+        waitForIdle()
+        shown = true
         waitForIdle()
         onNodeWithText("Show less").assertExists()
     }
