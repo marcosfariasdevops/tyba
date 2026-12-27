@@ -1322,6 +1322,8 @@ class ControllerTest {
             assertEquals("2", e.state.value.selectedSubtitle)
             c.selectSubtitle(null)
             l.stored("subtitles", "off")
+            // why: the device's own write is apart from the series', and one still on its way would undo the next line
+            l.db.settings().observe(SUBTITLES_SETTING).await { it == null }
             l.db.settings().put(Setting(SUBTITLES_SETTING, "de"))
             e.opened(c, entry("e12", 1))
             assertNull(e.state.value.selectedSubtitle)
@@ -1356,6 +1358,8 @@ class ControllerTest {
             e.opened(c, entry("e11", 1))
             c.setAudioLanguage("pt")
             l.stored("audio", "pt")
+            // why: a pick is written for the series and for the device apart, and a device write still on its way would undo the next line
+            l.prefs.pref(AudioLanguagePref).await { it == "pt" }
             l.prefs.set(AudioLanguagePref, "en")
             e.opened(c, entry("e12", 1))
             assertEquals("https://e/pt.m4a", e.loaded.last().audioUrl)
