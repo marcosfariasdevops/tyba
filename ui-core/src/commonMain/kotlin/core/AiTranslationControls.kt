@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AI_FOR_SOURCE_DEFAULT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AI_FOR_SOURCE_NEVER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldStatus
@@ -109,7 +110,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_change
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_pick
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -408,7 +408,7 @@ fun AboutTranslationDialog(entry: TranslationHistory, onDismiss: () -> Unit) {
             Compared(entry.sourceText, stringResource(CoreRes.string.ai_text_original_in, languageName(entry.sourceLanguage)), translated = false)
             Compared(entry.result, stringResource(CoreRes.string.ai_text_translation_in, languageName(entry.targetLanguage)), translated = true)
             Column(Modifier.padding(top = Spacing.md), Arrangement.spacedBy(Spacing.sm)) {
-                Fact(stringResource(CoreRes.string.ai_text_made), localizedDateTime(Instant.fromEpochMilliseconds(entry.createdAtMillis), TimeZone.currentSystemDefault(), TextLength.MEDIUM, TextLength.SHORT))
+                Fact(stringResource(CoreRes.string.ai_text_made), localizedDateTime(Instant.fromEpochMilliseconds(entry.createdAtMillis), systemTimeZone(), TextLength.MEDIUM, TextLength.SHORT))
                 Fact(stringResource(CoreRes.string.ai_provider), entry.provider)
                 Fact(stringResource(CoreRes.string.ai_text_model), entry.model)
                 listOfNotNull(entry.credentialAlias, entry.credentialVersion).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Fact(stringResource(CoreRes.string.ai_text_key), it) }

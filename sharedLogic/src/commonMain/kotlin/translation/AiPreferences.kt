@@ -5,7 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
-import kotlinx.datetime.TimeZone
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
@@ -31,7 +31,7 @@ public const val AI_FOR_SOURCE_NEVER: String = "off"
 /** What AI does with the text of one extension: [AI_FOR_SOURCE_DEFAULT], [AI_FOR_SOURCE_MANUAL] or [AI_FOR_SOURCE_NEVER]. */
 public fun sourceAiPref(extensionId: String): Pref<String> = stringPref("device.translation.source.$extensionId", PrefScope.DEVICE, AI_FOR_SOURCE_DEFAULT)
 
-private fun localDay(): String = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+private fun localDay(): String = Clock.System.now().toLocalDateTime(systemTimeZone()).date.toString()
 
 public fun translationCount(value: String, day: String = localDay()): Int = value.removePrefix("$day/").takeIf { value.startsWith("$day/") }?.toIntOrNull() ?: 0
 

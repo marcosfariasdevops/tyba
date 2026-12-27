@@ -82,6 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedTime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
@@ -258,7 +259,7 @@ private fun HistoryList(
     } else if (!state.loading && state.history.isEmpty()) {
         Text(stringResource(SettingsRes.string.ai_history_empty), Modifier.padding(Spacing.md))
     }
-    val zone = TimeZone.currentSystemDefault()
+    val zone = systemTimeZone()
     val days = remember(state.history, zone) { state.history.groupBy { Instant.fromEpochMilliseconds(it.createdAtMillis).toLocalDateTime(zone).date } }
     days.forEach { (date, entries) ->
         SectionHeader(localizedDate(date, TextLength.MEDIUM), GroupInset)
@@ -331,7 +332,7 @@ private fun DetailValue(label: String, value: String) {
 
 private fun historyDate(millis: Long): String = localizedDateTime(
     Instant.fromEpochMilliseconds(millis),
-    TimeZone.currentSystemDefault(),
+    systemTimeZone(),
     TextLength.MEDIUM,
     TextLength.SHORT,
 )
@@ -339,7 +340,7 @@ private fun historyDate(millis: Long): String = localizedDateTime(
 @Composable
 private fun HistoryFilterDialog(state: TranslationSettingsState, onApply: (TranslationHistoryFilter) -> Unit, onDismiss: () -> Unit) {
     val initial = state.filter
-    val zone = TimeZone.currentSystemDefault()
+    val zone = systemTimeZone()
     var provider by remember { mutableStateOf(initial.provider.orEmpty()) }
     var model by remember { mutableStateOf(initial.model.orEmpty()) }
     var key by remember { mutableStateOf(initial.credentialAlias.orEmpty()) }
