@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -53,8 +55,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionRepeat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.canChangeItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.movedQueueOrder
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateEmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSfwSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MaskedText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -90,7 +96,18 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
                 Modifier.padding(horizontal = Spacing.gutter).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
             )
-            if (queue.isEmpty()) {
+            val hiddenBy = gate.emptiedBy(snapshot.queue.map { it.item })
+            if (hiddenBy != null) {
+                val nav = LocalShell.current.nav
+                val sfw = LocalSfwSwitch.current
+                // why: the state fills the height it is given, and a scrolling sheet gives none
+                GateEmptyState(hiddenBy, { sfw.set(false) }, {
+                    onDismiss()
+                    // why: the player or a reader is over every page, so Settings would open behind it
+                    nav.cover?.close()
+                    nav.openSettings(SettingsSection.RATING)
+                }, Modifier.heightIn(max = 320.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)))
+            } else if (queue.isEmpty()) {
                 Text(
                     stringResource(PlayerRes.string.watch_queue_empty),
                     Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
@@ -187,9 +204,9 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
                     checked = snapshot.autoplay,
                 ) { send(Command.SetAutoplay(it)) }
                 TextButton(
-                    { if (snapshot.queue.size > 1) send(Command.SetQueueOrder(snapshot.queue.map { it.id }.shuffled())) },
+                    { if (queue.size > 1) send(Command.SetQueueOrder(snapshot.queue.map { it.id }.shuffled())) },
                     Modifier.padding(horizontal = Spacing.gutter),
-                    enabled = snapshot.queue.size > 1,
+                    enabled = queue.size > 1,
                 ) { Text(stringResource(PlayerRes.string.watch_queue_shuffle)) }
             }
             TextButton(onDismiss, Modifier.align(Alignment.End).padding(horizontal = Spacing.gutter)) {
