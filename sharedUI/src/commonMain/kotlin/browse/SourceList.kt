@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +41,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -148,7 +148,7 @@ internal fun SourcesPane(session: BrowseViewModel, open: String?, pane: ListDeta
     val view = rememberCatalogView(session, ui.sources.browseSources.orEmpty().feedable())
     val nav = LocalShell.current.nav
     Column(Modifier.fillMaxSize()) {
-        // why: the title starts where the icons and headings under it do, as in the Library's pane
+        // why: the title starts where it does in the Library's pane
         CompositionLocalProvider(LocalGridMargin provides Spacing.xl) {
             AppBar(stringResource(Res.string.browse_sources)) {
                 BarAction(Icons.Default.Add, stringResource(CoreRes.string.ext_add_title), { nav.openSettings(SettingsCategory.SOURCES) })
@@ -165,7 +165,7 @@ internal fun SourceListRows(list: SourceList, state: LazyGridState, padding: Pad
     val reorder = rememberLazyReorder(state::slots) { from, onto -> list.drop(from as String, onto as String) }
     Box(modifier) {
         LazyVerticalGrid(
-            GridCells.Adaptive(SourceTileMinWidth),
+            GridCells.Fixed(SOURCE_COLUMNS),
             Modifier.fillMaxWidth().padding(horizontal = Spacing.sm).selectableGroup().testTag("browse-sources"),
             state,
             padding,
@@ -189,7 +189,7 @@ internal fun SourceListRows(list: SourceList, state: LazyGridState, padding: Pad
     }
 }
 
-private val SourceTileMinWidth = 120.dp
+private const val SOURCE_COLUMNS = 2
 private val SourceTileHeight = 88.dp
 
 // why: a source's key is an extension id, which never starts with a slash
@@ -235,36 +235,41 @@ private fun SourceItem(source: SourceRow, list: SourceList, modifier: Modifier, 
     val icon = list.icons[source.key]
     val colour = remember(icon, source.key) { sourceColour(icon, source.key) }
     val shape = MaterialTheme.shapes.large
-    Box(
-        modifier.fillMaxWidth().height(SourceTileHeight).clip(shape).background(colour)
-            .then(if (selected) Modifier.border(SourceTileBorder, MaterialTheme.colorScheme.primary, shape) else Modifier)
-            .selectable(selected, role = Role.RadioButton) { list.onPick(source.key) }
-            .semantics {
-                customActions = moves + CustomAccessibilityAction(pin) { list.onPin(source.key).let { true } }
-                if (pinned) stateDescription = pinnedState
+    // why: the focus and hover layers take the content colour, which has to show on the dark tile in either theme
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
+        Column(
+            modifier.fillMaxWidth().heightIn(min = SourceTileHeight).clip(shape).background(colour)
+                .then(if (selected) Modifier.border(SourceTileBorder, MaterialTheme.colorScheme.primary, shape) else Modifier)
+                .selectable(selected, role = Role.RadioButton) { list.onPick(source.key) }
+                .semantics {
+                    customActions = moves + CustomAccessibilityAction(pin) { list.onPin(source.key).let { true } }
+                    if (pinned) stateDescription = pinnedState
+                }
+                .testTag("browse-source-${source.key}")
+                .padding(Spacing.md),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (pinned) Icon(Icons.Default.PushPin, null, Modifier.size(18.dp))
+                Spacer(Modifier.weight(1f))
+                val type = source.types.singleOrNull()
+                Icon(type?.let(::typeIcon) ?: Icons.Default.Explore, null, Modifier.size(24.dp))
             }
-            .testTag("browse-source-${source.key}")
-            .padding(Spacing.md),
-    ) {
-        if (pinned) Icon(Icons.Default.PushPin, null, Modifier.size(18.dp).align(Alignment.TopStart), tint = Color.White)
-        val type = source.types.singleOrNull()
-        Icon(type?.let(::typeIcon) ?: Icons.Default.Explore, null, Modifier.size(24.dp).align(Alignment.TopEnd), tint = Color.White)
-        Column(Modifier.align(Alignment.BottomStart)) {
-            // why: with a trouble line under it the name keeps to one, so both fit the tile
-            Text(source.name, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = if (source.trouble == null) 2 else 1, overflow = TextOverflow.Ellipsis)
-            source.trouble?.let { TroubleLine(it) }
+            Column {
+                Text(source.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                source.trouble?.let { TroubleLine(it) }
+            }
         }
     }
 }
 
 private val SourceTileBorder = 3.dp
 
-/** Why a source shows nothing, in a line of its tile; white, as the tile's colour is dark in either theme. */
+/** Why a source shows nothing, in a line of its tile. */
 @Composable
 private fun TroubleLine(trouble: SourceTrouble) = Text(
     stringResource(if (trouble == SourceTrouble.SETUP) Res.string.browse_source_needs_setup else Res.string.browse_source_unavailable),
     style = MaterialTheme.typography.bodySmall,
-    color = Color.White,
     maxLines = 1,
     overflow = TextOverflow.Ellipsis,
 )
