@@ -79,6 +79,8 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single<ArtworkRepository> { graph.artwork }
             single<LocalBookRepository> { graph.localBooks }
             single<QueueRepository> { graph.queueRepository }
+            single<io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram> { graph.get() }
+            single<io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry> { graph.get() }
             single { graph.prefs }
             single { graph.http }
             single { graph.networkPreferences }

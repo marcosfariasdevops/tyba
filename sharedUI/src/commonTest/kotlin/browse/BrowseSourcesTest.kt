@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,13 +10,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -91,7 +95,7 @@ class BrowseSourcesTest : UiTest() {
 
     private fun list(open: String? = null) = SourceList(rows, open, emptyMap(), stored, { picked += it }, { pins += it }, { key, by -> moves += key to by })
 
-    private fun ComposeUiTest.show(open: String? = null) = setContent { TestHost(testGraph()) { SourceListRows(list(open), rememberLazyListState(), PaddingValues(0.dp)) } }
+    private fun ComposeUiTest.show(open: String? = null) = setContent { TestHost(testGraph()) { SourceListRows(list(open), rememberLazyGridState(), PaddingValues(0.dp)) } }
 
     private fun SemanticsNodeInteraction.act(label: String) {
         val action = fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().first { it.label == label }
@@ -115,6 +119,37 @@ class BrowseSourcesTest : UiTest() {
         onNodeWithText("All sources").assertIsNotSelected()
     }
 
+    @Test fun theSourcesStandInTwoColumnsOfTiles() = runComposeUiTest(300, 900) {
+        show()
+        val first = row("p1").getBoundsInRoot()
+        val second = row("p2").getBoundsInRoot()
+        assertEquals(first.top, second.top)
+        assertTrue(second.left > first.left)
+        assertTrue(row("p3").getBoundsInRoot().top > first.top)
+    }
+
+    @Test fun focusAloneDoesNotOpenTheSearch() = runComposeUiTest(400, 900) {
+        val graph = testGraph()
+        runBlocking { graph.install("one", "two") }
+        val session = testBrowseViewModel(graph)
+        setContent { TestHost(graph) { BrowseScreen(session, onView = {}) {} } }
+        await("browse-sources-chip")
+        onNode(hasSetTextAction()).requestFocus()
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).assertCountEquals(1)
+    }
+
+    @Test fun aTapOpensTheSearch() = runComposeUiTest(400, 900) {
+        val graph = testGraph()
+        runBlocking { graph.install("one", "two") }
+        val session = testBrowseViewModel(graph)
+        setContent { TestHost(graph) { BrowseScreen(session, onView = {}) {} } }
+        await("browse-sources-chip")
+        onNode(hasSetTextAction()).performTouchInput { click() }
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).assertCountEquals(2)
+    }
+
     @Test fun aRowSaysWhyItsSourceShowsNothing() = runComposeUiTest(400, 900) {
         show()
         onNode(hasText("Setup") and hasText("Needs setup")).assertExists()
@@ -131,7 +166,7 @@ class BrowseSourcesTest : UiTest() {
         setContent {
             TestHost(testGraph()) {
                 keyboard.Capture()
-                SourceListRows(list(), rememberLazyListState(), PaddingValues(0.dp))
+                SourceListRows(list(), rememberLazyGridState(), PaddingValues(0.dp))
             }
         }
         row("a").act("Pin source")
@@ -147,11 +182,11 @@ class BrowseSourcesTest : UiTest() {
 
     @Test fun aLongPressDragsAPinnedRowOntoAnother() = runComposeUiTest(400, 900) {
         show()
-        val step = with(density) { (row("p2").getBoundsInRoot().top - row("p1").getBoundsInRoot().top).toPx() }
+        val step = with(density) { (row("p2").getBoundsInRoot().left - row("p1").getBoundsInRoot().left).toPx() }
         row("p1").performTouchInput {
             down(center)
             advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
-            moveBy(Offset(0f, step))
+            moveBy(Offset(step, 0f))
             up()
         }
         waitForIdle()
@@ -275,7 +310,7 @@ class BrowseSourcesTest : UiTest() {
         onNode(hasContentDescription("Pin source") and hasClickAction()).performClick()
         waitUntil(timeoutMillis = 5_000) { session.uiState.value.sourcePins == listOf("one") }
         waitForIdle()
-        onNodeWithText("Pinned").assertExists()
+        row("one").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pinned"))
         beside = false
         waitForIdle()
         onNode(hasContentDescription("Back") and hasClickAction()).assertExists()
