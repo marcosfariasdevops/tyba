@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.MapSerializer
@@ -89,6 +90,23 @@ public class SyncSelection internal constructor(
         val wasOn = prefs.prefValue(type.onPref)
         val tables = type.tables.toSet()
         if (on && !wasOn) {
+            turnOn(type, tables)
+            return
+        }
+        if (!on && wasOn) {
+            lock.withLock {
+                val off = prefs.prefValue(SyncOffSincePref)
+                if (type.name !in off) prefs.set(SyncOffSincePref, off + (type.name to clock()))
+            }
+        }
+        if (!on) store.returning.update { it - tables }
+        prefs.set(type.onPref, on)
+    }
+
+    private suspend fun turnOn(type: SyncType, tables: Set<String>) {
+        store.returning.update { it + tables }
+        var turnedOn = false
+        try {
             val peers = members()
             val since = lock.withLock {
                 val m = prefs.prefValue(RefetchPref)
@@ -103,13 +121,12 @@ public class SyncSelection internal constructor(
             if (store.enabled()) {
                 if (long) store.distrust(tables) else store.renumber(tables)
             }
-        } else if (!on && wasOn) {
-            lock.withLock {
-                val off = prefs.prefValue(SyncOffSincePref)
-                if (type.name !in off) prefs.set(SyncOffSincePref, off + (type.name to clock()))
-            }
+            prefs.set(type.onPref, true)
+            turnedOn = true
+        } finally {
+            // why: a switch that failed leaves the type off, and the sessions as they are go on
+            if (!turnedOn) store.returning.update { it - tables }
         }
-        prefs.set(type.onPref, on)
     }
 
     /** Whether handoff runs: sync on and not paused, with the Handoff type on. Off, it neither takes up a peer's playback nor stores this one's. */

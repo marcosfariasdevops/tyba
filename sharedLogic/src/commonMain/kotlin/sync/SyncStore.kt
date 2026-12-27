@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.forgetFeedCheck
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -103,6 +104,12 @@ private val rowParser = Json { ignoreUnknownKeys = true }
  */
 public class SyncStore(private val db: TybaDatabase, private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() }) {
     private val dao get() = db.sync()
+
+    /**
+     * The tables of the types turned back on, from before their entries get new numbers ([renumber], [distrust]). A session that began earlier leaves
+     * them out, so it sends nothing more: a later number it sent would take the peer's cursor past them.
+     */
+    internal val returning: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
 
     public suspend fun enabled(): Boolean = dao.state() != null
 
