@@ -235,6 +235,16 @@ class FilmsTest {
         assertNull(g.tracking.filmItem(TrackedWork("x", "s", ContentType.VIDEO, "Show", addedAtMillis = 1, updatedAtMillis = 1)))
     }
 
+    // why: from a blurred card it goes to the player, whose bar and history go by the item's own rating
+    @Test fun aFilmNothingIsKnownOfPlaysAsAnAdultOne() = runBlocking {
+        val g = graph()
+        val row = TrackedWork("x", key.creatorId, ContentType.VIDEO, "Harbor lights", total = 1, addedAtMillis = 1, updatedAtMillis = 1)
+        g.db.tracked().upsert(row)
+        assertEquals(ContentRating.PORNOGRAPHIC, g.tracking.filmItem(row)?.contentRating)
+        g.tracking.saveFilm(film)
+        assertNull(assertNotNull(g.tracking.filmItem(row)).contentRating, "known, and unrated")
+    }
+
     @Test fun aFilmTakesNoTrackerLink() = runBlocking {
         val g = graph()
         g.tracking.saveFilm(film)
