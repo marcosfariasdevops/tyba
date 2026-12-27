@@ -248,9 +248,9 @@ internal class RoomTrackingRepository(
 
     override suspend fun filmItem(work: TrackedWork): PlayItem? {
         val itemId = work.filmItemId ?: return null
-        val seen = db.history().get(work.source, itemId)
-        val facts = prefs.prefValue(filmFactsPref(work.source, itemId))
-        val item = seen?.toPlayItem() ?: PlayItem(work.source, itemId, work.type, work.title, work.url, facts?.creatorId, facts?.creatorName, work.poster, origin = ItemOrigin.ROW)
+        val seen = db.history().get(work.source, itemId)?.toPlayItem()
+        val facts = prefs.prefValue(filmFactsPref(work.source, itemId)) ?: seen?.filmFacts ?: FilmFacts(ContentRating.PORNOGRAPHIC)
+        val item = seen ?: PlayItem(work.source, itemId, work.type, work.title, work.url, facts.creatorId, facts.creatorName, work.poster, origin = ItemOrigin.ROW)
         return item.copy(contentRating = item.filmFacts.strictest(facts).rating)
     }
 
