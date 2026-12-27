@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
@@ -12,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolderMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SmartExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.builtinPlaylistId
@@ -22,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -120,6 +123,16 @@ private val builtinNames = mapOf(BuiltinPlaylist.LIKED to "Liked", BuiltinPlayli
 // why: a source playlist can hold 5000 videos; 100 pages covers that and stops a cursor that never ends
 private const val MAX_PAGES = 100
 
+// why: when this device last found a synced playlist unchanged. Kept here and not in the playlist's row, which a peer is sent and which would then beat
+// the peer's deletion of the playlist while its items lose to theirs (#2142). The DEVICE_PREFIX keeps it out of device sync
+private const val CHECKED_PREFIX = "${DEVICE_PREFIX}playlist.checked."
+
+// why: the check is stored as "checked/row", and holds only while the row keeps the time it had: a row saved again, restored or written by a peer
+// under the same id is another list
+private fun checkedValue(at: Long, rowSyncedAt: Long): String = "$at/$rowSyncedAt"
+
+private fun Playlist.checked(value: String?): Playlist = value?.removeSuffix("/$syncedAtMillis")?.takeIf { it != value }?.toLongOrNull()?.let { copy(syncedAtMillis = it) } ?: this
+
 internal class RoomPlaylistRepository(
     private val db: TybaDatabase,
     private val gatekeeper: ContentGatekeeper,
@@ -133,11 +146,12 @@ internal class RoomPlaylistRepository(
     override val thumbnailCache: PlaylistThumbnailCache = PlaylistThumbnailCache()
 
     // shortcut: counts are computed in memory over all entries; move to SQL if playlists grow large.
-    override fun playlists(): Flow<List<PlaylistSummary>> = combine(db.playlists().observe(), entries()) { ps, es ->
+    override fun playlists(): Flow<List<PlaylistSummary>> = combine(db.playlists().observe(), entries(), db.settings().observePrefix(CHECKED_PREFIX).distinctUntilChanged()) { ps, es, checked ->
         val byList = es.groupBy { it.playlistId }
+        val checkedAt = checked.associate { it.key to it.value }
         ps.map { p ->
             val items = byList[p.id].orEmpty()
-            PlaylistSummary(p, items.size, items.sortedBy { it.position }.take(PREVIEW_COUNT))
+            PlaylistSummary(p.checked(checkedAt[CHECKED_PREFIX + p.id]), items.size, items.sortedBy { it.position }.take(PREVIEW_COUNT))
         }
     }.onStart { ensureBuiltins() }
 
@@ -326,9 +340,26 @@ internal class RoomPlaylistRepository(
         val existing = db.playlists().byRemote(source, ref.id)?.id
         val id = existing
             ?: db.playlists().insert(Playlist(id = remotePlaylistId(source, ref.id), name = ref.title.ifBlank { ref.id }, createdAtMillis = clock(), remoteSource = source, remoteId = ref.id, remoteCreatorId = c?.id, remoteCreatorName = c?.name, remoteCreatorAvatar = c?.avatar))
-        if (existing != null && c != null) db.playlists().setRemoteCreator(id, c.id, c.name, c.avatar)
+        if (existing != null && c != null) saveCreator(id, c)
         syncPlaylist(id)
         return id
+    }
+
+    // why: a changed row is sent to peers and beats a deletion of the playlist there, so its items are written again to go with it (#2142)
+    private suspend fun saveCreator(id: Long, c: CreatorRef) {
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                val p = db.playlists().get(id) ?: return@immediateTransaction
+                if (p.remoteCreatorId == c.id && p.remoteCreatorName == c.name && p.remoteCreatorAvatar == c.avatar) return@immediateTransaction
+                db.playlists().setRemoteCreator(id, c.id, c.name, c.avatar)
+                rewrite(id, db.playlists().entries(id))
+            }
+        }
+    }
+
+    private suspend fun rewrite(id: Long, entries: List<PlaylistEntry>) {
+        db.playlists().deleteEntries(id)
+        for (chunk in entries.chunked(SAVEPOINT_ROWS)) db.playlists().insertEntries(chunk)
     }
 
     override suspend fun syncPlaylist(id: Long) {
@@ -348,11 +379,19 @@ internal class RoomPlaylistRepository(
         val now = clock()
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                // why: the sync rewrites every row, but "added" should stay when the user first saw the item
-                val addedAt = db.playlists().entries(id).associate { (it.source to it.itemId) to it.addedAtMillis }
-                db.playlists().deleteEntries(id)
+                // why: a change rewrites every row, but "added" should stay when the user first saw the item
+                val stored = db.playlists().entries(id)
+                val addedAt = stored.associate { (it.source to it.itemId) to it.addedAtMillis }
                 val entries = items.distinctBy { it.id }.mapIndexed { i, item -> item.toPlayItem(source).toEntry(id, i, addedAt[source to item.id] ?: now) }
-                for (chunk in entries.chunked(SAVEPOINT_ROWS)) db.playlists().insertEntries(chunk)
+                // why: rewritten rows are all logged and sent to every peer again (#2142), so the same list is left alone once it has a time,
+                // unless a row is held back from them after its type was long off (ADR 0007), which writing it again settles. The json_array key
+                // of the playlist is "[id]" and those of its items start "[id,"
+                val syncedAt = db.playlists().get(id)?.syncedAtMillis
+                if (syncedAt != null && entries == stored && !db.sync().holdsBack("playlist_items", "[$id,", "[$id-") && !db.sync().holdsBack("playlists", "[$id]", "[$id]-")) {
+                    db.settings().put(Setting(CHECKED_PREFIX + id, checkedValue(now, syncedAt)))
+                    return@immediateTransaction
+                }
+                rewrite(id, entries)
                 db.playlists().setSynced(id, now)
                 // why: a playlist can mix channels; only guess the owner when the channel page did not say
                 if (db.playlists().get(id)?.remoteCreatorId == null) {
@@ -367,7 +406,8 @@ internal class RoomPlaylistRepository(
     override suspend fun syncDuePlaylists() {
         val now = clock()
         for (p in db.playlists().listSynced()) {
-            if (p.syncedAtMillis != null && now - p.syncedAtMillis < SYNC_EVERY_MILLIS) continue
+            val syncedAt = p.checked(db.settings().get(CHECKED_PREFIX + p.id)).syncedAtMillis
+            if (syncedAt != null && now - syncedAt < SYNC_EVERY_MILLIS) continue
             // why: loop-bound; offline or a broken extension, so the playlist keeps its last copy and the next round retries; an Error is not caught, so it leaves as before
             runCatchingExceptions { syncPlaylist(p.id) }
         }
