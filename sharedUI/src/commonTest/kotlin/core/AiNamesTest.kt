@@ -72,6 +72,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -104,7 +105,7 @@ class AiNamesTest : UiTest() {
     private val item = PlayItem("c.ext", "e1", ContentType.VIDEO, "Low water", "https://c.test/e1", creatorId = "ch", creatorName = "Harbor", thumbnail = "https://c.test/e1.png", entry = EntryRef("m", "Lighthouse", section = 1, number = 2.0), contentRating = ContentRating.SAFE)
 
     /** A graph that translates English to Portuguese, with a series "Lighthouse" and an entry "Low water" in English. */
-    private suspend fun graph(): TestGraph = testFixture(newGraph = { db, clock -> coreTestGraph(http, db = db, clock = clock, defaultDispatcher = Dispatchers.Unconfined) }).graph.also {
+    private suspend fun graph(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined): TestGraph = testFixture(newGraph = { db, clock -> coreTestGraph(http, db = db, clock = clock, defaultDispatcher = dispatcher) }).graph.also {
         it.prefs.set(AiEnabledPref, true)
         it.prefs.set(KeptLanguagesPref, "pt")
         it.prefs.set(OtherLanguagesPref, "pt-BR")
