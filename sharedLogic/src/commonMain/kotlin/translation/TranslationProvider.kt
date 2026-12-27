@@ -1,9 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.isIpLiteral
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.localDestination
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseUri
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.resolveLiteral
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.strictHttpsUrlOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -73,8 +72,5 @@ private fun TranslationEndpoint.valid(): Boolean {
     val normalized = strictHttpsUrlOrNull("https://" + baseUrl.substringAfter("://")) ?: return false
     val host = parseUri(normalized)?.host ?: return false
     if (allowExternal) return secure
-    if (host == "localhost") return true
-    if (!isIpLiteral(host)) return false
-    val address = resolveLiteral(host.removeSurrounding("[", "]"))
-    return address.isLoopback || address.isSiteLocal
+    return localDestination(host)
 }
