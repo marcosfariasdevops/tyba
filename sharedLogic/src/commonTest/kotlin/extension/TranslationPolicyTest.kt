@@ -25,6 +25,30 @@ class TranslationPolicyTest {
     }
 
     @Test
+    fun ignoresMalformedAvailableLanguageTagsWhenCheckingPreferences() {
+        assertEquals(
+            TranslationInput("こんにちは", "ja", "pt-BR"),
+            policy.input(field.copy(availableLanguages = listOf("pt--PT"))),
+        )
+    }
+
+    @Test
+    fun ignoresMalformedOriginalLanguageTagsWhenCheckingPreferences() {
+        assertEquals(
+            TranslationInput("Bonjour", "fr", "pt-BR"),
+            policy.input(field.copy(originalLanguage = "en--US")),
+        )
+    }
+
+    @Test
+    fun ignoresMalformedDisplayedLanguageTagsWhenCheckingPreferences() {
+        assertEquals(
+            TranslationInput("こんにちは", "ja", "pt-BR"),
+            policy.input(field.copy(language = "pt--PT")),
+        )
+    }
+
+    @Test
     fun requiresOptInAndKnownLanguages() {
         assertNull(policy.copy(enabled = false).input(field))
         for (target in listOf(ORIGINAL_TEXT, "", "und", "unknown", "123")) assertNull(policy.copy(target = target).input(field))
