@@ -436,7 +436,7 @@ fun DetailPage(
 @Composable
 private fun HeaderCard(colour: () -> Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val surface = MaterialTheme.colorScheme.surface
-    Surface(modifier.fillMaxWidth().testTag("detail-header-card"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(modifier.fillMaxWidth().testTag("detail-header-card"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         // why: the colour is as strong as the text allows over the surface, so it goes over that and not over the card's container
         Box(Modifier.drawBehind { colour().takeIf { it.alpha > 0f }?.let { drawRect(it.compositeOver(surface)) } }) { content() }
     }

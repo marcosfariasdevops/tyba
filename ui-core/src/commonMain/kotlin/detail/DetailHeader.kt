@@ -229,7 +229,7 @@ fun DetailHeader(
     }
 }
 
-/** What the buttons and the progress fill of a pane or a wide page, across which they would be bars; on a phone they fill it all. */
+/** What the buttons and the progress fill of a wide page or a stacked header, across which they would be bars; elsewhere they fill it all. */
 internal val ActionsWidth = Modifier.widthIn(max = Sizes.textMax).fillMaxWidth()
 
 /** The labelled buttons and the icons on one line where there are few, else the icons on a line of their own, so none is left over alone. */
@@ -247,7 +247,7 @@ private fun PaneActions(actions: DetailActions) {
     }
 }
 
-/** The art over the names and both over the buttons; the actions without a label share a line with the progress. */
+/** The art over the names and both over the buttons, for text too large to sit beside the art. */
 @Composable
 private fun StackedHeader(model: DetailModel, blurred: Boolean, more: Boolean, onArt: (url: String) -> Unit) {
     val identity = model.identity
@@ -257,20 +257,15 @@ private fun StackedHeader(model: DetailModel, blurred: Boolean, more: Boolean, o
     val bell = model.actions.bell
     val buttons = model.actions.labels + (if (bell == null) 0 else 1) + (if (more) model.actions.moreIcons else 0)
     val icons = buttons - model.actions.labels
-    val progress = model.progress.takeUnless { blurred }
-    // why: a book's heading and large text need the whole line
-    val shares = icons > 0 && progress != null && progress.location == null && LocalDensity.current.fontScale < LARGE_TEXT
-    // why: with no progress to share it, a line for one or two icons looks left over
-    val oneLine = !shares && buttons <= ONE_LINE
+    val oneLine = buttons <= ONE_LINE
     if (oneLine) DetailActionRow(model.actions, ActionsWidth, more) else LabelledActions(model.actions, ActionsWidth)
     if (icons > 0 && !oneLine) {
         Row(ActionsWidth, Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) {
             bell?.button?.invoke()
             if (more) DetailMoreActions(model.actions, round = true)
-            if (shares) DetailProgressSummary(progress, Modifier.weight(1f).padding(start = Spacing.sm), Alignment.End)
         }
     }
-    if (progress != null && !shares) DetailProgressSummary(progress, ActionsWidth)
+    model.progress.takeUnless { blurred }?.let { DetailProgressSummary(it, ActionsWidth) }
 }
 
 /** The art beside a phone's names, or the large one of a pane and a wide page; the widths of each shape, whose heights follow. */

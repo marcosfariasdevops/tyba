@@ -106,7 +106,7 @@ fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier =
                 if (facts.isNotEmpty()) {
                     // why: right under the object's own words the facts are part of its About; after another's they would read as facts of that one
                     if (titled && synopsis != null && synopsis.work == null && parts.isEmpty()) {
-                        if (!cards) Spacer(Modifier.height(Spacing.md))
+                        Spacer(Modifier.height(Spacing.md))
                     } else {
                         SectionHeader(stringResource(CoreRes.string.error_details), inset = 0.dp)
                     }
@@ -133,7 +133,7 @@ fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier =
 private fun AboutBlock(cards: Boolean, tag: String, content: @Composable ColumnScope.() -> Unit) {
     if (!cards) return Column(content = content)
     Surface(Modifier.fillMaxWidth().testTag(tag), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(Spacing.md), content = content)
+        Column(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs), content = content)
     }
 }
 
@@ -159,7 +159,7 @@ private fun Synopsis(s: DetailSynopsis, style: TextStyle, tag: String, collapses
         style = style, current = s.current, onSeek = s.onSeek,
         maxLines = if (collapses && !expanded) COLLAPSED_LINES else Int.MAX_VALUE,
         overflow = TextOverflow.Ellipsis,
-        onTextLayout = { if (collapses && !expanded) long = it.hasVisualOverflow },
+        onTextLayout = { if (collapses) long = if (expanded) it.lineCount > COLLAPSED_LINES else it.hasVisualOverflow },
     )
     if (long) TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) CoreRes.string.channel_show_less else CoreRes.string.channel_show_more)) }
 }
