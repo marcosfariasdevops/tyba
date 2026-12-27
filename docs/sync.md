@@ -142,7 +142,7 @@ What happens when a data type's switch is turned back on.
 
 ```mermaid
 flowchart TD
-  S["Switch on again<br/>SyncSelection setSyncs"] --> W["Sessions without the type hold<br/>their changes until they start over"]
+  S["Switch on again<br/>SyncSelection setSyncs"] --> W["Sessions without the type hold<br/>their changes until they start over,<br/>or the type is off again"]
   W --> Q{"Off for longer than<br/>TOMBSTONE_MAX_AGE_MILLIS,<br/>or no recorded off time?"}
   Q -- "no" --> R["renumber: this device's sync_log entries<br/>get new seq, so they are sent again"]
   Q -- "yes" --> Z["distrust: live entries get ts 0,<br/>lose to any peer and are not sent,<br/>tombstones are renumbered so they still go out"]

@@ -92,12 +92,13 @@ public class SyncSelection internal constructor(
      * review, still unsent (docs/library.md). Its own deletions still go out.
      */
     public suspend fun setSyncs(type: SyncType, on: Boolean): Unit = switching.withLock {
-        val wasOn = prefs.prefValue(type.onPref)
-        when {
-            // why: a switch left half way would leave the type on with an old session free to pass its rows over, or lose since when it was off
-            on && !wasOn -> withContext(NonCancellable) { turnOn(type) }
-
-            !on -> turnOff(type, wasOn)
+        // why: a switch left half way would leave the type on with an old session free to pass its rows over, or lose since when it was off
+        withContext(NonCancellable) {
+            val wasOn = prefs.prefValue(type.onPref)
+            when {
+                on && !wasOn -> turnOn(type)
+                !on -> turnOff(type, wasOn)
+            }
         }
     }
 
