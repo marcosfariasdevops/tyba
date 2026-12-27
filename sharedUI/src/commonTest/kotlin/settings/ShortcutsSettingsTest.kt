@@ -113,6 +113,17 @@ class ShortcutsSettingsTest : UiTest() {
         waitUntil { graph.keymap().keys(Shortcut.ToggleMute) == listOf(KeyCombo("m"), KeyCombo("n")) }
     }
 
+    @Test fun aDigitAndANumberPadKeyKeepTheirNumbers() = runComposeUiTest(1100, 900) {
+        val graph = testGraph()
+        show(graph)
+        record("key-add-Quit")
+        pressInRecorder(Key.Nine, ctrl = true)
+        waitUntil { KeyCombo("9", ctrl = true) in graph.keymap().keys(Shortcut.Quit) }
+        record("key-add-ToggleMute")
+        pressInRecorder(Key.NumPad8, ctrl = true)
+        waitUntil { KeyCombo("8", ctrl = true) in graph.keymap().keys(Shortcut.ToggleMute) }
+    }
+
     @Test fun aKeyInUseNamesItsOwnerAndReplaceMovesIt() = runComposeUiTest(1100, 900) {
         val graph = testGraph()
         show(graph)
