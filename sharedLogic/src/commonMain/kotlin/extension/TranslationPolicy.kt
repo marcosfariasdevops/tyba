@@ -14,7 +14,7 @@ internal data class TranslationInput(val text: String, val source: String, val t
 /** Applied after resolving the source override and the app language with [contentLanguageFor]. */
 internal data class TranslationPolicy(val enabled: Boolean, val target: String, val kept: List<String>) {
     fun input(field: TranslationField): TranslationInput? {
-        if (!enabled || !target.isKnownLanguage() || isReadKnown(target, field.availableLanguages)) return null
+        if (!enabled || !target.isKnownLanguage() || isRead(target, field.availableLanguages.filter { it.isKnownLanguage() })) return null
         val preferred = kept + target
         if (isReadKnown(field.language, preferred)) return null
         if (!field.original.isNullOrBlank() && isReadKnown(field.originalLanguage, preferred)) return null
