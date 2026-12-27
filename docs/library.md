@@ -85,7 +85,7 @@ A media link joins two or more channels or series, on any source and of any type
 
 ### Sources of a work
 
-What is saved of a work is the same through any of its sources (ADR 0030): `homeKey` (`work/WorkHomes.kt` in `sharedLogic`) turns the key a caller has into the home's, and the observed queries do so in SQL (`HOME_SOURCE`, `HOME_SERIES`).
+What is saved of a work is the same through any of its sources ([ADR 0030](adr/0030-a-work-holds-several-sources.md)): `homeKey` (`work/WorkHomes.kt` in `sharedLogic`) turns the key a caller has into the home's, and the observed queries do so in SQL (`HOME_SOURCE`, `HOME_SERIES`).
 
 - *Tracked row, trackers.* `TrackingRepository` reads and writes the home's row, tracker ids and tracker records. The collection, Continue and the tracker push hold a work once; a joined source's own row stays out of sight until the source is taken out. Removing the work from the library drops the rows of all its sources. The entry count that completes a work is the home's.
 - *Progress.* `finishedEntries` (`work/WorkProgress.kt`) matches what history and imported marks hold of every source with `matchEntries` and the places set by hand, and counts each entry once. A source that lists an entry twice counts it as often as it did alone, so a join never lowers a count. History rows stay with the source they were made on.
