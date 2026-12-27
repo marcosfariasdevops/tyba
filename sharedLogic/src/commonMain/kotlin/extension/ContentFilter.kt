@@ -4,6 +4,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
@@ -109,6 +113,7 @@ public fun adultSourcesShown(max: ContentRating, sfwMode: Boolean): Boolean = ad
  * [adultSources] and [mixedSources] are the keys rows carry in [ItemRow.source] for installed adult and mixed sources; [builtInSources] are the
  * keys of the app's own ones, whatever their audience. [storedAdultSources] and [storedMixedSources] are the ids of extensions with an adult or a
  * mixed source among them: a stored row keeps only the id, so it counts by the most adult of its extension's sources.
+ * [followRatings] are the stored ratings of the series that are followed or in a media link, null while they are read; only [ContentGatekeeper.followGate] has them.
  */
 public data class ContentGate(
     val max: ContentRating = ContentRating.PORNOGRAPHIC,
@@ -119,6 +124,7 @@ public data class ContentGate(
     val builtInSources: Set<String> = emptySet(),
     val storedAdultSources: Set<String> = emptySet(),
     val storedMixedSources: Set<String> = emptySet(),
+    val followRatings: Map<SubKey, ContentRating>? = emptyMap(),
 ) {
     /** What something of [source] counts as: its own [rating], else the source's default ([effectiveRating]). */
     public fun effective(source: String, rating: ContentRating?): ContentRating = effectiveRating(rating, audience(source))
@@ -150,6 +156,24 @@ public data class ContentGate(
     }
 
     public fun visibility(row: ItemRow): ContentVisibility = visibility(row.source, row.contentRating, row.creatorId, isStored(row))
+
+    /**
+     * What the gate does with a follow or a media link's member in a list of them (docs/library.md): it counts by [rating], else by its series' stored
+     * rating ([followRatings]), else by its source's default, so an unrated channel of a mixed source shows. While the stored ratings are read a series counts as the strictest.
+     */
+    // why: every list of follows asks here, so whether SFW mode's Blur masks the lists that manage them is decided in this one place
+    public fun visibility(follow: MemberKey, rating: ContentRating? = null): ContentVisibility = visibility(follow.source, rating ?: storedRating(follow), follow.refId, stored = true)
+
+    public fun visibility(follow: Subscription): ContentVisibility = visibility(MemberKey(follow.source, follow.kind, follow.creatorId))
+
+    /** Why a list of [follows] shows none of them under this gate, as [emptiedBy]. */
+    public fun followsHiddenBy(follows: List<MemberKey>): HiddenBy? = emptiedBy(follows, { it.source }, ::storedRating, { it.refId }, { true })
+
+    private fun storedRating(follow: MemberKey): ContentRating? = when {
+        follow.kind != SubscriptionKind.SERIES -> null
+        followRatings == null -> ContentRating.PORNOGRAPHIC
+        else -> followRatings[follow.subKey]
+    }
 
     /** Whether a notification may name [row]: not when the gate blurs or hides it, since a lock screen shows it to anyone. */
     public fun mayName(row: ItemRow): Boolean = visibility(row) == ContentVisibility.SHOW

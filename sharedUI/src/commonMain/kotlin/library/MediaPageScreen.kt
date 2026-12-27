@@ -227,7 +227,7 @@ internal fun MediaPageScreen(
     val gate = LocalContentGate.current
     val collection = remember(stored, gate) { stored.shown(gate) }
     val body = remember(state, collection, width, gate) {
-        val shown = state.shown.copy(creators = state.shown.creators.filter { gate.visibility(it.source, null, it.creatorId) != ContentVisibility.HIDE })
+        val shown = state.shown.copy(creators = state.shown.creators.filter { gate.visibility(it) != ContentVisibility.HIDE })
         MediaPageBody(family, state.copy(shown = shown), collection, onStatus, viewModel.menu, viewModel::pick, width, onPlay, playlists::open)
     }
     val kept = state.kept
@@ -473,7 +473,7 @@ private fun AlbumCard(body: MediaPageBody, work: TrackedWork, modifier: Modifier
 @Composable
 private fun CreatorCard(creator: Subscription) {
     val nav = LocalShell.current.nav
-    val blurred = LocalContentGate.current.visibility(creator.source, null, creator.creatorId) == ContentVisibility.BLUR
+    val blurred = LocalContentGate.current.visibility(creator) == ContentVisibility.BLUR
     ArtistCard(creator.name, creator.avatar, creator.source, blurred, Modifier.testTag("media-creator")) { nav.openSubscription(creator) }
 }
 

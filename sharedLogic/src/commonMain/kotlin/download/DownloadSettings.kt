@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.decodeQuality
@@ -43,9 +44,9 @@ public val ArchiveCapPref: Pref<Long> =
     Pref(ARCHIVE_CAP_SETTING, PrefScope.SYNCED, DEFAULT_ARCHIVE_CAP_BYTES, Long::toString) { it.toLongOrNull()?.takeIf { v -> v > 0 } }
 public val ArchiveWifiOnlyPref: Pref<Boolean> = boolPref(ARCHIVE_WIFI_ONLY_SETTING, PrefScope.SYNCED, true)
 
-/** A download the user or the cap removed; archiving skips it until it is restored. */
+/** A download the user or the cap removed; archiving skips it until it is restored. [contentRating] is for the content gate, null when it had none or was removed before it was kept. */
 @Serializable
-public data class RemovedDownload(val source: String, val itemId: String, val title: String = "", val creatorName: String? = null, val removedAtMillis: Long = 0) {
+public data class RemovedDownload(val source: String, val itemId: String, val title: String = "", val creatorName: String? = null, val removedAtMillis: Long = 0, val contentRating: ContentRating? = null) {
     val key: String get() = downloadKey(source, itemId)
 }
 

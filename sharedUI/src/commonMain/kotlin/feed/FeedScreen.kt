@@ -80,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
@@ -128,7 +129,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.JustifiedCell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.JustifiedSlot
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -154,6 +157,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dayLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.drawn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryRangesText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
@@ -1031,7 +1035,7 @@ private fun ChipInspect.toScopeTag(): ScopeTag = when (this) {
 }
 
 @Composable
-private fun FeedRecoveryNotices(
+internal fun FeedRecoveryNotices(
     failures: Map<SubKey, Throwable>,
     subs: List<Subscription>,
     onRetry: (String, String) -> Unit,
@@ -1040,6 +1044,7 @@ private fun FeedRecoveryNotices(
 ) {
     val shown = failures.filterValues { diagnoseSourceError(it) != SourceErrorKind.OTHER }
     if (shown.isEmpty()) return
+    val gate = LocalContentGate.current
     Column(
         Modifier.fillMaxWidth()
             .heightIn(max = 240.dp)
@@ -1054,19 +1059,22 @@ private fun FeedRecoveryNotices(
                 SourceRecovery(cause, { onRetry(key.source, key.creatorId) }, extensions, device)
             }
         }
-        failed.forEach { (key, cause) ->
-            val sub = subs.firstOrNull { it.source == key.source && it.creatorId == key.creatorId }
+        val named = failed.map { it to subs.firstOrNull { sub -> sub.key == it.key } }
+        val left = named.filter { (_, sub) -> sub == null || gate.visibility(sub) != ContentVisibility.HIDE }
+        for ((failure, sub) in left) {
+            val (key, cause) = failure
             Surface(
                 Modifier.fillMaxWidth().testTag("feed-recovery-${key.source}/${key.creatorId}"),
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Column(Modifier.fillMaxWidth().padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text(sub?.name ?: key.creatorId, style = MaterialTheme.typography.titleSmall)
+                    Text(sub?.let { gate.drawn(it).name } ?: key.creatorId, style = MaterialTheme.typography.titleSmall)
                     SourceRecovery(cause, { onRetry(key.source, key.creatorId) }, extensions, device)
                 }
             }
         }
+        LeftOutNote(named.size - left.size)
     }
 }
 

@@ -34,5 +34,8 @@
     <string name="gate_empty_sfw_off">关闭 SFW 模式</string>
     <string name="gate_empty_age">这里的内容全部超出了你的年龄限制。</string>
     <string name="gate_empty_age_open">年龄分级设置</string>
+    <plurals name="gate_left_out">
+        <item quantity="other">SFW 模式或年龄限制隐藏了 %1$d 个条目。</item>
+    </plurals>
     <string name="hidden_channels_unhide">重新显示</string>
 </resources>
