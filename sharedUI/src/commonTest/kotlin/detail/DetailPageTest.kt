@@ -143,7 +143,7 @@ class DetailPageTest : UiTest() {
         val pane = onNodeWithTag("t-header-pane").getUnclippedBoundsInRoot()
         val about = onNodeWithTag("detail-about").getUnclippedBoundsInRoot()
         assertTrue(pane.right - pane.left > 600.dp, "the handle did not widen the pane")
-        assertEquals((pane.right - pane.left - 32.dp).value, (about.right - about.left).value, 1f)
+        assertEquals((pane.right - pane.left - 16.dp).value, (about.right - about.left).value, 1f)
     }
 
     @Test fun withCoverColoursOffNoBackdropIsDrawn() = runComposeUiTest(1300, 900) {
@@ -156,10 +156,32 @@ class DetailPageTest : UiTest() {
             }
         }
         waitForIdle()
-        onAllNodesWithTag("detail-backdrop").assertCountEquals(2)
+        onAllNodesWithTag("detail-backdrop").assertCountEquals(1)
         colours = false
         waitForIdle()
         onAllNodesWithTag("detail-backdrop").assertCountEquals(0)
+    }
+
+    @Test fun theSupportingPaneIsCards() = runComposeUiTest(1300, 900) {
+        show { richDetail(it, calls) }
+        listOf("detail-header-card", "detail-about-card", "detail-facts-card").forEach {
+            onNode(hasTestTag(it) and hasAnyAncestor(hasTestTag("t-header-pane"))).assertExists()
+        }
+    }
+
+    @Test fun oneColumnHasNoCards() = runComposeUiTest(420, 2000) {
+        show(contents = null) { richDetail(it, calls) }
+        listOf("detail-header-card", "detail-about-card", "detail-facts-card").forEach { onNodeWithTag(it).assertDoesNotExist() }
+    }
+
+    @Test fun aLongSynopsisInThePaneIsCollapsedUntilAsked() = runComposeUiTest(1300, 900) {
+        show {
+            val synopsis = DetailSynopsis("A lamplighter walks the harbor at night. ".repeat(30), LinkContext("t.ext"), it, NoMenu) {}
+            DetailModel(sparseDetail().identity, about = DetailAbout(synopsis = synopsis))
+        }
+        onNodeWithText("Show more").performClick()
+        waitForIdle()
+        onNodeWithText("Show less").assertExists()
     }
 
     @Test fun aMediumPageIsOneColumnWithTabs() = runComposeUiTest(700, 1000) {
