@@ -101,6 +101,9 @@ internal class FileZip(path: Path) : ZipSource {
             throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
         } catch (e: IllegalStateException) {
             throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
+        } catch (e: IllegalArgumentException) {
+            // why: Okio 3.18 and later refuse an entry that claims a negative size this way
+            throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
         }
     }
 
