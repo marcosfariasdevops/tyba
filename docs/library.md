@@ -94,7 +94,8 @@ What is saved of a work is the same through any of its sources ([ADR 0030](adr/0
 - *Taking a source out.* A comic's or book's entries finished on that source alone wait in `pending_progress` for the chapters of the home, so the work keeps its progress. A video's do not, nor do chapters whose number two volumes have, since a mark holds no section.
 - *Reading a work.* `WorkRepository` (`work/WorkRepository.kt`) gives a page a work with its sources, its merged entries with the sources that have each (every source is walked to its end; one that fails shows what was kept of it, beside its error, and can be read again), and, before a source is added, what of it matches, what is new and what has no number, by section.
 - *Same work?* Saved and followed series and the series in media links are compared by media link, by tracker or catalogue id, and by similar title (`FoldedTitle`, as link suggestions do). Two of one type are suggested as one work, never joined without the user; titles alone say nothing of two series on one source. Two of different types that share a media link or a similar title are related works. *Keep separate* writes a synced setting for each pair of their sources (`work.separate.`), so it holds when a source is added or taken out, two devices keep both answers, and it is in a backup's App settings. A pair dismissed as a media link is not suggested either.
-- Following, the Feed, the Inbox and a series page's own Continue and read marks still go by each source.
+- *On the page.* `WorkListing` (`work/WorkListing.kt`) reads the merged entries as one series, which `SeriesSections` then groups, orders and counts as any other: each copy has an id of its own there, and the listing gives back the item and its source. Continue and progress of a video or written work's page so go over all its sources.
+- Following and the Feed still go by each source.
 
 ## Saved views
 

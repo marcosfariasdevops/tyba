@@ -30,11 +30,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
@@ -52,6 +50,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
@@ -94,7 +94,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The dialogs and sheets of the series page that stay open across process death (a volume dialog holds a shelf's own objects, so it stays in the page). */
-internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER }
+internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER, SOURCES }
 
 /**
  * The page's settings (docs/ui.md): its [density], the installed extensions ([sources]), the tracked type's score [scale], the work's language pick
@@ -146,6 +146,8 @@ internal data class SeriesUiState(
     val items: SeriesItems = SeriesItems(),
     /** What the page of a torrent shows of it; null on any other page. */
     val torrent: TorrentPage? = null,
+    /** The sources of the series' work and their entries. */
+    val work: SeriesWork = SeriesWork(),
 ) {
     /** The series is followed (a subscription of its kind). */
     val followed: Boolean get() = subscription?.kind == SubscriptionKind.SERIES
@@ -181,6 +183,8 @@ internal class SeriesViewModel(
     private val channels: ChannelRepository,
     private val torrents: AddedTorrents,
     torrentLayer: Torrents,
+    works: WorkRepository,
+    workSources: WorkSourceRepository,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     private val background: CoroutineScope,
     private val route: SeriesRoute,
@@ -202,13 +206,18 @@ internal class SeriesViewModel(
 
     // why: the open work loads again on each reload, and the old text stays until the new arrives (docs/library.md)
     private val info: Flow<SeriesInfo?> = reloads.flatMapLatest { flow<SeriesInfo?> { emit(seriesRepository.info(source, seriesId)) } }.onStart { emit(null) }
+        // why: the page and the work's sources read one load
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
+
+    /** The sources of the work, and what the page does with them. */
+    val work: SeriesSources = SeriesSources(WorkKey(source, seriesId), works, workSources, seriesRepository, inbox, info.map { it?.series }, reloads, viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), defaultDispatcher)
 
     private val data = combine(
         info,
         subscriptions.of(source, seriesId).onStart<Subscription?> { emit(null) },
         tracking.work(source, seriesId).onStart<TrackedWork?> { emit(null) },
         tracking.works().onStart { emit(emptyList()) },
-        seriesRepository.seriesContinue(source, seriesId).onStart<SeriesContinue?> { emit(null) },
+        work.continuing.onStart<SeriesContinue?> { emit(null) },
     ) { i, s, t, all, c -> Data(i, s, t, all, c) }
         // why: the page, the score scale and the language pick read one load, so a load asks the source once
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
@@ -241,9 +250,6 @@ internal class SeriesViewModel(
 
     private val trackers: Flow<List<TrackerService>> = combine(TrackerService.entries.map { s -> prefs.pref(trackerAccountPref(s)).map { a -> s.takeIf { a != null } } }) { it.filterNotNull() }
 
-    // why: an entry stops being new once it is opened or cleared from the Inbox, whatever its progress says (docs/library.md)
-    private val pending: Flow<Set<String>> = inbox.entries(InboxGroupKey.Series(WorkKey(source, seriesId))).map { events -> events.map { it.itemId }.toSet() }
-
     private val items = combine(
         itemStatus.statuses().onStart { emit(itemStatus.statusesNow()) },
         artwork.customCovers().onStart { emit(emptyMap()) },
@@ -252,13 +258,14 @@ internal class SeriesViewModel(
         // why: the groups are read only while the Follow dialog is open
         openDialogs.map { SeriesDialog.FOLLOW.name in it }.distinctUntilChanged().flatMapLatest { open -> if (open) groups.grouped() else flowOf(null) },
     ) { statuses, covers, signedIn, linked, grouped -> SeriesItems(statuses, covers, signedIn, linked, grouped) }
-        .combine(pending.onStart { emit(emptySet()) }) { items, ids -> items.copy(pending = ids) }
+        .combine(work.pending.onStart { emit(emptySet()) }) { items, ids -> items.copy(pending = ids) }
 
     private val torrent: Flow<TorrentPage?> = if (isTorrent) combine(flowOf(torrentLayer.available), torrents.torrent(seriesId), prefs.pref(TorrentsOnPref), torrentLayer.access, torrents.kept(seriesId), ::TorrentPage) else flowOf(null)
 
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
         SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
-    }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
+    }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }
+        .combine(work.state) { state, work -> state.copy(work = work, refreshing = state.refreshing || work.refreshing) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
 
     // why: one for each creator, so that a reading and its failure are still there when the page is opened again after its flows stopped
     private val channelWorks = mutableMapOf<String, ChannelWorks>()
@@ -314,7 +321,7 @@ internal class SeriesViewModel(
     }
 
     /** What Continue opens where the page does not know it ([SeriesContinue.known]); null when nothing follows the entry finished last. Source errors propagate. */
-    suspend fun entryToContinue(): PlayItem? = seriesRepository.entryToContinue(source, seriesId)
+    suspend fun entryToContinue(): PlayItem? = work.entryToContinue()
 
     /** A pull to refresh or a changed language: loads again with the loading bar on until [settled]. */
     fun refresh() {
@@ -382,8 +389,22 @@ internal class SeriesViewModel(
     /** Makes [image] the own cover of [refId] on [source] (an own volume's); throws CoverRejected when it cannot be one. */
     suspend fun setOwnCover(source: String, refId: String, image: ByteArray) = artwork.setCustomCover(source, refId, image)
 
-    /** Every entry of the series titled [title], with whether each is read and downloaded, for the download picker. */
-    suspend fun seriesChapters(title: String): List<SeriesChapter> = downloads.seriesChapters(source, seriesId, title)
+    /** Every entry of the series titled [title], with whether each is read and downloaded, for the download picker; of a work of several sources once each, from the source it opens. */
+    suspend fun seriesChapters(title: String): List<SeriesChapter> {
+        val listing = uiState.value.work.listing ?: return downloads.seriesChapters(source, seriesId, title)
+        val statuses = uiState.value.items.statuses
+        return listing.entries.mapNotNull { copies ->
+            val known = copies.map { statuses.status(it.source, it.itemId) }
+            copies.firstOrNull { it.unavailable == null }?.let { play -> SeriesChapter(play, known.any { it.watched }, known.any { it.downloaded }) }
+        }
+    }
+
+    /** Queues [group], what the shelf lists of one group, each entry once, only from the source [picked] when there is one; the number queued. */
+    suspend fun downloadGroup(group: List<PlayItem>, picked: WorkKey?): Int {
+        val listing = uiState.value.work.listing
+        val plays = if (listing == null) group else group.filter { picked == null || listing.sourceOf(it.itemId) == picked }.distinctBy { play -> play.entry?.let { e -> e.number?.let { e.sectionId to it } } ?: play.itemId }.mapNotNull { listing.play(it.itemId) }
+        return downloadChapters(plays.map { SeriesChapter(it, read = false, downloaded = false) })
+    }
 
     /** Queues [chapters] for download; the number queued, 0 when every one was there already. */
     suspend fun downloadChapters(chapters: List<SeriesChapter>): Int = downloads.downloadChapters(chapters)
@@ -394,9 +415,10 @@ internal class SeriesViewModel(
      */
     fun mark(entries: List<EntryTranslations>, finished: Boolean) {
         val statuses = uiState.value.items.statuses
-        val changed = entries.flatMap { e -> e.toMark(finished) { statuses.status(source, it.id).watched } }
+        val done = { play: PlayItem -> statuses.status(play.source, play.itemId).watched }
+        val changed = entries.flatMap { e -> e.toMark(finished) { done(work.play(it)) } }.map(work::play)
         // why: a large selection takes a while, and leaving the page meanwhile must not cut it short
-        background.launch { if (finished) history.markWatched(changed.map { it.toPlayItem(source) }) else history.markUnwatched(source, changed.map { it.id }) }
+        background.launch { if (finished) history.markWatched(changed) else changed.groupBy({ it.source }, { it.itemId }).forEach { (source, ids) -> history.markUnwatched(source, ids) } }
     }
 
     /** Marks [item] finished, or not (a book on this device, which has no row of its own to do it from). */
@@ -407,7 +429,7 @@ internal class SeriesViewModel(
     /** Queues the picked [entries], each in the release its row opens; one already downloaded or that cannot be opened is left out. Returns how many were queued. */
     suspend fun download(entries: List<EntryTranslations>): Int {
         val statuses = uiState.value.items.statuses
-        return downloadChapters(entries.map { it.shown }.filter { it.unavailable == null && !statuses.status(source, it.id).downloaded }.map { SeriesChapter(it.toPlayItem(source), read = false, downloaded = false) })
+        return downloadChapters(entries.map { work.play(it.shown) }.filter { it.unavailable == null && !statuses.status(it.source, it.itemId).downloaded }.map { SeriesChapter(it, read = false, downloaded = false) })
     }
 
     /** Imports a book file the page picked (a book on this device whose copy is missing, or another one). */
@@ -474,15 +496,15 @@ internal class SeriesViewModel(
 
     /** Adds an own volume holding [itemIds] and tells [made] its id. */
     fun addVolume(name: String, from: Double?, to: Double?, itemIds: List<String>, made: (String) -> Unit) {
-        viewModelScope.launch { made(seriesRepository.addCustomVolume(source, seriesId, name, from, to, itemIds).id) }
+        viewModelScope.launch { made(work.entries.addCustomVolume(source, seriesId, name, from, to, itemIds).id) }
     }
 
     fun updateVolume(volume: CustomVolume) {
-        viewModelScope.launch { seriesRepository.updateCustomVolume(volume) }
+        viewModelScope.launch { work.entries.updateCustomVolume(volume) }
     }
 
     fun moveToVolume(volumeId: String, itemIds: List<String>) {
-        viewModelScope.launch { seriesRepository.moveToCustomVolume(source, seriesId, volumeId, itemIds) }
+        viewModelScope.launch { work.entries.moveToCustomVolume(source, seriesId, volumeId, itemIds) }
     }
 
     /** Groups the entries in blocks of [size]; null goes back to the source's own sections. */
