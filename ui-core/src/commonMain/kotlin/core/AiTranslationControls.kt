@@ -35,6 +35,7 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -166,7 +167,7 @@ private fun TranslateButton(texts: AiTexts, languages: TitleLanguageUi, onClick:
     val running = fields.any { it.state.status == FieldStatus.RUNNING }
     val failed = fields.filter { it.state.failure != null }
     val busy = running || languages.loading
-    val language = languages.current ?: fields.firstOrNull()?.state?.language
+    val language = languages.current ?: fields.firstOrNull()?.state?.language?.takeIf { languages.sent == null }
     val label = when {
         running -> stringResource(CoreRes.string.ai_text_running_change)
         failed.isNotEmpty() -> stringResource(CoreRes.string.ai_text_see_why, stringResource(headline(failed, fields)))
@@ -176,25 +177,27 @@ private fun TranslateButton(texts: AiTexts, languages: TitleLanguageUi, onClick:
     }
     val content = when {
         failed.isNotEmpty() && !busy -> scheme.error
-        byAi -> scheme.onSecondaryContainer
+        byAi -> scheme.primary
         else -> scheme.onSurfaceVariant
     }
+    val icon = Modifier.size(IconButtonDefaults.extraSmallIconSize)
     Tip(label) {
+        // why: the extra small button, so it does not compete with the title beside it; its touch target stays at the minimum
         FilledTonalIconButton(
             onClick,
-            IconButtonDefaults.shapes(),
-            Modifier.testTag("translate-action").semantics { liveRegion = LiveRegionMode.Polite },
-            colors = IconButtonDefaults.filledTonalIconButtonColors(if (byAi) scheme.secondaryContainer else Color.Transparent, content),
+            IconButtonDefaults.shapes(IconButtonDefaults.extraSmallRoundShape, IconButtonDefaults.extraSmallPressedShape),
+            Modifier.testTag("translate-action").semantics { liveRegion = LiveRegionMode.Polite }.minimumInteractiveComponentSize().size(IconButtonDefaults.extraSmallContainerSize()),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(if (byAi) scheme.surfaceContainerHigh else Color.Transparent, content),
         ) {
             when {
                 busy -> Box(contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(32.dp).testTag("translate-progress"), strokeWidth = 2.dp)
-                    Icon(Icons.Default.Translate, label, Modifier.size(18.dp))
+                    CircularProgressIndicator(Modifier.size(28.dp).testTag("translate-progress"), strokeWidth = 2.dp)
+                    Icon(Icons.Default.Translate, label, Modifier.size(16.dp))
                 }
 
-                failed.isNotEmpty() -> BadgedBox({ Badge(Modifier.clearAndSetSemantics {}) { Text("!") } }) { Icon(Icons.Default.Translate, label) }
+                failed.isNotEmpty() -> BadgedBox({ Badge(Modifier.clearAndSetSemantics {}) }) { Icon(Icons.Default.Translate, label, icon) }
 
-                else -> Icon(Icons.Default.Translate, label)
+                else -> Icon(Icons.Default.Translate, label, icon)
             }
         }
     }
@@ -287,11 +290,19 @@ private fun languageLines(fields: List<AiField>, languages: TitleLanguageUi, ai:
     val given = fields.firstOrNull()?.state?.language
     val original = languages.original ?: given
     val listed = languages.listed.ifEmpty { listOfNotNull(given) }
-    val shown = languages.shown ?: given.takeIf { languages.current == null }?.let(listed::find)
+    val shown = languages.shown ?: given.takeIf { languages.current == null && languages.sent == null }?.let(listed::find)
     val offered = fields.filter { it.state.status == FieldStatus.OFFERED }
     return buildList {
         fields.firstNotNullOfOrNull { it.state.entry }?.let { entry ->
             add(TranslateLine(languageName(entry.targetLanguage), null, byAi, detail = stringResource(CoreRes.string.ai_text_ai)) { ai?.show() })
+        }
+        languages.sent?.let { back ->
+            add(
+                TranslateLine(stringResource(CoreRes.string.ai_text_source), null, !byAi && languages.current == null) {
+                    ai?.leave()
+                    back()
+                },
+            )
         }
         listed.forEach { tag ->
             val origin = if (sameLanguage(tag, original)) CoreRes.string.ai_text_original else CoreRes.string.ai_text_source

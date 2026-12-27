@@ -41,7 +41,7 @@ data class CardTitleMenu(
 )
 
 /**
- * The title language state of one item's chip (ADR 0026): the session's [pick], the loaded [text], whether a variant is [loading], the
+ * The title language state of one page (ADR 0026): the session's [pick], the loaded [text], whether a variant is [loading], the
  * language whose load failed ([failure], shown once as a notice) and the language [text] belongs to.
  */
 data class TitleLanguageState(
@@ -59,7 +59,7 @@ data class TitleLanguageKey(val source: String, val itemId: String, val kind: Te
 fun titleLanguageKey(source: String, itemId: String, kind: TextVariantKind = TextVariantKind.ITEM): TitleLanguageKey = TitleLanguageKey(source, itemId, kind)
 
 /**
- * The text fields a title language chip cycles and translates (ADR 0026): [title] and [description] as sent, the [originalTitle] and
+ * The text fields a page's languages are read from (ADR 0026): [title] and [description] as sent, the [originalTitle] and
  * [originalDescription] as the creator wrote them, their [originalLanguage], the tag the sent text is in ([textLanguage]) and the
  * [textLanguages] the source can translate it into.
  */
@@ -105,7 +105,7 @@ fun sameLanguage(a: String?, b: String?): Boolean {
 }
 
 /**
- * The detail page's title languages (ADR 0026): the languages it can cycle through, the session's pick and loaded state for each item
+ * The detail page's title languages (ADR 0026): the languages at hand, the session's pick and loaded state for each item
  * (never persisted), and fetching a variant's text from the original fields, the sent text or the source. One instance lives for the
  * session ([coreUiModule]).
  */
@@ -133,13 +133,14 @@ class TitleLanguagesUseCase(
     val variantsVersion: StateFlow<Int> get() = _variantsVersion
 
     /**
-     * The languages [item]'s detail page cycles through, in order and deduplicated by primary subtag: the [kept] languages with a known text
-     * (from [item], [detail] or the variant cache), then [Item.originalLanguage], then [Item.textLanguage].
+     * The languages at hand on [item]'s detail page, in order and deduplicated by primary subtag: the [kept] languages with a known text
+     * (from [item], [detail] or the variant cache), then [Item.originalLanguage], then [Item.textLanguage]. A kept language is written with
+     * the tag the source gave for it.
      */
     fun choices(source: String, item: Item, detail: Detail?, kept: List<String>): List<String> = choices(titleLanguageKey(source, item.id), item.titleLanguageInput(detail), kept)
 
     /**
-     * The languages a series' header cycles through, in order and deduplicated by primary subtag; keyed apart from items with the
+     * The languages at hand on a series' header, in order and deduplicated by primary subtag; keyed apart from items with the
      * same id.
      */
     fun choices(source: String, series: Series, kept: List<String>): List<String> = choices(titleLanguageKey(source, series.id, TextVariantKind.SERIES), series.titleLanguageInput(), kept)
@@ -155,12 +156,19 @@ class TitleLanguagesUseCase(
         }
         val ordered = buildList {
             for (tag in kept) {
-                if (tag.isNotBlank() && knownTags.any { sameLanguage(it, tag) }) add(tag)
+                if (tag.isNotBlank() && knownTags.any { sameLanguage(it, tag) }) add(sourceTag(tag, input, cached))
             }
             input.originalLanguage?.takeIf { it.isNotBlank() }?.let(::add)
             input.textLanguage?.takeIf { it.isNotBlank() }?.let(::add)
         }
         return ordered.distinctBy(::primaryLanguageTag)
+    }
+
+    /** [kept] as the source writes it, so no line repeats a language and the source is not asked for a tag it did not offer. */
+    private fun sourceTag(kept: String, input: TitleLanguageInput, cached: Set<String>): String {
+        if (input.textLanguages.any { sameLanguageTag(it, kept) }) return kept
+        val offered = input.textLanguages.filter { sameLanguage(it, kept) }
+        return offered.firstOrNull { tag -> cached.any { sameLanguageTag(it, tag) } } ?: offered.firstOrNull() ?: input.textLanguage?.takeIf { sameLanguage(it, kept) } ?: kept
     }
 
     /**
@@ -213,7 +221,7 @@ class TitleLanguagesUseCase(
         if (changed) _variantsVersion.value += 1
     }
 
-    /** The session state of the chip for [key]; one flow per item for the session. */
+    /** The session state of [key]'s languages; one flow per item for the session. */
     fun state(key: TitleLanguageKey): StateFlow<TitleLanguageState> = stateFlow(key)
 
     /**
@@ -247,7 +255,7 @@ class TitleLanguagesUseCase(
             titles.getOrPut(key) { MutableStateFlow(null) }.value = result.title
         } else {
             val back = fallback?.takeIf { !it.equals(language, ignoreCase = true) }
-            // why: with no pick left the page shows the item's own text, so an earlier variant's text must not stay beside the host's chip
+            // why: with no pick left the page shows the item's own text, so an earlier variant's text must not stay under the page's own language
             flow.value = if (back == null) {
                 flow.value.copy(pick = null, failure = language, text = null, loadedLanguage = null)
             } else {

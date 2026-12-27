@@ -210,7 +210,7 @@ public class MetadataTranslator internal constructor(
             put(key, idle.copy(status = FieldStatus.OFF))
             return
         }
-        val saved = saved(key.field, input.text, input.target)?.takeIf { it.sourceLanguage == input.source }
+        val saved = saved(key.field, input)
         if (saved != null) {
             put(key, done(saved))
             return
@@ -226,10 +226,15 @@ public class MetadataTranslator internal constructor(
                 put(key, if (joined) idle.copy(status = FieldStatus.RUNNING) else idle)
                 // why: a list that flies past sends nothing; what stays on screen is asked for
                 if (!joined) delay(SETTLE_MILLIS)
-                await(key, want(key, input, text.title, pressed = false))
+                // why: a press may have had it translated during that wait, and what is saved is not asked for again
+                val since = if (joined) null else saved(key.field, input)
+                if (since != null) put(key, done(since)) else await(key, want(key, input, text.title, pressed = false))
             }
         }
     }
+
+    /** The saved translation of [input], if it was made from its language. */
+    private suspend fun saved(field: TranslatedField, input: TranslationInput): TranslationHistory? = saved(field, input.text, input.target)?.takeIf { it.sourceLanguage == input.source }
 
     /** Waits for [wanted] while the field shows; one that nobody shows any more and that is not sent yet is dropped. */
     private suspend fun await(key: FieldKey, wanted: Wanted) {

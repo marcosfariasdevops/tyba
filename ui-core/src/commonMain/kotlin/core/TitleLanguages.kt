@@ -24,6 +24,7 @@ import org.jetbrains.compose.resources.getString
 /**
  * The languages of one page's title and description as its source has them (ADR 0026): the [current] one, null while nobody says which it is, the [original], the
  * [choices] whose text is known, all that the source offers on demand ([moreLanguages]), the loaded [text] and the pick.
+ * [toSent] goes back to the source's own text, and is null unless nobody says which language that one is, so no line of a language leads to it.
  */
 @Stable
 class TitleLanguageUi(
@@ -35,6 +36,7 @@ class TitleLanguageUi(
     val loading: Boolean,
     val text: LocalizedText?,
     val onPick: (String) -> Unit,
+    toSent: (() -> Unit)? = null,
 ) {
     private val offered: List<String> = moreLanguages.filter { tag -> choices.none { it.equals(tag, ignoreCase = true) } }
 
@@ -47,8 +49,11 @@ class TitleLanguageUi(
     /** The one of [listed] on screen. */
     val shown: String? = listed.find(current)
 
-    /** Whether the source has another language than the one on screen. */
-    val visible: Boolean = long || listed.any { it != shown }
+    /** The way back to the text of unnamed language, where there is another one to leave it for. */
+    val sent: (() -> Unit)? = toSent?.takeIf { listed.isNotEmpty() }
+
+    /** Whether there is another text than the one on screen. */
+    val visible: Boolean = long || listed.any { it != shown } || (sent != null && current != null)
 }
 
 /** The most languages of a source that a menu lists itself. */
@@ -71,6 +76,9 @@ class TitleLanguageActions(private val useCase: TitleLanguagesUseCase, private v
     fun select(key: TitleLanguageKey, language: String) {
         scope.launch { useCase.select(key, language) }
     }
+
+    /** Drops the pick of [key], so its page shows the source's own text. */
+    fun showSent(key: TitleLanguageKey) = useCase.pick(key, null)
 
     /** Loads [language] for [key] in the caller's coroutine, so it is cancelled when the page leaves the item. */
     suspend fun load(key: TitleLanguageKey, language: String) = useCase.select(key, language)
@@ -129,7 +137,8 @@ private fun rememberTitleLanguage(
         if (actions != null && key != null && input != null) actions.choices(key, input, kept) else emptyList()
     }
     // why: without a language for it, the text is the original only while the source gives no other original
-    val current = state.pick ?: input?.run { textLanguage?.ifBlank { null } ?: originalLanguage?.takeIf { it.isNotBlank() && (originalTitle == null || originalTitle == title) } }
+    val sentLanguage = input?.run { textLanguage?.ifBlank { null } ?: originalLanguage?.takeIf { it.isNotBlank() && (originalTitle == null || originalTitle == title) } }
+    val current = state.pick ?: sentLanguage
 
     LaunchedEffect(actions, key, input, kept) {
         if (actions != null && key != null && input != null) actions.refresh(key, kept)
@@ -152,7 +161,8 @@ private fun rememberTitleLanguage(
     val choose: (String) -> Unit = { language ->
         if (actions != null && key != null && !language.equals(state.pick, ignoreCase = true)) actions.select(key, language)
     }
-    return TitleLanguageUi(key, current, input?.originalLanguage?.ifBlank { null }, choices, input?.textLanguages.orEmpty(), state.loading, state.text, choose)
+    val back: (() -> Unit)? = if (input == null || sentLanguage != null || actions == null || key == null) null else ({ actions.showSent(key) })
+    return TitleLanguageUi(key, current, input?.originalLanguage?.ifBlank { null }, choices, input?.textLanguages.orEmpty(), state.loading, state.text, choose, back)
 }
 
 /** [rememberTitleLanguage] over a [use case][TitleLanguagesUseCase] in the caller's composition scope. */
