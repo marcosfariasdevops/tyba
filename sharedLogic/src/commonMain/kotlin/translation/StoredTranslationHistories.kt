@@ -18,7 +18,7 @@ internal class StoredTranslationHistories(private val dao: TranslationHistoryDao
             credentialAlias = filter.alias,
             keyless = filter.key == KeyFilter.None,
             title = filter.title,
-            workKind = filter.work?.kind,
+            series = filter.work?.series,
             anyType = filter.work == null,
             types = filter.work?.names.orEmpty(),
             afterMillis = filter.afterMillis,
@@ -39,7 +39,7 @@ internal class StoredTranslationHistories(private val dao: TranslationHistoryDao
             models = dao.models(),
             keys = dao.credentialAliases(),
             keyless = total > 0 && dao.count(keyless = true) > 0,
-            works = WorkGroup.entries.filter { group -> works.any { group.holds(it.workKind, it.workType) } }.toSet(),
+            works = WorkGroup.entries.filter { group -> works.any { group.holds(it.workKind, it.workType, it.isEntry) } }.toSet(),
         )
     }
 
@@ -62,7 +62,7 @@ internal class StoredTranslationHistories(private val dao: TranslationHistoryDao
         credentialAlias = filter.alias,
         keyless = filter.key == KeyFilter.None,
         title = filter.title,
-        workKind = filter.work?.kind,
+        series = filter.work?.series,
         anyType = filter.work == null,
         types = filter.work?.names.orEmpty(),
         afterMillis = filter.afterMillis,

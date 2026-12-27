@@ -44,8 +44,9 @@ internal interface TranslationEngine {
 }
 
 // why: the endpoint and token must change atomically, so rotating a key cannot send the old key to a new host.
+// [keys] is how many the provider had, also while it has none
 @Serializable
-private class Account(val provider: TranslationConfiguration, val token: String?)
+private class Account(val provider: TranslationConfiguration, val token: String?, val keys: Int = 0)
 
 /** The id of the provider while there is one ([SavedProvider.id]). */
 internal const val SINGLE_PROVIDER = "provider"
@@ -62,8 +63,9 @@ public class TranslationProvider internal constructor(private val prefs: PrefSto
             require(endpoint.baseUrl.startsWith("https://"))
             check(prefs.secrets.store != null)
         }
-        val config = TranslationConfiguration(endpoint, alias, token?.let { ((account()?.provider?.credentialVersion?.toIntOrNull() ?: 0) + 1).toString() })
-        prefs.set(TranslationAccountPref, Json.encodeToString(Account(config, token)))
+        val keys = (account()?.keys ?: 0) + if (token == null) 0 else 1
+        val config = TranslationConfiguration(endpoint, alias, token?.let { keys.toString() })
+        prefs.set(TranslationAccountPref, Json.encodeToString(Account(config, token, keys)))
     }
 
     public suspend fun disable() {

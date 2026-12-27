@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.translationKeyPref
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -61,5 +62,9 @@ class SecretKeysTest {
         assertFalse(isSecretKey("device.net.proxy"))
         assertFalse(isSecretKey("device.net.tunnel.servers.x"))
         assertFalse(isSecretKey("ext.some-ext.setting.password"))
+    }
+
+    @Test fun aKeyOfAProviderIsNeverASettingInPlainText() {
+        assertFailsWith<IllegalArgumentException> { translationKeyPref("Some id") }
     }
 }

@@ -114,7 +114,7 @@ class MigrationTest {
         }
         assertEquals(listOf(listOf("kept")), rowsAt(file, "SELECT value FROM settings WHERE `key` = 'migration-test'"))
         // what the history keeps of the provider and of the work, and the requests of a day by provider and model
-        val work = listOf("contentRating", "providerId", "workCover", "workType", "workUrl")
+        val work = listOf("contentRating", "creatorId", "creatorName", "episode", "providerId", "workCover", "workType", "workUrl")
         assertEquals(work, rowsAt(file, "SELECT name FROM pragma_table_info('translation_history') ORDER BY name").map { it.single() }.filter { it in work })
         assertEquals(listOf("day", "model", "provider", "providerId", "requests"), rowsAt(file, "SELECT name FROM pragma_table_info('translation_usage') ORDER BY name").map { it.single() })
         assertEquals(listOf("day", "providerId", "model"), rowsAt(file, "SELECT name FROM pragma_table_info('translation_usage') WHERE pk > 0 ORDER BY pk").map { it.single() })

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
@@ -54,8 +55,19 @@ public data class FieldKey(val source: String, val workId: String, val kind: Tex
 /** What the kind says in history. */
 internal val TextVariantKind.stored: String get() = name.lowercase()
 
-/** What history keeps of a work, so its row shows a cover, opens the work and follows the content gate. A field left null is not known where the text was asked for. */
-public data class WorkInfo(val type: ContentType?, val cover: String? = null, val url: String? = null, val rating: ContentRating? = null)
+/**
+ * What history keeps of a work, so its row shows a cover, opens the work and follows the content gate. An episode or a chapter names its [entry], which tells it apart from a
+ * video of its own. A field left null is not known where the text was asked for.
+ */
+public data class WorkInfo(
+    val type: ContentType?,
+    val cover: String? = null,
+    val url: String? = null,
+    val rating: ContentRating? = null,
+    val entry: EntryRef? = null,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+)
 
 /** What the source gave for a field, and the [title] its work goes by in history, with the [work] itself. */
 public data class FieldText(
@@ -424,6 +436,9 @@ public class MetadataTranslator internal constructor(
             workCover = wanted.work?.cover,
             workUrl = wanted.work?.url,
             contentRating = wanted.work?.rating,
+            entry = wanted.work?.entry,
+            creatorId = wanted.work?.creatorId,
+            creatorName = wanted.work?.creatorName,
         )
         // why: what the person stopped waiting for is neither shown nor kept
         if (lock.withLock { wanted.fields.isEmpty() }) return

@@ -7,7 +7,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import kotlinx.coroutines.flow.Flow
 
-/** The kinds of work the history is filtered by; an entry is of one at most. [series] is null where a work and its parts count alike. */
+/**
+ * The kinds of work the history is filtered by; a translation is of one at most. A video or live of a series, and the series itself, is under [SERIES] and not under
+ * [VIDEOS], as in the rest of the app. [series] is null where a work and its entries count alike.
+ */
 public enum class WorkGroup(internal val types: Set<ContentType>, internal val series: Boolean? = null) {
     VIDEOS(setOf(ContentType.VIDEO, ContentType.LIVE), series = false),
     SERIES(setOf(ContentType.VIDEO, ContentType.LIVE), series = true),
@@ -17,10 +20,8 @@ public enum class WorkGroup(internal val types: Set<ContentType>, internal val s
     MUSIC(setOf(ContentType.MUSIC)),
     ;
 
-    internal val kind: String? get() = series?.let { if (it) TextVariantKind.SERIES else TextVariantKind.ITEM }?.stored
-
-    /** Whether a [TranslationHistory] of this [workKind] and [workType] is in the group. */
-    public fun holds(workKind: String, workType: ContentType?): Boolean = workType in types && (kind == null || kind == workKind)
+    /** Whether a [TranslationHistory] of this [workKind] and [workType] is in the group; [isEntry] is whether it has an [entry][TranslationHistory.entry]. */
+    public fun holds(workKind: String, workType: ContentType?, isEntry: Boolean = false): Boolean = workType in types && (series == null || series == (isEntry || workKind == TextVariantKind.SERIES.stored))
 }
 
 /** The key a translation was made with. */
@@ -47,7 +48,10 @@ public data class TranslationFilter(
 
 public enum class HistoryOrder { NEWEST, OLDEST }
 
-/** The first [entries] of what a filter finds; [matching] is how many it finds in all, and [total] how many translations there are. */
+/**
+ * The first [entries] of what a filter finds; [matching] is how many it finds in all, and [total] how many translations there are. All of them count what the content gate
+ * hides from a screen, so a page can show fewer than it holds, or none, with [hasMore] still true.
+ */
 public data class HistoryPage(public val entries: List<TranslationHistory>, public val matching: Int, public val total: Int) {
     public val hasMore: Boolean get() = entries.size < matching
 }
@@ -78,7 +82,7 @@ public interface TranslationHistories {
     /** The first [limit] entries that [filter] finds, in [order]. A list that grows asks again with a higher limit. */
     public fun page(filter: TranslationFilter = TranslationFilter(), order: HistoryOrder = HistoryOrder.NEWEST, limit: Int): Flow<HistoryPage>
 
-    /** How many entries [filter] finds, for a filter the person has not applied yet. */
+    /** How many entries [filter] finds, for a filter the person has not applied yet; it counts like [HistoryPage.matching]. */
     public fun count(filter: TranslationFilter): Flow<Int>
 
     public fun facets(): Flow<HistoryFacets>

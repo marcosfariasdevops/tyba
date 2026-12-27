@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.isSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -29,7 +30,7 @@ internal val TranslationProvidersPref: Pref<String> = stringPref("device.transla
 internal val TranslationInUsePref: Pref<String> = stringPref("device.translation.inUse", PrefScope.DEVICE)
 
 /** The key of the provider [id], a secret setting. */
-internal fun translationKeyPref(id: String): Pref<String> = stringPref("device.translation.key.$id", PrefScope.DEVICE)
+internal fun translationKeyPref(id: String): Pref<String> = stringPref("device.translation.key.$id", PrefScope.DEVICE).also { require(isSecretKey(it.key)) { "A key under this id would not be sealed" } }
 
 /** How the last requests to the provider [id] went ([ProviderHealth]), as JSON. */
 internal fun translationHealthPref(id: String): Pref<String> = stringPref("device.translation.health.$id", PrefScope.DEVICE)

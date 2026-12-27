@@ -35,11 +35,14 @@ public class FakeTranslationProviders(saved: List<SavedProvider> = emptyList(), 
 
     private var added = 0
 
+    // how many keys each provider had, which one that asks for none now does not say
+    private val versions = HashMap<String, Int>()
+
     override suspend fun save(draft: ProviderDraft): ProviderSave {
         val before = draft.id?.let { id -> saved.value.firstOrNull { it.id == id } ?: return ProviderSave.Refused(DraftProblem.GONE) }
         problem(draft, before)?.let { return ProviderSave.Refused(it) }
         val sameHost = before != null && providerHost(before.baseUrl) == providerHost(draft.baseUrl)
-        val typed = draft.key?.secret != null
+        val version = (before?.let { it.key?.version ?: versions[it.id] } ?: 0) + if (draft.key?.secret != null) 1 else 0
         val next = SavedProvider(
             id = before?.id ?: "p${++added}",
             name = draft.name,
@@ -47,11 +50,12 @@ public class FakeTranslationProviders(saved: List<SavedProvider> = emptyList(), 
             model = draft.model,
             modelName = draft.modelName,
             external = draft.external,
-            key = draft.key?.let { ProviderKey(it.alias, (before?.key?.version ?: 0) + if (typed) 1 else 0) } ?: before?.key?.copy(saved = false),
+            key = draft.key?.let { ProviderKey(it.alias, version) },
             allowedAtMillis = before?.allowedAtMillis.takeIf { sameHost && draft.external },
             inUse = before?.inUse ?: saved.value.isEmpty(),
             health = before?.health,
         )
+        versions[next.id] = version
         saved.update { all -> if (before == null) all + next else all.map { if (it.id == next.id) next else it } }
         return ProviderSave.Saved(next.id)
     }

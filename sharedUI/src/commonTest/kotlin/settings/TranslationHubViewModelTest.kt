@@ -36,4 +36,11 @@ class TranslationHubViewModelTest {
         val changed = model.state.first { it.inUse?.ready == true && it.history.savedBytes == 0L }
         assertEquals(7, changed.inUse?.allowedAtMillis)
     }
+
+    @Test fun aHistoryThatCannotBeReadLeavesTheRestOfTheSection() = runTest {
+        val service = SavedProvider("p", "Router", "https://example.org/v1", "m1", inUse = true)
+        val histories = FakeTranslationHistories().apply { failure = IllegalStateException("closed") }
+        val model = TranslationHubViewModel(FakeTranslationProviders(listOf(service)), histories, FakeTranslationUsage(2))
+        assertEquals(TranslationHubState(listOf(service), today = 2), model.state.first { it.inUse != null })
+    }
 }
