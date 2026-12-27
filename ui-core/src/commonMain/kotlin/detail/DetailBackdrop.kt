@@ -43,9 +43,8 @@ import kotlinx.coroutines.withContext
 /** Whether a detail page shows its cover's colour behind its header (Settings > Appearance); the app root provides it. */
 val LocalCoverColours = staticCompositionLocalOf { true }
 
-/** How far down the page's cover colour reaches: under the header of one column, in the supporting pane, and over the contents beside it. */
+/** How far down the page's cover colour reaches: under the header of one column and over the contents beside it. */
 internal val ColumnBackdrop = 320.dp
-internal val PaneBackdrop = 360.dp
 internal val ContentsBackdrop = 220.dp
 
 /** The most of the cover's colour the backdrop shows, where the text over it allows as much. */
