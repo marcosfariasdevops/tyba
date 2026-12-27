@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
@@ -26,11 +27,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
@@ -76,6 +80,8 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single<SeriesRepository> { graph.seriesRepository }
             single<PlaylistRepository> { graph.playlistRepository }
             single<TrackingRepository> { graph.tracking }
+            single<WorkRepository> { graph.get() }
+            single<WorkSourceRepository> { graph.get() }
             single<ArtworkRepository> { graph.artwork }
             single<LocalBookRepository> { graph.localBooks }
             single<QueueRepository> { graph.queueRepository }
@@ -104,11 +110,13 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single { player.downloads }
             single { graph.startup }
             single { graph.get<Torrents>() }
+            single { graph.get<Telegram>() }
             single { graph.get<AddedTorrents>() }
             single { graph.get<TorrentDownloads>() }
             single { graph.get<TorrentCovers>() }
             single { graph.linkResolver }
             single { graph.titles }
+            single { graph.get<BuiltInSourceRegistry>() }
         },
     )
 }

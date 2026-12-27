@@ -72,6 +72,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
@@ -325,6 +327,8 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<SeriesRepository> { graph.seriesRepository }
     single<PlaylistRepository> { graph.playlistRepository }
     single<TrackingRepository> { graph.tracking }
+    single<WorkRepository> { graph.get() }
+    single<WorkSourceRepository> { graph.get() }
     single<ArtworkRepository> { graph.artwork }
     single<LocalBookRepository> { graph.localBooks }
     single<QueueRepository> { graph.queueRepository }

@@ -102,9 +102,9 @@ class SuggestionsViewModelTest : UiTest() {
         two()
         val handle = SavedStateHandle()
         val vm = viewModel(handle)
-        val first = vm.listing(2).rows.orEmpty().first()
-        vm.toggle(first.id)
+        vm.listing(2)
         vm.setFilter(SuggestionFilter.COMICS)
+        vm.toggle(vm.listing(1).rows.orEmpty().single().id)
         val again = viewModel(handle).uiState.first { it.rows != null }
         assertEquals(SuggestionFilter.COMICS, again.filter)
         assertNotNull(again.selected.singleOrNull())

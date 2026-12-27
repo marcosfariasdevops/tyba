@@ -6,11 +6,11 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.runBlocking
@@ -25,7 +25,7 @@ class SuggestionsPageTest : UiTest() {
         }
     }
 
-    private fun androidx.compose.ui.test.ComposeUiTest.await(tag: String, count: Int = 1) = waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().size == count }
+    private fun androidx.compose.ui.test.ComposeUiTest.await(tag: String, count: Int = 1) = waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size == count }
 
     @Test fun aSuggestionIsJoinedFromItsRow() = runComposeUiTest(1280, 800) {
         val graph = seeded()
@@ -43,7 +43,7 @@ class SuggestionsPageTest : UiTest() {
         waitForIdle()
         onNodeWithTag("library-suggestions").performScrollTo().performClick()
         await("suggestion-more")
-        onNodeWithTag("suggestion-more").performClick()
+        onNodeWithTag("suggestion-more", useUnmergedTree = true).performClick()
         onNodeWithTag("suggestion-select").performClick()
         await("suggestions-keep")
         onNodeWithTag("suggestions-keep").performClick()
