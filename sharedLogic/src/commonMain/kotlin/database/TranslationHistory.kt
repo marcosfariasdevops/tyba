@@ -28,7 +28,14 @@ public data class TranslationHistory(
     val credentialAlias: String?,
     val credentialVersion: String?,
     val result: String,
-)
+) {
+    init {
+        require(
+            (credentialAlias == null && credentialVersion == null) ||
+                (!credentialAlias.isNullOrBlank() && !credentialVersion.isNullOrBlank()),
+        ) { "A credential snapshot must include both its alias and its version" }
+    }
+}
 
 @Entity(
     tableName = "translation_cache",
