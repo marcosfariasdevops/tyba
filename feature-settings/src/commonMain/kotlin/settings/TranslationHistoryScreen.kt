@@ -18,13 +18,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_after
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_all
@@ -54,8 +54,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_sourc
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_translation
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_type
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_descriptions
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_titles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
@@ -73,6 +71,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_descriptions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_titles
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import kotlinx.coroutines.delay
 import kotlinx.datetime.DatePeriod
@@ -87,7 +87,7 @@ import kotlin.time.Instant
 /** The settings page already owns scrolling; the history grows one page at a time. */
 @Composable
 internal fun TranslationHistoryScreen(vm: TranslationSettingsViewModel, back: () -> Unit) {
-    val state by vm.state.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf(state.filter.title.orEmpty()) }
     var filters by remember { mutableStateOf(false) }
@@ -219,8 +219,8 @@ private fun TranslationHistory.displayTitle(): String = if (field == "title") re
 
 @Composable
 private fun fieldName(field: String): String = when (field) {
-    "title" -> stringResource(SettingsRes.string.ai_panel_titles)
-    "description" -> stringResource(SettingsRes.string.ai_panel_descriptions)
+    "title" -> stringResource(CoreRes.string.ai_titles)
+    "description" -> stringResource(CoreRes.string.ai_descriptions)
     else -> field
 }
 

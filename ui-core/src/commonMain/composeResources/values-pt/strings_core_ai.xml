@@ -1,0 +1,12 @@
+<resources>
+    <string name="ai_use">Usar IA</string>
+    <string name="ai_use_hint">Traduz títulos e descrições indisponíveis no seu idioma.</string>
+    <string name="ai_source_first">A fonte tem prioridade</string>
+    <string name="ai_source_first_hint">A IA só traduz o que falta. Textos em idiomas que você lê ficam no original.</string>
+    <string name="ai_titles">Títulos</string>
+    <string name="ai_descriptions">Descrições</string>
+    <string name="ai_daily_limit">Solicitações por dia</string>
+    <string name="ai_length">Máximo de caracteres por solicitação</string>
+    <string name="ai_saved_text">Salvo neste dispositivo</string>
+    <string name="ai_saved_text_hint">O histórico guarda original, tradução, modelo e apelido da chave. Excluir um registro remove a tradução em cache. A chave de API nunca aparece no histórico.</string>
+</resources>

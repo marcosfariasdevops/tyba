@@ -85,6 +85,7 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { get<TybaDatabase>().queue() }
     single { get<TybaDatabase>().downloads() }
     single { get<TybaDatabase>().playlists() }
+    single { get<TybaDatabase>().translationHistory() }
     single { get<TybaDatabase>().channelCache() }
     single { get<TybaDatabase>().textVariants() }
     single { get<TybaDatabase>().refreshLease() }

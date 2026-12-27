@@ -11,13 +11,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_address
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_alias
@@ -48,7 +48,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun TranslationProviderScreen(vm: TranslationSettingsViewModel, back: () -> Unit) {
-    val state by vm.state.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
     val config = state.configuration
     var name by remember(config) { mutableStateOf(config?.endpoint?.name.orEmpty()) }
     var address by remember(config) { mutableStateOf(config?.endpoint?.baseUrl.orEmpty()) }
