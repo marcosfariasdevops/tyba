@@ -22,6 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
@@ -168,6 +170,17 @@ class ChapterTest {
     @Test fun aSourceWithAFixedRateLimitGetsOnePageAtATime() = runBlocking<Unit> {
         val t = ChapterEnv()
         t.lib.prefs.set(rateLimitPref(SOURCE), RateLimit.Fixed(60))
+        t.pagesFn = { pagesOf("c1", 4) }
+        t.failing += t.pageUrls("c1", 4)[1]
+        t.m.download(chapter("c1"))
+        assertTrue(t.m.runNext())
+        assertEquals(t.pageUrls("c1", 4).take(2), t.requests.map { it.first })
+    }
+
+    // why: refusals that come together would count as three in a row and change the tunnel's server (BlockSwitch)
+    @Test fun withTheTunnelOnOnePageIsAskedAtATime() = runBlocking<Unit> {
+        val t = ChapterEnv()
+        t.lib.network.apply(NetworkSettings(tunnel = TunnelRoute(1080)))
         t.pagesFn = { pagesOf("c1", 4) }
         t.failing += t.pageUrls("c1", 4)[1]
         t.m.download(chapter("c1"))
