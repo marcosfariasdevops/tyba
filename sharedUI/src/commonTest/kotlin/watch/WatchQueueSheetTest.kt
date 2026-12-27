@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
@@ -28,7 +29,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionRepeat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -99,7 +102,7 @@ class WatchQueueSheetTest : UiTest() {
             nextQueueId = 10,
         )
         val commands = mutableListOf<Command>()
-        setContent { MaterialTheme { CompositionLocalProvider(LocalContentGate provides gate) { WatchQueueSheet(session, {}, { commands += it }) } } }
+        setContent { MaterialTheme { CompositionLocalProvider(LocalContentGate provides gate, LocalShell provides testShell()) { WatchQueueSheet(session, {}, { commands += it }) } } }
         waitForIdle()
         return commands
     }
@@ -121,7 +124,17 @@ class WatchQueueSheetTest : UiTest() {
         onAllNodesWithText("Added by Host").assertCountEquals(0)
         onNodeWithText("Accept").assertDoesNotExist()
         onNodeWithText("Suggestions").assertDoesNotExist()
-        onNodeWithText("The shared queue is empty.").assertExists()
+        onNodeWithTag("gate-empty").assertExists()
+        onNodeWithText("Everything here is hidden while SFW mode is on.").assertExists()
+        onNodeWithText("The shared queue is empty.").assertDoesNotExist()
+        onNodeWithText("Shuffle").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aQueueOverTheAgeLimitSaysSo() = runComposeUiTest(900, 1200) {
+        sheet(ContentGate(max = ContentRating.SUGGESTIVE), listOf(explicit, explicit.copy(itemId = "y")))
+        onNodeWithText("Everything here is above your age limit.").assertExists()
+        onNodeWithText("Shuffle").assertIsNotEnabled()
     }
 
     @Test
