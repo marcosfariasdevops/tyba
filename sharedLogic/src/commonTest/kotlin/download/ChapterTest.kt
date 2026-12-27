@@ -17,8 +17,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
@@ -94,15 +96,20 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
     val failing = mutableSetOf<String>()
     val bodies = mutableMapOf<String, ByteArray>()
     var pagesFn: ((PlayItem) -> Pages)? = null
+
+    // why: answered on the thread that asks, so the requests are listed in the order the pages were started in
     val http = HttpClient(
-        MockEngine { req ->
-            val u = req.url.toString()
-            requests += u to req.headers["Referer"]
-            if (u in failing) {
-                respond("", HttpStatusCode.InternalServerError)
-            } else {
-                val b = bodies[u] ?: u.encodeToByteArray()
-                respond(b, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, b.size.toString()))
+        MockEngine.create {
+            dispatcher = UnconfinedTestDispatcher()
+            addHandler { req ->
+                val u = req.url.toString()
+                requests += u to req.headers["Referer"]
+                if (u in failing) {
+                    respond("", HttpStatusCode.InternalServerError)
+                } else {
+                    val b = bodies[u] ?: u.encodeToByteArray()
+                    respond(b, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, b.size.toString()))
+                }
             }
         },
     )
@@ -158,10 +165,20 @@ class ChapterTest {
         assertTrue(t.requests.all { it.second == "http://ref/" })
     }
 
+    @Test fun aSourceWithAFixedRateLimitGetsOnePageAtATime() = runBlocking<Unit> {
+        val t = ChapterEnv()
+        t.lib.prefs.set(rateLimitPref(SOURCE), RateLimit.Fixed(60))
+        t.pagesFn = { pagesOf("c1", 4) }
+        t.failing += t.pageUrls("c1", 4)[1]
+        t.m.download(chapter("c1"))
+        assertTrue(t.m.runNext())
+        assertEquals(t.pageUrls("c1", 4).take(2), t.requests.map { it.first })
+    }
+
     @Test fun aFailingPageLeavesTheRowQueuedWithThePagesBefore() = runBlocking<Unit> {
         val t = ChapterEnv()
         t.pagesFn = { pagesOf("c1", 4) }
-        t.failing += t.pageUrls("c1", 4)[2]
+        t.failing += t.pageUrls("c1", 4).drop(2)
         t.m.download(chapter("c1"))
         assertTrue(t.m.runNext())
         val r = t.row("c1")
@@ -173,7 +190,7 @@ class ChapterTest {
         val t = ChapterEnv()
         t.pagesFn = { pagesOf("c1", 4) }
         val urls = t.pageUrls("c1", 4)
-        t.failing += urls[2]
+        t.failing += urls.drop(2)
         t.m.download(chapter("c1"))
         t.m.runNext()
         t.failing.clear()
@@ -222,7 +239,7 @@ class ChapterTest {
         val t = ChapterEnv()
         t.pagesFn = { pagesOf("c1", 4) }
         val urls = t.pageUrls("c1", 4)
-        t.failing += urls[2]
+        t.failing += urls.drop(2)
         t.m.download(chapter("c1"))
         t.m.runNext()
         t.m.pause(SOURCE, "c1")
