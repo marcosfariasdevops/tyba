@@ -42,10 +42,27 @@ class ManifestStreamsTest {
         assertEquals(listOf(2, 1), pickManifestStreams(shared, 360, false))
         // why: each variant listed once for each group, so the first one at the height is in the program of one group alone
         val twice = listOf(audio(0, 72_000, 0, 2), audio(1, 125_000, 1, 3), video(2, 360, 0), video(3, 360, 1), video(4, 720, 2), video(5, 720, 3))
-        assertEquals(listOf(4, 1), pickManifestStreams(twice, null, false))
+        assertEquals(listOf(5, 1), pickManifestStreams(twice, null, false))
         // why: one more language beside the audio muxed into each variant
         val dubbed = listOf(audio(0, 125_000, 0, 1), video(1, 360, 0), audio(2, null, 0), video(3, 720, 1), audio(4, null, 1))
         assertEquals(listOf(1, 0), pickManifestStreams(dubbed, 360, false))
+    }
+
+    // why: a commentary or another language that every variant names must not win over the main audio muxed into the chosen one
+    @Test fun aRenditionThatIsNotTheBestOfAllGivesWayToTheChosenVariantsOwnAudio() {
+        val streams = listOf(audio(0, 96_000, 0, 1), video(1, 360, 0), audio(2, 64_000, 0), video(3, 720, 1), audio(4, 128_000, 1))
+        assertEquals(listOf(1, 2), pickManifestStreams(streams, 360, false))
+        assertEquals(listOf(3, 4), pickManifestStreams(streams, 720, false))
+        // why: with none of its own, the program's rendition
+        assertEquals(listOf(1, 0), pickManifestStreams(streams.filter { it.index != 2 }, 360, false))
+    }
+
+    @Test fun amongVideosOfOneHeightTheOneWithTheBestAudioIsTaken() {
+        val streams = listOf(video(0, 360, 0), audio(1, 64_000, 0), video(2, 360, 1), audio(3, 128_000, 1))
+        assertEquals(listOf(2, 3), pickManifestStreams(streams, null, false))
+        assertEquals(listOf(2, 3), pickManifestStreams(streams, 240, false))
+        val unknown = streams.map { it.copy(bitrate = null) }
+        assertEquals(listOf(0, 1), pickManifestStreams(unknown, null, false))
     }
 
     @Test fun aVideoWithoutAudioInItsProgramTakesTheBestOfAll() {

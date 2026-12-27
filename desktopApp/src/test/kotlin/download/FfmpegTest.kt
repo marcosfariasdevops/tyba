@@ -61,11 +61,11 @@ class FfmpegTest {
     @Test fun theStreamsOfEachShapeOfManifest() {
         // why: audio muxed into each variant, without a bitrate (MPEG-TS) and with one (fMP4)
         assertEquals(listOf(listOf(0, 1), listOf(2, 3), listOf(4, 5)), listOf(360, 480, 720).map { picked("ts-variants", it) })
-        assertEquals(listOf(0, 1), picked("fmp4-variants", 360))
+        assertEquals(listOf(2, 3), picked("fmp4-variants", 360))
         // why: two renditions every variant names, one of them a description
         assertEquals(listOf(listOf(2, 1), listOf(3, 1)), listOf(360, 720).map { picked("renditions", it) })
         assertEquals(listOf(listOf(2, 0), listOf(3, 1)), listOf(360, 720).map { picked("groups-per-variant", it) })
-        assertEquals(listOf(listOf(2, 1), listOf(4, 1)), listOf(360, 720).map { picked("variants-per-group", it) })
+        assertEquals(listOf(listOf(3, 1), listOf(5, 1)), listOf(360, 720).map { picked("variants-per-group", it) })
         assertEquals(listOf(listOf(1, 0), listOf(3, 0)), listOf(360, 720).map { picked("extra-language", it) })
         assertEquals(listOf(listOf(0, 3), listOf(1, 3)), listOf(360, 720).map { picked("dash", it) })
         assertEquals(listOf(3), picked("dash", null, audioOnly = true))
