@@ -5,6 +5,13 @@ import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.defaultScrollbarStyle
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollbarAdapter
@@ -15,7 +22,10 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
 @Composable
@@ -62,6 +72,35 @@ actual fun ListScrollbar(state: LazyListState, modifier: Modifier) {
 actual fun ListScrollbar(state: ScrollState, modifier: Modifier) {
     VerticalScrollbar(rememberScrollbarAdapter(state), modifier, style = themedScrollbar())
 }
+
+@Composable
+actual fun SideListScrollbar(state: ScrollState, modifier: Modifier) = Gutter(rememberScrollbarAdapter(state), modifier)
+
+@Composable
+actual fun SideListScrollbar(state: LazyListState, modifier: Modifier) = Gutter(rememberScrollbarAdapter(state), modifier)
+
+@Composable
+actual fun SideListScrollbar(state: LazyGridState, modifier: Modifier) = Gutter(rememberScrollbarAdapter(state), modifier)
+
+@Composable
+private fun Gutter(adapter: ScrollbarAdapter, modifier: Modifier) {
+    val pointer = remember { MutableInteractionSource() }
+    val drag = remember { MutableInteractionSource() }
+    val hovered by pointer.collectIsHoveredAsState()
+    val dragged by drag.collectIsDraggedAsState()
+    // why: the whole gutter is hovered, not the thin bar alone, so the bar has widened before the pointer reaches it
+    Box(modifier.width(Sizes.listGutter).hoverable(pointer), contentAlignment = Alignment.Center) {
+        VerticalScrollbar(
+            adapter,
+            Modifier.fillMaxHeight().testTag("side-list-scrollbar"),
+            style = themedScrollbar().copy(thickness = if (hovered || dragged) WIDE else THIN),
+            interactionSource = drag,
+        )
+    }
+}
+
+private val THIN = 4.dp
+private val WIDE = 8.dp
 
 // why: the default thumb is black at 12% and 50%, which vanishes on a dark surface; the theme's onSurface shows on both
 @Composable

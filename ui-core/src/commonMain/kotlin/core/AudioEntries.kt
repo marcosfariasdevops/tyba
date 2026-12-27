@@ -67,8 +67,8 @@ import org.jetbrains.compose.resources.stringResource
 private val AUDIO_HEIGHT = 72.dp
 private val MARK = 16.dp
 
-/** Whether [entries] have pictures of their own: one cover repeated on every row, or the work's [poster], tells nothing apart. */
-internal fun ownArt(entries: List<PlayItem>, poster: String?): Boolean = (entries.mapNotNull { it.thumbnail }.toSet() - setOfNotNull(poster)).size > 1
+/** Whether entries with these [thumbnails] have pictures of their own: one cover repeated on every row, or the work's [poster], tells nothing apart. */
+internal fun ownArt(thumbnails: Set<String>, poster: String?): Boolean = thumbnails.size - (if (poster in thumbnails) 1 else 0) > 1
 
 /** There is a list to search and order: more than one entry, or one the tools have already narrowed. */
 internal val SeriesBody.hasListTools: Boolean get() = searchable && ((page?.items?.size ?: 0) > 1 || tools.open || tools.view.changes)
@@ -104,11 +104,10 @@ internal fun LazyGridScope.audioTools(b: SeriesBody, layout: GridLayout, barTool
 
 /** The loaded entries of [page] as rows, one column at every width: tracks, episodes or the parts of a book (docs/ui.md). */
 internal fun LazyGridScope.audioEntries(b: SeriesBody, page: SectionPage, layout: GridLayout, open: (PlayItem) -> Unit) {
-    val published = page.walk.items.associate { it.id to it.publishedAtMillis }
-    val art = ownArt(page.items, b.info?.series?.poster)
+    val art = ownArt(page.thumbnails, b.info?.series?.poster)
     val entries = b.listed
     if (entries.isEmpty()) return item(key = "no-match", span = { GridItemSpan(maxLineSpan) }) { NoEntryMatches(b.tools) }
-    items(entries, key = { it.itemId }, span = { GridItemSpan(maxLineSpan) }, contentType = { "entry" }) { AudioEntryRow(b, page, it, published[it.itemId], art, layout, open) }
+    items(entries, key = { it.itemId }, span = { GridItemSpan(maxLineSpan) }, contentType = { "entry" }) { AudioEntryRow(b, page, it, page.publishedAt[it.itemId], art, layout, open) }
 }
 
 /** How long an entry is, in minutes; a track, and what is shorter than a minute, to the second. */

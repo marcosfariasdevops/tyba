@@ -120,7 +120,10 @@ internal fun WireGuardConfig.wireproxyConfig(endpoint: String, socksPort: Int, u
         appendLine("DNS = ${dns.ifEmpty { listOf("1.1.1.1") }.joinToString(", ")}")
         mtu?.let { appendLine("MTU = $it") }
         // why: wireproxy's /readyz answers 200 without a handshake unless it pings through the tunnel, so a dead tunnel looked up
-        checkAlive()?.let { appendLine("CheckAlive = $it") }
+        checkAlive()?.let {
+            appendLine("CheckAlive = $it")
+            appendLine("CheckAliveInterval = $CHECK_ALIVE_SECONDS")
+        }
         appendLine()
         appendLine("[Peer]")
         appendLine("PublicKey = ${padded(peer.publicKey)}")
@@ -143,6 +146,10 @@ internal fun WireGuardConfig.wireproxyConfig(endpoint: String, socksPort: Int, u
 
 private const val CHECK_ALIVE_V4 = "1.1.1.1"
 private const val CHECK_ALIVE_V6 = "2606:4700:4700::1111"
+
+// why: wireproxy pings for as long as it runs, and only the start needs it: its default of 5 s wakes the radio for nothing, while the
+// 25 s of the keepalive would leave one ping in the 15 s that a start waits, so a single lost packet would fail it
+private const val CHECK_ALIVE_SECONDS = 10
 
 private fun isIpv4Address(cidr: String): Boolean = ':' !in cidr.substringBefore('/')
 

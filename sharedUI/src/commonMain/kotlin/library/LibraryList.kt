@@ -29,7 +29,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.family
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionGroup
@@ -37,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionListHeading
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionTone
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SideListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.library_lists
@@ -116,7 +116,7 @@ private fun LibraryColumn(padding: PaddingValues, selectable: Boolean, content: 
     Box(Modifier.fillMaxSize()) {
         val column = Modifier.fillMaxSize().verticalScroll(scroll).padding(padding)
         Column(if (selectable) column.selectableGroup() else column, content = content)
-        ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+        SideListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
 

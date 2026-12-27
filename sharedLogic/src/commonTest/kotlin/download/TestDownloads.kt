@@ -41,4 +41,5 @@ internal fun downloadManager(
     systemLanguage = systemLanguage,
     resolve = resolve,
     pages = pages,
+    network = library.network,
 )

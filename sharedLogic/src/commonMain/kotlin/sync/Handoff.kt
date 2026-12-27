@@ -70,10 +70,13 @@ public class Handoff(
     private var published: RemotePlayback? = null
     private var storedAt = 0L
 
-    private data class Prepared(val key: String, val from: RemotePlayback, val handedOver: Boolean)
+    /** [before]: the key of what was on the player when it was asked for this item, and [shown]: the player has shown it since. */
+    private data class Prepared(val key: String, val from: RemotePlayback, val handedOver: Boolean, val before: String?, val shown: Boolean = false)
 
     public suspend fun run(onEvent: suspend (HandoffEvent) -> Unit): Unit = coroutineScope {
-        // why: read before any child starts, so a request that arrives before the collector below subscribes (the first child can hold the thread on a Room call) is still seen; drop(1) took it for the baseline and the pause never happened (#793)
+        // why: read before any child starts, so a request that arrives before the collector below subscribes (the first child
+        // can hold the thread on a Room call) is still seen; drop(1) took it for the baseline and the pause never happened
+        // (#793)
         val seen = pauseRequests.value
         launch { combine(controller.nowPlaying, controller.engine.state) { np, s -> np?.takeUnless { it.passes(s.durationMillis) } to s }.collect { (np, s) -> onLocal(np, s.positionMillis, s.playing, s.started) } }
         launch {
@@ -91,8 +94,8 @@ public class Handoff(
 
     private suspend fun onLocal(np: NowPlaying?, position: Long, playing: Boolean, started: Boolean) {
         val p = prepared
-        // why: a comic goes to the reader and never becomes nowPlaying, so an empty player does not mean the user left it
-        if (p != null && np?.item?.key() != p.key && !(p.handedOver && np == null)) {
+        if (p != null && np?.item?.key() == p.key) prepared = p.copy(shown = true)
+        if (p != null && left(p, np, playing)) {
             // why: the peer's next Now must not bring back what the user closed
             dismissed = p.key
             prepared = null
@@ -120,6 +123,20 @@ public class Handoff(
         }
     }
 
+    /** Whether the user closed or replaced [p], when [np] is on the player. */
+    private fun left(p: Prepared, np: NowPlaying?, playing: Boolean): Boolean {
+        val key = np?.item?.key()
+        return when {
+            key == p.key -> false
+
+            // why: a comic goes to the reader and never becomes nowPlaying, so an empty player does not mean the user left it
+            p.handedOver -> np != null
+
+            // why: the player takes a moment to show what it was asked for, and until then it tells what was there before (#2104)
+            else -> p.shown || playing || key != p.before
+        }
+    }
+
     private fun publish(p: RemotePlayback?) {
         published = p
         sync.publish(p)
@@ -143,7 +160,7 @@ public class Handoff(
         }
         if (key == dismissed) return null
         dismissed = null
-        prepared = Prepared(key, newest, Opening.of(newest.item.toPlayItem()) != Opening.Play)
+        prepared = Prepared(key, newest, Opening.of(newest.item.toPlayItem()) != Opening.Play, before = np?.item?.key())
         // why: a comic has no time to seek to; the reader resumes its page from history
         val start = if (newest.item.type.seeksByTime) expected(newest) else null
         controller.prepare(newest.item.toPlayItem(), start)

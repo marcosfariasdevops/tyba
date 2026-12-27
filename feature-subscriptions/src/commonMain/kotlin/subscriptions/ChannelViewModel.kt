@@ -263,7 +263,7 @@ class ChannelViewModel(
 
     /** Subscribes to the channel under [creator]'s name and avatar, in the groups [ticked] and the new groups [pending]. */
     suspend fun subscribe(creator: CreatorRef, ticked: Set<Long>, pending: List<String>) {
-        subscriptions.subscribe(source, creator, ticked, pending)
+        subscriptions.subscribe(source, creator, ticked, pending, awaitFetch = false)
     }
 
     /** Stores [mode] as when [sub]'s new uploads notify. */

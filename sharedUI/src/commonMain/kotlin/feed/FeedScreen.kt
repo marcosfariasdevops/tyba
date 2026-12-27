@@ -109,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkBucket
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
@@ -139,8 +140,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneMainOnly
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
@@ -276,7 +275,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val applied = state.applied.map { if (it is AppliedChoice.Highlight && !named) it.copy(work = null) else it }
     val filter = state.scope
     val pager = viewModel.list
-    val zone = remember { TimeZone.currentSystemDefault() }
+    val zone = remember { systemTimeZone() }
     LifecycleResumeEffect(viewModel) {
         viewModel.onResume()
         onPauseOrDispose { }
@@ -524,11 +523,11 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         toggle = searching,
                     ),
                 ) {
-                    if (roomy && !subs.isNullOrEmpty()) filterAction(applied.size, filtersOpen, toggleEditor)
-                    SfwAction(state.sfw, viewModel::setSfw)
-                    val subscriptionsWait = tight && (state.sfw.on || fontScale >= LARGE_FONT)
-                    if (!subscriptionsWait) BarAction(Icons.Outlined.Subscriptions, stringResource(CoreRes.string.nav_subscriptions), onOpenSubscriptions)
+                    // why: first, so no other button moves under a press when a round starts or ends
                     if (refreshing && !tight) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), viewModel::stopRefresh)
+                    if (roomy && !subs.isNullOrEmpty()) filterAction(applied.size, filtersOpen, toggleEditor)
+                    val subscriptionsWait = tight && fontScale >= LARGE_FONT
+                    if (!subscriptionsWait) BarAction(Icons.Outlined.Subscriptions, stringResource(CoreRes.string.nav_subscriptions), onOpenSubscriptions)
                     OverflowAction { close ->
                         if (subscriptionsWait) {
                             OverflowItem(stringResource(CoreRes.string.nav_subscriptions), Icons.Outlined.Subscriptions) {
@@ -552,10 +551,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         OverflowItem(stringResource(Res.string.feed_refresh_all), Icons.Default.Refresh, enabled = !refreshing) {
                             close()
                             refresh(RefreshMode.ALL)
-                        }
-                        SfwItem(state.sfw) { on ->
-                            close()
-                            viewModel.setSfw(on)
                         }
                         // why: Also new belongs to Recent, and a picked media type has none to show or hide
                         if (!inbox && !state.kind.isFamily) {
@@ -619,7 +614,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 pending > 0 ->
                                     EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(CoreRes.string.filter_clear), onAction = viewModel::clearFilters)
 
-                                else -> GateOrEmpty(rememberHiddenBy(StoredList.Inbox, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
+                                else -> GateOrEmpty(rememberHiddenBy(StoredList.Inbox, viewModel::hiddenBy), { viewModel.turnSfwOff() }) {
                                     EmptyState(Icons.Default.DoneAll, stringResource(Res.string.feed_inbox_caught_up))
                                 }
                             }
@@ -685,7 +680,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 FeedView.NO_SUBSCRIPTIONS ->
                                     EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
 
-                                FeedView.FILTERED_EMPTY -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
+                                FeedView.FILTERED_EMPTY -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.turnSfwOff() }) {
                                     if (searched.isNotEmpty()) {
                                         EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
                                     } else {
@@ -696,7 +691,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 FeedView.ALL_WATCHED ->
                                     EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { viewModel.hideWatched(false) })
 
-                                FeedView.NO_ITEMS -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
+                                FeedView.NO_ITEMS -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.turnSfwOff() }) {
                                     EmptyState(
                                         if (comics) Icons.AutoMirrored.Outlined.MenuBook else Icons.Outlined.Subscriptions,
                                         if (comics) stringResource(Res.string.feed_empty_comics) else pluralStringResource(Res.plurals.feed_empty_recent, state.window.days, state.window.days),

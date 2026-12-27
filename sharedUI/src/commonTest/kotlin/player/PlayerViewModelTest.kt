@@ -92,7 +92,7 @@ class PlayerViewModelTest {
         graph.mediaLinkRepository,
         testItemActions(graph),
         LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
-        AutoloadUseCase(graph.channels),
+        UpNextUseCase(graph.channels),
         TitleLanguagesUseCase(graph.sourceCalls),
         graph.channels,
         graph.get(),

@@ -98,9 +98,9 @@ class Navigator(
         openSettings(SettingsSection.AI)
     }
 
-    /** The Settings entry of the bar or rail: opens Settings where it was left. */
+    /** The Settings entry of the bar or rail: opens Settings where it was left, or goes back from a page opened over it. */
     fun selectSettings() {
-        if (!inSettings) openSettings(settingsSection?.category)
+        if (inSettings) stack.popToRoot() else openSettings(settingsSection?.category)
     }
 
     /** Shows the Library on its Downloads. */

@@ -45,3 +45,6 @@ internal expect fun parseCookieExpiryMillis(text: String): Long?
  * with an offset or in UTC, then hand-written forms; null when none reads it.
  */
 internal expect fun parseFeedDateMillis(v: String, rfc: String, zones: Map<String, String>): Long?
+
+/** The zone the system is set to. Use this, not `TimeZoneContext.System`, which on the JVM cannot read ids such as EST (#2096). */
+public expect fun systemTimeZone(): TimeZone

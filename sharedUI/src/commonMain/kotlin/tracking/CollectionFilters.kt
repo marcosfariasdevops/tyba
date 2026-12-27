@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +46,7 @@ internal fun CollectionStatusChips(statuses: List<TrackStatus>, counts: Map<Trac
     val single = picks.singleStatus
     // why: an icon button is 48dp around a 24dp icon, so this puts the icon under the last one of the bar
     Row(Modifier.fillMaxWidth().padding(end = if (action == null) 0.dp else (margin - 12.dp).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
-        val choices = listOf(Choice<TrackStatus?>(null, stringResource(CoreRes.string.feed_kind_all), "$COLLECTION_TAG-status-all", counts?.values?.sum())) + statuses.map { Choice(it, trackStatusLabel(it, type), "$COLLECTION_TAG-status-${it.name}", counts?.let { c -> c[it] ?: 0 }) }
+        val choices = listOf(Choice<TrackStatus?>(null, stringResource(CoreRes.string.feed_kind_all), "$COLLECTION_TAG-status-all", counts?.values?.sum(), Icons.Outlined.VideoLibrary)) + statuses.map { Choice(it, trackStatusLabel(it, type), "$COLLECTION_TAG-status-${it.name}", counts?.let { c -> c[it] ?: 0 }, it.icon) }
         // why: several statuses, or one left out, are no single choice, so no chip reads as picked and the chips below say what holds
         val custom = single == null && picks.only(FacetKind.STATUS).activeCount > 0
         ChoiceChips(choices, single, onPick, Modifier.weight(1f), startMargin = margin, endMargin = if (action == null) margin else Spacing.xs, custom = custom)

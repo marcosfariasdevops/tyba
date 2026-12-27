@@ -119,7 +119,7 @@ internal class AppViewModel(
         { source -> prefs.thumbnailQualityNow(source, images.device.metered.value) },
     )
 
-    /** Turns safe-for-work mode on or off (the shortcut). */
+    /** Turns safe-for-work mode on or off (the shortcut and the filters' switch and chip). */
     fun setSfwMode(on: Boolean) {
         viewModelScope.launch { prefs.set(SfwModePref, on) }
     }

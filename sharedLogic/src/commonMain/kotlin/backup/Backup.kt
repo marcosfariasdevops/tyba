@@ -46,9 +46,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.format
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toInstant
@@ -601,9 +603,9 @@ public fun backupFileName(nowMillis: Long): String = "tyba-backup-${Instant.from
 private val autoBackupName = Regex("""tyba-backup-(\d{4}-\d{2}-\d{2}-\d{4})(Z?)\.json\.gz""")
 
 /** The files of [names] that [backupFileName] could have written and are older than the newest [keep]. */
-internal fun backupsToPrune(names: List<String>, keep: Int, zone: TimeZone = TimeZone.currentSystemDefault()): List<String> = // why: old names are local time and new ones UTC, so each is read as an instant before the newest are picked
+internal fun backupsToPrune(names: List<String>, keep: Int, zone: TimeZone = systemTimeZone()): List<String> = // why: old names are local time and new ones UTC, so each is read as an instant before the newest are picked
     names.mapNotNull { name ->
         val m = autoBackupName.matchEntire(name) ?: return@mapNotNull null
         val stamp = LocalDateTime.parse(m.groupValues[1], fileStamp)
-        name to (if (m.groupValues[2] == "Z") stamp.toInstant(TimeZone.UTC) else stamp.toInstant(zone))
+        name to (if (m.groupValues[2] == "Z") stamp.toInstant(TimeZone.UTC) else stamp.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE))
     }.sortedWith(compareByDescending<Pair<String, Instant>> { it.second }.thenByDescending { it.first }).drop(keep).map { it.first }

@@ -30,4 +30,5 @@ public fun DownloadManager(
     scope = scope,
     http = http,
     systemLanguage = systemLanguage,
+    network = graph.network,
 )

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.DEFAULT_BACKUP_SECTIONS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
@@ -66,10 +67,13 @@ class UnchangedFeedsTest {
     private var holds: suspend (String) -> Unit = {}
     private val asked = ArrayList<Pair<String, Headers>>()
 
+    // why: a round asks its feeds at once, and an ArrayList loses one of two appends
+    private val recording = newLock()
+
     private val lib = testGraph(
         HttpClient(
             MockEngine { req ->
-                asked += req.url.toString() to req.headers
+                recording.withLock { asked += req.url.toString() to req.headers }
                 holds(req.url.toString())
                 if (rotatesTag) etag = "\"r${asked.size}\""
                 val target = movedTo

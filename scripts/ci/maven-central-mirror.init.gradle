@@ -1,0 +1,23 @@
+// CI only: puts Google's mirror of Maven Central first in the dependency repositories of every settings file whose repositories do not
+// include the plugin portal (.github/actions/gradle copies it into the Gradle user home's init.d; docs/build-performance.md)
+// why: Gradle verifies every artifact against gradle/verification-metadata.xml (ADR 0022), which holds what a local build resolves.
+// The mirror serves Central's files, but a plugin published to both the plugin portal and Central can differ between them (a plugin
+// marker POM, compose-gradle-plugin's Gradle module file), so wherever a local build asks the portal (plugins, build-logic's
+// dependencies) CI asks it too
+def addMirror = { repositories ->
+  if (repositories.any { it.name == 'Gradle Central Plugin Repository' }) return
+  def mirror = repositories.maven {
+    name = 'mavenCentralMirror'
+    url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+    content {
+      excludeGroupByRegex('androidx.*')
+      excludeGroupByRegex('com\\.android.*')
+      excludeGroupByRegex('com\\.google\\.(android|firebase|gms|testing\\.platform).*')
+    }
+  }
+  repositories.remove(mirror)
+  repositories.add(0, mirror)
+}
+settingsEvaluated { settings ->
+  addMirror(settings.dependencyResolutionManagement.repositories)
+}

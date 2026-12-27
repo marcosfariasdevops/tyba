@@ -95,6 +95,9 @@ jobs:
           PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: python3 scripts/check/pr-policy.py
+      # why: no Gradle task runs the skills' own Python tests; they take seconds, so they run on every pull request and push
+      - name: skill tests
+        run: for d in .agents/skills/*/tests; do python3 -B -m unittest discover -s "$d" || exit 1; done
       # why: validates .agent-scopes.toml so delegated units do not fail on stale module paths
       - name: scopes
         run: python3 scripts/check/scopes.py
@@ -128,6 +131,13 @@ jobs:
       - name: agents
         continue-on-error: ${{ env.FIXED_COMMIT != '' }}
         run: sh scripts/check/agents.sh
+      # why: Gradle fails every build that resolves an artifact gradle/verification-metadata.xml does not list; this names the script that
+      # regenerates it in seconds, before the Gradle jobs fail on it (ADR 0022)
+      - name: verification
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: sh scripts/check/verification.sh "origin/$BASE_REF"
       # why: scripts/check/fast.sh (the pre-push hook) pins the ktlint jar by checksum; a ktlint bump that misses the pin fails here
       - name: ktlint pin
         run: sh scripts/check/fast.sh --pin
@@ -276,6 +286,7 @@ jobs:
           name: reports-static
           path: |
             */build/reports
+            build-logic/convention/build/reports
             */build/outputs/roborazzi
           if-no-files-found: ignore
           retention-days: 7
@@ -334,6 +345,7 @@ jobs:
           name: reports-tests
           path: |
             */build/reports
+            build-logic/convention/build/reports
             */build/outputs/roborazzi
           if-no-files-found: ignore
           retention-days: 7
@@ -530,7 +542,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports-compile-${{ matrix.side }}
-          path: '*/build/reports'
+          path: |
+            */build/reports
+            build-logic/convention/build/reports
           if-no-files-found: ignore
           retention-days: 7
       # why: the two sides share the job's cache keys, so the JVM one, which the next push's tests come from, saves
@@ -650,7 +664,9 @@ jobs:
           cache-disabled: true
           # why: its ForceDependencyResolutionPlugin makes the root project's task depend on every subproject's, which Isolated
           # Projects refuses (gradle/github-dependency-graph-gradle-plugin#109, open); this job only reads the dependency graph
-          additional-arguments: -Dorg.gradle.isolated-projects=false
+          # why: the action applies its own plugin from the plugin portal through an init script, at a version it picks, which
+          # gradle/verification-metadata.xml does not list; lenient verification reports it and goes on (ADR 0022)
+          additional-arguments: -Dorg.gradle.isolated-projects=false -Dorg.gradle.dependency.verification=lenient
 
   # why: the one check branch protection requires; a job skipped because the change does not affect it, or because the light gate
   # replaces it, counts as passed, and one skipped with work to do does not (scripts/ci/gate.sh)

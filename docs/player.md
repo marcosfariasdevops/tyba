@@ -26,7 +26,7 @@ sequenceDiagram
         UI->>PC: retry() runs the same start with push = false
     else resolved
         Lib-->>PC: ResolvedMedia
-        PC->>HR: resumePosition(item)
+        PC->>HR: resumePosition(item), resumePartPosition for a part, neither with a startMillis
         PC->>Eng: load(MediaSource) then play()
         opt streams came first and the item plays alone
             Lib-->>PC: ResolvedMedia.later: the detail, put on NowPlaying without a load
@@ -78,7 +78,7 @@ flowchart TB
 
 - Code: `PlaylistRepository.kt` in `sharedLogic/src/commonMain/kotlin/playlists/`, built by Koin in `repositoryModule` over the database, `ContentGatekeeper`, `ChannelRepository`, `FeedWrites`, `SourceCalls` and the clock (playlists: the built-ins and their creation (`ensureBuiltins`), the user's own, smart playlists (`FeedWrites.collectSmart` collects into them from the feed), synced playlists, their folders and the remote playlist thumbnails).
 - Code: `QueueRepository.kt` in `sharedLogic/src/commonMain/kotlin/queue/`, built by Koin from the database and `ContentGatekeeper` (the play queue: enqueue, play next and undo, reorder, remove and restore, the pointer the player advances and retreats, and the player's view of it (`navigationQueue`)).
-- Code: `StreamRepository.kt` in `sharedLogic/src/commonMain/kotlin/stream/` (built by Koin from the source calls, the downloads and feed DAOs, history, channels, extensions, the segment and vote providers of `integrations`, the settings and the HTTP client) resolves what an item plays (`resolveMedia`), a podcast's chapters and transcript (`podcastExtras`) and an audiobook's place at its source, reads finished downloads back from disk (`localMedia`, `localPages`, `localBook`) and applies the archive rules (`archivePlan`), reads captions as a transcript (`captionLines`), offers the comment surfaces, comments and time-synced comments (`commentSurfaces`, `hasComments`, `commentSorts`, `commentThreads`, `hasTimedComments`, `timedComments`), fetches skip segments (`fetchSegments`, `segmentActions`, `segmentColors`) and runs the DeArrow and Return YouTube Dislike lookups with their servers (`deArrowConfig`, `dislikeVotes`, `integrationServer`, `setIntegrationServer`).
+- Code: `StreamRepository.kt` in `sharedLogic/src/commonMain/kotlin/stream/` (built by Koin from the source calls, the downloads and feed DAOs, history, channels, extensions, the segment and vote providers of `integrations`, the settings and the HTTP client) resolves what an item plays (`resolveMedia`), a podcast's chapters and transcript (`podcastExtras`) and an audiobook's place at its source, reads finished downloads back from disk (`localMedia`, `localPages`, `localBook`) and applies the archive rules (`archivePlan`), reads captions as a transcript (`captionLines`), offers the comment surfaces, comments and time-synced comments (`commentSurfaces`, `hasComments`, `commentSorts`, `commentThreads`, `hasTimedComments`, `timedComments`), fetches skip segments (`fetchSegments`, `segmentActions`, `segmentColors`) and runs the DeArrow and Return YouTube Dislike lookups with their servers (`deArrowConfig`, `dislikeVotes`, `setIntegrationServer`).
 
 ## Controls
 

@@ -460,6 +460,7 @@ private fun AlbumCard(body: MediaPageBody, work: TrackedWork, modifier: Modifier
     Box(modifier) {
         TrackedCard(
             work,
+            work.type,
             collection.reading[SubKey(work.source, work.seriesId)],
             collection.scaleOf(work.type),
             collection.covers[work.source to work.seriesId],

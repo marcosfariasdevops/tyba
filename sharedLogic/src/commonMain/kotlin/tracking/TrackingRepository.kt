@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.work
@@ -56,7 +57,7 @@ public interface TrackingRepository {
     public suspend fun save(row: TrackedWork)
 
     /** Moves a tracked work to [status] from a list's menu, with the dates [withStatus] sets. */
-    public suspend fun setStatus(source: String, seriesId: String, status: TrackStatus, zone: TimeZone = TimeZone.currentSystemDefault())
+    public suspend fun setStatus(source: String, seriesId: String, status: TrackStatus, zone: TimeZone = systemTimeZone())
 
     /** Drops the tracked row of [source]/[seriesId] with its imported progress and tracker records. */
     public suspend fun untrack(source: String, seriesId: String)
@@ -71,7 +72,7 @@ public interface TrackingRepository {
      * Once per device (docs/library.md): series with finished episodes become In progress (Completed when every entry of an ended series is finished),
      * started on their earliest watch. Rows already tracked stay as they are.
      */
-    public suspend fun seedOnce(zone: TimeZone = TimeZone.currentSystemDefault())
+    public suspend fun seedOnce(zone: TimeZone = systemTimeZone())
 
     /** At every start: copies a stored user-wide score scale from before #250 onto every type without its own, then deletes it. Does nothing without the old row. */
     public suspend fun seedScoreScales()
@@ -101,7 +102,7 @@ public interface TrackingRepository {
      * Brings the one series [items] belong to in step after their history rows changed: progress recounted, status moved (docs/library.md). [finishedNow]: they
      * just became finished. No-op for anything but episodes.
      */
-    public suspend fun trackAfterHistory(items: List<PlayItem>, finishedNow: Boolean, zone: TimeZone = TimeZone.currentSystemDefault())
+    public suspend fun trackAfterHistory(items: List<PlayItem>, finishedNow: Boolean, zone: TimeZone = systemTimeZone())
 
     /** Recounts a tracked work's progress after an episode left history; its status stays. */
     public suspend fun recountTracked(source: String, seriesId: String)
