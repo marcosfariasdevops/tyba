@@ -85,10 +85,11 @@ class Navigator(
         moved()
     }
 
-    /** Opens Settings on [section]: its category's page, landed on the section's header (docs/ui.md). */
+    /** Opens Settings on [section]: its category's page, landed on the section's header (docs/ui.md). A page left open over Settings closes, as it would cover the section. */
     fun openSettings(section: SettingsSection) {
         settingsSection = section
         stack.switchTo(SettingsRoute)
+        stack.popToRoot()
         moved()
     }
 
@@ -98,8 +99,8 @@ class Navigator(
         openSettings(SettingsSection.AI)
     }
 
-    /** Opens the history of translations, on the translation [entry] when it is given. */
-    fun openTranslationHistory(entry: String? = null) = openTranslation(TranslationFocus.History(entry))
+    /** Opens the history of translations, on the translation [entry] when it is given; Back returns to the page that led to it. */
+    fun openTranslationHistory(entry: String? = null) = open(TranslationHistoryRoute(entry), singleTop = true)
 
     /** The Settings entry of the bar or rail: opens Settings where it was left, or goes back from a page opened over it. */
     fun selectSettings() {
