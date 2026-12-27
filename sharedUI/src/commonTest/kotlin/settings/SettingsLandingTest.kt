@@ -37,6 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderDraft
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
@@ -118,7 +120,7 @@ class SettingsLandingTest : UiTest() {
         // why: what runs the test decides whether these two show (SettingsInventoryTest); a device's name is not asked in a row of its own, but its button always shows
         val either = setOf(Setting.bookHyphenation, Setting.a11yCcScope)
         // why: the AI limits are on a page of the AI page, which a hit opens
-        val opened = setOf(Setting.devicesName, Setting.aiDailyLimit, Setting.aiMaxLength)
+        val opened = setOf(Setting.devicesName, Setting.aiDailyLimit, Setting.aiMaxLength, Setting.aiMetered)
         val expected = (conditionalSettings + pages - opened - either).filter { it.shownOn(desktop) }
         assertEquals(expected.map { it.id }.sorted(), (passed - either).map { it.id }.sorted())
     }
@@ -157,12 +159,13 @@ class SettingsLandingTest : UiTest() {
         override fun requestWifiName() = Unit
     }
 
-    // why: the state each of these rows waits for: sync on and listening, a folder for the automatic backups, a hidden channel, a list of Wi-Fi networks, AI on
+    // why: the state each of these rows waits for: sync on and listening, a folder for the automatic backups, a hidden channel, a list of Wi-Fi networks, AI on with a provider
     @Test fun aRowThatShowsOnlyInSomeStateTakesTheHitInIt() = runComposeUiTest(1300, 2400) {
         val graph = testGraph()
         try {
             runBlocking {
                 graph.prefs.set(AiEnabledPref, true)
+                graph.get<TranslationProviders>().save(ProviderDraft(name = "Home", baseUrl = "http://127.0.0.1:11434/v1", model = "m1"))
                 graph.prefs.set(SyncOnPref, true)
                 graph.prefs.set(AutoBackupFolderPref, "/backups")
                 graph.prefs.set(HiddenChannelsPref, listOf(HiddenChannel("src", "noisy", "Noisy")))

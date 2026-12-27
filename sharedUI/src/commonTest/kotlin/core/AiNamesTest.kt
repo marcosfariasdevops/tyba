@@ -1,0 +1,215 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.UpNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderDraft
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.FakeSessionControl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Participant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionQueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
+import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.ComicWorkCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.HighlightCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayerEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.HudTopActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.HudTopChrome
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.OpenVideoDetails
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.emptyQueue
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
+import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchQueueSheet
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
+
+/** docs/ui.md, text translated by AI: every place that names a work or what plays, besides the cards and pages of AiTranslationTest. */
+@OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
+class AiNamesTest : UiTest() {
+    /** Answers each text with "<text> PT", also in a list. */
+    private val http = HttpClient(MockEngine) {
+        followRedirects = false
+        engine {
+            addHandler { request ->
+                val text = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject.getValue("messages").jsonArray.last().jsonObject.getValue("content").jsonPrimitive.content
+                val reply = if (text.startsWith("[")) Json.encodeToString(Json.decodeFromString<List<String>>(text).map { "$it PT" }) else "$text PT"
+                respond("""{"model":"m1","choices":[{"message":{"content":${JsonPrimitive(reply)}}}]}""")
+            }
+        }
+    }
+
+    private val item = PlayItem("c.ext", "e1", ContentType.VIDEO, "Low water", "https://c.test/e1", creatorId = "ch", creatorName = "Harbor", thumbnail = "https://c.test/e1.png", entry = EntryRef("m", "Lighthouse", section = 1, number = 2.0), contentRating = ContentRating.SAFE)
+
+    /** A graph that translates English to Portuguese, with a series "Lighthouse" and an entry "Low water" in English. */
+    private suspend fun graph(): TestGraph = testFixture(newGraph = { db, clock -> coreTestGraph(http, db = db, clock = clock, defaultDispatcher = Dispatchers.Unconfined) }).graph.also {
+        it.prefs.set(AiEnabledPref, true)
+        it.prefs.set(KeptLanguagesPref, "pt")
+        it.prefs.set(OtherLanguagesPref, "pt-BR")
+        it.get<TranslationProviders>().save(ProviderDraft(name = "Home server", baseUrl = "http://127.0.0.1:11434/v1", model = "m1"))
+        it.db.textVariants().upsert(TextVariant("c.ext", "m", "en", "Lighthouse", null, 0, TextVariantKind.SERIES))
+        it.db.textVariants().upsert(TextVariant("c.ext", "e1", "en", "Low water", null, 0))
+    }
+
+    private fun ComposeUiTest.waitForText(text: String) = waitUntilAtLeastOneExists(hasText(text, substring = true) or hasContentDescription(text, substring = true), 10_000)
+
+    @Test fun historyKeepsTheWorkOfACard() = runComposeUiTest(420, 1200) {
+        val graph = graph()
+        setContent { TestHost(graph) { MediaRow(MediaItemUi(item), testItemActions(graph).menuEvents(), {}) } }
+        waitForText("Low water PT")
+        val entry = graph.db.translationHistory().page(field = "title", limit = 10, offset = 0).first { it.workId == "e1" }
+        val kept = WorkInfo(entry.workType, entry.workCover, entry.workUrl, entry.contentRating, entry.entry, entry.creatorId, entry.creatorName)
+        assertEquals(WorkInfo(ContentType.VIDEO, "https://c.test/e1.png", "https://c.test/e1", ContentRating.SAFE, item.entry, "ch", "Harbor"), kept)
+    }
+
+    @Test fun aWorkOfAlsoNewHasItsTranslatedNameAndTheMark() = runComposeUiTest(420, 600) {
+        val graph = graph()
+        val work = HighlightEntry(SubKey("c.ext", "m"), "Lighthouse", null, 1, 1, workType = ContentType.COMIC)
+        setContent { TestHost(graph) { HighlightCard(HighlightKind.COMICS, work, {}) } }
+        waitForText("Lighthouse PT")
+        onAllNodesWithTag("ai-mark", useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test fun aChannelOfAlsoNewKeepsItsName() = runComposeUiTest(420, 600) {
+        val graph = graph()
+        setContent { TestHost(graph) { HighlightCard(HighlightKind.VIDEOS, HighlightEntry(SubKey("c.ext", "m"), "Lighthouse", null, 1, 1), {}) } }
+        // why: longer than a title has to stay on screen before it is sent
+        mainClock.advanceTimeBy(2_000)
+        waitForIdle()
+        onNodeWithTag("feed-highlight-work-c.ext-m").assertTextContains("Lighthouse")
+    }
+
+    @Test fun aComicOfTheFeedIsMarked() = runComposeUiTest(420, 900) {
+        val graph = graph()
+        val chapter = FeedItem("c.ext", "c1", "m", "Lighthouse", ContentType.COMIC, "Chapter 1", "c1", publishedAtMillis = 1, fetchedAtMillis = 1, entry = EntryRef("m", "Lighthouse", section = 1, number = 1.0))
+        val work = ComicWork(SubKey("c.ext", "m"), "Lighthouse", null, 1, 1, chapter, newest = chapter)
+        setContent { TestHost(graph) { ComicWorkCard(work, null, {}, {}, Modifier.width(180.dp)) } }
+        waitForText("Lighthouse PT")
+        onNode(hasContentDescription("Translated by AI", substring = true)).assertExists()
+    }
+
+    @Test fun theVideoPageNamesTheSeriesInItsLanguage() = runComposeUiTest(900, 1600) {
+        val graph = graph()
+        val sent = Item("e1", ContentType.VIDEO, "Low water", "https://c.test/e1", textLanguage = "en")
+        setContent { TestHost(graph) { OpenVideoDetails(graph, NowPlaying(item, loading = false, detail = Detail(sent))) } }
+        waitForText("Lighthouse PT")
+    }
+
+    @Test fun theVideosTopBarHasBothNames() = runComposeUiTest(1280, 800) {
+        val graph = graph()
+        setContent {
+            TestHost(graph) {
+                PlayerActionsTestHost(graph) {
+                    HudTopChrome(NowPlaying(item, loading = false), VideoScaleMode.entries.first(), fullscreen = true, narrow = false, sideways = false, actions = false, failed = false, showLock = false, panelOpen = false, on = HudTopActions({}, {}, {}, {}, {}), pickers = {})
+                }
+            }
+        }
+        waitForText("Low water PT")
+        waitForText("Lighthouse PT")
+    }
+
+    @Test fun theAudioPlayersNextIsTranslated() = runComposeUiTest(420, 900) {
+        val graph = graph()
+        val song = PlayItem("c.ext", "a", ContentType.MUSIC, "First", "https://c.test/a")
+        val next = UpNext(listOf(Item("e1", ContentType.MUSIC, "Low water", "https://c.test/e1")), hidden = false)
+        setContent { PlayerTestHost(graph) { player -> PlayerActionsTestHost(graph, next) { AudioPlayer(player, NowPlaying(song, loading = false), EngineState(), emptyQueue(), AudioPlayerEvents({})) } } }
+        waitUntilAtLeastOneExists(hasTestTag("audio-next") and hasText("Low water PT", substring = true), 10_000)
+    }
+
+    @Test fun theBarsOverOtherPagesNameWhatPlaysInItsLanguage() = runComposeUiTest(420, 900) {
+        val graph = graph()
+        lateinit var ui: PlayerUi
+        var reading by mutableStateOf(false)
+        setContent {
+            PlayerTestHost(graph) { player ->
+                ui = player
+                Box(Modifier.fillMaxSize()) {
+                    if (reading) ReaderPlayer(player, rememberPref(graph.prefs, ReaderPlayerTuckPref), chrome = false) else MiniPlayer(player)
+                }
+            }
+        }
+        runBlocking { ui.controller.play(item) }
+        waitUntilAtLeastOneExists(hasText("Low water PT"), 10_000)
+        waitForText("Lighthouse PT")
+        reading = true
+        waitUntilAtLeastOneExists(hasContentDescription("Now playing: Low water PT", substring = true), 10_000)
+    }
+
+    @Test fun theQueueOfASessionIsTranslated() = runComposeUiTest(900, 1200) {
+        val graph = graph()
+        val session = FakeSessionControl("host") { 1_000 }
+        session.state.value = SessionState(
+            revision = 1,
+            hostId = "host",
+            item = item.toWire(),
+            participants = listOf(Participant("host", "Host", Readiness.Ready)),
+            queue = listOf(SessionQueueEntry(1, item.toWire(), "host", mapOf("host" to null))),
+            currentQueueId = 1,
+            nextQueueId = 2,
+        )
+        setContent { TestHost(graph) { WatchQueueSheet(session, {}, {}) } }
+        waitUntilAtLeastOneExists(hasText("Low water PT"), 10_000)
+    }
+}

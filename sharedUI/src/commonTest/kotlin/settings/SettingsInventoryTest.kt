@@ -58,10 +58,10 @@ internal val conditionalSettings = setOf(
     Setting.netTunnelSource, Setting.netTunnelProvider, Setting.netTunnelCountry, Setting.netTunnelCity, Setting.netTunnelFreePlan, Setting.netTunnelServers,
     // the service has a Client ID
     Setting.trackersAnilistId, Setting.trackersMalId,
-    // AI is on
-    Setting.aiWhat, Setting.aiLanguages, Setting.aiProvider,
+    // AI is on, and some of them once it has a provider
+    Setting.aiWhat, Setting.aiLanguages, Setting.aiProvider, Setting.aiHistory, Setting.aiUsage, Setting.aiPrivacy,
     // on the AI page's own pages
-    Setting.aiTitles, Setting.aiDescriptions, Setting.aiDailyLimit, Setting.aiMaxLength,
+    Setting.aiTitles, Setting.aiDescriptions, Setting.aiDailyLimit, Setting.aiMaxLength, Setting.aiMetered,
     // the lock is on
     Setting.lockTimeout, Setting.lockChange, Setting.lockNow,
 )
@@ -93,7 +93,6 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.RATING to listOf("rating_max", "sfw_mode", "sfw_style"),
         SettingsSection.READING to listOf("lang_reading"),
         SettingsSection.TITLES to listOf("lang_kept", "lang_other", "ai_entry"),
-        SettingsSection.AI to listOf("ai_use", "ai_what", "ai_languages", "ai_provider", "ai_history", "ai_usage", "ai_privacy", "ai_titles", "ai_descriptions", "ai_daily_limit", "ai_max_length"),
         SettingsSection.DISTRACTIONS to listOf("distractions_shorts", "distractions_lives", "distractions_up_next", "distractions_explore", "distractions_members_only", "hidden_words_title", "hidden_channels_title"),
         SettingsSection.NOTIFICATIONS to listOf("notify_uploads", "notify_system", "notify_for", "notify_follows"),
         SettingsSection.UPDATES_SMART to listOf("updates_refresh_now", "notify_background_refresh", "notify_every", "refresh_battery", "updates_smart", "updates_channels", "cache_reuse_pages", "cache_reuse_headers", "updates_rate_limit"),
@@ -110,6 +109,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.DEARROW to listOf("dearrow_enable", "dearrow_titles", "dearrow_thumbnails", "dearrow_random_frame", "dearrow_thumbnail_server"),
         SettingsSection.RYD to listOf("ryd_enable"),
         SettingsSection.ANISKIP to listOf("aniskip_enable"),
+        SettingsSection.AI to listOf("ai_use", "ai_what", "ai_languages", "ai_provider", "ai_history", "ai_usage", "ai_privacy", "ai_titles", "ai_descriptions", "ai_daily_limit", "ai_max_length", "ai_metered"),
         SettingsSection.ARCHIVE to listOf("dlset_archive", "dlset_cap", "dlset_wifi", "dlset_rules", "dlset_removed_title"),
         SettingsSection.MANUAL to listOf("dlset_quality", "dlset_save_variants"),
         SettingsSection.CHAPTERS to listOf("dlset_ahead", "dlset_delete_read"),

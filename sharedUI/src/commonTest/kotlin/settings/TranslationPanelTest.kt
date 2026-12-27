@@ -16,6 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_detai
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_empty
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderDraft
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
@@ -39,6 +41,7 @@ import kotlin.test.Test
 class TranslationPanelTest : UiTest() {
     @Test fun enableAndInspectHistoryOnCompactScreen() = runComposeUiTest(width = 390, height = 844) {
         val graph = testGraph()
+        runBlocking { graph.get<TranslationProviders>().save(ProviderDraft(name = "Home server", baseUrl = "http://127.0.0.1:11434/v1", model = "m1")) }
         val empty = getString(SettingsRes.string.ai_history_empty)
         var section by mutableStateOf(SettingsSection.TITLES)
         setContent {
@@ -49,7 +52,9 @@ class TranslationPanelTest : UiTest() {
         onNodeWithText(getString(CoreRes.string.ai_entry)).performScrollTo().performClick()
         onNodeWithText(getString(CoreRes.string.ai_use)).performClick()
         waitUntil { runBlocking { graph.prefs.prefValue(AiEnabledPref) } }
-        onNodeWithText(getString(CoreRes.string.ai_history)).performScrollTo().performClick()
+        val history = getString(CoreRes.string.ai_history)
+        waitUntil { onAllNodes(hasText(history)).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(history).performScrollTo().performClick()
         waitUntil { onAllNodes(hasText(empty)).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -66,7 +71,9 @@ class TranslationPanelTest : UiTest() {
                 SettingsScreen(SettingsSection.AI, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}))
             }
         }
-        onNodeWithText(getString(CoreRes.string.ai_history)).performScrollTo().performClick()
+        val history = getString(CoreRes.string.ai_history)
+        waitUntil { onAllNodes(hasText(history)).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(history).performScrollTo().performClick()
         waitUntil { onAllNodes(hasText("Title 0")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Title 0").performScrollTo().performClick()
         waitForIdle()
