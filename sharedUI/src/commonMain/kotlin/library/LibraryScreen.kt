@@ -92,6 +92,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.AddToListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionContinue
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionList
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.FilmDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.MyListsEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.MyListsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
@@ -247,6 +248,7 @@ internal fun LibraryScreen(
     tracked.firstOrNull { SubKey(it.source, it.seriesId) == collection.listing }?.let { work ->
         AddToListDialog(lists.orEmpty().filter { it.kind == WorkListKind.HAND }, work.tagList.toSet(), { list, on -> tracking.setInList(work, list, on) }, { tracking.addToNewList(work, it) }) { tracking.pickLists(null) }
     }
+    FilmDialogs(visible, lists.orEmpty(), gate, tracking)
 }
 
 // why: the list pane's width snaps to the side list's width or a narrower one

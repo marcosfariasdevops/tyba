@@ -20,6 +20,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
@@ -71,6 +74,9 @@ public sealed interface ItemAction {
 
     public data object SaveToPlaylist : ItemAction
 
+    /** Put a film in the library (docs/library.md): offered only for one that is not there. */
+    public data object AddToLibrary : ItemAction
+
     /** Mark watched, or unwatched when [on]. Never offered on live items. */
     public data class Watched(val on: Boolean) : ItemAction
 
@@ -98,6 +104,8 @@ public sealed interface ItemFeedback {
     /** The item went into a built-in playlist (taking it out says nothing). */
     public data class Saved(val playlist: BuiltinPlaylist) : ItemFeedback
 
+    public data object AddedToLibrary : ItemFeedback
+
     public data object DownloadAdded : ItemFeedback
 
     public data class ChannelHidden(val name: String) : ItemFeedback
@@ -118,7 +126,10 @@ public sealed interface ItemFeedback {
 /** What an add-to-queue or play-next did, as told to the user. */
 public enum class QueueChange { ADDED, PLAYING_NEXT, MOVED_NEXT, ALREADY_QUEUED, ALREADY_NEXT }
 
-/** What the app knows about an item that decides its actions. [downloadKnown] false: the download row is not read yet, so no download is offered. */
+/**
+ * What the app knows about an item that decides its actions. [downloadKnown] false: the download row is not read yet, so no download is offered.
+ * [inLibrary]: whether a film is a work of the library; null while that is not read, and for any other item.
+ */
 internal data class ItemState(
     val builtins: Set<BuiltinPlaylist> = emptySet(),
     val download: DownloadEntry? = null,
@@ -126,6 +137,7 @@ internal data class ItemState(
     val watched: Boolean = false,
     val canHide: Boolean = false,
     val downloadKnown: Boolean = true,
+    val inLibrary: Boolean? = null,
 )
 
 /** Null for live items: there is nothing to download. */
@@ -163,6 +175,7 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
             // why: a chapter is read, not played: no like, dislike or watch later (grill Q1)
             if (!item.type.readable) addAll(builtins)
             add(ItemAction.SaveToPlaylist)
+            if (item.isFilm && state.inLibrary == false) add(ItemAction.AddToLibrary)
             if (!live && !unavailable) add(ItemAction.Watched(state.watched))
             // why: a chapter is read, not played, so it never joins the queue (grill Q1)
             if (context.queue && !unavailable && !item.type.readable) {
@@ -208,6 +221,7 @@ public class ItemActions(
     private val playlists: PlaylistRepository,
     private val queue: QueueRepository,
     private val downloads: DownloadManager,
+    private val tracking: TrackingRepository,
     private val watch: WatchTogether? = null,
 ) {
     /** The player context of [n]: its resolved streams decide whether it can be downloaded. */
@@ -253,6 +267,11 @@ public class ItemActions(
 
         ItemAction.SaveToPlaylist -> ItemFeedback.ChoosePlaylist
 
+        ItemAction.AddToLibrary -> {
+            tracking.saveFilm(item)
+            ItemFeedback.AddedToLibrary
+        }
+
         is ItemAction.Watched -> {
             if (action.on) history.markUnwatched(item.source, item.itemId) else history.markWatched(item)
             null
@@ -283,17 +302,19 @@ public class ItemActions(
         }
     }
 
-    /** [ItemState] kept current: built-in playlists, the item's download row, up next, watched, and whether its channel can be hidden here. */
+    /** [ItemState] kept current: built-in playlists, the item's download row, up next, watched, whether its channel can be hidden here, and whether a film is in the library. */
     internal fun state(item: PlayItem, context: ItemContext = ItemContext.Menu()): Flow<ItemState> {
         val creatorId = item.creatorId
         val canHide = if (context is ItemContext.Menu && context.channel && creatorId != null) channels.canHide(item.source, creatorId) else flowOf(false)
-        return combine(
+        val inLibrary = if (context is ItemContext.Menu && item.isFilm) tracking.work(item.source, filmId(item.itemId)).map { it != null }.distinctUntilChanged() else flowOf(null)
+        val known = combine(
             playlists.builtinsContaining(item),
             downloads.row(item.source, item.itemId),
             queue.queue().map { rows -> rows.upNext().any { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
             history.status(item.source, item.itemId).map { it.watched }.distinctUntilChanged(),
             canHide,
-        ) { b, d, q, w, h -> ItemState(b, d, q, w, h) }.distinctUntilChanged()
+        ) { b, d, q, w, h -> ItemState(b, d, q, w, h) }
+        return combine(known, inLibrary) { state, saved -> state.copy(inLibrary = saved) }.distinctUntilChanged()
     }
 
     private fun queued(item: PlayItem, r: QueueResult, playNext: Boolean): ItemFeedback.Queued {

@@ -55,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.family
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
@@ -226,7 +227,9 @@ internal fun MediaPageScreen(
     val open by playlists.uiState.collectAsStateWithLifecycle()
     if (open.open != null || open.smart != null) return PlaylistsScreen(onPlay, width, SectionBar(title, onBack), playlistsKey(family))
     val gate = LocalContentGate.current
-    val collection = remember(stored, gate) { stored.shown(gate) }
+    // why: an album here is a work with entries, and a film has none
+    val works = remember(stored) { stored.copy(rows = stored.rows?.filterNot { it.isFilm }) }
+    val collection = remember(works, gate) { works.shown(gate) }
     val body = remember(state, collection, width, gate) {
         val shown = state.shown.copy(creators = state.shown.creators.filter { gate.visibility(it.source, null, it.creatorId) != ContentVisibility.HIDE })
         MediaPageBody(family, state.copy(shown = shown), collection, onStatus, onLists, viewModel.menu, viewModel::pick, width, onPlay, playlists::open)
@@ -251,7 +254,7 @@ internal fun MediaPageScreen(
         Box(Modifier.fillMaxSize().barScroll(scroll)) {
             when {
                 kept == null || collection.rows == null -> Unit
-                nothing -> NothingKept(body, stored.hiddenBy(gate, CollectionList(family = family)), onSfwOff, viewModel::browse)
+                nothing -> NothingKept(body, works.hiddenBy(gate, CollectionList(family = family)), onSfwOff, viewModel::browse)
                 else -> MediaPartContent(body) { viewModel.search("") }
             }
         }
