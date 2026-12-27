@@ -109,6 +109,7 @@ flowchart TD
 - A chapter is an ordinary `downloads` row (`type = COMIC`) whose `path` is a directory of page files with `pages.json`. Pages are fetched into `<fileBase>.chapter.part/`, renamed when complete; `pagesDone` and `pageCount` track progress.
 - A comic that its source gives as one file (CBZ, [reader](reader.md#comic-model)) is saved like any such file and then unpacked into the same directory, so it reads, moves and is deleted as any chapter. A refused one fails at once.
 - A directory is deleted or moved only under a managed location, never at a location root, and only when it holds `pages.json`.
+- An extension's pages are fetched four at once, shared by all its chapters in the queue. After a 429 or 503 it is one at a time until the app closes: the refused page waits for `Retry-After` (1 s when it names none) and is asked once more, and over 30 s the attempt fails. A built-in or relayed source, and one with a fixed rate limit, gets one page at a time. After a page fails none starts, those on their way are kept, and the error is that of the first of them.
 - The reader reads local pages first, so chapters work offline.
 - Signed page URLs can expire: a resumed row may fail, and a changed page list restarts the chapter.
 - Chapters are picked by hand on the series page (Unread, Read or All; first 5, 10, 20 or all) or by volume.

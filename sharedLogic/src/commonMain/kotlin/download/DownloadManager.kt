@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_EPUB_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubPackage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFatal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
@@ -28,8 +29,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadable
@@ -145,6 +150,9 @@ public class DownloadManager(
     private val store = DownloadStore(prefs, host)
     private val fetcher = ArtifactFetcher(http, host)
     private val lock = Mutex()
+
+    // why: by extension, so chapters of one source share their places, and for the app's run, so a source that was busy is not asked four at a time again
+    private val pageGates = concurrentMap<String, PageGate>()
 
     /** Keys being processed; the job is null for runNext() (inline). Guarded by [lock]. */
     private val running = HashMap<String, Job?>()
@@ -731,9 +739,18 @@ public class DownloadManager(
         val have = pages.images.indices.count { (temp / pageFileName(it, count, pages.images[it].url)).exists() }
         dao.setPages(e.source, e.itemId, have, count)
         val relay = sourceRelay.proxyFor(e.source)
-        val names = fetchChapter(relay?.http ?: http, pages, temp, { sourceCalls.picture(e.source, it) }) { done -> dao.setPages(e.source, e.itemId, done, count) }
+        val names = fetchChapter(relay?.http ?: http, pages, temp, { sourceCalls.picture(e.source, it) }, pageGate(e.source, relay)) { done -> dao.setPages(e.source, e.itemId, done, count) }
         writeChapterIndex(temp, pages.images, names)
         keepChapter(e, temp, dir, base, names)
+    }
+
+    // why: one at a time, as before, for the app's own sources (their pictures are no plain fetch), through another device (its connection is
+    // shared with sync) and where the user set a rate limit
+    private suspend fun pageGate(source: String, relay: RelayProxy?): PageGate? {
+        if (relay != null || isBuiltInSource(source)) return null
+        val extension = parseSourceKey(source).first
+        if (prefs.prefValue(rateLimitPref(extension)) is RateLimit.Fixed) return null
+        return pageGates.getOrCreate(extension) { PageGate() }
     }
 
     /** Makes the folder [temp], with every page of [names] in it, the finished chapter of [e]. */

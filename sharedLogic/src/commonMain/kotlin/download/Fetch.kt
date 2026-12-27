@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requestHeadersFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readOrThrow
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.request
 import io.ktor.http.HttpHeaders
@@ -25,6 +26,11 @@ import okio.use
 internal fun totalFile(part: Path): Path = (part.toString() + ".total").toPath()
 
 private const val RESTART = -1L
+
+private const val MAX_RETRY_AFTER_SECONDS = 86_400L
+
+/** The server said that it is busy (429, 503), and maybe for how long. */
+internal class ServerBusyException(message: String, val retryAfterMillis: Long?) : IOException(message)
 
 /**
  * Downloads [url] into [part], resuming from part's current length with a Range request, but only when it can prove
@@ -64,7 +70,7 @@ public suspend fun fetchTo(
                 reset()
                 return@followRedirects RESTART
             }
-            if (!resp.status.isSuccess()) throw IOException("HTTP ${resp.status.value} for $url")
+            if (!resp.status.isSuccess()) throw refusal(resp, url)
             val append = resp.status == HttpStatusCode.PartialContent
             if (append) {
                 val m = Regex("""bytes (\d+)-\d+/(\d+)""").matchEntire(resp.headers[HttpHeaders.ContentRange]?.trim() ?: "")
@@ -101,4 +107,11 @@ public suspend fun fetchTo(
         if (r != RESTART) return r
     }
     error("unreachable: the second attempt starts from 0")
+}
+
+private fun refusal(resp: HttpResponse, url: String): IOException {
+    val message = "HTTP ${resp.status.value} for $url"
+    if (resp.status != HttpStatusCode.TooManyRequests && resp.status != HttpStatusCode.ServiceUnavailable) return IOException(message)
+    val seconds = resp.headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull()?.coerceIn(0, MAX_RETRY_AFTER_SECONDS)
+    return ServerBusyException(message, seconds?.times(1000))
 }
