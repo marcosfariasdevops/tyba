@@ -112,7 +112,7 @@ flowchart LR
 
 ### EPUB parsing
 
-- Read with `java.util.zip` (random access) and ksoup. EPUB 2 and 3: spine order; table of contents from the navigation document, else the NCX, else the spine; cover from `cover-image`, else the `cover` meta; `page-progression-direction="rtl"` turns paged mode right to left.
+- Read with ksoup over Okio's zip file system (`openZip`), which reads an entry from the file when it is asked for; the central directory's record count is checked before that. EPUB 2 and 3: spine order; table of contents from the navigation document, else the NCX, else the spine; cover from `cover-image`, else the `cover` meta; `page-progression-direction="rtl"` turns paged mode right to left.
 - Refused with a message: DRM (a rights.xml in META-INF, or `encryption.xml` listing anything but IDPF or Adobe font obfuscation), fixed layout (`rendition:layout` `pre-paginated`), a file that is not a zip, with no container, no package or an empty spine, an EPUB over 100 MB, a content document over 16 MB uncompressed, or more than 10,000 archive entries. The EPUB parser and the FB2 parser have fuzz targets.
 
 ### Renderer

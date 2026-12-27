@@ -95,6 +95,9 @@ jobs:
           PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: python3 scripts/check/pr-policy.py
+      # why: no Gradle task runs the skills' own Python tests; they take seconds, so they run on every pull request and push
+      - name: skill tests
+        run: for d in .agents/skills/*/tests; do python3 -B -m unittest discover -s "$d" || exit 1; done
       # why: validates .agent-scopes.toml so delegated units do not fail on stale module paths
       - name: scopes
         run: python3 scripts/check/scopes.py
@@ -283,6 +286,7 @@ jobs:
           name: reports-static
           path: |
             */build/reports
+            build-logic/convention/build/reports
             */build/outputs/roborazzi
           if-no-files-found: ignore
           retention-days: 7
@@ -341,6 +345,7 @@ jobs:
           name: reports-tests
           path: |
             */build/reports
+            build-logic/convention/build/reports
             */build/outputs/roborazzi
           if-no-files-found: ignore
           retention-days: 7
@@ -537,7 +542,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports-compile-${{ matrix.side }}
-          path: '*/build/reports'
+          path: |
+            */build/reports
+            build-logic/convention/build/reports
           if-no-files-found: ignore
           retention-days: 7
       # why: the two sides share the job's cache keys, so the JVM one, which the next push's tests come from, saves

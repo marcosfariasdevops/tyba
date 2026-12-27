@@ -107,8 +107,12 @@ internal class DbWebViewSessionStore(
         val encoded = cookiesPref.encode(cookies)
         val ua = userAgent?.takeIf { it.isNotBlank() }
         writes.trySend {
-            if (encoded.isEmpty()) settings.delete(cookiesPref.key) else prefs.secrets.put(cookiesPref.key, encoded)
-            if (ua == null) settings.delete(uaPref.key) else settings.put(Setting(uaPref.key, ua))
+            try {
+                if (encoded.isEmpty()) settings.delete(cookiesPref.key) else prefs.secrets.put(cookiesPref.key, encoded)
+            } finally {
+                // why: the User-Agent is not secret, so a seal that fails must not lose it
+                if (ua == null) settings.delete(uaPref.key) else settings.put(Setting(uaPref.key, ua))
+            }
         }
     }
 }

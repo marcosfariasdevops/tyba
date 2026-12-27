@@ -124,10 +124,11 @@ runs:
         PREFIX: ${{ github.event_name == 'pull_request' && 'gradle-pr' || 'gradle-build' }}
         JOB: ${{ github.job }}
         SHA: ${{ github.sha }}
-        CONFIG_KEY: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml', 'scripts/ci/maven-central-mirror.init.gradle') }}-${{ github.sha }}
+        CONFIG_PREFIX: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml', 'scripts/ci/maven-central-mirror.init.gradle') }}-
       run: |
         echo "GRADLE_BUILD_KEY=$PREFIX-$JOB-$SHA" >> "$GITHUB_ENV"
-        echo "GRADLE_CONFIG_KEY=$CONFIG_KEY" >> "$GITHUB_ENV"
+        echo "GRADLE_CONFIG_PREFIX=$CONFIG_PREFIX" >> "$GITHUB_ENV"
+        echo "GRADLE_CONFIG_KEY=$CONFIG_PREFIX$SHA" >> "$GITHUB_ENV"
     - if: ${{ inputs.cache == 'true' }}
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -152,6 +153,7 @@ runs:
     # `patternSet` of task ...detekt..." at configuration, #788) while Gradle's own input check passed on the restored outputs. So it is
     # keyed by the build scripts and build-logic sources too, and a restore-key only matches the same ones: a build-logic change configures
     # from scratch, a change elsewhere reuses the entry
+    # why: gradle.properties and the wrapper's properties are not in the hash, as Gradle's own configuration cache input check covers them
     - if: ${{ inputs.cache == 'true' }}
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -160,7 +162,7 @@ runs:
           build-logic/convention/build
           build-logic/.gradle/*/executionHistory
         key: ${{ env.GRADLE_CONFIG_KEY }}
-        restore-keys: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml', 'scripts/ci/maven-central-mirror.init.gradle') }}-
+        restore-keys: ${{ env.GRADLE_CONFIG_PREFIX }}
     # why: #789, a configuration cache entry points at the plugin jars of the Gradle home it was stored with. With no Gradle home
     # restored (an entry GitHub evicted), the restored entry failed the build at configuration ("Class
     # 'org.jetbrains.kotlin.gradle.plugin.internal.CustomPropertiesFileValueSource' not found in class loader" of build-logic), so the

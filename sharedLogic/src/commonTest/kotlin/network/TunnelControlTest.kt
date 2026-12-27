@@ -89,6 +89,19 @@ class TunnelControlTest {
         assertEquals(listOf("a"), tunnel.started)
     }
 
+    @Test fun `stored settings that cannot be read end the tunnel Failed, and it never starts`() = runBlocking {
+        val tunnel = FakeTunnel()
+        val startup = Job()
+        val lib = lib(tunnel, startup)
+        lib.tunnelControl.importServer("a.conf", conf("a.example"))
+        lib.prefs.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it == TunnelState.Connecting("a") }
+        startup.cancel()
+        val failed = lib.tunnelControl.reach { it is TunnelState.Failed }
+        assertEquals("a", assertIs<TunnelState.Failed>(failed).server)
+        assertEquals(emptyList(), tunnel.started)
+    }
+
     @Test fun `adding another server leaves a running tunnel alone`() = runBlocking {
         val tunnel = FakeTunnel()
         val lib = lib(tunnel)
