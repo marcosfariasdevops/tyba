@@ -96,6 +96,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_select_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_selected
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_selection_clear
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** From this width of the page its rows have room for their two buttons beside them. */
 private val WideRows = 600.dp
@@ -105,7 +106,7 @@ private class SuggestionEvents(val toggle: (String) -> Unit, val join: (Set<Stri
 
 /** Library › Suggestions (docs/library.md): every "same work?" suggestion, joined or kept separate one or many at once. */
 @Composable
-internal fun SuggestionsScreen(width: Dp, bar: SectionBar, viewModel: SuggestionsViewModel) {
+internal fun SuggestionsScreen(width: Dp, bar: SectionBar, viewModel: SuggestionsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val wide = width >= WideRows
     val selecting = state.selected.isNotEmpty()

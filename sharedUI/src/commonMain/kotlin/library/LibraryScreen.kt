@@ -198,7 +198,7 @@ internal fun LibraryScreen(
                 sectionState.SaveableStateProvider(shown.name) {
                     when (shown) {
                         LibrarySection.TRACKING -> TrackingScreen(CollectionList(TrackStatus.CURRENT.takeIf { tag == null }, tag), width, bar, onPlay, viewModel::setTag)
-                        LibrarySection.SUGGESTIONS -> SuggestionsScreen(width, bar, suggestions)
+                        LibrarySection.SUGGESTIONS -> SuggestionsScreen(width, bar)
                         LibrarySection.QUEUE -> QueueScreen(onPlay, onShowPlayer, width, bar)
                         LibrarySection.HISTORY -> HistoryScreen(onPlay, width, bar)
                         LibrarySection.BOOKMARKS -> BookmarksScreen(onPlay, onPlayFrom, width, bar)
