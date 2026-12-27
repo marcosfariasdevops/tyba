@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
@@ -88,6 +91,22 @@ class WorkSourcesSyncTest {
         assertEquals(a.state(), b.state())
         assertEquals(setOf("tx", "ty"), a.saved("x")?.tagList?.toSet())
         assertEquals("x notes\n\ny notes", a.saved("x")?.notes)
+    }
+
+    @Test fun theGroupsOfAFormerHomeFillTheNewOneAlikeEverywhere() = runTest {
+        val a = workDevice("a")
+        val b = workDevice("b")
+        a.library.db.seriesGrouping().upsert(SeriesGrouping("x", "s", 20, true, 5))
+        a.library.db.externalIds().put(ExternalId("tracked|x|s", "mal", "7", ExternalIdOrigin.USER, true, 5))
+        settle(a, b)
+        a.works.join(series("y"), series("x"))
+        b.works.join(series("z"), series("y"))
+        settle(a, b)
+        for (device in listOf(a, b)) {
+            assertEquals(20, device.library.db.seriesGrouping().among("z", listOf("s")).singleOrNull()?.blockSize)
+            assertEquals("7", device.library.db.externalIds().get("tracked|z|s", "mal")?.id)
+        }
+        assertEquals(a.library.db.seriesGrouping().listAll().toSet(), b.library.db.seriesGrouping().listAll().toSet())
     }
 
     @Test fun oppositeFirstJoinsEndInOneWork() = runTest {
@@ -198,7 +217,8 @@ class WorkSourcesSyncTest {
         a.works.join(series("x"), series("y"))
         a.works.addSource(series("x"), series("z"))
         settle(a, b)
-        b.library.tracking.untrack("x", "s")
+        // why: the row alone, as a device without the join would delete it; untrack clears the row of every source
+        b.library.db.tracked().delete("x", "s")
         a.works.reorder(series("x").key, listOf("y", "z", "x").map { series(it).key })
         settle(a, b)
         a.library.db.tracked().upsert(checkNotNull(a.saved("y")).copy(notes = "touched"))
