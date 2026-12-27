@@ -41,6 +41,9 @@ import kotlin.test.assertTrue
 /** docs/library.md: a film in Library plays from its card, is edited from its menu and stays under the content gate. */
 @OptIn(ExperimentalTestApi::class)
 class FilmsScreenTest : UiTest() {
+    // why: the width a dialog with a text field is tested at has room for both panes on some hosts, where All is open from the start
+    private val twoPane = textDialogWidth >= 840
+
     private fun film(id: String, title: String, rating: ContentRating? = null) = PlayItem("x", id, ContentType.VIDEO, title, "https://x.test/$id", contentRating = rating)
 
     private fun library(): TestGraph = testGraph().also { graph ->
@@ -91,7 +94,7 @@ class FilmsScreenTest : UiTest() {
     }
 
     @Test fun aBlurredFilmIsNotNamedByItsMenu() = runComposeUiTest(textDialogWidth, 2000) {
-        open(library(), ContentGate(sfwMode = true, style = SfwStyle.BLUR), wide = false)
+        open(library(), ContentGate(sfwMode = true, style = SfwStyle.BLUR), wide = twoPane)
         onNode(hasText("Harbor", substring = true)).assertDoesNotExist()
         onNode(hasContentDescription("Harbor", substring = true)).assertDoesNotExist()
         menuOf("Adult content, blurred")
@@ -106,7 +109,7 @@ class FilmsScreenTest : UiTest() {
     @Test fun aFilmIsEditedAndTakenOutFromItsMenu() = runComposeUiTest(textDialogWidth, 2000) {
         val graph = library()
         fun row() = runBlocking { graph.db.tracked().get("x", filmId("b")) }
-        open(graph, wide = false)
+        open(graph, wide = twoPane)
         menuOf("Lantern")
         click("Edit")
         waitUntilAtLeastOneExists(hasTestTag("tracking-dialog"), 10_000)
