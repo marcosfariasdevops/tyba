@@ -14,11 +14,15 @@ import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 private fun series(source: String) = WorkSourceInfo(WorkKey(source, "s"), source, "https://$source", null, ContentType.COMIC)
 
+// why: one clock for every device, a step further at each read, so what a test does later is later on whichever device it does it
+private var ticks = 1_000_000L
+
 private class WorkDevice(val id: String) {
-    val library: TestGraph = testGraph()
+    val library: TestGraph = testGraph(clock = { ++ticks })
     val works: WorkSourceRepository = library.get()
     val store = SyncStore(library.db)
     var cursor = 0L
@@ -26,6 +30,9 @@ private class WorkDevice(val id: String) {
     suspend fun save(source: String, vararg tags: String) = library.db.tracked().upsert(TrackedWork(source, "s", ContentType.COMIC, source, notes = "$source notes", addedAtMillis = 1, updatedAtMillis = 1).withTags(tags.toList()))
 
     suspend fun homes(): Map<String, String> = library.db.workSources().listAll().associate { it.source to it.homeSource }
+
+    /** The tags saved of the work [source] is in, as a page of any of its sources shows them; null when the work is not saved. */
+    suspend fun tagsOfWork(source: String) = saved(homes().getValue(source))?.tagList
 
     suspend fun saved(source: String) = library.db.tracked().get(source, "s")
 
@@ -119,5 +126,86 @@ class WorkSourcesSyncTest {
         assertEquals(mapOf("y" to "y", "z" to "z"), a.homes())
         assertEquals(a.state(), b.state())
         assertEquals(listOf("tx"), b.saved("y")?.tagList)
+    }
+
+    /** [a] and [b] with one work of [sources], saved at the first, which is its home. */
+    private suspend fun shared(a: WorkDevice, b: WorkDevice, vararg sources: String) {
+        a.save(sources.first(), "tag")
+        for (s in sources.drop(1)) a.works.addSource(series(sources.first()), series(s))
+        settle(a, b)
+    }
+
+    @Test fun aHomeRemovedWhileTheOrderChangesElsewhereLeavesTheWorkSaved() = runTest {
+        val a = workDevice("a")
+        val b = workDevice("b")
+        shared(a, b, "x", "y")
+        a.works.removeSource(series("x").key, series("x").key)
+        b.works.reorder(series("x").key, listOf(series("y").key, series("x").key))
+        settle(a, b)
+        assertEquals(a.state(), b.state())
+        assertEquals("y", a.homes()["y"], "the order does not undo the removal")
+        assertEquals(listOf("tag"), a.tagsOfWork("y"))
+        assertEquals(listOf("tag"), b.tagsOfWork("y"))
+    }
+
+    @Test fun aHomeRemovedAfterTheOrderChangedElsewhereLeavesTheWorkSaved() = runTest {
+        val a = workDevice("a")
+        val b = workDevice("b")
+        shared(a, b, "x", "y", "z")
+        b.works.reorder(series("x").key, listOf(series("z").key, series("y").key, series("x").key))
+        a.works.removeSource(series("x").key, series("x").key)
+        settle(a, b)
+        assertEquals(a.state(), b.state())
+        assertEquals(a.homes()["y"], a.homes()["z"], "still one work")
+        assertEquals(listOf("tag"), a.tagsOfWork("z"))
+    }
+
+    @Test fun theOtherSourcesSwappedWhileTheHomeIsRemovedLeaveTheWorkSaved() = runTest {
+        val a = workDevice("a")
+        val b = workDevice("b")
+        shared(a, b, "x", "y", "z")
+        a.works.removeSource(series("x").key, series("x").key)
+        b.works.reorder(series("x").key, listOf(series("x").key, series("z").key, series("y").key))
+        settle(a, b)
+        assertEquals(a.state(), b.state())
+        assertEquals(a.homes()["y"], a.homes()["z"], "still one work")
+        assertEquals(listOf("tag"), a.tagsOfWork("y"))
+        assertEquals(listOf("tag"), b.tagsOfWork("z"))
+        assertEquals(listOf("z", "y"), b.library.db.workSources().list("y", "s").map { it.source }, "and the new order")
+    }
+
+    @Test fun aWorkJoinedToAHomeRemovedElsewhereStaysSaved() = runTest {
+        val a = workDevice("a")
+        val b = workDevice("b")
+        shared(a, b, "x", "y")
+        b.save("q", "tq")
+        b.works.join(series("q"), series("r"))
+        b.works.join(series("x"), series("q"))
+        b.works.reorder(series("x").key, listOf("x", "y", "r", "q").map { series(it).key })
+        a.works.removeSource(series("x").key, series("x").key)
+        settle(a, b)
+        assertEquals(a.state(), b.state())
+        assertEquals(listOf("tag"), a.tagsOfWork("y"))
+        assertEquals(true, a.tagsOfWork("r")?.contains("tq"))
+    }
+
+    @Test fun aWorkTakenOffTheListsStaysOffWhileAJoinedSourceHasItsOwnRow() = runTest {
+        val a = workDevice("a")
+        val b = workDevice("b")
+        a.save("x", "tx")
+        a.save("y", "ty")
+        a.works.join(series("x"), series("y"))
+        a.works.addSource(series("x"), series("z"))
+        settle(a, b)
+        b.library.tracking.untrack("x", "s")
+        a.works.reorder(series("x").key, listOf("y", "z", "x").map { series(it).key })
+        settle(a, b)
+        a.library.db.tracked().upsert(checkNotNull(a.saved("y")).copy(notes = "touched"))
+        settle(a, b)
+        assertEquals(a.state(), b.state())
+        assertEquals(setOf("x"), a.homes().values.toSet())
+        assertNull(a.saved("x"))
+        assertNull(b.saved("x"))
+        assertEquals(listOf("ty"), b.saved("y")?.tagList)
     }
 }
