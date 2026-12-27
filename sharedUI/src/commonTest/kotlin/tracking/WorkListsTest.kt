@@ -114,4 +114,10 @@ class WorkListsTest {
         val hand = lists.filledBy(ListFilter.HAND)
         assertEquals(hand, hand.filledBy(ListFilter.RULES), "with one kind of list there is nothing to choose")
     }
+
+    @Test fun aListByRulesOfAnEmptyListIsEmptyAndNotLost() {
+        val later = TrackingUiState(rows = works, marks = marks, views = listOf(view("v", "Soon", tag("Later")))).allLists(open).orEmpty().first { it.key == "v" }
+        assertFalse(later.blocked)
+        assertEquals(0, later.count)
+    }
 }
