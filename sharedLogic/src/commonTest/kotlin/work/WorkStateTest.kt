@@ -115,6 +115,29 @@ class WorkStateTest {
         assertEquals(1, progress())
     }
 
+    @Test fun placingAnEntryAndPuttingItBackCountAgain() = runTest {
+        works.join(a, b)
+        read(chapter("a", 1), chapter("b", 10))
+        works.placeEntry(EntryKey("b", "b10"), S, EntryPlace(null, 1.0))
+        assertEquals(1, progress())
+        works.clearPlace(EntryKey("b", "b10"))
+        assertEquals(2, progress())
+    }
+
+    @Test fun aNumberInTwoSectionsIsNotHandedOn() = runTest {
+        read(chapter("a", 1, section = 1, id = "v1"), chapter("a", 1, section = 2, id = "v2"), chapter("a", 2, section = 2, id = "v2-2"))
+        works.join(a, b)
+        works.removeSource(a.key, a.key)
+        assertEquals(listOf<Double?>(2.0), db.pendingProgress().forWork("b", S).map { it.number }, "a mark holds no section, so chapter 1 could be either")
+    }
+
+    @Test fun aWorkSavedFromAnotherSourceHasTheEntriesOfItsHome() = runTest {
+        lib.sourceCalls.write(CacheEntry.series("a", S), Series(S, "A", "", type = ContentType.COMIC, ongoing = true, sections = listOf(Section("1", "1", null, 12))))
+        works.join(a, b)
+        lib.tracking.save(lib.tracking.newWork("b", Series(S, "B", "", type = ContentType.COMIC, ongoing = false, sections = listOf(Section("1", "1", null, 5)))))
+        assertEquals(listOf<Any?>(12, true), listOf(home()?.total, home()?.ongoing))
+    }
+
     @Test fun aWorkNeverCountsLessThanOneOfItsSources() = runTest {
         // why: two translations of one chapter count twice on a source alone, and joining another must not take that away
         read(chapter("a", 1, id = "en"), chapter("a", 1, id = "pt"))

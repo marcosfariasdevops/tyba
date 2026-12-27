@@ -4,6 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineStart
@@ -97,6 +100,25 @@ class TorrentCoversTest {
         assertNull(cover())
         keep()
         assertNull(cover())
+    }
+
+    private fun source(name: String, seriesId: String) = WorkSourceInfo(WorkKey(name, seriesId), name, "", null, ContentType.VIDEO)
+
+    @Test fun aTorrentJoinedToAWorkGivesItNoFrame() = test {
+        val works: WorkSourceRepository = get()
+        works.join(source("show", "s"), source(TORRENT_SOURCE, id))
+        keep()
+        assertNull(artwork.customCover("show", "s").first(), "the work's own poster shows")
+        artwork.setCustomCover("show", "s", chosen)
+        keep()
+        assertContentEquals(chosen, artwork.customCover("show", "s").first()?.read())
+    }
+
+    @Test fun aTorrentThatIsTheHomeOfItsWorkGetsItsFrame() = test {
+        val works: WorkSourceRepository = get()
+        works.join(source(TORRENT_SOURCE, id), source("show", "s"))
+        keep()
+        assertContentEquals(frame, cover())
     }
 
     @Test fun aPictureThatIsNoneLeavesThePlaceholder() = test {

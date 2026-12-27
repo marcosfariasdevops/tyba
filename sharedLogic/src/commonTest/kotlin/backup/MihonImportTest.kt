@@ -211,6 +211,16 @@ class MihonImportTest {
         assertEquals(3, l.db.pendingProgress().forWork("ms.ext", "alpha").size, "the marks wait for the chapters of their own source")
     }
 
+    @Test fun aRecordOfAnotherTitleThanTheWorksLinkIsNotImported() = runTest {
+        val l = graph()
+        val p = l.preview()
+        l.db.workSources().upsertAll(listOf("home" to "h", "ms.ext" to "alpha").mapIndexed { i, (s, id) -> WorkSource(s, id, "home", "h", i, s, "", null, ContentType.COMIC, 1) })
+        l.db.externalIds().put(ExternalId("tracked|home|h", "mal", "999", ExternalIdOrigin.USER, true, 1))
+        l.backup.importMihon(p, l.mapping(p))
+        assertEquals("999", l.db.externalIds().get("tracked|home|h", "mal")?.id)
+        assertTrue(l.db.trackerRecords().forWork("home", "h").isEmpty())
+    }
+
     @Test fun importIsAMerge() = runTest {
         val l = graph()
         val p = l.preview()
