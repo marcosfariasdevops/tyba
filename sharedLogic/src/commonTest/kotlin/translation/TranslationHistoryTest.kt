@@ -16,8 +16,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TranslationHistoryTest {
-    @Test fun historyAndCacheAreLocalAndExcludedFromBackup() {
-        for (name in listOf("translation_history", "translation_cache")) {
+    @Test fun historyCacheAndUsageAreLocalAndExcludedFromBackup() {
+        for (name in listOf("translation_history", "translation_cache", "translation_usage")) {
             val table = Tables.all.single { it.name == name }
             assertTrue(table.backup is BackupRole.Left)
             assertTrue(table.sync is SyncRole.Local)
