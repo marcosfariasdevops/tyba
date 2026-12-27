@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.Query
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -32,8 +33,26 @@ public data class WorkSource(
 /** Where a [WorkSource] points, without what its source said. */
 public data class WorkSourceLink(val source: String, val seriesId: String, val homeSource: String, val homeSeriesId: String, val position: Int)
 
+/** SQL for the source of the home of the work that `:seriesId` of `:source` is of: `:source` itself when it was never joined. */
+internal const val HOME_SOURCE = "COALESCE((SELECT homeSource FROM work_sources WHERE source = :source AND seriesId = :seriesId), :source)"
+
+/** [HOME_SOURCE]'s series id. */
+internal const val HOME_SERIES = "COALESCE((SELECT homeSeriesId FROM work_sources WHERE source = :source AND seriesId = :seriesId), :seriesId)"
+
 @Dao
 public interface WorkSourceDao {
+    /** The home of the work that the series is a source of; null when it was never joined. */
+    @Query("SELECT homeSource AS source, homeSeriesId AS seriesId FROM work_sources WHERE source = :source AND seriesId = :seriesId")
+    public suspend fun homeOf(source: String, seriesId: String): WorkKey?
+
+    /** Where the sources of the home's work point, preferred first. */
+    @Query("SELECT source, seriesId, homeSource, homeSeriesId, position FROM work_sources WHERE homeSource = :homeSource AND homeSeriesId = :homeSeriesId ORDER BY position, source, seriesId")
+    public suspend fun linksOf(homeSource: String, homeSeriesId: String): List<WorkSourceLink>
+
+    /** [links], observed. */
+    @Query("SELECT source, seriesId, homeSource, homeSeriesId, position FROM work_sources")
+    public fun observeLinks(): Flow<List<WorkSourceLink>>
+
     /** Every source of the work that the series is a source of, preferred first. */
     @Query("SELECT s.* FROM work_sources s JOIN work_sources m ON s.homeSource = m.homeSource AND s.homeSeriesId = m.homeSeriesId WHERE m.source = :source AND m.seriesId = :seriesId ORDER BY s.position, s.source, s.seriesId")
     public fun observe(source: String, seriesId: String): Flow<List<WorkSource>>

@@ -186,6 +186,7 @@ class WorkStateTest {
         assertEquals(listOf("b2" to "a"), saved.continuing.map { it.last.itemId to it.work?.source })
         assertEquals("b2", saved.reading[SubKey("a", S)]?.itemId)
         assertEquals(ContentRating.EROTICA, saved.ratings[SubKey("a", S)])
+        assertEquals("a", saved.bySeries[SubKey("b", S)]?.source, "a card of any source finds the work")
     }
 
     @Test fun listeningToAnySourceOfASavedWorkIsNotAnItemOfItsOwn() = runTest {

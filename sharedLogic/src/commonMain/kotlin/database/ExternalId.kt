@@ -27,6 +27,12 @@ public interface ExternalIdDao {
     @Query("SELECT * FROM external_ids WHERE localKey = :localKey ORDER BY scheme")
     public fun observe(localKey: String): Flow<List<ExternalId>>
 
+    // why: keep the key in step with LocalKeys.tracked
+
+    /** The ids of the work that the series is a source of. */
+    @Query("SELECT * FROM external_ids WHERE localKey = 'tracked|' || $HOME_SOURCE || '|' || $HOME_SERIES ORDER BY scheme")
+    public fun observeWork(source: String, seriesId: String): Flow<List<ExternalId>>
+
     @Query("SELECT * FROM external_ids WHERE localKey = :localKey")
     public suspend fun of(localKey: String): List<ExternalId>
 

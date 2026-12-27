@@ -89,6 +89,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SectionTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.coverRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
@@ -294,8 +295,6 @@ sealed interface VolumeDialog {
 
 /** What the page does for a volume: queue its download, open a dialog, delete an own volume. No [show]: the volumes are not the person's to arrange. */
 class VolumeActions(val download: (Volume) -> Unit, val show: ((VolumeDialog) -> Unit)?, val delete: (CustomVolume) -> Unit)
-
-private fun volumeCoverRef(c: CustomVolume): String = "${c.seriesId}#volume:${c.id}"
 
 /** A shelf's loading state: a horizontal row of portrait volume covers at the real shelf width, from [inset]. */
 @Composable
@@ -564,14 +563,13 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
 }
 
 /** An own volume's own cover, null for any other volume or until one is picked. */
-internal fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): KeptImage? = v.custom?.let { b.items.covers[b.source to volumeCoverRef(it)] }
+internal fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): KeptImage? = v.custom?.let { b.items.covers[it.source to it.coverRef] }
 
 // why: the picker outlives the menu that starts it, so it is remembered where the menu is anchored; only an own volume has a cover to change
 @Composable
 internal fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit {
     val custom = v.custom ?: return {}
-    val ref = volumeCoverRef(custom)
-    return rememberCoverPicker({ bytes -> b.items.setCover(b.source, ref, bytes) }, rememberCoroutineScope(), LocalNotices.current)
+    return rememberCoverPicker({ bytes -> b.items.setCover(custom.source, custom.coverRef, bytes) }, rememberCoroutineScope(), LocalNotices.current)
 }
 
 /**

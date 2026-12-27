@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.work
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSourceDao
+
+/** The key that what is saved of the work of [seriesId] on [source] is under: its home's, or its own when it was never joined. */
+internal suspend fun WorkSourceDao.homeKey(source: String, seriesId: String): WorkKey = homeOf(source, seriesId) ?: WorkKey(source, seriesId)
+
 private val byKey = compareBy<WorkKey>({ it.source }, { it.seriesId })
 
 /**

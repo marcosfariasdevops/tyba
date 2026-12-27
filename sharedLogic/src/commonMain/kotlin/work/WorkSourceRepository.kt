@@ -7,6 +7,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlacedEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.coverRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import kotlinx.coroutines.flow.Flow
 
@@ -26,9 +28,10 @@ public interface WorkSourceRepository {
 
     /**
      * Joins the work of [other], with all its sources, into the work of [into], after its own. The row of [into] in the lists wins: its empty
-     * fields fill from the one of [other], the tags are united, the notes appended and the earliest start date kept. Nothing else is joined:
-     * grouping, own volumes, cover, tracker records and tracker ids of [other] stay under its own key with its row, so [removeSource] gives them
-     * back. False, with nothing written, when the two are not of one content type.
+     * fields fill from the one of [other], the tags are united, the notes appended and the earliest start date kept, and the progress is counted
+     * over all the sources. The grouping with the own volumes, the cover, and each tracker's id and record come from [other] where [into] has
+     * none. What [other] had saved also stays under its own key, out of sight, so [removeSource] gives it back.
+     * False, with nothing written, when the two are not of one content type.
      */
     public suspend fun join(into: WorkSourceInfo, other: WorkSourceInfo): Boolean
 
@@ -39,7 +42,8 @@ public interface WorkSourceRepository {
      * Takes [source] out of the work of [home]; nothing happens when it is not of that work or is its only source. When it is the home, what is
      * saved of the work moves to the next source: status, score, dates, notes, tags and progress, grouping and own volumes, cover, tracker records and
      * tracker ids. The chapters moved by hand into an own volume keep the ids of [source], which the next source does not know. History, imported
-     * progress waiting for its chapters, and the follow stay with [source].
+     * progress waiting for its chapters, and the follow stay with [source]. The chapters of a comic or a book finished on [source] alone stay
+     * finished in the work, as marks that wait for the chapters of the home it is left with.
      */
     public suspend fun removeSource(home: WorkKey, source: WorkKey)
 
@@ -112,7 +116,8 @@ internal class RoomWorkSourceRepository(
         // why: the home first, so of two devices that join the same two works in opposite directions at once one always moves the other's home; the
         // other order could leave each home its own, with neither joined
         dao.upsertAll(sources + moving.mapIndexed { i, s -> s.withHome(home.key, now).copy(position = sources.last().position + 1 + i) })
-        shareTracked(db, moving.first().home, home, now)
+        shareSaved(db, moving.first().home, home, now)
+        countAgain(home.key, now)
     }
 
     /** The sources of the work of [info], or [info] alone as a work not stored yet. */
@@ -123,13 +128,23 @@ internal class RoomWorkSourceRepository(
     /** Takes [source] out of the work of [sources], which has another. */
     private suspend fun detach(sources: List<WorkSource>, source: WorkKey) {
         val left = sources.filter { it.key != source }
-        if (sources.first().home == source) {
-            val now = clock()
-            val next = left.first()
+        val home = sources.first().home
+        val now = clock()
+        val next = if (home == source) left.first() else left.first { it.key == home }
+        if (next.type.readable) handOnMarks(db, home, source, next.key, now)
+        if (home == source) {
             dao.upsertAll(left.map { it.withHome(next.key, now) })
             moveSaved(source, next, now)
         }
         dao.delete(source.source, source.seriesId)
+        countAgain(source, now)
+    }
+
+    // why: never less than the row says, since a restored row can come without its history
+    private suspend fun countAgain(work: WorkKey, now: Long) {
+        val row = db.tracked().get(work.source, work.seriesId) ?: return
+        val progress = finishedEntries(db, work)
+        if (progress > row.progress) db.tracked().upsert(row.copy(progress = progress, updatedAtMillis = now))
     }
 
     private suspend fun moveSaved(from: WorkKey, to: WorkSource, now: Long) {
@@ -154,14 +169,16 @@ internal class RoomWorkSourceRepository(
     // why: the two together, since own volumes win over a block size: one of the next source left behind would hide the work's
     private suspend fun moveGroups(from: WorkKey, to: WorkSource, now: Long) {
         val (source, seriesId) = from
-        val grouping = db.seriesGrouping().among(source, listOf(seriesId))
-        val volumes = db.customVolumes().list(source, seriesId)
-        if (grouping.isEmpty() && volumes.isEmpty()) return
-        for (key in listOf(from, to.key)) {
-            db.seriesGrouping().delete(key.source, key.seriesId)
-            db.customVolumes().deleteSeries(key.source, key.seriesId)
-        }
-        db.seriesGrouping().upsertAll(grouping.map { it.copy(source = to.source, seriesId = to.seriesId, updatedAtMillis = now) })
-        db.customVolumes().upsertAll(volumes.map { it.copy(source = to.source, seriesId = to.seriesId, updatedAtMillis = now) })
+        if (db.seriesGrouping().among(source, listOf(seriesId)).isEmpty() && db.customVolumes().list(source, seriesId).isEmpty()) return
+        deleteGroups(to.key)
+        copyGroups(db, from, to, now)
+        deleteGroups(from)
+    }
+
+    private suspend fun deleteGroups(work: WorkKey) {
+        val (source, seriesId) = work
+        db.seriesGrouping().delete(source, seriesId)
+        for (volume in db.customVolumes().list(source, seriesId)) db.customCovers().delete(source, volume.coverRef)
+        db.customVolumes().deleteSeries(source, seriesId)
     }
 }

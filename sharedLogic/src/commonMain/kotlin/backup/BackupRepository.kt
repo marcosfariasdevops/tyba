@@ -40,7 +40,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.finishedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.flattenWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.movedTo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -340,13 +344,14 @@ internal class RoomBackupRepository(
                     val score = m.tracking.firstNotNullOfOrNull { trackerScore(it.syncId, it.score) }
                     val started = m.tracking.firstNotNullOfOrNull { trackerDate(it.startedReadingDate, zone) }
                     val finished = m.tracking.firstNotNullOfOrNull { trackerDate(it.finishedReadingDate, zone) }
-                    val old = db.tracked().get(w.source, w.seriesId)
+                    val home = db.workSources().homeKey(w.source, w.seriesId)
+                    val old = db.tracked().get(home.source, home.seriesId)
                     val row = if (old == null) {
                         added++
                         TrackedWork(
                             w.source, w.seriesId, ContentType.COMIC, m.displayTitle(), w.link, m.thumbnailUrl, status, score,
                             startedOn = started, finishedOn = finished, addedAtMillis = if (m.dateAdded > 0) m.dateAdded else now, updatedAtMillis = now,
-                        ).withTags(tags.distinct().sortedBy { it.lowercase() })
+                        ).let { new -> db.workSources().get(home.source, home.seriesId)?.let(new::movedTo) ?: new }.withTags(tags.distinct().sortedBy { it.lowercase() })
                     } else {
                         merged++
                         val next = old.withTags((old.tagList + tags).distinct().sortedBy { it.lowercase() })
@@ -370,7 +375,7 @@ internal class RoomBackupRepository(
                     }
                     pendingChapters += db.pendingProgress().insertIgnore(pending).count { it != -1L }
 
-                    val key = LocalKeys.tracked(w.source, w.seriesId)
+                    val key = LocalKeys.tracked(home.source, home.seriesId)
                     for (t in m.tracking) {
                         val scheme = trackerScheme(t.syncId)
                         val remote = t.remoteId
@@ -381,7 +386,7 @@ internal class RoomBackupRepository(
                     db.trackerRecords().upsertAll(
                         m.tracking.map { t ->
                             TrackerRecord(
-                                w.source, w.seriesId, trackerService(t.syncId), t.remoteId.orEmpty(), t.libraryId.takeIf { it > 0 }, t.title, t.trackingUrl,
+                                home.source, home.seriesId, trackerService(t.syncId), t.remoteId.orEmpty(), t.libraryId.takeIf { it > 0 }, t.title, t.trackingUrl,
                                 t.status, t.score.takeIf { it.isFinite() }?.toDouble() ?: 0.0, t.lastChapterRead.toDouble(), t.totalChapters,
                                 trackerDate(t.startedReadingDate, zone), trackerDate(t.finishedReadingDate, zone), now,
                             )
@@ -389,10 +394,12 @@ internal class RoomBackupRepository(
                     )
                 }
                 // why: one grouped count per source instead of a history scan per work
+                val joined = db.workSources().links().map { WorkKey(it.homeSource, it.homeSeriesId) }.toSet()
                 for (source in written.map { it.source }.distinct()) {
                     val counts = db.tracked().finishedEntriesBySeries(source).associate { it.seriesId to it.n }
                     for (row in written.filter { it.source == source }) {
-                        val progress = counts[row.seriesId] ?: 0
+                        val work = WorkKey(source, row.seriesId)
+                        val progress = if (work in joined) finishedEntries(db, work) else counts[row.seriesId] ?: 0
                         if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress))
                     }
                 }

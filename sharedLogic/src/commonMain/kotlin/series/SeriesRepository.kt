@@ -56,6 +56,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.entries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.work
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberSeriesIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -164,7 +166,7 @@ public interface SeriesRepository {
     /** Whether the pages of a chapter may be saved, shared or copied: not where who published it forbids that a copy stays. A source that cannot say now says yes. */
     public suspend fun mayKeepPages(source: String, itemId: String): Boolean
 
-    /** The user's volumes of a series, by position. */
+    /** The user's volumes of the work that the series is a source of (ADR 0030), by position; a change through any source is one to the work. */
     public fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>>
 
     /** Adds a volume at the end; [itemIds] are moved here (removed from the series' other volumes). Returns it, with a new unique id. */
@@ -187,7 +189,7 @@ public interface SeriesRepository {
     /** Every chapter of [series]: each section in order, walked to its end ([SectionWalk.toEnd]). Source errors propagate. */
     public suspend fun allChapters(source: String, series: Series): List<Item>
 
-    /** The work's own grouping; null when it follows the global setting. */
+    /** The own grouping of the work that the series is a source of; null when it follows the global setting. */
     public fun grouping(source: String, seriesId: String): Flow<SeriesGrouping?>
 
     /** Sets how the work groups its entries; [blockSize] is coerced into [GroupSizeRange]. */
@@ -541,18 +543,21 @@ internal class RoomSeriesRepository(
 
     override suspend fun mayKeepPages(source: String, itemId: String): Boolean = runCatchingExceptions { sourceCalls.file(source, itemId)?.mayBeKept }.getOrNull() != false
 
-    override fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>> = db.customVolumes().observe(source, seriesId)
+    private suspend fun homeOf(source: String, seriesId: String): WorkKey = db.workSources().homeKey(source, seriesId)
+
+    override fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>> = db.customVolumes().observeWork(source, seriesId)
 
     override suspend fun addCustomVolume(source: String, seriesId: String, title: String, fromNumber: Double?, toNumber: Double?, itemIds: List<String>): CustomVolume {
         val dao = db.customVolumes()
         // why: the read decides the writes (the next position, who loses the moved chapters); two calls at once must not read the same state
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val all = dao.list(source, seriesId)
+                val home = homeOf(source, seriesId)
+                val all = dao.list(home.source, home.seriesId)
                 val now = clock()
                 val moving = itemIds.toSet()
                 all.filter { v -> v.itemIds.any { it in moving } }.forEach { dao.upsert(it.copy(itemIds = it.itemIds.filter { id -> id !in moving }, updatedAtMillis = now)) }
-                val made = CustomVolume(source, seriesId, Uuid.random().toString(), title, (all.maxOfOrNull { it.position } ?: -1) + 1, fromNumber, toNumber, itemIds.distinct(), now)
+                val made = CustomVolume(home.source, home.seriesId, Uuid.random().toString(), title, (all.maxOfOrNull { it.position } ?: -1) + 1, fromNumber, toNumber, itemIds.distinct(), now)
                 dao.upsert(made)
                 made
             }
@@ -567,7 +572,8 @@ internal class RoomSeriesRepository(
         val now = clock()
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                for (v in dao.list(source, seriesId)) {
+                val home = homeOf(source, seriesId)
+                for (v in dao.list(home.source, home.seriesId)) {
                     val next = if (v.id == volumeId) (v.itemIds + itemIds).distinct() else v.itemIds.filter { it !in moving }
                     if (next != v.itemIds) dao.upsert(v.copy(itemIds = next, updatedAtMillis = now))
                 }
@@ -575,9 +581,9 @@ internal class RoomSeriesRepository(
         }
     }
 
-    override suspend fun deleteCustomVolume(source: String, seriesId: String, id: String): Unit = db.customVolumes().delete(source, seriesId, id)
+    override suspend fun deleteCustomVolume(source: String, seriesId: String, id: String): Unit = homeOf(source, seriesId).let { db.customVolumes().delete(it.source, it.seriesId, id) }
 
-    override suspend fun clearCustomVolumes(source: String, seriesId: String): Unit = db.customVolumes().deleteSeries(source, seriesId)
+    override suspend fun clearCustomVolumes(source: String, seriesId: String): Unit = homeOf(source, seriesId).let { db.customVolumes().deleteSeries(it.source, it.seriesId) }
 
     // why: one transaction, so a page left half way cannot lose the volumes without storing what takes their place
     override suspend fun replaceCustomVolumes(source: String, seriesId: String, blockSize: Int?, overSource: Boolean): Unit = db.useWriterConnection { tx ->
@@ -591,13 +597,14 @@ internal class RoomSeriesRepository(
         SectionWalk(this, source, EntryRef(series.id, series.title, s.id, s.number), series = series).toEnd().items
     }
 
-    override fun grouping(source: String, seriesId: String): Flow<SeriesGrouping?> = db.seriesGrouping().observe(source, seriesId)
+    override fun grouping(source: String, seriesId: String): Flow<SeriesGrouping?> = db.seriesGrouping().observeWork(source, seriesId)
 
     override suspend fun setGrouping(source: String, seriesId: String, blockSize: Int, overSource: Boolean) {
-        db.seriesGrouping().upsert(SeriesGrouping(source, seriesId, blockSize.coerceIn(GroupSizeRange), overSource, clock()))
+        val home = homeOf(source, seriesId)
+        db.seriesGrouping().upsert(SeriesGrouping(home.source, home.seriesId, blockSize.coerceIn(GroupSizeRange), overSource, clock()))
     }
 
-    override suspend fun clearGrouping(source: String, seriesId: String): Unit = db.seriesGrouping().delete(source, seriesId)
+    override suspend fun clearGrouping(source: String, seriesId: String): Unit = homeOf(source, seriesId).let { db.seriesGrouping().delete(it.source, it.seriesId) }
 
     override suspend fun workLanguages(source: String, seriesId: String, seriesLanguages: List<String>?): List<String>? = languagesOfWork.of(source, seriesId, seriesLanguages)
 

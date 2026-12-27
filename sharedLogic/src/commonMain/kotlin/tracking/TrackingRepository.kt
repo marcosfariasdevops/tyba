@@ -27,6 +27,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.Trackers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.finishedEntries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.movedTo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -40,25 +44,25 @@ import kotlinx.datetime.TimeZone
  * of a work to the external trackers (AniList, MyAnimeList) with the search that finds them. Saving a work never follows it, and following never saves it.
  */
 public interface TrackingRepository {
-    /** Every tracked work, last updated first. */
+    /** Every tracked work, last updated first; one with several sources is there once, under its home (ADR 0030). */
     public fun works(): Flow<List<TrackedWork>>
 
     /** The collection: every saved work with what its source and history tell of it, and what to continue. */
     public fun savedWorks(): Flow<SavedWorks>
 
-    /** The tracked work of [source]/[seriesId], null while it is not tracked. */
+    /** The tracked work that [source]/[seriesId] is a source of, null while it is not tracked. */
     public fun work(source: String, seriesId: String): Flow<TrackedWork?>
 
     /** A new row for [series], not stored: the series page's dialog edits it before [save]. */
     public fun newWork(source: String, series: Series): TrackedWork
 
-    /** Stores the user's edit, with the progress counted from history and the update time set. */
+    /** Stores the user's edit, with the progress counted from history and the update time set; under the home of the work when [row] is of another source. */
     public suspend fun save(row: TrackedWork)
 
     /** Moves a tracked work to [status] from a list's menu, with the dates [withStatus] sets. */
     public suspend fun setStatus(source: String, seriesId: String, status: TrackStatus, zone: TimeZone = TimeZone.currentSystemDefault())
 
-    /** Drops the tracked row of [source]/[seriesId] with its imported progress and tracker records. */
+    /** Drops the tracked row of the work of [source]/[seriesId] with its imported progress and tracker records, those kept of each of its sources included. */
     public suspend fun untrack(source: String, seriesId: String)
 
     /** Renames tag [from] on every work that has it; a work that has [to] already keeps it once. */
@@ -125,13 +129,15 @@ internal class RoomTrackingRepository(
 
     override fun works(): Flow<List<TrackedWork>> = db.tracked().observe()
 
-    override fun savedWorks(): Flow<SavedWorks> = combine(works(), savedSeries(), historyRatings(), db.history().observeLastOpened(), db.history().observeUnsavedListening()) { rows, series, seen, opened, listening ->
+    override fun savedWorks(): Flow<SavedWorks> = combine(combine(works(), db.workSources().observeLinks(), ::Pair), savedSeries(), historyRatings(), db.history().observeLastOpened(), db.history().observeUnsavedListening()) { (rows, links), series, seen, opened, listening ->
         val works = rows.map { w -> series[SubKey(w.source, w.seriesId)]?.totalEntries()?.let { w.copy(total = it) } ?: w }
+        val homes = works.associateBy { SubKey(it.source, it.seriesId) }
         SavedWorks(
             works,
             seen + series.mapNotNull { (key, s) -> s.contentRating?.let { key to it } },
             continueItems(works, opened, listening),
-            opened.mapNotNull { o -> o.entry.entry?.let { SubKey(o.entry.source, it.seriesId) to o.entry } }.toMap(),
+            opened.associate { SubKey(it.workSource, it.workSeriesId) to it.entry },
+            homes + links.mapNotNull { l -> homes[SubKey(l.homeSource, l.homeSeriesId)]?.let { SubKey(l.source, l.seriesId) to it } },
         )
     }.flowOn(defaultDispatcher)
 
@@ -148,7 +154,7 @@ internal class RoomTrackingRepository(
         rows.mapNotNull { r -> r.contentRating?.let { SubKey(r.source, r.seriesId) to it } }.groupBy({ it.first }, { it.second }).mapValues { (_, ratings) -> ratings.max() }
     }
 
-    override fun work(source: String, seriesId: String): Flow<TrackedWork?> = db.tracked().observeOne(source, seriesId)
+    override fun work(source: String, seriesId: String): Flow<TrackedWork?> = db.tracked().observeWork(source, seriesId)
 
     override fun newWork(source: String, series: Series): TrackedWork {
         val now = clock()
@@ -156,20 +162,34 @@ internal class RoomTrackingRepository(
     }
 
     override suspend fun save(row: TrackedWork) {
-        db.tracked().upsert(row.copy(progress = db.tracked().finishedEntries(row.source, row.seriesId), updatedAtMillis = clock()))
+        val home = homeOf(row.source, row.seriesId)
+        db.tracked().upsert(row.under(home).copy(progress = finishedEntries(db, home), updatedAtMillis = clock()))
+    }
+
+    private suspend fun homeOf(source: String, seriesId: String): WorkKey = db.workSources().homeKey(source, seriesId)
+
+    /** This row, made from any source of a work, as the one of its [home]. */
+    private suspend fun TrackedWork.under(home: WorkKey): TrackedWork {
+        if (source == home.source && seriesId == home.seriesId) return this
+        return db.workSources().get(home.source, home.seriesId)?.let { movedTo(it) } ?: copy(source = home.source, seriesId = home.seriesId)
     }
 
     override suspend fun setStatus(source: String, seriesId: String, status: TrackStatus, zone: TimeZone) {
-        val row = db.tracked().get(source, seriesId) ?: return
+        val home = homeOf(source, seriesId)
+        val row = db.tracked().get(home.source, home.seriesId) ?: return
         db.tracked().upsert(row.withStatus(status, today(clock, zone)).copy(updatedAtMillis = clock()))
     }
 
     override suspend fun untrack(source: String, seriesId: String) {
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                db.tracked().delete(source, seriesId)
-                db.pendingProgress().deleteForWork(source, seriesId)
-                db.trackerRecords().deleteForWork(source, seriesId)
+                val home = homeOf(source, seriesId)
+                val sources = db.workSources().linksOf(home.source, home.seriesId).map { WorkKey(it.source, it.seriesId) }
+                for (key in (sources + home).distinct()) {
+                    db.tracked().delete(key.source, key.seriesId)
+                    db.pendingProgress().deleteForWork(key.source, key.seriesId)
+                    db.trackerRecords().deleteForWork(key.source, key.seriesId)
+                }
             }
         }
     }
@@ -195,7 +215,8 @@ internal class RoomTrackingRepository(
         val sessions = db.watchSessions().list().groupBy { ItemKey(it.source, it.itemId) }
         val tracked = db.tracked().list().map { SubKey(it.source, it.seriesId) }.toSet()
         fun date(millis: Long) = localDateOf(millis, zone).toString()
-        val watched = db.history().list().filter { it.entry != null }.groupBy { SubKey(it.source, checkNotNull(it.entry).seriesId) }
+        val homes = db.workSources().links().associate { SubKey(it.source, it.seriesId) to SubKey(it.homeSource, it.homeSeriesId) }
+        val watched = db.history().list().filter { it.entry != null }.groupBy { h -> SubKey(h.source, checkNotNull(h.entry).seriesId).let { homes[it] ?: it } }
         for ((key, rows) in watched) {
             if (key in tracked || rows.none { it.finished }) continue
             val first = rows.minOf { r -> sessions[ItemKey(r.source, r.itemId)]?.minOf { it.startedAtMillis } ?: r.lastWatchedAtMillis }
@@ -203,7 +224,8 @@ internal class RoomTrackingRepository(
             val series = storedSeries(key.source, key.creatorId)
             val ref = checkNotNull(rows.first().entry)
             val fresh = series?.let { newWork(key.source, it) } ?: TrackedWork(key.source, key.creatorId, rows.first().type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
-            val progress = rows.count { it.finished }
+            val home = WorkKey(key.source, key.creatorId)
+            val progress = if (key in homes) finishedEntries(db, home) else rows.count { it.finished }
             val total = fresh.total
             val done = fresh.ongoing == false && total != null && progress >= total
             db.tracked().upsert(
@@ -235,14 +257,16 @@ internal class RoomTrackingRepository(
     }
 
     override suspend fun link(work: TrackedWork, service: TrackerService, id: String) {
-        setExternalId(LocalKeys.tracked(work.source, work.seriesId), service.scheme, id)
+        setExternalId(trackedKey(work), service.scheme, id)
     }
 
     override suspend fun unlink(work: TrackedWork, service: TrackerService) {
-        removeExternalId(LocalKeys.tracked(work.source, work.seriesId), service.scheme)
+        removeExternalId(trackedKey(work), service.scheme)
     }
 
-    override fun links(source: String, seriesId: String): Flow<Map<TrackerService, String>> = externalIds(LocalKeys.tracked(source, seriesId)).map { rows -> trackerLinksOf(rows) }
+    private suspend fun trackedKey(work: TrackedWork): String = homeOf(work.source, work.seriesId).let { LocalKeys.tracked(it.source, it.seriesId) }
+
+    override fun links(source: String, seriesId: String): Flow<Map<TrackerService, String>> = db.externalIds().observeWork(source, seriesId).map { rows -> trackerLinksOf(rows) }
 
     override fun externalIds(localKey: String): Flow<List<ExternalId>> = db.externalIds().observe(localKey)
 
@@ -260,21 +284,27 @@ internal class RoomTrackingRepository(
     override suspend fun trackAfterHistory(items: List<PlayItem>, finishedNow: Boolean, zone: TimeZone) {
         val item = items.firstOrNull() ?: return
         val ref = item.entry ?: return
-        val row = db.tracked().get(item.source, ref.seriesId)
+        val home = homeOf(item.source, ref.seriesId)
+        val atHome = home == WorkKey(item.source, ref.seriesId)
+        val row = db.tracked().get(home.source, home.seriesId)
         if (row == null && !finishedNow) return
         val series = storedSeries(item.source, ref.seriesId)
         val now = clock()
-        val fresh = series?.let { newWork(item.source, it) }
+        val listed = series?.let { newWork(item.source, it) }
             ?: TrackedWork(item.source, ref.seriesId, item.type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
-        val progress = db.tracked().finishedEntries(item.source, ref.seriesId)
-        val finishedLast = series != null && items.any { i -> i.entry?.let { series.isLast(it) } == true }
+        // why: how many entries the work has is what its home lists, and another source may be behind it
+        val fresh = if (atHome) listed else storedSeries(home.source, home.seriesId).let { listed.under(home).copy(total = it?.totalEntries(), ongoing = it?.ongoing) }
+        val progress = finishedEntries(db, home)
+        val reachesEnd = atHome || (listed.total != null && listed.total == (fresh.total ?: row?.total))
+        val finishedLast = series != null && reachesEnd && items.any { i -> i.entry?.let { series.isLast(it) } == true }
         val next = nextTracked(row, fresh, progress, finishedNow, finishedLast, prefs.prefValue(TrackSeriesPref), today(clock, zone), now) ?: return
         if (next != row) db.tracked().upsert(next)
     }
 
     override suspend fun recountTracked(source: String, seriesId: String) {
-        val row = db.tracked().get(source, seriesId) ?: return
-        val progress = db.tracked().finishedEntries(source, seriesId)
+        val home = homeOf(source, seriesId)
+        val row = db.tracked().get(home.source, home.seriesId) ?: return
+        val progress = finishedEntries(db, home)
         if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress, updatedAtMillis = clock()))
     }
 }

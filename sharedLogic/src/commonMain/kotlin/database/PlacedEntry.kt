@@ -28,6 +28,10 @@ public interface EntryPlaceDao {
     @Query("SELECT * FROM entry_places WHERE source = :source AND itemId IN (:itemIds)")
     public suspend fun among(source: String, itemIds: List<String>): List<PlacedEntry>
 
+    /** The entries placed by hand of every source of the home's work. */
+    @Query("SELECT p.* FROM work_sources w JOIN entry_places p ON p.source = w.source AND p.seriesId = w.seriesId WHERE w.homeSource = :homeSource AND w.homeSeriesId = :homeSeriesId")
+    public suspend fun ofWork(homeSource: String, homeSeriesId: String): List<PlacedEntry>
+
     @Query("SELECT * FROM entry_places")
     public suspend fun listAll(): List<PlacedEntry>
 
