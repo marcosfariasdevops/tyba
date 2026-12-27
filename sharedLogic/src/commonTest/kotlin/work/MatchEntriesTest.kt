@@ -74,12 +74,19 @@ class MatchEntriesTest {
 
         assertEquals(
             listOf(
-                at(1.0) to mapOf(SHOWS to listOf("b1")),
                 at(1.0, 1) to mapOf(SERVER to listOf("a1")),
                 at(1.0, 2) to mapOf(SERVER to listOf("a2")),
+                at(1.0) to mapOf(SHOWS to listOf("b1")),
             ),
             rows.ids(),
         )
+    }
+
+    @Test
+    fun `a chapter with no volume comes after the volumes`() {
+        val rows = matchEntries(listOf(SourceEntries(SERVER, listOf(entry("new", 100.0), entry("first", 1.0, 1)))))
+
+        assertEquals(listOf(at(1.0, 1) to mapOf(SERVER to listOf("first")), at(100.0) to mapOf(SERVER to listOf("new"))), rows.ids())
     }
 
     @Test
