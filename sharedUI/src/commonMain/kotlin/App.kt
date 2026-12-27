@@ -134,6 +134,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalRetryPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSfwSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSystemTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTitleLanguages
@@ -155,6 +156,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.RetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscriptionsRoute
@@ -613,7 +616,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val branding = remember(shell, deArrow) { shell.branding(deArrow) }
                     val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalPlayingNow provides playingNow) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalSfwSwitch provides SfwSwitch(SfwToggle(sfwModeOffered(gate.max), gate.sfwMode), shell::setSfwMode), LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalPlayingNow provides playingNow) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         NavigationSuiteScaffold(
                             navigationItems = {
