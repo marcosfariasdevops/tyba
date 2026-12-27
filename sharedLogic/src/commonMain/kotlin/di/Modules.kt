@@ -95,7 +95,7 @@ import org.koin.dsl.module
 // why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
 // (`testGraph`) each build one that is never closed, so a shared module handed one test's repositories to the next
 public val repositoryModule: Module get() = module {
-    single { TranslationProvider(get(), ChatTranslationEngine(get(MediaHttpClient))) }
+    single { TranslationProvider(get(), ChatTranslationEngine(get(MediaHttpClient), get())) }
     single<HistoryRepository> {
         RoomHistoryRepository(
             db = get(),
