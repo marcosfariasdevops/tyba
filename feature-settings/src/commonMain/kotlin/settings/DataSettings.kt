@@ -133,7 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_add_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_category_off_hint
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
@@ -367,7 +367,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
         Section(SettingsSection.BACKUP, shown) {
             ActionRow(Setting.dataBackup, stringResource(SettingsRes.string.data_backup_action), !ops.busy) { pickingBackup = true }
             ActionRow(Setting.dataRestore, stringResource(SettingsRes.string.data_choose_file), !ops.busy) { restorePicker.launch() }
-            val last = lastValue?.toLongOrNull()?.let { stringResource(SettingsRes.string.data_last_backup, localizedDateTime(Instant.fromEpochMilliseconds(it), TimeZone.currentSystemDefault(), TextLength.MEDIUM, TextLength.MEDIUM)) }
+            val last = lastValue?.toLongOrNull()?.let { stringResource(SettingsRes.string.data_last_backup, localizedDateTime(Instant.fromEpochMilliseconds(it), TimeZoneContext.System.currentTimeZone(), TextLength.MEDIUM, TextLength.MEDIUM)) }
             ActionRow(
                 Setting.dataAuto,
                 stringResource(if (folderValue == null) SettingsRes.string.data_choose_folder else SettingsRes.string.data_change_folder),

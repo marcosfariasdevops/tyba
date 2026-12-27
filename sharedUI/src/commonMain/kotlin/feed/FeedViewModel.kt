@@ -125,6 +125,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 
@@ -547,7 +548,7 @@ internal class FeedViewModel(
 
     private val comicsDensity = layout.density(LayoutScreen.FEED_COMICS)
 
-    private val zone = TimeZone.currentSystemDefault()
+    private val zone = TimeZoneContext.System.currentTimeZone()
 
     private val inspectPart = combine(inspecting, categories, itemTypes, frequenciesOf) { i, cats, types, freqs -> InspectPart(i, cats, types, freqs) }
 

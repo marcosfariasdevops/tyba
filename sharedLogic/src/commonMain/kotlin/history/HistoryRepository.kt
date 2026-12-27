@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.math.abs
 
 /**
@@ -154,10 +155,10 @@ public interface HistoryRepository {
     public suspend fun recordWatch(item: PlayItem, startedAtMillis: Long, watchedMillis: Long)
 
     /** Stats of [period], of the sessions [device] played (docs/sync.md). */
-    public fun watchStats(period: StatsPeriod, zone: TimeZone = TimeZone.currentSystemDefault(), device: DeviceFilter = DeviceFilter.All): Flow<WatchStats>
+    public fun watchStats(period: StatsPeriod, zone: TimeZone = TimeZoneContext.System.currentTimeZone(), device: DeviceFilter = DeviceFilter.All): Flow<WatchStats>
 
     /** The watch total of media link [id] over [period], kept up to date; zero once the link is gone. [period] counts back from now, so [zone] changes nothing yet; it matches [watchStats]. */
-    public fun mediaLinkTotals(id: Long, period: StatsPeriod = StatsPeriod.ALL, zone: TimeZone = TimeZone.currentSystemDefault()): Flow<MediaLinkTotals>
+    public fun mediaLinkTotals(id: Long, period: StatsPeriod = StatsPeriod.ALL, zone: TimeZone = TimeZoneContext.System.currentTimeZone()): Flow<MediaLinkTotals>
 
     /** Marks chapter [part] of audiobook [item] heard or not heard (docs/library.md), and tells the source when it keeps the place. Not gated by history settings: the user asked. */
     public suspend fun markPartHeard(item: PlayItem, part: Part, heard: Boolean)

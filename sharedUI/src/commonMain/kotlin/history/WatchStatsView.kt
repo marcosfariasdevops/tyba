@@ -92,7 +92,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_today
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_open
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -127,7 +127,7 @@ private data class Bar(val label: String, val description: String, val millis: L
 /** History's Stats page over [stats] of [period]; blank while [stats] is null, before the first query answers, so it never flashes "nothing watched". */
 @Composable
 internal fun WatchStatsView(stats: WatchStats?, period: StatsPeriod) {
-    val zone = remember { TimeZone.currentSystemDefault() }
+    val zone = remember { TimeZoneContext.System.currentTimeZone() }
     val current = stats ?: return
     if (current.watchedMillis == 0L) {
         EmptyState(Icons.Default.QueryStats, stringResource(Res.string.stats_empty))

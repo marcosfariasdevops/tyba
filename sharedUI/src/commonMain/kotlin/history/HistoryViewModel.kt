@@ -57,7 +57,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 /** Whether history recording is paused (Settings › Feed & library › History), which History says above its list. */
 // why: this one flow is all of the settings History reads, so the ViewModel takes it and not the whole PrefStore, and a test fakes it with a lambda
@@ -134,7 +134,7 @@ internal class HistoryViewModel(
     private val showStats = handle.getMutableStateFlow(STATS, false)
     private val period = handle.getMutableStateFlow(PERIOD, StatsPeriod.WEEK.name)
     private val expanded = handle.getMutableStateFlow(EXPANDED, emptyList<String>())
-    private val zone = TimeZone.currentSystemDefault()
+    private val zone = TimeZoneContext.System.currentTimeZone()
 
     private val devices = history.deviceChoices()
 

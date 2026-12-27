@@ -228,6 +228,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -274,7 +275,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val applied = state.applied.map { if (it is AppliedChoice.Highlight && !named) it.copy(work = null) else it }
     val filter = state.scope
     val pager = viewModel.list
-    val zone = remember { TimeZone.currentSystemDefault() }
+    val zone = remember { TimeZoneContext.System.currentTimeZone() }
     LifecycleResumeEffect(viewModel) {
         viewModel.onResume()
         onPauseOrDispose { }

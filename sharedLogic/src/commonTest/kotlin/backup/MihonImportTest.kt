@@ -25,7 +25,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
@@ -135,7 +135,7 @@ class MihonImportTest {
         assertEquals(listOf("Favourites", "Reading"), alpha.tagList)
         assertEquals(TrackStatus.CURRENT, alpha.status)
         assertEquals(80, alpha.score)
-        assertEquals(trackerDate(1_700_000_000_000, TimeZone.currentSystemDefault()), alpha.startedOn)
+        assertEquals(trackerDate(1_700_000_000_000, TimeZoneContext.System.currentTimeZone()), alpha.startedOn)
         assertEquals(2, alpha.progress)
         val pending = l.db.pendingProgress().forWork("ms.ext", "alpha").associateBy { it.chapterUrl }
         assertEquals(setOf("/chapter/a1", "/chapter/a2", "/chapter/a3"), pending.keys)

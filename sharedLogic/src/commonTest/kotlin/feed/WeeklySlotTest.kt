@@ -5,17 +5,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private val SP = TimeZone.of("America/Sao_Paulo")
-private val UTC = TimeZone.of("UTC")
+private val SP = TimeZoneContext.System.get("America/Sao_Paulo")
+private val UTC = TimeZoneContext.System.get("UTC")
 private const val MIN = 60_000L
 
-private fun at(zone: TimeZone, month: Int, day: Int, hour: Int, minute: Int = 0): Long = LocalDateTime(2026, month, day, hour, minute).toInstant(zone).toEpochMilliseconds()
+private fun at(zone: TimeZone, month: Int, day: Int, hour: Int, minute: Int = 0): Long = LocalDateTime(2026, month, day, hour, minute).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
 // why: 2026-03-03 is a Tuesday
 private val TUESDAYS = listOf(3 to 3, 3 to 10, 3 to 17, 3 to 24, 3 to 31, 4 to 7)
@@ -66,23 +68,23 @@ class WeeklySlotTest {
     @Test fun afterTheSafetyCheckTheNextWindowIsDue() = assertEquals(S + 7 * DAY_MILLIS + 30 * MIN, nextSlotCheckAt(S + 3 * DAY_MILLIS + 12 * HOUR_MILLIS, S + 10 * MIN, SLOT, UTC))
 
     @Test fun aDstChangeWeekKeepsSixPmLocal() {
-        val ny = TimeZone.of("America/New_York")
-        val lastCheck = LocalDateTime(2026, 3, 8, 12, 0).toInstant(ny).toEpochMilliseconds()
-        val upload = LocalDateTime(2026, 3, 3, 18, 5).toInstant(ny).toEpochMilliseconds()
-        assertEquals(LocalDateTime(2026, 3, 10, 18, 30).toInstant(ny).toEpochMilliseconds(), nextSlotCheckAt(lastCheck, upload, SLOT, ny))
+        val ny = TimeZoneContext.System.get("America/New_York")
+        val lastCheck = LocalDateTime(2026, 3, 8, 12, 0).toInstant(ny, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
+        val upload = LocalDateTime(2026, 3, 3, 18, 5).toInstant(ny, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
+        assertEquals(LocalDateTime(2026, 3, 10, 18, 30).toInstant(ny, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds(), nextSlotCheckAt(lastCheck, upload, SLOT, ny))
     }
 
     // why: New York skips 02:00 to 03:00 on 2026-03-08 and repeats 01:00 to 02:00 on 2026-11-01; the expected instants are written
     // with their offset, so they do not depend on how the zone resolves a local time
     @Test fun aSlotTheClockSkipsMovesForwardByTheGap() {
-        val ny = TimeZone.of("America/New_York")
+        val ny = TimeZoneContext.System.get("America/New_York")
         val lastCheck = LocalDateTime(2026, 3, 7, 12, 0).toInstant(UtcOffset(-5)).toEpochMilliseconds()
         val expected = LocalDateTime(2026, 3, 8, 4, 0).toInstant(UtcOffset(-4)).toEpochMilliseconds()
         assertEquals(expected, nextSlotCheckAt(lastCheck, null, WeeklySlot(DayOfWeek.SUNDAY, 2 * 60 + 30), ny))
     }
 
     @Test fun aSlotTheClockRepeatsTakesTheFirstPass() {
-        val ny = TimeZone.of("America/New_York")
+        val ny = TimeZoneContext.System.get("America/New_York")
         val lastCheck = LocalDateTime(2026, 10, 31, 12, 0).toInstant(UtcOffset(-4)).toEpochMilliseconds()
         val expected = LocalDateTime(2026, 11, 1, 2, 0).toInstant(UtcOffset(-4)).toEpochMilliseconds()
         assertEquals(expected, nextSlotCheckAt(lastCheck, null, WeeklySlot(DayOfWeek.SUNDAY, 60 + 30), ny))

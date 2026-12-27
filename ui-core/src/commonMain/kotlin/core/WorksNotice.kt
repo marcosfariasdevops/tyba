@@ -33,7 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_read_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_read_back_chapters
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_read_older
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_reading_older
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -48,7 +48,7 @@ val Dp.wideNotice: Boolean get() = this >= 600.dp
 @Composable
 fun WorksNotice(state: WorksState, onOlder: () -> Unit, type: ContentType?, wide: Boolean, modifier: Modifier = Modifier) {
     val millis = state.works?.readBackToMillis ?: return
-    val date = remember(millis) { Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.currentSystemDefault()).date }
+    val date = remember(millis) { Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date }
     val words = stringResource(if (type == ContentType.COMIC) CoreRes.string.series_read_back_chapters else CoreRes.string.series_read_back, localizedDate(date, TextLength.MEDIUM))
     val button: @Composable () -> Unit = {
         TextButton(onOlder, Modifier.testTag("works-older"), enabled = !state.loadingOlder) { Text(stringResource(if (state.loadingOlder) CoreRes.string.series_reading_older else CoreRes.string.series_read_older)) }

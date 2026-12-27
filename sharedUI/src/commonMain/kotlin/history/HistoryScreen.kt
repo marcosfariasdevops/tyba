@@ -137,7 +137,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_show
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.episodes_position
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.parts_position
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -317,7 +317,7 @@ private val HistoryRow.shape: CardShape get() = cardShape(latest.type, if (lates
 /** The [entries] by day, the chapters of a run together under one card. */
 @Composable
 private fun EntryList(entries: List<HistoryEntry>, state: HistoryUiState, layout: GridLayout, gridState: LazyGridState, events: HistoryEvents, onPlay: (PlayItem) -> Unit) {
-    val zone = remember { TimeZone.currentSystemDefault() }
+    val zone = remember { TimeZoneContext.System.currentTimeZone() }
     val days = remember(entries) {
         groupByDay(entries, Clock.System.todayIn(zone), zone) { it.lastWatchedAtMillis }.map { (day, rows) -> day to collapseRuns(rows) }
     }

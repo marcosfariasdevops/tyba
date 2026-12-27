@@ -161,7 +161,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
@@ -410,7 +410,7 @@ internal fun SeriesScreen(
     }
     if (state.shows(SeriesDialog.EDIT)) {
         series?.let { s ->
-            val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).toString() }
+            val today = remember { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()).toString() }
             LibraryDialog(
                 tracked ?: viewModel.newWork(s),
                 scale = scale,

@@ -81,8 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_recap
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_selfpromo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_sponsor
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.offsetAt
+import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -191,7 +190,7 @@ fun formatEndsAt(
     durationMillis: Long?,
     speed: Float,
     nowWallClockMillis: Long = Clock.System.now().toEpochMilliseconds(),
-    offsetMillis: Int = TimeZone.currentSystemDefault().offsetAt(Instant.fromEpochMilliseconds(nowWallClockMillis)).totalSeconds * 1000,
+    offsetMillis: Int = TimeZoneContext.System.currentTimeZone().offsetAt(Instant.fromEpochMilliseconds(nowWallClockMillis)).totalSeconds * 1000,
 ): String? {
     if (durationMillis == null || durationMillis <= 0L) return null
     val remainingMediaMs = (durationMillis - positionMillis).coerceAtLeast(0L)

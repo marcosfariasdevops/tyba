@@ -240,7 +240,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -261,7 +261,7 @@ fun relativeTime(millis: Long, now: Long = Clock.System.now().toEpochMillisecond
         days < 1 -> stringResource(CoreRes.string.time_hours, hours)
         days < 7 -> stringResource(CoreRes.string.time_days, days)
         days < 56 -> stringResource(CoreRes.string.time_weeks, days / 7)
-        else -> localizedDate(localDateOf(millis, TimeZone.currentSystemDefault()), TextLength.MEDIUM)
+        else -> localizedDate(localDateOf(millis, TimeZoneContext.System.currentTimeZone()), TextLength.MEDIUM)
     }
 }
 
