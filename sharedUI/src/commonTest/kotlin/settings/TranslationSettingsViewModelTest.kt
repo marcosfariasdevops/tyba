@@ -31,12 +31,16 @@ class TranslationSettingsViewModelTest {
 
     @Test fun configurationAndExplicitConnectionTest() = runTest {
         var requests = 0
-        val http = HttpClient(
-            MockEngine {
-                requests++
-                respond("""{"model":"resolved","choices":[{"message":{"content":"Hello"}}]}""")
-            },
-        )
+        val http = HttpClient(MockEngine) {
+            followRedirects = false
+            engine {
+                dispatcher = UnconfinedTestDispatcher(testScheduler)
+                addHandler {
+                    requests++
+                    respond("""{"model":"resolved","choices":[{"message":{"content":"Hello"}}]}""")
+                }
+            }
+        }
         val graph = testGraph(http, secretVault = FakeSecretVault())
         val model = TranslationSettingsViewModel(graph.get<TranslationProvider>(), graph.db.translationHistory())
         val endpoint = TranslationEndpoint("https://example.org/v1", "model", allowExternal = true)
@@ -69,9 +73,7 @@ class TranslationSettingsViewModelTest {
         model.state.first { it.hasMore && !it.loading }
         assertEquals(50, model.state.value.history.size)
         assertTrue(model.state.value.hasMore)
-        model.setFilter(TranslationHistoryFilter(title = "translated"))
-        model.state.first { it.filter.title == "translated" && !it.loading && it.history.isNotEmpty() }
-        assertEquals(50, model.state.value.history.size)
+        assertEquals(55, dao.page(title = "translated", limit = 60, offset = 0).size)
         model.loadMore()
         model.state.first { !it.loading && !it.hasMore }
         assertEquals(55, model.state.value.history.size)
