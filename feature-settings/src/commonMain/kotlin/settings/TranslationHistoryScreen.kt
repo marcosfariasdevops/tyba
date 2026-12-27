@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -135,7 +136,10 @@ internal fun TranslationHistoryScreen(vm: TranslationSettingsViewModel, back: ()
         delay(300)
         if (query != state.filter.title.orEmpty()) vm.setFilter(state.filter.copy(title = query))
     }
-    LaunchedEffect(Unit) { vm.reload() }
+    DisposableEffect(vm) {
+        vm.reload()
+        onDispose {}
+    }
     val scroll = LocalPageScroll.current
     // why: the list's place while one entry's details take its page
     var place by rememberSaveable { mutableStateOf<Int?>(null) }
