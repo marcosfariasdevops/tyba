@@ -33,7 +33,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldTranslation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -187,6 +192,53 @@ class TitleLanguagesTest : UiTest() {
         onNodeWithContentDescription("Change the title language").assertExists()
         pick("Japanese")
         waitUntilAtLeastOneExists(hasTestTag("shown-title") and hasText("Original"), 2_000)
+    }
+
+    @Test fun theSentTextInALanguageNobodyNamesCanBeGoneBackTo() = runComposeUiTest(600, 600) {
+        val graph = testGraph()
+        val useCase = itemUseCase({ _, _, _ -> null })
+        val base = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = null)
+        setContent { Show(graph, useCase, base, detail(base), emptyList()) }
+        pick("Japanese")
+        waitUntilAtLeastOneExists(hasTestTag("shown-title") and hasText("Original"), 2_000)
+        pick("From the source")
+        waitUntilAtLeastOneExists(hasTestTag("shown-title") and hasText("Translated"), 2_000)
+    }
+
+    @Test fun theOriginalCanBeReachedWhileAiAppliesToATextInALanguageNobodyNames() = runComposeUiTest(600, 600) {
+        val graph = testGraph()
+        val useCase = itemUseCase({ _, _, _ -> null })
+        val base = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = null)
+        // why: AI is given the original, so the language of what it was given is not that of the text on screen
+        val offered = FieldTranslation(FieldStatus.OFFERED, "Original", "ja", "pt-BR")
+        val ai = AiTexts(AiField(FieldKey("s", "v", TextVariantKind.ITEM, TranslatedField.TITLE), offered, "Translated", "Fixture"))
+        setContent {
+            TestHost(graph) {
+                val state = rememberTitleLanguage(useCase, "s", "v", base, detail(base), emptyList())
+                Column {
+                    TranslateAction(ai, state)
+                    Text(state.text?.title ?: base.title, Modifier.testTag("shown-title"))
+                }
+            }
+        }
+        onNodeWithContentDescription("Change the title language").assertExists()
+        pick("Japanese")
+        waitUntilAtLeastOneExists(hasTestTag("shown-title") and hasText("Original"), 2_000)
+    }
+
+    @Test fun aReadLanguageWithoutARegionIsTheTagTheSourceGave() {
+        val useCase = itemUseCase({ _, _, _ -> null })
+        val sent = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = "pt-BR")
+        assertEquals(listOf("pt-BR", "ja"), useCase.choices("s", sent, detail(sent), listOf("pt")))
+    }
+
+    @Test fun aCachedVariantOfAReadLanguageKeepsTheTagTheSourceOffers() = runBlocking<Unit> {
+        val graph = testGraph()
+        graph.db.textVariants().upsert(TextVariant("s", "v", "pt-BR", "T", "D", 0))
+        val useCase = TitleLanguagesUseCase(graph.sourceCalls)
+        val sent = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = "en")
+        useCase.refreshVariants("s", "v", listOf("pt-BR"))
+        assertEquals(listOf("pt-BR", "ja", "en"), useCase.choices("s", sent, detail(sent, textLanguages = listOf("pt-PT", "pt-BR")), listOf("pt")))
     }
 
     @Test fun aFailedPickRestoresThePreviousSamePrimaryVariantAndLeavesItsText() = runComposeUiTest(600, 400) {

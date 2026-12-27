@@ -194,6 +194,21 @@ class MetadataTranslatorTest {
         graph.end()
     }
 
+    @Test fun aTextTranslatedWhileItWaitsToBeAskedForIsNotAskedForAgain() = runTest {
+        val model = Model(this)
+        val graph = graph(model)
+        val shown = show(graph, "1")
+        graph.translator.await(title("1"), FieldStatus.OFFERED)
+        // why: a press is answered before the automatic request has waited for the text to stay on screen
+        graph.translator.translate(title("1"), "Title 1")
+        graph.translator.await(title("1"), FieldStatus.DONE)
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("Title 1"), model.asked)
+        assertEquals(1, graph.db.translationHistory().page(limit = 10, offset = 0).size)
+        shown.cancel()
+        graph.end()
+    }
+
     @Test fun aSettledOrCancelledTextIsAskedAgainWhileItsBatchGoesOn() = runTest {
         val gate = CompletableDeferred<Unit>()
         val second = CompletableDeferred<Unit>()
