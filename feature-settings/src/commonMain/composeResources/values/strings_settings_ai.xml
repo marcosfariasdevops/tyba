@@ -1,7 +1,5 @@
 <resources>
     <string name="ai_panel_translation">Translation</string>
-    <string name="ai_panel_titles">Titles</string>
-    <string name="ai_panel_descriptions">Descriptions</string>
     <string name="ai_panel_auto">Automatic</string>
     <string name="ai_panel_manual">On demand</string>
     <string name="ai_panel_off">Off</string>
@@ -11,8 +9,6 @@
     <string name="ai_panel_add_hint">Your server or an external service</string>
     <string name="ai_panel_activity">Activity and privacy</string>
     <string name="ai_panel_count">%1$d of %2$s requests today</string>
-    <string name="ai_panel_limit">Requests per day</string>
-    <string name="ai_panel_length">Maximum characters per request</string>
     <string name="ai_panel_limited">When a limit is reached, the original stays visible. Attempts count, including connection tests. Cached results do not.</string>
     <string name="ai_panel_local">Text stays on your network</string>
     <string name="ai_panel_external">Text goes to the selected external service</string>

@@ -18,4 +18,5 @@
     <string name="ai_provider_delete">删除提供商</string>
     <string name="ai_provider_delete_title">删除提供商？</string>
     <string name="ai_provider_delete_message">此设备上的翻译将被停用。</string>
+    <string name="ai_provider_test_limit">已达到每日请求上限或字符上限。</string>
 </resources>

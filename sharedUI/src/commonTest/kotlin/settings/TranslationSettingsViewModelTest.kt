@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDailyLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationEndpoint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProvider
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -72,6 +73,10 @@ class TranslationSettingsViewModelTest {
         val model = TranslationSettingsViewModel(graph.get<TranslationProvider>(), dao)
         model.state.first { it.hasMore && !it.loading }
         assertEquals(50, model.state.value.history.size)
+        model.state.first { it.credentialAliases.isNotEmpty() }
+        assertEquals(listOf("provider"), model.state.value.providers)
+        assertEquals(listOf("model"), model.state.value.models)
+        assertEquals(listOf("Office"), model.state.value.credentialAliases)
         assertTrue(model.state.value.hasMore)
         assertEquals(55, dao.page(title = "translated", limit = 60, offset = 0).size)
         model.loadMore()
@@ -90,6 +95,17 @@ class TranslationSettingsViewModelTest {
         model.setFilter(TranslationHistoryFilter())
         model.state.first { it.filter == TranslationHistoryFilter() && !it.loading }
         assertTrue(model.state.value.history.isEmpty())
+        graph.stop()
+        graph.db.close()
+    }
+
+    @Test fun aUsedUpBudgetIsNotAFailedConnection() = runTest {
+        val graph = testGraph()
+        graph.prefs.set(AiDailyLimitPref, "0")
+        val model = TranslationSettingsViewModel(graph.get<TranslationProvider>(), graph.db.translationHistory())
+        model.testConnection()
+        model.state.first { !it.testing }
+        assertEquals(TranslationConnectionStatus.LimitReached, model.state.value.connection)
         graph.stop()
         graph.db.close()
     }

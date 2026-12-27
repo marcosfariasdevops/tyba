@@ -17,13 +17,15 @@
     <string name="ai_history_type">Tipo</string>
     <string name="ai_history_provider">Provedor</string>
     <string name="ai_history_model">Modelo</string>
-    <string name="ai_history_key">Nome da chave</string>
+    <string name="ai_history_key">Apelido da chave</string>
     <string name="ai_history_key_version">Versão da chave</string>
     <string name="ai_history_source">Fonte</string>
-    <string name="ai_history_after">Data inicial (AAAA-MM-DD)</string>
-    <string name="ai_history_before">Data final (AAAA-MM-DD)</string>
-    <string name="ai_history_date_error">Insira datas válidas em ordem.</string>
+    <string name="ai_history_after">Data inicial</string>
+    <string name="ai_history_before">Data final</string>
+    <string name="ai_history_date_error">A data inicial não pode ser posterior à final.</string>
     <string name="ai_history_apply">Aplicar</string>
     <string name="ai_history_all">Todos</string>
     <string name="ai_history_pair">%1$s para %2$s</string>
+    <string name="ai_history_any_date">Qualquer</string>
+    <string name="ai_history_remove_date">Remover data</string>
 </resources>

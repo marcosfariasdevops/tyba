@@ -20,10 +20,12 @@
     <string name="ai_history_key">Key alias</string>
     <string name="ai_history_key_version">Key version</string>
     <string name="ai_history_source">Source</string>
-    <string name="ai_history_after">From date (YYYY-MM-DD)</string>
-    <string name="ai_history_before">To date (YYYY-MM-DD)</string>
-    <string name="ai_history_date_error">Enter valid dates in order.</string>
+    <string name="ai_history_after">From date</string>
+    <string name="ai_history_before">To date</string>
+    <string name="ai_history_date_error">The start date must not be after the end date.</string>
     <string name="ai_history_apply">Apply</string>
     <string name="ai_history_all">All</string>
     <string name="ai_history_pair">%1$s to %2$s</string>
+    <string name="ai_history_any_date">Any</string>
+    <string name="ai_history_remove_date">Remove date</string>
 </resources>

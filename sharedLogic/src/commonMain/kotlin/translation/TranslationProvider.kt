@@ -51,6 +51,10 @@ public class TranslationProvider internal constructor(private val prefs: PrefSto
 
     public suspend fun configuration(): TranslationConfiguration? = account()?.provider
 
+    /** Whether a request of [length] characters would be held back by today's budget or the length limit. */
+    public suspend fun overLimit(length: Int): Boolean = length > (prefs.prefValue(AiLengthPref).toIntOrNull() ?: 0) ||
+        translationCount(prefs.prefValue(AiUsagePref)) >= (prefs.prefValue(AiDailyLimitPref).toIntOrNull() ?: 0)
+
     public suspend fun translate(request: TranslationRequest): TranslationResult? {
         if (request.text.isBlank() || request.source.isBlank() || request.target.isBlank()) return null
         val account = account() ?: return null

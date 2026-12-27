@@ -10,4 +10,8 @@
     <string name="ai_history">Histórico de traduções</string>
     <string name="ai_usage">Uso e limites</string>
     <string name="ai_privacy">Privacidade e textos salvos</string>
+    <string name="ai_titles">Títulos</string>
+    <string name="ai_descriptions">Descrições</string>
+    <string name="ai_daily_limit">Solicitações por dia</string>
+    <string name="ai_max_length">Máximo de caracteres por solicitação</string>
 </resources>

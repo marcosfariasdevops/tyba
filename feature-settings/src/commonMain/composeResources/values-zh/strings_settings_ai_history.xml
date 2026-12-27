@@ -20,10 +20,12 @@
     <string name="ai_history_key">密钥别名</string>
     <string name="ai_history_key_version">密钥版本</string>
     <string name="ai_history_source">来源</string>
-    <string name="ai_history_after">起始日期（YYYY-MM-DD）</string>
-    <string name="ai_history_before">结束日期（YYYY-MM-DD）</string>
-    <string name="ai_history_date_error">请输入顺序正确的有效日期。</string>
+    <string name="ai_history_after">起始日期</string>
+    <string name="ai_history_before">结束日期</string>
+    <string name="ai_history_date_error">起始日期不能晚于结束日期。</string>
     <string name="ai_history_apply">应用</string>
     <string name="ai_history_all">全部</string>
     <string name="ai_history_pair">从 %1$s 到 %2$s</string>
+    <string name="ai_history_any_date">不限</string>
+    <string name="ai_history_remove_date">移除日期</string>
 </resources>
