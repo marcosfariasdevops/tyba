@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_save
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_test
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_test_failed
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_test_hint
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_test_limit
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_test_success
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_testing
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_title
@@ -77,6 +78,7 @@ internal fun TranslationProviderScreen(vm: TranslationSettingsViewModel, back: (
             when (if (unchanged) state.connection else TranslationConnectionStatus.NotTested) {
                 TranslationConnectionStatus.Success -> Text(stringResource(SettingsRes.string.ai_provider_test_success))
                 TranslationConnectionStatus.Failed -> Text(stringResource(SettingsRes.string.ai_provider_test_failed))
+                TranslationConnectionStatus.LimitReached -> Text(stringResource(SettingsRes.string.ai_provider_test_limit))
                 TranslationConnectionStatus.NotTested -> Unit
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

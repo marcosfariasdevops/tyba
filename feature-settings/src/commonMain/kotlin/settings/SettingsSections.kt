@@ -36,7 +36,11 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The pages a section opens in place of its category's page (docs/ui.md), besides the sections that are pages of their own. */
 object InPlace {
+    /** Artificial intelligence's own pages: this prefix, then the page's name. */
     const val AI = "translation-"
+
+    /** After an [AI] page's name when a search hit on one of its rows opened it, so Back returns to the results. */
+    const val AI_HIT = "-hit"
 
     /** History › Per source: the list; `history:<source>` is one source's page. */
     const val HISTORY_SOURCES = "history"
@@ -87,6 +91,8 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
         onDispose {}
     }
     KeepCategoryPlace(section, shownPage?.name ?: open.value)
+    // why: a page that opens its own pages in place keeps its own place under them
+    KeepCategoryPlace(section, open.value.takeIf { shownPage != null })
     CompositionLocalProvider(LocalOpenPage provides open) {
         val back = { open.value = null }
         val page = open.value

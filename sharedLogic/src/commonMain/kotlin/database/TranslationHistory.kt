@@ -85,6 +85,15 @@ public interface TranslationHistoryDao {
     @Query("SELECT * FROM translation_history WHERE id = :id")
     public suspend fun byId(id: String): TranslationHistory?
 
+    @Query("SELECT DISTINCT provider FROM translation_history ORDER BY provider")
+    public suspend fun providers(): List<String>
+
+    @Query("SELECT DISTINCT model FROM translation_history ORDER BY model")
+    public suspend fun models(): List<String>
+
+    @Query("SELECT DISTINCT credentialAlias FROM translation_history WHERE credentialAlias IS NOT NULL ORDER BY credentialAlias")
+    public suspend fun credentialAliases(): List<String>
+
     @Query("DELETE FROM translation_history WHERE id = :id")
     public suspend fun delete(id: String)
 

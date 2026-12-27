@@ -28,7 +28,7 @@ data class TranslationHistoryFilter(
     val beforeMillis: Long? = null,
 )
 
-enum class TranslationConnectionStatus { NotTested, Success, Failed }
+enum class TranslationConnectionStatus { NotTested, Success, Failed, LimitReached }
 enum class TranslationSettingsError { Configuration, History }
 
 data class TranslationSettingsState(
@@ -37,6 +37,9 @@ data class TranslationSettingsState(
     /** The translation a link opened, which the loaded part of [history] may not hold. */
     val linked: TranslationHistory? = null,
     val filter: TranslationHistoryFilter = TranslationHistoryFilter(),
+    val providers: List<String> = emptyList(),
+    val models: List<String> = emptyList(),
+    val credentialAliases: List<String> = emptyList(),
     val hasMore: Boolean = false,
     val loading: Boolean = false,
     val testing: Boolean = false,
@@ -83,22 +86,30 @@ class TranslationSettingsViewModel(private val provider: TranslationProvider, pr
         }
     }
 
+    // why: outside the mutex, so the history stays usable while the provider takes its time to answer
     fun testConnection() {
+        if (state.value.testing) return
+        mutableState.update { it.copy(testing = true, connection = TranslationConnectionStatus.NotTested) }
         viewModelScope.launch {
-            mutex.withLock {
-                mutableState.update { it.copy(testing = true, connection = TranslationConnectionStatus.NotTested) }
-                try {
-                    val result = provider.translate(TranslationRequest("Hello", "en", "fr"))
-                    mutableState.update { it.copy(connection = if (result == null) TranslationConnectionStatus.Failed else TranslationConnectionStatus.Success) }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    mutableState.update { it.copy(connection = TranslationConnectionStatus.Failed) }
-                } finally {
-                    mutableState.update { it.copy(testing = false) }
+            val tested = state.value.configuration
+            val status = try {
+                when {
+                    provider.overLimit(TEST_TEXT.length) -> TranslationConnectionStatus.LimitReached
+                    provider.translate(TranslationRequest(TEST_TEXT, "en", "fr")) == null -> TranslationConnectionStatus.Failed
+                    else -> TranslationConnectionStatus.Success
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                TranslationConnectionStatus.Failed
             }
+            mutableState.update { it.copy(testing = false, connection = if (it.configuration == tested) status else TranslationConnectionStatus.NotTested) }
         }
+    }
+
+    /** Reads the history again, for the page that shows it: translations are made elsewhere. */
+    fun reload() {
+        viewModelScope.launch { mutex.withLock { refreshHistory() } }
     }
 
     fun setFilter(filter: TranslationHistoryFilter) {
@@ -166,6 +177,8 @@ class TranslationSettingsViewModel(private val provider: TranslationProvider, pr
                 val current = state.value
                 val filter = current.filter
                 val offset = if (append) current.history.size else 0
+                // why: reading again keeps as many rows as were loaded, so an open entry stays in the list
+                val size = if (append) PAGE_SIZE else current.history.size.coerceAtLeast(PAGE_SIZE)
                 val page = history.page(
                     title = filter.title?.takeIf { it.isNotBlank() },
                     provider = filter.provider?.takeIf { it.isNotBlank() },
@@ -174,10 +187,16 @@ class TranslationSettingsViewModel(private val provider: TranslationProvider, pr
                     credentialAlias = filter.credentialAlias?.takeIf { it.isNotBlank() },
                     afterMillis = filter.afterMillis,
                     beforeMillis = filter.beforeMillis,
-                    limit = PAGE_SIZE + 1,
+                    limit = size + 1,
                     offset = offset,
                 )
-                mutableState.update { it.copy(history = (if (append) current.history else emptyList()) + page.take(PAGE_SIZE), hasMore = page.size > PAGE_SIZE) }
+                mutableState.update { it.copy(history = (if (append) current.history else emptyList()) + page.take(size), hasMore = page.size > size) }
+                if (!append) {
+                    val providers = history.providers()
+                    val models = history.models()
+                    val aliases = history.credentialAliases()
+                    mutableState.update { it.copy(providers = providers, models = models, credentialAliases = aliases) }
+                }
             }
         } finally {
             mutableState.update { it.copy(loading = false) }
@@ -197,3 +216,4 @@ class TranslationSettingsViewModel(private val provider: TranslationProvider, pr
 }
 
 private const val PAGE_SIZE = 50
+private const val TEST_TEXT = "Hello"

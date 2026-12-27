@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -20,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_stored
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_translation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
@@ -53,6 +55,17 @@ internal fun AiSection(model: SettingsModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val endpoint = state.configuration?.endpoint
     val enabled = rememberPref(model.prefs, AiEnabledPref)
+    val focus = LocalSettingFocus.current
+    // why: a search hit on a row of one of the pages in place opens that page
+    DisposableEffect(focus.target, enabled.value) {
+        val holder = when (focus.target) {
+            Setting.aiTitles, Setting.aiDescriptions -> AiPage.OPTIONS.takeIf { enabled.value }
+            Setting.aiDailyLimit, Setting.aiMaxLength -> AiPage.USAGE
+            else -> null
+        }
+        if (holder != null && open.value == null) open.value = InPlace.AI + holder.name + InPlace.AI_HIT
+        onDispose {}
+    }
     Surface(
         modifier = Modifier.padding(horizontal = GroupInset),
         shape = MaterialTheme.shapes.extraLarge,

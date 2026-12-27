@@ -18,4 +18,5 @@
     <string name="ai_provider_delete">Delete provider</string>
     <string name="ai_provider_delete_title">Delete provider?</string>
     <string name="ai_provider_delete_message">Translation will be disabled on this device.</string>
+    <string name="ai_provider_test_limit">The daily request limit or the character limit was reached.</string>
 </resources>

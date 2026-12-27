@@ -60,6 +60,8 @@ internal val conditionalSettings = setOf(
     Setting.trackersAnilistId, Setting.trackersMalId,
     // AI is on
     Setting.aiWhat, Setting.aiLanguages, Setting.aiProvider,
+    // on the AI page's own pages
+    Setting.aiTitles, Setting.aiDescriptions, Setting.aiDailyLimit, Setting.aiMaxLength,
     // the lock is on
     Setting.lockTimeout, Setting.lockChange, Setting.lockNow,
 )
@@ -91,7 +93,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.RATING to listOf("rating_max", "sfw_mode", "sfw_style"),
         SettingsSection.READING to listOf("lang_reading"),
         SettingsSection.TITLES to listOf("lang_kept", "lang_other", "ai_entry"),
-        SettingsSection.AI to listOf("ai_use", "ai_what", "ai_languages", "ai_provider", "ai_history", "ai_usage", "ai_privacy"),
+        SettingsSection.AI to listOf("ai_use", "ai_what", "ai_languages", "ai_provider", "ai_history", "ai_usage", "ai_privacy", "ai_titles", "ai_descriptions", "ai_daily_limit", "ai_max_length"),
         SettingsSection.DISTRACTIONS to listOf("distractions_shorts", "distractions_lives", "distractions_up_next", "distractions_explore", "distractions_members_only", "hidden_words_title", "hidden_channels_title"),
         SettingsSection.NOTIFICATIONS to listOf("notify_uploads", "notify_system", "notify_for", "notify_follows"),
         SettingsSection.UPDATES_SMART to listOf("updates_refresh_now", "notify_background_refresh", "notify_every", "refresh_battery", "updates_smart", "updates_channels", "cache_reuse_pages", "cache_reuse_headers", "updates_rate_limit"),
