@@ -62,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortMonthName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeText
@@ -82,15 +83,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_finished
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_chapters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_episodes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_heard
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_month
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_not_started
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_tracks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_progress_of
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -171,12 +176,43 @@ internal fun TrackedWork.cardProgress(last: HistoryEntry?): WorkProgress {
     }
 }
 
-/** The words of [progress] under the title of [work]. */
+/**
+ * The line under the title of [work], which says what its cover does not: how far a work begun is, how much a completed one holds and when it ended, and
+ * for the rest the word of their list, [label], before how far they got.
+ */
+@Composable
+private fun cardWords(work: TrackedWork, status: TrackStatus, progress: WorkProgress, label: String): String = when (status) {
+    TrackStatus.COMPLETED -> completedWords(work).ifEmpty { label }
+
+    TrackStatus.PLANNED, TrackStatus.PAUSED, TrackStatus.DROPPED ->
+        if (work.progress == 0 && progress !is WorkProgress.Part) label else "$label · ${progressWords(work, progress)}"
+
+    TrackStatus.CURRENT, TrackStatus.REPEATING -> if (progress == WorkProgress.Finished) label else progressWords(work, progress)
+}
+
+/** "24 episodes · Mar 2026", as much of it as is known; a work of one entry has nothing to count. */
+@Composable
+private fun completedWords(work: TrackedWork): String {
+    val entries = work.total?.takeIf { it > 0 } ?: work.progress
+    val count = if (entries < 2) {
+        null
+    } else {
+        val words = when (work.type) {
+            ContentType.VIDEO, ContentType.LIVE, ContentType.PODCAST -> Res.plurals.tracking_card_episodes
+            ContentType.COMIC, ContentType.BOOK, ContentType.AUDIOBOOK -> Res.plurals.tracking_card_chapters
+            ContentType.MUSIC -> Res.plurals.tracking_card_tracks
+        }
+        pluralStringResource(words, entries, entries)
+    }
+    val date = work.finishedOn?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val month = date?.let { stringResource(Res.string.tracking_card_month, shortMonthName(it.month), it.year.toString()) }
+    return listOfNotNull(count, month).joinToString(" · ")
+}
+
+/** The words of how far [progress] is into [work]. */
 @Composable
 private fun progressWords(work: TrackedWork, progress: WorkProgress): String = when (progress) {
-    WorkProgress.Finished -> stringResource(Res.string.tracking_card_finished)
-
-    WorkProgress.None -> stringResource(Res.string.tracking_card_not_started)
+    WorkProgress.Finished, WorkProgress.None -> stringResource(Res.string.tracking_card_not_started)
 
     is WorkProgress.Entries -> stringResource(Res.string.tracking_progress_of, progress.done, progress.total)
 
@@ -207,23 +243,26 @@ internal fun WorkPoster(w: TrackedWork, custom: KeptImage?, blurred: Boolean, mo
 }
 
 /**
- * A saved work in the grid (docs/ui.md): its cover with the score, a tag naming its list and a progress bar, its title, and how far it is in words. A tap opens the work;
+ * A saved work in the grid (docs/ui.md): its cover with the score and one signal of its status, its title, and a line with what the cover does not say. A tap opens the work;
  * the menu, also on a right click, moves it to another list. [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
+ * Its status words are those of a list of [listType], null being a mixed one.
  */
 @Composable
-internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, shape: CardShape = CardShape.PORTRAIT, onStatus: (TrackStatus) -> Unit) {
+internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, shape: CardShape = CardShape.PORTRAIT, onStatus: (TrackStatus) -> Unit) {
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)
     val label = if (blurred) stringResource(CoreRes.string.sfw_blurred) else w.title
     val progress = w.cardProgress(last)
-    val words = progressWords(w, progress)
-    val state = listOf(coverStatusLabel(w.coverStatus(progress), w.type), words).distinct().joinToString()
+    val status = w.coverStatus(progress)
+    val statusLabel = trackStatusLabel(status, listType)
+    val words = cardWords(w, status, progress, statusLabel)
+    val state = if (words.startsWith(statusLabel)) words else "$statusLabel, $words"
     val interaction = remember { MutableInteractionSource() }
     val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
         TrackStatus.entries.forEach { s ->
             DropdownMenuItem(
-                { Text(trackStatusLabel(s, w.type)) },
+                { Text(trackStatusLabel(s, listType)) },
                 {
                     close()
                     onStatus(s)
@@ -244,12 +283,12 @@ internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale,
             Column {
                 WorkPoster(w, custom, blurred, Modifier.fillMaxWidth(), aspect = shape) {
                     w.score?.let { ScoreBadge(scoreText(it, scale), star = scale != ScoreScale.STARS_5 && scale != ScoreScale.FACES_3, Modifier.align(Alignment.TopEnd)) }
-                    CoverStatus(w, progress)
+                    CoverStatus(w, progress, listType)
                 }
                 Row(Modifier.padding(top = Spacing.sm)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(if (blurred) w.title.masked() else w.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     // why: the 48dp target is centred 12dp inside the card, so it ends in the gap and never covers the next card
                     Box(Modifier.size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
