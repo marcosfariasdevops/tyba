@@ -1,0 +1,38 @@
+// The pages of the file, in order: the name, what draws it, and its theme when it is not the dark one
+import { feed } from "./screens/feed.mjs";
+import { works } from "./screens/works.mjs";
+import { players } from "./screens/players.mjs";
+import { library } from "./screens/library.mjs";
+import { more } from "./screens/more.mjs";
+import { telegram } from "./screens/telegram.mjs";
+import { torrents } from "./screens/torrents.mjs";
+import { proposals } from "./screens/proposals.mjs";
+import { access } from "./screens/access.mjs";
+import { sections } from "./screens/sections.mjs";
+import { player } from "./screens/player.mjs";
+import { aiSettings } from "./screens/ai-settings.mjs";
+import { aiHistory } from "./screens/ai-history.mjs";
+import { aiContent } from "./screens/ai-content.mjs";
+import { aiComponents, aiFuture } from "./screens/ai-more.mjs";
+
+export const pages = [
+  ["Feed", feed],
+  ["Works", works],
+  ["Players and readers", players],
+  ["Library", library],
+  ["Browse, channels and settings", more],
+  ["Telegram", telegram],
+  ["Torrents", torrents],
+  ["Proposals", proposals],
+  ["Access to media", access],
+  ["Sections", sections],
+  ["New player", player],
+  ["AI settings", aiSettings],
+  ["AI translation history", aiHistory],
+  ["AI translation in content", aiContent],
+  ["AI components", aiComponents],
+  ["AI future concepts", aiFuture],
+  ["AI settings, light", aiSettings, "light"],
+  ["AI translation history, light", aiHistory, "light"],
+  ["AI translation in content, light", aiContent, "light"],
+];

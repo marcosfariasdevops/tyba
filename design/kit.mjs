@@ -1,6 +1,6 @@
 // The kit the frames are drawn with: Material roles, icons and the app's shared pieces. Sizes are dp.
-export function makeKit(penpot, colors) {
-  const H = {};
+export function makeKit(penpot, colors, theme = "dark") {
+  const H = { theme };
   H.hex = (n) => colors[n];
   H.fill = (s, n) => {
     if (typeof n === "object" || n[0] === "#") {
@@ -121,6 +121,7 @@ export function makeKit(penpot, colors) {
     stop: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM6 6l12 12",
     flag: "M6 20V4h12l-3 4 3 4H6",
     lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
+    translate: "M3 6h10M8 4v2M11 6c-.5 4-3 6.500-7 8M5.500 9c1 2.500 3 4 5.500 5M12.500 20l4.250-10 4.250 10M14 17h5.500",
   };
   H.icon = (p, n, x, y, s, color) => {
     if (!H.I[n]) throw new Error(`no icon ${n}`);
@@ -291,7 +292,8 @@ export function makeKit(penpot, colors) {
       H.icon(c, "check", 6, 6, 24, "primary");
     }
     H.text(c, title, 0, h + 8, 14, 500, o.on ? "primary" : "onSurface", { w: w - (o.more === false ? 0 : 24), lh: 20 });
-    H.text(c, meta, 0, h + 30, 12, 400, "onSurfaceVariant", { w, lh: 16 });
+    if (o.ai) H.icon(c, "translate", 0, h + 31, 14, "onSurfaceVariant");
+    H.text(c, meta, o.ai ? 18 : 0, h + 30, 12, 400, "onSurfaceVariant", { w: o.ai ? w - 18 : w, lh: 16 });
     if (o.more !== false) H.icon(c, "more", w - 20, h + 8, 20, "onSurfaceVariant");
     return c;
   };
@@ -404,6 +406,7 @@ export function makeKit(penpot, colors) {
     H.text(s, o.by, 16, y, 14, 600, "primary", { w: 312, lh: 20, align: "center" });
     H.text(s, o.meta, 16, y + 22, 12, 400, "onSurfaceVariant", { w: 312, lh: 16, align: "center" });
     y += 52;
+    if (o.under) y += o.under(s, 16, y, 312);
     H.btn(s, o.act, 16, y, 312, 56, "primary", "onPrimary", o.icon);
     y += 64;
     H.btn(s, o.saved, 16, y, 152, 48, "secondaryContainer", "onSecondaryContainer", o.savedIcon || "save");
@@ -445,6 +448,7 @@ export function makeKit(penpot, colors) {
     H.text(f, o.prog, x, 60 + ch - 26, 12, 400, "onSurfaceVariant", { lh: 16 });
     H.prog(f, x, 60 + ch - 6, w, o.v);
     let y = 60 + ch + 16;
+    if (o.under) y += o.under(f, 16, y, 358);
     H.btn(f, o.act, 16, y, 358, 56, "primary", "onPrimary", o.icon);
     y += 64;
     H.btn(f, o.saved, 16, y, 147, 48, "secondaryContainer", "onSecondaryContainer", o.savedIcon || "save");
@@ -529,7 +533,9 @@ export function makeKit(penpot, colors) {
         }
         const meta = d[1].length * 5.9 > tw ? d[1].split(" · ")[0] : d[1];
         H.text(c, d[0], a, h + 8, 14, 500, "onSurface", { w: tw, lh: 20 });
-        H.text(c, meta, a, h + (t2 ? 50 : 30), 12, 400, "onSurfaceVariant", { w: tw + (t2 ? 20 : 0), lh: 16 });
+        // The ninth value marks a title that AI translated
+        if (d[8]) H.icon(c, "translate", a, h + (t2 ? 51 : 31), 14, "onSurfaceVariant");
+        H.text(c, meta, d[8] ? a + 18 : a, h + (t2 ? 50 : 30), 12, 400, "onSurfaceVariant", { w: tw + (t2 ? 20 : 0) - (d[8] ? 18 : 0), lh: 16 });
         H.icon(c, "more", w - 20, h + 8, 20, "onSurfaceVariant");
         if (k === 0 && i === 0) H.text(p, "Today", cx, y, 14, 600, "primary", { lh: 20 });
         if (k === yd) H.text(p, "Yesterday", cx, y, 14, 600, "primary", { lh: 20 });
