@@ -130,9 +130,19 @@ public class OkHttpNetworkEngine internal constructor(private val network: AppNe
         .dns { host -> lookupInet(host) }
         .build()
 
+    // why: selecting a proxy dynamically after the local check could send a request to a newly enabled proxy.
+    private val localOnly = OkHttpClient.Builder()
+        .proxy(Proxy.NO_PROXY)
+        .followRedirects(false)
+        .addInterceptor { chain ->
+            if (network.addressHidden || !localDestination(chain.request().url.host)) throw IOException("Local route unavailable")
+            chain.proceed(chain.request())
+        }.build()
+
     internal fun client(route: Route): OkHttpClient = when (route) {
         Route.APP -> client
         Route.OUTSIDE_TUNNEL -> outsideTunnel
+        Route.LOCAL_ONLY -> localOnly
     }
 
     /** The configured proxy as a [Proxy], ignoring the tunnel; null for a direct connection. */
@@ -162,6 +172,7 @@ public class OkHttpNetworkEngine internal constructor(private val network: AppNe
     override fun evictConnections() {
         client.connectionPool.evictAll()
         outsideTunnel.connectionPool.evictAll()
+        localOnly.connectionPool.evictAll()
     }
 
     private fun resolverFor(s: NetworkSettings): Dns {
