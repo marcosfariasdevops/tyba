@@ -1,31 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -33,30 +14,50 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_change
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_unavailable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.stringResource
 
-/** What the title language chip and its owner show (ADR 0026): the current language, the choices, the loaded text and the actions. */
+/**
+ * The languages of one page's title and description as its source has them (ADR 0026): the [current] one, null while nobody says which it is, the [original], the
+ * [choices] whose text is known, all that the source offers on demand ([moreLanguages]), the loaded [text] and the pick.
+ */
 @Stable
 class TitleLanguageUi(
+    val key: TitleLanguageKey?,
     val current: String?,
+    val original: String?,
     val choices: List<String>,
     val moreLanguages: List<String>,
     val loading: Boolean,
     val text: LocalizedText?,
-    val visible: Boolean,
-    val onCycle: () -> Unit,
     val onPick: (String) -> Unit,
-)
+) {
+    private val offered: List<String> = moreLanguages.filter { tag -> choices.none { it.equals(tag, ignoreCase = true) } }
 
-/** The title language state and events a chip reads (ADR 0026), over the session use case in the screen's scope. */
+    /** Whether the list is too long for a menu, which then has only the languages at hand and leads to the picker. */
+    val long: Boolean = choices.size + offered.size > MENU_LANGUAGES
+
+    /** The languages a menu lists. */
+    val listed: List<String> = if (long) choices + listOfNotNull(current).filter { choices.find(it) == null } else choices + offered
+
+    /** The one of [listed] on screen. */
+    val shown: String? = listed.find(current)
+
+    /** Whether the source has another language than the one on screen. */
+    val visible: Boolean = long || listed.any { it != shown }
+}
+
+/** The most languages of a source that a menu lists itself. */
+private const val MENU_LANGUAGES = 5
+
+/** [language] as this list writes it: the same tag, or else the same primary subtag. */
+internal fun List<String>.find(language: String?): String? = firstOrNull { it.equals(language, ignoreCase = true) } ?: firstOrNull { sameLanguage(it, language) }
+
+/** The title language state and events a page reads (ADR 0026), over the session use case in the screen's scope. */
 @Stable
 class TitleLanguageActions(private val useCase: TitleLanguagesUseCase, private val scope: CoroutineScope) {
     fun state(key: TitleLanguageKey): StateFlow<TitleLanguageState> = useCase.state(key)
@@ -127,13 +128,8 @@ private fun rememberTitleLanguage(
     val choices = remember(actions, key, input, kept, version) {
         if (actions != null && key != null && input != null) actions.choices(key, input, kept) else emptyList()
     }
-    val baseLanguage = remember(input, choices) {
-        input?.textLanguage?.takeIf { it.isNotBlank() }
-            ?: choices.firstOrNull()
-            ?: input?.originalLanguage?.takeIf { it.isNotBlank() }
-            ?: input?.textLanguages?.firstOrNull()
-    }
-    val current = state.pick ?: baseLanguage
+    // why: without a language for it, the text is the original only while the source gives no other original
+    val current = state.pick ?: input?.run { textLanguage?.ifBlank { null } ?: originalLanguage?.takeIf { it.isNotBlank() && (originalTitle == null || originalTitle == title) } }
 
     LaunchedEffect(actions, key, input, kept) {
         if (actions != null && key != null && input != null) actions.refresh(key, kept)
@@ -156,16 +152,7 @@ private fun rememberTitleLanguage(
     val choose: (String) -> Unit = { language ->
         if (actions != null && key != null && !language.equals(state.pick, ignoreCase = true)) actions.select(key, language)
     }
-    val cycle: () -> Unit = {
-        if (current != null && choices.isNotEmpty()) {
-            val index = choices.indexOfFirst { sameLanguage(it, current) }
-            val next = if (index < 0) choices.first() else choices[(index + 1) % choices.size]
-            choose(next)
-        }
-    }
-    val more = input?.textLanguages.orEmpty()
-    val visible = current != null && (choices.size >= 2 || more.isNotEmpty())
-    return TitleLanguageUi(current, choices, more, state.loading, state.text, visible, cycle, choose)
+    return TitleLanguageUi(key, current, input?.originalLanguage?.ifBlank { null }, choices, input?.textLanguages.orEmpty(), state.loading, state.text, choose)
 }
 
 /** [rememberTitleLanguage] over a [use case][TitleLanguagesUseCase] in the caller's composition scope. */
@@ -194,67 +181,4 @@ fun rememberTitleLanguage(
     val scope = rememberCoroutineScope()
     val actions = remember(useCase, scope) { useCase?.let { TitleLanguageActions(it, scope) } }
     return rememberTitleLanguage(actions, source, series, kept)
-}
-
-/** The chip's More languages picker open state, so a page can open it from its overflow where the bar lacks room for the button. */
-@Stable
-class TitleLanguageChipState {
-    var pickerOpen by mutableStateOf(false)
-}
-
-/** A remembered [TitleLanguageChipState]. */
-@Composable
-fun rememberTitleLanguageChipState(): TitleLanguageChipState = remember { TitleLanguageChipState() }
-
-/**
- * The detail page's title language chip: flag and primary subtag cycling on tap, with a separate More languages button beside it that
- * opens the language picker with [TitleLanguageUi.moreLanguages] when [showMoreButton] is true; [state] can open the same picker from
- * an overflow menu instead.
- */
-@Composable
-fun TitleLanguageChip(
-    ui: TitleLanguageUi,
-    modifier: Modifier = Modifier,
-    state: TitleLanguageChipState = rememberTitleLanguageChipState(),
-    showMoreButton: Boolean = true,
-) {
-    val current = ui.current ?: return
-    if (!ui.visible) return
-    val description = stringResource(CoreRes.string.title_language_change, languageName(current))
-    val moreLabel = stringResource(CoreRes.string.title_language_more)
-    val code = primaryLanguageTag(current).uppercase()
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        AssistChip(
-            onClick = ui.onCycle,
-            label = { Text(code) },
-            leadingIcon = {
-                if (ui.loading) {
-                    CircularProgressIndicator(Modifier.size(AssistChipDefaults.IconSize).testTag("title-language-loading"), strokeWidth = 2.dp)
-                } else {
-                    // why: the flag sizes by aspect ratio, which in the chip's icon slot took the whole row; 18 by 12 is its 3:2 at 12dp
-                    LanguageFlag(current, Modifier.width(18.dp), height = 12.dp)
-                }
-            },
-            modifier = Modifier.testTag("title-language-chip").semantics { contentDescription = description },
-        )
-        if (showMoreButton && ui.moreLanguages.isNotEmpty()) {
-            IconButton(
-                onClick = { state.pickerOpen = true },
-                modifier = Modifier.size(48.dp).testTag("title-language-menu").semantics { contentDescription = moreLabel },
-            ) {
-                Icon(Icons.Default.Translate, null)
-            }
-        }
-    }
-    if (state.pickerOpen) {
-        LanguagePicker(
-            title = moreLabel,
-            languages = ui.moreLanguages,
-            selected = current,
-            onDismiss = { state.pickerOpen = false },
-        ) { language ->
-            state.pickerOpen = false
-            ui.onPick(language)
-        }
-    }
 }

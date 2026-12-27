@@ -1,13 +1,20 @@
 <resources>
-    <string name="ai_text_translate">Traduzir</string>
+    <string name="ai_text_translate">Traduzir com IA</string>
     <string name="ai_text_running">Traduzindo</string>
+    <string name="ai_text_running_change">Traduzindo, opções</string>
     <string name="ai_text_cancel">Cancelar a tradução</string>
     <string name="ai_text_done">Traduzido por IA</string>
+    <string name="ai_text_done_change">Traduzido por IA, mudar idioma</string>
     <string name="ai_text_original_in">Original · %1$s</string>
     <string name="ai_text_translation_in">Tradução por IA · %1$s</string>
     <string name="ai_text_original">Original</string>
-    <string name="ai_text_ai">IA</string>
+    <string name="ai_text_ai">Por IA</string>
+    <string name="ai_text_source">Da fonte</string>
     <string name="ai_text_failed">Não traduzido</string>
+    <string name="ai_text_title_failed">Título não traduzido</string>
+    <string name="ai_text_description_failed">Descrição não traduzida</string>
+    <string name="ai_text_again_failed">Não traduzido de novo</string>
+    <string name="ai_text_see_why">%1$s, ver o motivo</string>
     <string name="ai_text_about">Sobre esta tradução</string>
     <string name="ai_text_again">Traduzir de novo</string>
     <string name="ai_text_never">Nunca para %1$s</string>
@@ -24,5 +31,4 @@
     <string name="ai_text_key">Chave</string>
     <string name="ai_text_description">Traduzir a descrição</string>
     <string name="ai_text_description_running">Traduzindo a descrição</string>
-    <string name="ai_text_description_failed">Não foi possível traduzir</string>
 </resources>

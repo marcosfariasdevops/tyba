@@ -26,7 +26,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldTranslation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
@@ -50,9 +49,9 @@ val LocalPageTitles = compositionLocalOf { PageTitles() }
 @Immutable
 data class CardText(val title: String, val translated: Boolean = false)
 
-/** One title or description of a page as its controls need it: how its translation stands, and the [title] and [sourceName] its work goes by. */
+/** One title or description of a page as its menu needs it: how its translation stands, and the [title] and [sourceName] its work goes by. */
 @Immutable
-class AiField(val key: FieldKey, val state: FieldTranslation, val title: String, val sourceName: String, val languages: TitleLanguageUi? = null) {
+class AiField(val key: FieldKey, val state: FieldTranslation, val title: String, val sourceName: String) {
     val shown: String? get() = state.shown
 }
 
@@ -72,16 +71,18 @@ private fun rememberTranslation(key: FieldKey?, text: Any?, asked: Boolean, read
 
 /** The [text] of a page's field, whose language the page knows; null while nothing can be translated. */
 @Composable
-private fun rememberAiField(key: FieldKey?, text: FieldText?, sourceName: String, languages: TitleLanguageUi? = null): AiField? {
+private fun rememberAiField(key: FieldKey?, text: FieldText?, sourceName: String): AiField? {
     val state = rememberTranslation(key.takeIf { text != null }, text, asked = false) { text }
-    return if (key == null || text == null || state == null) null else AiField(key, state, text.title, sourceName, languages)
+    return if (key == null || text == null || state == null) null else AiField(key, state, text.title, sourceName)
 }
 
 /** The title and the description of one page, each null while it cannot be translated. */
 @Immutable
 class AiTexts(val title: AiField? = null, val description: AiField? = null) {
-    /** The title's own chip lists the languages of the source, so the bar needs no second one. */
-    val listsLanguages: Boolean get() = title?.state?.status == FieldStatus.DONE
+    val fields: List<AiField> = listOfNotNull(title, description)
+
+    /** Whether [TranslateAction] has anything to choose or do: AI applies to a text of the page, or its source has more [languages]. */
+    fun offers(languages: TitleLanguageUi): Boolean = fields.isNotEmpty() || languages.visible
 
     /** What the page shows of its texts: what AI translated over [text], the source's text in the language picked for it; [sent] is the title without either. */
     fun over(text: LocalizedText?, sent: String): LocalizedText? {
@@ -104,7 +105,7 @@ fun rememberAiTexts(source: String, id: String, kind: TextVariantKind, input: Ti
     val title = remember(input, available) { text(input?.title, input?.originalTitle) }
     val description = remember(input, available) { text(input?.description, input?.originalDescription) }
     return AiTexts(
-        rememberAiField(key.takeIf { visible }, title, sourceName, languages),
+        rememberAiField(key.takeIf { visible }, title, sourceName),
         rememberAiField(key.copy(field = TranslatedField.DESCRIPTION).takeIf { visible }, description, sourceName),
     )
 }

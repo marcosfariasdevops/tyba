@@ -77,7 +77,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiTitleChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
@@ -85,7 +84,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleWithAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslateAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
@@ -143,25 +143,23 @@ fun VideoDetails(
     val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, d?.item, d, kept)
     val ai = rememberPlayingTexts(n, titleLanguage)
     val text = ai.over(titleLanguage.text, rememberBranded(n.item).title)
-    val about = playerDetail(n, onSeek, text, ai.description)
+    val about = playerDetail(n, onSeek, text)
     val aboutShown = showsAbout(n)
     // why: a button in the line, or in the title's row, needs its own room; a line of text alone sits close to the title, as text does
-    val loose = followShown(n, channel) || (titleLanguage.visible && !ai.listsLanguages)
+    val translates = ai.offers(titleLanguage)
+    val loose = followShown(n, channel) || translates
     val arrowShown = compact && aboutShown
     val head = @Composable { m: Modifier ->
         Column(m) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    playingTitle(n, text),
-                    Modifier.weight(1f, fill = compact).semantics { heading() },
-                    style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-                )
-                if (titleLanguage.visible && !ai.listsLanguages) TitleLanguageChip(titleLanguage, Modifier.padding(start = Spacing.sm))
+                val style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold)
+                TitleWithAction(style, if (translates) ({ TranslateAction(ai, titleLanguage) }) else null, Modifier.weight(1f, fill = compact)) { m ->
+                    Text(playingTitle(n, text), m.semantics { heading() }, style = style)
+                }
                 if (arrowShown) AboutArrow(expanded, if (loose) Modifier else Modifier.tightened()) { picked = !expanded }
             }
             // why: the tightened line reaches into the title's row, so it ends before the arrow there
             SourceLine(n, channel, compact, if (loose) Modifier else Modifier.padding(end = if (arrowShown) Sizes.touchTarget else 0.dp).tightened())
-            ai.title?.let { AiTitleChip(it, Modifier.padding(top = Spacing.xs)) }
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
             partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = muted) }
             n.relay?.let { Text(stringResource(PlayerRes.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = muted) }
@@ -232,7 +230,6 @@ private fun AboutCard(about: DetailModel, loading: Boolean, expanded: Boolean, p
             if (previewed) {
                 // why: a blank line holds the place of the description while the details load
                 Text(start.orEmpty(), Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = TARGET_OVER_TEXT), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                about.about?.synopsis?.footer?.let { Box(Modifier.padding(horizontal = Spacing.lg)) { it() } }
             }
             whole()
             val state = stringResource(if (expanded) PlayerRes.string.player_details_expanded else PlayerRes.string.player_details_collapsed)

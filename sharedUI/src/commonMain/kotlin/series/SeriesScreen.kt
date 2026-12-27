@@ -98,14 +98,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfWords
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorksNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.incomplete
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.keptImageModel
@@ -120,7 +118,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCoverPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSeriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguageChipState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.seriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
@@ -210,7 +207,6 @@ internal fun SeriesScreen(
     val kept = keptLanguagesFor(keptStored, Locale.current.toLanguageTag())
     val series = info?.series
     val titleLanguage = rememberTitleLanguage(viewModel.titleLanguages, route.source, series, kept)
-    val chipState = rememberTitleLanguageChipState()
     val texts = rememberAiTexts(
         route.source,
         route.seriesId,
@@ -281,9 +277,7 @@ internal fun SeriesScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        // why: docs/ui.md, the page can be a detail pane, so its bar follows the page's own size class: below medium the chip's More languages button is in the overflow
-        val chipMoreInline = paneSizeClass(width).atLeastMedium
-        // why: the bar is over the contents alone where the page has its header beside them, so it holds their tools
+        // why: docs/ui.md, the page can be a detail pane, so its bar follows the page's own size class: the bar is over the contents alone where the page has its header beside them, so it holds their tools
         val beside = paneSizeClass(width).atLeastExpanded
         val page = rememberDetailPageState()
         val scroll = rememberBarScroll(BarKind.Small)
@@ -299,7 +293,6 @@ internal fun SeriesScreen(
                 show = viewModel::show,
                 volume = { volumeDialog = it },
                 pickCover = pickCover,
-                moreLanguages = { chipState.pickerOpen = true }.takeIf { titleLanguage.visible && titleLanguage.moreLanguages.isNotEmpty() && !chipMoreInline && !texts.listsLanguages },
                 notify = viewModel::setNotify,
                 inInbox = viewModel::setShowInInbox,
                 linkTracker = viewModel::linkTracker,
@@ -376,9 +369,6 @@ internal fun SeriesScreen(
                             ChapterSelectionBar(body.words, shelfState.selectedEntries, { body.shelf?.clearSelection() }, select)
                         } else {
                             AppBar(bar.title, onBack = onBack, scroll = scroll, container = bar.container) {
-                                if (titleLanguage.visible && !texts.listsLanguages) {
-                                    TitleLanguageChip(titleLanguage, Modifier.padding(start = Spacing.sm), chipState, showMoreButton = chipMoreInline)
-                                }
                                 series?.takeIf { it.languages.size >= 2 }?.let { s ->
                                     WorkLanguagesAction(s, settings.workLanguages, settings.readingLanguages) { tags -> viewModel.pickLanguages(s, tags) }
                                 }

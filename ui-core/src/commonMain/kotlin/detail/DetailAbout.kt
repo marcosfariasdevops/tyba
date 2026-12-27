@@ -107,7 +107,6 @@ private fun Synopsis(s: DetailSynopsis, style: TextStyle, tag: String) = Column 
         s.text, s.context, s.links, s.menu, s.onPlay, Modifier.padding(top = Spacing.xs).testTag(tag),
         style = style, current = s.current, onSeek = s.onSeek,
     )
-    s.footer?.invoke()
 }
 
 /** One row of the facts: what of [values] opens something is a control of its own, and what does not between two of those is one text. */

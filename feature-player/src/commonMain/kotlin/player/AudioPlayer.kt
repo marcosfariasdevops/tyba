@@ -187,6 +187,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleWithAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslateAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchSessionChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
@@ -293,9 +295,10 @@ fun AudioPlayer(
     val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, n.detail?.item, n.detail, kept)
     val ai = rememberPlayingTexts(n, titleLanguage)
     val text = ai.over(titleLanguage.text, rememberBranded(n.item).title)
-    val page = @Composable { inner: PaddingValues -> AudioPage(player, n, es, queue, events, data, segmentColors, text, gestures, showStats, inner, failure) }
+    val translate = if (ai.offers(titleLanguage)) (@Composable { TranslateAction(ai, titleLanguage) }) else null
+    val page = @Composable { inner: PaddingValues -> AudioPage(player, n, es, queue, events, data, segmentColors, text, translate, gestures, showStats, inner, failure) }
     var tab by rememberSaveable { mutableStateOf<AudioTab?>(null) }
-    val panel = @Composable { m: Modifier -> AudioPanel(player, n, es, queue, data, titleLanguage, ai, tab, { tab = it }, m) }
+    val panel = @Composable { m: Modifier -> AudioPanel(player, n, es, queue, data, text, tab, { tab = it }, m) }
     Column(modifier.fillMaxSize().background(if (framed) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface)) {
         if (titleBar) {
             WindowButtonStrip()
@@ -452,6 +455,7 @@ private fun AudioPage(
     data: AudioPanelData,
     segmentColors: Map<SegmentCategory, Long>,
     text: LocalizedText?,
+    translate: (@Composable () -> Unit)?,
     gestures: GestureSettings,
     showStats: Boolean,
     contentPadding: PaddingValues,
@@ -496,7 +500,7 @@ private fun AudioPage(
                     val coverMax = minOf(room - Spacing.lg, maxWidth * LOW_COVER)
                     val controls = @Composable { m: Modifier ->
                         Column(m.widthIn(max = COLUMN_MAX).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Titles(n, text, wide && !low)
+                            Titles(n, text, translate, wide && !low)
                             if (n.error != null) failure() else Controls(player, n, es, queue, data, segmentColors, events, wide)
                         }
                     }
@@ -601,17 +605,20 @@ private fun PageMenu(player: PlayerUi, n: NowPlaying, es: EngineState, data: Aud
 
 /** The title and who made it, which leads to their page; a part of a book or an album says which one it is. */
 @Composable
-private fun Titles(n: NowPlaying, text: LocalizedText?, large: Boolean) {
+private fun Titles(n: NowPlaying, text: LocalizedText?, translate: (@Composable () -> Unit)?, large: Boolean) {
+    val style = if (large) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineSmall
     val creator = rememberBranded(n.item).creatorName
     val open = creatorLink(n.item.copy(entry = n.entryRef ?: n.item.entry))
-    Text(
-        playingTitle(n, text),
-        Modifier.padding(top = if (large) 28.dp else Spacing.xl).semantics { heading() },
-        style = (if (large) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineSmall).copy(fontWeight = FontWeight.SemiBold),
-        textAlign = TextAlign.Center,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-    )
+    TitleWithAction(style, translate, Modifier.padding(top = if (large) 28.dp else Spacing.xl)) { m ->
+        Text(
+            playingTitle(n, text),
+            m.semantics { heading() },
+            style = style.copy(fontWeight = FontWeight.SemiBold),
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
     if (creator != null) {
         val link = if (open == null) {
             Modifier.padding(vertical = Spacing.xs)

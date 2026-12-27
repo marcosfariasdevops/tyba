@@ -80,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.RoundAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleWithAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
@@ -190,7 +191,6 @@ fun DetailHeader(
     val wide = paneSizeClass(width).atLeastMedium
     val stacked = place == DetailHeaderPlace.PANE || (!wide && LocalDensity.current.fontScale >= LARGE_TEXT)
     val progress = model.progress.takeUnless { blurred }
-    val chip = identity.titleChip.takeUnless { blurred }
     Column(
         modifier.fillMaxWidth().padding(start = inset, top = Spacing.xs, end = inset, bottom = Spacing.sm).testTag("detail-header"),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -205,7 +205,6 @@ fun DetailHeader(
                 identity.art?.let { DetailArtwork(it, identity, ArtSize.LARGE, blurred, onArt) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     DetailNames(identity, blurred, brief)
-                    chip?.invoke()
                     progress?.let { DetailProgressSummary(it, ActionsWidth) }
                     Spacer(Modifier)
                     model.actions.primary?.let { DetailPrimaryAction(it, blurred, ActionsWidth) }
@@ -222,7 +221,6 @@ fun DetailHeader(
                         progress?.let { DetailProgressSummary(it, Modifier.padding(top = Spacing.sm)) }
                     }
                 }
-                chip?.invoke()
                 model.actions.primary?.let { DetailPrimaryAction(it, blurred) }
                 DetailActionRow(model.actions, more = place != DetailHeaderPlace.COLUMN)
             }
@@ -240,7 +238,6 @@ private fun StackedHeader(model: DetailModel, blurred: Boolean, more: Boolean, o
     val identity = model.identity
     identity.art?.let { DetailArtwork(it, identity, ArtSize.LARGE, blurred, onArt) }
     DetailNames(identity, blurred, brief = false, Modifier.padding(vertical = Spacing.sm), centred = true)
-    if (!blurred) identity.titleChip?.invoke()
     model.actions.primary?.let { DetailPrimaryAction(it, blurred, ActionsWidth) }
     val bell = model.actions.bell
     val buttons = model.actions.labels + (if (bell == null) 0 else 1) + (if (more) model.actions.moreIcons else 0)
@@ -335,12 +332,15 @@ internal fun DetailNames(
     val creatorStyle = MaterialTheme.typography.labelLarge
     // why: a creator's touch target reaches over the texts above and below, which are no targets of their own, by all but a gap of the room its text leaves
     val overhang = ((Sizes.touchTarget - with(LocalDensity.current) { creatorStyle.lineHeight.toDp() }) / 2 - Spacing.xs).coerceAtLeast(0.dp)
-    Text(
-        if (blurred) identity.title.masked() else identity.title,
-        Modifier.semantics { heading() }.testTag("detail-title"),
-        style = title.copy(fontWeight = FontWeight.SemiBold),
-        textAlign = align,
-    )
+    // why: only a phone's page is brief, and its names go to the margin
+    TitleWithAction(title, identity.titleAction.takeUnless { blurred }, edge = brief) { m ->
+        Text(
+            if (blurred) identity.title.masked() else identity.title,
+            m.semantics { heading() }.testTag("detail-title"),
+            style = title.copy(fontWeight = FontWeight.SemiBold),
+            textAlign = align,
+        )
+    }
     val creators = if (blurred) emptyList() else identity.creators.take(HEADER_CREATORS)
     if (creators.isNotEmpty()) {
         FlowRow(

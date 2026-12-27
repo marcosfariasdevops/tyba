@@ -10,8 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiDescriptionLine
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageUi
@@ -38,7 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.detailWork
  * [onSeek]. The art, the channel and the actions are on the page already, so the model has none.
  */
 @Composable
-fun playerDetail(n: NowPlaying, onSeek: (Long) -> Unit, text: LocalizedText? = null, description: AiField? = null): DetailModel {
+fun playerDetail(n: NowPlaying, onSeek: (Long) -> Unit, text: LocalizedText? = null): DetailModel {
     val host = LocalPlayerActions.current
     val uri = LocalUriHandler.current
     val item = n.item.copy(entry = n.entryRef ?: n.item.entry)
@@ -69,7 +67,7 @@ fun playerDetail(n: NowPlaying, onSeek: (Long) -> Unit, text: LocalizedText? = n
             originalTitle = d?.item?.originalTitle,
         ),
         about = DetailAbout(
-            synopsis = words?.let { DetailSynopsis(it, LinkContext(item.source, item.sourceId), host.links, host.menu, current = n.item, onSeek = onSeek, footer = description?.let { field -> { AiDescriptionLine(field) } }, onPlay = host.open) },
+            synopsis = words?.let { DetailSynopsis(it, LinkContext(item.source, item.sourceId), host.links, host.menu, current = n.item, onSeek = onSeek, onPlay = host.open) },
             facts = facts + creators.map { DetailFact(DetailFactKind.CREATOR, it.name, it.onOpen) },
             onOpenSource = if (isWebUrl(item.url)) ({ uri.openWeb(item.url) }) else null,
         ),

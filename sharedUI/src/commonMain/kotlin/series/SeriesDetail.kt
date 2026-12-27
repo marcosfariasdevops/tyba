@@ -8,7 +8,6 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,9 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiDescriptionLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiTexts
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiTitleChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
@@ -43,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslateAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.duration
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
@@ -90,7 +88,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_change
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
 import org.jetbrains.compose.resources.stringResource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
@@ -126,8 +123,6 @@ internal class SeriesDetailEvents(
     val show: (SeriesDialog) -> Unit,
     val volume: (VolumeDialog) -> Unit,
     val pickCover: () -> Unit,
-    /** Opens the title language picker; null while the bar has it, or there is nothing to pick. */
-    val moreLanguages: (() -> Unit)?,
     val notify: (NotifyMode) -> Unit,
     val inInbox: (Boolean) -> Unit,
     val linkTracker: (TrackerService) -> Unit,
@@ -235,7 +230,7 @@ private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody,
 
             else -> null
         },
-        titleChip = ai.texts.title?.let { field -> { AiTitleChip(field, onTranslate = ai.onTranslate) } },
+        titleAction = if (ai.texts.offers(title)) ({ TranslateAction(ai.texts, title, onTranslate = ai.onTranslate) }) else null,
     )
 }
 
@@ -318,7 +313,7 @@ private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, ti
     val uri = LocalUriHandler.current
     val text = ai.texts.over(title.text, series?.title.orEmpty())?.description?.takeIf { it.isNotBlank() } ?: series?.description
     return DetailAbout(
-        synopsis = text?.let { DetailSynopsis(it, LinkContext(route.source), events.links, events.menu, footer = ai.texts.description?.let { field -> { AiDescriptionLine(field) } }, onPlay = events.play) },
+        synopsis = text?.let { DetailSynopsis(it, LinkContext(route.source), events.links, events.menu, onPlay = events.play) },
         facts = listOf(
             DetailFact(DetailFactKind.NARRATOR, body.page?.walk?.items.orEmpty().flatMap { it.narrators }.distinct().joinToString(", ")),
             DetailFact(DetailFactKind.SCHEDULE, state.schedule?.let { stringResource(it.label) }.orEmpty()),
@@ -352,7 +347,6 @@ private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, i
     // why: the dialog starts from the groups the source sets, and a size chosen without knowing them may be one they override
     val groupsKnown = body.shelfState?.groupsKnown == true
     return listOfNotNull(
-        events.moreLanguages?.let { DetailAction(stringResource(CoreRes.string.title_language_more), Icons.Default.Translate, onClick = it) },
         if (isLocal && state.hasCopy) DetailAction(stringResource(Res.string.local_remove), Icons.Default.Delete, loaded) { events.show(SeriesDialog.REMOVE_COPY) } else null,
         if (isLocal && state.hasCopy) body.first?.let { markBook(it, body, events.mark) } else null,
         if (isTorrent) DetailAction(stringResource(Res.string.torrents_remove), Icons.Default.Delete) { events.show(SeriesDialog.REMOVE_TORRENT) } else null,
