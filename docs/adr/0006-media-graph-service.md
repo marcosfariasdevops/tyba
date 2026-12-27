@@ -6,7 +6,7 @@ Status: accepted
 A creator has several channels, a series has adaptations, the same manga sits on two sources. The user wants to join these into one view, share that knowledge, get suggestions and keep a tracker account. Existing catalogues cannot be the base: AniList forbids use as a data store, MyAnimeList licenses personal non-commercial use, no open dataset maps episodes to chapters, and Wikidata leaves out most online creators.
 
 ## Decision
-- Media links stay local and many-to-many: a member can be in several links, followed or not, and linking never merges links. Mechanics are in [docs/library.md](../library.md).
+- Media links stay local and many-to-many: a member can be in several links, followed or not, and linking never merges links. One series or comic on two sources is a work, not a media link ([ADR 0030](0030-a-work-holds-several-sources.md)). Mechanics are in [docs/library.md](../library.md).
 - A service (`pokuar`, its own repository) is optional. The app is complete without an account or network; each service feature is off until the user signs in, and nothing contacts the default instance before then.
 - It never learns which extensions, sources or history the user has. Lookups send only a hash prefix of a canonical id, and the app matches locally.
 - Suggestions from the service arrive with their evidence and are never applied on their own.
