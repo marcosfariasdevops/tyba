@@ -46,6 +46,7 @@ public class SectionPage(
 
     /** The pictures the entries have, each once. */
     public val thumbnails: Set<String> by lazy { items.mapNotNullTo(HashSet()) { it.thumbnail } }
+
     public val next: String? get() = walk.cursor.takeIf { error == null }
 
     /** Pages are left, also after the last one asked for failed, which stops [next]; [SeriesSections.rest] goes on from here. */
