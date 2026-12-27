@@ -28,6 +28,8 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_through
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiTitleChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -35,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.queueBounce
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAboutContent
 import org.jetbrains.compose.resources.stringResource
@@ -88,6 +91,7 @@ fun AudioPanel(
     queue: PlayerQueue,
     data: AudioPanelData,
     titleLanguage: TitleLanguageUi,
+    ai: AiTexts,
     picked: AudioTab?,
     onPick: (AudioTab) -> Unit,
     modifier: Modifier = Modifier,
@@ -126,7 +130,7 @@ fun AudioPanel(
                 val content = Modifier.weight(1f)
                 when (shown) {
                     AudioTab.QUEUE -> QueuePanel(queue, host.menu, content, playing = n.item, covers = covers)
-                    AudioTab.ABOUT -> AudioAbout(player, n, data.channel, titleLanguage, content)
+                    AudioTab.ABOUT -> AudioAbout(player, n, data.channel, titleLanguage, ai, content)
                     AudioTab.COMMENTS -> Box(content) { CommentsSheet(n, comments, controller::seekTo, controller::useCommentChapters, controller::clearCommentChapters) }
                     else -> shown.panel?.let { PanelContent(it, player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, data.bookmarks, queue, data.done, content, thumbnail) }
                 }
@@ -149,16 +153,17 @@ private fun audioTabLabel(tab: AudioTab, n: NowPlaying, timed: Boolean): String 
 
 /** Its actions, where it is from with Follow, and what the source states about it, the same About as the video page's. */
 @Composable
-private fun AudioAbout(player: PlayerUi, n: NowPlaying, channel: PlayerChannel, titleLanguage: TitleLanguageUi, modifier: Modifier) {
+private fun AudioAbout(player: PlayerUi, n: NowPlaying, channel: PlayerChannel, titleLanguage: TitleLanguageUi, ai: AiTexts, modifier: Modifier) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).padding(top = Spacing.sm, bottom = Spacing.lg).testTag("audio-about")) {
         PlayerActions(n, compact = false)
         SourceLine(n, channel, compact = true, Modifier.padding(top = Spacing.sm))
-        if (titleLanguage.visible) TitleLanguageChip(titleLanguage)
+        ai.title?.let { AiTitleChip(it) }
+        if (titleLanguage.visible && !ai.listsLanguages) TitleLanguageChip(titleLanguage)
         n.relay?.let { Text(stringResource(PlayerRes.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         // why: docs/library.md, who reads an audiobook sits next to its author
         n.narrators.takeIf { it.isNotEmpty() }?.let { names ->
             Text(stringResource(PlayerRes.string.player_read_by, names.joinToString(", ")), Modifier.testTag("details-narrators"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (showsAbout(n)) DetailAboutContent(playerDetail(n, player.controller::seekTo, titleLanguage.text), titled = false, Modifier.padding(top = Spacing.md))
+        if (showsAbout(n)) DetailAboutContent(playerDetail(n, player.controller::seekTo, ai.over(titleLanguage.text, rememberBranded(n.item).title), ai.description), titled = false, Modifier.padding(top = Spacing.md))
     }
 }

@@ -32,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_change
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
@@ -80,15 +79,6 @@ class TitleLanguageActions(private val useCase: TitleLanguagesUseCase, private v
 
 /** The session's title languages, provided by the app shell and test host so cards and menus use the same picks as detail pages. */
 val LocalTitleLanguages = staticCompositionLocalOf<TitleLanguagesUseCase?> { null }
-
-/** A card's title with its session-picked variant, or [title] when the item has no pick. */
-@Composable
-fun rememberCardTitle(item: PlayItem, title: String): String {
-    val titles = LocalTitleLanguages.current
-    val key = titleLanguageKey(item.source, item.itemId)
-    val picked by remember(titles, key) { titles?.pickedTitle(key) ?: flowOf<String?>(null) }.collectAsStateWithLifecycle(null)
-    return picked ?: title
-}
 
 /**
  * The title and description language state of one item (ADR 0026): the use case holds the session's pick and loaded text per key, and

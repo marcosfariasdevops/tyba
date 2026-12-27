@@ -82,6 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenu
@@ -100,9 +101,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.onSecondaryClick
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardTitle
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberWorkText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -117,6 +119,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unpin
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
@@ -156,9 +159,11 @@ internal fun ItemDownloadRow(e: DownloadEntry, shown: MediaItemUi?, layout: RowL
     val done = e.status == DownloadStatus.DONE
     val who = if (inSeries) e.entry?.let { entryLabel(Terms.of(e.type), it.section, it.number) } else creatorLine(item)
     val play = playAction(e.type.readable) { onPlay(item) }
+    val text = rememberCardText(item, rememberBranded(item).title)
     RowCard(
         cover = { RowCover(rememberThumbnailCandidates(item), e.type, item.cardShape, e.source, blurred, ui.pinnedThumbnail) },
-        title = rememberCardTitle(item, rememberBranded(item).title),
+        title = text.title,
+        translated = text.translated,
         meta = itemMeta(e, who.takeUnless { blurred }, layout.labelled),
         state = rowState(listOf(e)),
         progress = RowProgress.of(e),
@@ -210,9 +215,11 @@ private fun SeriesDownloadRow(s: SeriesDownloads, items: Map<String, MediaItemUi
     val next = remember(s, items) { s.next { items[it.key]?.status?.watched == true } }
     val play = next?.let { e -> playAction(s.type.readable) { onPlay(e.toPlayItem()) } }
     val open = ItemAction(stringResource(CoreRes.string.entries_show, stringResource(Terms.of(s.type).entry.titleRes())), Icons.AutoMirrored.Filled.List) { onOpen(s) }
+    val name = rememberWorkText(s.source, first.entry?.seriesId, s.title, visible = visibility == ContentVisibility.SHOW)
     RowCard(
         cover = { RowCover(listOfNotNull(s.cover), s.type, cardShape(s.type, ItemKind.SERIES), s.source, visibility == ContentVisibility.BLUR) },
-        title = s.title,
+        title = name.title,
+        translated = name.translated,
         meta = if (alone == null) seriesMeta(s, state, layout.labelled) else itemMeta(alone, alone.entry?.let { entryLabel(Terms.of(s.type), it.section, it.number) }, layout.labelled),
         state = state,
         progress = if (alone == null) s.arrived?.let { RowProgress(it) } else RowProgress.of(alone),
@@ -336,11 +343,14 @@ private fun RowCard(
     menu: @Composable (open: Boolean, onDismiss: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    /** AI translated the [title]. */
+    translated: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val shape = MaterialTheme.shapes.large
     val label = stringResource(state.label)
+    val byAi = stringResource(CoreRes.string.ai_text_done).takeIf { translated }
     val more = stringResource(CoreRes.string.common_more)
     var open by remember { mutableStateOf(false) }
     // why: kept once the menu closes, which fades out where it stood
@@ -365,7 +375,7 @@ private fun RowCard(
     Surface(modifier.fillMaxWidth().contrastOutline(shape), shape, if (selected) colors.secondaryContainer else colors.surfaceContainer, contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface) {
         Box(
             Modifier.onPlaced { places.row = it }.onSecondaryClick { openAt(it.point()) }.track(places).then(press).testTag("download-row").semantics(mergeDescendants = true) {
-                stateDescription = label
+                stateDescription = listOfNotNull(label, byAi).joinToString(", ")
                 if (selected) this.selected = true
             },
         ) {
@@ -378,7 +388,7 @@ private fun RowCard(
                         if (meta.problem != null && meta.facts.isNotEmpty()) append(" · ")
                         append(meta.facts)
                     }
-                    if (line.isNotEmpty()) Text(line, Modifier.padding(top = 2.dp), style = type.bodySmall, color = quiet, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (line.isNotEmpty()) Box(Modifier.padding(top = 2.dp)) { AiMarked(translated) { Text(line, style = type.bodySmall, color = quiet, maxLines = 2, overflow = TextOverflow.Ellipsis) } }
                     if (progress != null && !layout.labelled) RowBar(progress, Modifier.padding(top = Spacing.sm).fillMaxWidth())
                 }
                 if (layout.labelled) {

@@ -89,7 +89,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardTitle
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
@@ -410,7 +410,7 @@ private fun MediaQuickPicks(body: MediaPageBody) {
 /** The title [item] has in a list: in the language the user reads titles in, and dots where the gate blurs it. */
 @Composable
 private fun shownTitle(item: PlayItem): String {
-    val title = rememberCardTitle(item, rememberBranded(item).title)
+    val title = rememberCardText(item, rememberBranded(item).title).title
     return if (rememberVisibility(item) == ContentVisibility.BLUR) title.masked() else title
 }
 

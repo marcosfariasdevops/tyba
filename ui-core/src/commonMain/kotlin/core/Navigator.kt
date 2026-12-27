@@ -10,6 +10,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 
+/** What of the translations by AI Settings shows next: one [Entry] of the history, or the provider. */
+sealed interface TranslationFocus {
+    data class Entry(val id: String) : TranslationFocus
+    data object Provider : TranslationFocus
+}
+
 /** Which group or auto-category [GroupsScreen] should open focused on. */
 sealed interface GroupsFocus {
     data class UserGroup(val groupId: Long) : GroupsFocus
@@ -35,6 +41,9 @@ class Navigator(
 
     /** The section that the Library shows next, whatever it was left on; the Library takes it. */
     var libraryFocus by mutableStateOf<LibrarySection?>(null)
+
+    /** The page of the translations that Settings opens next; Settings takes it. */
+    var translationFocus by mutableStateOf<TranslationFocus?>(null)
 
     private val reselectedRoots = MutableSharedFlow<PlaceRoot>(extraBufferCapacity = 1)
 
@@ -81,6 +90,12 @@ class Navigator(
         settingsSection = section
         stack.switchTo(SettingsRoute)
         moved()
+    }
+
+    /** Opens Settings on what [focus] names, over what is playing or being read. */
+    fun openTranslation(focus: TranslationFocus) = collapsing {
+        translationFocus = focus
+        openSettings(SettingsSection.AI)
     }
 
     /** The Settings entry of the bar or rail: opens Settings where it was left. */

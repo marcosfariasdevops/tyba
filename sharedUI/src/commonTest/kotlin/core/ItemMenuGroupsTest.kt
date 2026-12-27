@@ -88,8 +88,8 @@ class ItemMenuGroupsTest {
     )
 
     @Test fun titlesTheCreatorAndTheBrowserEndTheMenu() = assertEquals(
-        listOf(MenuLine.ShowOriginal, MenuLine.ShowTranslation, MenuLine.Thumbnail, MenuLine.Creator) + offers(HideChannel, OpenInBrowser),
-        itemMenuGroups(ContentType.VIDEO, played + HideChannel, MenuExtras(original = true, translation = true, thumbnail = true, creator = true)).last(),
+        listOf(MenuLine.ShowOriginal, MenuLine.ShowTranslation, MenuLine.AboutTranslation, MenuLine.Thumbnail, MenuLine.Creator) + offers(HideChannel, OpenInBrowser),
+        itemMenuGroups(ContentType.VIDEO, played + HideChannel, MenuExtras(original = true, translation = true, thumbnail = true, creator = true, about = true)).last(),
     )
 
     /** An action the menu is offered is never left out, whatever the type. */

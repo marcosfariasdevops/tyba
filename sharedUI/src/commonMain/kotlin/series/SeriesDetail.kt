@@ -32,6 +32,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiDescriptionLine
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiTitleChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
@@ -132,6 +135,9 @@ internal class SeriesDetailEvents(
     val menu: ItemMenuEvents,
 )
 
+/** What AI translates of the page; [onTranslate] runs when the person asks for its title. */
+internal class SeriesTexts(val texts: AiTexts = AiTexts(), val onTranslate: () -> Unit = {})
+
 /**
  * The series page's [state] and entries ([body]) as a detail page shows them (docs/ui.md, "Detail pages"): saving, following and the bell are
  * three independent actions, and a part the source does not know is left out. A book on this device is one book: it has no volumes,
@@ -143,6 +149,7 @@ internal fun seriesDetail(
     state: SeriesUiState,
     body: SeriesBody,
     title: TitleLanguageUi,
+    ai: SeriesTexts,
     events: SeriesDetailEvents,
     notice: (@Composable () -> Unit)?,
 ): DetailModel {
@@ -158,7 +165,7 @@ internal fun seriesDetail(
         enabled = series != null || state.followed,
     )
     return DetailModel(
-        identity(route, state, body, title, events),
+        identity(route, state, body, title, ai, events),
         DetailActions(
             primary = if ((isLocal && !state.hasCopy) || (isTorrent && state.torrent?.torrent?.content == null)) null else primary(state, body, isLocal, events),
             save = DetailSave(tracked?.let { trackStatusLabel(it.status, it.type) }, enabled = series != null) { events.show(SeriesDialog.EDIT) },
@@ -174,7 +181,7 @@ internal fun seriesDetail(
             overflow = overflow(state, body, isLocal, isTorrent, events) + if (state.blurred(route.source)) emptyList() else links(state, events),
         ),
         if (isLocal) bookProgress(state, body) else progress(state, body),
-        about(route, state, body, title, events),
+        about(route, state, body, title, ai, events),
         notice,
     )
 }
@@ -186,12 +193,12 @@ private fun shuffle(body: SeriesBody, playAll: (List<PlayItem>) -> Unit): Detail
 }
 
 @Composable
-private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, events: SeriesDetailEvents): DetailIdentity {
+private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, ai: SeriesTexts, events: SeriesDetailEvents): DetailIdentity {
     val info = state.info
     val series = info?.series
     val nav = LocalShell.current.nav
     val type = series?.type ?: state.tracked?.type
-    val shown = (title.text?.title ?: series?.title ?: route.title.orEmpty()).ifEmpty { if (route.source == TORRENT_SOURCE) stringResource(Res.string.torrents_unnamed) else "" }
+    val shown = (ai.texts.over(title.text, series?.title.orEmpty())?.title ?: series?.title ?: route.title.orEmpty()).ifEmpty { if (route.source == TORRENT_SOURCE) stringResource(Res.string.torrents_unnamed) else "" }
     return DetailIdentity(
         shown,
         route.source,
@@ -223,6 +230,7 @@ private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody,
 
             else -> null
         },
+        titleChip = ai.texts.title?.let { field -> { AiTitleChip(field, onTranslate = ai.onTranslate) } },
     )
 }
 
@@ -298,14 +306,14 @@ private fun bookProgress(state: SeriesUiState, body: SeriesBody): DetailProgress
 }
 
 @Composable
-private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, events: SeriesDetailEvents): DetailAbout {
+private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, ai: SeriesTexts, events: SeriesDetailEvents): DetailAbout {
     val series = state.info?.series
     val tracked = state.tracked
     val nav = LocalShell.current.nav
     val uri = LocalUriHandler.current
-    val text = title.text?.description?.takeIf { it.isNotBlank() } ?: series?.description
+    val text = ai.texts.over(title.text, series?.title.orEmpty())?.description?.takeIf { it.isNotBlank() } ?: series?.description
     return DetailAbout(
-        synopsis = text?.let { DetailSynopsis(it, LinkContext(route.source), events.links, events.menu, onPlay = events.play) },
+        synopsis = text?.let { DetailSynopsis(it, LinkContext(route.source), events.links, events.menu, footer = ai.texts.description?.let { field -> { AiDescriptionLine(field) } }, onPlay = events.play) },
         facts = listOf(
             DetailFact(DetailFactKind.NARRATOR, body.page?.walk?.items.orEmpty().flatMap { it.narrators }.distinct().joinToString(", ")),
             DetailFact(DetailFactKind.SCHEDULE, state.schedule?.let { stringResource(it.label) }.orEmpty()),

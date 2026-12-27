@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberWorkText
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_all_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_plain
@@ -147,12 +148,13 @@ internal fun ComicWorkCard(work: ComicWork, saved: TrackedWork?, onOpen: () -> U
     val visibility = LocalContentGate.current.visibility(chapter)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
+    val name = rememberWorkText(work.key.source, work.newest.entry?.seriesId ?: work.key.creatorId, work.name, visible = !blurred).title
     val shape = MaterialTheme.shapes.largeIncreased
     val interaction = remember { MutableInteractionSource() }
     val tag = "${work.key.source}/${work.key.creatorId}"
     Column(modifier.testTag("comic-work-$tag").clip(shape).contrastOutline(shape).background(hoverTone(interaction)).padding(Spacing.sm)) {
         Column(
-            Modifier.clip(MaterialTheme.shapes.medium).clickable(interaction, LocalIndication.current, onClickLabel = stringResource(Res.string.comics_work_open, if (blurred) work.name.masked() else work.name), role = Role.Button, onClick = onOpen),
+            Modifier.clip(MaterialTheme.shapes.medium).clickable(interaction, LocalIndication.current, onClickLabel = stringResource(Res.string.comics_work_open, if (blurred) name.masked() else name), role = Role.Button, onClick = onOpen),
         ) {
             Box {
                 Thumbnail(
@@ -174,7 +176,7 @@ internal fun ComicWorkCard(work: ComicWork, saved: TrackedWork?, onOpen: () -> U
             }
             // why: a title that fits one line still reserves two, so cards in a row end at the same height and their Continue buttons line up (#1164)
             Text(
-                if (blurred) work.name.masked() else work.name,
+                if (blurred) name.masked() else name,
                 Modifier.padding(top = Spacing.sm),
                 style = MaterialTheme.typography.titleSmall,
                 minLines = 2,

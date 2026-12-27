@@ -102,10 +102,13 @@ fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier =
 }
 
 @Composable
-private fun Synopsis(s: DetailSynopsis, style: TextStyle, tag: String) = LinkedText(
-    s.text, s.context, s.links, s.menu, s.onPlay, Modifier.padding(top = Spacing.xs).testTag(tag),
-    style = style, current = s.current, onSeek = s.onSeek,
-)
+private fun Synopsis(s: DetailSynopsis, style: TextStyle, tag: String) = Column {
+    LinkedText(
+        s.text, s.context, s.links, s.menu, s.onPlay, Modifier.padding(top = Spacing.xs).testTag(tag),
+        style = style, current = s.current, onSeek = s.onSeek,
+    )
+    s.footer?.invoke()
+}
 
 /** One row of the facts: what of [values] opens something is a control of its own, and what does not between two of those is one text. */
 private class FactLine(val kind: DetailFactKind, val values: List<DetailTag>) {

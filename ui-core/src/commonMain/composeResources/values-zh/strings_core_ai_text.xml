@@ -1,0 +1,28 @@
+<resources>
+    <string name="ai_text_translate">翻译</string>
+    <string name="ai_text_running">正在翻译</string>
+    <string name="ai_text_cancel">取消翻译</string>
+    <string name="ai_text_done">由 AI 翻译</string>
+    <string name="ai_text_original_in">原文 · %1$s</string>
+    <string name="ai_text_translation_in">AI 翻译 · %1$s</string>
+    <string name="ai_text_original">原文</string>
+    <string name="ai_text_ai">AI</string>
+    <string name="ai_text_failed">未翻译</string>
+    <string name="ai_text_about">关于此翻译</string>
+    <string name="ai_text_again">重新翻译</string>
+    <string name="ai_text_never">不再翻译 %1$s</string>
+    <string name="ai_text_allow">允许对 %1$s 使用 AI</string>
+    <string name="ai_text_stopped">不再对 %1$s 使用 AI</string>
+    <string name="ai_text_no_answer">%1$s 没有响应</string>
+    <string name="ai_text_no_answer_unnamed">提供方没有响应</string>
+    <string name="ai_text_limit">已达到每日请求上限</string>
+    <string name="ai_text_too_long">文本超过了每次请求的字符上限</string>
+    <string name="ai_text_provider_open">查看提供方</string>
+    <string name="ai_text_history_open">在历史记录中查看</string>
+    <string name="ai_text_made">生成时间</string>
+    <string name="ai_text_model">模型</string>
+    <string name="ai_text_key">密钥</string>
+    <string name="ai_text_description">翻译简介</string>
+    <string name="ai_text_description_running">正在翻译简介</string>
+    <string name="ai_text_description_failed">无法翻译</string>
+</resources>

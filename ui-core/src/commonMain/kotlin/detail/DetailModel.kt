@@ -93,6 +93,8 @@ class DetailIdentity(
     val originalTitle: String? = null,
     /** What the page is or counts, in words, where the fields above cannot say it ("1.2M subscribers", "Media link"). Left out, as a count is, while the content gate blurs the page. */
     val summary: String? = null,
+    /** Where [title] comes from and the way to change that, a chip under the names. Not drawn while the content gate blurs the page. */
+    val titleChip: (@Composable () -> Unit)? = null,
 )
 
 /** Whether the publisher still adds to a work; not the user's own status, which is [DetailSave.status]. */
@@ -243,6 +245,8 @@ class DetailSynopsis(
     val onSeek: ((Long) -> Unit)? = null,
     /** The work [text] describes when it is not the page's own object, as in a chapter's Info; the heading names it. */
     val work: String? = null,
+    /** Right under [text]: that it is translated, or the way to translate it. */
+    val footer: (@Composable () -> Unit)? = null,
     val onPlay: (PlayItem) -> Unit,
 )
 

@@ -251,6 +251,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 onSearchKey = viewModel::setSearchKey,
                 onRate = { viewModel.setRateLimit(open.id, it) },
                 onTitlesLanguage = { viewModel.setTitlesLanguage(open.id, it) },
+                onAi = { viewModel.setAi(open.id, it) },
                 onRelay = { viewModel.setRelayRoute(open.id, it) },
                 onComments = { viewModel.setComments(open.id, it) },
                 onSetting = { key, value -> viewModel.setSetting(open.id, key, value) },

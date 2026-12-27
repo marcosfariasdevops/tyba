@@ -99,6 +99,7 @@ fun WorkGroupCard(
     val visibility = rememberVisibility(item)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
+    val name = rememberWorkText(item.source, item.entry?.seriesId, group.title, visible = !blurred)
     val interaction = remember { MutableInteractionSource() }
     // why: a group stands for its series, so its cover has the series' shape: a poster for videos too, a square for audio
     val artShape = cardShape(group.contentType, ItemKind.SERIES)
@@ -143,7 +144,7 @@ fun WorkGroupCard(
     val text: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
             Text(
-                if (blurred) group.title.masked() else group.title,
+                if (blurred) name.title.masked() else name.title,
                 Modifier.sfwBlur(blurred),
                 style = if (layout.large) type.titleMedium else type.titleSmall,
                 minLines = if (artShape == CardShape.LANDSCAPE || cell != null) 1 else 2,
@@ -151,7 +152,7 @@ fun WorkGroupCard(
                 overflow = TextOverflow.Ellipsis,
             )
             if (cell == null) {
-                ProgressLine(fraction, Modifier.padding(top = 2.dp)) { Text(group.countLine, style = type.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                ProgressLine(fraction, Modifier.padding(top = 2.dp)) { AiMarked(name.translated, spoken = true) { Text(group.countLine, style = type.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                 if (group.numbersLine.isNotEmpty()) {
                     Text(
                         if (blurred) group.numbersLine.masked() else group.numbersLine,
@@ -198,7 +199,7 @@ fun WorkGroupCard(
                 text(Modifier.weight(1f))
                 CardMenuSlot(stringResource(CoreRes.string.common_more), cell.inset, { menuOpen = true }, itemMenu)
             }
-            CountToggle(group, fraction, expanded, blurred, cell.roomy, onToggleExpanded)
+            CountToggle(group, name.translated, fraction, expanded, blurred, cell.roomy, onToggleExpanded)
         }
     } else {
         Column(clickable.padding(Spacing.sm)) {
@@ -213,7 +214,7 @@ fun WorkGroupCard(
 
 /** The count line of a [group] in a justified row, which shows and hides its entries: a cover there is too narrow for a second button beside the menu. */
 @Composable
-private fun CountToggle(group: WorkGroupUi, fraction: Float?, expanded: Boolean, blurred: Boolean, roomy: Boolean, onToggle: () -> Unit) {
+private fun CountToggle(group: WorkGroupUi, translated: Boolean, fraction: Float?, expanded: Boolean, blurred: Boolean, roomy: Boolean, onToggle: () -> Unit) {
     val style = MaterialTheme.typography.bodySmall
     val line = with(LocalDensity.current) { style.lineHeight.toDp() }
     val numbers = group.numbersLine.takeIf { roomy && it.isNotEmpty() }?.let { if (blurred) it.masked() else it }
@@ -225,7 +226,8 @@ private fun CountToggle(group: WorkGroupUi, fraction: Float?, expanded: Boolean,
     ) {
         // why: the count is never cut, so the bar takes no width the line needs
         ProgressLine(fraction, whole = true) {
-            Row {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (translated) AiMark(Modifier.padding(end = Spacing.xs), spoken = true)
                 Text(listOfNotNull(group.countLine, numbers).joinToString(" · "), Modifier.weight(1f, fill = false), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (expanded) group.collapseLabel else group.expandLabel, Modifier.size(line), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }

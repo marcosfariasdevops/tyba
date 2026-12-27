@@ -291,9 +291,11 @@ fun AudioPlayer(
     val beside = audioPanelBeside(window, directive)
     val framed = !window.compactHeight && !window.compactWidth
     val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, n.detail?.item, n.detail, kept)
-    val page = @Composable { inner: PaddingValues -> AudioPage(player, n, es, queue, events, data, segmentColors, titleLanguage.text, gestures, showStats, inner, failure) }
+    val ai = rememberPlayingTexts(n, titleLanguage)
+    val text = ai.over(titleLanguage.text, rememberBranded(n.item).title)
+    val page = @Composable { inner: PaddingValues -> AudioPage(player, n, es, queue, events, data, segmentColors, text, gestures, showStats, inner, failure) }
     var tab by rememberSaveable { mutableStateOf<AudioTab?>(null) }
-    val panel = @Composable { m: Modifier -> AudioPanel(player, n, es, queue, data, titleLanguage, tab, { tab = it }, m) }
+    val panel = @Composable { m: Modifier -> AudioPanel(player, n, es, queue, data, titleLanguage, ai, tab, { tab = it }, m) }
     Column(modifier.fillMaxSize().background(if (framed) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface)) {
         if (titleBar) {
             WindowButtonStrip()

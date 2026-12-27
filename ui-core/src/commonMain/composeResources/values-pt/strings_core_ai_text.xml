@@ -1,0 +1,28 @@
+<resources>
+    <string name="ai_text_translate">Traduzir</string>
+    <string name="ai_text_running">Traduzindo</string>
+    <string name="ai_text_cancel">Cancelar a tradução</string>
+    <string name="ai_text_done">Traduzido por IA</string>
+    <string name="ai_text_original_in">Original · %1$s</string>
+    <string name="ai_text_translation_in">Tradução por IA · %1$s</string>
+    <string name="ai_text_original">Original</string>
+    <string name="ai_text_ai">IA</string>
+    <string name="ai_text_failed">Não traduzido</string>
+    <string name="ai_text_about">Sobre esta tradução</string>
+    <string name="ai_text_again">Traduzir de novo</string>
+    <string name="ai_text_never">Nunca para %1$s</string>
+    <string name="ai_text_allow">Permitir IA para %1$s</string>
+    <string name="ai_text_stopped">Sem IA para %1$s</string>
+    <string name="ai_text_no_answer">%1$s não responde</string>
+    <string name="ai_text_no_answer_unnamed">O provedor não responde</string>
+    <string name="ai_text_limit">O limite diário de solicitações foi atingido</string>
+    <string name="ai_text_too_long">O texto passa do seu limite por solicitação</string>
+    <string name="ai_text_provider_open">Ver o provedor</string>
+    <string name="ai_text_history_open">Ver no histórico</string>
+    <string name="ai_text_made">Feita em</string>
+    <string name="ai_text_model">Modelo</string>
+    <string name="ai_text_key">Chave</string>
+    <string name="ai_text_description">Traduzir a descrição</string>
+    <string name="ai_text_description_running">Traduzindo a descrição</string>
+    <string name="ai_text_description_failed">Não foi possível traduzir</string>
+</resources>

@@ -117,6 +117,7 @@ internal class ExtensionPageEvents(
     val onSearchKey: (sourceKey: String, key: String) -> Unit,
     val onRate: (RateLimit) -> Unit,
     val onTitlesLanguage: (String) -> Unit,
+    val onAi: (String) -> Unit,
     val onRelay: (RelayRoute) -> Unit,
     val onComments: (Boolean) -> Unit,
     val onSetting: (key: String, value: String?) -> Unit,
@@ -174,6 +175,7 @@ internal fun ExtensionPage(
             SearchKeyRows(ext.id, sources.browseSources, keys, events.onSearchKey)
             RateLimitRow(page.rate, events.onRate)
             TitlesLanguageRow(m?.sources.orEmpty().flatMap { it.languages.orEmpty() }.ifEmpty { m?.languages.orEmpty() }, page.titlesOwn, titlesGlobal, events.onTitlesLanguage)
+            page.ai?.let { SourceAiRow(it, events.onAi) }
             RelayRouteRow(ext.id, page, events.onRelay)
             CommentsRow(page.comments, events.onComments)
             val declared = m?.settings.orEmpty()

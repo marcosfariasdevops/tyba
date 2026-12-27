@@ -64,11 +64,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListFilterField
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslationFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -93,7 +95,14 @@ internal fun TranslationHistoryScreen(vm: TranslationSettingsViewModel, back: ()
     var filters by remember { mutableStateOf(false) }
     var clear by remember { mutableStateOf(false) }
     var deleteId by remember { mutableStateOf<String?>(null) }
-    val selected = state.history.find { it.id == selectedId }
+    val selected = state.history.find { it.id == selectedId } ?: state.linked?.takeIf { it.id == selectedId }
+    val nav = LocalShell.current.nav
+    LaunchedEffect(nav.translationFocus) {
+        val entry = nav.translationFocus as? TranslationFocus.Entry ?: return@LaunchedEffect
+        nav.translationFocus = null
+        selectedId = entry.id
+        vm.open(entry.id)
+    }
     LaunchedEffect(query) {
         delay(300)
         if (query != state.filter.title.orEmpty()) vm.setFilter(state.filter.copy(title = query))
