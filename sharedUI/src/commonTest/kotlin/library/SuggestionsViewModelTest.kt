@@ -98,6 +98,18 @@ class SuggestionsViewModelTest : UiTest() {
         assertEquals(2, vm.uiState.first { it.total == 2 }.total)
     }
 
+    @Test fun undoingSuggestAgainKeepsThePairSeparateThoughItsRowHasLeft() = runTest {
+        two()
+        val vm = viewModel()
+        vm.keepSeparate(setOf(vm.listing(2).rows.orEmpty().first().id))
+        vm.setFilter(SuggestionFilter.KEPT)
+        val row = vm.uiState.first { it.filter == SuggestionFilter.KEPT && it.rows?.size == 1 }.rows.orEmpty().single()
+        vm.suggestAgain(listOf(row.suggestion))
+        vm.listing(0)
+        vm.keepSeparate(row.suggestion)
+        assertEquals(listOf(row.id), vm.listing(1).rows.orEmpty().map { it.id })
+    }
+
     @Test fun whatIsPickedAndTheChipSurviveProcessDeath() = runTest {
         two()
         val handle = SavedStateHandle()

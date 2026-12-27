@@ -25,6 +25,7 @@ class SuggestionsPageTest : UiTest() {
         }
     }
 
+    // why: unmerged, since a row is one clickable node that would take in the tags of what is inside it
     private fun androidx.compose.ui.test.ComposeUiTest.await(tag: String, count: Int = 1) = waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size == count }
 
     @Test fun aSuggestionIsJoinedFromItsRow() = runComposeUiTest(1280, 800) {
