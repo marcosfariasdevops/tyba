@@ -151,7 +151,7 @@ internal fun LibraryScreen(
             cardGap = Spacing.sm,
             listOnChrome = true,
             list = { pane ->
-                val padding = PaddingValues(start = Spacing.sm, end = maxOf(Spacing.sm, pane.handleReach), bottom = Spacing.xs)
+                val padding = PaddingValues(start = Spacing.sm, end = maxOf(Sizes.listGutter, pane.handleReach), bottom = Spacing.xs)
                 Column(Modifier.fillMaxSize()) {
                     val nav = LocalShell.current.nav
                     val openBookFile = rememberBookFilePicker(viewModel::importBook) { hash, title -> nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title)) }

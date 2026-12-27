@@ -212,6 +212,7 @@ object Sizes {
     val playerColumnMax = 1000.dp // the details and comments under the video
     val postColumn = 440.dp // minimum width of a column of community posts
     val formMax = 720.dp // settings and forms
+    val listGutter = Spacing.lg // the free end margin of a side list, where its scrollbar stands
     val settingsNav = 360.dp // the category list pane of two-pane Settings, wide enough for its search bar and a line on what a category holds
     val sideNav = 320.dp // a desktop screen's side list (Library sections)
     val textMax = 420.dp
