@@ -1,16 +1,31 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
@@ -24,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_age
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_age_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_sfw
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_sfw_off
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_filter_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_mode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_turn_off
 import org.jetbrains.compose.resources.stringResource
@@ -99,4 +115,31 @@ fun SfwAction(toggle: SfwToggle, onToggle: (Boolean) -> Unit) {
 @Composable
 fun SfwItem(toggle: SfwToggle, onToggle: (Boolean) -> Unit) {
     if (toggle.offered) OverflowToggle(stringResource(CoreRes.string.sfw_mode), Icons.Outlined.VisibilityOff, toggle.on, Modifier.testTag("sfw-item"), onToggle)
+}
+
+/** The quick SFW switch as the filters draw it: its [toggle] and [set], which stores the mode at once. `App` provides the live one; the default offers none. */
+@Immutable
+class SfwSwitch(val toggle: SfwToggle = SfwToggle(), val set: (Boolean) -> Unit = {})
+
+val LocalSfwSwitch = compositionLocalOf { SfwSwitch() }
+
+/** SFW mode at the top of a filter editor (docs/ui.md), only while it is offered. It is the app's mode, not a filter of the list: it takes hold at once, without Apply. */
+@Composable
+fun SfwSwitchRow(modifier: Modifier = Modifier) {
+    val sfw = LocalSfwSwitch.current
+    if (!sfw.toggle.offered) return
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Row(
+            Modifier.toggleable(sfw.toggle.on, role = Role.Switch, onValueChange = sfw.set).testTag("sfw-filter-switch").heightIn(min = 56.dp).padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Icon(Icons.Outlined.VisibilityOff, null)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(CoreRes.string.sfw_mode), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(CoreRes.string.sfw_filter_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(sfw.toggle.on, null)
+        }
+    }
 }

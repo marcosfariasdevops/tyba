@@ -5,12 +5,10 @@ import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -117,13 +115,5 @@ class LibraryViewModelTest : UiTest() {
         // why: the settings load in the background, so the stored value is awaited before the ViewModel reads it as its first frame
         graph.prefs.prefState(StartSectionPref).first { it == LibrarySection.DOWNLOADS }
         assertEquals(LibrarySection.DOWNLOADS, libraryViewModel().uiState.value.start)
-    }
-
-    @Test fun theSfwSwitchIsStoredAndFollowsTheAgeLimit() = runTest {
-        graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
-        val vm = libraryViewModel()
-        vm.setSfw(true)
-        assertEquals(SfwToggle(offered = true, on = true), vm.uiState.first { it.sfw.on }.sfw)
-        assertTrue(graph.prefs.pref(SfwModePref).first { it })
     }
 }
