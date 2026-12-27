@@ -348,11 +348,16 @@ internal class RoomPlaylistRepository(
         val now = clock()
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                // why: the sync rewrites every row, but "added" should stay when the user first saw the item
-                val addedAt = db.playlists().entries(id).associate { (it.source to it.itemId) to it.addedAtMillis }
-                db.playlists().deleteEntries(id)
+                // why: a change rewrites every row, but "added" should stay when the user first saw the item
+                val stored = db.playlists().entries(id)
+                val addedAt = stored.associate { (it.source to it.itemId) to it.addedAtMillis }
                 val entries = items.distinctBy { it.id }.mapIndexed { i, item -> item.toPlayItem(source).toEntry(id, i, addedAt[source to item.id] ?: now) }
-                for (chunk in entries.chunked(SAVEPOINT_ROWS)) db.playlists().insertEntries(chunk)
+                // why: rewritten rows are all logged and sent to every peer again (#2142), so the same list is left alone, unless a row is held
+                // back from them after its type was long off (ADR 0007), which writing it again settles. The json_array keys of this playlist start "[id,"
+                if (entries != stored || db.sync().holdsBack("playlist_items", "[$id,", "[$id-")) {
+                    db.playlists().deleteEntries(id)
+                    for (chunk in entries.chunked(SAVEPOINT_ROWS)) db.playlists().insertEntries(chunk)
+                }
                 db.playlists().setSynced(id, now)
                 // why: a playlist can mix channels; only guess the owner when the channel page did not say
                 if (db.playlists().get(id)?.remoteCreatorId == null) {

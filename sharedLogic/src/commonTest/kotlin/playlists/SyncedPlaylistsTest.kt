@@ -271,7 +271,10 @@ class SyncedPlaylistsTest {
         val lib = graph()
         val store = SyncStore(lib.db) { now }.also { it.start("me") }
         val id = lib.import()
-        for (hold in listOf<suspend () -> Unit>({ store.distrust(setOf("playlist_items")) }, { store.distrust(setOf("playlist_items")); store.settleDistrusted(setOf("playlist_items"), "peer") })) {
+        for (hold in listOf<suspend () -> Unit>({ store.distrust(setOf("playlist_items")) }, {
+            store.distrust(setOf("playlist_items"))
+            store.settleDistrusted(setOf("playlist_items"), "peer")
+        })) {
             hold()
             val seq = store.lastSeq()
             assertEquals(emptyList(), store.itemsAfter(0))
