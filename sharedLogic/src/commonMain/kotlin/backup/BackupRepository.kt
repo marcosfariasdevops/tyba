@@ -383,8 +383,12 @@ internal class RoomBackupRepository(
                             db.externalIds().put(ExternalId(key, scheme, remote, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = now))
                         }
                     }
+                    // why: a record of another title than the one the work is linked to would be sent to that one
+                    val atHome = home == WorkKey(w.source, w.seriesId)
+                    val linked = db.externalIds().of(key).associate { it.scheme to it.id }
+                    val records = m.tracking.filter { t -> atHome || linked[trackerService(t.syncId)].let { it == null || it == t.remoteId } }
                     db.trackerRecords().upsertAll(
-                        m.tracking.map { t ->
+                        records.map { t ->
                             TrackerRecord(
                                 home.source, home.seriesId, trackerService(t.syncId), t.remoteId.orEmpty(), t.libraryId.takeIf { it > 0 }, t.title, t.trackingUrl,
                                 t.status, t.score.takeIf { it.isFinite() }?.toDouble() ?: 0.0, t.lastChapterRead.toDouble(), t.totalChapters,

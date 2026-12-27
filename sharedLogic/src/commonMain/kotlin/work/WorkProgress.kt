@@ -38,10 +38,13 @@ private suspend fun readRows(db: TybaDatabase, home: WorkKey): List<ReadRow> {
 
 /**
  * Before [leaving] is taken out of the work of [home]: what was finished on it alone waits as an imported mark for the chapters of [next], so the
- * work keeps its progress. Only for a comic or a book, whose marks find their chapter by number; an entry with no number stays behind.
+ * work keeps its progress. Only for a comic or a book, whose marks find their chapter by number; an entry with no number, or with one that two sections have, stays behind.
  */
 internal suspend fun handOnMarks(db: TybaDatabase, home: WorkKey, leaving: WorkKey, next: WorkKey, now: Long) {
-    val alone = readRows(db, home).filter { row -> row.number != null && row.finished.isNotEmpty() && row.finished.all { it.series == leaving } }
+    val rows = readRows(db, home)
+    // why: a mark holds no section, so a number that starts again in each volume would mark the chapter of another one
+    val single = rows.groupingBy { it.number }.eachCount().filterValues { it == 1 }.keys
+    val alone = rows.filter { row -> row.number != null && row.number in single && row.finished.isNotEmpty() && row.finished.all { it.series == leaving } }
     // why: a key that is no path, so only the number can match a chapter, and the same mark handed on again takes the place of the first
     val waiting = alone.map { row ->
         val mark = row.finished.first()

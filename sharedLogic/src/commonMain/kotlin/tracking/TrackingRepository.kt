@@ -168,10 +168,12 @@ internal class RoomTrackingRepository(
 
     private suspend fun homeOf(source: String, seriesId: String): WorkKey = db.workSources().homeKey(source, seriesId)
 
-    /** This row, made from any source of a work, as the one of its [home]. */
+    /** This row, made from any source of a work, as the one of its [home], with the entries that one lists: another source may be behind it. */
     private suspend fun TrackedWork.under(home: WorkKey): TrackedWork {
         if (source == home.source && seriesId == home.seriesId) return this
-        return db.workSources().get(home.source, home.seriesId)?.let { movedTo(it) } ?: copy(source = home.source, seriesId = home.seriesId)
+        val listed = storedSeries(home.source, home.seriesId)
+        val moved = db.workSources().get(home.source, home.seriesId)?.let { movedTo(it) } ?: copy(source = home.source, seriesId = home.seriesId)
+        return moved.copy(total = listed?.totalEntries(), ongoing = listed?.ongoing)
     }
 
     override suspend fun setStatus(source: String, seriesId: String, status: TrackStatus, zone: TimeZone) {
@@ -292,8 +294,7 @@ internal class RoomTrackingRepository(
         val now = clock()
         val listed = series?.let { newWork(item.source, it) }
             ?: TrackedWork(item.source, ref.seriesId, item.type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
-        // why: how many entries the work has is what its home lists, and another source may be behind it
-        val fresh = if (atHome) listed else storedSeries(home.source, home.seriesId).let { listed.under(home).copy(total = it?.totalEntries(), ongoing = it?.ongoing) }
+        val fresh = listed.under(home)
         val progress = finishedEntries(db, home)
         val reachesEnd = atHome || (listed.total != null && listed.total == (fresh.total ?: row?.total))
         val finishedLast = series != null && reachesEnd && items.any { i -> i.entry?.let { series.isLast(it) } == true }

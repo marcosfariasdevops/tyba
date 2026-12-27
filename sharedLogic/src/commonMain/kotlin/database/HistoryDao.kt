@@ -112,8 +112,9 @@ public interface HistoryDao {
     @Query(
         "SELECT * FROM history WHERE finished = 0 AND type IN ('MUSIC', 'PODCAST', 'AUDIOBOOK') AND (partIndex > 1 OR (partCount > 1 AND positionMillis > 0) OR " +
             "(positionMillis > $RESUME_MIN_MILLIS AND (durationMillis IS NULL OR durationMillis <= 0 OR durationMillis >= $RESUME_MIN_LENGTH_MILLIS))) AND (episode IS NULL OR NOT EXISTS (" +
-            "SELECT 1 FROM tracked t LEFT JOIN work_sources w ON w.source = history.source AND w.seriesId = json_extract(history.episode, '$.seriesId') " +
-            "WHERE t.source = COALESCE(w.homeSource, history.source) AND t.seriesId = COALESCE(w.homeSeriesId, json_extract(history.episode, '$.seriesId')))) ORDER BY lastWatchedAtMillis DESC",
+            "SELECT 1 FROM tracked t WHERE " +
+            "t.source = COALESCE((SELECT w.homeSource FROM work_sources w WHERE w.source = history.source AND w.seriesId = json_extract(history.episode, '$.seriesId')), history.source) AND " +
+            "t.seriesId = COALESCE((SELECT w.homeSeriesId FROM work_sources w WHERE w.source = history.source AND w.seriesId = json_extract(history.episode, '$.seriesId')), json_extract(history.episode, '$.seriesId')))) ORDER BY lastWatchedAtMillis DESC",
     )
     public fun observeUnsavedListening(): Flow<List<HistoryEntry>>
 

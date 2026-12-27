@@ -95,9 +95,25 @@ internal class RoomWorkSourceRepository(
         dao.upsertAll(sorted.mapIndexed { i, s -> if (s.position == i) s else s.copy(position = i, updatedAtMillis = now) })
     }
 
-    override suspend fun placeEntry(entry: EntryKey, seriesId: String, place: EntryPlace): Unit = db.entryPlaces().upsertAll(listOf(PlacedEntry(entry.source, entry.itemId, seriesId, place.section, place.number, clock())))
+    override suspend fun placeEntry(entry: EntryKey, seriesId: String, place: EntryPlace): Unit = write {
+        db.entryPlaces().upsertAll(listOf(PlacedEntry(entry.source, entry.itemId, seriesId, place.section, place.number, clock())))
+        recount(WorkKey(entry.source, seriesId))
+    }
 
-    override suspend fun clearPlace(entry: EntryKey): Unit = db.entryPlaces().delete(entry.source, entry.itemId)
+    override suspend fun clearPlace(entry: EntryKey): Unit = write {
+        val placed = db.entryPlaces().among(entry.source, listOf(entry.itemId))
+        db.entryPlaces().delete(entry.source, entry.itemId)
+        placed.forEach { recount(WorkKey(it.source, it.seriesId)) }
+    }
+
+    /** Counts the work of [source] again, down too, after its entries match otherwise; a work with one source has nothing to match. */
+    private suspend fun recount(source: WorkKey) {
+        val home = dao.homeKey(source.source, source.seriesId)
+        if (dao.linksOf(home.source, home.seriesId).size < 2) return
+        val row = db.tracked().get(home.source, home.seriesId) ?: return
+        val progress = finishedEntries(db, home)
+        if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress, updatedAtMillis = clock()))
+    }
 
     // why: flat first, since a pull that was cut short can leave a home that is not here, and every write below reads its work through the home
     private suspend fun write(block: suspend () -> Unit): Unit = db.useWriterConnection { tx ->
