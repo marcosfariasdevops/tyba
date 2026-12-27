@@ -144,5 +144,7 @@ class WorkReadingTest {
         assertEquals(600_000, l.history.resumePosition(next))
         assertEquals(mapOf("va1.2" to 600_000L), l.seriesRepository.progress(A, ids).first().mapValues { it.value.positionMillis })
         assertTrue(assertNotNull(l.seriesRepository.sectionReads(A, "va").first()["s1"]).started)
+        val there = l.seriesRepository.progress(B, listOf("vb1.2")).first().getValue("vb1.2")
+        assertTrue(l.seriesRepository.progress(A, ids).first().getValue("va1.2").lastWatchedAtMillis < there.lastWatchedAtMillis, "it was watched there, not here")
     }
 }
