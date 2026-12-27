@@ -167,4 +167,17 @@ class TableRegistryTest {
         assertEquals(listOf("source", "creatorId"), schema.getValue("follow_states").pk)
         assertEquals(listOf("source", "itemId"), schema.getValue("inbox_events").pk)
     }
+
+    @Test fun workTablesTravelLikeTrackedWorks() {
+        for (name in listOf("work_sources", "entry_places")) {
+            val table = Tables.all.single { it.name == name }
+            val sync = table.sync as? SyncRole.Synced ?: fail("$name syncs with the history")
+            assertEquals(SyncType.HISTORY, sync.type)
+            assertEquals("R.updatedAtMillis", sync.seedTime)
+            assertTrue(table.backup is BackupRole.Mapped)
+            assertTrue(schema.getValue(name).foreignKeys.isEmpty(), "$name has no parent: a row may come before the work it names")
+        }
+        assertEquals(listOf("source", "seriesId"), schema.getValue("work_sources").pk)
+        assertEquals(listOf("source", "itemId"), schema.getValue("entry_places").pk)
+    }
 }
