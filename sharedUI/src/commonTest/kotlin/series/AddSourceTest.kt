@@ -72,6 +72,8 @@ globalThis.extension = {
 
     private fun TestGraph.sources() = runBlocking { get<WorkSourceRepository>().sources(home).first().map { it.source } }
 
+    private fun TestGraph.searched() = runBlocking { browse.searchHistory().first() }
+
     private fun ComposeUiTest.show(graph: TestGraph, wide: Boolean = false) = setContent {
         val route = SeriesRoute(home.source, home.seriesId)
         TestHost(graph, shell = testShell(rail = wide, large = wide)) { SeriesScreen(route, {}, onBack = {}, viewModel = remember { testSeriesViewModel(graph, route) }) }
@@ -122,7 +124,8 @@ globalThis.extension = {
     }
 
     @Test fun anotherTitleIsSearchedAndASourceCanHaveNothing() = runComposeUiTest(420, 2000) {
-        show(installed())
+        val graph = installed()
+        show(graph)
         openFromMenu()
         await(add)
         onNodeWithTag("add-source-typed").performClick()
@@ -131,6 +134,18 @@ globalThis.extension = {
         onAllNodes(field).onFirst().performTextReplacement("nothing")
         onAllNodes(field).onFirst().performImeAction()
         await(hasText("Nothing found. Try another title."))
+        // why: only what the user searched for is history, not the title the page looked for by itself
+        waitUntil(timeoutMillis = WAIT) { graph.searched().isNotEmpty() }
+        assertEquals(listOf("nothing"), graph.searched())
+    }
+
+    @Test fun aWorkWhoseEntriesDoNotMergeIsGivenNoSource() = runComposeUiTest(420, 2000) {
+        val graph = testGraph(db).also { it.install("my.server", "My server", "a", "The Tidewatch Tapes", episodes = 2, type = "music") }
+        show(graph)
+        await(hasText("Reel 2", substring = true) or hasContentDescription("Reel 2", substring = true))
+        onNodeWithContentDescription("More options").performClick()
+        await(hasText("Add to media link…"))
+        onNodeWithText("Add another source").assertDoesNotExist()
     }
 
     @Test fun aWorkOfSeveralSourcesIsGivenAnotherFromItsSources() = runComposeUiTest(1300, 1400) {
