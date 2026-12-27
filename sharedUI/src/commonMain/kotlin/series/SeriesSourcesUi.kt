@@ -3,9 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.series
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,8 +18,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.SourceListing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.Work
@@ -32,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesWorkUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkSourceUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.dialogFits
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
@@ -41,8 +48,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.SourcesSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_add_match
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_match_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_match_episodes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_source_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_source_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_source_remove_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_source_remove_confirm
@@ -50,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_source_remove_titl
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.progressText
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackStatusLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.work_source_failed
@@ -72,6 +82,9 @@ internal class SeriesSourcesState(picked: MutableState<String?>) {
 
     /** The source whose matching is shown. */
     var matching by mutableStateOf<WorkKey?>(null)
+
+    /** The search result whose matching is shown before it is added. */
+    var adding by mutableStateOf<SourcedItem?>(null)
 
     /** The source that is about to leave the work. */
     var removing by mutableStateOf<WorkKey?>(null)
@@ -101,7 +114,7 @@ private fun SourceMark(source: WorkKey, installed: InstalledSources) = Extension
 
 /** What the page's model shows of the sources of its work; null for a work of one. */
 @Composable
-internal fun detailSources(state: SeriesUiState, body: SeriesBody, page: SeriesSourcesState, sources: SeriesSources, onOpen: () -> Unit): DetailSources? {
+internal fun detailSources(state: SeriesUiState, body: SeriesBody, page: SeriesSourcesState, sources: SeriesSources, onOpen: () -> Unit, onAdd: () -> Unit): DetailSources? {
     val all = state.work.sources?.takeIf { it.isNotEmpty() } ?: return null
     val installed = state.settings.sources
     val listings = state.work.entries?.listings.orEmpty().associateBy { it.source }
@@ -128,7 +141,7 @@ internal fun detailSources(state: SeriesUiState, body: SeriesBody, page: SeriesS
             remove = DetailAction(remove, Icons.Default.Close) { page.removing = key },
         ) { SourceMark(key, installed) }
     }
-    return DetailSources(rows, onOpen, { order -> sources.reorder(order.filterIsInstance<WorkKey>()) })
+    return DetailSources(rows, onOpen, { order -> sources.reorder(order.filterIsInstance<WorkKey>()) }, DetailAction(stringResource(Res.string.work_source_add), Icons.Default.Add, state.info != null, onAdd))
 }
 
 @Composable
@@ -152,6 +165,39 @@ internal fun detailRelated(related: List<Work>, installed: InstalledSources): Li
         val line = if (saved == null) installed.nameOf(from.key.source) else listOf(trackStatusLabel(saved.status, type), saved.progressText()).joinToString(" · ")
         val poster = saved?.poster ?: from.poster
         DetailRelatedWork(work.title, type, poster, from.key.source, line) { nav.openSeries(SeriesRoute(from.key.source, from.key.seriesId, work.title, poster)) }
+    }
+}
+
+/** Another source for the work of the page: a search for it, then how its entries match, which adds it once confirmed. */
+@Composable
+internal fun AddSourceDialogs(page: SeriesSourcesState, state: SeriesUiState, body: SeriesBody, sources: SeriesSources, search: SearchSession, onClose: () -> Unit) {
+    val info = state.info ?: return
+    val series = info.series
+    val installed = state.settings.sources
+    val has = state.work.sources.orEmpty().mapTo(hashSetOf(WorkKey(info.source, series.id))) { it.key }
+    // why: one dialog at a time in a wide window; Cancel in the matching brings the results back, which the search keeps
+    if (page.adding == null || !dialogFits()) AddSourceDialog(SoughtWork(series.title, series.type, has), search, installed, { page.adding = it }, onClose)
+    val picked = page.adding?.asWorkSource() ?: return
+    val close = { page.adding = null }
+    val name = installed.nameOf(picked.key.source)
+    SourceMatchDialog(
+        stringResource(Res.string.work_add_match, name),
+        picked.key,
+        MatchWords(body.comic, body.terms) { installed.nameOf(it.source) },
+        { sources.preview(picked.key) },
+        close,
+        { TextButton(close) { Text(stringResource(CoreRes.string.common_cancel)) } },
+    ) { known ->
+        Button(
+            {
+                sources.add(series, picked)
+                close()
+                search.clear()
+                onClose()
+            },
+            Modifier.testTag("source-match-add"),
+            known,
+        ) { Text(stringResource(Res.string.work_source_add)) }
     }
 }
 

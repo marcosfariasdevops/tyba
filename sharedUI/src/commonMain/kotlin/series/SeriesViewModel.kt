@@ -14,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorksState
@@ -94,7 +96,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The dialogs and sheets of the series page that stay open across process death (a volume dialog holds a shelf's own objects, so it stays in the page). */
-internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER, SOURCES }
+internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER, SOURCES, ADD_SOURCE }
 
 /**
  * The page's settings (docs/ui.md): its [density], the installed extensions ([sources]), the tracked type's score [scale], the work's language pick
@@ -185,6 +187,7 @@ internal class SeriesViewModel(
     torrentLayer: Torrents,
     works: WorkRepository,
     workSources: WorkSourceRepository,
+    browse: BrowseRepository,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     private val background: CoroutineScope,
     private val route: SeriesRoute,
@@ -211,6 +214,9 @@ internal class SeriesViewModel(
 
     /** The sources of the work, and what the page does with them. */
     val work: SeriesSources = SeriesSources(WorkKey(source, seriesId), works, workSources, seriesRepository, inbox, info.map { it?.series }, reloads, viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), defaultDispatcher)
+
+    /** The search for another source of the work; it does nothing until something is searched. */
+    val sourceSearch: SearchSession by lazy { browse.searchSession(viewModelScope) }
 
     private val data = combine(
         info,
