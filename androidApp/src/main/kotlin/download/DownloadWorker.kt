@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
@@ -35,6 +36,12 @@ internal fun downloadTitle(running: List<DownloadEntry>, gate: ContentGate): Dow
     return DownloadTitle(shown.size, shown.singleOrNull()?.takeIf(gate::mayName)?.title)
 }
 
+/** What one update of the progress notification is drawn from. */
+internal data class DownloadState(val running: List<DownloadEntry>, val pending: Boolean, val sharing: Boolean, val gate: ContentGate)
+
+// why: the gate never completes, so it is combined before takeWhile, which ends the worker once nothing is pending
+internal fun downloadStates(running: Flow<List<DownloadEntry>>, pending: Flow<Boolean>, sharing: Flow<Boolean>, gates: Flow<ContentGate>): Flow<DownloadState> = combine(running, pending, sharing, gates, ::DownloadState).takeWhile { it.pending }
+
 @OptIn(FlowPreview::class)
 class DownloadWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params),
@@ -47,8 +54,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
         val gates = get<ContentGatekeeper>().contentGate()
         setForeground(info(emptyList(), false))
         // why: sample throttles to one notification update per second
-        val state = combine(m.running(), m.pending(), torrents.sharing.map { it.isNotEmpty() }, ::Triple).takeWhile { it.second }
-        state.sample(1000).combine(gates, ::Pair).collect { (now, gate) -> setForeground(info(now.first, now.third, gate)) }
+        downloadStates(m.running(), m.pending(), torrents.sharing.map { it.isNotEmpty() }, gates).sample(1000).collect { setForeground(info(it.running, it.sharing, it.gate)) }
         return Result.success()
     }
 
