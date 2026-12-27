@@ -71,6 +71,9 @@ public interface TrackingRepository {
     /** What is kept of the user's lists besides their works, by name (docs/library.md); the lists that are only names on works have none. */
     public fun listMarks(): Flow<Map<String, ListMark>>
 
+    /** The names of the user's lists, those with no work in them too, each once and sorted ignoring case. */
+    public fun listNames(): Flow<List<String>>
+
     /** Makes an empty list called [name] and returns the name it has: the spelling of the list that is there already when the two differ only by case. */
     public suspend fun createList(name: String): String
 
@@ -218,6 +221,8 @@ internal class RoomTrackingRepository(
     }
 
     override fun listMarks(): Flow<Map<String, ListMark>> = prefs.prefRows.filterNotNull().map { it.listMarks() }.distinctUntilChanged()
+
+    override fun listNames(): Flow<List<String>> = combine(works(), listMarks()) { works, marks -> (trackTags(works) + marks.keys).distinct().sortedBy { it.lowercase() } }.distinctUntilChanged()
 
     override suspend fun createList(name: String): String {
         val wanted = tagsText(listOf(name))

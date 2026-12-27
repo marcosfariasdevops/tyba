@@ -75,7 +75,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.Volume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
@@ -419,7 +418,7 @@ internal fun SeriesScreen(
                 tracked ?: viewModel.newWork(s),
                 scale = scale,
                 today = today,
-                tags = trackTags(state.allTracked),
+                tags = state.listNames,
                 onSave = viewModel::save,
                 onRemove = if (tracked != null) ({ viewModel.show(SeriesDialog.REMOVE_TRACKING) }) else null,
                 onDismiss = { viewModel.hide(SeriesDialog.EDIT) },

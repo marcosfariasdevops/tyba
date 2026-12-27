@@ -133,7 +133,7 @@ internal data class SeriesUiState(
     val info: SeriesInfo? = null,
     val subscription: Subscription? = null,
     val tracked: TrackedWork? = null,
-    val allTracked: List<TrackedWork> = emptyList(),
+    val listNames: List<String> = emptyList(),
     val continuing: SeriesContinue? = null,
     val browsesTags: Boolean = false,
     val customCover: KeptImage? = null,
@@ -217,9 +217,9 @@ internal class SeriesViewModel(
         info,
         subscriptions.of(source, seriesId).onStart<Subscription?> { emit(null) },
         tracking.work(source, seriesId).onStart<TrackedWork?> { emit(null) },
-        tracking.works().onStart { emit(emptyList()) },
+        tracking.listNames().onStart { emit(emptyList()) },
         seriesRepository.seriesContinue(source, seriesId).onStart<SeriesContinue?> { emit(null) },
-    ) { i, s, t, all, c -> Data(i, s, t, all, c) }
+    ) { i, s, t, lists, c -> Data(i, s, t, lists, c) }
         // why: the page, the score scale and the language pick read one load, so a load asks the source once
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
 
@@ -271,7 +271,7 @@ internal class SeriesViewModel(
     }
 
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
-        SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
+        SeriesUiState(d.info, d.subscription, d.tracked, d.listNames, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
     }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }.combine(library.onStart { emit(null) }) { state, works -> state.copy(library = works) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
 
     // why: one for each creator, so that a reading and its failure are still there when the page is opened again after its flows stopped
@@ -526,7 +526,7 @@ internal class SeriesViewModel(
     /** The volume dialogs' changes. */
     val volumeEvents: VolumeEvents = VolumeEvents(::addVolume, ::updateVolume, ::moveToVolume, ::group, ::replaceVolumes, ::restoreVolumes)
 
-    private data class Data(val info: SeriesInfo?, val subscription: Subscription?, val tracked: TrackedWork?, val allTracked: List<TrackedWork>, val continuing: SeriesContinue?)
+    private data class Data(val info: SeriesInfo?, val subscription: Subscription?, val tracked: TrackedWork?, val listNames: List<String>, val continuing: SeriesContinue?)
 
     private data class Extras(val browsesTags: Boolean, val customCover: KeptImage?, val hasCopy: Boolean, val reload: Int, val refreshing: Boolean, val rating: ContentRating? = null)
 
