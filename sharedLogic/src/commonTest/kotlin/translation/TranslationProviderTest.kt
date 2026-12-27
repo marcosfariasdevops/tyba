@@ -40,6 +40,13 @@ class TranslationProviderTest {
     }
 
     @Test
+    fun providerNameSurvivesConfiguration() = runTest {
+        val provider = testGraph().koin.get<TranslationProvider>()
+        provider.configure(local.copy(name = "Home"))
+        assertEquals("Home", provider.configuration()?.endpoint?.name)
+    }
+
+    @Test
     fun localTranslationRefusesAnAppProxy() = runTest {
         val http = HttpClient(MockEngine { throw AssertionError("Local text must never reach a proxy") })
         val graph = testGraph(http)
