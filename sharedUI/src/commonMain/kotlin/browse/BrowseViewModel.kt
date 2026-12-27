@@ -253,7 +253,7 @@ internal class BrowseViewModel(
 
     /** Subscribes to [creator] of [source], into the [ticked] groups and the [pending] new ones. */
     suspend fun subscribe(source: String, creator: CreatorRef, ticked: Set<Long>, pending: List<String>) {
-        subscriptions.subscribe(source, creator, ticked, pending)
+        subscriptions.subscribe(source, creator, ticked, pending, awaitFetch = false)
     }
 
     private companion object {

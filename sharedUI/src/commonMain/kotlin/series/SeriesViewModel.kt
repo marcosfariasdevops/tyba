@@ -415,7 +415,7 @@ internal class SeriesViewModel(
 
     /** Follows [series] into the groups [groupIds] and the new groups [names]; it does not save it in the library. */
     suspend fun follow(series: Series, groupIds: Set<Long>, names: List<String>) {
-        seriesRepository.followSeries(source, series, groupIds, names)
+        seriesRepository.followSeries(source, series, groupIds, names, awaitFetch = false)
     }
 
     /** Stops following; a work saved in the library stays there. */
