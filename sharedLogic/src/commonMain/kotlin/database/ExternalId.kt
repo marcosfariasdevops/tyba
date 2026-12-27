@@ -42,6 +42,12 @@ public interface ExternalIdDao {
     @Query("SELECT * FROM external_ids WHERE localKey LIKE 'tracked|%'")
     public fun observeTracked(): Flow<List<ExternalId>>
 
+    // why: a url gives the platform's id of a channel, which two series of it share; keep the keys in step with LocalKeys.tracked and LocalKeys.member
+
+    /** The catalogue ids of every series: those of the saved works, and those a source gave for a series. */
+    @Query("SELECT * FROM external_ids WHERE (localKey LIKE 'tracked|%' OR localKey LIKE 'member|SERIES|%') AND origin <> 'URL'")
+    public fun observeSeries(): Flow<List<ExternalId>>
+
     /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
     @Query("SELECT * FROM external_ids WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
     public suspend fun page(first: Long, last: Long): List<ExternalId>

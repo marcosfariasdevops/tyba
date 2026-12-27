@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Query
 import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Where the user put the entry [itemId] of the series [seriesId] in its work (ADR 0030), over the [section] and [number] its source says; a null
@@ -34,6 +35,10 @@ public interface EntryPlaceDao {
 
     @Query("SELECT * FROM entry_places")
     public suspend fun listAll(): List<PlacedEntry>
+
+    /** [listAll], observed. */
+    @Query("SELECT * FROM entry_places")
+    public fun observeAll(): Flow<List<PlacedEntry>>
 
     @Upsert public suspend fun upsertAll(rows: List<PlacedEntry>)
 
