@@ -197,7 +197,7 @@ internal class TrackingViewModel(
         ),
     )
 
-    private val place = uiState.map { it.rows to it.installed }.distinctUntilChanged().map { (rows, installed) -> CollectionPlace(rows, installed) }
+    private val place = uiState.map { Triple(it.rows, it.installed, it.marks.keys) }.distinctUntilChanged().map { (rows, installed, lists) -> CollectionPlace(rows, installed, lists) }
 
     /** The saved views of All works and the one it shows (docs/ui.md). */
     val savedViews: StateFlow<SavedViewsUi> = combine(combine(viewEvents.stored, startView, activeView, ::StoredViews), place, picked, sort) { stored, place, lines, order ->

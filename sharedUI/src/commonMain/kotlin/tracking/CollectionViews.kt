@@ -16,9 +16,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toFacetSelection
 
 private val collectionViewFacets = (setOf(FacetKind.MEDIA, FacetKind.STATUS, FacetKind.WORK_TAG, FacetKind.SOURCE) + ruleFacets).mapTo(HashSet()) { it.name }
 
-/** What this device has for a view of the collection to pick: the tags and sources of the saved [works], null while they are not known, and the [installed] sources. */
-internal class CollectionPlace(works: List<TrackedWork>? = null, installed: List<InstalledExtension> = emptyList()) {
-    private val tags = works?.let { trackTags(it).toSet() }
+/** What this device has for a view of the collection to pick: the tags and sources of the saved [works], null while they are not known, the [installed] sources and the user's [lists] kept with no work in them. */
+internal class CollectionPlace(works: List<TrackedWork>? = null, installed: List<InstalledExtension> = emptyList(), lists: Set<String> = emptySet()) {
+    private val tags = works?.let { trackTags(it).toSet() + lists }
     private val sources = works?.mapTo(HashSet()) { it.source }?.plus(installed.map { it.id })
 
     /** [view] on this device; unreadable when it asks for a family, a status or a rule this version does not have. */

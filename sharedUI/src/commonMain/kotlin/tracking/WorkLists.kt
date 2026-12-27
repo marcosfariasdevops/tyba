@@ -114,7 +114,7 @@ internal fun TrackingUiState.allLists(gate: ContentGate, ready: List<Pair<String
 
 /** The saved views as lists. As with a hand-made list, one that finds hidden works alone is left out. */
 private fun TrackingUiState.ruleLists(gate: ContentGate): List<WorkList> {
-    val place = CollectionPlace(rows, installed)
+    val place = CollectionPlace(rows, installed, marks.keys)
     val left = shown(gate).rows.orEmpty()
     return views.mapNotNull { view ->
         val fit = place.fit(view)
