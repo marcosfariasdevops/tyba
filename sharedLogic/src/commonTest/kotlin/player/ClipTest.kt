@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
@@ -177,6 +178,22 @@ class ClipTest {
     }
 
     @Test fun oneClosedWhileItOpensNeverPlays() = player(main) {
+        whileItOpens { controller.closeClip() }
+        neverPlays()
+    }
+
+    @Test fun oneClosedWhileItOpensStaysClosedWhenNextLeadsNowhere() = player(main) {
+        whileItOpens {
+            controller.closeClip()
+            // why: undispatched, it cancels the close before that has run, as a press in the same instant does; its end is waited for with the block's
+            launch(start = CoroutineStart.UNDISPATCHED) { controller.next() }
+        }
+        assertEquals(emptyList(), engine.loaded)
+        assertNull(controller.nowPlaying.value)
+    }
+
+    /** Runs [act] while a clip is in the middle of its load, and lets the load go on after it. */
+    private suspend fun Fixture.whileItOpens(act: CoroutineScope.() -> Unit) {
         coroutineScope {
             // why: with the database held, the clip stays in its load until it is closed
             val held = CompletableDeferred<Unit>()
@@ -192,10 +209,9 @@ class ClipTest {
             held.await()
             controller.clip(video("a"))
             withTimeout(10_000) { controller.nowPlaying.first { it?.loading == true } }
-            controller.closeClip()
+            act()
             release.complete(Unit)
         }
-        neverPlays()
     }
 
     private suspend fun Fixture.neverPlays() {
