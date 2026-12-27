@@ -6,6 +6,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -32,5 +38,17 @@ class DownloadNotificationTest {
     fun withSfwModeOffASingleDownloadIsNamed() {
         assertEquals(DownloadTitle(1, "Secret title"), downloadTitle(listOf(secret), ContentGate()))
         assertEquals(DownloadTitle(2, null), downloadTitle(listOf(secret, open), ContentGate()))
+    }
+
+    @Test
+    fun theStatesEndOnceNothingIsPendingThoughTheGateNeverDoes() = runBlocking {
+        val pending = MutableStateFlow(true)
+        val states = downloadStates(MutableStateFlow(listOf(open)), pending, MutableStateFlow(false), MutableStateFlow(ContentGate()))
+        withTimeout(5_000) {
+            val collected = launch { states.toList() }
+            yield()
+            pending.value = false
+            collected.join()
+        }
     }
 }
