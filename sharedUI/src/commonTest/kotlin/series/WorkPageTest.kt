@@ -235,6 +235,22 @@ globalThis.extension = {
         await(hasTestTag("related-comics.ext") and hasContentDescription("Comic, The Tidewatch Tapes, Reading · 4/24"))
     }
 
+    @Test fun theOpenPageFollowsItsWorkToMoreSourcesAndBack() = runComposeUiTest(420, 2000) {
+        val graph = testGraph(db)
+        graph.install(server, "My server", mapOf(2 to listOf(1, 2, 3)))
+        graph.install(harbor, "Harbor Shows", harborEntries)
+        show(graph)
+        await(reel("Reel 2.3"))
+        runBlocking { graph.sources.join(server, harbor) }
+        season(2)
+        await(reel("Reel 2.4"))
+        runBlocking { graph.sources.reorder(server.key, listOf(harbor.key, server.key)) }
+        await(reel("Reel 2.1") and hasContentDescription("Harbor Shows +1", substring = true))
+        runBlocking { graph.sources.removeSource(server.key, harbor.key) }
+        waitUntilDoesNotExist(reel("Reel 2.4"), WAIT)
+        await(reel("Reel 2.3"))
+    }
+
     @Test fun aWorkOfOneSourceHasNoneOfThis() = runComposeUiTest(420, 2000) {
         val graph = testGraph(db).also { it.install(server, "My server", mapOf(1 to listOf(1, 2))) }
         show(graph)
