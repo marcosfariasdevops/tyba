@@ -413,7 +413,8 @@ fun DetailPage(
                         val measured = Modifier.onSizeChanged { paneHeader = it.height }
                         val place = if (banner == null) measured.windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top)).padding(top = PaneTop) else measured
                         DetailHeader(model, paneWidth, Spacing.lg, onSfwOff, place, DetailHeaderPlace.PANE, onArt = onArt)
-                        DetailAboutContent(model, titled = true, Modifier.padding(horizontal = Spacing.lg))
+                        // why: the user drags the pane to the width they want to read at
+                        DetailAboutContent(model, titled = true, Modifier.padding(horizontal = Spacing.lg), maxWidth = Dp.Unspecified)
                     }
                 }
             },
