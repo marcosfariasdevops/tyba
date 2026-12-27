@@ -81,8 +81,8 @@ import kotlin.concurrent.Volatile
 /** [skipped]: subscriptions smart updates left for a later round. [leftToPeer]: another device holds the feed lease or the group refreshed recently, so this round did not run. */
 public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int, val skipped: Int = 0, val leftToPeer: Boolean = false)
 
-// why: a refresh rewrites fetchedAtMillis of items still in a channel's upload list, so only items that fell out of every refresh for 90 days go; history, playlists and downloads are other tables.
-internal const val FEED_KEEP_MILLIS: Long = 90L * 24 * 60 * 60 * 1000
+// why: a refresh keeps fetchedAtMillis of items still in a channel's upload list under ROWS_AGE_MILLIS old, so only items that fell out of every refresh for 90 days go; history, playlists and downloads are other tables.
+internal const val FEED_KEEP_MILLIS: Long = 90 * DAY_MILLIS + ROWS_AGE_MILLIS
 
 public data class RefreshProgress(val done: Int, val total: Int)
 
