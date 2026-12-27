@@ -63,6 +63,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -100,7 +101,7 @@ globalThis.extension = {
   async section() { return { items: [ { id: "c1", type: "comic", title: "First night", url: "https://c.test/1", textLanguage: "en",
     entry: { seriesId: "m", seriesTitle: "Lighthouse", sectionId: "v1", section: 1, number: 1 } } ] }; } };"""
 
-    private suspend fun graph(): TestGraph = testFixture(newGraph = { db, clock -> coreTestGraph(http, db = db, clock = clock, defaultDispatcher = Dispatchers.Unconfined) }).graph.also {
+    private suspend fun graph(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined): TestGraph = testFixture(newGraph = { db, clock -> coreTestGraph(http, db = db, clock = clock, defaultDispatcher = dispatcher) }).graph.also {
         it.prefs.set(AiEnabledPref, true)
         it.prefs.set(KeptLanguagesPref, "pt")
         it.prefs.set(OtherLanguagesPref, "pt-BR")

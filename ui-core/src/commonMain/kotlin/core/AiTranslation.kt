@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +65,8 @@ private fun rememberTranslation(key: FieldKey?, text: Any?, asked: Boolean, read
     val translator = LocalMetadataTranslator.current
     if (translator == null || key == null) return null
     val state by remember(translator, key) { translator.state(key) }.collectAsStateWithLifecycle(remember(translator, key) { translator.stateNow(key) })
-    LaunchedEffect(translator, key, text, asked) { translator.watch(key, asked) { read(translator) } }
+    val current by rememberUpdatedState(read)
+    LaunchedEffect(translator, key, text, asked) { translator.watch(key, asked) { current(translator) } }
     return state
 }
 

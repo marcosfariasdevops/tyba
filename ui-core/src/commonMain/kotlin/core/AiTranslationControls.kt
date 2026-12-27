@@ -133,18 +133,18 @@ fun AiTitleChip(field: AiField, modifier: Modifier = Modifier, onTranslate: () -
 
             FieldStatus.RUNNING -> {
                 val cancel = stringResource(CoreRes.string.ai_text_cancel)
-                ChipSurface(stringResource(CoreRes.string.ai_text_running), icon = null, Icons.Default.Close, Modifier.semantics { onClick(cancel, null) }) { translator.cancel(field.key) }
+                ChipSurface(stringResource(CoreRes.string.ai_text_running), icon = null, Modifier.semantics { onClick(cancel, null) }, trailing = Icons.Default.Close) { translator.cancel(field.key) }
             }
 
             FieldStatus.DONE -> {
                 val language = field.languages?.current ?: state.language
                 val label = if (field.shown != null) stringResource(CoreRes.string.ai_text_done) else stringResource(CoreRes.string.ai_text_original_in, languageName(language))
-                ChipSurface(label, Icons.Default.Translate, Icons.Default.ArrowDropDown) { open = true }
+                ChipSurface(label, Icons.Default.Translate, trailing = Icons.Default.ArrowDropDown) { open = true }
             }
 
-            FieldStatus.FAILED -> ChipSurface(stringResource(CoreRes.string.ai_text_failed), Icons.Default.Warning, Icons.Default.ArrowDropDown, error = true) { open = true }
+            FieldStatus.FAILED -> ChipSurface(stringResource(CoreRes.string.ai_text_failed), Icons.Default.Warning, trailing = Icons.Default.ArrowDropDown, error = true) { open = true }
 
-            FieldStatus.OFF -> ChipSurface(stringResource(CoreRes.string.ai_text_original_in, languageName(state.language)), Icons.Default.Translate, Icons.Default.ArrowDropDown) { open = true }
+            FieldStatus.OFF -> ChipSurface(stringResource(CoreRes.string.ai_text_original_in, languageName(state.language)), Icons.Default.Translate, trailing = Icons.Default.ArrowDropDown) { open = true }
         }
         if (open) {
             ChipMenu(field, translator, ::translate, { about = state.entry }, { picker = true }, { value -> scope.launch { notices.switchSource(field, translator, value) } }) { open = false }
@@ -162,7 +162,7 @@ fun AiTitleChip(field: AiField, modifier: Modifier = Modifier, onTranslate: () -
 
 /** The chip itself; without an [icon] the work is running. */
 @Composable
-private fun ChipSurface(label: String, icon: ImageVector?, trailing: ImageVector? = null, modifier: Modifier = Modifier, error: Boolean = false, onClick: () -> Unit) {
+private fun ChipSurface(label: String, icon: ImageVector?, modifier: Modifier = Modifier, trailing: ImageVector? = null, error: Boolean = false, onClick: () -> Unit) {
     val tone = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     AssistChip(
         onClick,

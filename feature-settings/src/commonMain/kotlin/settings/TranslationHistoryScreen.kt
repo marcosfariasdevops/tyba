@@ -29,6 +29,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -126,11 +127,12 @@ internal fun TranslationHistoryScreen(vm: TranslationSettingsViewModel, back: ()
     var deleteId by remember { mutableStateOf<String?>(null) }
     val selected = state.history.find { it.id == selectedId } ?: state.linked?.takeIf { it.id == selectedId }
     val nav = LocalShell.current.nav
-    LaunchedEffect(nav.translationFocus) {
-        val entry = nav.translationFocus as? TranslationFocus.Entry ?: return@LaunchedEffect
-        nav.translationFocus = null
-        selectedId = entry.id
-        vm.open(entry.id)
+    SideEffect(nav.translationFocus) {
+        (nav.translationFocus as? TranslationFocus.Entry)?.let {
+            nav.translationFocus = null
+            selectedId = it.id
+            vm.open(it.id)
+        }
     }
     LaunchedEffect(query) {
         delay(300)
