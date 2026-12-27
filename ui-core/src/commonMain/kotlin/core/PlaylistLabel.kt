@@ -20,6 +20,23 @@ fun PlaylistSummary.shownPreviews(): List<PlaylistEntry> {
     return remember(previews, gate) { previews.filter { gate.visibility(it) == ContentVisibility.SHOW } }
 }
 
+/**
+ * Whether the name of this playlist is masked: only one that comes from a source is, when the gate does not show that source or its channel, or
+ * blurs one of the items. A name the person wrote stays.
+ */
+@Composable
+fun PlaylistSummary.nameMasked(): Boolean {
+    val source = playlist.remoteSource ?: return false
+    val gate = LocalContentGate.current
+    return remember(this, gate) {
+        gate.visibility(source, null, playlist.remoteCreatorId, stored = true) != ContentVisibility.SHOW || entries.any { gate.visibility(it) == ContentVisibility.BLUR }
+    }
+}
+
+/** What this playlist is called where it is drawn: [playlistLabel], in dots while [nameMasked]. */
+@Composable
+fun PlaylistSummary.shownLabel(): String = playlistLabel(playlist).let { if (nameMasked()) it.masked() else it }
+
 @Composable
 fun playlistLabel(p: Playlist): String = when (p.builtin) {
     BuiltinPlaylist.LIKED -> stringResource(CoreRes.string.playlists_liked)

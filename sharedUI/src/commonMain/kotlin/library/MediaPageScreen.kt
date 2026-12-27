@@ -85,7 +85,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
@@ -93,6 +92,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownPreviews
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.watchTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.bytes
@@ -481,7 +481,7 @@ private fun CreatorCard(creator: Subscription) {
 @Composable
 private fun PlaylistCover(playlist: PlaylistSummary, body: MediaPageBody, modifier: Modifier = Modifier) {
     val previews = playlist.shownPreviews()
-    CoverCard(playlistLabel(playlist.playlist), pluralStringResource(Res.plurals.bookmarks_items, playlist.count, playlist.count), { body.onPlaylist(playlist.playlist.id) }, modifier) { art ->
+    CoverCard(playlist.shownLabel(), pluralStringResource(Res.plurals.bookmarks_items, playlist.count, playlist.count), { body.onPlaylist(playlist.playlist.id) }, modifier) { art ->
         Mosaic(previews.map { it.thumbnail }, Icons.AutoMirrored.Filled.PlaylistPlay, art, previews.map { it.source })
     }
 }

@@ -66,12 +66,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.nameMasked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownPreviews
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.watchTime
@@ -196,9 +197,10 @@ private fun playlistIdentity(summary: PlaylistSummary, sources: InstalledSources
     val nav = LocalShell.current.nav
     val previews = summary.shownPreviews()
     val remote = playlist.remoteSource
-    val creatorId = playlist.remoteCreatorId
+    // why: a masked name with its channel beside it would still say whose playlist it is
+    val creatorId = playlist.remoteCreatorId.takeUnless { summary.nameMasked() }
     return DetailIdentity(
-        playlistLabel(playlist),
+        summary.shownLabel(),
         source = null,
         art = DetailArt.Collage(previews.map { it.thumbnail }, previews.map { it.source }, playlistIcon(playlist.builtin)),
         sourceName = when {
@@ -228,7 +230,7 @@ private fun playlistAbout(summary: PlaylistSummary, length: Long?, updated: Long
     return DetailAbout(
         facts = listOf(
             // why: "Your playlist" in the header is no name to list as who made it; a fact without a value is not drawn
-            DetailFact(DetailFactKind.CREATOR, playlist.remoteCreatorName.orEmpty()),
+            DetailFact(DetailFactKind.CREATOR, playlist.remoteCreatorName.takeUnless { summary.nameMasked() }.orEmpty()),
             DetailFact(DetailFactKind.ITEMS, summary.count.toString()),
             DetailFact(DetailFactKind.DURATION, length?.let { watchTime(it) }.orEmpty()),
             DetailFact(DetailFactKind.UPDATED, updated?.let { relativeTime(it) }.orEmpty()),
