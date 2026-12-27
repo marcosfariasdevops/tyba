@@ -19,6 +19,18 @@ public val AiDailyLimitPref: Pref<String> = stringPref("device.translation.limit
 public val AiLengthPref: Pref<String> = stringPref("device.translation.length", PrefScope.DEVICE, "2000")
 public val AiUsagePref: Pref<String> = stringPref("device.translation.usage", PrefScope.DEVICE)
 
+/** Follow the app-wide mode of each field. */
+public const val AI_FOR_SOURCE_DEFAULT: String = ""
+
+/** Translate only what the person asks for. */
+public const val AI_FOR_SOURCE_MANUAL: String = "manual"
+
+/** Send nothing of this source to a model. */
+public const val AI_FOR_SOURCE_NEVER: String = "off"
+
+/** What AI does with the text of one extension: [AI_FOR_SOURCE_DEFAULT], [AI_FOR_SOURCE_MANUAL] or [AI_FOR_SOURCE_NEVER]. */
+public fun sourceAiPref(extensionId: String): Pref<String> = stringPref("device.translation.source.$extensionId", PrefScope.DEVICE, AI_FOR_SOURCE_DEFAULT)
+
 private fun localDay(): String = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
 
 public fun translationCount(value: String, day: String = localDay()): Int = value.removePrefix("$day/").takeIf { value.startsWith("$day/") }?.toIntOrNull() ?: 0

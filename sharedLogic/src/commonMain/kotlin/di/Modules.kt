@@ -82,6 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ChatTranslationEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
@@ -97,6 +98,7 @@ import org.koin.dsl.module
 // (`testGraph`) each build one that is never closed, so a shared module handed one test's repositories to the next
 public val repositoryModule: Module get() = module {
     single { TranslationProvider(get(), ChatTranslationEngine(get(MediaHttpClient), get(LocalTranslationClient), get())) }
+    single { MetadataTranslator(get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<HistoryRepository> {
         RoomHistoryRepository(
             db = get(),

@@ -82,6 +82,9 @@ public interface TranslationHistoryDao {
         offset: Int,
     ): List<TranslationHistory>
 
+    @Query("SELECT * FROM translation_history WHERE id = :id")
+    public suspend fun byId(id: String): TranslationHistory?
+
     @Query("DELETE FROM translation_history WHERE id = :id")
     public suspend fun delete(id: String)
 
