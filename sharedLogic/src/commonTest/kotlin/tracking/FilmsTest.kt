@@ -188,6 +188,18 @@ class FilmsTest {
         assertEquals(ContentRating.PORNOGRAPHIC, g.kept()?.rating)
     }
 
+    // why: the surface a film is saved from may give no rating or a lower one than it was watched with
+    @Test fun savingAFilmKeepsTheRatingItWasWatchedWith() = runBlocking {
+        for (saved in listOf(null, ContentRating.SAFE)) {
+            val g = graph()
+            g.watch(1.0, film.copy(contentRating = ContentRating.EROTICA))
+            g.tracking.saveFilm(film.copy(creatorId = null, creatorName = null, contentRating = saved))
+            assertEquals(FilmFacts(ContentRating.EROTICA, "c", "Dockside"), g.kept())
+            g.history.clear()
+            assertEquals(ContentRating.EROTICA, g.facts()?.rating)
+        }
+    }
+
     @Test fun aLowerRatingNeverReplacesAStricterOne() = runBlocking {
         val g = graph()
         g.tracking.saveFilm(film.copy(contentRating = ContentRating.EROTICA))
