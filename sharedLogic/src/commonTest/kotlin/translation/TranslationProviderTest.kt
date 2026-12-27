@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.testing.FakeSecretVault
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
@@ -33,6 +37,17 @@ class TranslationProviderTest {
         assertFailsWith<IllegalArgumentException> { provider.configure(cloud.copy(baseUrl = "https://example.org?key=x")) }
         assertFailsWith<IllegalStateException> { provider.configure(cloud, "Office", "test-token") }
         assertNull(provider.configuration())
+    }
+
+    @Test
+    fun localTranslationRefusesAnAppProxy() = runTest {
+        val http = HttpClient(MockEngine { throw AssertionError("Local text must never reach a proxy") })
+        val graph = testGraph(http)
+        val provider = graph.koin.get<TranslationProvider>()
+        provider.configure(local)
+        graph.koin.get<AppNetwork>().apply(NetworkSettings(proxy = ProxySetting(ProxyType.HTTP, "example.org", 8080)))
+        assertNull(provider.translate(request))
+        http.close()
     }
 
     @Test
