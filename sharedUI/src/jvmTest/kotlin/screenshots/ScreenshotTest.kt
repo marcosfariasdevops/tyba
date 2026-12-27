@@ -22,6 +22,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -95,6 +96,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -744,12 +748,12 @@ class ScreenshotTest {
         serve(graph, source, "Harbor Comics", id, series, volumes)
     }
 
-    /** Installs [source], which has the one work [id] with [sections] by id. */
+    /** Installs [source], which has the one work [id] with [sections] by id, and finds the items of [found] by any search when it is given. */
     // why: the cache draws the page at once and the source answers with the same, so the shot holds no recovery card and does not wait on the JS runtime
-    private suspend fun serve(graph: TestGraph, source: String, name: String, id: String, series: String, sections: Map<String, String>) {
+    private suspend fun serve(graph: TestGraph, source: String, name: String, id: String, series: String, sections: Map<String, String>, found: String? = null) {
         (sections.mapKeys { "season:${it.key}" } + ("series" to series)).forEach { (key, json) -> graph.db.channelCache().put(ChannelCacheEntry(source, id, key, json, NOW)) }
-        val code = "const sections = {${sections.entries.joinToString(",") { (k, v) -> "\"$k\": $v" }}}; globalThis.extension = { async series() { return $series; }, async section(id, section) { return sections[section]; } };"
-        val manifest = """{"id":"$source","name":"$name","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["fake-tube.example.com"],"capabilities":["detail"]}"""
+        val code = "const sections = {${sections.entries.joinToString(",") { (k, v) -> "\"$k\": $v" }}}; globalThis.extension = { async series() { return $series; }, async section(id, section) { return sections[section]; }${if (found == null) "" else ", async search() { return { items: [$found] }; }"} };"
+        val manifest = """{"id":"$source","name":"$name","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["fake-tube.example.com"],"capabilities":["detail"${if (found == null) "" else ",\"search\""}]}"""
         graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("fake-tube.example.com"))
     }
 
@@ -782,6 +786,41 @@ class ScreenshotTest {
         val special = """{"id":"$id-sp-1","type":"video","title":"The missing reel","url":"$url/sp/1","durationSeconds":2700,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"sp"}}"""
         val sections = (1..3).associate { s -> "s$s" to """{"items":[${(1..4).joinToString(",") { n -> episode(s, n) }}]}""" } + ("sp" to """{"items":[$special]}""")
         serve(graph, source, "Harbor Shows", id, series, sections)
+    }
+
+    /** The show of [seedShow] as a work of two sources: the second one, of another name, has a season and an episode more and one without a number. The comic of it is saved too. */
+    private suspend fun seedWork(graph: TestGraph, thumbs: Thumbs) {
+        seedShow(graph, thumbs, art = false)
+        val id = "pa-tapes"
+        val title = "Tidewatch"
+        val source = "pier.archive"
+        val url = "https://fake-tube.example.com/$id"
+        val counts = mapOf(1 to 4, 2 to 4, 3 to 5, 4 to 2)
+        val names = listOf("The first reel is blank", "Low water", "Someone else's voice on the tape", "What the harbor master kept", "Nobody rewound it")
+        fun episode(s: Int, n: Int) = """{"id":"$id-$s-$n","type":"video","title":"${names[n - 1]}","url":"$url/$s/$n","thumbnail":"${thumbs.thumb((s + n) % 6)}","durationSeconds":1440,"publishedAtMillis":${NOW - (20 - s * 4 - n) * 86_400_000L},"language":"en","group":"Dockside","entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"s$s","section":$s,"number":$n}}"""
+        val seasons = counts.keys.joinToString(",") { """{"id":"s$it","title":"Season $it","number":$it}""" }
+        val series = """{"id":"$id","title":"$title","url":"$url","type":"video","poster":"${thumbs.thumb(5)}","sections":[$seasons,{"id":"sp","title":"Specials"}]}"""
+        val special = """{"id":"$id-sp-1","type":"video","title":"Behind the tapes","url":"$url/sp/1","durationSeconds":1800,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"sp"}}"""
+        serve(graph, source, "Pier Archive", id, series, counts.entries.associate { (s, n) -> "s$s" to """{"items":[${(1..n).joinToString(",") { episode(s, it) }}]}""" } + ("sp" to """{"items":[$special]}"""))
+        val show = WorkSourceInfo(WorkKey("harbor.shows", "ls-show"), "The Tidewatch Tapes", "https://fake-tube.example.com/ls-show", thumbs.thumb(5), ContentType.VIDEO)
+        graph.get<WorkSourceRepository>().join(show, WorkSourceInfo(WorkKey(source, id), title, url, thumbs.thumb(5), ContentType.VIDEO))
+        // why: the case of the title tells its card from the show's in Library
+        graph.db.tracked().upsert(saved(COMICS_SOURCE, "tide-comic", "The Tidewatch tapes", ContentType.COMIC, thumbs.thumb(3), TrackStatus.CURRENT, 4))
+    }
+
+    /** [seedWork] and a third source, whose search finds the show and its extras. */
+    private suspend fun seedSearchableWork(graph: TestGraph, thumbs: Thumbs) {
+        seedWork(graph, thumbs)
+        val id = "dl-tapes"
+        val title = "Tidewatch Tapes"
+        val url = "https://fake-tube.example.com/$id"
+        val names = listOf("The first reel is blank", "Low water", "Someone else's voice on the tape", "What the harbor master kept", "Nobody rewound it")
+        fun episode(s: Int, n: Int) = """{"id":"$id-$s-$n","type":"video","title":"${names[n - 1]}","url":"$url/$s/$n","durationSeconds":1440,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"s$s","section":$s,"number":$n}}"""
+        val series = """{"id":"$id","title":"$title","url":"$url","type":"video","poster":"${thumbs.thumb(2)}","sections":[{"id":"s1","title":"Season 1","number":1},{"id":"s2","title":"Season 2","number":2},{"id":"sp","title":"Specials"}]}"""
+        val special = """{"id":"$id-sp-1","type":"video","title":"Commentary","url":"$url/sp/1","durationSeconds":1800,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"sp"}}"""
+        val sections = mapOf(1 to 4, 2 to 5).entries.associate { (s, n) -> "s$s" to """{"items":[${(1..n).joinToString(",") { episode(s, it) }}]}""" } + ("sp" to """{"items":[$special]}""")
+        fun result(id: String, title: String, cover: Int) = """{"id":"$id","type":"video","kind":"series","title":"$title","url":"https://fake-tube.example.com/$id","thumbnail":"${thumbs.thumb(cover)}","creator":{"id":"pier-nine","name":"Pier Nine Pictures"}}"""
+        serve(graph, "dock.library", "Dock Library", id, series, sections, listOf(result(id, title, 2), result("dl-extras", "The Tidewatch Tapes: Extras", 4)).joinToString(","))
     }
 
     private fun saved(source: String, id: String, title: String, type: ContentType, cover: String, status: TrackStatus, progress: Int) = TrackedWork(
@@ -877,6 +916,68 @@ class ScreenshotTest {
 
     /** The same show from a source that has a picture of each season. */
     @Test fun seriesSeasonCovers() = everyClass("series-season-covers", { graph, thumbs -> seedShow(graph, thumbs, art = true) }) { openWork("The Tidewatch Tapes") }
+
+    /** A work of two sources: each entry once with the source it plays from, the chips that list one alone, and the sources with the comic of it in the pane. */
+    @Test fun workPage() = everyClass("work-page", ::seedWork) {
+        openWork("The Tidewatch Tapes")
+        waitForSources()
+    }
+
+    /** The sources of a work: a sheet on a narrow page, the pane's section beside the contents; the menu of the second is open. */
+    @Test fun workSources() = everyClass("work-sources", ::seedWork) {
+        openWork("The Tidewatch Tapes")
+        waitForSources()
+        if (onAllNodesWithTag("detail-sources-chip").fetchSemanticsNodes().isNotEmpty()) clickTag("detail-sources-chip")
+        onNode(hasContentDescription("Options for Pier Archive")).performClick()
+        waitForIdle()
+    }
+
+    /** Where to watch an episode that both sources have. */
+    @Test fun workWatchIn() = everyClass("work-watch-in", ::seedWork) {
+        openWork("The Tidewatch Tapes")
+        waitForSources()
+        val row = hasTestTag("episode") and hasContentDescription("Low water", substring = true) or (hasTestTag("episode-current") and hasContentDescription("Low water", substring = true))
+        scrollPageTo(row)
+        onNode(hasContentDescription("More") and hasAnyAncestor(row)).performClick()
+        clickTag("entry-open-in")
+    }
+
+    /** How the episodes of a source match those of the work, season by season. */
+    @Test fun workMatch() = everyClass("work-match", ::seedWork) {
+        openWork("The Tidewatch Tapes")
+        waitForSources()
+        if (onAllNodesWithTag("detail-sources-chip").fetchSemanticsNodes().isNotEmpty()) clickTag("detail-sources-chip")
+        onNode(hasContentDescription("Options for Pier Archive")).performClick()
+        onNode(hasText("Match episodes")).performClick()
+        waitForTag("match-row")
+    }
+
+    private fun ComposeUiTest.searchForSource() {
+        openWork("The Tidewatch Tapes")
+        waitForSources()
+        if (onAllNodesWithTag("detail-sources-chip").fetchSemanticsNodes().isNotEmpty()) clickTag("detail-sources-chip")
+        onNode(hasText("Add source")).performScrollTo().performClick()
+        waitForTag("add-source-result")
+        waitForIdle()
+    }
+
+    /** What the installed sources find by the title of a work: a page on a phone, a dialog in a wider window. */
+    @Test fun workAddSource() = everyClass("work-add-source", ::seedSearchableWork) { searchForSource() }
+
+    /** How the entries of a source would match, before it is added. */
+    @Test fun workAddMatch() = everyClass("work-add-match", ::seedSearchableWork) {
+        searchForSource()
+        onNode(hasContentDescription("Add Tidewatch Tapes from Dock Library")).performClick()
+        waitForTag("match-row")
+    }
+
+    // why: the sources are read after the page is there, and the counts are the last to come
+    private fun ComposeUiTest.waitForSources() {
+        val sources = hasTestTag("detail-sources-chip") or hasTestTag("detail-sources")
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(sources).fetchSemanticsNodes().isNotEmpty() }
+        showTool(hasTestTag("source-filter"))
+        waitForIdle()
+    }
 
     /** The search, filters and order over the chapters. */
     @Test fun seriesTools() = everyClass("series-tools", ::seedLongComic) {

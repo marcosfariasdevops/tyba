@@ -322,13 +322,13 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<Telegram> { graph.get() }
     single<GroupRepository> { graph.groups }
     single<MediaLinkRepository> { graph.mediaLinkRepository }
+    single<WorkRepository> { graph.get() }
+    single<WorkSourceRepository> { graph.get() }
     single<SavedViewRepository> { graph.get() }
     single<BookmarkRepository> { graph.bookmarkRepository }
     single<SeriesRepository> { graph.seriesRepository }
     single<PlaylistRepository> { graph.playlistRepository }
     single<TrackingRepository> { graph.tracking }
-    single<WorkRepository> { graph.get() }
-    single<WorkSourceRepository> { graph.get() }
     single<ArtworkRepository> { graph.artwork }
     single<LocalBookRepository> { graph.localBooks }
     single<QueueRepository> { graph.queueRepository }

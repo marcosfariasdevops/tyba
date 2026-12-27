@@ -197,13 +197,14 @@ fun DetailHeader(
     ) {
         // why: on a phone the year and the source are in About, so the names stay as high as the cover
         val brief = place == DetailHeaderPlace.COLUMN && !wide && model.about != null
+        val sources = model.sources.takeUnless { blurred || place == DetailHeaderPlace.PANE }
         when {
-            stacked -> StackedHeader(model, blurred, more = place != DetailHeaderPlace.COLUMN, onArt)
+            stacked -> StackedHeader(model, blurred, more = place != DetailHeaderPlace.COLUMN, sources, onArt)
 
             wide -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xl)) {
                 identity.art?.let { DetailArtwork(it, identity, ArtSize.LARGE, blurred, onArt) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    DetailNames(identity, blurred, brief)
+                    DetailNames(identity, blurred, brief, sources = sources)
                     progress?.let { DetailProgressSummary(it, ActionsWidth) }
                     Spacer(Modifier)
                     model.actions.primary?.let { DetailPrimaryAction(it, blurred, ActionsWidth) }
@@ -216,7 +217,7 @@ fun DetailHeader(
                     val art = identity.art
                     if (art != null) DetailArtwork(art, identity, ArtSize.SMALL, blurred, onArt)
                     Column(Modifier.weight(1f).heightIn(min = art?.height(ArtSize.SMALL) ?: 0.dp), Arrangement.SpaceBetween) {
-                        DetailNames(identity, blurred, brief)
+                        DetailNames(identity, blurred, brief, sources = sources)
                         progress?.let { DetailProgressSummary(it, Modifier.padding(top = Spacing.sm)) }
                     }
                 }
@@ -233,10 +234,10 @@ internal val ActionsWidth = Modifier.widthIn(max = Sizes.textMax).fillMaxWidth()
 
 /** The art over the names and both over the buttons; the actions without a label share a line with the progress. */
 @Composable
-private fun StackedHeader(model: DetailModel, blurred: Boolean, more: Boolean, onArt: (url: String) -> Unit) {
+private fun StackedHeader(model: DetailModel, blurred: Boolean, more: Boolean, sources: DetailSources?, onArt: (url: String) -> Unit) {
     val identity = model.identity
     identity.art?.let { DetailArtwork(it, identity, ArtSize.LARGE, blurred, onArt) }
-    DetailNames(identity, blurred, brief = false, Modifier.padding(vertical = Spacing.sm), centred = true)
+    DetailNames(identity, blurred, brief = false, Modifier.padding(vertical = Spacing.sm), centred = true, sources = sources)
     model.actions.primary?.let { DetailPrimaryAction(it, blurred, ActionsWidth) }
     val bell = model.actions.bell
     val buttons = model.actions.labels + (if (bell == null) 0 else 1) + (if (more) model.actions.moreIcons else 0)
@@ -312,7 +313,7 @@ private fun DetailArtwork(art: DetailArt, identity: DetailIdentity, size: ArtSiz
 /** The names a header has room for; About lists every one. */
 private const val HEADER_CREATORS = 3
 
-/** The title, up to [HEADER_CREATORS] creators, then in one [line] what it is; [brief] leaves the year and the source to About. */
+/** The title, up to [HEADER_CREATORS] creators, then in one [line] what it is; [brief] leaves the year and the source to About, and [sources] have a button under it instead. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DetailNames(
@@ -321,6 +322,7 @@ internal fun DetailNames(
     brief: Boolean,
     modifier: Modifier = Modifier,
     centred: Boolean = false,
+    sources: DetailSources? = null,
     title: TextStyle = MaterialTheme.typography.headlineSmall,
     line: TextStyle = if (centred) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
 ) = Column(
@@ -362,7 +364,7 @@ internal fun DetailNames(
         identity.year?.toString().takeUnless { blurred || brief },
         identity.status.takeUnless { blurred }?.let { stringResource(it.label) },
         identity.summary.takeUnless { blurred },
-        identity.sourceName.takeUnless { blurred || brief },
+        identity.sourceName.takeUnless { blurred || brief || sources != null },
     )
     if (facts.isNotEmpty()) {
         Text(
@@ -372,6 +374,7 @@ internal fun DetailNames(
             textAlign = align,
         )
     }
+    sources?.let { DetailSourcesChip(it) }
 }
 
 /** Takes [by] less room above and below than it is drawn and touched in. */
@@ -382,7 +385,7 @@ private fun Modifier.tightened(by: Dp) = layout { measurable, constraints ->
 }
 
 @Composable
-private fun ButtonContent(icon: ImageVector, label: String) {
+internal fun ButtonContent(icon: ImageVector, label: String) {
     Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
     Text(label, textAlign = TextAlign.Center)

@@ -44,6 +44,6 @@ internal fun hasGroupMenu(st: ShelfState, actions: VolumeActions?, blurred: Bool
 @Composable
 fun SeriesBody.groupName(item: PlayItem): String? {
     val volumes = shelfState?.volumes.orEmpty()
-    val group = volumes.firstOrNull { if (it.volume.kind == VolumeKind.SOURCE) it.id == item.entry?.sectionId else item.itemId in it.volume.itemIds }
+    val group = volumes.firstOrNull { if (it.volume.kind == VolumeKind.SOURCE) it.id == entryOf(item)?.sectionId else idOf(item) in it.volume.itemIds }
     return group?.takeIf { volumes.size > 1 && it.volume.kind != VolumeKind.BLOCK }?.let { volumeTitle(this, it) }
 }

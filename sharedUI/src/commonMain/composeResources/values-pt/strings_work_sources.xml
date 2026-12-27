@@ -1,0 +1,33 @@
+<resources>
+    <string name="work_match_episodes">Combinar episódios</string>
+    <string name="work_match_chapters">Combinar capítulos</string>
+    <string name="work_match_episodes_help">Os episódios são combinados por temporada e número.</string>
+    <string name="work_match_chapters_help">Os capítulos são combinados por volume e número.</string>
+    <string name="work_match_all">%1$d de %2$d combinam</string>
+    <string name="work_match_some">%1$d combinam · %2$d só em %3$s</string>
+    <string name="work_match_none">Só em %1$s</string>
+    <plurals name="work_match_unplaced">
+        <item quantity="one">%1$d ficou sem lugar</item>
+        <item quantity="other">%1$d ficaram sem lugar</item>
+    </plurals>
+    <string name="work_match_failed">Não foi possível ler %1$s, então isto pode não ser tudo.</string>
+    <string name="work_match_empty">%1$s ainda não lista nada aqui.</string>
+    <string name="work_match_show">Mostrar quais</string>
+    <string name="work_match_hide">Ocultar quais</string>
+    <string name="work_source_remove">Remover desta obra</string>
+    <string name="work_source_remove_title">Remover %1$s desta obra?</string>
+    <string name="work_source_remove_body">O que você viu ou leu lá continua no seu histórico. Você pode adicionar de novo depois.</string>
+    <string name="work_source_remove_confirm">Remover</string>
+    <string name="work_source_add">Adicionar fonte</string>
+    <string name="work_source_add_menu">Adicionar outra fonte</string>
+    <string name="work_add_title">Adicionar uma fonte</string>
+    <string name="work_add_help">Escolha o resultado que é esta mesma obra.</string>
+    <string name="work_add_search">Buscar nas suas fontes</string>
+    <string name="work_add_type_only">Só %1$s</string>
+    <string name="work_add">Adicionar</string>
+    <string name="work_add_from">Adicionar %1$s de %2$s</string>
+    <string name="work_add_none">Nada encontrado. Tente outro título.</string>
+    <string name="work_add_no_sources">Nenhuma destas fontes tem busca.</string>
+    <string name="work_add_failed">Não foi possível buscar em %1$s.</string>
+    <string name="work_add_match">Adicionar %1$s</string>
+</resources>

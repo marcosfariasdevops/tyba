@@ -59,7 +59,7 @@ private class Rig(
             progressAsks += ids
             flowOf(emptyMap())
         },
-        shelfOf = { s, series, _ ->
+        shelfOf = { s, _, series, _ ->
             shelfScopes += s
             library.seriesRepository.shelf(s, SECTIONS_SRC, series)
         },

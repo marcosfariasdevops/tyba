@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.work
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlacedEntry
@@ -22,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * What a page shows of works with several sources (ADR 0030): a work and its merged entries, what a source would bring to it, and which works
@@ -48,7 +51,8 @@ public interface WorkRepository {
 
     /**
      * The entries of the work that [key] is a source of, those of the sources read so far. Each source is read to its end once per collection, and a
-     * new order or an entry placed by hand reads none again. Each value of [retries] reads those that failed again. Never throws for a source.
+     * new order or an entry placed by hand reads none again. Each value of [retries] reads those that failed
+     * again, whose kept entries stay until the answer. Never throws for a source.
      */
     public fun entries(key: WorkKey, retries: Flow<*> = emptyFlow<Unit>()): Flow<WorkEntries>
 
@@ -104,19 +108,19 @@ internal class RoomWorkRepository(
             sources.collect { now -> now.filter(started::add).forEach(::list) }
         }
         launch {
+            val again = HashMap<WorkKey, Job>()
             retries.collect {
-                val failed = listed.value.filterValues { it.error != null }.keys
-                listed.update { it - failed }
-                failed.forEach(::list)
+                // why: what is kept of a source stays listed until its answer, and one asked again already is not asked twice
+                listed.value.filterValues { it.error != null }.keys.filter { again[it]?.isActive != true }.forEach { again[it] = list(it) }
             }
         }
         combine(sources, listed, db.entryPlaces().observeAll()) { now, lists, places -> workEntries(now, lists, places.byEntry()) }.distinctUntilChanged().collect { send(it) }
     }.flowOn(defaultDispatcher)
 
-    override suspend fun preview(home: WorkKey, source: WorkKey): SourcePreview {
+    override suspend fun preview(home: WorkKey, source: WorkKey): SourcePreview = withContext(defaultDispatcher) {
         val sources = db.workSources().list(home.source, home.seriesId).map { WorkKey(it.source, it.seriesId) }.ifEmpty { listOf(home) } - source + source
         val listed = coroutineScope { sources.map { async { it to listing(it) } }.awaitAll() }.toMap()
-        return SourcePreview(source, workEntries(sources, listed, db.entryPlaces().listAll().byEntry()))
+        SourcePreview(source, workEntries(sources, listed, db.entryPlaces().listAll().byEntry()))
     }
 
     private fun List<PlacedEntry>.byEntry() = associate { EntryKey(it.source, it.itemId) to EntryPlace(it.section, it.number) }
@@ -124,8 +128,19 @@ internal class RoomWorkRepository(
     /** What [key] lists, to its end; when it cannot be read, what was kept of it. */
     private suspend fun listing(key: WorkKey): Listed {
         val info = series.info(key.source, key.seriesId)
-        return runCatchingExceptions { Listed(series.allChapters(key.source, info.series), info.error) }
-            .getOrElse { e -> Listed(runCatchingExceptions { kept(key, info.series) }.getOrDefault(emptyList()), e.errorText()) }
+        val sections = info.series.sections
+        return runCatchingExceptions { Listed(series.allChapters(key.source, info.series).numberedBy(sections), info.error, sections) }
+            .getOrElse { e -> Listed(runCatchingExceptions { kept(key, info.series) }.getOrDefault(emptyList()).numberedBy(sections), e.errorText(), sections) }
+    }
+
+    // why: a source may number its sections and not say it again in each entry, and two seasons would then match on the entry's number alone
+    private fun List<Item>.numberedBy(sections: List<Section>): List<Item> {
+        val numbers = sections.associate { it.id to it.number }
+        return map { item ->
+            val entry = item.entry
+            val number = entry?.sectionId?.let(numbers::get)
+            if (entry == null || entry.section != null || number == null) item else item.copy(entry = entry.copy(section = number))
+        }
     }
 
     private suspend fun kept(key: WorkKey, series: Series): List<Item> = series.sections.flatMap { section ->

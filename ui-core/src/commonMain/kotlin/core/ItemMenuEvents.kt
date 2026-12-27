@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Stable
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -25,18 +25,18 @@ class ItemMenuEvents(
 )
 
 /**
- * These events for the row of [entry], an entry of several releases on [source] of which [read] are finished: marking it finished or not acts on the
+ * These events for the row of [entry], an entry of several releases, each at its source as [play] gives it, of which [read] are finished: marking it finished or not acts on the
  * entry, as its row shows it, and not only on the release the row opens ([EntryTranslations.toMark]).
  */
-internal fun ItemMenuEvents.ofEntry(source: String, entry: EntryTranslations, read: List<String>): ItemMenuEvents {
+internal fun ItemMenuEvents.ofEntry(entry: EntryTranslations, read: List<String>, play: (Item) -> PlayItem): ItemMenuEvents {
     val whole = { offers: List<ItemOffer> -> offers.map { if (it is ItemOffer.Watched) ItemOffer.Watched(on = read.isNotEmpty()) else it } }
     return ItemMenuEvents(
         { item, context -> offered(item, context).map { whole(it) } },
         { item, context -> whole(offeredNow(item, context)) },
         { item, action ->
             if (action is ItemOffer.Watched) {
-                val changed = entry.toMark(finished = !action.on) { it.id in read }
-                if (action.on) markUnwatched(source, changed.map { it.id }) else changed.forEach { perform(it.toPlayItem(source), action) }
+                val changed = entry.toMark(finished = !action.on) { it.id in read }.map(play)
+                if (action.on) changed.groupBy({ it.source }, { it.itemId }).forEach { (source, ids) -> markUnwatched(source, ids) } else changed.forEach { perform(it, action) }
                 null
             } else {
                 perform(item, action)

@@ -31,6 +31,7 @@ private const val REPO = "https://repo.test/index.json"
 private const val BUNDLE = """
 const DATA = {
   home: { s1: ["1.1", "1.2"], s2: ["2.1"] },
+  bare: { s1: ["1.1"], s2: ["2.1"] },
   other: { s1: ["1.2", "1.1"], s2: ["2.1", "2.2"], s3: ["3.1"], s0: ["extra"] },
 };
 globalThis.extension = {
@@ -40,7 +41,7 @@ globalThis.extension = {
     return { items: DATA[id][sectionId].map(e => {
       const n = e.split(".");
       return { id: id + e, type: "video", title: e, url: "https://example.org/" + id + e,
-        entry: { seriesId: id, seriesTitle: "Show", sectionId, section: Number(sectionId[1]), number: n[1] ? Number(n[1]) : undefined } };
+        entry: { seriesId: id, seriesTitle: "Show", sectionId, section: id === "bare" ? undefined : Number(sectionId[1]), number: n[1] ? Number(n[1]) : undefined } };
     }) };
   } };"""
 
@@ -83,6 +84,12 @@ class WorkRepositoryTest {
         val entries = graph().entries(home.key)
         assertEquals(listOf("1.1 home", "1.2 home", "2.1 home"), entries.shown())
         assertEquals(listOf(SourceListing(home.key, 3)), entries.listings)
+    }
+
+    @Test fun anEntryWithNoSectionOfItsOwnGoesByTheNumberOfItsSection() = runBlocking<Unit> {
+        val entries = graph().entries(WorkKey("se.a", "bare"))
+        assertEquals(listOf("1.1 bare", "2.1 bare"), entries.shown())
+        assertEquals(listOf(1, 2), entries.sections.values.single().map { it.number })
     }
 
     @Test fun theEntriesOfEverySourceAreListedOnceInOrder() = runBlocking<Unit> {
@@ -135,6 +142,29 @@ class WorkRepositoryTest {
             assertEquals(6, fixed.rows.size)
         }
         assertEquals(1, calls.count { it.endsWith("/home/s1") }, "the source that answered is not read again")
+    }
+
+    @Test fun aRetryKeepsWhatIsShownUntilTheSourceAnswers() = runBlocking<Unit> {
+        val l = graph()
+        l.sources.join(home, other)
+        // why: read once, so the source has pages to show when it fails
+        l.entries(home.key)
+        broken = "/other/"
+        val retries = MutableSharedFlow<Unit>()
+        val shown = mutableListOf<List<String>>()
+        withTimeout(10_000) {
+            var failed = false
+            l.works.entries(home.key, retries).first { now ->
+                if (failed) shown += now.shown()
+                if (!failed && !now.loading) {
+                    failed = true
+                    broken = null
+                    launch { retries.emit(Unit) }
+                }
+                failed && !now.loading && now.listings.all { it.error == null }
+            }
+        }
+        assertEquals(setOf(6), shown.map { it.size }.toSet())
     }
 
     @Test fun aSourceThatFailsShowsWhatWasKept() = runBlocking<Unit> {
