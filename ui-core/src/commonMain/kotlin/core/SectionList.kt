@@ -66,7 +66,7 @@ fun SectionGroup(tone: SectionTone, modifier: Modifier = Modifier, label: String
 /** One of a list pane's sections (docs/ui.md: Library's, the categories of Settings), with a line on what it holds ([supporting]) and the [count] of it; the open one is filled. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SectionItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit, supporting: String? = null, count: Int? = null, modifier: Modifier = Modifier) {
+fun SectionItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, supporting: String? = null, count: Int? = null) {
     val (tile, place) = rememberTileShape()
     SegmentedListItem(
         selected,
@@ -85,7 +85,7 @@ fun SectionItem(label: String, icon: ImageVector, selected: Boolean, onClick: ()
 /** A [SectionItem] of a list that has the window to itself: a button that opens the section, as there is none beside it to be the selected one. [badge] draws the count as what waits for the user. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SectionButton(label: String, icon: ImageVector, onClick: () -> Unit, supporting: String? = null, count: Int? = null, badge: Boolean = false, modifier: Modifier = Modifier) {
+fun SectionButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, supporting: String? = null, count: Int? = null, badge: Boolean = false) {
     val (tile, place) = rememberTileShape()
     SegmentedListItem(
         onClick,
