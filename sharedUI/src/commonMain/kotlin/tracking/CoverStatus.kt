@@ -22,7 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardIndicator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 
-/** The list a cover names for this work [progress] far: the one it is in, but Finished once the one entry of a work still in progress is done. */
+/** The list a cover names for this work [progress] far: the one it is in, but Completed once the one entry of a work still in progress is done. */
 internal fun TrackedWork.coverStatus(progress: WorkProgress): TrackStatus = if (status == TrackStatus.CURRENT && progress == WorkProgress.Finished) TrackStatus.COMPLETED else status
 
 /** This progress on a card that counts [unread] entries: counts that lag behind those entries neither finish the work nor fill its bar. */

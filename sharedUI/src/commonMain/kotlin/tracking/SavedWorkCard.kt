@@ -150,7 +150,7 @@ internal sealed interface WorkProgress {
         override val fraction: Float? get() = null
     }
 
-    /** No count to show, nothing being finished yet or the counts lagging behind unread entries: the cover's tag alone says where the work is. */
+    /** No count to show, nothing being finished yet or the counts lagging behind unread entries: the status on the cover alone says where the work is. */
     data object None : WorkProgress {
         override val fraction: Float? get() = null
     }
@@ -185,7 +185,7 @@ private fun cardWords(work: TrackedWork, status: TrackStatus, progress: WorkProg
     TrackStatus.COMPLETED -> completedWords(work).ifEmpty { label }
 
     TrackStatus.PLANNED, TrackStatus.PAUSED, TrackStatus.DROPPED ->
-        if (work.progress == 0 && progress !is WorkProgress.Part) label else "$label · ${progressWords(work, progress)}"
+        if (progress == WorkProgress.Finished || (work.progress == 0 && progress !is WorkProgress.Part)) label else "$label · ${progressWords(work, progress)}"
 
     TrackStatus.CURRENT, TrackStatus.REPEATING -> if (progress == WorkProgress.Finished) label else progressWords(work, progress)
 }
