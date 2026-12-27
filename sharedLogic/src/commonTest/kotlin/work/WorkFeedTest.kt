@@ -199,6 +199,19 @@ class WorkFeedTest {
         assertNull(lib.subscriptions.of("a", S).first())
     }
 
+    @Test fun aSourceIsUnfollowedAloneWhereItIsAskedForAlone() = runTest {
+        follow("a", "b", "c")
+        join("a", "b", "c")
+        store(entry("a", 1), entry("b", 1))
+        lib.subscriptions.removeSource("b", S)
+        assertEquals(listOf("a", "c"), db.subscriptions().list().map { it.source }.sorted())
+        assertEquals(emptyList(), db.matches().list())
+
+        val (a, c) = listOf("a", "c").map { NewMember(MemberKey(it, SubscriptionKind.SERIES, S), "Name $it", type = ContentType.COMIC) }
+        lib.mediaLinkRepository.unfollowMember(lib.mediaLinkRepository.newMediaLink(a, c), MemberKey("a", SubscriptionKind.SERIES, S))
+        assertEquals(listOf("c"), db.subscriptions().list().map { it.source })
+    }
+
     @Test fun unfollowingShowsNothingInPlaceOfAnother() = runTest {
         follow("a", "b")
         store(entry("a", 1), entry("b", 1))
@@ -210,10 +223,13 @@ class WorkFeedTest {
 
     @Test fun theWorkStaysFollowedWhenItsFollowedSourceLeaves() = runTest {
         follow("a", notify = NotifyMode.NEVER)
+        lib.subscriptions.setAlwaysArchive(SubKey("a", S), true)
+        now += HOUR
         join("a", "b")
         works.removeSource(WorkKey("a", S), WorkKey("a", S))
         assertEquals(setOf("a", "b"), db.subscriptions().list().map { it.source }.toSet())
         val moved = assertNotNull(db.subscriptions().get("b", S))
+        assertEquals(now, moved.alwaysArchiveSinceMillis, "what came before it is not fetched again")
         assertEquals(listOf<Any?>("Name b", SubscriptionKind.SERIES, NotifyMode.NEVER), listOf(moved.name, moved.kind, moved.notify))
         assertFalse(assertNotNull(db.followStates().get("b", S)).baselineComplete, "its first round is no news")
     }
