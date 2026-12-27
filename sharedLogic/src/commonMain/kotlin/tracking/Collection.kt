@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import kotlinx.datetime.LocalDate
 
 /** How the collection orders its works. */
 public enum class TrackSort { UPDATED, TITLE, SCORE, ADDED }
@@ -30,9 +31,17 @@ public fun List<TrackedWork>.inOrder(sort: TrackSort): List<TrackedWork> = when 
 /**
  * The collection (docs/library.md): the saved [works], last updated first, with the entry count their source lists now, the age [ratings] known of
  * them by source and work id, what to continue, the last opened first, and in [reading] the entry opened last of each work started and not completed, by source
- * and work id. The content gate is for the screen to apply.
+ * and work id. [genres] are the ones the source lists for a work, else its tags there, for each work with some, and [today] is the day the works were read on.
+ * The content gate is for the screen to apply.
  */
-public data class SavedWorks(val works: List<TrackedWork>, val ratings: Map<SubKey, ContentRating>, val continuing: List<ContinueItem>, val reading: Map<SubKey, HistoryEntry>)
+public data class SavedWorks(
+    val works: List<TrackedWork>,
+    val ratings: Map<SubKey, ContentRating>,
+    val continuing: List<ContinueItem>,
+    val reading: Map<SubKey, HistoryEntry>,
+    val genres: Map<SubKey, List<String>>,
+    val today: LocalDate,
+)
 
 /** Something to carry on with: the history entry opened [last], of a saved [work], or of none (null) for music, a podcast or an audiobook heard part way. */
 public data class ContinueItem(val last: HistoryEntry, val work: TrackedWork? = null)

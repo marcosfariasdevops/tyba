@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
 /**
  * What the collection and Library's list of its parts draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing saved";
  * [continuing] is what the Continue row offers, [reading] the entry opened last of each work started and not completed, and [ratings] the age ratings known of the works, which the content gate reads; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
- * [picks] is the filters and the search of the list they were made in, and [draft] what the open filter editor holds. [installed] names the sources.
+ * [picks] is the filters and the search of the list they were made in, and [draft] what the open filter editor holds. [installed] names the sources, and [facts] is what the works do not say of themselves.
  */
 @Immutable
 internal data class TrackingUiState(
@@ -78,9 +78,10 @@ internal data class TrackingUiState(
     val renaming: Boolean = false,
     val deleting: Boolean = false,
     val scales: Map<ContentType, ScoreScale> = ScoreScaleTypes.associateWith { scoreScalePref(it).default },
+    val facts: CollectionFacts = CollectionFacts(),
 ) {
-    /** Everything that narrows [list], which is what was picked in it. */
-    fun filter(list: CollectionList): CollectionFilter = picks.over(list)
+    /** Everything that narrows [list], which is what was picked in it, with [facts] when a pick needs them. */
+    fun filter(list: CollectionList): CollectionFilter = picks.over(list).let { if (it.facets.asksFacts) it.copy(facts = facts) else it }
 
     /** What the filter editor of [list] holds; null while it is closed, also when it was open over another list. */
     fun draft(list: CollectionList): FacetSelection? = draft?.takeIf { it.list == list }?.facets
@@ -169,7 +170,7 @@ internal class TrackingViewModel(
     private val scales = combine(scaleStates) { ScoreScaleTypes.zip(it.toList()).toMap() }
 
     val uiState: StateFlow<TrackingUiState> = combine(works, narrowing, dialogs, scales, extensions.installed()) { w, n, d, s, installed ->
-        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s)
+        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s, CollectionFacts(w.saved.genres, w.saved.today))
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),

@@ -133,6 +133,8 @@ internal class RoomTrackingRepository(
             seen + series.mapNotNull { (key, s) -> s.contentRating?.let { key to it } },
             continueItems(works, opened, listening),
             opened.mapNotNull { o -> o.entry.entry?.let { SubKey(o.entry.source, it.seriesId) to o.entry } }.toMap(),
+            series.mapValues { (_, s) -> s.genres.ifEmpty { s.tags.map { it.name } } }.filterValues { it.isNotEmpty() },
+            localDateOf(clock(), systemTimeZone()),
         )
     }.flowOn(defaultDispatcher)
 

@@ -1,0 +1,7 @@
+<resources>
+    <string name="filter_genre">题材</string>
+    <string name="filter_score">评分</string>
+    <string name="filter_finished_year">完成年份</string>
+    <string name="filter_added_year">添加年份</string>
+    <string name="filter_added_month">添加月份</string>
+</resources>
