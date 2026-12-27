@@ -3,7 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.Test
@@ -69,6 +72,29 @@ class SyncSelectionTest {
         assertFailsWith<IllegalStateException> { failing.setSyncs(SyncType.HISTORY, true) }
         assertTrue(sw.store.returning.value.isEmpty())
         assertTrue(SyncType.HISTORY.tables.none { it in sw.of().tables })
+    }
+
+    @Test fun aSwitchBegunIsFinishedThoughItsCallerLeavesAndTheNextOneWaits() = runTest {
+        val sw = Switches()
+        sw.selection.setSyncs(SyncType.HISTORY, false)
+        val asked = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<List<String>>()
+        val slow = SyncSelection(sw.library.prefs, sw.library.clock, sw.store) {
+            asked.complete(Unit)
+            answer.await()
+        }
+        val on = launch { slow.setSyncs(SyncType.HISTORY, true) }
+        asked.await()
+        on.cancel()
+        val off = launch { slow.setSyncs(SyncType.QUEUE, false) }
+        runCurrent()
+        assertTrue(SyncType.QUEUE.tables.all { it in sw.of().tables })
+        answer.complete(listOf("peer"))
+        on.join()
+        off.join()
+        assertTrue(SyncType.HISTORY.tables.all { it in sw.of().tables })
+        assertEquals(SyncType.HISTORY.tables.toSet(), sw.store.returning.value)
+        assertTrue(SyncType.QUEUE.tables.none { it in sw.of().tables })
     }
 
     @Test fun everythingTravelsByDefault() = runTest {
