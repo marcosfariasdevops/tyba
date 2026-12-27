@@ -71,13 +71,13 @@ internal class RoomWorkSourceRepository(
 
     override suspend fun join(into: WorkSourceInfo, other: WorkSourceInfo): Boolean {
         if (into.type != other.type) return false
-        write(into.key, other.key) { attach(into, other) }
+        write(setOf(into.key, other.key)) { attach(into, other) }
         return true
     }
 
     override suspend fun addSource(home: WorkSourceInfo, source: WorkSourceInfo): Boolean {
         if (home.type != source.type) return false
-        write(home.key, source.key) {
+        write(setOf(home.key, source.key)) {
             val old = dao.list(source.key.source, source.key.seriesId)
             if (old.any { it.key == home.key }) return@write
             if (old.size > 1) detach(old, source.key)
@@ -86,25 +86,25 @@ internal class RoomWorkSourceRepository(
         return true
     }
 
-    override suspend fun removeSource(home: WorkKey, source: WorkKey): Unit = write(home, source) {
+    override suspend fun removeSource(home: WorkKey, source: WorkKey): Unit = write(setOf(home, source)) {
         val sources = dao.list(home.source, home.seriesId)
         if (sources.size > 1 && sources.any { it.key == source }) detach(sources, source)
     }
 
-    override suspend fun reorder(home: WorkKey, order: List<WorkKey>): Unit = write(home) {
+    override suspend fun reorder(home: WorkKey, order: List<WorkKey>): Unit = write(setOf(home)) {
         val now = clock()
         val sorted = dao.list(home.source, home.seriesId).sortedBy { s -> order.indexOf(s.key).let { if (it < 0) Int.MAX_VALUE else it } }
         dao.upsertAll(sorted.mapIndexed { i, s -> if (s.position == i) s else s.copy(position = i, updatedAtMillis = now) })
     }
 
-    override suspend fun placeEntry(entry: EntryKey, seriesId: String, place: EntryPlace): Unit = write(WorkKey(entry.source, seriesId)) {
+    override suspend fun placeEntry(entry: EntryKey, seriesId: String, place: EntryPlace): Unit = write(setOf(WorkKey(entry.source, seriesId))) {
         db.entryPlaces().upsertAll(listOf(PlacedEntry(entry.source, entry.itemId, seriesId, place.section, place.number, clock())))
         recount(WorkKey(entry.source, seriesId))
     }
 
     override suspend fun clearPlace(entry: EntryKey) {
-        val placed = db.entryPlaces().among(entry.source, listOf(entry.itemId)).map { WorkKey(it.source, it.seriesId) }
-        write(*placed.toTypedArray()) {
+        val placed = db.entryPlaces().among(entry.source, listOf(entry.itemId)).map { WorkKey(it.source, it.seriesId) }.toSet()
+        write(placed) {
             db.entryPlaces().delete(entry.source, entry.itemId)
             placed.forEach { recount(it) }
         }
@@ -122,7 +122,7 @@ internal class RoomWorkSourceRepository(
     // why: flat first, since a pull that was cut short can leave a home that is not here, and every write below reads its work through the home
 
     /** Runs [block] on the works of [touched], then matches their entries again in the Feed and the Inbox. */
-    private suspend fun write(vararg touched: WorkKey, block: suspend () -> Unit): Unit = db.useWriterConnection { tx ->
+    private suspend fun write(touched: Set<WorkKey>, block: suspend () -> Unit): Unit = db.useWriterConnection { tx ->
         tx.immediateTransaction {
             flattenWorks(db)
             val before = sourcesOfWorks(touched)
@@ -131,7 +131,7 @@ internal class RoomWorkSourceRepository(
         }
     }
 
-    private suspend fun sourcesOfWorks(works: Array<out WorkKey>): Set<SubKey> = works.flatMapTo(HashSet()) { work ->
+    private suspend fun sourcesOfWorks(works: Set<WorkKey>): Set<SubKey> = works.flatMapTo(HashSet()) { work ->
         val home = dao.homeKey(work.source, work.seriesId)
         dao.linksOf(home.source, home.seriesId).map { SubKey(it.source, it.seriesId) } + SubKey(work.source, work.seriesId)
     }
