@@ -152,7 +152,7 @@ class DetailPageTest : UiTest() {
     @Test fun whatIsNotKnownIsNotDrawn() = runComposeUiTest(420, 2000) {
         show(contents = null) { DetailModel(sparseDetail().identity, about = DetailAbout()) }
         listOf("detail-primary", "detail-actions", "detail-progress", "detail-banner", "detail-synopsis").forEach { onNodeWithTag(it).assertDoesNotExist() }
-        listOf("Year", "Creator", "Status", "Source", "Content rating", "Details", "Genres", "My tags", "Your library entry", "Unavailable").forEach { assertEquals(0, count(it), it) }
+        listOf("Year", "Creator", "Status", "Source", "Content rating", "Details", "Genres", "My lists", "Your library entry", "Unavailable").forEach { assertEquals(0, count(it), it) }
     }
 
     /** Shows a page [from] wide and returns the way to give it another width. */
@@ -564,7 +564,7 @@ class DetailPageTest : UiTest() {
 
     @Test fun aboutKeepsTheSourcesTagsApartFromTheUsersOwn() = runComposeUiTest(420, 2000) {
         show(contents = null) { richDetail(it, calls) }
-        listOf("Genres", "My tags", "rainy days", "Your library entry", "Score 8 of 10", "Original title", "Rua da Lanterna", "2019").forEach { onNodeWithText(it).assertExists() }
+        listOf("Genres", "My lists", "rainy days", "Your library entry", "Score 8 of 10", "Original title", "Rua da Lanterna", "2019").forEach { onNodeWithText(it).assertExists() }
         onNodeWithText("Open in browser").performScrollTo().performClick()
         assertEquals(listOf("source"), calls.made)
     }
