@@ -8,6 +8,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MAX_GREETING_FRAME_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Message
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncTls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsListener
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.commitment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.newNonce
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.readMessage
@@ -16,14 +20,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.writeMessage
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okio.Buffer
+import okio.BufferedSink
+import okio.ForwardingSink
 import okio.buffer
 import okio.sink
 import okio.source
@@ -32,6 +46,7 @@ import java.io.DataOutputStream
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SSLSocket
+import kotlin.coroutines.CoroutineContext
 import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -232,6 +247,28 @@ class WatchTransportTest {
         idle.port.first { it == null }
     }
 
+    @Test fun aGuestAdmittedAsTheHostEndsHearsThatItEnded() = watchTest {
+        val admitting = CompletableDeferred<Unit>()
+        lateinit var host: WatchHost
+        val sockets = AdmissionSockets {
+            admitting.complete(Unit)
+            // why: the port clears as the end takes hold, so the end falls between the word to the guest and the host's list of guests
+            runBlocking { host.port.first { it == null } }
+        }
+        host = openHost(sockets = sockets, ioDispatcher = GoodbyesLast())
+        val guest = dial(host.loopbackInvite())
+        coroutineScope {
+            launch(hostEnd) {
+                admitting.await()
+                host.end()
+            }
+            val request = compare(host, guest)
+            guest.confirm(true)
+            host.accept(request.id)
+            assertEquals(WatchEnd.HOST_ENDED, ended(guest))
+        }
+    }
+
     @Test fun removalAndReadTimeoutEachEmitLeft() = watchTest {
         val host = openHost(timeouts = WatchTimeouts(readMillis = 1_000))
         val guest = dial(host.loopbackInvite())
@@ -290,7 +327,9 @@ class WatchTransportTest {
         timeouts: WatchTimeouts = WatchTimeouts(),
         protocol: Int = WATCH_PROTOCOL,
         maxGuests: Int? = null,
-    ): WatchHost = WatchHost("Host", JsseSyncSockets(), preferredPort = 0, maxGuests = maxGuests, clock = clock, timeouts = timeouts, protocol = protocol).also {
+        sockets: SyncSockets = JsseSyncSockets(),
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ): WatchHost = WatchHost("Host", sockets, preferredPort = 0, maxGuests = maxGuests, clock = clock, timeouts = timeouts, protocol = protocol, ioDispatcher = ioDispatcher).also {
         hosts += it
         it.open()
     }
@@ -386,6 +425,74 @@ class WatchTransportTest {
 private fun frame(type: String, field: String = "data", value: String = "value"): JsonObject = buildJsonObject {
     put("type", type)
     put(field, value)
+}
+
+/** The real sockets for a host, with [onAdmission] run while the host tells a guest that it is in. */
+private class AdmissionSockets(private val real: SyncSockets = JsseSyncSockets(), private val onAdmission: () -> Unit) : SyncSockets by real {
+    override fun tls(identity: DeviceIdentity): SyncTls = real.tls(identity).let { tls ->
+        object : SyncTls by tls {
+            override fun watchListener(port: Int): TlsListener = tls.watchListener(port).let { listener ->
+                object : TlsListener by listener {
+                    override fun accept(): TlsSocket = AdmissionSocket(listener.accept(), onAdmission)
+                }
+            }
+        }
+    }
+}
+
+private class AdmissionSocket(private val real: TlsSocket, private val onAdmission: () -> Unit) : TlsSocket by real {
+    override val output: BufferedSink by lazy {
+        val frames = object : ForwardingSink(real.output) {
+            override fun write(source: Buffer, byteCount: Long) {
+                val admission = "w-admitted" in source.copy().readUtf8()
+                super.write(source, byteCount)
+                if (admission) onAdmission()
+            }
+        }
+        frames.buffer()
+    }
+}
+
+/** Names the coroutine that ends a host, and with it the goodbyes that the end starts, for [GoodbyesLast]. */
+private val hostEnd = CoroutineName("host end")
+
+/** A host's threads, on which the goodbyes of its end start only once nothing else of the host has anything left to run. */
+private class GoodbyesLast(private val real: CoroutineDispatcher = Dispatchers.IO) : CoroutineDispatcher() {
+    private val held = mutableListOf<Pair<CoroutineContext, Runnable>>()
+    private var ending = false
+    private var running = 0
+
+    @Synchronized
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        if (context[CoroutineName] != hostEnd) {
+            running++
+            real.dispatch(
+                context,
+                Runnable {
+                    try {
+                        block.run()
+                    } finally {
+                        ran()
+                    }
+                },
+            )
+        } else if (ending && running > 0) {
+            held += context to block
+        } else {
+            // why: the first is the end itself, which the host's other work waits for
+            ending = true
+            real.dispatch(context, block)
+        }
+    }
+
+    // why: what a block starts is dispatched before the block is over, so the count reaches zero only when the host is done or waits
+    @Synchronized
+    private fun ran() {
+        running--
+        if (running > 0) return
+        held.forEach { (context, block) -> real.dispatch(context, block) }
+        held.clear()
+    }
 }
 
 private class RawWatchPeer(val socket: SSLSocket, val id: String) : AutoCloseable {

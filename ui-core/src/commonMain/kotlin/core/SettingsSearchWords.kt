@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_about
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_accessibility
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_ai
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_aniskip
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_app_lock
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_archive
@@ -84,6 +85,7 @@ val SettingsSection.words: StringResource
         SettingsSection.RATING -> CoreRes.string.settings_words_rating
         SettingsSection.READING -> CoreRes.string.settings_words_reading
         SettingsSection.TITLES -> CoreRes.string.settings_words_titles
+        SettingsSection.AI -> CoreRes.string.settings_words_ai
         SettingsSection.DISTRACTIONS -> CoreRes.string.settings_words_distractions
         SettingsSection.NOTIFICATIONS -> CoreRes.string.settings_words_notifications
         SettingsSection.UPDATES_SMART -> CoreRes.string.settings_words_updates_smart

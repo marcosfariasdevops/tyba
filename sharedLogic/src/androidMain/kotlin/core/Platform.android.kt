@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TdlTelegramClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramHost
+import kotlinx.coroutines.CoroutineDispatcher
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import org.koin.core.module.Module
@@ -45,10 +46,10 @@ public fun androidSyncHost(context: Context): SyncHost {
 }
 
 /** Android's Telegram client (ADR 0029); its files go where no system backup reaches. */
-public fun androidTelegramHost(context: Context): TelegramHost {
+public fun androidTelegramHost(context: Context, dispatcher: CoroutineDispatcher, ioDispatcher: CoroutineDispatcher): TelegramHost {
     val app = context.applicationContext
     // why: the space only allocateBytes could free is no help to TDLib, which writes by itself; an unreadable folder is not a full one
-    val clients = TdlTelegramClient.Factory { folder -> runCatching { StatFs(folder.toString()).availableBytes }.getOrDefault(Long.MAX_VALUE) }
+    val clients = TdlTelegramClient.Factory(dispatcher, ioDispatcher) { folder -> runCatching { StatFs(folder.toString()).availableBytes }.getOrDefault(Long.MAX_VALUE) }
     return TelegramHost(clients, File(app.noBackupFilesDir, "telegram").toOkioPath()) {
         TelegramDevice("${Build.MANUFACTURER.replaceFirstChar { c -> c.uppercase() }} ${Build.MODEL}", "Android ${Build.VERSION.RELEASE}", appVersion(app) ?: "unknown")
     }

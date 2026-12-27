@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -255,6 +256,23 @@ class TelegramTest {
             assertFalse(systemFileSystem().exists(folder))
             assertEquals(TelegramState.SignedOut(endedElsewhere = false), telegram.state.first { it is TelegramState.SignedOut })
         }
+    }
+
+    @Test fun aSignInWhoseAccountIsNeverAnsweredEndsAndLeavesNothing() = onRealTime {
+        val short = telegram(answerWait = 50.milliseconds)
+        short.setKey(key)
+        // why: a scope of its own, since a sign-in that never ends cannot be cancelled either and would keep the test from ending
+        val signIn = CoroutineScope(coroutineContext + Job()).async { short.signIn() }
+        short.state.first { it == TelegramState.SigningIn(TelegramStep.PhoneOrQrCode) }
+        server.answers = false
+        server.openQrCode()
+        assertEquals(TelegramRefusal.NoAnswer, assertFailsWith<TelegramException> { signIn.await() }.refusal)
+        assertEquals(TelegramState.SignedOut(endedElsewhere = false), short.state.first())
+        assertNull(graph.prefs.prefValue(TelegramSessionPref))
+        assertEquals(TelegramStep.Stopped, server.clients.single().step.value)
+        assertFalse(systemFileSystem().exists(folder))
+        assertTrue(short.setKey(null))
+        assertEquals(TelegramState.NeedsKey, short.state.first { it == TelegramState.NeedsKey })
     }
 
     @Test fun aKeyRemovedDuringTheSignInEndsIt() = onRealTime {

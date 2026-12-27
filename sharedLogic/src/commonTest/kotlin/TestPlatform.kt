@@ -31,6 +31,38 @@ internal expect fun independentGunzipSize(bytes: ByteArray): Long
 
 internal fun zipOf(vararg entries: Pair<String, String>): ByteArray = testZipBytes(entries.map { it.first to it.second.encodeToByteArray() })
 
+/**
+ * A ZIP of stored entries that give their size in a ZIP64 field, and their packed size and offset in the usual ones, as some tools write small
+ * files too. The checksums are 0, which a reader that checks them refuses.
+ */
+internal fun zip64Of(vararg entries: Pair<String, String>): ByteArray {
+    val out = Buffer()
+    val directory = Buffer()
+    entries.forEach { (name, text) ->
+        val offset = out.size.toInt()
+        val content = text.encodeToByteArray()
+        out.writeIntLe(ZIP_LOCAL_ENTRY).zipEntry(content.size, content.size, name, extra = 0).writeUtf8(name).write(content)
+        directory.writeIntLe(ZIP_DIRECTORY_ENTRY).writeShortLe(ZIP64_VERSION).zipEntry(content.size, -1, name, extra = 12)
+        // no comment, the first disk, no attributes
+        directory.writeShortLe(0).writeShortLe(0).writeShortLe(0).writeIntLe(0).writeIntLe(offset).writeUtf8(name)
+        directory.writeShortLe(1).writeShortLe(Long.SIZE_BYTES).writeLongLe(content.size.toLong())
+    }
+    val start = out.size.toInt()
+    val length = directory.size.toInt()
+    out.writeAll(directory)
+    out.writeIntLe(ZIP_END).writeShortLe(0).writeShortLe(0).writeShortLe(entries.size).writeShortLe(entries.size)
+    return out.writeIntLe(length).writeIntLe(start).writeShortLe(0).readByteArray()
+}
+
+/** What the header of an entry and its line in the directory share: from the version that can read it to the length of its extra field. */
+private fun Buffer.zipEntry(packed: Int, size: Int, name: String, extra: Int): Buffer = writeShortLe(ZIP64_VERSION).writeShortLe(0).writeShortLe(0).writeShortLe(0).writeShortLe(0)
+    .writeIntLe(0).writeIntLe(packed).writeIntLe(size).writeShortLe(name.encodeToByteArray().size).writeShortLe(extra)
+
+private const val ZIP_LOCAL_ENTRY = 0x04034b50
+private const val ZIP_DIRECTORY_ENTRY = 0x02014b50
+private const val ZIP_END = 0x06054b50
+private const val ZIP64_VERSION = 45
+
 internal fun gzipOf(text: String): ByteArray = gzipBytes(text.encodeToByteArray())
 
 internal fun gzipBytes(bytes: ByteArray): ByteArray {

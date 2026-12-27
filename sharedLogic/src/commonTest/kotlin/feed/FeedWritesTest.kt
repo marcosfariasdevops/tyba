@@ -22,17 +22,20 @@ class FeedWritesTest {
     // why: SQLite's cost per row grows with the rows written in one savepoint (SAVEPOINT_ROWS)
     @Test fun aLargeStoreUpdatesItsRowsInSmallSavepoints() = runTest {
         val counter = SavepointCounter("UPDATE `feed_items`")
-        val lib = testGraph(db = counter.database())
+        var now = 1L
+        val lib = testGraph(db = counter.database(), clock = { now })
         lib.db.subscriptions().upsert(sub)
         lib.feedWrites.store((0 until 1000).map { item(it, fetchedAt = 1) }, at = 1)
 
-        val updated = counter.count { lib.feedWrites.store((0 until 1000).map { item(it, fetchedAt = 2) }, at = 2) }
+        // why: a month later every row counts as fetched again, so all of them are written
+        now += 30 * DAY_MILLIS
+        val updated = counter.count { lib.feedWrites.store((0 until 1000).map { item(it, fetchedAt = now) }, at = now) }
 
         assertEquals(1000, updated.sum())
         assertTrue(updated.max() <= 200, "rows updated per savepoint: $updated")
         val stored = lib.db.feed().list()
         assertEquals(1000, stored.size)
-        assertTrue(stored.all { it.fetchedAtMillis == 2L && it.firstSeenAtMillis == 1L })
+        assertTrue(stored.all { it.fetchedAtMillis == now && it.firstSeenAtMillis == 1L })
     }
 
     @Test fun aSmartPlaylistOverALargeFeedFillsInSmallSavepoints() = runTest {

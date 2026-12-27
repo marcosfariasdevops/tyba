@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.secrets
 
-import io.gitlab.marcosfariasdev.tyba.desktop.lockWithin
+import io.gitlab.marcosfariasdev.tyba.desktop.awaitLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDataDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.AesGcmVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
@@ -85,7 +85,7 @@ private class KeyringKey(private val keyring: Keyring, private val lockFile: Fil
 
     // why: two first starts would each store a key, and the second would replace the one the first already seals with, so a missing item is looked
     // for again once this start alone may make it. Asking whether it exists shows no prompt, so a locked item still prompts once
-    private fun load(): ByteArray = (if (keyring.exists()) stored() else null) ?: alone { stored() ?: make() }
+    private suspend fun load(): ByteArray = (if (keyring.exists()) stored() else null) ?: alone { stored() ?: make() }
 
     /** The stored key, or null when there is none. */
     private fun stored(): ByteArray? {
@@ -103,10 +103,10 @@ private class KeyringKey(private val keyring: Keyring, private val lockFile: Fil
     private fun make(): ByteArray = ByteArray(KEY_BYTES).also(SecureRandom()::nextBytes).also { keyring.store(Base64.getEncoder().encodeToString(it)) }
 
     // why: the file stays, since deleting it would let two starts lock two files of one name
-    private fun alone(block: () -> ByteArray): ByteArray = try {
+    private suspend fun alone(block: () -> ByteArray): ByteArray = try {
         lockFile.parentFile.mkdirs()
         FileChannel.open(lockFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
-            channel.lockWithin(lockWaitMillis) ?: throw SecretVaultException("another start is still making the vault key")
+            channel.awaitLock(lockWaitMillis) ?: throw SecretVaultException("another start is still making the vault key")
             block()
         }
     } catch (e: IOException) {

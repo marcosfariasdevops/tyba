@@ -1,0 +1,17 @@
+<resources>
+    <string name="ai_section">Inteligência artificial</string>
+    <string name="ai_entry">Quando a fonte não oferece tradução</string>
+    <string name="ai_use">Usar IA</string>
+    <string name="ai_use_hint">Traduz títulos e descrições indisponíveis no seu idioma.</string>
+    <string name="ai_what">O que traduzir</string>
+    <string name="ai_languages">Idiomas</string>
+    <string name="ai_languages_hint">Idiomas que você lê e idioma de destino</string>
+    <string name="ai_provider">Provedor</string>
+    <string name="ai_history">Histórico de traduções</string>
+    <string name="ai_usage">Uso e limites</string>
+    <string name="ai_privacy">Privacidade e textos salvos</string>
+    <string name="ai_titles">Títulos</string>
+    <string name="ai_descriptions">Descrições</string>
+    <string name="ai_daily_limit">Solicitações por dia</string>
+    <string name="ai_max_length">Máximo de caracteres por solicitação</string>
+</resources>

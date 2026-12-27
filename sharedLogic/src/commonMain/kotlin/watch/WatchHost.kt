@@ -251,6 +251,8 @@ public class WatchHost internal constructor(
         } catch (_: IllegalArgumentException) {
             // Malformed handshake encoding or JSON.
         } finally {
+            // why: an end says goodbye on every link and closes it; one closed here before that would tell the guest that the connection was lost
+            if (lock.withLock { ending }) withContext(NonCancellable) { connection.closed.await() }
             connection.close()
             slots.release(slot)
             lock.withLock { forget(connection) }

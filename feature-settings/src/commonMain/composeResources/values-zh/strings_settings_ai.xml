@@ -1,0 +1,17 @@
+<resources>
+    <string name="ai_panel_translation">翻译</string>
+    <string name="ai_panel_auto">自动</string>
+    <string name="ai_panel_manual">按需</string>
+    <string name="ai_panel_off">关闭</string>
+    <string name="ai_panel_first">优先采用来源译文</string>
+    <string name="ai_panel_first_hint">AI 只补充缺少的翻译。您能阅读的语言保留原文。</string>
+    <string name="ai_panel_add">设置提供商</string>
+    <string name="ai_panel_add_hint">自有服务器或外部服务</string>
+    <string name="ai_panel_activity">活动与隐私</string>
+    <string name="ai_panel_count">今天已请求 %1$d 次，上限为 %2$s 次</string>
+    <string name="ai_panel_limited">达到上限后保留原文。请求尝试和连接测试均计数，缓存结果不计数。</string>
+    <string name="ai_panel_local">文本保留在您的网络内</string>
+    <string name="ai_panel_external">文本会发送到所选外部服务</string>
+    <string name="ai_panel_stored">保存在此设备上</string>
+    <string name="ai_panel_stored_hint">历史记录包含原文、译文、模型和密钥名称。删除记录也会移除缓存译文。历史记录不会显示 API 密钥。</string>
+</resources>

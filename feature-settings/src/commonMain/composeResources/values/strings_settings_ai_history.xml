@@ -1,0 +1,31 @@
+<resources>
+    <string name="ai_history_search">Search by title</string>
+    <string name="ai_history_filters">Filters</string>
+    <string name="ai_history_clear">Clear history</string>
+    <string name="ai_history_clear_confirm">Clear the history?</string>
+    <string name="ai_history_clear_body">All saved translations will be deleted.</string>
+    <string name="ai_history_delete">Delete</string>
+    <string name="ai_history_delete_confirm">Delete this translation?</string>
+    <string name="ai_history_select">Select a translation to see its details</string>
+    <string name="ai_history_error">The history could not be read.</string>
+    <string name="ai_history_empty">No translations found.</string>
+    <string name="ai_history_more">Load more</string>
+    <string name="ai_history_details">Details</string>
+    <string name="ai_history_original">Original</string>
+    <string name="ai_history_translation">Translation</string>
+    <string name="ai_history_languages">Languages</string>
+    <string name="ai_history_type">Type</string>
+    <string name="ai_history_provider">Provider</string>
+    <string name="ai_history_model">Model</string>
+    <string name="ai_history_key">Key alias</string>
+    <string name="ai_history_key_version">Key version</string>
+    <string name="ai_history_source">Source</string>
+    <string name="ai_history_after">From date</string>
+    <string name="ai_history_before">To date</string>
+    <string name="ai_history_date_error">The start date must not be after the end date.</string>
+    <string name="ai_history_apply">Apply</string>
+    <string name="ai_history_all">All</string>
+    <string name="ai_history_pair">%1$s to %2$s</string>
+    <string name="ai_history_any_date">Any</string>
+    <string name="ai_history_remove_date">Remove date</string>
+</resources>

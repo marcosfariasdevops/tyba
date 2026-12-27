@@ -351,6 +351,39 @@ class SyncLogWalkTest {
         on.drop()
     }
 
+    @Test fun aChangeOfAnotherTypeRightAfterTheSwitchPassesNoRowOver() = runBlocking<Unit> {
+        val (a, b) = group("a", "b")
+        a.selection.setSyncs(SyncType.HISTORY, false)
+        a.watch("while off")
+        val off = Link(scope, a, b)
+        a.follow("before")
+        settled(a, b)
+        a.selection.setSyncs(SyncType.HISTORY, true)
+        a.follow("after")
+        // why: the app starts the sessions over a moment after the switch; the one that leaves the type out has that moment to send, or to hold, the new row
+        withTimeoutOrNull(1_000) { while (b.db.subscriptions().list().none { it.creatorId == "after" }) delay(2) }
+        off.drop()
+        val on = Link(scope, a, b)
+        settled(a, b)
+        assertEquals(setOf("while off"), b.watched())
+        on.drop()
+    }
+
+    @Test fun aTypeTurnedOnAndOffAgainHoldsNothingBack() = runBlocking<Unit> {
+        val (a, b) = group("a", "b")
+        a.selection.setSyncs(SyncType.HISTORY, false)
+        val link = Link(scope, a, b)
+        a.follow("before")
+        settled(a, b)
+        a.selection.setSyncs(SyncType.HISTORY, true)
+        a.follow("between")
+        a.selection.setSyncs(SyncType.HISTORY, false)
+        a.follow("after")
+        settled(a, b)
+        assertEquals(setOf("before", "between", "after"), b.db.subscriptions().list().map { it.creatorId }.toSet())
+        link.drop()
+    }
+
     @Test fun aSessionThatEndsAtAnyPageIsTakenUpByTheNext() = runBlocking<Unit> {
         for (at in 1..5) {
             for (dies in listOf(false, true)) {

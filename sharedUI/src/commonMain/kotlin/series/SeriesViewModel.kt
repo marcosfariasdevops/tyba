@@ -260,8 +260,11 @@ internal class SeriesViewModel(
         SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
     }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
 
+    // why: one for each creator, so that a reading and its failure are still there when the page is opened again after its flows stopped
+    private val channelWorks = mutableMapOf<String, ChannelWorks>()
+
     // why: who published the series is known once it loads
-    private val worksOf: StateFlow<ChannelWorks?> = data.map { it.info?.series?.creator?.id }.distinctUntilChanged().map { id -> id?.let { channels.works(viewModelScope, source, it) } }
+    private val worksOf: StateFlow<ChannelWorks?> = data.map { it.info?.series?.creator?.id }.distinctUntilChanged().map { id -> id?.let { channelWorks.getOrPut(it) { channels.works(viewModelScope, source, it) } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
 
     /** How far back the channel of a series that was put together by names was read; without works for every other series. */

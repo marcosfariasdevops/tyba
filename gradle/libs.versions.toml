@@ -80,8 +80,8 @@ fragment = "1.9.1"
 aboutlibraries = "15.3.0"
 # why: the version ktor-client-okhttp already brings, so the DNS-over-HTTPS module matches it
 okhttp = "5.5.1"
-# why: #719, files, streams and gzip in commonMain go through Okio (Apache-2.0, Kotlin Multiplatform); the version okhttp and Coil already bring
-okio = "3.17.0"
+# why: #719, files, streams and gzip in commonMain go through Okio (Apache-2.0, Kotlin Multiplatform); 3.19.0 reads the right offset and size in ZIP files with a ZIP64 header (#2045)
+okio = "3.19.0"
 zxing = "3.5.4"
 camerax = "1.4.2"
 navigationevent = "1.1.0"

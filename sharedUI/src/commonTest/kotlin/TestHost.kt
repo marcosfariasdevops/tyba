@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
@@ -339,6 +340,9 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.sourceRelay }
     single { graph.sourceCalls }
     single { graph.db.textVariants() }
+    single { graph.db.translationHistory() }
+    single { graph.db }
+    single<TranslationProvider> { graph.get() }
     single { graph.watchTogether }
     single { graph.workReader }
     single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
@@ -512,7 +516,8 @@ private class ScreenTestMain(private val delegate: CoroutineDispatcher) : Corout
     override fun dispatch(context: CoroutineContext, block: Runnable) = delegate.dispatch(context, block)
 
     // why: bounded, like joinViewModels, so a coroutine that ignores cancellation fails this test instead of hanging the whole run
-    fun end() = runBlocking { withTimeout(5_000) { jobs.toList().forEach { it.cancelAndJoin() } } }
+    // why: iterated as it is, since a copy with toList throws when the last job ends by itself in that moment
+    fun end() = runBlocking { withTimeout(5_000) { jobs.forEach { it.cancelAndJoin() } } }
 }
 
 /** A fresh temporary directory for a test's files. */

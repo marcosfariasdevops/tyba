@@ -30,7 +30,7 @@ class SettingsGroupsTest : UiTest() {
             SettingsCategory.PLAYBACK to listOf(SettingsSection.QUALITY, SettingsSection.AUDIO, SettingsSection.CAPTIONS, SettingsSection.GESTURES, SettingsSection.LINKS),
             SettingsCategory.READING to listOf(SettingsSection.READER_READING, SettingsSection.READER_LAYOUT, SettingsSection.READER_DISPLAY, SettingsSection.READER_BOOKS),
             SettingsCategory.LIBRARY to listOf(SettingsSection.FEED, SettingsSection.LIBRARY, SettingsSection.SUBSCRIPTIONS, SettingsSection.TRACKING, SettingsSection.HISTORY),
-            SettingsCategory.CONTENT to listOf(SettingsSection.RATING, SettingsSection.READING, SettingsSection.TITLES, SettingsSection.DISTRACTIONS),
+            SettingsCategory.CONTENT to listOf(SettingsSection.RATING, SettingsSection.READING, SettingsSection.TITLES, SettingsSection.AI, SettingsSection.DISTRACTIONS),
             SettingsCategory.NOTIFICATIONS to listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD),
             SettingsCategory.SOURCES to listOf(SettingsSection.SEARCH_KEYS, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL),
             SettingsCategory.INTEGRATIONS to listOf(SettingsSection.TRACKERS, SettingsSection.TELEGRAM, SettingsSection.SPONSORBLOCK, SettingsSection.DEARROW, SettingsSection.RYD, SettingsSection.ANISKIP),
@@ -47,14 +47,14 @@ class SettingsGroupsTest : UiTest() {
 
     @Test fun theLongSelfContainedSectionsArePagesOfTheirOwn() = assertEquals(
         listOf(
-            SettingsSection.SCREEN_LAYOUTS, SettingsSection.SHORTCUTS, SettingsSection.SPONSORBLOCK, SettingsSection.DEARROW, SettingsSection.RYD, SettingsSection.ANISKIP,
+            SettingsSection.SCREEN_LAYOUTS, SettingsSection.SHORTCUTS, SettingsSection.AI, SettingsSection.SPONSORBLOCK, SettingsSection.DEARROW, SettingsSection.RYD, SettingsSection.ANISKIP,
             SettingsSection.TORRENTS, SettingsSection.BACKUP, SettingsSection.TRANSFER, SettingsSection.WIREGUARD,
         ),
         SettingsSection.entries.filter { it.page != null },
     )
 
     // why: the tile of a page that is one of another section's rows would show twice if it also stood at the end of the category
-    @Test fun thePagesOfAppearanceOpenFromTheRowsOfItsSections() = assertEquals(listOf(SettingsSection.SCREEN_LAYOUTS, SettingsSection.SHORTCUTS), SettingsSection.entries.filter { it.page?.amongRows == true })
+    @Test fun thePagesAmongRowsOpenFromTheRowsOfAnotherSection() = assertEquals(listOf(SettingsSection.SCREEN_LAYOUTS, SettingsSection.SHORTCUTS, SettingsSection.AI), SettingsSection.entries.filter { it.page?.amongRows == true })
 
     @Test fun aSectionThatIsItsWholeCategoryIsNotNamedAgain() = assertEquals(listOf(SettingsSection.NETWORK, SettingsSection.ABOUT), SettingsSection.entries.filter { !it.named })
 

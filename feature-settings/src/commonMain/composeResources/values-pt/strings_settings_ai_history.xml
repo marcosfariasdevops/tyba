@@ -1,0 +1,31 @@
+<resources>
+    <string name="ai_history_search">Buscar por título</string>
+    <string name="ai_history_filters">Filtros</string>
+    <string name="ai_history_clear">Limpar histórico</string>
+    <string name="ai_history_clear_confirm">Limpar o histórico?</string>
+    <string name="ai_history_clear_body">Todas as traduções salvas serão excluídas.</string>
+    <string name="ai_history_delete">Excluir</string>
+    <string name="ai_history_delete_confirm">Excluir esta tradução?</string>
+    <string name="ai_history_select">Selecione uma tradução para ver os detalhes</string>
+    <string name="ai_history_error">Não foi possível ler o histórico.</string>
+    <string name="ai_history_empty">Nenhuma tradução encontrada.</string>
+    <string name="ai_history_more">Carregar mais</string>
+    <string name="ai_history_details">Detalhes</string>
+    <string name="ai_history_original">Original</string>
+    <string name="ai_history_translation">Tradução</string>
+    <string name="ai_history_languages">Idiomas</string>
+    <string name="ai_history_type">Tipo</string>
+    <string name="ai_history_provider">Provedor</string>
+    <string name="ai_history_model">Modelo</string>
+    <string name="ai_history_key">Apelido da chave</string>
+    <string name="ai_history_key_version">Versão da chave</string>
+    <string name="ai_history_source">Fonte</string>
+    <string name="ai_history_after">Data inicial</string>
+    <string name="ai_history_before">Data final</string>
+    <string name="ai_history_date_error">A data inicial não pode ser posterior à final.</string>
+    <string name="ai_history_apply">Aplicar</string>
+    <string name="ai_history_all">Todos</string>
+    <string name="ai_history_pair">%1$s para %2$s</string>
+    <string name="ai_history_any_date">Qualquer</string>
+    <string name="ai_history_remove_date">Remover data</string>
+</resources>
