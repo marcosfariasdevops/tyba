@@ -89,9 +89,9 @@ What is saved of a work is the same through any of its sources ([ADR 0030](adr/0
 
 - *Tracked row, trackers.* `TrackingRepository` reads and writes the home's row, tracker ids and tracker records. The collection, Continue and the tracker push hold a work once; a joined source's own row stays out of sight until the source is taken out. Removing the work from the library drops the rows of all its sources. The entry count that completes a work is the home's.
 - *Progress.* `finishedEntries` (`work/WorkProgress.kt`) matches what history and imported marks hold of every source with `matchEntries` and the places set by hand, and counts each entry once. A source that lists an entry twice counts it as often as it did alone, so a join never lowers a count. History rows stay with the source they were made on.
-- *Groups and cover.* The grouping, own volumes and custom covers are the home's; `customCovers` lists a work's cover under each of its sources.
+- *Groups and cover.* The grouping, own volumes and custom covers are the home's; `customCovers` lists a work's cover under each of its sources. A torrent gives its work a frame of its video only when it is the home.
 - *Join.* What the home lacks comes from the joined source: the row's empty fields, the grouping with the own volumes (only when the home has neither), the cover, and each tracker's id and record.
-- *Taking a source out.* A comic's or book's entries finished on that source alone wait in `pending_progress` for the chapters of the home, so the work keeps its progress. A video's do not, since a mark holds no season.
+- *Taking a source out.* A comic's or book's entries finished on that source alone wait in `pending_progress` for the chapters of the home, so the work keeps its progress. A video's do not, nor do chapters whose number two volumes have, since a mark holds no section.
 - Following, the Feed, the Inbox and a series page's own Continue and read marks still go by each source.
 
 ## Saved views
