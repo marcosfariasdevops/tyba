@@ -67,7 +67,40 @@ class TranslationProvidersTest {
         assertTrue(allowed.ready)
         assertFalse(allowed.copy(key = ProviderKey("Reading", 2, saved = false)).ready)
         assertEquals(KeyDraft("Reading"), allowed.draft().key)
-        assertNull(allowed.copy(key = ProviderKey("Reading", 2, saved = false)).draft().key)
+        // why: to change something else must not turn a removed key into one that is not asked for
+        assertEquals(KeyDraft("Reading"), allowed.copy(key = ProviderKey("Reading", 2, saved = false)).draft().key)
+        assertNull(allowed.copy(key = null).draft().key)
+    }
+
+    @Test fun aProviderThatHadAKeyCanBecomeOneThatAsksForNone() = runTest {
+        val graph = testGraph(secretVault = FakeSecretVault())
+        for (providers in listOf(graph.get<TranslationProviders>(), FakeTranslationProviders())) {
+            val id = assertIs<ProviderSave.Saved>(providers.save(cloud)).id
+            assertIs<ProviderSave.Saved>(providers.save(home.copy(id = id)))
+            val keyless = providers.saved.first().single()
+            assertNull(keyless.key)
+            assertTrue(keyless.ready)
+            // the keys it had still count
+            assertIs<ProviderSave.Saved>(providers.save(cloud.copy(id = id)))
+            assertEquals(ProviderKey("Reading", 2), providers.saved.first().single().key)
+        }
+        graph.stop()
+        graph.db.close()
+    }
+
+    @Test fun aRemovedKeyIsAskedForAgainAndIsNotAProviderWithoutOne() = runTest {
+        val providers = FakeTranslationProviders()
+        val id = assertIs<ProviderSave.Saved>(providers.save(cloud)).id
+        providers.allow(id, true)
+        providers.removeKey(id)
+        val removed = providers.saved.first().single()
+        assertEquals(ProviderKey("Reading", 1, saved = false), removed.key)
+        assertFalse(removed.ready)
+        assertEquals(ProviderSave.Refused(DraftProblem.KEY_NEEDED), providers.save(removed.draft().copy(name = "Other")))
+        assertIs<ProviderSave.Saved>(providers.save(removed.draft().copy(key = null)))
+        assertTrue(providers.saved.first().single().ready)
+        assertIs<ProviderSave.Saved>(providers.save(removed.draft().copy(key = KeyDraft("Reading", "second-key"))))
+        assertEquals(ProviderKey("Reading", 2), providers.saved.first().single().key)
     }
 
     @Test fun aTypedKeyIsNotInTheTextOfItsDraft() {

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistorySummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ProviderUsage
@@ -62,6 +63,23 @@ class StoredTranslationsTest {
         assertEquals(listOf("old", "video"), first.entries.map { it.id })
         assertEquals(4, first.matching)
         assertEquals(true, first.hasMore)
+        graph.end()
+    }
+
+    // an episode and a chapter are items of their own, and only a video or live is told apart from its series
+    @Test fun anEpisodeCountsAsASeriesAndNotAsAVideo() = runTest {
+        val graph = testGraph()
+        val episode = video.copy(id = "episode", entry = EntryRef("s", "Lamp", section = 1, number = 2.0), creatorId = "c", creatorName = "Channel")
+        val chapter = episode.copy(id = "chapter", workType = ContentType.COMIC, createdAtMillis = 50)
+        listOf(episode, chapter).forEach { graph.db.translationHistory().record(it, it.id) }
+        val fake = FakeTranslationHistories(listOf(episode, chapter))
+        for (histories in listOf(graph.get<TranslationHistories>(), fake)) {
+            assertEquals(listOf(episode, chapter), histories.page(limit = 10).first().entries)
+            assertEquals(setOf(WorkGroup.SERIES, WorkGroup.COMICS), histories.facets().first().works)
+            assertEquals(0, histories.count(TranslationFilter(work = WorkGroup.VIDEOS)).first())
+            assertEquals(listOf(episode), histories.page(TranslationFilter(work = WorkGroup.SERIES), limit = 10).first().entries)
+            assertEquals(listOf(chapter), histories.page(TranslationFilter(work = WorkGroup.COMICS), limit = 10).first().entries)
+        }
         graph.end()
     }
 
