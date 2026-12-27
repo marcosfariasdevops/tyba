@@ -56,7 +56,7 @@ class SeriesSourcesTest : UiTest() {
         // why: the test stops the flows itself: a time-out of theirs is set on whichever thread their last work ended, which a virtual clock does not wait for
         val sharing = MutableStateFlow(SharingCommand.START)
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
-        val sources = SeriesSources(home, works, graph.get(), graph.seriesRepository, graph.inbox, series, flowOf(0), backgroundScope, SharingStarted { sharing }, dispatcher)
+        val sources = SeriesSources(home, works, graph.get(), graph.seriesRepository, graph.inbox, series, flowOf(0), flowOf(emptyMap()), backgroundScope, SharingStarted { sharing }, dispatcher)
         val listing = assertNotNull(sources.state.first { it.listing != null }.listing)
         val entry = Item(assertNotNull(listing.idOf(other.source, "e")), ContentType.VIDEO, "Episode", "https://v.test/e")
         val seen = mutableSetOf(listing)
