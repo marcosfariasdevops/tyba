@@ -74,6 +74,9 @@ public interface SeriesRepository {
     /** The series' header, from the cache while fresh (docs/network.md), else from the source and stored. A failed call never throws: see [SeriesInfo.error]. */
     public suspend fun info(source: String, seriesId: String): SeriesInfo
 
+    /** The series' header as last stored, however old, for a page to draw while [info] loads; null when none is. */
+    public suspend fun cachedInfo(source: String, seriesId: String): SeriesInfo?
+
     /** The rating of the series' cached header, however old, for the content gate to go by while [info] loads; null when it has none or was never loaded. */
     public suspend fun storedRating(source: String, seriesId: String): ContentRating?
 
@@ -280,6 +283,10 @@ internal class RoomSeriesRepository(
         }.getOrElse { e ->
             SeriesInfo(source, cached?.value ?: sub?.toSeries() ?: Series(seriesId, seriesId, ""), sub != null, e.errorText(), e)
         }
+    }
+
+    override suspend fun cachedInfo(source: String, seriesId: String): SeriesInfo? = sourceCalls.read(CacheEntry.series(source, seriesId))?.value?.let {
+        SeriesInfo(source, it, db.subscriptions().get(source, seriesId)?.kind == SubscriptionKind.SERIES)
     }
 
     override suspend fun storedRating(source: String, seriesId: String): ContentRating? = sourceCalls.read(CacheEntry.series(source, seriesId))?.value?.contentRating
