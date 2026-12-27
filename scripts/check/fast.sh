@@ -4,6 +4,7 @@
 # Gradle tests, detekt and Android lint stay in CI (docs/testing.md).
 # - the commit lint and the test-commit lint on <base>..HEAD
 # - scripts/check/docs.sh and scripts/check/agents.sh
+# - scripts/check/verification.sh: a dependency change carries gradle/verification-metadata.xml
 # - the shell tests of scripts/dev/tests and scripts/ci when a path they read changed (the checks job's conditions; it runs the
 #   gate, fixed commit, pr-agent trigger and desktop paths tests every time, this script when scripts/ci or .github changed)
 # - ktlint on the Kotlin files Spotless checks (<module>/src/**/*.kt, <module>/*.gradle.kts and the root *.gradle.kts) that differ from the merge base,
@@ -50,6 +51,7 @@ run test-commits sh scripts/check/test-commits.sh "$base..HEAD"
 run scopes python3 scripts/check/scopes.py
 run docs sh scripts/check/docs.sh "$base"
 run agents sh scripts/check/agents.sh
+run verification sh scripts/check/verification.sh "$base"
 
 # why: the shell tests take seconds and the checks job runs them on the same paths (ci.yml), so a red one costs a CI run (#1022);
 # their output shows only when one fails
@@ -112,6 +114,7 @@ fi
 
 if [ -n "$failed" ]; then
     echo "fast.sh failed:$failed" >&2
+    case $failed in *verification*) [ -n "$fix" ] || echo "run sh scripts/dev/verification.sh, then commit gradle/verification-metadata.xml and gradle/verification-keyring.keys" >&2 ;; esac
     case $failed in *ktlint*) [ -n "$fix" ] || echo "run sh scripts/check/fast.sh --fix to format the Kotlin files, then commit" >&2 ;; esac
     exit 1
 fi
