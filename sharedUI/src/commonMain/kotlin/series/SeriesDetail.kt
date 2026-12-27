@@ -8,7 +8,6 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslateAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.duration
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
@@ -87,7 +88,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_change
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
 import org.jetbrains.compose.resources.stringResource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
@@ -105,7 +105,12 @@ private val SeriesUiState.ratingPending: Boolean get() = info == null && storedR
 /** The content gate blurs the page of this series on [source], and so whatever the page opens: a dialog names it no more than the header does. */
 @Composable
 @ReadOnlyComposable
-internal fun SeriesUiState.blurred(source: String): Boolean = DetailIdentity("", source, rating = rating, ratingPending = ratingPending).visibility() == ContentVisibility.BLUR
+internal fun SeriesUiState.blurred(source: String): Boolean = visibility(source) == ContentVisibility.BLUR
+
+/** What the content gate does with the page of this series on [source]. */
+@Composable
+@ReadOnlyComposable
+internal fun SeriesUiState.visibility(source: String): ContentVisibility = DetailIdentity("", source, rating = rating, ratingPending = ratingPending).visibility()
 
 /** How often a followed podcast publishes, once enough of its episodes are known to tell. */
 private val SeriesUiState.schedule: UploadFrequency? get() = subscription?.takeIf { followed && info?.series?.type == ContentType.PODCAST && (it.uploadGapMillis ?: 0) > 0 }?.frequency()
@@ -118,8 +123,6 @@ internal class SeriesDetailEvents(
     val show: (SeriesDialog) -> Unit,
     val volume: (VolumeDialog) -> Unit,
     val pickCover: () -> Unit,
-    /** Opens the title language picker; null while the bar has it, or there is nothing to pick. */
-    val moreLanguages: (() -> Unit)?,
     val notify: (NotifyMode) -> Unit,
     val inInbox: (Boolean) -> Unit,
     val linkTracker: (TrackerService) -> Unit,
@@ -132,6 +135,9 @@ internal class SeriesDetailEvents(
     val menu: ItemMenuEvents,
 )
 
+/** What AI translates of the page; [onTranslate] runs when the person asks for its title. */
+internal class SeriesTexts(val texts: AiTexts = AiTexts(), val onTranslate: () -> Unit = {})
+
 /**
  * The series page's [state] and entries ([body]) as a detail page shows them (docs/ui.md, "Detail pages"): saving, following and the bell are
  * three independent actions, and a part the source does not know is left out. A book on this device is one book: it has no volumes,
@@ -143,6 +149,7 @@ internal fun seriesDetail(
     state: SeriesUiState,
     body: SeriesBody,
     title: TitleLanguageUi,
+    ai: SeriesTexts,
     events: SeriesDetailEvents,
     notice: (@Composable () -> Unit)?,
 ): DetailModel {
@@ -158,7 +165,7 @@ internal fun seriesDetail(
         enabled = series != null || state.followed,
     )
     return DetailModel(
-        identity(route, state, body, title, events),
+        identity(route, state, body, title, ai, events),
         DetailActions(
             primary = if ((isLocal && !state.hasCopy) || (isTorrent && state.torrent?.torrent?.content == null)) null else primary(state, body, isLocal, events),
             save = DetailSave(tracked?.let { trackStatusLabel(it.status, it.type) }, enabled = series != null) { events.show(SeriesDialog.EDIT) },
@@ -174,7 +181,7 @@ internal fun seriesDetail(
             overflow = overflow(state, body, isLocal, isTorrent, events) + if (state.blurred(route.source)) emptyList() else links(state, events),
         ),
         if (isLocal) bookProgress(state, body) else progress(state, body),
-        about(route, state, body, title, events),
+        about(route, state, body, title, ai, events),
         notice,
     )
 }
@@ -186,12 +193,12 @@ private fun shuffle(body: SeriesBody, playAll: (List<PlayItem>) -> Unit): Detail
 }
 
 @Composable
-private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, events: SeriesDetailEvents): DetailIdentity {
+private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, ai: SeriesTexts, events: SeriesDetailEvents): DetailIdentity {
     val info = state.info
     val series = info?.series
     val nav = LocalShell.current.nav
     val type = series?.type ?: state.tracked?.type
-    val shown = (title.text?.title ?: series?.title ?: route.title.orEmpty()).ifEmpty { if (route.source == TORRENT_SOURCE) stringResource(Res.string.torrents_unnamed) else "" }
+    val shown = (ai.texts.over(title.text, series?.title.orEmpty())?.title ?: series?.title ?: route.title.orEmpty()).ifEmpty { if (route.source == TORRENT_SOURCE) stringResource(Res.string.torrents_unnamed) else "" }
     return DetailIdentity(
         shown,
         route.source,
@@ -223,6 +230,7 @@ private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody,
 
             else -> null
         },
+        titleAction = if (ai.texts.offers(title)) ({ TranslateAction(ai.texts, title, onTranslate = ai.onTranslate) }) else null,
     )
 }
 
@@ -298,12 +306,12 @@ private fun bookProgress(state: SeriesUiState, body: SeriesBody): DetailProgress
 }
 
 @Composable
-private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, events: SeriesDetailEvents): DetailAbout {
+private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, ai: SeriesTexts, events: SeriesDetailEvents): DetailAbout {
     val series = state.info?.series
     val tracked = state.tracked
     val nav = LocalShell.current.nav
     val uri = LocalUriHandler.current
-    val text = title.text?.description?.takeIf { it.isNotBlank() } ?: series?.description
+    val text = ai.texts.over(title.text, series?.title.orEmpty())?.description?.takeIf { it.isNotBlank() } ?: series?.description
     return DetailAbout(
         synopsis = text?.let { DetailSynopsis(it, LinkContext(route.source), events.links, events.menu, onPlay = events.play) },
         facts = listOf(
@@ -339,7 +347,6 @@ private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, i
     // why: the dialog starts from the groups the source sets, and a size chosen without knowing them may be one they override
     val groupsKnown = body.shelfState?.groupsKnown == true
     return listOfNotNull(
-        events.moreLanguages?.let { DetailAction(stringResource(CoreRes.string.title_language_more), Icons.Default.Translate, onClick = it) },
         if (isLocal && state.hasCopy) DetailAction(stringResource(Res.string.local_remove), Icons.Default.Delete, loaded) { events.show(SeriesDialog.REMOVE_COPY) } else null,
         if (isLocal && state.hasCopy) body.first?.let { markBook(it, body, events.mark) } else null,
         if (isTorrent) DetailAction(stringResource(Res.string.torrents_remove), Icons.Default.Delete) { events.show(SeriesDialog.REMOVE_TORRENT) } else null,

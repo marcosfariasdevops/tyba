@@ -82,6 +82,9 @@ public interface TranslationHistoryDao {
         offset: Int,
     ): List<TranslationHistory>
 
+    @Query("SELECT * FROM translation_history WHERE id = :id")
+    public suspend fun byId(id: String): TranslationHistory?
+
     @Query("SELECT DISTINCT provider FROM translation_history ORDER BY provider")
     public suspend fun providers(): List<String>
 

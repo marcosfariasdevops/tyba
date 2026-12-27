@@ -6,12 +6,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ORIGINAL_TEXT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AI_FOR_SOURCE_DEFAULT
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AI_FOR_SOURCE_MANUAL
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AI_FOR_SOURCE_NEVER
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CONTENT_LANGUAGES
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguageRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageEntryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_ai
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_ai_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_ai_manual
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_ai_never
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_ai_same
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_titles_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_titles_language
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_titles_language_hint
@@ -45,4 +54,15 @@ internal fun TitlesLanguageRow(sourceLanguages: List<String>, own: String, globa
     }
     val extras = listOf("" to stringResource(Res.string.ext_titles_default, globalLabel), APP_LANGUAGE to appLabel, ORIGINAL_TEXT to originalLabel)
     LanguageRow(stringResource(Res.string.ext_titles_language), stringResource(Res.string.ext_titles_language_hint), languages, own, extras, label, onSet)
+}
+
+/** Whether AI translates the text of one source (docs/library.md): [own] is the source's own choice, which [onSet] changes. */
+@Composable
+internal fun SourceAiRow(own: String, onSet: (String) -> Unit) {
+    val choices = listOf(
+        AI_FOR_SOURCE_DEFAULT to stringResource(Res.string.ext_ai_same),
+        AI_FOR_SOURCE_MANUAL to stringResource(Res.string.ext_ai_manual),
+        AI_FOR_SOURCE_NEVER to stringResource(Res.string.ext_ai_never),
+    )
+    ChoiceRow(stringResource(Res.string.ext_ai), stringResource(Res.string.ext_ai_hint), choices, own, onPick = onSet)
 }

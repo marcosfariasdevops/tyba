@@ -1,0 +1,324 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TELEGRAM_SOURCE
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MetadataTranslatorTest {
+    /** A model that answers "<text> pt", or whatever [reply] makes of the text sent; [asked] holds each request's text. */
+    private class Model(test: TestScope, var reply: suspend (String) -> String? = ::translated) {
+        val asked = mutableListOf<String>()
+        val http = HttpClient(MockEngine) {
+            followRedirects = false
+            engine {
+                dispatcher = UnconfinedTestDispatcher(test.testScheduler)
+                addHandler { request ->
+                    val body = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
+                    val text = body.getValue("messages").jsonArray.last().jsonObject.getValue("content").jsonPrimitive.content
+                    asked += text
+                    val answer = reply(text)
+                    if (answer == null) respond("", HttpStatusCode.InternalServerError) else respond("""{"model":"m1","choices":[{"message":{"content":${JsonPrimitive(answer)}}}]}""")
+                }
+            }
+        }
+    }
+
+    private suspend fun TestScope.graph(model: Model): TestGraph = testGraph(model.http, dispatcher = UnconfinedTestDispatcher(testScheduler)).also {
+        it.prefs.set(AiEnabledPref, true)
+        it.prefs.set(KeptLanguagesPref, "pt")
+        it.prefs.set(OtherLanguagesPref, "pt-BR")
+        it.get<TranslationProvider>().configure(TranslationEndpoint("http://127.0.0.1:11434/v1", "m1", name = "Home"))
+    }
+
+    private val TestGraph.translator: MetadataTranslator get() = get()
+
+    private suspend fun MetadataTranslator.await(key: FieldKey, status: FieldStatus) = assertNotNull(state(key).first { it?.status == status })
+
+    private fun title(id: String, source: String = "x") = FieldKey(source, id, TextVariantKind.ITEM, TranslatedField.TITLE)
+
+    private fun TestScope.show(graph: TestGraph, id: String, text: String = "Title $id", asked: Boolean = false, source: String = "x"): Job = launch(UnconfinedTestDispatcher(testScheduler)) { graph.translator.watch(title(id, source), asked) { FieldText(text, "en") } }
+
+    private suspend fun TestGraph.end() {
+        stop()
+        db.close()
+    }
+
+    @Test fun titlesOnScreenGoInOneRequestAndTheSameTextOnce() = runTest {
+        val model = Model(this)
+        val graph = graph(model)
+        val shown = listOf("1", "2").map { show(graph, it) } + show(graph, "3", text = "Title 1")
+        assertEquals("Title 1 pt", graph.translator.await(title("1"), FieldStatus.DONE).shown)
+        assertEquals("Title 2 pt", graph.translator.await(title("2"), FieldStatus.DONE).shown)
+        assertEquals("Title 1 pt", graph.translator.await(title("3"), FieldStatus.DONE).shown)
+        assertEquals(listOf("""["Title 1","Title 2"]"""), model.asked)
+        assertEquals(1, translationCount(graph.prefs.prefValue(AiUsagePref)))
+        val saved = graph.db.translationHistory().page(limit = 10, offset = 0)
+        assertEquals(setOf("Title 1", "Title 2"), saved.map { it.titleReference }.toSet())
+        assertEquals(setOf("Home"), saved.map { it.provider }.toSet())
+        shown.forEach { it.cancel() }
+        // a saved result shows with no request, and a changed title is a new text
+        val again = listOf(show(graph, "1"), show(graph, "2", text = "New title"))
+        assertEquals("New title pt", graph.translator.state(title("2")).first { it?.shown == "New title pt" }?.shown)
+        assertEquals(2, model.asked.size)
+        again.forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun aListTheModelDoesNotKeepToIsAskedOneByOne() = runTest {
+        val model = Model(this) { if (it.startsWith("[")) "Sure! Here you go" else "$it pt" }
+        val graph = graph(model)
+        val shown = listOf("1", "2").map { show(graph, it) }
+        assertEquals("Title 2 pt", graph.translator.await(title("2"), FieldStatus.DONE).shown)
+        assertEquals(listOf("""["Title 1","Title 2"]""", "Title 1", "Title 2"), model.asked)
+        shown.forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun nothingIsAskedWhileOffOrForAKeptLanguageAnUnknownOneOrTelegram() = runTest {
+        val model = Model(this)
+        val graph = graph(model)
+        val translator = graph.translator
+        show(graph, "t", source = TELEGRAM_SOURCE)
+        show(graph, "t", source = "$TELEGRAM_SOURCE#1")
+        launch(UnconfinedTestDispatcher(testScheduler)) { translator.watch(title("kept")) { FieldText("Título", "pt") } }
+        launch(UnconfinedTestDispatcher(testScheduler)) { translator.watch(title("unknown")) { FieldText("Title", null) } }
+        // the last one to be asked for says that the others had their turn
+        show(graph, "1")
+        translator.await(title("1"), FieldStatus.DONE)
+        assertEquals(listOf("Title 1"), model.asked)
+        listOf(title("t", TELEGRAM_SOURCE), title("kept"), title("unknown")).forEach { assertNull(translator.stateNow(it)) }
+        graph.prefs.set(AiEnabledPref, false)
+        translator.state(title("1")).first { it == null }
+        assertEquals(false, translator.available.first { !it })
+        coroutineContext[Job]?.children?.forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun onDemandWaitsForAPressAndCanBeCancelled() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val model = Model(this) {
+            started.complete(Unit)
+            gate.await()
+            translated(it)
+        }
+        val graph = graph(model)
+        val translator = graph.translator
+        graph.prefs.set(AiTitlesPref, "manual")
+        val shown = show(graph, "1")
+        translator.await(title("1"), FieldStatus.OFFERED)
+        translator.translate(title("1"), "Title 1")
+        started.await()
+        translator.await(title("1"), FieldStatus.RUNNING)
+        translator.cancel(title("1"))
+        translator.await(title("1"), FieldStatus.OFFERED)
+        gate.complete(Unit)
+        translator.translate(title("1"), "Title 1")
+        val done = translator.await(title("1"), FieldStatus.DONE)
+        translator.showOriginal(title("1"), true)
+        assertNull(translator.stateNow(title("1"))?.shown)
+        translator.showOriginal(title("1"), false)
+        assertEquals("Title 1 pt", translator.stateNow(title("1"))?.shown)
+        assertEquals(listOf(done.entry?.id), graph.db.translationHistory().page(limit = 10, offset = 0).map { it.id })
+        shown.cancel()
+        graph.end()
+    }
+
+    @Test fun aFailurePausesAutomaticRequestsAndAPressTriesAgain() = runTest {
+        val model = Model(this) { null }
+        val graph = graph(model)
+        val translator = graph.translator
+        val first = show(graph, "1")
+        assertEquals(TranslationFailure.NO_ANSWER, translator.await(title("1"), FieldStatus.FAILED).failure)
+        val second = show(graph, "2")
+        translator.await(title("2"), FieldStatus.FAILED)
+        assertEquals(listOf("Title 1"), model.asked)
+        model.reply = ::translated
+        translator.translate(title("2"), "Title 2")
+        translator.await(title("2"), FieldStatus.DONE)
+        // a failed second try keeps the translation there is
+        model.reply = { null }
+        translator.translate(title("2"), "Title 2")
+        assertEquals("Title 2 pt", translator.state(title("2")).first { it?.failure != null }?.shown)
+        listOf(first, second).forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun aTextThatChangesDuringItsRequestGetsItsOwnTranslation() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val model = Model(this) {
+            started.complete(Unit)
+            gate.await()
+            translated(it)
+        }
+        val graph = graph(model)
+        val old = show(graph, "1", text = "Old title")
+        started.await()
+        old.cancel()
+        val shown = show(graph, "1", text = "New title")
+        assertEquals("New title", graph.translator.await(title("1"), FieldStatus.RUNNING).text)
+        gate.complete(Unit)
+        assertEquals("New title pt", graph.translator.await(title("1"), FieldStatus.DONE).shown)
+        assertEquals(listOf("Old title", "New title"), model.asked)
+        shown.cancel()
+        graph.end()
+    }
+
+    @Test fun aTextTranslatedWhileItWaitsToBeAskedForIsNotAskedForAgain() = runTest {
+        val model = Model(this)
+        val graph = graph(model)
+        val shown = show(graph, "1")
+        graph.translator.await(title("1"), FieldStatus.OFFERED)
+        // why: a press is answered before the automatic request has waited for the text to stay on screen
+        graph.translator.translate(title("1"), "Title 1")
+        graph.translator.await(title("1"), FieldStatus.DONE)
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("Title 1"), model.asked)
+        assertEquals(1, graph.db.translationHistory().page(limit = 10, offset = 0).size)
+        shown.cancel()
+        graph.end()
+    }
+
+    @Test fun aSettledOrCancelledTextIsAskedAgainWhileItsBatchGoesOn() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        val model = Model(this) {
+            if (it == "Title 2") {
+                second.complete(Unit)
+                gate.await()
+            }
+            if (it.startsWith("[")) "Sure! Here you go" else "$it pt"
+        }
+        val graph = graph(model)
+        val translator = graph.translator
+        val shown = listOf("1", "2", "3").map { show(graph, it) }
+        second.await()
+        val first = translator.await(title("1"), FieldStatus.DONE).entry?.id
+        translator.translate(title("1"), "Title 1")
+        translator.await(title("1"), FieldStatus.RUNNING)
+        translator.cancel(title("3"))
+        translator.await(title("3"), FieldStatus.OFFERED)
+        translator.translate(title("3"), "Title 3")
+        translator.await(title("3"), FieldStatus.RUNNING)
+        gate.complete(Unit)
+        assertEquals("Title 3 pt", translator.await(title("3"), FieldStatus.DONE).shown)
+        assertTrue(translator.await(title("1"), FieldStatus.DONE).entry?.id != first)
+        shown.forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun whatWaitsWhenARequestFailsIsNotSent() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val model = Model(this) {
+            started.complete(Unit)
+            gate.await()
+            null
+        }
+        val graph = graph(model)
+        val first = show(graph, "1")
+        started.await()
+        val second = show(graph, "2")
+        graph.translator.await(title("2"), FieldStatus.RUNNING)
+        gate.complete(Unit)
+        assertEquals(TranslationFailure.NO_ANSWER, graph.translator.await(title("2"), FieldStatus.FAILED).failure)
+        assertEquals(listOf("Title 1"), model.asked)
+        listOf(first, second).forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun onlyTheLastTitlesSeenAreRemembered() = runTest {
+        val graph = graph(Model(this))
+        val translator = graph.translator
+        graph.prefs.set(AiTitlesPref, "manual")
+        val shown = show(graph, "shown")
+        translator.await(title("shown"), FieldStatus.OFFERED)
+        repeat(300) {
+            val job = show(graph, "$it")
+            translator.await(title("$it"), FieldStatus.OFFERED)
+            job.cancelAndJoin()
+        }
+        assertNull(translator.stateNow(title("0")))
+        listOf("shown", "299").forEach { assertNotNull(translator.stateNow(title(it))) }
+        shown.cancel()
+        graph.end()
+    }
+
+    @Test fun theLimitsStopARequestBeforeItLeaves() = runTest {
+        val model = Model(this)
+        val graph = graph(model)
+        graph.prefs.set(AiLengthPref, "500")
+        val long = show(graph, "long", text = "x".repeat(501))
+        assertEquals(TranslationFailure.TOO_LONG, graph.translator.await(title("long"), FieldStatus.FAILED).failure)
+        graph.prefs.set(AiDailyLimitPref, "0")
+        val late = show(graph, "late")
+        assertEquals(TranslationFailure.LIMIT, graph.translator.await(title("late"), FieldStatus.FAILED).failure)
+        assertTrue(model.asked.isEmpty())
+        listOf(long, late).forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun aSourceTurnedOffGoesBackToTheOriginal() = runTest {
+        val model = Model(this)
+        val graph = graph(model)
+        val translator = graph.translator
+        val shown = show(graph, "1", source = "x#en")
+        val key = title("1", "x#en")
+        translator.await(key, FieldStatus.DONE)
+        assertEquals(AI_FOR_SOURCE_DEFAULT, translator.setSource("x#en", AI_FOR_SOURCE_NEVER))
+        assertNull(translator.await(key, FieldStatus.OFF).shown)
+        translator.setSource("x#en", AI_FOR_SOURCE_MANUAL)
+        assertEquals("Title 1 pt", translator.await(key, FieldStatus.DONE).shown)
+        val other = show(graph, "2", source = "x#en")
+        translator.await(title("2", "x#en"), FieldStatus.OFFERED)
+        assertEquals(1, model.asked.size)
+        listOf(shown, other).forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun aCardKnowsItsLanguageFromWhatTheSourceSent() = runTest {
+        val graph = graph(Model(this))
+        graph.db.textVariants().upsertAll(
+            listOf(
+                TextVariant("x", "s", "en", "The Lighthouse", null, 1, TextVariantKind.ITEM),
+                TextVariant("x", "s", "ja", "灯台", null, 1, TextVariantKind.ITEM),
+            ),
+        )
+        val series = title("s").copy(kind = TextVariantKind.SERIES)
+        assertEquals(FieldText("The Lighthouse", "en", availableLanguages = listOf("en", "ja")), graph.translator.cardText(series, "The Lighthouse").let { it.copy(availableLanguages = it.availableLanguages.sorted()) })
+        assertNull(graph.translator.cardText(series, "Another").language)
+        graph.end()
+    }
+}
+
+private fun translated(text: String): String = if (text.startsWith("[")) Json.encodeToString(Json.decodeFromString<List<String>>(text).map { "$it pt" }) else "$text pt"

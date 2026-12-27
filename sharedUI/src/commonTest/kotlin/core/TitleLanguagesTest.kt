@@ -11,21 +11,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldTranslation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -39,7 +52,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** ADR 0026: title languages order, originals without a source call, the chip cycle, more languages and session-only picks. */
+/** ADR 0026: title languages order, originals without a source call, the menu of the title's language, more languages and session-only picks. */
 @OptIn(ExperimentalTestApi::class)
 class TitleLanguagesTest : UiTest() {
     private fun item(textLanguage: String? = "en", originalLanguage: String? = "ja", originalTitle: String? = "Original") = Item("v", ContentType.VIDEO, "Translated", "https://example.org/v", originalTitle = originalTitle, originalLanguage = originalLanguage, textLanguage = textLanguage)
@@ -116,63 +129,116 @@ class TitleLanguagesTest : UiTest() {
         TestHost(graph) {
             val state = rememberTitleLanguage(useCase, "s", "v", base, d, kept)
             Column {
-                TitleLanguageChip(state)
+                if (AiTexts().offers(state)) TranslateAction(AiTexts(), state)
                 Text(state.text?.title ?: base.title, Modifier.testTag("shown-title"))
                 Text(state.text?.description ?: d.description.orEmpty(), Modifier.testTag("shown-description"))
             }
         }
     }
 
-    @Test fun theChipCyclesAndShowsItsLoadingState() = runComposeUiTest(600, 400) {
-        val graph = testGraph()
-        val gate = CompletableDeferred<LocalizedText?>()
-        val useCase = itemUseCase({ _, _, language ->
-            when (language) {
-                "fr" -> gate.await()
-                else -> null
-            }
-        })
-        val base = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = "en")
-        val d = detail(base, originalDescription = "Original description", textLanguages = listOf("fr", "de"))
-        setContent { Show(graph, useCase, base, d, listOf("ja", "en")) }
-        waitForIdle()
-        onNodeWithTag("title-language-chip").assertExists()
-        onNodeWithTag("shown-title").assertExists()
-        // why: kept order is ja then en; the shown text starts in en, so the first tap goes to the original
-        onNodeWithTag("title-language-chip").performClick()
-        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Original").fetchSemanticsNodes().isNotEmpty() }
-        // why: the second tap returns to the sent text, which needs no source call
-        onNodeWithTag("title-language-chip").performClick()
-        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Translated").fetchSemanticsNodes().isNotEmpty() }
-        // why: the button beside the chip opens the picker directly and the picked language shows its loading state
-        onNodeWithTag("title-language-menu").performClick()
-        waitForIdle()
-        waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-fr").assertExists() }.isSuccess }
-        onNodeWithTag("language-fr").performClick()
-        waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("title-language-loading", useUnmergedTree = true).assertExists() }.isSuccess }
-        gate.complete(LocalizedText("French title", "French description"))
-        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("French title").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("French description").assertExists()
+    private fun ComposeUiTest.pick(line: String) {
+        onNodeWithTag("translate-action").performClick()
+        onNode(hasText(line) and hasAnyAncestor(hasTestTag("translate-menu"))).performClick()
     }
 
-    @Test fun moreLanguagesListsTheDetailsTextLanguages() = runComposeUiTest(600, 400) {
+    @Test fun theMenuListsTheSourcesLanguagesAndShowsWhatItLoads() = runComposeUiTest(600, 600) {
         val graph = testGraph()
-        val useCase = itemUseCase({ _, _, language ->
-            when (language) {
-                "fr" -> LocalizedText("French title", "French description")
-                else -> null
-            }
-        })
+        val gate = CompletableDeferred<LocalizedText?>()
+        val useCase = itemUseCase({ _, _, language -> if (language == "fr") gate.await() else null })
         val base = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = "en")
-        val d = detail(base, textLanguages = listOf("fr", "de"))
+        val d = detail(base, originalDescription = "Original description", textLanguages = listOf("en", "fr", "de"))
         setContent { Show(graph, useCase, base, d, listOf("ja", "en")) }
-        waitForIdle()
-        onNodeWithTag("title-language-menu").performClick()
-        waitForIdle()
-        waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-fr").assertExists() }.isSuccess }
-        onNodeWithTag("language-de").assertExists()
+        onNodeWithContentDescription("Title language: English, change").performClick()
+        val line = hasAnyAncestor(hasTestTag("translate-menu"))
+        onNode(hasText("Japanese") and hasText("Original") and line).assertExists()
+        onNode(hasText("English") and hasText("From the source") and isSelected() and line).assertExists()
+        onNode(hasText("German") and hasText("From the source") and line).assertExists()
+        onNode(hasText("More languages")).assertDoesNotExist()
+        onNode(hasText("Japanese") and line).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("shown-title") and hasText("Original"), 2_000)
+        onNodeWithContentDescription("Title language: Japanese, change").assertExists()
+        // why: the sent text needs no source call
+        pick("English")
+        waitUntilAtLeastOneExists(hasTestTag("shown-title") and hasText("Translated"), 2_000)
+        pick("French")
+        waitUntil(timeoutMillis = 2_000) { onAllNodesWithTag("translate-progress", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        gate.complete(LocalizedText("French title", "French description"))
+        waitUntilAtLeastOneExists(hasText("French title"), 2_000)
+        onNodeWithText("French description").assertExists()
+        onAllNodesWithTag("translate-progress", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun aLongListOfLanguagesIsInMoreLanguages() = runComposeUiTest(600, 900) {
+        val graph = testGraph()
+        val useCase = itemUseCase({ _, _, language -> if (language == "fr") LocalizedText("French title", "French description") else null })
+        val base = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = "en")
+        val d = detail(base, textLanguages = listOf("fr", "de", "es", "it", "ko"))
+        setContent { Show(graph, useCase, base, d, listOf("ja", "en")) }
+        onNodeWithTag("translate-action").performClick()
+        onNodeWithText("French").assertDoesNotExist()
+        onNodeWithText("More languages").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("language-de"), 2_000)
         onNodeWithTag("language-fr").performClick()
-        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("French title").fetchSemanticsNodes().isNotEmpty() }
+        waitUntilAtLeastOneExists(hasText("French title"), 2_000)
+        onNodeWithTag("translate-action").performClick()
+        onNode(hasText("French") and isSelected()).assertExists()
+    }
+
+    @Test fun aTextInALanguageNobodyNamesCanStillGoToTheOriginal() = runComposeUiTest(600, 600) {
+        val graph = testGraph()
+        val useCase = itemUseCase({ _, _, _ -> null })
+        val base = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = null)
+        setContent { Show(graph, useCase, base, detail(base), emptyList()) }
+        onNodeWithContentDescription("Change the title language").assertExists()
+        pick("Japanese")
+        waitUntilAtLeastOneExists(hasTestTag("shown-title") and hasText("Original"), 2_000)
+    }
+
+    @Test fun theSentTextInALanguageNobodyNamesCanBeGoneBackTo() = runComposeUiTest(600, 600) {
+        val graph = testGraph()
+        val useCase = itemUseCase({ _, _, _ -> null })
+        val base = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = null)
+        setContent { Show(graph, useCase, base, detail(base), emptyList()) }
+        pick("Japanese")
+        waitUntilAtLeastOneExists(hasTestTag("shown-title") and hasText("Original"), 2_000)
+        pick("From the source")
+        waitUntilAtLeastOneExists(hasTestTag("shown-title") and hasText("Translated"), 2_000)
+    }
+
+    @Test fun theOriginalCanBeReachedWhileAiAppliesToATextInALanguageNobodyNames() = runComposeUiTest(600, 600) {
+        val graph = testGraph()
+        val useCase = itemUseCase({ _, _, _ -> null })
+        val base = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = null)
+        // why: AI is given the original, so the language of what it was given is not that of the text on screen
+        val offered = FieldTranslation(FieldStatus.OFFERED, "Original", "ja", "pt-BR")
+        val ai = AiTexts(AiField(FieldKey("s", "v", TextVariantKind.ITEM, TranslatedField.TITLE), offered, "Translated", "Fixture"))
+        setContent {
+            TestHost(graph) {
+                val state = rememberTitleLanguage(useCase, "s", "v", base, detail(base), emptyList())
+                Column {
+                    TranslateAction(ai, state)
+                    Text(state.text?.title ?: base.title, Modifier.testTag("shown-title"))
+                }
+            }
+        }
+        onNodeWithContentDescription("Change the title language").assertExists()
+        pick("Japanese")
+        waitUntilAtLeastOneExists(hasTestTag("shown-title") and hasText("Original"), 2_000)
+    }
+
+    @Test fun aReadLanguageWithoutARegionIsTheTagTheSourceGave() {
+        val useCase = itemUseCase({ _, _, _ -> null })
+        val sent = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = "pt-BR")
+        assertEquals(listOf("pt-BR", "ja"), useCase.choices("s", sent, detail(sent), listOf("pt")))
+    }
+
+    @Test fun aCachedVariantOfAReadLanguageKeepsTheTagTheSourceOffers() = runBlocking<Unit> {
+        val graph = testGraph()
+        graph.db.textVariants().upsert(TextVariant("s", "v", "pt-BR", "T", "D", 0))
+        val useCase = TitleLanguagesUseCase(graph.sourceCalls)
+        val sent = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = "en")
+        useCase.refreshVariants("s", "v", listOf("pt-BR"))
+        assertEquals(listOf("pt-BR", "ja", "en"), useCase.choices("s", sent, detail(sent, textLanguages = listOf("pt-PT", "pt-BR")), listOf("pt")))
     }
 
     @Test fun aFailedPickRestoresThePreviousSamePrimaryVariantAndLeavesItsText() = runComposeUiTest(600, 400) {
@@ -184,16 +250,10 @@ class TitleLanguagesTest : UiTest() {
         val d = Detail(base, description = "Base description", textLanguages = listOf("pt-BR", "pt-PT"))
         setContent { Show(graph, useCase, base, d, emptyList()) }
         waitForIdle()
-        onNodeWithTag("title-language-menu").performClick()
-        waitForIdle()
-        waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-pt-br").assertExists() }.isSuccess }
-        onNodeWithTag("language-pt-br").performClick()
+        pick("Portuguese (Brazil)")
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("BR title").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("title-language-menu").performClick()
-        waitForIdle()
-        waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-pt-pt").assertExists() }.isSuccess }
         val key = titleLanguageKey("s", "v")
-        onNodeWithTag("language-pt-pt").performClick()
+        pick("Portuguese (Portugal)")
         waitUntil(timeoutMillis = 2_000) { useCase.picked(key).value == "pt-BR" }
         onNodeWithText("BR title").assertExists()
         assertEquals("pt-BR", useCase.picked(key).value)
@@ -210,10 +270,7 @@ class TitleLanguagesTest : UiTest() {
         val d = Detail(base, description = "Base description", textLanguages = listOf("pt-PT"))
         setContent { Show(graph, useCase, base, d, emptyList()) }
         waitForIdle()
-        onNodeWithTag("title-language-menu").performClick()
-        waitForIdle()
-        waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-pt-pt").assertExists() }.isSuccess }
-        onNodeWithTag("language-pt-pt").performClick()
+        pick("Portuguese (Portugal)")
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Portugal title").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf("pt-PT"), calls)
     }
@@ -295,7 +352,7 @@ class TitleLanguagesTest : UiTest() {
         TestHost(graph) {
             val state = rememberTitleLanguage(useCase, "s", series, kept)
             Column {
-                TitleLanguageChip(state)
+                if (AiTexts().offers(state)) TranslateAction(AiTexts(), state)
                 Text(state.text?.title ?: series.title, Modifier.testTag("shown-title"))
                 Text(state.text?.description ?: series.description.orEmpty(), Modifier.testTag("shown-description"))
             }
@@ -314,26 +371,24 @@ class TitleLanguagesTest : UiTest() {
         textLanguages = listOf("fr"),
     )
 
-    @Test fun aSeriesChipRendersWithItsAccessibleNameAndCyclesItsHeader() = runComposeUiTest(600, 400) {
+    @Test fun aSeriesHeaderHasTheSameMenu() = runComposeUiTest(600, 600) {
         val graph = testGraph()
         val useCase = itemUseCase({ _, _, _ -> null })
         val s = series()
         setContent { ShowSeries(graph, useCase, s, listOf("ja", "en")) }
-        waitForIdle()
-        onNodeWithTag("title-language-chip").assertExists()
         onNodeWithContentDescription("Title language: ${languageName("en")}, change").assertExists()
-        onNodeWithTag("title-language-chip").performClick()
-        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Original").fetchSemanticsNodes().isNotEmpty() }
+        pick("Japanese")
+        waitUntilAtLeastOneExists(hasTestTag("shown-title") and hasText("Original"), 2_000)
         onNodeWithText("Original description").assertExists()
     }
 
-    @Test fun aSeriesWithoutTheNewFieldsHasNoChip() = runComposeUiTest(600, 400) {
+    @Test fun aSeriesWithoutTheNewFieldsHasNoButton() = runComposeUiTest(600, 400) {
         val graph = testGraph()
         val useCase = itemUseCase({ _, _, _ -> null })
         val s = Series("m", "Plain", "https://example.org/m", description = "Plain description")
         setContent { ShowSeries(graph, useCase, s, emptyList()) }
         waitForIdle()
-        onNodeWithTag("title-language-chip").assertDoesNotExist()
+        onNodeWithTag("translate-action").assertDoesNotExist()
         onNodeWithTag("shown-title").assertTextEquals("Plain")
         onNodeWithTag("shown-description").assertTextEquals("Plain description")
     }

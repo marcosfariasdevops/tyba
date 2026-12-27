@@ -93,6 +93,8 @@ class DetailIdentity(
     val originalTitle: String? = null,
     /** What the page is or counts, in words, where the fields above cannot say it ("1.2M subscribers", "Media link"). Left out, as a count is, while the content gate blurs the page. */
     val summary: String? = null,
+    /** The control of the language [title] is in, a button beside it. Not drawn while the content gate blurs the page. */
+    val titleAction: (@Composable () -> Unit)? = null,
 )
 
 /** Whether the publisher still adds to a work; not the user's own status, which is [DetailSave.status]. */

@@ -29,6 +29,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -87,12 +88,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListFilterField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslationFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
@@ -122,7 +125,15 @@ internal fun TranslationHistoryScreen(vm: TranslationSettingsViewModel, back: ()
     var filters by remember { mutableStateOf(false) }
     var clear by remember { mutableStateOf(false) }
     var deleteId by remember { mutableStateOf<String?>(null) }
-    val selected = state.history.find { it.id == selectedId }
+    val selected = state.history.find { it.id == selectedId } ?: state.linked?.takeIf { it.id == selectedId }
+    val nav = LocalShell.current.nav
+    SideEffect(nav.translationFocus) {
+        (nav.translationFocus as? TranslationFocus.Entry)?.let {
+            nav.translationFocus = null
+            selectedId = it.id
+            vm.open(it.id)
+        }
+    }
     LaunchedEffect(query) {
         delay(300)
         if (query != state.filter.title.orEmpty()) vm.setFilter(state.filter.copy(title = query))

@@ -239,6 +239,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiLengthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiTitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiUsagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.sourceAiPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
@@ -256,6 +257,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.startViewPref
  * The functions and extension properties that make a Pref from arguments; their instances are listed in [AllPrefs].
  */
 internal val CoreFamilies: Set<String> = setOf(
+    "AiPreferencesKt.sourceAiPref",
     "AudiobooksKt.remoteSyncPref", "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "ReaderKt.workReaderPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
     "SavedViewRepositoryKt.savedViewPref", "SavedViewRepositoryKt.savedViewOrderPref", "SavedViewRepositoryKt.startViewPref",
@@ -287,7 +289,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ReaderPlayerTuckPref, ShortcutsPref,
         TorrentsOnPref, TorrentsRoutedOnlyPref, TorrentsWifiOnlyPref, TorrentSpacePref, TorrentRatioPref,
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
-        AiDailyLimitPref, AiLengthPref, AiUsagePref,
+        AiDailyLimitPref, AiLengthPref, AiUsagePref, sourceAiPref(SAMPLE_ID),
         AiEnabledPref, AiTitlesPref, AiDescriptionsPref, TranslationAccountPref, TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
     ) +
         ViewSurface.entries.flatMap { listOf(savedViewPref(it, SAMPLE_ID), savedViewOrderPref(it), startViewPref(it)) } +

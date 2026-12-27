@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
@@ -29,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslationFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import org.jetbrains.compose.resources.stringResource
 
@@ -75,6 +77,17 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
     val target = focus.target
     DisposableEffect(target) {
         if (target != null) open.value = null
+        onDispose {}
+    }
+    val nav = LocalShell.current.nav
+    val translation = nav.translationFocus
+    // why: a link to one translation or to the provider opens that page over the section's own
+    DisposableEffect(translation) {
+        if (translation != null && section == SettingsSection.AI) {
+            open.value = InPlace.AI + (if (translation is TranslationFocus.Entry) AiPage.HISTORY else AiPage.PROVIDER).name
+            // why: the history takes the entry itself
+            if (translation is TranslationFocus.Provider) nav.translationFocus = null
+        }
         onDispose {}
     }
     KeepCategoryPlace(section, shownPage?.name ?: open.value)

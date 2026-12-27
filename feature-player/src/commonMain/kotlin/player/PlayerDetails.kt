@@ -84,7 +84,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleWithAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslateAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
@@ -92,6 +93,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionName
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAboutContent
@@ -139,20 +141,21 @@ fun VideoDetails(
     val expanded = picked ?: (comments.belowOff != null)
     val d = n.detail
     val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, d?.item, d, kept)
-    val about = playerDetail(n, onSeek, titleLanguage.text)
+    val ai = rememberPlayingTexts(n, titleLanguage)
+    val text = ai.over(titleLanguage.text, rememberBranded(n.item).title)
+    val about = playerDetail(n, onSeek, text)
     val aboutShown = showsAbout(n)
     // why: a button in the line, or in the title's row, needs its own room; a line of text alone sits close to the title, as text does
-    val loose = followShown(n, channel) || titleLanguage.visible
+    val translates = ai.offers(titleLanguage)
+    val loose = followShown(n, channel) || translates
     val arrowShown = compact && aboutShown
     val head = @Composable { m: Modifier ->
         Column(m) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    playingTitle(n, titleLanguage.text),
-                    Modifier.weight(1f, fill = compact).semantics { heading() },
-                    style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-                )
-                if (titleLanguage.visible) TitleLanguageChip(titleLanguage, Modifier.padding(start = Spacing.sm))
+                val style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold)
+                TitleWithAction(style, if (translates) ({ TranslateAction(ai, titleLanguage) }) else null, Modifier.weight(1f, fill = compact)) { m ->
+                    Text(playingTitle(n, text), m.semantics { heading() }, style = style)
+                }
                 if (arrowShown) AboutArrow(expanded, if (loose) Modifier else Modifier.tightened()) { picked = !expanded }
             }
             // why: the tightened line reaches into the title's row, so it ends before the arrow there

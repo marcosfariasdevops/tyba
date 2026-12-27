@@ -63,6 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
@@ -78,6 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.keptImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberWorkText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
@@ -89,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_progress_of
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import org.jetbrains.compose.resources.pluralStringResource
@@ -215,10 +218,12 @@ internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale,
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)
-    val label = if (blurred) stringResource(CoreRes.string.sfw_blurred) else w.title
+    val name = rememberWorkText(w.source, w.seriesId, w.title, visible = !blurred)
+    val label = if (blurred) stringResource(CoreRes.string.sfw_blurred) else name.title
+    val byAi = stringResource(CoreRes.string.ai_text_done).takeIf { name.translated }
     val progress = w.cardProgress(last)
     val words = progressWords(w, progress)
-    val state = listOf(coverStatusLabel(w.coverStatus(progress), w.type), words).distinct().joinToString()
+    val state = listOfNotNull(coverStatusLabel(w.coverStatus(progress), w.type), words, byAi).distinct().joinToString()
     val interaction = remember { MutableInteractionSource() }
     val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
         TrackStatus.entries.forEach { s ->
@@ -248,8 +253,8 @@ internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale,
                 }
                 Row(Modifier.padding(top = Spacing.sm)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(if (blurred) w.title.masked() else w.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (blurred) name.title.masked() else name.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        AiMarked(name.translated) { Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                     // why: the 48dp target is centred 12dp inside the card, so it ends in the gap and never covers the next card
                     Box(Modifier.size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {

@@ -34,6 +34,8 @@ enum class TranslationSettingsError { Configuration, History }
 data class TranslationSettingsState(
     val configuration: TranslationConfiguration? = null,
     val history: List<TranslationHistory> = emptyList(),
+    /** The translation a link opened, which the loaded part of [history] may not hold. */
+    val linked: TranslationHistory? = null,
     val filter: TranslationHistoryFilter = TranslationHistoryFilter(),
     val providers: List<String> = emptyList(),
     val models: List<String> = emptyList(),
@@ -123,6 +125,19 @@ class TranslationSettingsViewModel(private val provider: TranslationProvider, pr
         viewModelScope.launch {
             mutex.withLock {
                 if (state.value.hasMore) loadHistory(append = true)
+            }
+        }
+    }
+
+    /** Reads the translation [id] that a link opened, and the history with it. */
+    fun open(id: String) {
+        viewModelScope.launch {
+            mutex.withLock {
+                runOperation(TranslationSettingsError.History) {
+                    val entry = history.byId(id)
+                    mutableState.update { it.copy(linked = entry) }
+                    refreshHistory()
+                }
             }
         }
     }
