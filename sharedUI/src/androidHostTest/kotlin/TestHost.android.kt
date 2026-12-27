@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,11 +27,11 @@ internal actual fun runPlatformComposeUiTest(width: Int, height: Int, block: sus
 
 /** The application of a screen test: each one starts with an image loader that loads on the calling thread. */
 // why: Coil's singleton outlives a test, and its default loads on Dispatchers.IO, from where the tests' unconfined Main resumes off the main thread, which zoomimage refuses; a test that needs another loader sets it over this one
-class ScreenTestApplication : Application() {
+class ScreenTestApplication(private val loads: CoroutineDispatcher = Dispatchers.Unconfined) : Application() {
     @OptIn(DelicateCoilApi::class)
     override fun onCreate() {
         super.onCreate()
-        SingletonImageLoader.setUnsafe { context -> ImageLoader.Builder(context).coroutineContext(Dispatchers.Unconfined).build() }
+        SingletonImageLoader.setUnsafe { context -> ImageLoader.Builder(context).coroutineContext(loads).build() }
     }
 }
 
