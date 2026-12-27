@@ -202,7 +202,7 @@ done
 # refused (checked here, in the main shell, since the loop above runs in a pipeline subshell where an exit would not stop the script)
 while read -r _ _ g; do
     case $g in *[!A-Za-z0-9._-]*)
-        echo "verification.sh: group name '$g' has characters outside A-Za-z0-9._-; not written to $f" >&2
+        echo "verification.sh: group name '$g' has characters outside A-Za-z0-9._-; narrowing not applied to $f" >&2
         exit 1
         ;;
     esac
