@@ -23,4 +23,12 @@
     <string name="lists_delete_body_uncounted">Todas as obras saem dela e continuam na sua biblioteca.</string>
     <string name="lists_field_hint">Digite uma lista nova ou escolha uma das suas</string>
     <string name="lists_field_remove">Remover da lista %1$s</string>
+    <string name="lists_by_hand">À mão</string>
+    <string name="lists_by_rules">Por regras</string>
+    <string name="lists_count_by_hand">%1$s · à mão</string>
+    <string name="lists_count_by_rules">%1$s · por regras</string>
+    <string name="lists_blocked">Não dá para mostrar aqui</string>
+    <string name="lists_ready">Prontas</string>
+    <string name="lists_top_rated">Mais bem avaliadas</string>
+    <string name="lists_save">Salvar lista</string>
 </resources>

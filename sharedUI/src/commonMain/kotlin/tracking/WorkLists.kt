@@ -7,19 +7,39 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ListMark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
 
 /** What fills a list of works. */
 internal enum class WorkListKind {
     /** The user, who picks its works: [WorkList.key] is the tag they carry. */
     HAND,
+
+    /** A query of All works the user saved: [WorkList.key] is the id of the saved view. */
+    RULES,
+
+    /** A query of All works the collection makes of itself ([ReadyMadeList]), never stored. */
+    READY,
 }
+
+/** The lists the chips of My lists show: all of them, the ones the user fills or the ones their rules fill. */
+internal enum class ListFilter { ALL, HAND, RULES }
 
 /**
  * One of the user's lists of works (docs/library.md), as My lists shows it. [key] names it among the lists of its [kind], [works] are the ones the
- * content gate leaves in it, the last changed first, and [changedAtMillis] is when it or one of them changed last.
+ * content gate leaves in it, in the list's order, and [changedAtMillis] is when it or one of them changed last. [query] is what a list by rules asks of All
+ * works; a [blocked] one asks for what this device does not have, so it holds no work.
  */
 @Immutable
-internal data class WorkList(val kind: WorkListKind, val key: String, val name: String, val works: List<TrackedWork>, val pinned: Boolean, val changedAtMillis: Long) {
+internal data class WorkList(
+    val kind: WorkListKind,
+    val key: String,
+    val name: String,
+    val works: List<TrackedWork>,
+    val pinned: Boolean,
+    val changedAtMillis: Long,
+    val query: ViewQuery = ViewQuery(),
+    val blocked: Boolean = false,
+) {
     /** Tells it from every other list, whatever its kind. */
     val id: String get() = "$kind:$key"
 
@@ -65,8 +85,46 @@ internal fun List<WorkList>.inOrder(sort: ListSort): List<WorkList> {
 /** The lists with every word of [query] in their name, whatever its case and accents. */
 internal fun List<WorkList>.named(query: String): List<WorkList> = TextSearch(query).let { search -> filter { search.matches(it.name) } }
 
-/** The user's lists as [gate] leaves them; null until the works are known. */
+/** These lists under the chip [filter]; all of them when they are of one sort, which has no chips. */
+internal fun List<WorkList>.filledBy(filter: ListFilter): List<WorkList> {
+    val (hand, rules) = partition { it.kind == WorkListKind.HAND }
+    return if (filter == ListFilter.ALL || hand.isEmpty() || rules.isEmpty()) {
+        this
+    } else if (filter == ListFilter.HAND) {
+        hand
+    } else {
+        rules
+    }
+}
+
+/** The user's hand-made lists as [gate] leaves them, which are the ones a work is put in; null until the works are known. */
 internal fun TrackingUiState.lists(gate: ContentGate): List<WorkList>? = rows?.let { stored -> handLists(stored, stored.filter { visibility(gate, it) != ContentVisibility.HIDE }, marks) }
 
 /** Whether there is a hand-made list called [name], also one the content gate hides. */
 internal fun TrackingUiState.hasList(name: String): Boolean = name in marks || rows.orEmpty().any { name in it.tagList }
+
+/**
+ * Every list of My lists as [gate] leaves them: the hand-made ones, the ones by rules and the [ready] ones with their names, but for one a saved view asks
+ * already; null until the works are known.
+ */
+internal fun TrackingUiState.allLists(gate: ContentGate, ready: List<Pair<String, ReadyMadeList>> = emptyList()): List<WorkList>? = lists(gate)?.let { hand ->
+    val left = ready.filter { (_, list) -> views.none { it.query.shows(list.query.collectionFilter(), list.query.collectionSort()) } }
+    hand + ruleLists(gate) + left.map { (name, list) -> WorkList(WorkListKind.READY, "${list.kind}/${list.value}", name, list.works, pinned = false, list.works.lastChange, list.query) }
+}
+
+/** The saved views as lists. As with a hand-made list, one that finds hidden works alone is left out. */
+private fun TrackingUiState.ruleLists(gate: ContentGate): List<WorkList> {
+    val place = CollectionPlace(rows, installed, marks.keys)
+    val left = shown(gate).rows.orEmpty()
+    return views.mapNotNull { view ->
+        val fit = place.fit(view)
+
+        // why: without the picks that are gone the query would find more than the view was saved for
+        fun List<TrackedWork>.found() = if (fit.blocked) emptyList() else collection(fit.query.collectionFilter(facts), fit.query.collectionSort())
+        val works = left.found()
+        if (works.isEmpty() && rows.orEmpty().found().isNotEmpty()) return@mapNotNull null
+        WorkList(WorkListKind.RULES, view.id, view.name, works, view.id in pinnedRules, maxOf(view.createdAtMillis, works.lastChange), view.query, fit.blocked)
+    }
+}
+
+private val List<TrackedWork>.lastChange: Long get() = maxOfOrNull { it.updatedAtMillis } ?: 0

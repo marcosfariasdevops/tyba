@@ -96,8 +96,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.MyListsEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.MyListsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.WorkListKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.continuing
-import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.lists
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.rememberAllLists
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
@@ -134,7 +135,7 @@ internal fun LibraryScreen(
     val gate = LocalContentGate.current
     val visible = remember(collection, gate) { collection.shown(gate) }
     val tracked = visible.rows.orEmpty()
-    val lists = remember(collection, gate) { collection.lists(gate) }
+    val lists = rememberAllLists(collection, gate)
     val section = state.picked ?: state.start
     val tag = state.tag
     var searchAll by remember { mutableStateOf(false) }
@@ -142,7 +143,22 @@ internal fun LibraryScreen(
     val select = viewModel::select
     val margin = LocalShell.current.window.windowMargin
     val navigator = LocalShell.current.nav
-    val listEvents = remember(viewModel, tracking) { MyListsEvents({ viewModel.pickTag(it.key) }, viewModel::pickTag, tracking::createList) { list, pinned -> tracking.pinList(list.key, pinned) } }
+    val listEvents = remember(viewModel, tracking) {
+        MyListsEvents(
+            open = { list ->
+                if (list.kind == WorkListKind.HAND) {
+                    viewModel.pickTag(list.key)
+                } else {
+                    tracking.openRules(list)
+                    select(LibrarySection.WORKS)
+                }
+            },
+            openNamed = viewModel::pickTag,
+            create = tracking::createList,
+            pin = { list, pinned -> if (list.kind == WorkListKind.HAND) tracking.pinList(list.key, pinned) else tracking.pinRules(list.key, pinned) },
+            save = tracking::saveRules,
+        )
+    }
     SideEffect(navigator.libraryFocus) {
         navigator.libraryFocus?.let(select)
         navigator.libraryFocus = null
@@ -229,7 +245,7 @@ internal fun LibraryScreen(
         )
     }
     tracked.firstOrNull { SubKey(it.source, it.seriesId) == collection.listing }?.let { work ->
-        AddToListDialog(lists.orEmpty(), work.tagList.toSet(), { list, on -> tracking.setInList(work, list, on) }, { tracking.addToNewList(work, it) }) { tracking.pickLists(null) }
+        AddToListDialog(lists.orEmpty().filter { it.kind == WorkListKind.HAND }, work.tagList.toSet(), { list, on -> tracking.setInList(work, list, on) }, { tracking.addToNewList(work, it) }) { tracking.pickLists(null) }
     }
 }
 

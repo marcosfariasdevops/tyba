@@ -22,6 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,7 +64,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchToggle
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Choice
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.ChoiceChips
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_blocked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_by_hand
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_by_rules
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_count_by_hand
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_count_by_rules
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_no_match
@@ -69,6 +79,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_others
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_pin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_pinned
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_ready
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_sort_changed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_sort_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_sort_size
@@ -76,6 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_unpin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_works
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_search
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_create
 import kotlinx.coroutines.launch
@@ -86,11 +99,11 @@ import org.koin.compose.viewmodel.koinViewModel
 /** The narrowest card of a list: its three covers and a name, two across a phone. */
 private val ListCardMin = 160.dp
 
-/** What the cards of My lists do: open a list by its card or its name, make one and pin it. */
-internal class MyListsEvents(val open: (WorkList) -> Unit, val openNamed: (String) -> Unit, val create: suspend (String) -> String, val pin: (WorkList, Boolean) -> Unit)
+/** What the cards of My lists do: open a list by its card or its name, make one, pin it, and save a ready-made one. */
+internal class MyListsEvents(val open: (WorkList) -> Unit, val openNamed: (String) -> Unit, val create: suspend (String) -> String, val pin: (WorkList, Boolean) -> Unit, val save: (WorkList) -> Unit)
 
 /**
- * Library's My lists (docs/ui.md): the user's lists of works as cards with covers, the pinned ones first, under a search and a sort. [lists] is null
+ * Library's My lists (docs/ui.md): the user's lists of works and the ready-made ones as cards with covers, the pinned ones first, under a search, a sort and chips for what fills them. [lists] is null
  * until the works are known, and [collection] tells what is known of the works on the covers.
  */
 @Composable
@@ -102,7 +115,7 @@ internal fun MyListsScreen(lists: List<WorkList>?, collection: TrackingUiState, 
     val scroll = rememberBarScroll(if (searching.open) BarKind.Search else BarKind.Small, LibraryRoute)
     val grid = rememberLazyGridState()
     ScrollToTopOnReselect(LibraryRoute, grid)
-    val shown = remember(lists, state.query, state.sort) { lists?.named(state.query)?.inOrder(state.sort) }
+    val shown = remember(lists, state.query, state.sort, state.filter) { lists?.filledBy(state.filter)?.named(state.query)?.inOrder(state.sort) }
     val hasLists = !lists.isNullOrEmpty()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -111,6 +124,7 @@ internal fun MyListsScreen(lists: List<WorkList>?, collection: TrackingUiState, 
                 bar.onBack,
                 search = if (hasLists) search.spec(stringResource(Res.string.tracking_search, bar.title.replaceFirstChar { it.lowercase() }), toggle = searching) else null,
                 scroll = scroll,
+                under = { FillChips(lists.orEmpty(), state.filter, viewModel::fillBy) },
             ) { if (hasLists) ListSortAction(state.sort, viewModel::sortBy) }
             Box(Modifier.fillMaxSize().barScroll(scroll)) {
                 when {
@@ -145,6 +159,20 @@ internal fun MyListsScreen(lists: List<WorkList>?, collection: TrackingUiState, 
     }
 }
 
+/** The chips that part the lists by what fills them, once there are lists of both sorts. */
+@Composable
+private fun FillChips(lists: List<WorkList>, picked: ListFilter, onPick: (ListFilter) -> Unit) {
+    val hand = lists.count { it.kind == WorkListKind.HAND }
+    if (hand == 0 || hand == lists.size) return
+    val margin = LocalGridMargin.current
+    val choices = listOf(
+        Choice(ListFilter.ALL, stringResource(CoreRes.string.feed_kind_all), "lists-filter-ALL", lists.size),
+        Choice(ListFilter.HAND, stringResource(Res.string.lists_by_hand), "lists-filter-HAND", hand, Icons.Outlined.Checklist),
+        Choice(ListFilter.RULES, stringResource(Res.string.lists_by_rules), "lists-filter-RULES", lists.size - hand, Icons.Outlined.AutoAwesome),
+    )
+    ChoiceChips(choices, picked, onPick, startMargin = margin, endMargin = margin)
+}
+
 @Composable
 private fun ListSortAction(sort: ListSort, onSort: (ListSort) -> Unit) = SortAction(
     listOf(
@@ -159,7 +187,8 @@ private fun ListSortAction(sort: ListSort, onSort: (ListSort) -> Unit) = SortAct
 @Composable
 private fun ListGrid(lists: List<WorkList>, collection: TrackingUiState, state: LazyGridState, events: MyListsEvents) = Box(Modifier.fillMaxSize()) {
     val margin = LocalGridMargin.current
-    val (pinned, others) = lists.partition { it.pinned }
+    val (ready, own) = lists.partition { it.kind == WorkListKind.READY }
+    val (pinned, others) = own.partition { it.pinned }
     LazyVerticalGrid(
         GridCells.Adaptive(ListCardMin * fontGrowth()),
         Modifier.fillMaxSize(),
@@ -173,16 +202,25 @@ private fun ListGrid(lists: List<WorkList>, collection: TrackingUiState, state: 
         items(pinned, key = { it.id }, contentType = { "list" }) { ListCard(it, collection, events) }
         if (pinned.isNotEmpty() && others.isNotEmpty()) item("others", { GridItemSpan(maxLineSpan) }, contentType = "heading") { CollectionHeading(stringResource(Res.string.lists_others), Modifier.padding(top = Spacing.sm)) }
         items(others, key = { it.id }, contentType = { "list" }) { ListCard(it, collection, events) }
+        if (ready.isNotEmpty()) item("ready", { GridItemSpan(maxLineSpan) }, contentType = "heading") { CollectionHeading(stringResource(Res.string.lists_ready), Modifier.padding(top = Spacing.sm)) }
+        items(ready, key = { it.id }, contentType = { "list" }) { ListCard(it, collection, events) }
     }
     ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
 }
 
-/** A list's covers, its name and how many works it holds; a right click pins it or lets it go, as the menu of its page does. */
+/** A list's covers, its name, how many works it holds and what fills it; a right click pins it or lets it go, or saves a ready-made one. */
 @Composable
 private fun ListCard(list: WorkList, collection: TrackingUiState, events: MyListsEvents) = ContextMenuBox({ close ->
-    PinItem(list.pinned) { pinned ->
-        close()
-        events.pin(list, pinned)
+    if (list.kind == WorkListKind.READY) {
+        OverflowItem(stringResource(Res.string.lists_save), Icons.Outlined.BookmarkAdd) {
+            close()
+            events.save(list)
+        }
+    } else {
+        PinItem(list.pinned) { pinned ->
+            close()
+            events.pin(list, pinned)
+        }
     }
 }) { right ->
     Surface({ events.open(list) }, right.fillMaxWidth().testTag("list-card"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -192,9 +230,20 @@ private fun ListCard(list: WorkList, collection: TrackingUiState, events: MyList
                 Text(list.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (list.pinned) Icon(Icons.Default.PushPin, stringResource(Res.string.lists_pinned), Modifier.padding(start = Spacing.xs).size(16.dp), tint = MaterialTheme.colorScheme.primary)
             }
-            Text(pluralStringResource(Res.plurals.tracking_count_works, list.count, list.count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (list.kind == WorkListKind.HAND) Icons.Outlined.Checklist else Icons.Outlined.AutoAwesome, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(list.summary(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
+}
+
+/** How many works a list holds and what fills it, or that this device cannot show it. */
+@Composable
+private fun WorkList.summary(): String = if (blocked) {
+    stringResource(Res.string.lists_blocked)
+} else {
+    stringResource(if (kind == WorkListKind.HAND) Res.string.lists_count_by_hand else Res.string.lists_count_by_rules, pluralStringResource(Res.plurals.tracking_count_works, count, count))
 }
 
 /** The covers side by side; a place with no work to fill it stays blank, so every card is as tall as the next. */

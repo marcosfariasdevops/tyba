@@ -305,11 +305,11 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val saved by viewModel.savedViews.collectAsStateWithLifecycle()
     // why: a status or a tag is a list of its own already, so only All works has saved views
     val views = rememberSavedViewsPicker(saved, viewModel.viewEvents, COLLECTION_TAG).takeIf { list == CollectionList() }
-    val offers = remember(list, all, filter.facets, draft) { collectionOffers(list, all, listOfNotNull(filter.facets, draft)) }
+    val offers = remember(list, all, filter.facets, draft, state.facts) { collectionOffers(list, all, listOfNotNull(filter.facets, draft), state.facts) }
     val margin = LocalGridMargin.current
     // why: a blocked view shows no works, and counting them would read as if it did
     val blocked = views?.views?.blocked == true
-    if (state.stats && !blocked) return TrackingStatsPage(state.rows.orEmpty().collection(CollectionFilter(list.copy(status = null), filter.facets.clear(FacetKind.STATUS))), state::scaleOf) { viewModel.showStats(false) }
+    if (state.stats && !blocked) return TrackingStatsPage(state.rows.orEmpty().collection(filter.copy(list = list.copy(status = null), facets = filter.facets.clear(FacetKind.STATUS))), state::scaleOf) { viewModel.showStats(false) }
     val sort = state.sort
     val shown = remember(all, filter, sort) { all.collection(filter, sort) }
     val continuing = remember(state.continuing, shown, filter) { state.continuing.continuing(filter, shown) }
