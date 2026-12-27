@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
@@ -57,14 +58,14 @@ import org.jetbrains.compose.resources.stringResource
  * It reads the content gate itself and draws nothing for a hidden or blurred object, whose synopsis, tags and facts would tell what it is.
  */
 @Composable
-fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier = Modifier) {
+fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier = Modifier, maxWidth: Dp = Sizes.textMax) {
     val about = model.about ?: return
     if (model.identity.visibility() != ContentVisibility.SHOW) return
     val synopsis = about.synopsis?.takeIf { it.text.isNotBlank() }
     val parts = about.parts.filter { it.synopsis.text.isNotBlank() }
     val style = if (titled) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge
-    // why: a line of text past about 60 characters is hard to follow, so a wide page keeps a column
-    Column(modifier.widthIn(max = Sizes.textMax).padding(bottom = Spacing.lg).testTag("detail-about")) {
+    // why: a line of text past about 60 characters is hard to follow, so a wide page keeps a column; a pane the user resizes passes its own
+    Column(modifier.widthIn(max = maxWidth).padding(bottom = Spacing.lg).testTag("detail-about")) {
         synopsis?.let { s ->
             if (s.work != null) {
                 SectionHeader(stringResource(CoreRes.string.detail_about_work, s.work), inset = 0.dp)
