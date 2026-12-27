@@ -18,19 +18,15 @@ private const val TAG_MARK_PREFIX = "lists.mark.tag:"
 private const val VIEW_MARK_PREFIX = "lists.mark.view:"
 
 /** The mark of the list called [name], one synced row for each list, so two devices that mark two lists keep both (ADR 0025); null while it has none. */
-internal fun listMarkPref(name: String): Pref<ListMark?> = markPref(TAG_MARK_PREFIX + name)
+internal fun listMarkPref(name: String): Pref<ListMark?> = Pref(TAG_MARK_PREFIX + name, PrefScope.SYNCED, null, ::markText, ::markOf)
 
 /** The mark of the list by rules that the saved view [id] is; null while it is not pinned. */
-internal fun viewMarkPref(id: String): Pref<ListMark?> = markPref(VIEW_MARK_PREFIX + id)
+internal fun viewMarkPref(id: String): Pref<ListMark?> = Pref(VIEW_MARK_PREFIX + id, PrefScope.SYNCED, null, ::markText, ::markOf)
 
-private fun markPref(key: String): Pref<ListMark?> = Pref(
-    key,
-    PrefScope.SYNCED,
-    null,
-    { lenientJson.encodeToString(ListMark.serializer(), it ?: ListMark()) },
-    // why: a value this version cannot read still marks a list, which would be gone with nothing in it otherwise
-    { runCatching { lenientJson.decodeFromString(ListMark.serializer(), it) }.getOrDefault(ListMark()) },
-)
+private fun markText(mark: ListMark?): String = lenientJson.encodeToString(ListMark.serializer(), mark ?: ListMark())
+
+// why: a value this version cannot read still marks a list, which would be gone with nothing in it otherwise
+private fun markOf(text: String): ListMark = runCatching { lenientJson.decodeFromString(ListMark.serializer(), text) }.getOrDefault(ListMark())
 
 /** The marks among these settings rows, by the name of their list. */
 internal fun Map<String, String>.listMarks(): Map<String, ListMark> = keys.filter { it.startsWith(TAG_MARK_PREFIX) }
