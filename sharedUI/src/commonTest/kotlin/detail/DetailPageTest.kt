@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -53,6 +54,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
@@ -128,6 +130,20 @@ class DetailPageTest : UiTest() {
         onNode(hasTestTag("detail-synopsis") and hasAnyAncestor(hasTestTag("t-header-pane"))).assertExists()
         onNode(hasText("Row 1") and hasAnyAncestor(hasTestTag("t-main-pane"))).assertExists()
         onAllNodesWithTag("detail-header").assertCountEquals(1)
+    }
+
+    @Test fun thePanesAboutFollowsTheWidthItIsDraggedTo() = runComposeUiTest(1300, 900) {
+        show { richDetail(it, calls) }
+        onNodeWithTag("t-pane-handle").performTouchInput {
+            down(center)
+            moveBy(Offset(-300f, 0f))
+            up()
+        }
+        waitForIdle()
+        val pane = onNodeWithTag("t-header-pane").getUnclippedBoundsInRoot()
+        val about = onNodeWithTag("detail-about").getUnclippedBoundsInRoot()
+        assertTrue(pane.right - pane.left > 600.dp, "the handle did not widen the pane")
+        assertEquals((pane.right - pane.left - 32.dp).value, (about.right - about.left).value, 1f)
     }
 
     @Test fun aMediumPageIsOneColumnWithTabs() = runComposeUiTest(700, 1000) {
