@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
@@ -107,6 +109,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberFilterTap
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_blocked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_count_by_rules
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_delete_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_delete_body_uncounted
@@ -114,6 +118,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_delete_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_rename
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_rules_summary
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_audiobooks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_books
@@ -233,7 +238,7 @@ private val TrackSort.label: StringResource get() = when (this) {
 }
 
 /** The section this list is the page of, or stands in. */
-private val CollectionList.section: LibrarySection get() = if (tag != null) LibrarySection.LISTS else LibrarySection.entries.firstOrNull { it.family != null && it.family == family } ?: LibrarySection.WORKS
+private val CollectionList.section: LibrarySection get() = if (tag != null || rules != null) LibrarySection.LISTS else LibrarySection.entries.firstOrNull { it.family != null && it.family == family } ?: LibrarySection.WORKS
 
 /** What the list is called: its tag, its status in the words of [type], its type of media, or All works. */
 @Composable
@@ -286,7 +291,8 @@ internal fun CollectionContinue(items: List<ContinueItem>, state: TrackingUiStat
 /**
  * The saved works of [list] (docs/library.md): a Continue row of what was opened last, over a poster grid, both as the content gate leaves them. The search, the filters (media, status, tag and source, each
  * offered when it has something to choose), a sort and Statistics work on the saved works alone. An entry to continue goes to [onPlay]. One of the user's
- * lists, which is a tag, is also pinned, renamed and deleted here; [onTag] moves to the renamed one, or away (null) once it is gone. With [startSearch] the list opens on its search, and [onSearchStarted] says it did.
+ * lists, which is a tag, is also pinned, renamed and deleted here; [onTag] moves to the renamed one, or away (null) once it is gone. A list its rules fill finds its works by them, says so under its
+ * title, and keeps a sort of its own. With [startSearch] the list opens on its search, and [onSearchStarted] says it did.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -298,14 +304,17 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val state = remember(stored, gate) { stored.shown(gate) }
     val tag = list.tag
     val onTagNow by rememberUpdatedState(onTag)
-    DisposableEffect(rows, stored.marks, tag) {
-        if (tag != null && rows != null && !stored.hasList(tag)) onTagNow(null)
+    val rules = if (list.rules == null) null else rememberAllLists(stored, gate)?.firstOrNull { it.id == list.rules }
+    val gone = rows != null && if (tag != null) !stored.hasList(tag) else list.rules != null && rules == null
+    DisposableEffect(gone) {
+        if (gone) onTagNow(null)
         onDispose {}
     }
     val scope = rememberCoroutineScope()
     val runner = rememberActionRunner()
     // why: everything in the list before the chips narrow it, so the chips offer what the list holds
-    val all = remember(state.rows, list) { state.rows.orEmpty().collection(CollectionFilter(list)) }
+    val held = if (list.rules == null) state.rows.orEmpty() else rules?.works.orEmpty()
+    val all = remember(held, list) { held.collection(CollectionFilter(list)) }
     val filter = state.filter(list)
     val draft = state.draft(list)
     val saved by viewModel.savedViews.collectAsStateWithLifecycle()
@@ -315,16 +324,18 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val margin = LocalGridMargin.current
     // why: a blocked view shows no works, and counting them would read as if it did
     val blocked = views?.views?.blocked == true
-    if (state.stats && !blocked) return TrackingStatsPage(state.rows.orEmpty().collection(filter.copy(list = list.copy(status = null), facets = filter.facets.clear(FacetKind.STATUS))), state::scaleOf) { viewModel.showStats(false) }
-    val sort = state.sort
+    if (state.stats && !blocked) return TrackingStatsPage(held.collection(filter.copy(list = list.copy(status = null), facets = filter.facets.clear(FacetKind.STATUS))), state::scaleOf) { viewModel.showStats(false) }
+    // why: a list by rules has the order it was saved with, and a change of it here is not one to All works
+    var rulesSort by rememberSaveable { mutableStateOf<TrackSort?>(null) }
+    val sort = if (list.rules == null) state.sort else rulesSort ?: rules?.query?.collectionSort() ?: TrackSort.UPDATED
     val shown = remember(all, filter, sort) { all.collection(filter, sort) }
     val continuing = remember(state.continuing, shown, filter) { state.continuing.continuing(filter, shown) }
     val continueRow: @Composable () -> Unit = { CollectionContinue(continuing, state, margin, onPlay, viewModel::next) }
     val family = list.family
     val type = if (family != null) family.types.firstOrNull() ?: ContentType.VIDEO else remember(all, filter.facets) { all.collection(CollectionFilter(facets = filter.facets.only(FacetKind.MEDIA))).oneType() }
-    val title = list.title(type)
+    val title = rules?.name ?: list.title(type)
     // why: "Search all works" reads as one phrase, while a tag keeps the spelling the user gave it
-    val searched = if (tag == null) title.replaceFirstChar { it.lowercase() } else title
+    val searched = if (tag == null && rules == null) title.replaceFirstChar { it.lowercase() } else title
     val search = rememberBarSearch(viewModel.query(list)) { viewModel.search(list, it) }
     val searching = rememberSearchToggle(search)
     val startedNow by rememberUpdatedState(onSearchStarted)
@@ -339,12 +350,12 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val filterLabel = stringResource(if (views == null) CoreRes.string.filter_title else CoreRes.string.filter_view_title)
     // why: the editor's pane can move the icon between the bar and the chips, and one icon is what takes the focus back when it closes
     val filterAction = remember { movableContentOf<Int, Boolean, String, () -> Unit> { count, open, label, toggle -> FilterAction(count, open, COLLECTION_TAG, toggle, label) } }
-    val action: (@Composable () -> Unit)? = if (offers.isEmpty()) null else ({ filterAction(filter.facets.besideChips().activeCount, draft != null, filterLabel, toggleEditor) })
+    val action: (@Composable () -> Unit)? = if (offers.isEmpty() || list.rules != null) null else ({ filterAction(filter.facets.besideChips().activeCount, draft != null, filterLabel, toggleEditor) })
     val statuses = offers[FacetKind.STATUS].orEmpty().mapNotNull { value -> TrackStatus.entries.firstOrNull { it.name == value.id } }
     // why: a chip counts what picking it would list, so the status picked now does not narrow the numbers
-    val counts = remember(state.rows, filter) { state.rows.orEmpty().collection(filter.copy(facets = filter.facets.clear(FacetKind.STATUS))).groupingBy { it.status }.eachCount() }
-    // why: a phone's bar keeps its room for the title, and the chips have a line of their own under it
-    val underBar = statuses.isNotEmpty() && !paneSizeClass(width).atLeastMedium
+    val counts = remember(held, filter) { held.collection(filter.copy(facets = filter.facets.clear(FacetKind.STATUS))).groupingBy { it.status }.eachCount() }
+    // why: a phone's bar keeps its room for the title, as any bar does for the rules under one, and the chips have a line of their own under it
+    val underBar = statuses.isNotEmpty() && (list.rules != null || !paneSizeClass(width).atLeastMedium)
     val chips: @Composable () -> Unit = { CollectionStatusChips(statuses, counts.takeUnless { blocked }, filter.facets, type, { viewModel.pickStatus(list, it) }, action.takeIf { underBar }) }
     val under: @Composable () -> Unit = {
         if (underBar) chips()
@@ -360,9 +371,25 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val wide = paneSizeClass(width).atLeastExpanded
     var tap by rememberFilterTap(draft != null)
     val editor: @Composable () -> Unit = { CollectionFilterPanel(offers, draft ?: filter.facets, tap, type, state.installed, viewModel::edit) }
+    val own = when {
+        tag != null -> OwnList(
+            tag,
+            stored.marks[tag]?.pinned == true,
+            { viewModel.pinList(tag, it) },
+            { name ->
+                viewModel.renameTag(tag, name)
+                onTag(name)
+            },
+            { viewModel.deleteTag(tag) },
+        )
+
+        rules?.kind == WorkListKind.RULES -> OwnList(rules.name, rules.pinned, { viewModel.pinRules(rules.key, it) }, { viewModel.viewEvents.rename(rules.key, it) }, { viewModel.viewEvents.delete(rules.key) })
+
+        else -> null
+    }
     Column(Modifier.fillMaxSize()) {
-        AppBar(title, bar.onBack, filters = chips.takeIf { statuses.isNotEmpty() && !underBar }, search = search.spec(stringResource(Res.string.tracking_search, searched), toggle = searching), scroll = scroll, under = under) {
-            CollectionActions(sort, viewModel::sortBy, action.takeUnless { underBar }, { viewModel.showStats(true) }, statsEnabled = !blocked, listActions = if (tag == null) null else ListActions(stored.marks[tag]?.pinned == true, { viewModel.pinList(tag, it) }, { viewModel.renaming(true) }) { viewModel.deleting(true) })
+        AppBar(title, bar.onBack, filters = chips.takeIf { statuses.isNotEmpty() && !underBar }, search = search.spec(stringResource(Res.string.tracking_search, searched), toggle = searching), scroll = scroll, subtitle = rules?.takeUnless { it.blocked }?.subtitle(type, state.installed), under = under) {
+            CollectionActions(sort, { if (list.rules == null) viewModel.sortBy(it) else rulesSort = it }, action.takeUnless { underBar }, { viewModel.showStats(true) }, statsEnabled = !blocked, listActions = own?.let { ListActions(it.pinned, it.pin, { viewModel.renaming(true) }) { viewModel.deleting(true) } })
         }
         val grid = rememberLazyGridState()
         ScrollToTopOnReselect(LibraryRoute, grid)
@@ -379,10 +406,21 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
 
                 views?.views?.blocked == true -> BlockedViewState(views)
 
+                rules?.blocked == true -> EmptyState(list.section.icon, stringResource(Res.string.lists_blocked))
+
                 shown.isEmpty() -> Column(Modifier.fillMaxSize()) {
                     if (continuing.isNotEmpty()) Box(Modifier.padding(start = margin, end = margin, top = Spacing.sm)) { continueRow() }
                     if (all.isEmpty()) {
-                        GateOrEmpty(stored.hiddenBy(gate, list), viewModel::turnSfwOff) { EmptyState(list.section.icon, stringResource(if (tag == null) Res.string.tracking_empty else Res.string.lists_empty)) }
+                        GateOrEmpty(if (list.rules == null) stored.hiddenBy(gate, list) else null, viewModel::turnSfwOff) {
+                            val empty = if (tag != null) {
+                                Res.string.lists_empty
+                            } else if (list.rules != null) {
+                                Res.string.tracking_no_match
+                            } else {
+                                Res.string.tracking_empty
+                            }
+                            EmptyState(list.section.icon, stringResource(empty))
+                        }
                     } else {
                         EmptyState(
                             list.section.icon,
@@ -427,32 +465,31 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     }
     if (views != null) SavedViewsDialogs(views)
     if (!wide && draft != null) FilterEditorSheet(COLLECTION_TAG, tap, { tap = it }, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor, intro = viewPanel) { editor() }
-    if (tag != null && state.renaming) {
+    if (own != null && state.renaming) {
         PlaylistNameDialog(
             stringResource(Res.string.lists_rename),
-            tag,
+            own.name,
             stringResource(CoreRes.string.common_save),
             Icons.Default.Check,
             { name ->
                 scope.launch {
-                    viewModel.renameTag(tag, name)
-                    onTag(name)
+                    own.rename(name)
                 }
             },
             { viewModel.renaming(false) },
             label = stringResource(Res.string.lists_name),
         )
     }
-    if (tag != null && state.deleting) {
+    if (own != null && state.deleting) {
         ConfirmDialog(
-            title = stringResource(Res.string.lists_delete_title, tag),
+            title = stringResource(Res.string.lists_delete_title, own.name),
             // why: the works the content gate hides leave the list too, so a count of the shown ones would be wrong
-            text = if (rows.orEmpty().count { tag in it.tagList } > all.size) stringResource(Res.string.lists_delete_body_uncounted) else pluralStringResource(Res.plurals.lists_delete_body, all.size, all.size),
+            text = if (rules != null || rows.orEmpty().count { own.name in it.tagList } > all.size) stringResource(Res.string.lists_delete_body_uncounted) else pluralStringResource(Res.plurals.lists_delete_body, all.size, all.size),
             confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
             onConfirm = {
                 scope.launch {
-                    viewModel.deleteTag(tag)
+                    own.delete()
                     onTag(null)
                 }
             },
@@ -463,6 +500,17 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
 
 /** The page of this work. */
 internal fun TrackedWork.route(): SeriesRoute = SeriesRoute(source, seriesId, title, poster)
+
+/** The list the page shows when it is one the user made, by hand or by rules, and what changes it. */
+private class OwnList(val name: String, val pinned: Boolean, val pin: (Boolean) -> Unit, val rename: suspend (String) -> Unit, val delete: suspend () -> Unit)
+
+/** What fills this list and how many works it holds; [type] words its statuses. */
+@Composable
+private fun WorkList.subtitle(type: ContentType?, installed: List<InstalledExtension>): String {
+    val rules = rulesText(query, type, installed)
+    val works = worksCount(null, count)
+    return if (rules.isEmpty()) stringResource(Res.string.lists_count_by_rules, works) else stringResource(Res.string.lists_rules_summary, rules, works)
+}
 
 /** What one of the user's lists does as a whole: a pin ([pinned] or not), a new name, and its deletion. */
 private class ListActions(val pinned: Boolean, val onPin: (Boolean) -> Unit, val onRename: () -> Unit, val onDelete: () -> Unit)

@@ -160,7 +160,7 @@ val FacetValue.slug: String get() = "${if (kind == FacetKind.WORK_TAG) "tag" els
 
 /** What every list calls the facet [kind]. */
 @Composable
-private fun facetTitle(kind: FacetKind): String = stringResource(
+fun facetTitle(kind: FacetKind): String = stringResource(
     when (kind) {
         FacetKind.MEDIA -> CoreRes.string.filter_type
         FacetKind.GROUP -> CoreRes.string.filter_group

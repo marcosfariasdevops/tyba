@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedMonthYear
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
@@ -32,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.family
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.slug
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.summary
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toFacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rule_added_chip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rule_finished_chip
@@ -82,13 +84,23 @@ private fun appliedFilters(picks: FacetSelection, type: ContentType?, installed:
     return picks.summary { names.getValue(it) }.map { AppliedFilter(it.value, it.value.slug, it.label, it.polarity == Polarity.EXCLUDE) }
 }
 
+/** What [query] asks of the saved works in words, to read on in a sentence: a tag, a source and a search keep the spelling they have. */
+@Composable
+internal fun rulesText(query: ViewQuery, type: ContentType?, installed: List<InstalledExtension>): String {
+    val picks = appliedFilters(query.facets.toFacetSelection(), type, installed).map { filter ->
+        val label = filter.label()
+        if (!filter.excluded && filter.choice.kind in setOf(FacetKind.WORK_TAG, FacetKind.SOURCE)) label else label.replaceFirstChar { it.lowercase() }
+    }
+    return (picks + listOfNotNull(query.text?.let { "“$it”" })).joinToString()
+}
+
 /** The body of the collection's filter editor: every value of [offers] by facet, with what [draft] says of it. A tap stages what [tap] says through [onSet]. */
 @Composable
 internal fun CollectionFilterPanel(offers: Map<FacetKind, List<FacetValue>>, draft: FacetSelection, tap: Polarity, type: ContentType?, installed: List<InstalledExtension>, onSet: (FacetValue, Polarity?) -> Unit) = FacetPanel(offers, draft, tap, COLLECTION_TAG, onSet) { it.name(type, installed) }
 
 /** What the collection calls this value of one of its facets. */
 @Composable
-private fun FacetValue.name(type: ContentType?, installed: List<InstalledExtension>): String = when (kind) {
+internal fun FacetValue.name(type: ContentType?, installed: List<InstalledExtension>): String = when (kind) {
     FacetKind.MEDIA -> family?.let { stringResource(it.label) } ?: id
     FacetKind.STATUS -> TrackStatus.entries.firstOrNull { it.name == id }?.let { trackStatusLabel(it, type) } ?: id
     FacetKind.SOURCE -> sourceLabel(id, installed)

@@ -140,6 +140,7 @@ internal fun LibraryScreen(
     val lists = rememberAllLists(collection, gate)
     val section = state.picked ?: state.start
     val tag = state.tag
+    val rules = state.rules
     var searchAll by remember { mutableStateOf(false) }
     val sectionState = rememberSaveableStateHolder()
     val select = viewModel::select
@@ -148,15 +149,19 @@ internal fun LibraryScreen(
     val listEvents = remember(viewModel, tracking) {
         MyListsEvents(
             open = { list ->
-                if (list.kind == WorkListKind.HAND) {
-                    viewModel.pickTag(list.key)
-                } else {
-                    tracking.openRules(list)
-                    select(LibrarySection.WORKS)
+                when {
+                    list.kind == WorkListKind.HAND -> viewModel.pickTag(list.key)
+
+                    // why: All works says what such a list lost and lets its view be changed or deleted
+                    list.blocked -> {
+                        tracking.openBlocked(list)
+                        select(LibrarySection.WORKS)
+                    }
+
+                    else -> viewModel.pickRules(list.id)
                 }
             },
-            openNamed = viewModel::pickTag,
-            create = tracking::createList,
+            create = { name, picks -> if (picks == null) viewModel.pickTag(tracking.createList(name)) else viewModel.pickRules(tracking.createRules(name, picks)) },
             pin = { list, pinned -> if (list.kind == WorkListKind.HAND) tracking.pinList(list.key, pinned) else tracking.pinRules(list.key, pinned) },
             save = tracking::saveRules,
         )
@@ -214,15 +219,15 @@ internal fun LibraryScreen(
                 val bar = SectionBar(stringResource(shown.label), pane.back)
                 val width = pane.width
                 // why: each list keeps its own place, and the page of them all has it back when one closes
-                sectionState.SaveableStateProvider(if (shown == LibrarySection.LISTS && tag != null) "${shown.name}/$tag" else shown.name) {
+                sectionState.SaveableStateProvider((tag ?: rules)?.takeIf { shown == LibrarySection.LISTS }?.let { "${shown.name}/$it" } ?: shown.name) {
                     when (shown) {
                         LibrarySection.TRACKING -> TrackingScreen(CollectionList(TrackStatus.CURRENT), width, bar, onPlay, viewModel::setTag)
 
-                        LibrarySection.LISTS -> if (tag == null) {
+                        LibrarySection.LISTS -> if (tag == null && rules == null) {
                             MyListsScreen(lists, collection, bar, listEvents)
                         } else {
                             BackHandler { viewModel.setTag(null) }
-                            TrackingScreen(CollectionList(tag = tag), width, SectionBar(bar.title) { viewModel.setTag(null) }, onPlay, viewModel::setTag)
+                            TrackingScreen(CollectionList(tag = tag, rules = rules), width, SectionBar(bar.title) { viewModel.setTag(null) }, onPlay, viewModel::setTag)
                         }
 
                         LibrarySection.QUEUE -> QueueScreen(onPlay, onShowPlayer, width, bar)

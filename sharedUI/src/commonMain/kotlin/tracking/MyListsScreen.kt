@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -54,7 +53,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SortAction
@@ -66,13 +64,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Choice
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.ChoiceChips
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_blocked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_by_hand
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_by_rules
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_count_by_hand
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_count_by_rules
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_no_match
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_none
@@ -90,7 +88,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_search
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_create
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -99,8 +96,8 @@ import org.koin.compose.viewmodel.koinViewModel
 /** The narrowest card of a list: its three covers and a name, two across a phone. */
 private val ListCardMin = 160.dp
 
-/** What the cards of My lists do: open a list by its card or its name, make one, pin it, and save a ready-made one. */
-internal class MyListsEvents(val open: (WorkList) -> Unit, val openNamed: (String) -> Unit, val create: suspend (String) -> String, val pin: (WorkList, Boolean) -> Unit, val save: (WorkList) -> Unit)
+/** What the cards of My lists do: open a list, make one by hand or, with rules, of what fits them, and open it, pin it, and save a ready-made one. */
+internal class MyListsEvents(val open: (WorkList) -> Unit, val create: suspend (name: String, rules: FacetSelection?) -> Unit, val pin: (WorkList, Boolean) -> Unit, val save: (WorkList) -> Unit)
 
 /**
  * Library's My lists (docs/ui.md): the user's lists of works and the ready-made ones as cards with covers, the pinned ones first, under a search, a sort and chips for what fills them. [lists] is null
@@ -147,15 +144,7 @@ internal fun MyListsScreen(lists: List<WorkList>?, collection: TrackingUiState, 
         CreateExtendedFab(stringResource(Res.string.lists_new), { viewModel.creating(true) })
     }
     if (state.creating) {
-        PlaylistNameDialog(
-            stringResource(Res.string.lists_new),
-            "",
-            stringResource(CoreRes.string.playlists_create),
-            Icons.Default.Add,
-            { name -> scope.launch { events.openNamed(events.create(name)) } },
-            { viewModel.creating(false) },
-            label = stringResource(Res.string.lists_name),
-        )
+        NewListDialog(collection, { name, rules -> scope.launch { events.create(name, rules) } }) { viewModel.creating(false) }
     }
 }
 

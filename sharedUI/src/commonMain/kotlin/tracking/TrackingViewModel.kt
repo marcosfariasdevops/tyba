@@ -274,21 +274,23 @@ internal class TrackingViewModel(
 
     private fun openView(id: String?) {
         val query = if (id == null) ViewQuery() else viewEvents.stored.value.firstOrNull { it.id == id }?.query ?: return
-        show(query, id.orEmpty())
-    }
-
-    /** Has All works show [query], as the saved view [id] or, with an empty one, as no view. */
-    private fun show(query: ViewQuery, id: String) {
         closeEditor()
-        activeView.value = id
+        activeView.value = id.orEmpty()
         keep(query.collectionFilter())
         sortBy(query.collectionSort())
     }
 
-    /** Has All works show [list], one by rules or a ready-made one. */
-    fun openRules(list: WorkList) {
+    /** Has All works show the view of [list], one by rules that this device cannot show. */
+    fun openBlocked(list: WorkList) {
         showStats(false)
-        if (list.kind == WorkListKind.RULES) openView(list.key) else show(list.query, "")
+        openView(list.key)
+    }
+
+    /** Makes the list [name] of the works that fit [picks] and returns its [WorkList.id], once the state holds it, as [createList] does. */
+    suspend fun createRules(name: String, picks: FacetSelection): String {
+        val id = views.create(ViewSurface.COLLECTION, name, ViewQuery(picks.toViewFacets(), sort = TrackSort.UPDATED.name))
+        uiState.first { state -> state.views.any { it.id == id } }
+        return workListId(WorkListKind.RULES, id)
     }
 
     /** Keeps the ready-made [list] as one by rules. */
@@ -464,13 +466,15 @@ internal class TrackingViewModel(
         // why: a saved state may name a value a later version dropped, which reads as nothing picked
         fun sortOf(name: String): TrackSort = TrackSort.entries.firstOrNull { it.name == name } ?: TrackSort.UPDATED
 
-        // why: a list has a status or a family and never both, and no name is one of each, so they share a line
-        fun saved(filter: CollectionFilter): ArrayList<String> = ArrayList(listOf(filter.list.status?.name ?: filter.list.family?.name.orEmpty(), filter.list.tag.orEmpty(), filter.query) + filter.facets.toLines())
+        // why: a list has a status, a family or rules and never two of them, and no name is one of each, so they share a line
+        fun saved(filter: CollectionFilter): ArrayList<String> = ArrayList(listOf(filter.list.status?.name ?: filter.list.family?.name ?: filter.list.rules.orEmpty(), filter.list.tag.orEmpty(), filter.query) + filter.facets.toLines())
 
         fun filterOf(saved: List<String>): CollectionFilter {
             val status = TrackStatus.entries.firstOrNull { it.name == saved.getOrNull(0) }
             val family = FeedKind.entries.firstOrNull { it.name == saved.getOrNull(0) }
-            return CollectionFilter(CollectionList(status, saved.getOrNull(1)?.ifEmpty { null }, family), facetSelectionOf(saved.drop(3)), saved.getOrNull(2).orEmpty())
+            // why: only the id of a list by rules has its kind and a colon before its key
+            val rules = saved.getOrNull(0)?.takeIf { ':' in it }
+            return CollectionFilter(CollectionList(status, saved.getOrNull(1)?.ifEmpty { null }, family, rules), facetSelectionOf(saved.drop(3)), saved.getOrNull(2).orEmpty())
         }
 
         fun draftOf(saved: List<String>): CollectionFilter? = if (saved.isEmpty()) null else filterOf(saved)

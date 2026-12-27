@@ -31,4 +31,13 @@
     <string name="lists_ready">Prontas</string>
     <string name="lists_top_rated">Mais bem avaliadas</string>
     <string name="lists_save">Salvar lista</string>
+    <string name="lists_pick_by_hand">Escolher à mão</string>
+    <string name="lists_rules_match">Obras que atendem a tudo isto</string>
+    <string name="lists_rule_tags">Suas tags</string>
+    <string name="lists_rule_any">Qualquer</string>
+    <plurals name="lists_matches">
+        <item quantity="one">Corresponde a %1$d obra</item>
+        <item quantity="other">Corresponde a %1$d obras</item>
+    </plurals>
+    <string name="lists_rules_summary">Por regras: %1$s · %2$s</string>
 </resources>

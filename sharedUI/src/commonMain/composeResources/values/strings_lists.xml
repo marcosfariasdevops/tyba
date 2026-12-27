@@ -31,4 +31,13 @@
     <string name="lists_ready">Ready-made</string>
     <string name="lists_top_rated">Top rated</string>
     <string name="lists_save">Save list</string>
+    <string name="lists_pick_by_hand">Pick by hand</string>
+    <string name="lists_rules_match">Works that match all of these</string>
+    <string name="lists_rule_tags">Your tags</string>
+    <string name="lists_rule_any">Any</string>
+    <plurals name="lists_matches">
+        <item quantity="one">Matches %1$d work</item>
+        <item quantity="other">Matches %1$d works</item>
+    </plurals>
+    <string name="lists_rules_summary">By rules: %1$s · %2$s</string>
 </resources>
