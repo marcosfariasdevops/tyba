@@ -99,6 +99,21 @@ class LibraryViewModelTest : UiTest() {
         assertEquals(LibrarySection.LISTS, vm.uiState.first { it.tag == null }.picked)
     }
 
+    @Test fun aListByRulesOpensInMyListsInPlaceOfTheOneMadeByHand() = runTest {
+        val handle = SavedStateHandle()
+        val vm = libraryViewModel(handle)
+        vm.pickTag("fav")
+        vm.pickRules("RULES:1")
+        val open = vm.uiState.first { it.rules != null }
+        assertEquals(LibraryUiState(LibrarySection.LISTS, onSection = true, rules = "RULES:1"), open)
+        assertEquals("RULES:1", libraryViewModel(SavedStateHandle.createHandle(handle.savedStateProvider().saveState(), null)).uiState.value.rules)
+        vm.pickTag("fav")
+        assertNull(vm.uiState.first { it.tag == "fav" }.rules)
+        vm.pickRules("RULES:1")
+        vm.setTag(null)
+        assertNull(vm.uiState.first { it.rules == null }.tag)
+    }
+
     @Test fun myListsOpensOnAllOfThemAndAnotherSectionLeavesTheOpenOne() = runTest {
         val vm = libraryViewModel()
         vm.pickTag("fav")
