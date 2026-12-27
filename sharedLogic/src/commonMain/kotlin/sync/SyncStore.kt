@@ -7,13 +7,20 @@ import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncLogEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareTo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.forgetFeedCheck
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -22,6 +29,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Clock
 
 /** One row's latest change as it travels to a peer. */
 @Serializable
@@ -32,7 +40,7 @@ public data class Change(
     val device: String,
     val deleted: Boolean,
     val row: String? = null,
-    /** The sender's log position of this change; the receiver keeps the highest as its cursor. */
+    /** The sender's log position of this change. A parent sent ahead of its rows has one past its page's `upTo`, which is what the receiver keeps as its cursor. */
     val seq: Long = 0,
 )
 
@@ -44,12 +52,45 @@ public data class Applied(
     val orphansRemoved: Int,
     // why: the lowest seq among changes rejected for a timestamp over a day ahead of this clock, so the cursor can stop before it; null when none
     val clockAheadSeq: Long? = null,
-    /** Changes whose row was left without its parent on a page that is not the last; not written, to be applied again with the next page. */
+    /**
+     * Changes that wait on a page that is not the last: a row whose parent is not here, and the deletion of a group, playlist or folder.
+     * Not written, to be applied again with the next page.
+     */
     val held: List<Change> = emptyList(),
 )
 
 /** Last writer wins: the later timestamp, then the greater device id, so every device picks the same row. */
 internal fun newer(ch: Change, local: SyncLogEntry): Boolean = ch.ts > local.ts || (ch.ts == local.ts && ch.device > local.device)
+
+private const val FOLLOW_STATES = "follow_states"
+
+// why: the times differ between devices that read the same feed, and the next full read keeps the ones stored
+private val FEED_TIMES = setOf("fetchedAtMillis", "firstSeenAtMillis")
+
+/** The RSS feed whose row a peer changed [from] (null: it was not here) [to] something else than other times, null for any other change. */
+private fun changedFeed(from: String?, to: String): String? {
+    if (from == to) return null
+    val row = parseRow(to)?.takeIf { it.stringValue("source") == RSS_SOURCE } ?: return null
+    return if (from?.let(::parseRow)?.minus(FEED_TIMES) == row.minus(FEED_TIMES)) null else row.stringValue("creatorId")
+}
+
+private fun JsonObject.flag(name: String): Boolean = this[name]?.jsonPrimitive?.contentOrNull.let { it == "1" || it == "true" }
+
+/** Positive when the peer's follow state wins: higher generation, then complete baseline, then later completed baseline time; 0 when equal, negative when the local row wins. */
+private fun followStateComparison(incoming: String, local: String): Int = run {
+    val a = rowParser.parseToJsonElement(incoming).jsonObject
+    val b = rowParser.parseToJsonElement(local).jsonObject
+    val ag = a["generation"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+    val bg = b["generation"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+    if (ag != bg) return@run ag.compareTo(bg)
+    val ac = a.flag("baselineComplete")
+    val bc = b.flag("baselineComplete")
+    if (ac != bc) return@run if (ac) 1 else -1
+    if (!ac) return@run 0
+    val at = a["baselineAtMillis"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: Long.MIN_VALUE
+    val bt = b["baselineAtMillis"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: Long.MIN_VALUE
+    at.compareTo(bt)
+}
 
 internal fun SyncLogEntry.toChange(): Change = Change(tbl, pk, ts, device, deleted, row, seq)
 
@@ -57,10 +98,18 @@ private val rowParser = Json { ignoreUnknownKeys = true }
 
 /**
  * The change log of device sync (ADR 0007) over the app's database: triggers record every change of a synced table,
- * [after] reads what a peer has not seen, and [apply] merges a peer's changes, last writer wins per row.
+ * [after] reads what a peer has not seen, and [apply] merges a peer's changes, last writer wins per row except
+ * `follow_states` (higher generation, then a completed baseline, then the later baseline) and `inbox_events` (an acknowledgement
+ * over a pending row, then the earlier acknowledgement; an undo follows the later write).
  */
-public class SyncStore(private val db: TybaDatabase, private val clock: () -> Long = { System.currentTimeMillis() }) {
+public class SyncStore(private val db: TybaDatabase, private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() }) {
     private val dao get() = db.sync()
+
+    /**
+     * The tables of the types turned back on, from before their entries get new numbers ([renumber], [distrust]) until the type is turned off again.
+     * A session that leaves them out, begun before the switch was stored, sends no further change: a later number would take the peer's cursor past them.
+     */
+    internal val returning: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
 
     public suspend fun enabled(): Boolean = dao.state() != null
 
@@ -98,14 +147,14 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     private suspend fun columns(c: PooledConnection, table: String): Columns = columnCache[table] ?: c.usePrepared("PRAGMA table_info(${quoted(table)})") { st ->
         val all = mutableListOf<String>()
-        val pk = sortedMapOf<Int, String>()
+        val pk = mutableListOf<Pair<Int, String>>()
         while (st.step()) {
             val name = st.getText(1)
             all += name
-            st.getLong(5).toInt().takeIf { it > 0 }?.let { pk[it] = name }
+            st.getLong(5).toInt().takeIf { it > 0 }?.let { pk += it to name }
         }
         check(all.isNotEmpty()) { "No table $table" }
-        Columns(all, pk.values.toList().ifEmpty { listOf("rowid") })
+        Columns(all, pk.sortedBy { it.first }.map { it.second }.ifEmpty { listOf("rowid") })
     }.also { columnCache[table] = it }
 
     public suspend fun lastSeq(): Long = dao.lastSeq()
@@ -119,8 +168,55 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         else -> dao.afterIn(seq, peer, tables.toList(), limit)
     }.map { it.toChange() }
 
+    /**
+     * The parents the rows of [page] point at whose own entry [after] returns only past [page]. Those in [seen] are left out, and every
+     * parent looked up is added to it. A group, playlist or folder is never among them: stored with only some of its children, a merge by name
+     * in the middle of the pull would delete it and lose the others.
+     */
+    internal suspend fun parentsLoggedLater(page: List<Change>, peer: String, tables: Set<String>, seen: MutableSet<RowKey>): List<Change> {
+        val upTo = page.last().seq
+        return parentsOf(page).flatten().filter { it.table in tables && !mergesByName(it.table) && seen.add(it) }
+            .mapNotNull { dao.entry(it.table, it.pk) }
+            .filter { it.seq > upTo && !it.deleted && it.ts > 0 && it.device != peer }
+            .map { it.toChange() }
+    }
+
+    /** The keys of the rows that each of [changes] points at, in the order of [changes]. */
+    internal suspend fun parentsOf(changes: List<Change>): List<List<RowKey>> {
+        val parents = List(changes.size) { mutableListOf<RowKey>() }
+        val tables = changes.withIndex().filter { it.value.row != null }.groupBy { it.value.table }
+        if (tables.isEmpty()) return parents
+        db.useReaderConnection { c ->
+            for ((table, rows) in tables) {
+                val keys = parentKeys(c, table)
+                if (keys.isEmpty()) continue
+                val list = rows.joinToString(",", "[", "]") { it.value.row.orEmpty() }
+                for (key in keys) {
+                    val from = columns(c, key.parent).pk.map { pk -> "json_extract(J.value, '$.${quoted(key.from[key.to.indexOf(pk)])}')" }
+                    c.usePrepared("SELECT J.key, json_array(${from.joinToString()}) FROM json_each(?1) J WHERE ${from.joinToString(" AND ") { "$it IS NOT NULL" }}") { st ->
+                        st.bindText(1, list)
+                        while (st.step()) parents[rows[st.getLong(0).toInt()].index] += RowKey(key.parent, st.getText(1))
+                    }
+                }
+            }
+        }
+        return parents
+    }
+
     /** How many changes of [tables] [after] would still return past [seq]. */
     public suspend fun count(seq: Long, peer: String, tables: Set<String>): Long = if (tables.isEmpty()) 0 else dao.countAfter(seq, peer, tables.toList())
+
+    /**
+     * A page of the full pull of [table]: its changes after [seq], whoever wrote them, of which about [left] remain.
+     */
+    internal suspend fun fullAfter(seq: Long, table: String, left: Long, limit: Int): List<Change> {
+        // why: a table that fits a page costs its own entries by the key's index and the whole log by seq; one of many pages costs every entry of it per page by the key's index
+        val page = if (left <= limit) dao.ofTable(seq, table, limit) else dao.afterIn(seq, EVERY_DEVICE, listOf(table), limit)
+        return page.map { it.toChange() }
+    }
+
+    /** How many changes of [tables] a full pull still sends past [seq], whoever wrote them. */
+    internal suspend fun countFull(seq: Long, tables: Set<String>): Long = if (tables.isEmpty()) 0 else dao.countOfTables(seq, tables.toList())
 
     public fun observeSize(): kotlinx.coroutines.flow.Flow<Long> = dao.observeSize()
 
@@ -273,11 +369,15 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     }
 
     /**
-     * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one.
+     * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one. There
+     * are two exceptions, while the local log entry is not distrusted (timestamp 0, which loses as for other tables). In
+     * `follow_states` a peer row wins on higher generation, then a completed baseline, then a later baseline. In `inbox_events` an
+     * acknowledgement wins over a pending row and the earlier acknowledgement over the later; an undo follows the later write.
      * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), and rows left without their
      * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
      * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
-     * next page, and nothing is merged, since a merge could delete a parent that a later page's children need.
+     * next page, and nothing is merged, since a merge could delete a parent that a later page's children need. A deletion of a group,
+     * playlist or folder waits there too: when a same-named row takes its place here, the merge moves the children the peer never had.
      */
     public suspend fun apply(changes: List<Change>, last: Boolean = true): Applied = db.useWriterConnection { tx ->
         tx.immediateTransaction {
@@ -290,10 +390,12 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             var clockAhead: Long? = null
             var newest = self.clock
             val written = mutableMapOf<Pair<String, String>, Change>()
+            val waiting = mutableListOf<Change>()
             val known = changes.filter { Tables.applyRank(it.table) != null }
             val ordered = known
                 .groupBy { it.table to it.pk }.values.map { same -> same.maxWith(compareBy<Change>({ it.ts }, { it.device })) }
-                .sortedWith(compareBy<Change>({ Tables.applyRank(it.table) }, { it.seq }))
+                // why: a deletion of a same-named row after the rows it may merge into, and the smallest id first, so a survivor that goes too is gone by then
+                .sortedWith(compareBy<Change>({ Tables.applyRank(it.table) }, { mergeableDeletion(it) ?: Long.MIN_VALUE }, { it.seq }))
             rejected += changes.size - known.size
             for (ch in ordered) {
                 if (ch.ts > clock() + MAX_FUTURE_MILLIS) {
@@ -302,13 +404,30 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     continue
                 }
                 val cols = columns(this, ch.table)
-                val pk = runCatching { normalizedPk(this, cols, ch.pk) }.getOrNull()
+                // why: a key a peer wrote that this build cannot read rejects the row; whatever the read throws on it is that row's failure, so it does not end the batch or the session before its cursor moves; a cancellation is not caught
+                val pk = runCatchingContained { normalizedPk(this, cols, ch.pk) }.getOrNull()
                 if (pk == null) {
                     rejected++
                     continue
                 }
                 val local = dao.entry(ch.table, pk)
-                if (local != null && !newer(ch, local)) {
+                if (!ch.deleted && ch.table == "inbox_events" && olderInboxGeneration(this, ch.row)) {
+                    skipped++
+                    continue
+                }
+                val inbox = if (ch.table == "inbox_events" && local != null && local.ts > 0) inboxChangeDecision(ch, local) else null
+                val follow = if (ch.table == FOLLOW_STATES && !ch.deleted && (local == null || local.ts > 0)) {
+                    currentRow(this, ch.table, cols, pk)?.let { current ->
+                        runCatchingContained { followStateComparison(ch.row ?: "{}", current) }.getOrNull()
+                    }
+                } else {
+                    null
+                }
+                if (inbox == false || (follow != null && follow < 0)) {
+                    skipped++
+                    continue
+                }
+                if (local != null && !newer(ch, local) && inbox != true && (follow == null || follow <= 0)) {
                     skipped++
                     // why: the peer deleted a row this device edited later; the cascade's child tombstones that follow would empty it, so its children are logged anew to win over them
                     if (ch.deleted && !local.deleted) relogChildren(this, ch.table, pk)
@@ -323,6 +442,19 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     rejected++
                     continue
                 }
+                val mergeable = if (local?.deleted == false) mergeableDeletion(ch) else null
+                if (mergeable != null) {
+                    // why: a peer interrupted in the middle of a pull may have merged the row with only some of its children (#2068), and deleting it
+                    // here would take the others; the merge below moves them instead. Only the last page tells whether the row it merges into is here
+                    if (!last) {
+                        waiting += ch
+                        continue
+                    }
+                    if (mergesAway(this, ch.table, mergeable)) {
+                        skipped++
+                        continue
+                    }
+                }
                 val row = if (ch.deleted) {
                     usePrepared("DELETE FROM ${quoted(ch.table)} WHERE ${pkMatch(cols, prefix = "")}") { st ->
                         st.bindText(1, pk)
@@ -336,17 +468,19 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                         continue
                     }
                     // why: a row that breaks a unique index other than the key (or a NOT NULL) is skipped, not fatal to the batch
-                    val wrote = runCatching {
+                    val wrote = runCatchingContained {
                         usePrepared(upsertSql(ch.table, cols, present)) { st ->
                             st.bindText(1, ch.row ?: "{}")
                             st.step()
                         }
+                        if (ch.table == FEED_ITEMS) composeFeedTexts(cols, pk)
                     }.isSuccess
                     val stored = if (wrote) currentRow(this, ch.table, cols, pk) else null
                     if (stored == null) {
                         rejected++
                         continue
                     }
+                    if (ch.table == FEED_ITEMS) changedFeed(local?.row, stored)?.let { forgetFeedCheck(db.textVariants(), it) }
                     stored
                 }
                 execSQL(NEXT_SEQ)
@@ -369,15 +503,48 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             // why: with the triggers off, so an orphan is dropped quietly instead of logging a newer tombstone that would travel back to the peer
             val removed = removeOrphans(this, written.filterValues { !it.deleted }.keys)
             val orphansRemoved = if (last) removed.size else 0
-            val held = if (last) emptyList() else removed.mapNotNull { written[it] }
-            applied -= held.size
+            val orphans = if (last) emptyList() else removed.mapNotNull { written[it] }
+            applied -= orphans.size
             usePrepared("UPDATE sync_state SET applying = 0, clock = MAX(clock, ?1) WHERE id = 0") { st ->
                 st.bindLong(1, newest)
                 st.step()
             }
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
             if (last) mergeSameNamed(this)
-            Applied(applied, skipped, rejected, orphansRemoved, clockAhead, held)
+            Applied(applied, skipped, rejected, orphansRemoved, clockAhead, orphans + waiting)
+        }
+    }
+
+    private suspend fun olderInboxGeneration(c: PooledConnection, row: String?): Boolean {
+        val obj = row?.let(::parseRow) ?: return false
+        val source = obj.stringValue("subSource") ?: return false
+        val creatorId = obj.stringValue("subCreatorId") ?: return false
+        val generation = obj.intValue("generation") ?: return false
+        val local = c.usePrepared("SELECT generation FROM follow_states WHERE source = ?1 AND creatorId = ?2") { st ->
+            st.bindText(1, source)
+            st.bindText(2, creatorId)
+            if (st.step()) st.getLong(0).toInt() else null
+        } ?: return false
+        return generation < local
+    }
+
+    private fun inboxChangeDecision(ch: Change, local: SyncLogEntry): Boolean? {
+        if (local.deleted || ch.deleted) return null
+        val incoming = ch.row?.let(::parseRow) ?: return null
+        val have = local.row?.let(::parseRow) ?: return null
+        val incomingAck = incoming.longValue("ackAtMillis")
+        val localAck = have.longValue("ackAtMillis")
+        val incomingOrigin = incoming.stringValue("ackOrigin")
+        val localOrigin = have.stringValue("ackOrigin")
+        val undone = InboxAckOrigin.UNDONE.name
+        val incomingUndone = incomingAck == null && incomingOrigin == undone
+        val localUndone = localAck == null && localOrigin == undone
+        return when {
+            incomingAck != null && (localAck == null || incomingAck < localAck) -> if (localUndone) null else true
+            incomingAck == null && localAck != null -> if (incomingUndone) null else false
+            incomingAck == null && localAck == null && localUndone && !incomingUndone -> false
+            incomingAck != null && localAck != null && incomingAck > localAck -> false
+            else -> null
         }
     }
 
@@ -472,7 +639,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     private suspend fun accepts(c: PooledConnection, ch: Change, pk: String): Boolean {
         val key = Json.parseToJsonElement(pk).jsonArray
         return when (ch.table) {
-            "settings" -> !key[0].jsonPrimitive.content.startsWith(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX)
+            "settings" -> !key[0].jsonPrimitive.content.startsWith(io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX)
 
             "repos" -> {
                 val url = key[0].jsonPrimitive.content
@@ -542,7 +709,18 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     internal suspend fun logged(table: String, pk: String): SyncLogEntry? = dao.entry(table, pk)
 }
 
+/** Leaves out no device's changes, since no device id is empty. */
+private const val EVERY_DEVICE = ""
+
 private fun jsonList(values: Set<String>): String = kotlinx.serialization.json.JsonArray(values.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString()
+
+private fun parseRow(row: String): JsonObject? = runCatching { rowParser.parseToJsonElement(row).jsonObject }.getOrNull()
+
+private fun JsonObject.stringValue(name: String): String? = this[name]?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+
+private fun JsonObject.longValue(name: String): Long? = stringValue(name)?.toLongOrNull()
+
+private fun JsonObject.intValue(name: String): Int? = stringValue(name)?.toIntOrNull()
 
 /** A foreign key: [from] columns of the child that must match [to] columns of [parent]. */
 private class ParentKey(val parent: String, val from: List<String>, val to: List<String>)

@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "2.0.0"
+public const val API_VERSION: String = "2.4.0"
 
 @Serializable
 public enum class Capability {
@@ -212,6 +212,17 @@ public object ContentTypeSerializer : KSerializer<ContentType> {
     override fun deserialize(decoder: Decoder): ContentType = decoder.decodeString().let { s -> ContentType.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentType.VIDEO }
 }
 
+/** What kind of music release an [Item] is (API 2.1.0): a full album, an EP, a single or one track. Serialized lowercase (`album`, `ep`, `single`, `track`). */
+// why: a newer extension's release kind must not fail a whole page on an older host, so an unknown one reads as TRACK
+@Serializable(with = ReleaseKindSerializer::class)
+public enum class ReleaseKind { ALBUM, EP, SINGLE, TRACK }
+
+public object ReleaseKindSerializer : KSerializer<ReleaseKind> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ReleaseKind", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: ReleaseKind): Unit = encoder.encodeString(value.name.lowercase())
+    override fun deserialize(decoder: Decoder): ReleaseKind = decoder.decodeString().let { s -> ReleaseKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ReleaseKind.TRACK }
+}
+
 // why: an unknown kind from a newer extension must not fail the detail on an older host
 @Serializable(with = PartsKindSerializer::class)
 public enum class PartsKind { PARTS, EPISODES }
@@ -351,6 +362,16 @@ public data class Series(
     val languages: List<String> = emptyList(),
     val contentRating: ContentRating? = null,
     val tags: List<Tag> = emptyList(),
+    /** The title as the creator wrote it (API 2.2.0), set when [title] is a translation. */
+    val originalTitle: String? = null,
+    /** The BCP 47 tag of the series' own original title and description (API 2.2.0), independent of [languages]. */
+    val originalLanguage: String? = null,
+    /** The BCP 47 tag of [title] as sent by the source (API 2.2.0). */
+    val textLanguage: String? = null,
+    /** The description as the creator wrote it (API 2.2.0), when the source provides it. */
+    val originalDescription: String? = null,
+    /** The language tags the source can translate this series' text into (API 2.2.0), in source order. */
+    val textLanguages: List<String> = emptyList(),
 )
 
 /** A genre or tag of a source (API 1.30.0): [id] is what `tagged(tagId, cursor)` takes, [name] what the host shows. */
@@ -439,6 +460,14 @@ public data class Item(
     val narrators: List<String> = emptyList(),
     /** Every distinct thumbnail variant the source offers (API 1.38.0); empty means [thumbnail] and [thumbnails] are all there is. */
     val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
+    /** The title as the creator wrote it (API 2.1.0), set when [title] is a translation. */
+    val originalTitle: String? = null,
+    /** The BCP 47 tag of the original title and description (API 2.1.0). */
+    val originalLanguage: String? = null,
+    /** The BCP 47 tag of [title] as sent by the source (API 2.1.0). */
+    val textLanguage: String? = null,
+    /** The optional release kind for [ContentType.MUSIC] items, since API 2.1.0. */
+    val releaseKind: ReleaseKind? = null,
 )
 
 @Serializable
@@ -520,6 +549,19 @@ public data class Detail(
     val partsKind: PartsKind = PartsKind.PARTS,
     /** Who reads an audiobook aloud (API 1.35.0); empty: the host shows [Item.narrators]. */
     val narrators: List<String> = emptyList(),
+    /** The description as the creator wrote it (API 2.1.0), when the source provides it. */
+    val originalDescription: String? = null,
+    /** The language tags the source can translate this item's text into (API 2.1.0), in source order. */
+    val textLanguages: List<String> = emptyList(),
+)
+
+/** An item's or series' text in the requested language (API 2.1.0), returned by `localizedText(itemId, language)` or `localizedSeriesText(seriesId, language)` (API 2.2.0). */
+@Serializable
+public data class LocalizedText(
+    /** The title in the requested language (API 2.1.0). */
+    val title: String,
+    /** The description in the requested language (API 2.1.0), if available. */
+    val description: String? = null,
 )
 
 /**
@@ -539,7 +581,27 @@ public data class ListeningProgress(
 
 /** One page image of a chapter (API 1.26.0). [width]/[height] in pixels when known, so the host can lay out before the image loads. */
 @Serializable
-public data class PageImage(val url: String, val width: Int? = null, val height: Int? = null)
+public data class PageImage(
+    val url: String,
+    val width: Int? = null,
+    val height: Int? = null,
+    /** Optional declarative image reconstruction (API 2.4.0). */
+    val descramble: PageDescramble? = null,
+)
+
+/** Reconstructs a page on a [width] by [height] pixel canvas. An empty [rects] list keeps the decoded pixels in place. */
+@Serializable
+public data class PageDescramble(
+    val width: Int,
+    val height: Int,
+    val rects: List<DescrambleRect> = emptyList(),
+    /** Repeating byte mask applied before decode, as hex (optional `hex:` prefix) or standard padded `base64:`. */
+    val xorKey: String? = null,
+)
+
+/** Copies a tile of [sw] by [sh] original pixels from ([sx], [sy]) to ([dx], [dy]) without scaling. */
+@Serializable
+public data class DescrambleRect(val sx: Int, val sy: Int, val sw: Int, val sh: Int, val dx: Int, val dy: Int)
 
 /** What `pages(itemId)` returns (API 1.26.0): a chapter's [images] in reading order, and [headers] sent with every image request of that chapter. */
 @Serializable
@@ -794,7 +856,11 @@ public data class Comment(
     val hearted: Boolean = false,
 )
 
-/** Parameters passed to `webview.load(url, opts)` (API 1.39.0, ADR 0003). */
+/**
+ * Parameters passed to `webview.load(url, opts)` (API 1.39.0, ADR 0003).
+ * Since API 2.3.0, [captureResponseBody] opts into bounded response bodies on matched intercepted requests,
+ * exposed through [InterceptedRequest.responseBody].
+ */
 @Serializable
 public data class WebViewRequest(
     val url: String,
@@ -803,14 +869,26 @@ public data class WebViewRequest(
     val script: String? = null,
     val intercept: List<String> = emptyList(),
     val timeoutMillis: Long? = null,
+    /** Capture bounded response bodies for matched SPA fetch/XHR responses (API 2.3.0); false by default. */
+    val captureResponseBody: Boolean = false,
 )
 
-/** One sub-resource request observed by `webview.load` matching `intercept` (API 1.39.0, ADR 0003). */
+/**
+ * One sub-resource request observed by `webview.load` matching `intercept` (API 1.39.0, ADR 0003).
+ * Since API 2.3.0, matched SPA fetch/XHR responses can add [responseStatus], a bounded [responseBody] when
+ * [WebViewRequest.captureResponseBody] is set, and [responseBodyTruncated] when that body reached a host cap.
+ */
 @Serializable
 public data class InterceptedRequest(
     val url: String,
     val method: String = "GET",
     val headers: Map<String, String> = emptyMap(),
+    /** HTTP response status when observed (API 2.3.0). */
+    val responseStatus: Int? = null,
+    /** Bounded response body text captured only when [WebViewRequest.captureResponseBody] is set (API 2.3.0). */
+    val responseBody: String? = null,
+    /** True when [responseBody] was cut or dropped at a host response-body cap (API 2.3.0). */
+    val responseBodyTruncated: Boolean = false,
 )
 
 /** One HTTP cookie held in an extension's isolated WebView cookie jar (API 1.39.0, ADR 0003). */

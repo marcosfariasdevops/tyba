@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -38,6 +38,18 @@ class PlaybackSessionTest {
         assertFalse(s.at(st(false, started = false, subs = subs), 200).pickCaptions)
         s.loaded()
         assertTrue(s.at(st(false, started = false, subs = subs), 300).pickCaptions)
+    }
+
+    @Test fun aTrackThatComesLateIsPickedFromOnlyWhileNoCaptionsShow() {
+        val inside = Track("1", "English", "en")
+        val late = Track("2", "Transcript", "und")
+        val s = session()
+        assertTrue(s.at(st(true, subs = listOf(inside)), 0).pickCaptions)
+        assertTrue(s.at(st(true, subs = listOf(inside, late)), 100).pickCaptions)
+        assertFalse(s.at(st(true, subs = listOf(inside, late)), 200).pickCaptions)
+        s.loaded()
+        assertTrue(s.at(st(true, subs = listOf(inside)), 300).pickCaptions)
+        assertFalse(s.at(st(true, subs = listOf(inside, late)).copy(selectedSubtitle = "1"), 400).pickCaptions)
     }
 
     @Test fun nothingIsRecordedOrSkippedUntilTheVideoStarts() {

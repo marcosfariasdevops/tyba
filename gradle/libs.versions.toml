@@ -5,6 +5,12 @@ android-minSdk = "29"
 android-targetSdk = "36"
 kotlin = "2.4.21"
 compose = "1.12.2"
+# why: #1300, the Compose Hot Reload plugin release that ships with Compose 1.12.2; keep the two in step
+hot-reload = "1.2.0"
+# why: #1300, the version zoomimage already brings; PagedReader's persistent list needs it declared directly
+kotlinx-collections-immutable = "0.5.0"
+# why: the AndroidX Compose UI that Compose Multiplatform's Android artifacts of the compose version above resolve to
+androidx-compose-ui = "1.12.1"
 roborazzi = "1.79.0"
 # why: Material 3 Expressive (MotionScheme.expressive, ButtonGroup, LoadingIndicator) is public only from this line; 1.9.0 is the last stable and keeps it internal
 material3 = "1.12.0-alpha03"
@@ -13,10 +19,18 @@ materialkolor = "5.0.1"
 adaptive = "1.3.0"
 agp = "9.5.1"
 activity = "1.13.0"
-navigation = "2.10.0"
+# why: #1011, Navigation 3 multiplatform: the back stacks are the app's own state, shown by NavDisplay (docs/ui.md)
+navigation3 = "1.2.0"
+# why: #952, ViewModels per destination (docs/ui.md); lifecycle-viewmodel-navigation3 on the same line scopes one to each back stack entry
+lifecycle = "2.11.0"
+savedstate = "1.4.0"
 icons = "1.7.3"
 quickjs = "1.0.18"
+# why: ADR 0029, TDLib for Kotlin with its native libraries for Android and the desktops (Apache-2.0); behind TelegramClient, so another one changes only the adapter
+tdl = "20.0.0"
 ktor = "3.6.1"
+# why: #1625, only the iOS target of -Pios uses it (Apache-2.0)
+cryptography = "0.6.0"
 serialization = "1.13.0"
 # why: #718, dates and time zones in commonMain without java.time (Apache-2.0); 0.8.0 uses kotlin.time.Instant and Clock
 datetime = "0.8.0"
@@ -66,8 +80,8 @@ fragment = "1.9.1"
 aboutlibraries = "15.3.0"
 # why: the version ktor-client-okhttp already brings, so the DNS-over-HTTPS module matches it
 okhttp = "5.5.1"
-# why: #719, files, streams and gzip in commonMain go through Okio (Apache-2.0, Kotlin Multiplatform); the version okhttp and Coil already bring
-okio = "3.17.0"
+# why: #719, files, streams and gzip in commonMain go through Okio (Apache-2.0, Kotlin Multiplatform); 3.19.0 reads the right offset and size in ZIP files with a ZIP64 header (#2045)
+okio = "3.19.0"
 zxing = "3.5.4"
 camerax = "1.4.2"
 navigationevent = "1.1.0"
@@ -94,6 +108,8 @@ compose-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-pre
 roborazzi-compose-desktop = { module = "io.github.takahirom.roborazzi:roborazzi-compose-desktop", version.ref = "roborazzi" }
 roborazzi-core = { module = "io.github.takahirom.roborazzi:roborazzi-core", version.ref = "roborazzi" }
 compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose" }
+# why: declares the ComponentActivity that runComposeUiTest launches on Robolectric, in sharedUI's Android host tests
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "androidx-compose-ui" }
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
 material3-navigation-suite = { module = "org.jetbrains.compose.material3:material3-adaptive-navigation-suite", version.ref = "material3" }
 adaptive = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version.ref = "adaptive" }
@@ -101,18 +117,28 @@ adaptive-layout = { module = "org.jetbrains.compose.material3.adaptive:adaptive-
 adaptive-navigation = { module = "org.jetbrains.compose.material3.adaptive:adaptive-navigation", version.ref = "adaptive" }
 materialkolor = { module = "com.materialkolor:material-kolor", version.ref = "materialkolor" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
-navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }
+navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
+lifecycle-viewmodel-navigation3 = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle" }
+lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+lifecycle-viewmodel-savedstate = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate", version.ref = "lifecycle" }
+savedstate = { module = "org.jetbrains.androidx.savedstate:savedstate", version.ref = "savedstate" }
 navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
 material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "icons" }
 material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "icons" }
+tdl-coroutines = { module = "dev.g000sha256:tdl-coroutines", version.ref = "tdl" }
 quickjs = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjs" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+cryptography-provider-cryptokit = { module = "dev.whyoleg.cryptography:cryptography-provider-cryptokit", version.ref = "cryptography" }
+ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
+ktor-network = { module = "io.ktor:ktor-network", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-doh = { module = "com.squareup.okhttp3:okhttp-dnsoverhttps", version.ref = "okhttp" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
+kotlinx-collections-immutable = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version.ref = "kotlinx-collections-immutable" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 serialization-json-okio = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json-okio", version.ref = "serialization" }
 serialization-protobuf = { module = "org.jetbrains.kotlinx:kotlinx-serialization-protobuf", version.ref = "serialization" }
@@ -130,11 +156,14 @@ camerax-view = { module = "androidx.camera:camera-view", version.ref = "camerax"
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
+kotest-framework-engine = { module = "io.kotest:kotest-framework-engine", version.ref = "kotest" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
+# why: #1300, the base artifact whose Android variant the host tests of sharedLogic and sharedUI replace with the JVM one
+sqlite-core = { module = "androidx.sqlite:sqlite", version.ref = "sqlite" }
 # why: #767, its host natives (Linux, macOS, Windows) back the Android bundled driver in androidApp's unit tests
 androidx-sqlite-bundled-jvm = { module = "androidx.sqlite:sqlite-bundled-jvm", version.ref = "sqlite" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
@@ -177,6 +206,7 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junit" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
 kotlin-compose-gradle-plugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -187,9 +217,27 @@ compose-rules-detekt = { module = "io.nlopez.compose.rules:detekt", version.ref 
 koin-bom = { module = "io.insert-koin:koin-bom", version.ref = "koin" }
 koin-core = { module = "io.insert-koin:koin-core" }
 koin-compose = { module = "io.insert-koin:koin-compose" }
+koin-compose-viewmodel = { module = "io.insert-koin:koin-compose-viewmodel" }
 koin-android = { module = "io.insert-koin:koin-android" }
 koin-test = { module = "io.insert-koin:koin-test" }
 android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
+
+[bundles]
+# why: #1300, the Compose, Lifecycle and Koin dependencies every UI module shares; each module adds its own adaptive, Coil and shell libraries
+ui-compose = [
+    "compose-runtime",
+    "material3",
+    "compose-components-resources",
+    "material-icons-extended",
+]
+ui-lifecycle = [
+    "lifecycle-viewmodel-compose",
+    "lifecycle-runtime-compose",
+]
+ui-koin = [
+    "koin-compose",
+    "koin-compose-viewmodel",
+]
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
@@ -197,6 +245,7 @@ kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref 
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 compose = { id = "org.jetbrains.compose", version.ref = "compose" }
+compose-hot-reload = { id = "org.jetbrains.compose.hot-reload", version.ref = "hot-reload" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
 baselineprofile = { id = "androidx.baselineprofile", version.ref = "benchmark" }

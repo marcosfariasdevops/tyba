@@ -1,30 +1,25 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.followRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requestHeadersFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.io.readByteArray
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import okio.IOException
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -166,18 +161,40 @@ public data class NetworkSettings(
 }
 
 /**
- * The one network every request of the app goes through, so a proxy or a resolver change applies everywhere at once.
- * Clients from [appHttpClient] read the current settings at each new connection; [apply] closes idle ones.
+ * The one network every request of the app goes through, so a proxy or a resolver change applies everywhere at once: a single of the
+ * graph (`networkModule`) over the engine [engineFactory] builds, which the platform module binds (ADR 0002).
+ * Clients from [httpClient] read the current settings at each new connection; [apply] closes idle ones.
  */
-public object AppNetwork {
-    @Volatile public var settings: NetworkSettings = NetworkSettings()
-        private set
+public class AppNetwork(engineFactory: NetworkEngine.Factory) {
+    private val applied = MutableStateFlow(NetworkSettings())
+    public val settings: NetworkSettings get() = applied.value
 
-    /** Set by the library that owns the tunnel; tests set and clear it themselves. */
+    /** [settings], now and on every change: for what holds its own connections and has to move them. */
+    internal val changes: StateFlow<NetworkSettings> = applied.asStateFlow()
+
+    /** Set by [startAppNetwork]; tests set it themselves. */
     @Volatile internal var tunnelHooks: TunnelControl? = null
 
+    /** The start-up coroutine of [startAppNetwork] that applies the stored settings; null where none runs, as in tests that set [settings] themselves. */
+    @Volatile internal var startup: Job? = null
+
+    /** True while a connection may not leave directly: the stored settings have not applied yet, or a proxy, resolver or tunnel is set. */
+    public val routed: Boolean get() = storedPending || settings.routed
+
+    /** True while a server may not learn the user's own address: a proxy or a tunnel is set, or the stored settings, which may hold one, have not applied yet. */
+    internal val addressHidden: Boolean get() = storedPending || settings.proxy != null || settings.tunnel != null
+
+    private val storedPending: Boolean get() = startup.let { it != null && (!it.isCompleted || it.isCancelled) }
+
+    /** Waits until the stored settings apply; throws [IOException] when they could not be read, so the connection fails closed. */
+    internal suspend fun awaitStored() {
+        val job = startup ?: return
+        job.join()
+        if (job.isCancelled) throw IOException("The network settings could not be read")
+    }
+
     // why: built after settings, so its clients and the process-wide SOCKS5 login read them from the first request
-    internal val engine: NetworkEngine = networkEngine()
+    internal val engine: NetworkEngine = engineFactory.create(this)
 
     /** The user-facing reason a proxy login failed, for the current proxy. */
     public fun authMessage(): String {
@@ -187,10 +204,12 @@ public object AppNetwork {
     }
 
     /**
-     * While a tunnel is on, waits for it to be up and for [settings] to hold its live route, and throws [TunnelDownException] when it is not.
-     * Does nothing without a tunnel, or when the route in use is the live one.
+     * Waits for the stored settings ([awaitStored]); then, while a tunnel is on, waits for it to be up and for [settings] to hold its live
+     * route, and throws [TunnelDownException] when it is not. Returns without a tunnel, also when it is switched off meanwhile, or when the route in
+     * use is the live one.
      */
-    internal fun ensureTunnel() {
+    internal suspend fun ensureTunnel() {
+        awaitStored()
         val t = settings.tunnel ?: return
         val hooks = tunnelHooks
         if (hooks == null) {
@@ -203,8 +222,7 @@ public object AppNetwork {
         while (until.hasNotPassedNow()) {
             val now = settings.tunnel ?: return
             if (now.port != null && now.port == hooks.route.value?.port) return
-            // why: callers are OkHttp and socket threads, which block here as they did on Thread.sleep
-            runBlocking { delay(TUNNEL_POLL) }
+            delay(TUNNEL_POLL)
         }
         throw TunnelDownException(hooks.downMessage())
     }
@@ -212,10 +230,28 @@ public object AppNetwork {
     /** [host]'s addresses through the chosen resolver. Local names always ask the system, a public resolver cannot know them. */
     public fun lookup(host: String): List<IpAddress> = engine.lookup(host)
 
+    /** A Ktor client on [route]; with [publicOnlyDns] a public name keeps only its public addresses (ADR 0004). [block] configures it. */
+    public fun httpClient(route: Route = Route.APP, publicOnlyDns: Boolean = false, block: HttpClientConfig<*>.() -> Unit = {}): HttpClient = engine.httpClient(route, publicOnlyDns, block)
+
+    /**
+     * Opens a connection to [host]:[port] the way the app dials: through its SOCKS or HTTP proxy, or to addresses from its resolver.
+     * Waits for the stored settings and the tunnel ([ensureTunnel]), then connects on the caller's thread.
+     */
+    public suspend fun dialLikeApp(host: String, port: Int): Upstream {
+        // why: fails closed while a tunnel is on but not up, like the shared client (ADR 0009)
+        ensureTunnel()
+        return engine.dial(host, port, publicOnly = false)
+    }
+
+    /** A Ktor client on the route outside the tunnel, with a 30 s request timeout; never through the tunnel (ADR 0009). */
+    public val outsideTunnelHttp: HttpClient by lazy {
+        httpClient(Route.OUTSIDE_TUNNEL) { install(HttpTimeout) { requestTimeoutMillis = 30_000 } }
+    }
+
     public fun apply(next: NetworkSettings) {
         if (next == settings) return
         engine.reconfigure(next)
-        settings = next
+        applied.value = next
         engine.evictConnections()
     }
 }
@@ -237,58 +273,12 @@ internal fun isLocalName(host: String): Boolean {
     return '.' !in h || LOCAL_SUFFIXES.any { h.endsWith(it) }
 }
 
-/** A Ktor client on [AppNetwork]'s route outside the tunnel, with a 30 s request timeout; never through the tunnel (ADR 0009). */
-public val outsideTunnelHttp: HttpClient by lazy {
-    appHttpClient(Route.OUTSIDE_TUNNEL) { install(HttpTimeout) { requestTimeoutMillis = 30_000 } }
-}
-
 // why: reads at most [max] bytes with [headers]; null when the body is larger, IllegalArgumentException on a status other than 2xx
-internal suspend fun HttpClient.getCapped(url: String, max: Long, headers: Map<String, String> = emptyMap()): ByteArray? = prepareGet(url) { headers.forEach { (k, v) -> header(k, v) } }.execute { res ->
+internal suspend fun HttpClient.getCapped(url: String, max: Long, headers: Map<String, String> = emptyMap()): ByteArray? = followRedirects(
+    url,
+    headersFor = { hop -> requestHeadersFor(hop, headers) },
+) { res ->
     require(res.status.isSuccess()) { "HTTP ${res.status.value} from $url" }
-    if ((res.contentLength() ?: 0) > max) return@execute null
-    res.bodyAsChannel().readBuffer(max + 1).readByteArray().takeIf { it.size <= max }
-}
-
-/** Reads the stored settings into [AppNetwork] once; call before the first request. */
-public suspend fun Library.applyNetwork() {
-    // why: a tunnel that is on starts as "not up", so the first request cannot leave directly while it connects
-    val tunnel = if (tunnelWanted(prefValue(TunnelOnPref), prefValue(TunnelSourcePref), prefValue(TunnelServersPref), prefValue(TunnelProviderPref))) TunnelRoute(null) else null
-    seedDoh()
-    val doh = resolveDoh(prefValue(DohPref), prefValue(DohUrlPref), prefValue(DohTrustedUrlPref), prefValue(DohActivePref)).use
-    AppNetwork.apply(NetworkSettings(prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref)), doh.provider, doh.url, tunnel))
-}
-
-// why: an install that already had a custom resolver keeps it; only what arrives later is held
-private suspend fun Library.seedDoh() {
-    val wanted = prefValue(DohPref)
-    val url = prefValue(DohUrlPref)
-    if (prefValue(DohTrustedUrlPref) == null) set(DohTrustedUrlPref, if (wanted == DohProvider.CUSTOM) parseDohUrl(url).orEmpty() else "")
-    if (prefValue(DohActivePref) == null) set(DohActivePref, resolveDoh(wanted, url, prefValue(DohTrustedUrlPref), null).use)
-}
-
-private fun ProxySetting.withLogin(user: String, password: String) = copy(user = user, password = password)
-
-/** Stores [proxy] with its login, or clears all three for null; the login is dropped with the proxy so it cannot meet a later one. */
-public suspend fun Library.setProxy(proxy: ProxySetting?) {
-    set(ProxyPref, proxy)
-    set(ProxyUserPref, proxy?.user.orEmpty())
-    set(ProxyPasswordPref, proxy?.password.orEmpty())
-}
-
-/** The stored proxy with its login. */
-public suspend fun Library.storedProxy(): ProxySetting? = prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref))
-
-/** Keeps [AppNetwork] on the stored settings as they change. */
-public fun Library.watchNetwork(): Job = scope.launch {
-    // why: the resolver in use is remembered, so a custom URL that arrives later has one to fall back to
-    launch { dohResolution().collect { if (it.pending == null && prefValue(DohActivePref) != it.use) set(DohActivePref, it.use) } }
-    // why: the control's route starts empty, so a tunnel that is on counts as "not up" until it has a route and never as off
-    val wanted = combine(pref(TunnelOnPref), pref(TunnelSourcePref), pref(TunnelServersPref), pref(TunnelProviderPref), ::tunnelWanted).distinctUntilChanged()
-    val tunnel = combine(wanted, tunnelControl.route) { on, route -> if (on) route ?: TunnelRoute(null) else null }
-    combine(
-        combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), dohResolution()) { proxy, user, password, doh ->
-            NetworkSettings(proxy?.withLogin(user, password), doh.use.provider, doh.use.url)
-        },
-        tunnel,
-    ) { settings, route -> settings.copy(tunnel = route) }.collect(AppNetwork::apply)
+    if ((res.contentLength() ?: 0) > max) return@followRedirects null
+    res.bodyAsChannel().readCapped(max)
 }

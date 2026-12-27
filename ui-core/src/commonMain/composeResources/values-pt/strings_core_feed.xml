@@ -1,0 +1,30 @@
+<resources>
+    <string name="feed_failed">%1$d feeds falharam</string>
+    <string name="feed_no_extension">%1$d inscrições precisam de uma extensão</string>
+    <string name="feed_play_next">Reproduzir a seguir</string>
+    <string name="feed_add_to_queue">Adicionar à fila</string>
+    <string name="feed_open_in_browser">Abrir no navegador</string>
+    <string name="feed_added_to_queue">Adicionado à fila</string>
+    <string name="feed_playing_next">Será reproduzido a seguir</string>
+    <string name="feed_failed_show">Mostrar</string>
+    <string name="item_menu_audio_only">Só o áudio</string>
+    <string name="item_menu_original_file">Arquivo original</string>
+    <string name="feed_view">Ver</string>
+    <string name="feed_start">Abrir o Feed em</string>
+    <string name="feed_start_hint">O tipo que o Feed mostra quando o app abre. Último usado é o último tipo escolhido no Feed; com qualquer outra opção, um tipo escolhido nele vale até o app fechar.</string>
+    <string name="feed_recent_window">Recentes mostra os últimos</string>
+    <string name="feed_recent_window_hint">Até quando voltam a lista Recentes e os destaques do Feed</string>
+    <string name="feed_hide_finished">Ocultar concluídos em Recentes</string>
+    <string name="feed_hide_finished_hint">Recentes começa sem o que você concluiu. Ocultar concluídos nos filtros do Feed vale mais naquela tela e não muda esta configuração. Pendentes não é afetado.</string>
+    <string name="feed_also_new">Novidades também</string>
+    <string name="feed_also_new_setting_hint">O que mais há de novo do que você segue, em cartões no Feed</string>
+    <string name="feed_kind_automatic">Automático</string>
+    <string name="feed_kind_all">Todos</string>
+    <string name="feed_kind_videos">Vídeos</string>
+    <string name="feed_kind_series">Séries</string>
+    <string name="feed_kind_comics">Quadrinhos</string>
+    <string name="feed_kind_music">Música</string>
+    <string name="feed_kind_podcasts">Podcasts</string>
+    <string name="feed_kind_books">Livros</string>
+    <string name="feed_kind_audiobooks">Audiolivros</string>
+</resources>

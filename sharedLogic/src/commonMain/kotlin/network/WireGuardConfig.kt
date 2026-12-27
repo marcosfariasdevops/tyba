@@ -31,6 +31,9 @@ public class WireGuardConfigException(public val problem: ConfigProblem) : Illeg
 private const val MAX_CONFIG_BYTES = 16 * 1024
 private const val DEFAULT_KEEPALIVE = 25
 
+/** The base64 text of a 32 byte key, with its padding. */
+private const val KEY_LENGTH = 44
+
 private fun validKey(text: String): Boolean = runCatching { Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(text).size == 32 }.getOrDefault(false)
 
 private fun Map<String, List<String>>.list(key: String): List<String> = this[key].orEmpty().flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
@@ -40,7 +43,7 @@ private fun Map<String, List<String>>.list(key: String): List<String> = this[key
  * are dropped, so a file can never run a command. Throws [WireGuardConfigException].
  */
 public fun parseWireGuardConfig(name: String, text: String): WireGuardConfig {
-    if (text.toByteArray().size > MAX_CONFIG_BYTES) throw WireGuardConfigException(ConfigProblem.TOO_LARGE)
+    if (text.encodeToByteArray().size > MAX_CONFIG_BYTES) throw WireGuardConfigException(ConfigProblem.TOO_LARGE)
     var seenInterface = false
     var section: String? = null
     val iface = mutableMapOf<String, MutableList<String>>()
@@ -99,6 +102,9 @@ private fun parseEndpoint(text: String?): Pair<String, Int>? {
     return if (host.isNotBlank() && port in 1..65535) host to port else null
 }
 
+// why: validKey takes a key without its padding, and wireproxy refuses one with an error that quotes it, which Settings shows
+private fun padded(key: String): String = key.padEnd(KEY_LENGTH, '=')
+
 /**
  * The file wireproxy reads: the interface and peer of this config, the endpoint as the literal address [endpoint] (resolved by the app),
  * and a SOCKS5 listener on 127.0.0.1:[socksPort] that asks for [user] and [password].
@@ -108,15 +114,20 @@ internal fun WireGuardConfig.wireproxyConfig(endpoint: String, socksPort: Int, u
     val literal = if (':' in host) "[$host]" else host
     return buildString {
         appendLine("[Interface]")
-        appendLine("PrivateKey = $privateKey")
+        appendLine("PrivateKey = ${padded(privateKey)}")
         appendLine("Address = ${addresses.joinToString(", ")}")
         // why: a config without DNS still has to resolve names inside the tunnel, so it asks a public resolver through it
         appendLine("DNS = ${dns.ifEmpty { listOf("1.1.1.1") }.joinToString(", ")}")
         mtu?.let { appendLine("MTU = $it") }
+        // why: wireproxy's /readyz answers 200 without a handshake unless it pings through the tunnel, so a dead tunnel looked up
+        checkAlive()?.let {
+            appendLine("CheckAlive = $it")
+            appendLine("CheckAliveInterval = $CHECK_ALIVE_SECONDS")
+        }
         appendLine()
         appendLine("[Peer]")
-        appendLine("PublicKey = ${peer.publicKey}")
-        peer.presharedKey?.let { appendLine("PresharedKey = $it") }
+        appendLine("PublicKey = ${padded(peer.publicKey)}")
+        peer.presharedKey?.let { appendLine("PresharedKey = ${padded(it)}") }
         appendLine("Endpoint = $literal:${peer.endpointPort}")
         appendLine("AllowedIPs = ${peer.allowedIps.joinToString(", ")}")
         peer.keepalive?.let { appendLine("PersistentKeepalive = $it") }
@@ -125,7 +136,28 @@ internal fun WireGuardConfig.wireproxyConfig(endpoint: String, socksPort: Int, u
         appendLine("BindAddress = 127.0.0.1:$socksPort")
         appendLine("Username = $user")
         appendLine("Password = $password")
+        appendLine()
+        // why: with an IPv6 interface address wireproxy dials a name's IPv6 address first, which hangs where the provider carries
+        // no IPv6 inside the tunnel (Windscribe); IPv6 stays the fallback for a name without an IPv4 address
+        appendLine("[Resolve]")
+        appendLine("ResolveStrategy = ipv4")
     }
+}
+
+private const val CHECK_ALIVE_V4 = "1.1.1.1"
+private const val CHECK_ALIVE_V6 = "2606:4700:4700::1111"
+
+// why: wireproxy pings for as long as it runs, and only the start needs it: its default of 5 s wakes the radio for nothing, while the
+// 25 s of the keepalive would leave one ping in the 15 s that a start waits, so a single lost packet would fail it
+private const val CHECK_ALIVE_SECONDS = 10
+
+private fun isIpv4Address(cidr: String): Boolean = ':' !in cidr.substringBefore('/')
+
+// why: a split tunnel cannot reach a public resolver, so it keeps the old readiness rather than never coming up
+private fun WireGuardConfig.checkAlive(): String? = when {
+    addresses.any(::isIpv4Address) && "0.0.0.0/0" in peer.allowedIps -> CHECK_ALIVE_V4
+    addresses.any { !isIpv4Address(it) } && "::/0" in peer.allowedIps -> CHECK_ALIVE_V6
+    else -> null
 }
 
 /** True when [text] has an [Interface] and a [Peer] section header line, as a wg-quick config does; says nothing about the keys being valid. */

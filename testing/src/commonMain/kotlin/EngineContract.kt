@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -8,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** What every [PlayerEngine] must do the same; each engine's test extends this. */
@@ -21,6 +24,9 @@ public abstract class EngineContract {
 
     /** Makes the loaded on-demand source reach its end and lets the engine publish its state. */
     protected abstract suspend fun reachEnd(e: PlayerEngine)
+
+    /** Lets the engine publish what it does now, for one that asks its player at intervals. */
+    protected open suspend fun publish(e: PlayerEngine) {}
     protected open fun source(n: Int): MediaSource = MediaSource(url = "file:///contract/$n.mp4", kind = StreamKind.PROGRESSIVE, title = "contract $n")
 
     @Test fun muteCarriesOverToTheNextSource() = runTest {
@@ -73,6 +79,28 @@ public abstract class EngineContract {
         assertTrue(e.state.value.rendered)
         e.load(source(2))
         assertFalse(e.state.value.rendered)
+        e.release()
+    }
+
+    @Test fun captionsAddedWhileItPlaysAreOneMoreTrackOfThatSourceOnly() = runTest {
+        val e = engine()
+        e.load(source(1))
+        startPlayback(e)
+        val before = e.state.value
+        e.addSubtitles(Subtitle("/contract/late one.vtt", "und", "Late", format = "vtt"), listOf(TranscriptCue(0, 1_000, "Hi")))
+        publish(e)
+        val after = e.state.value
+        val late = after.subtitleTracks.single()
+        assertEquals("Late" to "und", late.label to late.language)
+        assertNull(after.selectedSubtitle)
+        assertTrue(after.started && after.playing)
+        assertEquals(before.positionMillis, after.positionMillis)
+        e.selectSubtitle(late.id)
+        publish(e)
+        assertEquals(late.id, e.state.value.selectedSubtitle)
+        e.load(source(2))
+        startPlayback(e)
+        assertEquals(emptyList(), e.state.value.subtitleTracks)
         e.release()
     }
 

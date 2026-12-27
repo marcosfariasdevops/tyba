@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -132,7 +132,7 @@ public class Keymap private constructor(public val overrides: Map<Shortcut, List
         val claimed = overrides.values.flatten().toSet()
         effective = Shortcut.entries.associateWith { s -> overrides[s] ?: s.defaults.filter { it !in claimed } }
         val byKey = LinkedHashMap<KeyCombo, Shortcut>()
-        for ((s, keys) in effective) for (k in keys) byKey.putIfAbsent(k, s)
+        for ((s, keys) in effective) for (k in keys) byKey.getOrPut(k) { s }
         holders = byKey
     }
 

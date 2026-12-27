@@ -2,6 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.fuzz
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider
 import com.code_intelligence.jazzer.junit.FuzzTest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.openBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.parseNewPipeJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.parseNewPipeZip
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.parseOpml
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.readEpubPackage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.readFb2
@@ -10,16 +15,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.htmlSelect
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFeed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeJson
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeZip
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseOpml
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.parseFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleConversionFailed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.toWebVtt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.transcriptJsonToWebVtt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.readTxtRecord
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerializationException
 
 private val selectors = listOf("*", "a[href]", "div > p:nth-child(2)", "img[src], source[srcset]", "ul li:not(.x)")
@@ -49,7 +51,7 @@ class ParseOpmlFuzzTest {
 class DecodeBackupFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun decode(data: FuzzedDataProvider) {
-        rejecting(BackupRejected::class) { decode(data.consumeRemainingAsBytes(), password = "pw", maxBytes = 1 shl 20) }
+        rejecting(BackupRejected::class) { runBlocking { openBackup(data.consumeRemainingAsBytes(), password = "pw", maxBytes = 1 shl 20) } }
     }
 }
 
@@ -115,5 +117,12 @@ class ParseFb2FuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun readFb2(data: FuzzedDataProvider) {
         rejecting(BookRejected::class) { readFb2(data.consumeRemainingAsBytes()) }
+    }
+}
+
+class ReadTxtRecordFuzzTest {
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun readTxtRecord(data: FuzzedDataProvider) {
+        readTxtRecord(data.consumeRemainingAsBytes())
     }
 }

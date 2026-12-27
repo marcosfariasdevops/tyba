@@ -2,11 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
 
 // why: the pace suits this device's network, so it is a device.* key that backups and sync skip; the extension's own settings travel
 public fun rateLimitKey(extensionId: String): String = "device.ext.$extensionId.rateLimit"

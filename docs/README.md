@@ -9,22 +9,37 @@ How Tyba works today, one doc per area. What it is for: [PRD](PRD.md). Why it is
 - [Glossary](../GLOSSARY.md): the terms the code and docs use
 - [Platforms](platforms.md): what Tyba runs on, how each build is made, and how the interface differs
 
+## Find the docs for a task
+
+| Task | Scope and behavior | Verification |
+| --- | --- | --- |
+| Add or change a screen | [Product principles](PRD.md#principles), [navigation](ui.md#destinations-and-navigation), [adaptive panes](ui.md#layout-of-panes), [rules for new screens](ui.md#rules-for-new-screens) | [Screen goldens](testing.md#screen-goldens), [app journeys](../.agents/skills/verify-tyba/SKILL.md#launch) |
+| Change playback | [Player scope](PRD.md#player), [pipeline](player.md#pipeline), [controls](player.md#controls), [video page](player.md#video-page) | [Live verification](../.agents/skills/verify-tyba/SKILL.md#launch) |
+| Change library, sync, downloads or extensions | [v1 scope](PRD.md#v1-scope) and the matching App doc below | [Which test to write](testing.md#which-test-to-write) |
+| Diagnose a failure or prepare a PR | The matching App doc below and its linked ADRs | [Before you commit](testing.md#before-you-commit), [bug hunting](testing.md#hunting-a-bug), [CI procedure](../.agents/skills/tyba-flow/SKILL.md#checks) |
+
 ## App
 
+- [Design in Penpot](design.md): the design file and the MCP server agents read it through
 - [UI](ui.md): destinations, bars, panes, dialogs, Settings and the desktop shell
 - [Library](library.md): shelves and series, media links, history, tracking, covers and filters
 - [Player](player.md): playback, controls, the video page, subtitles, comments and live rewind
 - [Reader](reader.md): comics and books
 - [Extensions](extensions.md): the sandbox, the API and signed repos
 - [Downloads and archive](downloads.md): downloading streams and chapters, archiving what was watched
+- [Torrents](torrents.md): opening, playing and sharing a torrent, and its network rules
+- [Telegram](telegram.md): the channels a person picks, their key and session, and Telegram's terms
 - [Device sync](sync.md): peer-to-peer sync between a user's own devices
 - [Backup and restore](backup.md): the backup format, restore and the Mihon import
 - [Network and cache](network.md): proxy, DNS-over-HTTPS, the WireGuard tunnel and the cache
 
+## Home page
+
+- [Home page](site.md): the site in `site/`, its languages, downloads and publishing
+
 ## Quality and speed
 
 - [Testing and bug hunting](testing.md): the checks, the CI jobs and the coverage floors
-- [Player manual checklist](player-checklist.md): what is checked by hand on real hardware
 - [App performance](performance.md): runtime speed and memory, measured
 - [Build performance](build-performance.md): Gradle settings and the measurements behind them
 
@@ -41,5 +56,5 @@ Flows are drawn as fenced `mermaid` blocks ([ADR 0021](adr/0021-diagrams-are-mer
 
 ## Contributing
 
-- [Contributing](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md): how work lands
-- [ADR index](adr/README.md): every decision and its status
+- [Contributing](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md) with the [tyba-flow skill](../.agents/skills/tyba-flow/SKILL.md): how work lands
+- [ADR index](adr/README.md): every decision and its status. An ADR number cited before the `adr-legacy` tag refers to the old series preserved at that tag.

@@ -1,14 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetWorkReader
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderOverridden
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderSetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesPerScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -48,62 +43,62 @@ class BookPrefsTest {
     }
 
     @Test fun aWorkOverridesOnlyItself() = runBlocking {
-        val l = testLibrary()
-        l.set(workReaderPref(BookTextSizePref, "s", "w"), 24)
-        l.set(workReaderPref(BookFontPref, "s", "w"), BookFont.LITERATA)
-        l.set(workReaderPref(BookPagesPerScreenPref, "s", "w"), PagesPerScreen.TWO)
-        assertEquals(24, l.workReaderSetting(BookTextSizePref, "s", "w").first())
-        assertEquals(18, l.workReaderSetting(BookTextSizePref, "s", "other").first())
-        assertEquals(18, l.pref(BookTextSizePref).first())
-        assertEquals(BookFont.LITERATA, l.workReaderSetting(BookFontPref, "s", "w").first())
-        assertEquals(PagesPerScreen.TWO, l.workReaderSetting(BookPagesPerScreenPref, "s", "w").first())
-        assertNull(l.pref(workReaderPref(BookThemePref, "s", "w")).first())
+        val l = testGraph()
+        l.prefs.set(workReaderPref(BookTextSizePref, "s", "w"), 24)
+        l.prefs.set(workReaderPref(BookFontPref, "s", "w"), BookFont.LITERATA)
+        l.prefs.set(workReaderPref(BookPagesPerScreenPref, "s", "w"), PagesPerScreen.TWO)
+        assertEquals(24, l.workReader.setting(BookTextSizePref, "s", "w").first())
+        assertEquals(18, l.workReader.setting(BookTextSizePref, "s", "other").first())
+        assertEquals(18, l.prefs.pref(BookTextSizePref).first())
+        assertEquals(BookFont.LITERATA, l.workReader.setting(BookFontPref, "s", "w").first())
+        assertEquals(PagesPerScreen.TWO, l.workReader.setting(BookPagesPerScreenPref, "s", "w").first())
+        assertNull(l.prefs.pref(workReaderPref(BookThemePref, "s", "w")).first())
     }
 
     @Test fun overriddenThenResetFollowsTheDefault() = runBlocking {
-        val l = testLibrary()
-        assertFalse(l.workReaderOverridden("s", "w").first())
-        l.set(workReaderPref(BookTextSizePref, "s", "w"), 24)
-        assertTrue(l.workReaderOverridden("s", "w").first())
-        l.resetWorkReader("s", "w")
-        assertFalse(l.workReaderOverridden("s", "w").first())
-        assertEquals(18, l.workReaderSetting(BookTextSizePref, "s", "w").first())
+        val l = testGraph()
+        assertFalse(l.workReader.overridden("s", "w").first())
+        l.prefs.set(workReaderPref(BookTextSizePref, "s", "w"), 24)
+        assertTrue(l.workReader.overridden("s", "w").first())
+        l.workReader.reset("s", "w")
+        assertFalse(l.workReader.overridden("s", "w").first())
+        assertEquals(18, l.workReader.setting(BookTextSizePref, "s", "w").first())
     }
 
     @Test fun aWorkCanDisableTheDefaultCustomFontAndResetToIt() = runBlocking {
-        val library = testLibrary()
+        val library = testGraph()
         val defaultFont = customFontRef("a".repeat(64))
         val otherFont = customFontRef("b".repeat(64))
         val workFont = workReaderPref(BookCustomFontPref, "s", "w")
-        library.set(BookCustomFontPref, defaultFont)
-        library.set(workReaderPref(BookCustomFontPref, "s", "other"), otherFont)
+        library.prefs.set(BookCustomFontPref, defaultFont)
+        library.prefs.set(workReaderPref(BookCustomFontPref, "s", "other"), otherFont)
 
-        library.set(workFont, "")
-        assertTrue(library.workReaderOverridden("s", "w").first())
-        assertEquals("", library.workReaderSetting(BookCustomFontPref, "s", "w").first())
-        assertEquals(defaultFont, library.pref(BookCustomFontPref).first())
+        library.prefs.set(workFont, "")
+        assertTrue(library.workReader.overridden("s", "w").first())
+        assertEquals("", library.workReader.setting(BookCustomFontPref, "s", "w").first())
+        assertEquals(defaultFont, library.prefs.pref(BookCustomFontPref).first())
 
-        library.resetWorkReader("s", "w")
-        assertNull(library.pref(workFont).first())
-        assertFalse(library.workReaderOverridden("s", "w").first())
-        assertEquals(defaultFont, library.workReaderSetting(BookCustomFontPref, "s", "w").first())
-        assertEquals(otherFont, library.workReaderSetting(BookCustomFontPref, "s", "other").first())
+        library.workReader.reset("s", "w")
+        assertNull(library.prefs.pref(workFont).first())
+        assertFalse(library.workReader.overridden("s", "w").first())
+        assertEquals(defaultFont, library.workReader.setting(BookCustomFontPref, "s", "w").first())
+        assertEquals(otherFont, library.workReader.setting(BookCustomFontPref, "s", "other").first())
     }
 
     @Test fun aWorkCanDisableHyphenationAndResetToTheDefault() = runBlocking {
-        val library = testLibrary()
+        val library = testGraph()
         val workHyphenation = workReaderPref(BookHyphenationPref, "s", "w")
 
-        library.set(workHyphenation, false)
-        assertTrue(library.workReaderOverridden("s", "w").first())
-        assertFalse(library.workReaderSetting(BookHyphenationPref, "s", "w").first())
-        assertTrue(library.workReaderSetting(BookHyphenationPref, "s", "other").first())
-        assertTrue(library.pref(BookHyphenationPref).first())
+        library.prefs.set(workHyphenation, false)
+        assertTrue(library.workReader.overridden("s", "w").first())
+        assertFalse(library.workReader.setting(BookHyphenationPref, "s", "w").first())
+        assertTrue(library.workReader.setting(BookHyphenationPref, "s", "other").first())
+        assertTrue(library.prefs.pref(BookHyphenationPref).first())
 
-        library.resetWorkReader("s", "w")
-        assertNull(library.pref(workHyphenation).first())
-        assertFalse(library.workReaderOverridden("s", "w").first())
-        assertTrue(library.workReaderSetting(BookHyphenationPref, "s", "w").first())
+        library.workReader.reset("s", "w")
+        assertNull(library.prefs.pref(workHyphenation).first())
+        assertFalse(library.workReader.overridden("s", "w").first())
+        assertTrue(library.workReader.setting(BookHyphenationPref, "s", "w").first())
     }
 
     @Test fun everyBookPrefIsSynced() {

@@ -21,7 +21,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
-import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -36,6 +36,9 @@ import com.google.common.util.concurrent.ListenableFuture
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRequestHeaders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionRequest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.explicitRequestHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
@@ -48,12 +51,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleFormatOf
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Response
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -61,9 +68,57 @@ private const val NORMALIZE_GAIN_MILLIBELS = 600
 private const val MAX_BOOST_GAIN_MILLIBELS = 1200
 private const val MAX_TOTAL_GAIN_MILLIBELS = 1500
 private const val PREVIEW_CACHE_BYTES = 200L * 1024 * 1024
+private const val MAX_MEDIA_REDIRECTS = 20
+private const val TICK_MILLIS = 250L
+private val MEDIA_REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
 
+/**
+ * Follows redirects by hand for Media3's OkHttp calls, resolving the owning extension's allowlisted session Cookie/User-Agent per hop so
+ * they never reach a host the extension's policy does not allow; explicit extension headers stay on every hop.
+ */
+private class WebViewSessionRedirectInterceptor(
+    private val explicit: Map<String, String>,
+    private val session: WebViewSessionRequest,
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val original = chain.request()
+        var url = original.url
+        var method = original.method
+        var redirects = 0
+        while (true) {
+            val builder = original.newBuilder().url(url)
+            if (method != original.method) builder.method(method, null)
+            session.headersFor(url.toString(), explicit.keys).forEach { (name, value) -> builder.header(name, value) }
+            val response = chain.proceed(builder.build())
+            val location = response.header("Location")
+            if (response.code in MEDIA_REDIRECT_STATUSES && location != null) {
+                val status = response.code
+                val next = url.resolve(location)
+                response.close()
+                if (next == null) throw java.io.IOException("bad redirect from ${original.url}")
+                if (++redirects > MAX_MEDIA_REDIRECTS) throw java.io.IOException("too many redirects from ${original.url}")
+                url = next
+                method = if (status == 307 || status == 308) original.method else "GET"
+                continue
+            }
+            return response
+        }
+    }
+}
+
+/** The Android engine on Media3, fetching through [network] or the stream's relay. */
 @OptIn(UnstableApi::class)
-class Media3Engine(private val context: Context) : PlayerEngine {
+class Media3Engine(private val context: Context, private val network: AppNetwork) : PlayerEngine {
+    private fun sessionMediaClient(base: OkHttpClient, headers: Map<String, String>): OkHttpClient {
+        val owned = headers as? ExtensionRequestHeaders ?: return base
+        val session = owned.request ?: return base.newBuilder().followRedirects(false).followSslRedirects(false).build()
+        return base.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .addInterceptor(WebViewSessionRedirectInterceptor(owned.explicit, session))
+            .build()
+    }
+
     val exo: ExoPlayer = ExoPlayer.Builder(context)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         .setHandleAudioBecomingNoisy(true)
@@ -94,6 +149,9 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     private var videoScaleMode = VideoScaleMode.FIT
     private var subtitleDelayMillis = 0L
     private var cueGeneration = 0
+    private var added = emptyList<AddedCaptions>()
+    private var shownAdded: AddedCaptions? = null
+    private val drawing = Runnable(::drawAdded)
     private var hasPrev = false
     private var hasNext = false
     private var released = false
@@ -118,16 +176,18 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     private val ticker = object : Runnable {
         override fun run() {
             publish()
-            if (!released) main.postDelayed(this, 250)
+            if (!released) main.postDelayed(this, TICK_MILLIS)
         }
     }
 
     init {
+        askNoTimeServer()
         exo.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = publish()
             override fun onAudioSessionIdChanged(audioSessionId: Int) = applyAudioGain()
 
             override fun onCues(cueGroup: CueGroup) {
+                if (shownAdded != null) return
                 val texts = cueGroup.cues.mapNotNull { it.text?.toString()?.takeIf(String::isNotBlank) }
                 if (subtitleDelayMillis <= 0L) {
                     _cues.value = texts
@@ -158,7 +218,11 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         controller = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
     }
 
+    /** The controller during a watch together session, which every seek and speed goes through; null outside one. */
     internal var watchController: () -> PlayerController? = { null }
+
+    /** The controller Play and Pause from the notification, a headset or the lock screen go through: it alone knows the item on screen from the one still in [exo]. */
+    internal var playController: () -> PlayerController? = { null }
 
     val sessionPlayer: Player = object : ForwardingPlayer(exo) {
         private val nav = setOf(
@@ -195,16 +259,19 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             super.removeListener(listener)
         }
 
+        /** Media3 seeks here before a Play at the end of the item, which is the item again. */
+        private fun endedController() = watchController() ?: playController().takeIf { exo.playbackState == Player.STATE_ENDED && !exo.isCurrentMediaItemLive }
+
         override fun play() {
-            watchController()?.setPlaying(true) ?: super.play()
+            playController()?.setPlaying(true) ?: super.play()
         }
 
         override fun pause() {
-            watchController()?.setPlaying(false) ?: super.pause()
+            playController()?.setPlaying(false) ?: super.pause()
         }
 
         override fun setPlayWhenReady(playWhenReady: Boolean) {
-            watchController()?.setPlaying(playWhenReady) ?: super.setPlayWhenReady(playWhenReady)
+            playController()?.setPlaying(playWhenReady) ?: super.setPlayWhenReady(playWhenReady)
         }
 
         override fun seekTo(positionMs: Long) {
@@ -216,11 +283,11 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         }
 
         override fun seekToDefaultPosition() {
-            watchController()?.seekTo(0) ?: super.seekToDefaultPosition()
+            endedController()?.seekTo(0) ?: super.seekToDefaultPosition()
         }
 
         override fun seekToDefaultPosition(mediaItemIndex: Int) {
-            watchController()?.seekTo(0) ?: super.seekToDefaultPosition(mediaItemIndex)
+            endedController()?.seekTo(0) ?: super.seekToDefaultPosition(mediaItemIndex)
         }
 
         override fun seekBack() {
@@ -260,17 +327,21 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         started = false
         rendered = false
         cueGeneration++
+        dropAdded()
         _cues.value = emptyList()
-        val http = OkHttpDataSource.Factory(AppNetwork.okHttp(source.relay)).setDefaultRequestProperties(source.headers)
-        source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
-        val upstream = DefaultDataSource.Factory(context, http)
+        val explicit = explicitRequestHeaders(source.headers)
+        val http = OkHttpDataSource.Factory(sessionMediaClient(network.okHttp(source.relay), source.headers)).setDefaultRequestProperties(explicit)
+        explicit.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
+        val upstream = mediaUpstream(context, source.servedBy?.let { DataSource.Factory { ServedDataSource(it as Media3Files) } } ?: http)
         val factory = DefaultMediaSourceFactory(upstream)
         val video = !source.live && !source.audioOnly
         val progressive = video && source.kind == StreamKind.PROGRESSIVE
         segmented = video && (source.kind == StreamKind.HLS || source.kind == StreamKind.DASH) && isWebUrl(source.url)
-        preview = if (progressive) PreviewSource.Stream(source.url) else null
+        // why: a served file is on the disk already, so it does not go through the playback cache, which the preview reads
+        val cached = progressive && source.servedBy == null
+        preview = if (cached) PreviewSource.Stream(source.url) else null
         val videoFactory = when {
-            progressive && isWebUrl(source.url) -> DefaultMediaSourceFactory(
+            cached && isWebUrl(source.url) -> DefaultMediaSourceFactory(
                 CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
             )
 
@@ -348,6 +419,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         segmented = false
         preview = null
         cueGeneration++
+        dropAdded()
         _cues.value = emptyList()
         exo.stop()
         exo.clearMediaItems()
@@ -433,16 +505,42 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     override fun selectSubtitle(trackId: String?) {
         cueGeneration++
         _cues.value = emptyList()
-        if (trackId == null) {
+        shownAdded = added.firstOrNull { it.track.id == trackId }
+        if (trackId == null || shownAdded != null) {
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
         } else {
             select(C.TRACK_TYPE_TEXT, trackId)
         }
+        publish()
+    }
+
+    // why: ExoPlayer takes a subtitle only with a new source, which would stop the sound and fill its buffer again; a reload has the track in its source
+    override fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>) {
+        if (exo.mediaItemCount == 0) return
+        added += AddedCaptions(Track("added:${added.size}", track.label, track.language), lines)
+        publish()
+    }
+
+    private fun dropAdded() {
+        added = emptyList()
+        shownAdded = null
+        main.removeCallbacks(drawing)
+    }
+
+    /** Shows the lines of the added captions in use for the position now, and again when they change before the next [publish]. */
+    private fun drawAdded() {
+        main.removeCallbacks(drawing)
+        val captions = shownAdded ?: return
+        val at = exo.currentPosition - subtitleDelayMillis
+        _cues.value = captions.at(at)
+        val wait = captions.nextChange(at)?.let { ((it - at) / exo.playbackParameters.speed).toLong() } ?: return
+        if (exo.isPlaying && wait < TICK_MILLIS) main.postDelayed(drawing, wait.coerceAtLeast(1))
     }
 
     private fun select(type: Int, id: String) {
-        val (g, t) = id.split(':').map { it.toInt() }
+        // why: the pick can name an added track that a load has just dropped
+        val (g, t) = id.split(':').map { it.toIntOrNull() ?: return }
         val group = exo.currentTracks.groups.getOrNull(g)?.takeIf { it.type == type } ?: return
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(type, false)
@@ -533,6 +631,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             streamKind = if (merged) "video+audio" else kind.name.lowercase().replace('_', '-'),
         ).let { if (it.bitrate == 0L) it.copy(bitrate = null) else it }
         if (exo.isPlaying) started = true
+        drawAdded()
         _state.value = EngineState(
             loaded = loaded,
             started = started,
@@ -553,8 +652,8 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             videoHeights = heights,
             audioTracks = audio,
             selectedAudio = selAudio,
-            subtitleTracks = subs,
-            selectedSubtitle = if (textOff) null else selSub,
+            subtitleTracks = subs + added.map { it.track },
+            selectedSubtitle = shownAdded?.track?.id ?: if (textOff) null else selSub,
             stats = stats,
             videoScaleMode = videoScaleMode,
             volumeBoost = volumeBoost,

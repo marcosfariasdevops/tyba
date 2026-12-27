@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -59,6 +60,18 @@ class ConcurrentTest {
         assertTrue(map.isEmpty())
     }
 
+    @Test fun aCopyOfACollectionWhoseOnlyElementLeftIsEmpty() {
+        // as another thread leaves it between the two questions: one element by its size, none by the time it is read
+        val leaving = object : AbstractCollection<String>() {
+            override val size = 1
+
+            override fun iterator(): Iterator<String> = emptyList<String>().iterator()
+        }
+        assertFailsWith<NoSuchElementException> { leaving.toList() }
+        assertEquals(emptyList(), leaving.copied())
+        assertEquals(listOf("a"), setOf("a").copied())
+    }
+
     @Test fun setAndListBehaveAsCollections() {
         val set = concurrentSet<String>()
         assertTrue(set.add("a"))
@@ -66,5 +79,16 @@ class ConcurrentTest {
         val list = copyOnWriteList(listOf(1, 2))
         for (n in list) list.add(n + 10)
         assertEquals(listOf(1, 2, 11, 12), list)
+    }
+
+    @Test fun lockReturnsTheBlockValueAndIsReentrant() {
+        val lock = newLock()
+        assertEquals(2, lock.withLock { lock.withLock { 1 } + 1 })
+    }
+
+    @Test fun lockReleasesWhenTheBlockThrows() {
+        val lock = newLock()
+        assertFailsWith<IllegalStateException> { lock.withLock { error("boom") } }
+        assertEquals(1, lock.withLock { 1 })
     }
 }

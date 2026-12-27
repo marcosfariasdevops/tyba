@@ -1,7 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.webview
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_STATE_KEY
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPagePayload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewExtractPageScript
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewInterceptHookScript
 import kotlinx.serialization.json.Json
 
 internal fun isLoopbackProxyChallenge(host: String?, realm: String?): Boolean {
@@ -47,3 +51,11 @@ internal fun allowedCookieOrigins(policy: WebViewPolicy, extraHosts: Collection<
         }
     }.distinct()
 }
+
+internal val webViewJson: Json = Json { ignoreUnknownKeys = true }
+
+internal fun pageExtractScript(userScript: String?, stateKey: String = WEBVIEW_SCRIPT_STATE_KEY): String = webViewExtractPageScript(userScript, stateKey)
+
+internal fun interceptHookScript(policy: WebViewPolicy, patterns: List<String>, captureResponseBody: Boolean): String = webViewInterceptHookScript(policy.domains, policy.exactHosts, patterns, captureResponseBody)
+
+internal fun parsePagePayload(raw: String): WebViewPagePayload? = runCatching { webViewJson.decodeFromString(WebViewPagePayload.serializer(), raw) }.getOrNull()

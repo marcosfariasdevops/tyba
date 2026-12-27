@@ -14,7 +14,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -39,7 +38,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Run
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.TINY_PNG
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.paginate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,7 +79,7 @@ class BookPageTest {
     }
 
     private fun openWithImage(): OpenedBook {
-        val lib = testLibrary()
+        val lib = testGraph()
         val epub = testEpub(chapters = listOf("c1.xhtml" to "<p>Before</p><img src=\"img/a.png\" alt=\"A picture\"/>"), images = mapOf("img/a.png" to TINY_PNG))
         lib.localBooks.file("h1").toFile().writeBytes(epub)
         return runBlocking { lib.localBooks.open("@device", "h1") }
@@ -179,6 +179,19 @@ class BookPageTest {
         assertEquals(48.dp, styles[BookTheme.SEPIA]?.margin)
         assertEquals(820.dp, styles[BookTheme.SEPIA]?.maxColumn)
         assertEquals(TextAlign.Justify, styles[BookTheme.SEPIA]?.body?.textAlign)
+    }
+
+    @Test fun thePagePaddingUsesTwiceTheSideMarginAndClearsSystemInsets() = runComposeUiTest {
+        var style: BookStyle? = null
+        setContent { style = bookStyle(BookFont.SERIF, 18, BookLineSpacing.NORMAL, BookMargins.NORMAL, BookTheme.LIGHT) }
+        waitForIdle()
+        val normal = checkNotNull(style)
+        assertEquals(48.dp, normal.verticalMargin)
+        assertEquals(48.dp, bookPageTopPadding(normal))
+        assertEquals(72.dp, bookPageTopPadding(normal, topInset = 24.dp))
+        assertEquals(48.dp, bookPageBottomPadding(normal))
+        assertEquals(72.dp, bookPageBottomPadding(normal, bottomInset = 24.dp))
+        assertEquals(108.dp, bookPageBottomPadding(normal, bottomInset = 24.dp, statusReserve = BookStatusBarHeight))
     }
 
     @Test fun bundledFontsLoadAndMeasureCleanly() = runComposeUiTest {

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +33,11 @@ public data class MediaSource(
     val artworkUrl: String? = null,
     /** The paired device's loopback proxy this source loads through (ADR 0007); null: the app's network. */
     val relay: RelayProxy? = null,
+    /**
+     * The server that has the file at [url], which is then progressive; null for media on the web. The engine reads it without a proxy, a
+     * cache or a time limit, and opens nothing else: the file may be a playlist that names an address (ADR 0009).
+     */
+    val servedBy: FileServer? = null,
 )
 
 /** An audio or subtitle track the engine can select. [id] is engine-specific. */
@@ -131,6 +137,9 @@ public interface PlayerEngine {
     public fun setVolume(volume: Float)
     public fun setMuted(muted: Boolean)
 
+    /** Whether [setSkipSilence] and [setNormalizeVolume] do anything; the UI offers neither when not. */
+    public val audioFilters: Boolean get() = true
+
     /** Skips quiet stretches; stays set across [load]. */
     public fun setSkipSilence(enabled: Boolean)
 
@@ -143,6 +152,12 @@ public interface PlayerEngine {
 
     /** null turns subtitles off. */
     public fun selectSubtitle(trackId: String?)
+
+    /**
+     * Adds [track], a WebVTT file on this device that holds [lines], to the subtitles of the loaded source, none selected: what plays goes on, at its
+     * position. The next [load] drops it, unless its [MediaSource.subtitles] has it. Nothing happens with nothing loaded.
+     */
+    public fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>)
 
     /** One frame forward or back; only while paused. */
     public fun frameStep(forward: Boolean)

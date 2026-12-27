@@ -1,0 +1,11 @@
+# What F-Droid clients show about Tyba in its own repository (scripts/release/fdroid-repo.sh).
+Name: Tyba
+AuthorName: marcosfariasdevops
+License: GPL-3.0-only
+Categories:
+  - Multimedia
+  - Reading
+WebSite: https://marcosfariasdevops.github.io/tyba/
+SourceCode: https://github.com/marcosfariasdevops/tyba
+IssueTracker: https://github.com/marcosfariasdevops/tyba/issues
+Changelog: https://github.com/marcosfariasdevops/tyba/releases

@@ -1,0 +1,35 @@
+<resources>
+    <string name="library_part_songs">Songs</string>
+    <string name="library_part_albums">Albums</string>
+    <string name="library_part_artists">Artists</string>
+    <string name="library_part_channels">Channels</string>
+    <string name="library_part_downloaded">Downloaded</string>
+    <string name="library_part_recent">Recently played</string>
+    <string name="library_part_empty">Nothing here yet</string>
+    <string name="library_sort_creator">Creator</string>
+    <string name="library_play_named">Play %1$s</string>
+    <string name="library_no_music">No music yet</string>
+    <string name="library_no_music_body">Songs you like, albums you save and artists you follow stay here.</string>
+    <string name="library_find_music">Find music</string>
+    <string name="library_no_videos">No videos yet</string>
+    <string name="library_no_videos_body">Videos you like, save or download and channels you follow stay here.</string>
+    <string name="library_find_videos">Find videos</string>
+    <plurals name="library_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <plurals name="library_videos">
+        <item quantity="one">%1$d video</item>
+        <item quantity="other">%1$d videos</item>
+    </plurals>
+    <string name="library_telegram_videos">Saved videos</string>
+    <string name="library_telegram_music">Saved music</string>
+    <string name="library_telegram_comics">Saved comics</string>
+    <string name="library_telegram_books">Saved books</string>
+    <string name="library_telegram_off">Telegram is not connected</string>
+    <string name="library_telegram_off_body">Connect your account and choose channels. What you save from them stays here.</string>
+    <string name="library_telegram_unchosen">No channels chosen yet</string>
+    <string name="library_telegram_unchosen_body">The channels you choose, and what you save from them, stay here.</string>
+    <string name="library_telegram_off_note">Connect your account to see your channels.</string>
+    <string name="library_telegram_unchosen_note">No channels chosen yet.</string>
+</resources>

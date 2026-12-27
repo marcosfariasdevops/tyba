@@ -7,7 +7,7 @@ import android.os.Handler
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
-import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookSpeechStatus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookSpeechStatus
 import java.util.Locale
 
 internal val BookSpeechAudio = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()

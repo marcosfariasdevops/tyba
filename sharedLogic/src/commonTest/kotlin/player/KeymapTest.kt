@@ -52,6 +52,14 @@ class KeymapTest {
         assertEquals(Bind.Taken(KeyOwner.Action(Shortcut.Quit)), r)
     }
 
+    @Test fun conflictingStoredCombosKeepTheFirstAction() {
+        val map = Keymap.decode("""{"Quit":["ctrl+x"],"GoFeed":["ctrl+x"]}""")!!
+        assertEquals(Shortcut.Quit, map.actionFor(ctrl("x")))
+        assertEquals(KeyOwner.Action(Shortcut.Quit), map.owner(ctrl("x")))
+        assertEquals(listOf(ctrl("x")), map.keys(Shortcut.Quit))
+        assertEquals(listOf(ctrl("x")), map.keys(Shortcut.GoFeed))
+    }
+
     @Test fun replaceMovesTheKeyFromItsOwner() {
         val map = Keymap.Default.replace(Shortcut.GoFeed, null, ctrl("q"))
         assertEquals(emptyList(), map.keys(Shortcut.Quit))

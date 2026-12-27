@@ -1,0 +1,3 @@
+<resources>
+    <string name="aniskip_privacy">Ligado, o AniSkip recebe o id do MyAnimeList e o número de cada episódio de anime que você assiste de uma obra ligada ao MyAnimeList ou ao AniList. Para uma ligação com o AniList, o AniList é consultado antes para obter o id do MyAnimeList. Somente leitura: nada é enviado.</string>
+</resources>

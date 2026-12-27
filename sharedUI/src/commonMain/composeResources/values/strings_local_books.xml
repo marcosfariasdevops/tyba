@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="local_source_name">On this device</string>
     <string name="local_open_file">Open a book file</string>
     <string name="local_added">Added “%1$s” to your library</string>
     <string name="local_already">“%1$s” is already on this device</string>

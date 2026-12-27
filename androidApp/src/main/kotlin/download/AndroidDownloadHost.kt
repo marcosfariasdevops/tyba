@@ -6,6 +6,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.StatFs
 import android.os.storage.StorageManager
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -35,6 +36,19 @@ class AndroidDownloadHost(
         return list.ifEmpty { listOf(DownloadLocation(File(context.filesDir, "downloads").absolutePath)) }
     }
 
+    // why: the figure counts the caches the system clears when storage runs low, as its own settings do; it knows them only for its own storage, not for a card.
+    // The download folder is made by the first download, so its nearest parent speaks for it
+    override suspend fun freeBytes(folder: Path): Long? = withContext(ioDispatcher) {
+        val dir = generateSequence(folder.toFile().absoluteFile) { it.parentFile }.firstOrNull { it.exists() } ?: return@withContext null
+        val sm = context.getSystemService(StorageManager::class.java)
+        try {
+            sm.getAllocatableBytes(sm.getUuidForPath(dir))
+        } catch (_: IOException) {
+            // why: a card taken out in between makes the folder's figures unreadable
+            runCatching { StatFs(dir.path) }.getOrNull()?.takeIf { it.totalBytes > 0 }?.availableBytes
+        }
+    }
+
     override fun unmetered(): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         return cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
@@ -47,6 +61,7 @@ class AndroidDownloadHost(
     override suspend fun mux(video: Path, audio: Path, out: Path) = withContext(ioDispatcher) {
         val ex = arrayOf(MediaExtractor(), MediaExtractor())
         var muxer: MediaMuxerCompat? = null
+        var finished = false
         try {
             ex[0].setDataSource(video.toString())
             ex[1].setDataSource(audio.toString())
@@ -88,11 +103,10 @@ class AndroidDownloadHost(
                 e.advance()
             }
             muxer.stop()
-        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
-            // why: cleans up, then rethrows the same exception
-            out.toFile().delete()
-            throw t
+            finished = true
         } finally {
+            // why: a mux that did not finish, whatever ended it (a failure, a cancellation), leaves no partial file; the failure goes on to the caller
+            if (!finished) out.toFile().delete()
             runCatching { muxer?.release() }
             ex.forEach { it.release() }
         }

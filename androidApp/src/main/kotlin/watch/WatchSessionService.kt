@@ -11,9 +11,9 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import kotlinx.coroutines.Job
@@ -38,7 +38,8 @@ class WatchSessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val watch = get<Library>().watchTogether
+        get<AndroidStart>()
+        val watch = get<WatchTogether>()
         val target = notificationTarget?.takeIf { it.session === watch.active.value }
         if (intent?.action == ACTION_LEAVE) {
             val expected = target?.match(intent.identifier, watch.active.value) as? ActiveWatch.Guesting

@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,20 +15,23 @@ private val GET_METERED = listOf(
 )
 
 // why: the XDG network portal answers inside the Flatpak sandbox too, where NetworkManager's system bus is not reachable
-internal fun portalSaysMetered(): Boolean = runCatching {
-    val p = ProcessBuilder(GET_METERED).redirectErrorStream(true).start()
+internal fun portalSaysMetered(): Boolean = gdbusAnswer(GET_METERED)?.trim() == "(true,)"
+
+/** What the gdbus [command] prints, or null when it fails, takes over 5 s or is not installed. */
+internal fun gdbusAnswer(command: List<String>): String? = runCatching {
+    val p = ProcessBuilder(command).redirectErrorStream(true).start()
     if (!p.waitFor(5, TimeUnit.SECONDS)) {
         p.destroy()
-        return@runCatching false
+        return@runCatching null
     }
-    p.inputStream.bufferedReader().readText().trim() == "(true,)"
-}.getOrDefault(false)
+    p.inputStream.bufferedReader().readText().takeIf { p.exitValue() == 0 }
+}.getOrNull()
 
 // shortcut: polls every 30 s instead of subscribing to the portal's "changed" signal; upgrade if a switch must apply sooner
-internal fun trackMetered(library: Library, scope: CoroutineScope, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
+internal fun trackMetered(device: DeviceState, scope: CoroutineScope, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
     scope.launch(ioDispatcher) {
         while (true) {
-            library.metered.value = portalSaysMetered()
+            device.metered.value = portalSaysMetered()
             delay(30.seconds)
         }
     }

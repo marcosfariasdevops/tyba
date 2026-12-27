@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.decodeCharset
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readCapped
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.setBody
@@ -11,8 +13,7 @@ import io.ktor.http.Url
 import io.ktor.http.charset
 import io.ktor.http.contentLength
 import io.ktor.http.takeFrom
-import io.ktor.utils.io.readBuffer
-import kotlinx.io.readByteArray
+import io.ktor.utils.io.charsets.name
 import kotlinx.serialization.Serializable
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -67,12 +68,15 @@ public class AllowlistedHttp(private val domains: List<String>, private val exac
 internal const val MAX_EXTENSION_BODY_BYTES: Long = 20L * 1024 * 1024
 
 @OptIn(ExperimentalEncodingApi::class)
-public class KtorFetcher(
-    private val client: HttpClient = appHttpClient(publicOnlyDns = true) {
-        followRedirects = false
-        expectSuccess = false
-    },
-) : HttpFetcher {
+public class KtorFetcher(private val client: HttpClient) : HttpFetcher {
+    /** The extensions' fetcher on [network]: no redirect is followed and no status throws, and a public name keeps only its public addresses (ADR 0004). */
+    public constructor(network: AppNetwork) : this(
+        network.httpClient(publicOnlyDns = true) {
+            followRedirects = false
+            expectSuccess = false
+        },
+    )
+
     override suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse {
         val host = runCatching { Url(request.url).host }.getOrDefault(request.url)
         return client.prepareRequest(request.url) {
@@ -82,11 +86,15 @@ public class KtorFetcher(
         }.execute { res ->
             val tooBig = ExtensionRejected("response over 20 MB from $host")
             if ((res.contentLength() ?: 0) > MAX_EXTENSION_BODY_BYTES) throw tooBig
-            val bytes = res.bodyAsChannel().readBuffer(MAX_EXTENSION_BODY_BYTES + 1).readByteArray()
-            if (bytes.size > MAX_EXTENSION_BODY_BYTES) throw tooBig
+            val bytes = res.bodyAsChannel().readCapped(MAX_EXTENSION_BODY_BYTES) ?: throw tooBig
             val headers = res.headers.entries().associate { (k, v) -> k.lowercase() to v.joinToString(", ") }
             val setCookies = res.headers.getAll("Set-Cookie").orEmpty()
-            HttpResponse(request.url, res.status.value, headers, if (request.binary) Base64.encode(bytes) else bytes.toString(res.charset() ?: Charsets.UTF_8), setCookies)
+            val body = if (request.binary) {
+                Base64.encode(bytes)
+            } else {
+                decodeCharset(bytes, 0, bytes.size, res.charset()?.name ?: "UTF-8") ?: bytes.decodeToString()
+            }
+            HttpResponse(request.url, res.status.value, headers, body, setCookies)
         }
     }
 }

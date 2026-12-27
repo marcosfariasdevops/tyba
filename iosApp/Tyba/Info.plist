@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!--
+  App Transport Security has no exception here, so iOS refuses plain http: a self-hosted server without TLS does not load.
+  Reaching one takes NSAppTransportSecurity with NSAllowsLocalNetworking, which is meant for .local names, names without a dot and local
+  addresses. A plain http server on a public name would need NSAllowsArbitraryLoads, since the user types the address and NSExceptionDomains
+  only takes names known when the app is made; that one turns the protection off for every source, so it needs a decision of its own.
+-->
+<dict>
+	<!-- The tasks that go on with downloads and look for new uploads later (Background.kt) -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>io.gitlab.marcosfariasdev.tyba.processing</string>
+		<string>io.gitlab.marcosfariasdev.tyba.refresh</string>
+	</array>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Tyba</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<!-- The languages of the composeResources/values directories -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>pt</string>
+		<string>zh-Hans</string>
+	</array>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<!-- Compose stops at start without it: it draws at the display's own rate, 120 Hz included -->
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<!-- Pairing and watch invite links (AppLinks); the first is what the system's camera opens from the code on another device -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>tyba</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Asked when the scanner opens (CameraScanner) -->
+	<key>NSCameraUsageDescription</key>
+	<string>Tyba reads the QR codes of your other devices and of watch invites.</string>
+	<!-- Asked when the app lock is turned on (IosOsAuth); without it iOS ends the app there -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>Tyba unlocks with your face when you turn on its app lock.</string>
+	<!-- iOS asks before the first connection to an address of the local network, with or without TLS, and before the first search for devices,
+	which finds only the services named here (BonjourDiscovery) -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_tyba._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Tyba finds and connects to your other devices and to the servers you add on your own network.</string>
+	<!-- Asked at the first screenshot of a video (PhotoScreenshots) -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Tyba saves your screenshots of videos in Photos.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<!-- The Koin graph, the player and the app lock belong to the process, so there is one window -->
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<!-- What plays goes on, without its picture, when the app leaves the screen or the phone locks; downloads and the look for new uploads go on when iOS gives them time -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>fetch</string>
+		<string>processing</string>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<!-- sharedUI's SystemBars sets the status bar's colour through UIApplication, which iOS ignores unless this is off -->
+	<key>UIViewControllerBasedStatusBarAppearance</key>
+	<false/>
+</dict>
+</plist>

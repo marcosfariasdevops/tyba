@@ -11,7 +11,8 @@ Prefix `WF-`. How a workflow's jobs are triggered, ordered and skipped: what dec
 - Source: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
 
 `concurrency: { group: ci-${{ github.event.pull_request.number || github.ref }}, cancel-in-progress: ${{ github.event_name == 'pull_request' }} }`.
-**Pitfall:** cancelling on pushes to the integration branch too: a run that fills the cache or gates a release is then lost to the next merge. Cancel pull request runs only. Keying a push's group on `github.sha` (instead of the ref) gives every push its own group, so none is cancelled by a later one.
+**Pitfall:** cancelling on pushes to the integration branch too: a run that fills the cache or gates a release is then lost to the next merge. Cancel pull request runs only.
+**Not when:** the pull request's head is a shared integration branch: every merge would cancel the gate (WF-12).
 
 ### WF-02: Do not run the same checks twice for one change.
 
@@ -19,7 +20,7 @@ Prefix `WF-`. How a workflow's jobs are triggered, ordered and skipped: what dec
 - Level: should
 - Source: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
 
-A pull request run and the push run after its merge check nearly the same tree. Keep the push run only where it earns its keep (it writes the caches the pull requests read, or it gates a release), and drop the pull-request-only steps from it (commit lint, secret scan over the pull request's commits). A release pull request from `dev` into `main` that `dev` already passed can skip at job level when that check is not required, or skip its steps when it is.
+A pull request run and the push run after its merge check nearly the same tree. Keep the push run only where it earns its keep (it writes the caches the pull requests read, or it gates a release), and drop the pull-request-only steps from it (commit lint, secret scan over the pull request's commits). A release pull request from `dev` into `main` that `dev` already passed can skip at job level when that check is not required, or skip its steps when it is. WF-11 says how to prove that the tree is the same.
 
 ### WF-03: Skip work a change cannot affect inside the job, so a required check still reports.
 
@@ -37,6 +38,46 @@ A workflow-level `paths:` filter leaves a required check pending forever (and on
 - Source: https://docs.gradle.org/current/userguide/performance.html
 
 Map changed paths to modules, close over reverse dependencies, run their tasks; an unknown path means "everything". With Gradle, the build cache still serves the untouched modules' outputs when a whole-project task (merged coverage, an architecture test over all sources) needs them.
+
+### WF-11: Check one tree once on its way to a release, and reuse its verdict by tree hash.
+
+- Applies: github
+- Level: should
+- Source: https://docs.github.com/en/rest/actions/artifacts
+- Basis: measurement. In one repository a release ran the full gate four times on one tree hash, about 28 minutes of waiting after the first green run.
+- Measure: finished gate runs per tree hash, above one.
+
+Pull request, push, release pull request and push can all run the full gate on identical files. `git rev-parse 'HEAD^{tree}'` in the checkout names the files whatever the commit. The gate's last job, which `needs:` every other one, uploads an artifact named `gate-<tree>`; a first step of a later run looks it up (`gh api "repos/OWNER/NAME/actions/artifacts?name=gate-<tree>"`) and skips the costly steps only when all of this holds:
+- the tree hash is the same, taken from the checkout: a pull request run tests the merge commit, not the head;
+- the run that uploaded it is finished with `success` and is a run of the gate's workflow in this repository (`workflow_run.head_repository_id`): a fork's run could upload any name;
+- that run left no job or module out: a run narrowed by WF-03 or WF-04 records nothing.
+
+Any other answer, an API error included, runs the gate. Skip steps, not the workflow, so a required check still reports (WF-03).
+**Not when:** the result depends on more than the tree (secrets, the date, unpinned tools or images, a signing or publishing step), or the later run writes the caches that pull requests read (CACHE-01).
+
+### WF-12: Queue, do not cancel, on the pull request of an integration branch.
+
+- Applies: github
+- Level: should
+- Source: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
+- Basis: measurement. In one repository an integration pull request restarted its gate at every merge, and 20 of its 29 runs were cancelled.
+- Measure: cancelled runs over all runs of the integration pull request.
+
+Without `cancel-in-progress` a group keeps one run going and, by default, only the newest one pending, so each gate ends and the next one covers every merge since. Keep WF-01's group and exempt the shared heads: `cancel-in-progress: ${{ github.event_name == 'pull_request' && github.head_ref != 'dev' && !startsWith(github.head_ref, 'integration/') }}` (with the repository's own branch names).
+**Pitfall:** `queue: max` keeps every pending run instead of the newest one, so the gate runs once per merge. A replaced pending run shows as cancelled although it cost nothing: leave it out when counting waste.
+**Not when:** one author pushes to the branch (WF-01), or the gate is so short that a restart costs less than waiting for the old run.
+
+### WF-13: Build packages when packaging changes, and otherwise at night and for a release.
+
+- Applies: github, release
+- Level: should
+- Source: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule
+- Basis: measurement. In one repository the package builds were the longest jobs and the only ones that queued for a runner.
+- Measure: the package jobs' time and queue time against the rest of the gate, and how many of their runs changed a packaging input.
+
+Installers and images can hold the scarcest runners. On a pull request, build them only when their inputs change: the packaging files, the dependency lockfile, the build tool's version and the workflow itself (WF-03). A `schedule` run catches the rest within a day, and the release always builds them.
+**Pitfall:** `schedule` runs only on the default branch, so check out the integration branch explicitly when it is another one. Someone has to read the nightly result: a red night that nobody sees moves the failure to the release.
+**Not when:** the gate tests the package itself, the package is the only product (a container image), or it builds in about the time of the other jobs.
 
 ## Job graph
 

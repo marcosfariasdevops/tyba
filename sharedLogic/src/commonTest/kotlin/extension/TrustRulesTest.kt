@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import kotlinx.serialization.encodeToString
 import kotlin.test.Test
 import kotlin.test.assertEquals

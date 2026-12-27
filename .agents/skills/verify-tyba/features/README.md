@@ -5,7 +5,7 @@ This directory is the maintained list of Tyba's user-facing features and how to 
 ## Baseline preconditions
 
 - A journey seeds its own throwaway library, `seed showcase` by default (see SKILL.md, Seed data), and runs at `size desktop`, 1440×900, unless the file says otherwise.
-- Each run owns `build/verify/<run>/`. Two runs never share state, so journeys may run side by side; Gradle queues them on `/tmp/tyba-gradle.lock`.
+- Each run owns `build/verify/<run>/`. Journeys may be started side by side: those of one worktree run one after another on `build/verify/journey.lock` (they hand their request to Gradle through one file, `build/verify/journey-request.properties`), and Gradle queues all of them on `/tmp/tyba-gradle.lock`.
 - A live check runs only on an instance that `live.sh start <name>` started and that `live.sh doctor <name>` reports as up. Never use the user's own Tyba window.
 
 ## Driving conventions
@@ -18,7 +18,7 @@ This directory is the maintained list of Tyba's user-facing features and how to 
 
 - Report the run dir, the transcript's PASS line, and the PNGs that show the action and the result.
 - For a mutation, add a second view in the app and a `sql.py` query on `library.db`.
-- Name the stand-in when a claim touches it: the fake engine for playback, the fake download host for downloads, offline start-up for refresh. Hand those to the live path or to the user's Flatpak test, and never report them as verified by a journey.
+- Name the stand-in when a claim touches it: the fake engine for playback, the fake download host for downloads, offline start-up for refresh. Hand those to the live path or to the user's test of a GitHub release, and never report them as verified by a journey.
 - If an entry point can't be reached, report the command tried and the missing precondition. Do not prove it through another entry point and call it covered.
 
 ## Feature entry contract
@@ -28,7 +28,7 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 ## Features
 
 - [Browse and search](./browse-search.md): searching your sources, the results grid, a result's menu.
-- [Subscriptions and groups](./subscriptions.md): subscribing from a result into a group, the Subscriptions screen, group chips. **Proven end to end** (`journeys/browse-subscribe.journey`).
+- [Subscriptions and groups](./subscriptions.md): subscribing from a result into a group, the Subscriptions screen, its filters. **Proven end to end** (`journeys/browse-subscribe.journey`).
 - [Feed](./feed.md): the seeded feed, group and type chips, the filter sheet, layout.
 - [Library](./library.md): Queue, History with Stats, Bookmarks, Downloads, Playlists.
 - [Player](./player.md): opening an item, Like, Save to playlist, the side tabs.
@@ -42,6 +42,6 @@ These starters in `journeys/` belong to a feature but are not walked through in 
 
 - `browse-search-desktop.journey`, `browse-search-phone.journey`: the adaptive Browse search (a full-screen search view on a phone, a docked dropdown on desktop). Feature: Browse and search.
 - `feed-adaptive-desktop.journey`, `feed-adaptive-tablet.journey`, `feed-adaptive-phone.journey`: the Feed's navigation, chips and `View` menu at each window size. Feature: Feed.
-- `series.journey`, `series-continue.journey`: a series from Browse's "Latest episodes" section, adding it to the library and following it, then Play and Continue on its page (docs/library.md). Feature: Library.
+- `series.journey`, `series-continue.journey`: a series from Browse's "Latest episodes" section, adding it to the library and following it, then Start watching and Continue on its page (docs/library.md). Feature: Library.
 - `tracking-desktop.journey`, `tracking-phone.journey`: adding a series to the library from its page, marking an episode watched and finding it in Library's lists and Statistics (docs/library.md). Feature: Library.
 - `perf-*.journey`: frame and heap timings, described in SKILL.md under Evidence.

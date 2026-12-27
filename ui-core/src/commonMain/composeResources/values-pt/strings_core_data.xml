@@ -1,0 +1,33 @@
+<resources>
+    <string name="data_add_feed">Adicionar podcast ou feed RSS</string>
+    <string name="data_add_feed_hint">URL de um podcast ou de qualquer feed RSS ou Atom</string>
+    <string name="data_import">Importar inscrições</string>
+    <string name="data_import_hint">Arquivo OPML, CSV do Takeout, FreeTube, NewPipe ou backup do Mihon</string>
+    <string name="data_export">Exportar inscrições</string>
+    <string name="data_backup">Criar backup</string>
+    <string name="data_restore">Restaurar backup</string>
+    <string name="data_restore_hint">Escolha um arquivo de backup e depois o que restaurar dele</string>
+    <string name="data_auto">Backup automático</string>
+    <string name="data_section_subscriptions">Inscrições</string>
+    <string name="data_section_backup">Backup</string>
+    <string name="data_export_hint">Como arquivo OPML que outros apps podem ler</string>
+    <string name="data_backup_hint">Escolha o que vai no arquivo: títulos, histórico, playlists, extensões e configurações</string>
+    <string name="data_auto_hint">Desativado. Escolha uma pasta para guardar os backups recentes.</string>
+    <string name="data_category_mode">Categorizar automaticamente</string>
+    <string name="data_category_off_hint">Organiza o feed e suas inscrições pela categoria da fonte, como Jogos ou Música.</string>
+    <string name="failed_title">Inscrições com falha</string>
+    <string name="data_clear_categories">Limpar categorias</string>
+    <string name="data_clear_categories_hint">Exclui as categorias. Seus grupos ficam.</string>
+    <string name="data_section_titles">Títulos</string>
+    <string name="data_section_history">Histórico e progresso</string>
+    <string name="data_section_playlists">Playlists e marcadores</string>
+    <string name="data_section_extensions">Extensões</string>
+    <string name="data_section_settings">Configurações do app</string>
+    <string name="data_section_personalization">Personalização</string>
+    <string name="data_section_network">Rede</string>
+    <string name="data_section_secrets">Segredos</string>
+    <string name="data_auto_interval">Fazer backup a cada</string>
+    <string name="data_auto_keep">Cópias a manter</string>
+    <string name="data_auto_sections">Seções dos backups automáticos</string>
+    <string name="data_auto_sections_hint">O que cada backup automático guarda</string>
+</resources>

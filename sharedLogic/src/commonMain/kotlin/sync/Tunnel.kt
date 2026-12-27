@@ -1,15 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.IpAddress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.dialLikeApp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.isIpLiteral
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.isLocalName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.resolveLiteral
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import okio.IOException
 
 /** "Let my devices stream through this one" (ADR 0007): this device answers its group's tunnels. */
-public val RelayOnPref: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref<Boolean> = boolPref("device.sync.relay", PrefScope.DEVICE, false)
+public val RelayOnPref: io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref<Boolean> = boolPref("device.sync.relay", PrefScope.DEVICE, false)
 
 /** The most tunnels a relaying device keeps open at once, for all its peers together. */
 public const val MAX_TUNNELS: Int = 16
@@ -50,6 +52,27 @@ public fun isPublicAddress(a: IpAddress): Boolean {
     return if (embedded != null) isPublicAddress(IpAddress(embedded)) else (u[0] and 0xfe) != 0xfc
 }
 
+private val PLAIN_IPV4 = Regex("""(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}""")
+private val NUMBER = Regex("""\d+|0[xX][0-9a-fA-F]*""")
+
+/**
+ * False for a [host] that is not on the public internet by its name alone: a local name, an address outside the public internet, or an IPv4 address written
+ * in a way that systems read differently. A name may still resolve to such an address, which only who looks it up sees ([relayTarget]).
+ */
+internal fun isRelayableHost(host: String): Boolean {
+    val name = host.removeSuffix(".")
+    return when {
+        ':' in name || PLAIN_IPV4.matches(name) -> isIpLiteral(name) && runCatching { isPublicAddress(resolveLiteral(name.removeSurrounding("[", "]"))) }.getOrDefault(false)
+
+        // why: a name holds none of these, and an engine that decodes, trims or maps them (full-width digits) could still read an address. A name in
+        // another script comes here in its ASCII form
+        name.isEmpty() || name.split('.').any(String::isEmpty) || name.any { it in "[]%@/\\" || it.isWhitespace() || it > '~' } -> false
+
+        // why: the URL standard reads any host that ends in a number as an IPv4 address, so 127.1 and 0x7f.0.0.1 are this device
+        else -> !NUMBER.matches(name.substringAfterLast('.')) && !isLocalName(name)
+    }
+}
+
 // why: a paired device must not reach this device's own network, so every resolved address must be public, outside [local], and on a port of RELAY_PORTS; TunnelException otherwise
 internal fun relayTarget(host: String, port: Int, lookup: (String) -> List<IpAddress>, local: List<LocalNet> = localNets()): IpAddress {
     if (port !in RELAY_PORTS) throw TunnelException(BYE_REFUSED)
@@ -63,4 +86,8 @@ internal fun relayTarget(host: String, port: Int, lookup: (String) -> List<IpAdd
 }
 
 /** How a relaying device dials a tunnel's target: checked by [relayTarget], then dialed like the app. A device with a proxy set does not relay. */
-internal fun dialPublic(host: String, port: Int): Upstream = dialLikeApp(relayTarget(host, port, AppNetwork::lookup).hostAddress, port)
+internal suspend fun AppNetwork.dialPublic(host: String, port: Int): Upstream {
+    // why: the target is looked up before the dial, so it waits for the stored resolver like the dial does
+    awaitStored()
+    return dialLikeApp(relayTarget(host, port, ::lookup).hostAddress, port)
+}

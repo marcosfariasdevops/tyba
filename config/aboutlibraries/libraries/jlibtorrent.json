@@ -1,0 +1,10 @@
+{
+  "uniqueId": "com.frostwire:jlibtorrent",
+  "artifactVersion": "2.1.3.5",
+  "name": "jlibtorrent",
+  "description": "The torrent engine",
+  "website": "https://github.com/frostwire/frostwire-jlibtorrent",
+  "licenses": [
+    "jlibtorrent-mit"
+  ]
+}

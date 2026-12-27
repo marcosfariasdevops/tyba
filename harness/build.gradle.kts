@@ -14,6 +14,8 @@ dependencies {
     testImplementation(libs.coroutines.test)
 }
 
+optInExperimentalCoroutinesApiInTests()
+
 application {
     mainClass = "io.gitlab.marcosfariasdev.tyba.harness.MainKt"
     applicationName = "tyba-harness"

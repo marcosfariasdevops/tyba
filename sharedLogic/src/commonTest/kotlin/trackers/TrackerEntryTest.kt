@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals

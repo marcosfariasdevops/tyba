@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -16,10 +17,34 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WatchSessionTest {
+    @Test fun closingAnActiveGuestEndsItsSessionWithoutCallingEnd() = runBlocking {
+        withTimeout(15_000) {
+            val hostSide = WatchTogether("Host", System::currentTimeMillis, JsseSyncSockets())
+            val guestSide = WatchTogether("Guest", System::currentTimeMillis, JsseSyncSockets())
+            try {
+                val host = hostSide.host()
+                val invite = host.invite().copy(addresses = listOf("127.0.0.1:${host.port.value}"))
+                val guest = guestSide.join(invite, "Guest")
+                guest.state.filterIsInstance<JoinState.Compare>().first()
+                guest.confirm(true)
+                host.accept(host.requests.first { it.isNotEmpty() }.single().id)
+                guestSide.session.filterNotNull().first()
+                guestSide.close()
+                assertNull(guestSide.active.value)
+                assertEquals(JoinState.Ended(WatchEnd.LEFT), guest.state.value)
+            } finally {
+                withContext(NonCancellable) {
+                    guestSide.close()
+                    hostSide.close()
+                }
+            }
+        }
+    }
+
     @Test fun hostAndGuestShareOneSessionStateThroughTheTransport() = runBlocking {
         withTimeout(15_000) {
-            val hostSide = WatchTogether("Host", System::currentTimeMillis)
-            val guestSide = WatchTogether("Guest", System::currentTimeMillis)
+            val hostSide = WatchTogether("Host", System::currentTimeMillis, JsseSyncSockets())
+            val guestSide = WatchTogether("Guest", System::currentTimeMillis, JsseSyncSockets())
             try {
                 val host = hostSide.host()
                 val hostSession = hostSide.session.filterNotNull().first()

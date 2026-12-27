@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_telegram_account">O Telegram não está conectado</string>
+    <string name="player_error_telegram_account_hint">Conecte a sua conta em Configurações › Integrações e rastreadores › Telegram e tente de novo.</string>
+    <string name="player_error_telegram_pause">O Telegram pediu uma pausa</string>
+    <string name="player_error_telegram_pause_hint">Ele recebeu pedidos demais da sua conta. Tente de novo em alguns minutos.</string>
+</resources>

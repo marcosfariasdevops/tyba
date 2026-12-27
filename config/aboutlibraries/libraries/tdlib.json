@@ -1,0 +1,10 @@
+{
+  "uniqueId": "org.telegram:tdlib",
+  "artifactVersion": "1.8.72",
+  "name": "TDLib",
+  "description": "The Telegram client library inside tdl-coroutines",
+  "website": "https://core.telegram.org/tdlib",
+  "licenses": [
+    "tdlib-bsl"
+  ]
+}

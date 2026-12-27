@@ -39,6 +39,8 @@ All paths below are relative to this skill's directory.
 
 5. **Fix or report.** When writing code, fix every `must` finding and every `should` finding you cannot justify, then re-run step 2 until it is clean or each remaining finding has a stated reason. When reviewing, report.
 
+   A design frame sets the layout, not the components: where a frame breaks a `must` rule or needs a component M3 lacks, stop and ask the owner, because an improvised one matches neither the frame nor the other screens.
+
 ## Report
 
 One line per finding, `must` before `should`:

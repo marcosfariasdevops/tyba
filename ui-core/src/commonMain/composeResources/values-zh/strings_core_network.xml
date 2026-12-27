@@ -1,0 +1,32 @@
+<resources>
+    <string name="net_section">网络</string>
+    <string name="net_wireguard_title">WireGuard</string>
+    <string name="net_proxy">代理</string>
+    <string name="net_proxy_hint">通过 HTTP 或 SOCKS5 代理发送所有请求。使用 Tor 或 Orbot 时，选择 SOCKS5，主机 127.0.0.1，端口 9050。仅保存在此设备上，备份不包含它。</string>
+    <string name="net_doh">DNS-over-HTTPS</string>
+    <string name="net_doh_hint">通过与所选解析器的加密连接查询网站名称，而不是使用网络的 DNS。本地网络中的名称仍使用系统解析器。</string>
+    <string name="net_doh_filter">过滤</string>
+    <string name="net_doh_url">解析器 URL</string>
+    <string name="net_doh_url_hint">一个响应 DNS-over-HTTPS 查询的 https 地址。</string>
+    <string name="net_tunnel">WireGuard 隧道</string>
+    <string name="net_tunnel_hint">让应用自身的流量经由 WireGuard 服务器。若某个来源连续三次拒绝，则改用下一台服务器。隧道中断时，请求会失败，而不会绕过隧道。仅保存在此设备上：备份不包含它。</string>
+    <string name="net_tunnel_servers">服务器</string>
+    <string name="net_tunnel_import">导入配置文件</string>
+    <string name="net_tunnel_import_hint">来自你的 WireGuard 服务商的 .conf 文件或二维码。</string>
+    <string name="net_tunnel_source">服务器来源</string>
+    <string name="net_tunnel_provider">提供商账户</string>
+    <string name="net_tunnel_add_mullvad">添加 Mullvad 账户</string>
+    <string name="net_tunnel_add_mullvad_hint">使用你的账户号码。在你移除之前，此设备会占用该账户的 5 个设备名额之一。</string>
+    <string name="net_tunnel_add_windscribe">导入 Windscribe 配置</string>
+    <string name="net_tunnel_add_windscribe_hint">Windscribe 的 WireGuard 配置生成器生成的一个文件即包含所有服务器。</string>
+    <string name="net_tunnel_country">国家/地区</string>
+    <string name="net_tunnel_city">城市</string>
+    <string name="net_tunnel_free_plan">免费套餐</string>
+    <string name="net_tunnel_free_plan_hint">只显示免费 Windscribe 账户可用的位置。</string>
+    <string name="net_tunnel_rotate_video">每个视频换一台新服务器</string>
+    <string name="net_tunnel_rotate_video_hint">新视频开始前，在所选位置内切换到另一台服务器。</string>
+    <string name="net_tunnel_rotate_every">按计时更换服务器</string>
+    <string name="net_tunnel_rotate_every_hint">会等到没有打开的视频时再换，因此播放不会被中断。</string>
+    <string name="net_tunnel_rotate_start">启动时随机选服务器</string>
+    <string name="net_tunnel_rotate_start_hint">每次应用启动时，在所选位置内随机选一台服务器。</string>
+</resources>

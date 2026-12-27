@@ -1,3 +1,5 @@
+@file:JvmName("PlatformFileSystemPlatform")
+
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.files
 
 import okio.FileSystem

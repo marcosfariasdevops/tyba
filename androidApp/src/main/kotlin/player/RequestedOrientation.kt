@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.player
 
 import android.content.pm.ActivityInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderOrientation
 
 /**
  * The orientation the activity asks for: the player's fullscreen is landscape and wins; otherwise the reader's lock ([reader] null or

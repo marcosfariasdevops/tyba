@@ -1,18 +1,10 @@
 <resources>
-    <string name="lock_section">App lock</string>
-    <string name="lock_switch">Lock the app</string>
-    <string name="lock_hint">Hides the app until you unlock it. It doesn't encrypt your data on this device. Playback and downloads keep going while locked.</string>
     <string name="lock_hint_android">Unlock with your fingerprint, face or screen lock.</string>
     <string name="lock_no_screen_lock">Set a screen lock first</string>
-    <string name="lock_timeout">Lock after</string>
-    <string name="lock_timeout_hint">The app also locks every time it starts.</string>
     <string name="lock_timeout_now">Immediately</string>
     <string name="lock_timeout_1">1 minute away</string>
     <string name="lock_timeout_5">5 minutes away</string>
     <string name="lock_timeout_15">15 minutes away</string>
-    <string name="lock_change">Change PIN or password</string>
-    <string name="lock_now">Lock now</string>
-    <string name="lock_now_hint">Ctrl+L</string>
     <string name="lock_locked">Tyba is locked</string>
     <string name="lock_unlock">Unlock</string>
     <string name="lock_reason">Unlock Tyba</string>

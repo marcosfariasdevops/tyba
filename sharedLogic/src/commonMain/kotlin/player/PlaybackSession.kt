@@ -3,8 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchMeter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.WatchMeter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 
 // why: progress is saved while playing without a database write on every engine tick
@@ -22,6 +22,17 @@ internal data class Tick(
     val skip: SkipDecision = SkipDecision.None,
 )
 
+/** Captions without a language: the ones called [label], and the [place] among those of that name, since two files of an item can share one. */
+internal data class UnnamedCaptions(val label: String?, val place: Int) {
+    fun among(tracks: List<Track>): Track? = tracks.called(label).let { it.getOrNull(place) ?: it.firstOrNull() }
+
+    companion object {
+        fun of(track: Track, tracks: List<Track>): UnnamedCaptions = UnnamedCaptions(track.label, tracks.called(track.label).indexOfFirst { it.id == track.id }.coerceAtLeast(0))
+
+        private fun List<Track>.called(label: String?) = filter { it.language.isNullOrEmpty() && it.label == label }
+    }
+}
+
 /**
  * One item's time in the player, from its load until the next item or close: what it showed, recorded and measured. A reload (quality,
  * audio, audio only, translated captions) stays in the same session; a new item makes a new one. [startedAtMillis] is when it began, for
@@ -34,11 +45,14 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     private var wasPlaying: Boolean = false
     private var lastRecordMillis: Long = startedAtMillis
 
-    /** The captions pick was applied to the current load's tracks; each load clears it. */
-    private var subtitleApplied: Boolean = false
+    /** How many tracks the captions pick was applied to in the current load; each load clears it. */
+    private var pickedAmong: Int = 0
 
     /** The captions language to pick from the tracks ("" = off). */
     var subtitleLanguage: String = ""
+
+    /** The captions picked that have no language, for a reload to find; null when they have one or are off. */
+    var unnamedCaptions: UnnamedCaptions? = null
 
     /** The machine-translated track, already made readable by the engine; a reload reuses it. */
     var translation: Subtitle? = null
@@ -52,9 +66,14 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     /** Playing time measured so far (the watch session). */
     val watchedMillis: Long get() = meter.watchedMillis
 
-    /** A new load of this session's item started: the captions pick applies again to its tracks. */
-    fun loaded() {
-        subtitleApplied = false
+    /** Where the current load was to start. */
+    var startMillis: Long = 0
+        private set
+
+    /** A new load of this session's item started, at [startMillis]: the captions pick applies again to its tracks. */
+    fun loaded(startMillis: Long = 0) {
+        this.startMillis = startMillis
+        pickedAmong = 0
     }
 
     /** The item starts over (loop): every segment is skipped or offered again. */
@@ -71,11 +90,9 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
         actions: Map<SegmentCategory, SegmentAction>,
     ): Tick {
         if (!es.loaded) return Tick()
-        var pick = false
-        if (!subtitleApplied && es.subtitleTracks.isNotEmpty()) {
-            subtitleApplied = true
-            pick = true
-        }
+        // why: the captions wanted can come after others (a podcast's transcript); captions that show by then stay
+        val pick = es.subtitleTracks.size > pickedAmong && (pickedAmong == 0 || es.selectedSubtitle == null)
+        pickedAmong = maxOf(pickedAmong, es.subtitleTracks.size)
         if (!es.started) return Tick(pickCaptions = pick)
         meter.tick(now, es.playing && !es.buffering)
         val paused = wasPlaying && !es.playing

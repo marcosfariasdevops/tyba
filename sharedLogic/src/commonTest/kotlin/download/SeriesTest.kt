@@ -2,10 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -100,6 +100,30 @@ class SeriesTest {
     @Test fun videosAreLeftOut() {
         val g = seriesDownloads(listOf(row("v", type = ContentType.VIDEO, series = null), row("c1")))
         assertEquals(listOf("c1"), g.single().rows.map { it.itemId })
+    }
+
+    @Test fun episodesOfASeriesAreAGroupAndOneOnItsOwnIsNot() {
+        val video = ContentType.VIDEO
+        val g = seriesDownloads(listOf(row("e2", type = video, number = 2.0), row("e1", type = video), row("b1", type = video, series = "B")))
+        assertEquals(listOf("e1", "e2"), g.single().rows.map { it.itemId })
+        assertEquals("Series A", g.single().title)
+        assertEquals(video, g.single().type)
+    }
+
+    @Test fun oneEpisodeIsAGroupWhileItsSeriesIsOpen() {
+        val rows = listOf(row("a", type = ContentType.VIDEO), row("b", type = ContentType.VIDEO, series = "B"))
+        assertEquals(listOf("B"), seriesDownloads(rows, open = "play:s/B").map { it.seriesId })
+        assertEquals(emptyList(), seriesDownloads(rows, open = "play:s/C"))
+    }
+
+    @Test fun whatIsReadAndWhatPlaysOfOneSeriesAreGroupsOfTheirOwn() {
+        val video = ContentType.VIDEO
+        val read = listOf(row("b1", type = ContentType.BOOK), row("b2", type = ContentType.BOOK, number = 2.0))
+        val rows = read + row("v1", type = video) + row("v2", type = video, number = 2.0)
+        val groups = seriesDownloads(rows).associate { g -> g.key to g.rows.map { it.itemId } }
+        assertEquals(mapOf("s/A" to listOf("b1", "b2"), "play:s/A" to listOf("v1", "v2")), groups)
+        assertEquals(listOf("s/A"), seriesDownloads(read + row("v1", type = video), open = "s/A").map { it.key })
+        assertEquals(setOf("s/A", "play:s/A"), seriesDownloads(read + row("v1", type = video), open = "play:s/A").map { it.key }.toSet())
     }
 
     @Test fun aComicRowWithoutAnEntryIsAGroupOfItsOwn() {

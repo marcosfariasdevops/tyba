@@ -1,0 +1,31 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * An image of one thumbnail variant the user chose to keep on the device (docs/library.md), keyed by the item and the variant. Device
+ * only: not in backups or sync. A single pin per item lives in [PinnedThumbnail]; this keeps every variant an item offered.
+ */
+@Entity(tableName = "stored_thumbnails", primaryKeys = ["source", "itemId", "variantId"])
+public class StoredThumbnail(
+    public val source: String,
+    public val itemId: String,
+    public val variantId: String,
+    public val image: ByteArray,
+    public val updatedAtMillis: Long,
+)
+
+@Dao
+public interface StoredThumbnailDao {
+    @Query("SELECT * FROM stored_thumbnails WHERE source = :source AND itemId = :itemId")
+    public fun observe(source: String, itemId: String): Flow<List<StoredThumbnail>>
+
+    @Upsert public suspend fun upsertAll(rows: List<StoredThumbnail>)
+
+    @Query("DELETE FROM stored_thumbnails WHERE source = :source AND itemId = :itemId")
+    public suspend fun delete(source: String, itemId: String)
+}

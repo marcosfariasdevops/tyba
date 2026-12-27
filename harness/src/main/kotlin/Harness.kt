@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -18,11 +19,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MemoryStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MemoryWebViewSessionStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.QuickJsRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewLoadOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.nextBatch
@@ -32,6 +35,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendFrame
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -86,7 +92,7 @@ class ExtensionDir(val dir: File) {
     }
 }
 
-suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElement {
+suspend fun QuickJsRuntime.invoke(call: String, args: List<String?>): JsonElement {
     fun arg(i: Int) = requireNotNull(args.getOrNull(i)) { "$call: argument ${i + 1} is required" }
     return when (call) {
         "search" -> json.encodeToJsonElement(search(arg(0), args.getOrNull(1)))
@@ -116,6 +122,11 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
         else -> throw IllegalArgumentException("unknown call: $call")
     }
 }
+
+// why: the harness runs without the app's Koin graph, so its fetches, chat sockets and WebView proxies share one network of its own,
+// on the default settings
+internal val harnessNetwork: AppNetwork by lazy { AppNetwork(OkHttpNetworkEngine) }
+private val harnessWebViewProxies: WebViewProxies by lazy { WebViewProxies(harnessNetwork, SocketLoopbackProxies(harnessNetwork)) }
 
 /** [settings] given on the command line, checked against the manifest: an unknown key or a `server` value that does not normalise is an error. Returned unchanged; the runtime normalises (ADR 0003). */
 internal fun checkedSettings(m: Manifest, settings: Map<String, String>): Map<String, String> {
@@ -176,6 +187,7 @@ suspend fun record(
         sourceId = sourceId,
         webView = tapWebView,
         webViewSession = session,
+        webViewProxies = harnessWebViewProxies,
     ).use { it.invoke(call, args) }
     // why: a secret setting must not land in a file that is committed; replay is given it on the command line (ADR 0003)
     val secrets = settings.filterKeys { k -> ext.manifest.settings.any { it.key == k && it.type == SETTING_SECRET } }
@@ -223,6 +235,7 @@ private fun WebViewExchange.mapText(f: (String) -> String) = WebViewExchange(
         script = request.script?.let(f),
         intercept = request.intercept.map(f),
         timeoutMillis = request.timeoutMillis,
+        captureResponseBody = request.captureResponseBody,
     ),
     outcome = WebViewLoadOutcome(
         result = WebViewResult(
@@ -230,7 +243,14 @@ private fun WebViewExchange.mapText(f: (String) -> String) = WebViewExchange(
             html = f(outcome.result.html),
             scriptResult = outcome.result.scriptResult?.let(f),
             intercepted = outcome.result.intercepted.map {
-                InterceptedRequest(f(it.url), it.method, it.headers.mapValues { h -> f(h.value) })
+                InterceptedRequest(
+                    f(it.url),
+                    it.method,
+                    it.headers.mapValues { h -> f(h.value) },
+                    it.responseStatus,
+                    it.responseBody?.let(f),
+                    it.responseBodyTruncated,
+                )
             },
             userAgent = outcome.result.userAgent?.let(f),
         ),
@@ -259,7 +279,7 @@ private suspend fun recordChat(
     live: HttpFetcher,
     grants: List<String>,
     sourceId: String?,
-    feed: suspend (ExtensionRuntime, endpoint: ChatEndpoint, add: suspend (List<String>) -> Unit) -> Unit,
+    feed: suspend (QuickJsRuntime, endpoint: ChatEndpoint, add: suspend (List<String>) -> Unit) -> Unit,
 ): Recording {
     val exchanges = mutableListOf<Exchange>()
     val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
@@ -301,7 +321,7 @@ suspend fun recordChatLive(
             }
         }
     } finally {
-        withContext(NonCancellable) { runCatching { conn.close() } }
+        withContext(NonCancellable) { runCatchingContained { conn.close() } }
     }
 }
 
@@ -357,6 +377,7 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording, settings: Map<String,
         sourceId = rec.sourceId,
         webView = offlineWebView,
         webViewSession = session,
+        webViewProxies = harnessWebViewProxies,
     ).use { rt ->
         val output = rt.invoke(rec.call, args)
         if (output != expected) {

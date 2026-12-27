@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_keys_title">Search keys</string>
+    <string name="search_keys_summary">Start a search with the trigger and a source&apos;s key to search only there</string>
+    <string name="search_keys_trigger">Trigger</string>
+</resources>

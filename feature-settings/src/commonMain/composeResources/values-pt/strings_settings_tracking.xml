@@ -1,0 +1,8 @@
+<resources>
+    <string name="tracking_scale">Escala de nota</string>
+    <string name="tracking_scale_10">10 pontos</string>
+    <string name="tracking_scale_10d">10 pontos com decimais</string>
+    <string name="tracking_scale_100">100 pontos</string>
+    <string name="tracking_scale_5">5 estrelas</string>
+    <string name="tracking_scale_3">3 carinhas</string>
+</resources>

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.parser.Parser
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.openZip
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.size
 import okio.Buffer
@@ -12,7 +13,7 @@ import okio.Path
 import okio.Path.Companion.toPath
 import okio.Source
 import okio.use
-import kotlin.coroutines.cancellation.CancellationException
+import kotlin.concurrent.Volatile
 
 /** Why an EPUB was refused (docs/reader.md). */
 public enum class BookRejection { NOT_EPUB, DRM, FIXED_LAYOUT, TOO_LARGE, BROKEN }
@@ -56,6 +57,18 @@ private fun Source.readCapped(max: Long): ByteArray {
     }
 }
 
+/** The bytes of the entry [name] of this zip; [BookRejected] with TOO_LARGE past [max] and BROKEN when it cannot be read. */
+internal fun FileSystem.readEntry(name: String, max: Long): ByteArray = try {
+    source(ZIP_ROOT / name).use { it.readCapped(max) }
+} catch (e: IOException) {
+    throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
+} catch (e: IllegalStateException) {
+    throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
+} catch (e: IllegalArgumentException) {
+    // why: Okio 3.18 and later refuse an entry that claims a negative size this way
+    throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
+}
+
 internal fun missingEntry(name: String) = BookRejected(BookRejection.BROKEN, "missing entry $name")
 
 // why: Okio reads a zip's central directory once and opens the file again for each entry, so the closed flag keeps the old contract that reads after close fail;
@@ -94,24 +107,13 @@ internal class FileZip(path: Path) : ZipSource {
     override fun read(name: String, max: Long): ByteArray {
         if (closed) throw BookRejected(BookRejection.BROKEN, "the archive is closed")
         if (name !in sizes) throw missingEntry(name)
-        return try {
-            zip.source(ZIP_ROOT / name).use { it.readCapped(max) }
-        } catch (e: IOException) {
-            throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
-        } catch (e: IllegalStateException) {
-            throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
-        }
+        return zip.readEntry(name, max)
     }
 
     override fun close() {
         closed = true
     }
 }
-
-internal expect fun fileZipEntryCount(path: Path): Int
-
-/** An EPUB held in memory, read entry by entry; [BookRejected] for a file it refuses. */
-internal expect fun bytesZip(bytes: ByteArray): ZipSource
 
 public data class EpubTocEntry(val title: String, val href: String, val depth: Int)
 
@@ -160,14 +162,8 @@ private fun open(zip: ZipSource, fileName: String?): EpubPackage {
 }
 
 // why: ksoup, zip and charset code can throw anything on hostile input, and a refused book must always be a BookRejected
-@Suppress("TooGenericExceptionCaught")
-private inline fun <T> guarded(block: () -> T): T = try {
-    block()
-} catch (e: BookRejected) {
-    throw e
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
+private inline fun <T> guarded(block: () -> T): T = runCatchingExceptions(block).getOrElse { e ->
+    if (e is BookRejected) throw e
     throw BookRejected(BookRejection.BROKEN, "unreadable EPUB: ${e.message}", e)
 }
 

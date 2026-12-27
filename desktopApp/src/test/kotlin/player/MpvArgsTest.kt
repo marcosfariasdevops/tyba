@@ -3,8 +3,21 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class MpvArgsTest {
+    @Test fun mpvOpensOnlyWhatGoesThroughTheProxy() {
+        val protocols = MPV_OPTIONS.getValue("stream-lavf-o").substringAfter("protocol_whitelist=[").substringBefore("]").split(",")
+        assertEquals(setOf("http", "https", "crypto", "data"), protocols.toSet())
+        assertEquals("yes", MPV_OPTIONS["curl-enabled"])
+        listOf(demuxerOptions(), demuxerOptions(liveBack = 5), MPV_OPTIONS.getValue("demuxer-lavf-o")).forEach { options ->
+            val formats = options.substringAfter("format_whitelist=[").substringBefore("]").split(",")
+            assertTrue(formats.containsAll(listOf("hls", "dash", "mov", "matroska", "mpegts", "mp3", "ogg", "webvtt")), options)
+            assertEquals(emptySet(), formats.toSet() intersect setOf("rtsp", "rtp", "sdp", "concat"), options)
+        }
+        assertTrue(demuxerOptions(liveBack = 5).endsWith("],live_start_index=-5"))
+    }
+
     @Test fun edlKeepsSeparatorsInUrls() {
         val v = "https://h/v?a=1;b,2"
         assertEquals("edl://!new_stream;!no_clip;!no_chapters;%${v.length}%$v;!new_stream;!no_clip;!no_chapters;%9%https://a", edlOf(v, "https://a"))
@@ -33,6 +46,18 @@ class MpvArgsTest {
             parseTracks { m[it] },
         )
         assertEquals(emptyList(), parseTracks { null })
+    }
+
+    @Test fun readsThreeLetterLanguagesAsTheirTwoLetterCode() {
+        fun read(lang: String) = parseTracks { mapOf("track-list/count" to "1", "track-list/0/id" to "1", "track-list/0/type" to "sub", "track-list/0/lang" to lang)[it] }.single().lang
+        assertEquals(listOf("pt", "en", "ja"), listOf("por", "eng", "JPN").map(::read))
+        // the bibliographic codes, which Matroska files use, next to the terminological ones
+        assertEquals(listOf("de", "de", "fr", "fr", "zh", "cs", "mi"), listOf("ger", "deu", "fre", "fra", "chi", "cze", "mao").map(::read))
+        // the current codes, not the withdrawn ones Java lists beside them
+        assertEquals(listOf("he", "id", "yi"), listOf("heb", "ind", "yid").map(::read))
+        assertEquals(listOf("pt-BR", "zh_TW"), listOf("por-BR", "zho_TW").map(::read))
+        // a two-letter code, a language without one and an unknown language stay as they came
+        assertEquals(listOf("pt-BR", "fil", "und"), listOf("pt-BR", "fil", "und").map(::read))
     }
 
     @Test fun readsHlsVariants() {
@@ -78,16 +103,5 @@ class MpvArgsTest {
 
     @Test fun quotesEscape() {
         assertEquals("\"a\\\"b\\\\c\"", quoted("a\"b\\c"))
-    }
-
-    @Test fun audioFilterChain() {
-        assertEquals("", audioFilters(false, false, false))
-        assertEquals("", audioFilters(true, false, true))
-        assertEquals("lavfi=[silenceremove=stop_periods=-1:stop_duration=0.5:stop_threshold=-45dB]", audioFilters(true, false, false))
-        assertEquals("lavfi=[dynaudnorm=f=250:g=15]", audioFilters(true, true, true))
-        assertEquals(
-            "lavfi=[silenceremove=stop_periods=-1:stop_duration=0.5:stop_threshold=-45dB,dynaudnorm=f=250:g=15]",
-            audioFilters(true, true, false),
-        )
     }
 }

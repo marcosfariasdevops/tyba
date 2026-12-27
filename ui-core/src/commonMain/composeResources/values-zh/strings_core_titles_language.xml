@@ -1,0 +1,7 @@
+<resources>
+    <string name="title_language_more">更多语言</string>
+    <string name="title_language_change">标题语言：%1$s，更改</string>
+    <string name="title_language_unavailable">没有%1$s版本</string>
+    <string name="title_language_show_original">显示原文</string>
+    <string name="title_language_show_translation">显示译文</string>
+</resources>

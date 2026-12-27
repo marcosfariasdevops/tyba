@@ -1,26 +1,42 @@
 name: milestones
 
-# why: GitHub never closes a milestone by itself, so one stayed open after its last issue closed; this closes it then (#631)
+# why: GitHub never closes a milestone by itself, so one stayed open after its last issue closed (#631). A milestone with an integration
+# branch (milestone/<n>-<slug>, ADR 0024) is done only once that branch has merged into dev, so this closes a milestone when its last
+# issue closes and its branch is in dev (or it has none), checked again when the branch's pull request into dev merges (#964)
 on:
   issues:
     types: [closed]
+  pull_request:
+    types: [closed]
+    branches: [dev]
 
 permissions:
   issues: write
+  contents: read
 
 jobs:
   close-milestone:
-    if: github.event.issue.milestone != null
+    if: >-
+      (github.event_name == 'issues' && github.event.issue.milestone != null) ||
+      (github.event_name == 'pull_request' && github.event.pull_request.merged && startsWith(github.event.pull_request.head.ref, 'milestone/'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Close the milestone when no issue in it is open
+      - name: Close the milestone when no issue in it is open and its branch is in dev
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           MILESTONE: ${{ github.event.issue.milestone.number }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
         run: |
+          [ -n "$MILESTONE" ] || MILESTONE=$(printf '%s' "$HEAD" | sed -n 's|^milestone/\([0-9][0-9]*\)-.*|\1|p')
+          [ -n "$MILESTONE" ] || { echo "$HEAD names no milestone"; exit 0; }
           open=$(gh api "repos/$REPO/milestones/$MILESTONE" --jq .open_issues)
-          if [ "$open" = 0 ]; then
-            gh api -X PATCH "repos/$REPO/milestones/$MILESTONE" -f state=closed
+          [ "$open" = 0 ] || { echo "milestone $MILESTONE has $open open issues"; exit 0; }
+          # why: the trailing dash keeps milestone 1 from matching milestone/10-...
+          branch=$(gh api "repos/$REPO/git/matching-refs/heads/milestone/$MILESTONE-" --jq '.[0].ref // empty' | sed 's|^refs/heads/||')
+          if [ -n "$branch" ]; then
+            ahead=$(gh api "repos/$REPO/compare/dev...$branch" --jq .ahead_by)
+            [ "$ahead" = 0 ] || { echo "milestone $MILESTONE waits for $branch to merge into dev ($ahead commits ahead)"; exit 0; }
           fi
+          gh api -X PATCH "repos/$REPO/milestones/$MILESTONE" -f state=closed

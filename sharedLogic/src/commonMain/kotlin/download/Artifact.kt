@@ -2,12 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.STORED_AS_IS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.forEngine
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.CancellationException
 import okio.Path
 import okio.Path.Companion.toPath
 
@@ -23,13 +23,14 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
         dir: Path,
         base: String,
         language: String,
-        http: HttpClient = this.http,
+        files: FileFetch = FileFetch(http),
+        subtitles: HttpClient = http,
         onProgress: (done: Long, total: Long?) -> Unit,
     ): Artifact {
         val part = dir / "$base.part"
         val ext = when (choice) {
             is DownloadChoice.Single -> {
-                fetchTo(http, choice.stream.url, streams.playerHeaders, part, onProgress = onProgress)
+                files.to(part, choice.stream.url, streams.playerHeaders, onProgress)
                 fileExtension(choice.stream)
             }
 
@@ -40,12 +41,12 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
                 var vt: Long? = null
                 var ad = 0L
                 var at: Long? = null
-                fetchTo(http, choice.video.url, streams.playerHeaders, v) { d, t ->
+                files.to(v, choice.video.url, streams.playerHeaders) { d, t ->
                     vd = d
                     vt = t
                     onProgress(vd + ad, vt?.let { x -> at?.let { x + it } })
                 }
-                fetchTo(http, choice.audio.url, streams.playerHeaders, a) { d, t ->
+                files.to(a, choice.audio.url, streams.playerHeaders) { d, t ->
                     ad = d
                     at = t
                     onProgress(vd + ad, vt?.let { x -> at?.let { x + it } })
@@ -66,19 +67,20 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
             DownloadChoice.Unavailable -> error("unreachable")
         }
         val subs = pickSubtitles(streams.subtitles, language).mapNotNull { s ->
-            runCatching {
+            runCatchingExceptions {
                 val lang = s.language.replace(Regex("[^A-Za-z0-9-]"), "_")
                 val sub = dir / "$base.$lang.sub.part"
                 sub.deleteQuietly()
                 totalFile(sub).deleteQuietly()
-                fetchTo(http, s.url, streams.playerHeaders, sub)
+                fetchTo(subtitles, s.url, streams.playerHeaders, sub)
                 // shortcut: a 10 MiB cap, no streaming; real subtitles are far smaller
                 if (sub.size() > 10L shl 20) {
                     sub.deleteQuietly()
                     totalFile(sub).deleteQuietly()
-                    return@runCatching null
+                    return@runCatchingExceptions null
                 }
-                val out = runCatching { forEngine(sub.readText(), s.format, s.url, STORED_AS_IS) }.getOrNull()
+                // why: a converter parses text from the source, and one that cannot read it leaves the subtitle as it came
+                val out = runCatchingExceptions { forEngine(sub.readText(), s.format, s.url, STORED_AS_IS) }.getOrNull()
                 if (out != null) {
                     val f = dir / "$base.$lang.${out.format.extension}"
                     f.deleteQuietly()
@@ -95,7 +97,7 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
                     totalFile(sub).deleteQuietly()
                     s.copy(url = f.toString())
                 }
-            }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            }.getOrNull()
         }
         val file = dir / "$base.$ext"
         file.deleteQuietly()
@@ -118,15 +120,16 @@ private fun String.truncateUtf8(maxBytes: Int): String {
     var bytes = 0
     var end = 0
     while (end < length) {
-        val cp = codePointAt(end)
+        val c = this[end]
+        val pair = c.isHighSurrogate() && end + 1 < length && this[end + 1].isLowSurrogate()
         bytes += when {
-            cp < 0x80 -> 1
-            cp < 0x800 -> 2
-            cp < 0x10000 -> 3
-            else -> 4
+            c.code < 0x80 -> 1
+            c.code < 0x800 -> 2
+            pair -> 4
+            else -> 3
         }
         if (bytes > maxBytes) break
-        end += Character.charCount(cp)
+        end += if (pair) 2 else 1
     }
     return substring(0, end)
 }

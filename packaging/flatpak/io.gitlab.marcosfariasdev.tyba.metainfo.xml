@@ -7,6 +7,7 @@
   <project_license>GPL-3.0-only</project_license>
   <description>
     <p>A content aggregator for video, live and podcasts. Sources come from external, signed extensions.</p>
+    <p>You can connect your own Telegram account and pick the channels Tyba may read. Tyba uses the Telegram API and is part of the Telegram ecosystem; it is not an official Telegram app.</p>
   </description>
   <launchable type="desktop-id">io.gitlab.marcosfariasdev.tyba.desktop</launchable>
   <releases>

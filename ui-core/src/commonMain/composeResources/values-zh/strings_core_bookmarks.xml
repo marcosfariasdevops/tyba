@@ -1,0 +1,8 @@
+<resources>
+    <string name="bookmarks_title">书签</string>
+    <string name="bookmarks_go">跳到书签</string>
+    <string name="bookmarks_note">备注（可选）</string>
+    <string name="bookmarks_edit">编辑备注</string>
+    <string name="bookmarks_delete">删除书签</string>
+    <string name="bookmarks_no_note">无备注</string>
+</resources>

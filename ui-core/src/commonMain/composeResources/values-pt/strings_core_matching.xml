@@ -1,0 +1,5 @@
+<resources>
+    <string name="match_also_on">Também em %1$s</string>
+    <string name="source_order_title">Ordem das fontes</string>
+    <string name="source_order_hint">Um vídeo que os canais de um vínculo de mídia publicam em várias fontes aparece uma vez e é reproduzido da primeira delas nesta lista.</string>
+</resources>

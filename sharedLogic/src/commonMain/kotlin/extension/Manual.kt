@@ -1,7 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.hasHeaderCrcOverEmptyExtra
+import okio.Buffer
+import okio.GzipSource
 import okio.IOException
+import okio.buffer
+import okio.use
 
 internal const val MAX_BYTES = 16 * 1024 * 1024
 
@@ -46,7 +51,17 @@ private fun readArchive(bytes: ByteArray): UnsignedExtension {
     return parseUnsignedExtension(files.getValue(manifest), files.getValue(bundle))
 }
 
-internal expect fun inflateExtension(bytes: ByteArray): ByteArray
+internal fun inflateExtension(bytes: ByteArray): ByteArray {
+    if (hasHeaderCrcOverEmptyExtra(bytes)) throw ExtensionRejected("corrupt archive: a header checksum over an empty extra field")
+    val out = Buffer()
+    GzipSource(Buffer().write(bytes)).buffer().use { input ->
+        while (true) {
+            if (input.read(out, 64L * 1024) < 0) break
+            if (out.size > MAX_BYTES) throw ExtensionRejected("archive is larger than 16 MB")
+        }
+    }
+    return out.readByteArray()
+}
 
 internal expect fun unzip(bytes: ByteArray): Map<String, ByteArray>
 

@@ -13,17 +13,17 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetwork
 
-/** Feeds the system's network and battery saver state to device sync (docs/sync.md), as [Library.syncHost]'s `network`. */
+/** Feeds the system's network and battery saver state to device sync (docs/sync.md), as the [SyncHost]'s `network`. */
 object SyncNetworkMonitor {
-    private var attached: Pair<Context, Library>? = null
+    private var attached: Pair<Context, SyncHost>? = null
 
-    fun attach(context: Context, lib: Library) {
+    fun attach(context: Context, syncHost: SyncHost) {
         if (attached != null) return
         val app = context.applicationContext
-        attached = app to lib
+        attached = app to syncHost
         val cm = app.getSystemService(ConnectivityManager::class.java) ?: return
         runCatching {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
@@ -62,7 +62,7 @@ object SyncNetworkMonitor {
 
     /** Reads everything again; for after the location permission is granted, which is what unlocks the Wi-Fi name. */
     fun recheck() {
-        val (context, lib) = attached ?: return
+        val (context, syncHost) = attached ?: return
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
         val default = cm.getNetworkCapabilities(cm.activeNetwork)
         var unmetered = default?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
@@ -78,7 +78,7 @@ object SyncNetworkMonitor {
             wifi = wifi ?: ssidOf(context, caps)
         }
         val power = context.getSystemService(PowerManager::class.java)
-        lib.syncHost.network.value = SyncNetwork(
+        syncHost.network.value = SyncNetwork(
             connected = default != null,
             unmetered = unmetered,
             vpn = default?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true,

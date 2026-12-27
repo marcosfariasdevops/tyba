@@ -27,7 +27,6 @@
     <string name="mihon_repo_key_changed">Its key changed since you added it</string>
     <string name="mihon_not_imported">Not imported (%1$d)</string>
     <string name="mihon_and_more">and %1$d more</string>
-    <string name="mihon_result">Imported %1$d works, %2$d already in the library; %3$d not imported</string>
     <string name="mihon_reason_no_source">No extension for its source</string>
     <string name="mihon_reason_not_recognised">The extension does not recognise its link</string>
     <string name="mihon_result_title">Works not imported</string>
@@ -35,9 +34,5 @@
     <plurals name="mihon_works">
         <item quantity="one">%1$d work</item>
         <item quantity="other">%1$d works</item>
-    </plurals>
-    <plurals name="mihon_result_repos">
-        <item quantity="one">%1$d repository added</item>
-        <item quantity="other">%1$d repositories added</item>
     </plurals>
 </resources>

@@ -12,17 +12,21 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.wifi.WifiManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
@@ -45,15 +49,18 @@ class SyncKeepAliveService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        watching = runCatching { getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(networkCallback) }.isSuccess
+        // why: holdMulticast and releaseLocks share the lock and its release job; the callback runs on the main thread with the rest, not on the connectivity thread
+        val main = Handler(Looper.getMainLooper())
+        watching = runCatching { getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(networkCallback, main) }.isSuccess
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val lib = get<Library>()
+        get<AndroidStart>()
+        val deviceSync = get<SyncService>()
         if (intent?.action == ACTION_STOP) {
-            MainScope().launch { lib.set(SyncReachablePref, false) }
+            MainScope().launch { get<PrefStore>().set(SyncReachablePref, false) }
             stopSelf()
             return START_NOT_STICKY
         }
@@ -62,15 +69,16 @@ class SyncKeepAliveService : Service() {
         verdictJob?.cancel()
         // why: the service stays while paused, since Android may refuse to start it again from the background
         verdictJob = MainScope().launch {
-            lib.syncNetworkVerdict().collect { v ->
+            get<NetworkPolicy>().syncNetworkVerdict().collect { v ->
                 if (v == NetworkVerdict.NONE) {
-                    runCatching { lib.deviceSync.stop() }
+                    // why: loop-bound (the verdict collector); a failed stop or start must not end it; a cancellation is not caught
+                    runCatchingContained { deviceSync.stop() }
                     releaseLocks()
                     getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused = true))
                 } else {
-                    lib.deviceSync.dialManualOnly(v == NetworkVerdict.MANUAL_ONLY)
-                    // why: after a reboot nothing else has started the library's sync, as no activity exists
-                    runCatching { lib.deviceSync.start() }
+                    deviceSync.dialManualOnly(v == NetworkVerdict.MANUAL_ONLY)
+                    // why: after a reboot nothing else has started device sync, as no activity exists
+                    runCatchingContained { deviceSync.start() }
                     holdMulticast()
                     getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused = false))
                 }
@@ -85,8 +93,8 @@ class SyncKeepAliveService : Service() {
         releaseLocks()
         // why: with the activity on screen its own lifecycle owns sync; otherwise nothing else would stop it
         if (!AndroidUploads.inForeground) {
-            val lib = get<Library>()
-            MainScope().launch { runCatching { lib.deviceSync.stop() } }
+            val deviceSync = get<SyncService>()
+            MainScope().launch { runCatchingContained { deviceSync.stop() } }
         }
         super.onDestroy()
     }

@@ -1,17 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BGrant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BRepo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BGrant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.ktor.http.Url
 import kotlinx.serialization.Serializable
 
@@ -133,7 +133,7 @@ public data class RestoreRepo(val url: String, val fingerprint: String, val stat
     val trustedByDefault: Boolean get() = status == RepoRestore.SAME_KEY
 }
 
-internal suspend fun Library.compareRepos(repos: List<BRepo>): List<RestoreRepo> = repos.mapNotNull { r ->
+internal suspend fun compareRepos(db: TybaDatabase, repos: List<BRepo>): List<RestoreRepo> = repos.mapNotNull { r ->
     if (r.url == LOCAL_REPO) return@mapNotNull null
     // why: a backup is untrusted input; an http or odd-shaped url must not be pinned by "trusted by default"
     if (runCatching { normalizeRepoUrl(r.url) }.getOrNull() != r.url) return@mapNotNull null
@@ -150,8 +150,9 @@ internal suspend fun Library.compareRepos(repos: List<BRepo>): List<RestoreRepo>
 }
 
 /** Inside the restore transaction. Returns how many backup grants were dropped. [replace]: the local grants go first (ADR 0008). */
-internal suspend fun Library.restoreTrust(dao: ExtensionDao, repos: List<BRepo>, grants: List<BGrant>, trusted: Set<String>, addedAtMillis: Long, replace: Boolean = true): Int {
-    val offered = compareRepos(repos).associateBy { it.url }
+internal suspend fun restoreTrust(db: TybaDatabase, repos: List<BRepo>, grants: List<BGrant>, trusted: Set<String>, addedAtMillis: Long, replace: Boolean = true): Int {
+    val dao = db.extensions()
+    val offered = compareRepos(db, repos).associateBy { it.url }
     val keys = repos.associate { it.url to it.publicKey }
     for ((url, r) in offered) {
         if (url !in trusted) continue

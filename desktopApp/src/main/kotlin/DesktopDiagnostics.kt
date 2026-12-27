@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import com.sun.jna.Function
 import com.sun.jna.Memory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.linuxPackage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.MemoryProbe
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.THREADS
@@ -80,7 +81,7 @@ internal fun openDiagnostics(dataDir: File, appVersion: () -> String, scope: kot
         buildMap {
             put("app", appVersion())
             put("os", "${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")})")
-            System.getenv("FLATPAK_ID")?.let { put("package", "Flatpak") }
+            linuxPackage()?.let { put("package", it) }
             put("jvm", "${System.getProperty("java.vm.name")} ${System.getProperty("java.version")}")
             put("jvm flags", runtime.inputArguments.filter { it.startsWith("-X") }.joinToString(" "))
             put("cpus", Runtime.getRuntime().availableProcessors().toString())

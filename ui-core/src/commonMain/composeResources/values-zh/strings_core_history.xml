@@ -1,0 +1,16 @@
+<resources>
+    <string name="history_title">历史记录</string>
+    <string name="playback_pause_history">暂停历史记录</string>
+    <string name="history_today">今天</string>
+    <string name="history_yesterday">昨天</string>
+    <string name="history_mark_watched">标记为已看</string>
+    <string name="history_mark_unwatched">标记为未看</string>
+    <string name="history_keep">历史记录保留时间</string>
+    <string name="history_keep_hint">较早的记录会在应用启动时以及每天删除一次。统计中的观看时长保持不变。</string>
+    <string name="history_per_source">按来源</string>
+    <string name="history_per_source_hint">按来源设置记录历史、保留时长和清除</string>
+    <string name="history_source_record">记录历史</string>
+    <string name="history_source_record_hint">关闭后，此来源不再新增记录，已有记录保留。</string>
+    <string name="history_source_keep">保留时间</string>
+    <string name="history_source_clear">清除此来源的历史</string>
+</resources>

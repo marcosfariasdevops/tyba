@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesPerScreen
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

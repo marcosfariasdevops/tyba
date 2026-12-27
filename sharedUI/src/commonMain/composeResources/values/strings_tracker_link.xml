@@ -1,12 +1,10 @@
 <resources>
-    <string name="tracker_link_anilist">Link to AniList</string>
-    <string name="tracker_link_mal">Link to MyAnimeList</string>
-    <string name="tracker_linked_anilist">AniList link</string>
-    <string name="tracker_linked_mal">MyAnimeList link</string>
+    <string name="tracker_link_to">Link to %1$s</string>
+    <string name="tracker_linked_to">%1$s link</string>
     <string name="tracker_link_title">Find on %1$s</string>
     <string name="tracker_link_query">Title</string>
     <string name="tracker_link_search">Search</string>
-    <string name="tracker_link_min">Type at least 3 characters</string>
+    <string name="tracker_link_min">Type at least %1$d characters</string>
     <string name="tracker_link_none">No results</string>
     <string name="tracker_link_confirm">Link</string>
     <string name="tracker_link_current">Linked to %1$s</string>

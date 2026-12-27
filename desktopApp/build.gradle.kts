@@ -1,4 +1,6 @@
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
 import java.util.Locale
 
 plugins {
@@ -6,8 +8,33 @@ plugins {
     id("tyba.kover")
     id("tyba.compose")
     alias(libs.plugins.kotlin.serialization)
-    // why: #715, Compose Hot Reload (:desktopApp:hotRunJvm); the Compose plugin on the root classpath brings it, so its version follows `compose` in the catalog
-    id("org.jetbrains.compose.hot-reload")
+    // why: #715, Compose Hot Reload (:desktopApp:hotRun, on a seeded library through scripts/dev/hot.sh); the catalog pins the release matching Compose 1.12.2 (docs/build-performance.md)
+    alias(libs.plugins.compose.hot.reload)
+}
+
+// why: the packaged launcher, native archives and installers are configured per host, so the host OS and architecture are read during
+// configuration through providers, which records them as configuration-cache inputs
+val host = providers.systemProperty("os.name").zip(providers.systemProperty("os.arch")) { name, arch ->
+    val os = name.lowercase(Locale.ROOT)
+    val osName = when {
+        "windows" in os -> "windows"
+        "mac" in os -> "macos"
+        else -> "linux"
+    }
+    osName to "$osName-" + if (arch in setOf("aarch64", "arm64")) "arm64" else "x64"
+}.get()
+val hostOs = host.first
+val hostTarget = host.second
+
+// why: jlibtorrent has no build for Windows on ARM, where torrents are unavailable (DesktopModule)
+val fetchJlibtorrent = Jlibtorrent.DESKTOP[hostTarget]?.let { artifact ->
+    val fetch = tasks.register<FetchArchive>("fetchJlibtorrent") {
+        url = artifact.url
+        sha256 = artifact.sha256
+        entries = emptyMap()
+        into = layout.buildDirectory.dir("jlibtorrent")
+    }
+    fetch.map { it.into.file(artifact.file) }
 }
 
 dependencies {
@@ -21,6 +48,8 @@ dependencies {
     implementation(libs.mpv.kmp.core)
     implementation(libs.mpv.kmp.compose)
     implementation(libs.jna)
+    // why: DesktopPlayerPlatform collects its state with collectAsStateWithLifecycle
+    implementation(libs.lifecycle.runtime.compose)
     // why: the playlist fetch and the player bridge take AppNetwork's OkHttpClient, which sharedLogic keeps off its API (#714)
     implementation(libs.okhttp)
     // why: the native StatusNotifierItem tray (docs/ui.md); the unixsocket transport is the JDK's own AF_UNIX channel, no native library
@@ -28,6 +57,8 @@ dependencies {
     implementation(libs.dbus.java.unixsocket)
     // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
     runtimeOnly(libs.slf4j.nop)
+    // why: ADR 0028, the torrent engine finds its native library on the class path, and jpackage packages only for the host
+    fetchJlibtorrent?.let { runtimeOnly(files(it)) }
     testImplementation(projects.testing)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)
@@ -37,12 +68,17 @@ dependencies {
     testImplementation(libs.room.runtime)
     testImplementation(libs.coroutines.test)
     // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
-    testImplementation(libs.navigation.compose)
+    testImplementation(libs.lifecycle.runtime.compose)
     testImplementation(libs.sqlite.bundled)
     // why: a journey's heap step reads the size of the app's image memory cache
     testImplementation(libs.coil.compose)
-    // why: the shots seed signs the fake-channel extension with a throwaway Ed25519 key
-    testImplementation(libs.bouncycastle)
+}
+
+optInExperimentalCoroutinesApiInTests()
+
+extensions.configure<KoverProjectExtension> {
+    // why: shots and journey render the real App (screenshots, verify-tyba) and need -P inputs, so they are no unit tests to measure
+    currentProject { instrumentation { disabledForTestTasks.addAll("shots", "journey") } }
 }
 
 // why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktopApp:shots` (-Pshots=<glob> for some)
@@ -67,26 +103,37 @@ tasks.register<Test>("shots") {
     testLogging.showStandardStreams = true
 }
 
-// why: one scripted user journey over the real App for the verify-tyba skill; -Pjourney=<file> -PjourneyOut=<dir>
+// why: one scripted user journey over the real App for the verify-tyba skill; journey.sh writes build/verify/journey-request.properties
 tasks.register<Test>("journey") {
     group = "verification"
     classpath = sourceSets.test.get().runtimeClasspath
     testClassesDirs = sourceSets.test.get().output.classesDirs
     filter.includeTestsMatching("*.verify.Journey")
-    providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", layout.settingsDirectory.asFile.resolve(it).absolutePath) }
-    systemProperty("journey.out", layout.settingsDirectory.asFile.resolve(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").absolutePath)
     systemProperty("fixtures.dir", layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
-    // why: -PjourneyJfr records the journey with JFR's profile settings into journey.jfr beside its evidence, for the hot methods and allocations
-    systemProperty("journey.jfr", providers.gradleProperty("journeyJfr").isPresent)
+    // why: journey.sh writes each run's file, evidence directory and JFR switch into this request file instead of passing -P properties:
+    // a new -PjourneyOut per run changed the set of Gradle properties, a configuration cache key, so every journey reconfigured (#1243).
+    // The request's jfr switch records the journey with JFR's profile settings into journey.jfr beside the evidence
+    systemProperty("journey.request", layout.settingsDirectory.file("build/verify/journey-request.properties").asFile.absolutePath)
+    // why: a test body gets a minute by default, less than a long journey takes, such as media-links with its thirty shots
+    systemProperty("kotlinx.coroutines.test.default_timeout", "5m")
+}
+
+// why: #1556, writes the journey's fixture library into the XDG_DATA_HOME of the client, for the hot run scripts/dev/hot.sh starts next
+tasks.register<JavaExec>("hotSeed") {
+    group = "Compose Hot Reload: Run"
+    description = "Seeds the fixture library into the data dir of a hot run (scripts/dev/hot.sh)"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "io.gitlab.marcosfariasdev.tyba.desktop.hot.SeedLibraryKt"
+    args(layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
 }
 
 // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);
 // the rest is what :desktopApp:suggestRuntimeModules lists.
 // why: jdk.management registers the DiagnosticCommand MBean the memory diagnostics read native memory tracking through, and without jdk.jfr
 // JDK 25 exposes only jfrConfigure on it (docs/performance.md)
-val runtimeModules = listOf("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.jfr", "jdk.management", "jdk.security.auth", "jdk.unsupported")
+val runtimeModules = listOf("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.httpserver", "jdk.jfr", "jdk.management", "jdk.security.auth", "jdk.unsupported")
 
 // why: #133, the Temurin jmods of the JDK that runs the build. This JDK ships none (JEP 493), yet ProGuard reads the JDK's classes from
 // them; the version must match the build JDK exactly. ProGuard reads only class files, so the Linux x64 jmods serve every host.
@@ -103,20 +150,23 @@ val proguardJdk = tasks.register<ProguardJdk>("proguardJdk") {
 tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
     dependsOn(proguardJdk)
     // why: ProGuard rewrites every class, so a signed jar (BouncyCastle) no longer matches its signature and the JVM refuses to load it
-    doLast(StripJarSignatures(layout.buildDirectory.dir("compose/tmp/main-release/proguard")))
+    val shrunk = layout.buildDirectory.dir("compose/tmp/main-release/proguard")
+    doLast(StripJarSignatures(shrunk))
+    // why: Telegram's jar holds its library for six systems, 90 MB in all, and a package runs on one
+    doLast(KeepHostNatives(shrunk, "tdl-coroutines", hostTarget.replace('-', '/')))
+    val ownClasses = "io/gitlab/marcosfariasdev/tyba/"
+    // why: #1620, the stack maps ProGuard writes can be wrong, so the app's classes stay as compiled and every class is verified in the build
+    doLast(RestoreClasses(shrunk, ownClasses))
+    val verifier = layout.settingsDirectory.file("scripts/package/VerifyJars.java")
+    inputs.file(verifier).withPropertyName("verifier").withPathSensitivity(PathSensitivity.NONE)
+    doLast(VerifyJars(shrunk, provider { verifier }, ownClasses))
 }
+
+// why: #1624, an extension's WebView runs in a process of its own, which the app starts with the java of its runtime
+tasks.withType<AbstractJLinkTask>().configureEach { doLast(BundleJava(javaHome, destinationDir)) }
 
 // why: jpackage packages only for the OS it runs on (packageDistributionForCurrentOS), so the host decides which launcher and native files
 // the package gets; the names follow Compose's app resources folders (windows-x64, macos-arm64, ...)
-val hostOs = System.getProperty("os.name").lowercase(Locale.ROOT).let {
-    when {
-        "windows" in it -> "windows"
-        "mac" in it -> "macos"
-        else -> "linux"
-    }
-}
-val hostTarget = "$hostOs-" + if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x64"
-
 // why: the Windows package bundles libmpv and both packages the WireGuard helper (ADR 0009), each pinned by hash; Linux gets them from the
 // Flatpak's modules. shinchiro's build is the usual libmpv for Windows
 val wireproxy = "https://github.com/windtf/wireproxy/releases/download/v1.1.3/wireproxy_"
@@ -181,7 +231,9 @@ compose.desktop {
         nativeDistributions {
             // why: the Flatpak (scripts/package/flatpak.sh) packages the Linux app image, so Linux has no format here
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg)
-            packageName = "tyba"
+            // why: this name is the MSI's and the macOS bundle's (Tyba.app); Compose's windows {} settings have no packageName of their own,
+            // so one set there landed here and renamed the Linux app image, which the Flatpak reads from app/tyba (#1100)
+            packageName = if (hostOs == "linux") "tyba" else "Tyba"
             // why: installers take only digits, so a pre-release like 0.10.0-alpha.1 packages as 0.10.0
             val numericVersion = project.version.toString().substringBefore('-')
             packageVersion = numericVersion
@@ -190,7 +242,6 @@ compose.desktop {
             modules(*runtimeModules.toTypedArray())
             appResourcesRootDir = layout.buildDirectory.dir("app-resources")
             windows {
-                packageName = "Tyba"
                 iconFile = layout.settingsDirectory.file("packaging/windows/tyba.ico")
                 menu = true
                 menuGroup = "Tyba"

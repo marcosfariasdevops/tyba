@@ -21,7 +21,7 @@ class DetektPlugin : Plugin<Project> {
             val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
             extensions.configure<DetektExtension> {
                 buildUponDefaultConfig.set(true)
-                config.setFrom(isolated.rootProject.projectDirectory.file("config/detekt/detekt.yml"))
+                config.setFrom(layout.settingsDirectory.file("config/detekt/detekt.yml"))
                 source.setFrom(layout.projectDirectory.dir("src"))
                 parallel.set(true)
             }
@@ -30,8 +30,8 @@ class DetektPlugin : Plugin<Project> {
             // added compiler errors (85 to 81 in sharedLogic, 66 to 51 in sharedUI, #482). The rest are upstream: detekt loads no compiler
             // plugin, so kotlinx.serialization's serializer() never resolves (detekt#7531), and commonMain's own expect/actual pairs
             // collide in one module
-            val generated = layout.buildDirectory.dir("generated").get().asFile
-            tasks.withType(Detekt::class.java).configureEach { exclude { it.file.startsWith(generated) } }
+            val generated = layout.buildDirectory.dir("generated")
+            tasks.withType(Detekt::class.java).configureEach { exclude { it.file.startsWith(generated.get().asFile) } }
             dependencies { add("detektPlugins", libs.findLibrary("compose-rules-detekt").get()) }
             // why: in a multiplatform module the Android main task analysed commonMain a second time, after the JVM main task, and commonMain
             // holds nearly all the code (#547). It keeps the Android sources only, with the Android compilation's classes on its classpath so
@@ -45,7 +45,7 @@ class DetektPlugin : Plugin<Project> {
             }
             // why: on the Android app, detektMain, detektTest and the release variants would make `check` build a release variant (ADR 0015);
             // the baseline profile module has only release variants, and `check` already compiles nonMinifiedRelease, so only that one runs;
-            // androidApp has no test sources, so its test components' tasks only resolve and compile empty variants
+            // androidApp keeps detektDebugUnitTest (#1294), and its AndroidTest variant has no sources to analyse
             val androidApp = pluginManager.hasPlugin("com.android.application")
             val androidTest = pluginManager.hasPlugin("com.android.test")
             val typeResolved =
@@ -55,7 +55,7 @@ class DetektPlugin : Plugin<Project> {
                         !(
                             androidApp && (
                                 it.name.contains("Release") || it.name == "detektMain" || it.name == "detektTest" ||
-                                    it.name.endsWith("UnitTest") || it.name.endsWith("AndroidTest")
+                                    it.name.endsWith("AndroidTest")
                                 )
                             ) &&
                         !(androidTest && it.name != "detektNonMinifiedRelease")
@@ -66,6 +66,20 @@ class DetektPlugin : Plugin<Project> {
                     description = "Runs every detekt task that check runs: the type-resolved ones."
                     dependsOn(typeResolved)
                 }
+            // why: detekt resolves types only on the JVM, so an iOS source set has no type-resolved task and detektChecks reads none of its
+            // code; the ios job runs these with -Pios, without which there is no such source set and nothing to do (#1689). By name, so a detekt that
+            // renames them fails the job instead of leaving it green with nothing analysed
+            tasks.register("detektIosChecks") {
+                group = "verification"
+                description = "Runs detekt over the iOS source sets, which a build has only with -Pios."
+                // why: a provider, since this task can be created before the module declares its targets
+                dependsOn(
+                    provider {
+                        val ios = project.extensions.findByType(KotlinMultiplatformExtension::class.java)?.targets?.findByName("iosArm64")
+                        if (ios == null) emptyList() else listOf("detektIosMainSourceSet", "detektIosTestSourceSet")
+                    },
+                )
+            }
             // why: the plain detekt task skips every rule that needs types, and the type-resolved tasks run every rule on every source set, so in check it only repeated their work (#438)
             tasks.named("check") { setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name == "detekt" } + detektChecks) }
         }

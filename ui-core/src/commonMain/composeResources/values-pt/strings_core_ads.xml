@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ad_label">Anúncio</string>
+    <string name="ad_recommended">Recomendado</string>
+    <string name="ad_shown_by">Exibido pelo %1$s</string>
+    <string name="ad_about">Sobre este anúncio</string>
+    <string name="ad_about_body">O %1$s escolhe este anúncio e pede que todo aplicativo que abre os canais dele o mostre. O Tyba não ganha nada com isso. O %1$s fica sabendo quando você vê, abre ou denuncia o anúncio.</string>
+    <string name="ad_report">Denunciar anúncio</string>
+    <string name="ad_report_done">Obrigado. O %1$s recebeu a sua denúncia.</string>
+    <string name="ad_report_no_more">O %1$s não vai mais mostrar anúncios a você.</string>
+    <string name="ad_report_needs_payment">O %1$s reserva isso para quem paga por ele.</string>
+    <string name="ad_report_too_old">Este anúncio é antigo demais para denunciar.</string>
+    <string name="ad_report_failed">A denúncia não chegou ao %1$s. Tente de novo.</string>
+    <string name="ad_view_channel">Ver canal</string>
+</resources>

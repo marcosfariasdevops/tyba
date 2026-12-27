@@ -2,14 +2,18 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.io.encoding.Base64
 
@@ -23,7 +27,9 @@ internal data class PairingPeer(val id: String, val name: String, val certificat
  * user's answer, and what a successful pairing stores. [SyncService] hands it connections; it never dials or reads a socket.
  */
 internal class PairingSession(
-    private val library: Library,
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val clock: () -> Long,
     /** This device's name for its own row. */
     private val name: suspend () -> String,
     private val answerTimeoutMillis: Long = ANSWER_TIMEOUT_MILLIS,
@@ -65,6 +71,11 @@ internal class PairingSession(
 
     fun fail(reason: PairingFailure) {
         _state.value = PairingState.Failed(reason)
+    }
+
+    /** Sync stopped: a pairing under way failed with its connection, while one that is still [open] goes on at the next start. */
+    fun interrupted() {
+        _state.update { if (it is PairingState.Connecting || it is PairingState.Compare || it is PairingState.Waiting) PairingState.Failed(PairingFailure.PROTOCOL) else it }
     }
 
     /** The user's answer for [peerId]'s code; ignored when another peer's code is shown. */
@@ -114,7 +125,7 @@ internal class PairingSession(
             )
             if (failure != null) return fail(failure)
             store(me, peer, dialed, address)
-            library.set(SyncOnPref, true)
+            prefs.set(SyncOnPref, true)
             _state.value = PairingState.Paired(peer.name)
         } finally {
             accepted.compareAndSet(peer.id, null)
@@ -123,10 +134,10 @@ internal class PairingSession(
 
     // why: one transaction, so the dial loop that wakes on the new member row already finds the address to dial it at (#542)
     private suspend fun store(me: DeviceIdentity, peer: PairingPeer, dialed: Boolean, address: String?) {
-        val dao = library.db.sync()
-        val now = library.clock()
+        val dao = db.sync()
+        val now = clock()
         val myName = name()
-        library.db.useWriterConnection { tx ->
+        db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 if (dao.device(me.id) == null) dao.putDevice(SyncDevice(me.id, myName, me.certificateText, now))
                 // why: pairing again with a removed device clears the removal, and the deletion travels to the group

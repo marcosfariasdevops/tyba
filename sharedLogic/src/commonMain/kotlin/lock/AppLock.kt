@@ -1,11 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -15,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-// why: ADR 0012, the lock belongs to this device, and backups skip device.* keys
+// why: ADR 0012, the lock belongs to this device, so it never syncs and only the Secrets section of an encrypted backup carries it
 public val AppLockPref: Pref<Boolean> = boolPref("device.lock.enabled", PrefScope.DEVICE, false)
 public val LockTimeoutPref: Pref<LockTimeout> = enumPref("device.lock.timeout", PrefScope.DEVICE, LockTimeout.ONE_MINUTE)
 
@@ -25,6 +24,15 @@ public enum class LockTimeout(public val millis: Long) {
     ONE_MINUTE(60_000),
     FIVE_MINUTES(300_000),
     FIFTEEN_MINUTES(900_000),
+}
+
+/** Who checks that the person at this device may open the lock (ADR 0012); each app's platform module binds its own. */
+public enum class LockCheck {
+    /** The system asks for the device credential, and the app keeps no PIN (Android, iOS). */
+    SYSTEM,
+
+    /** The app asks for its own PIN or password (the desktop). */
+    SECRET,
 }
 
 /** CHECKING: the settings are not read yet, so nothing may show. */
@@ -111,18 +119,20 @@ public class AppLock(private val scope: CoroutineScope, private val now: () -> L
         _state.value = LockState.OPEN
         release()
     }
-}
 
-/**
- * An [AppLock] that follows the settings. With [needsSecret] (the desktop) it stays off until a PIN or password is
- * stored, so a lock with no way to open it never shows.
- */
-public fun Library.appLock(scope: CoroutineScope, needsSecret: Boolean): AppLock {
-    val lock = AppLock(scope, clock)
-    scope.launch {
-        combine(pref(AppLockPref), pref(LockTimeoutPref), pref(LockSecretPref)) { on, timeout, secret ->
-            (on && (!needsSecret || secret != null)) to timeout
-        }.collect { (on, timeout) -> lock.configure(on, timeout) }
+    public companion object {
+        /**
+         * An [AppLock] that follows the lock settings in [prefs]. Where the app asks for a PIN or password ([check]) it stays off until one is
+         * stored, so a lock with no way to open it never shows.
+         */
+        public fun following(prefs: PrefStore, clock: () -> Long, scope: CoroutineScope, check: LockCheck): AppLock {
+            val lock = AppLock(scope, clock)
+            scope.launch {
+                combine(prefs.pref(AppLockPref), prefs.pref(LockTimeoutPref), prefs.pref(LockSecretPref)) { on, timeout, secret ->
+                    (on && (check == LockCheck.SYSTEM || secret != null)) to timeout
+                }.collect { (on, timeout) -> lock.configure(on, timeout) }
+            }
+            return lock
+        }
     }
-    return lock
 }

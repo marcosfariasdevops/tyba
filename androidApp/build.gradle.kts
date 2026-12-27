@@ -1,5 +1,10 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HostTestBuilder
+import com.android.build.api.variant.SigningConfigInfo
+import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.TaskProvider
+import java.io.File
+import java.security.KeyStore
 
 plugins {
     id("tyba.android.application")
@@ -43,6 +48,36 @@ val fetchWireproxy = wireproxyAbis.map { (abi, release) ->
     }
 }
 
+// why: ADR 0028, the torrent engine's native library per ABI
+val fetchJlibtorrent = Jlibtorrent.ANDROID.map { (abi, artifact) ->
+    tasks.register<FetchArchive>("fetchJlibtorrent-$abi") {
+        url = artifact.url
+        sha256 = artifact.sha256
+        entries = mapOf("lib/$abi/libjlibtorrent.so" to "$abi/libjlibtorrent.so")
+        into = layout.buildDirectory.dir("generated/jlibtorrent/$abi")
+    }
+}
+
+// why: CI signs with the release key from its secrets (TYBA_APK_KS, TYBA_APK_PASS, TYBA_APK_ALIAS); a local release build
+// falls back to the debug key, so it installs for a test but never passes for a published APK
+// why: a provider keeps the signing secrets and host home unread until a release build needs them
+// why: the lambdas live in a function and capture only its locals, so the configuration cache never has to serialize the build script
+fun releaseSigningProvider(projectDir: File): Provider<SigningConfigInfo> {
+    val storeType = KeyStore.getDefaultType()
+    return providers.environmentVariable("TYBA_APK_KS")
+        .orElse(providers.systemProperty("user.home").map { File(it, ".android/debug.keystore").absolutePath })
+        .map { path -> File(path).let { if (it.isAbsolute) it else File(projectDir, path) } }
+        .zip(
+            providers.environmentVariable("TYBA_APK_PASS").orElse("android").zip(
+                providers.environmentVariable("TYBA_APK_ALIAS").orElse("androiddebugkey"),
+            ) { password, alias -> password to alias },
+        ) { storeFile, passwordAndAlias ->
+            val (password, alias) = passwordAndAlias
+            SigningConfigInfo(storeFile, password, alias, password, storeType)
+        }
+}
+val releaseSigning = releaseSigningProvider(layout.projectDirectory.asFile)
+
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
     // why: #438, lint checks the app's code, not its unit tests (src/test, plain JVM and Robolectric), so lint's unit-test and android-test analyses of the debug variant are skipped
@@ -52,21 +87,12 @@ android {
         versionCode = versionCodeOf(project.version.toString()) * 10
         versionName = project.version.toString()
     }
-    // why: CI signs with the release key from its secrets (TYBA_APK_KS, TYBA_APK_PASS, TYBA_APK_ALIAS); a local release build
-    // falls back to the debug key, so it installs for a test but never passes for a published APK
-    signingConfigs {
-        create("release") {
-            storeFile = file(providers.environmentVariable("TYBA_APK_KS").orElse("${System.getProperty("user.home")}/.android/debug.keystore").get())
-            storePassword = providers.environmentVariable("TYBA_APK_PASS").orElse("android").get()
-            keyPassword = storePassword
-            keyAlias = providers.environmentVariable("TYBA_APK_ALIAS").orElse("androiddebugkey").get()
-        }
-    }
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
+            // why: naming a file drops the default rules, so they are named too
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     // why: AGP turns on Compose Preview with the Compose plugin and its generate<Variant>ComposePreviewRunfiles task refuses to
@@ -98,7 +124,20 @@ android {
 androidComponents {
     beforeVariants { it.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true }
     onVariants { variant ->
-        fetchWireproxy.forEach { variant.sources.jniLibs?.addGeneratedSourceDirectory(it, FetchArchive::into) }
+        if (variant.buildType == "release") {
+            variant.signingConfig.from(releaseSigning)
+            // why: the release unit tests exist only for Compose Preview's resource validation; disable the task and clear its inputs
+            // and dependencies so test and check do not compile the release variants for nothing
+            variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.withTestTaskProvider { testTask ->
+                testTask.configure {
+                    enabled = false
+                    setDependsOn(emptyList<Any>())
+                    classpath = files()
+                    testClassesDirs = files()
+                }
+            }
+        }
+        (fetchWireproxy + fetchJlibtorrent).forEach { variant.sources.jniLibs?.addGeneratedSourceDirectory(it, FetchArchive::into) }
         // why: each split APK needs its own code, and a device-specific APK may replace the universal one of the same release
         variant.outputs.forEach { out ->
             val abi = out.filters.firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }?.identifier
@@ -108,21 +147,15 @@ androidComponents {
         // why: the release names: the universal APK keeps the plain one, each ABI's own APK carries its ABI
         if (variant.name == "release") {
             val apkName = "tyba-${project.version}-android"
-            tasks.register<Sync>("releaseApks") {
-                description = "Copies the signed release APKs to build/apk under their release names."
-                from(variant.artifacts.get(SingleArtifact.APK)) { include("*.apk") }
-                into(layout.buildDirectory.dir("apk"))
-                rename("""androidApp-universal-release\.apk""", "$apkName.apk")
-                rename("""androidApp-(.+)-release\.apk""", "$apkName-$1.apk")
-            }
+            registerReleaseApks(variant.artifacts.get(SingleArtifact.APK), apkName)
         }
     }
 }
 
-// why: the release unit tests only exist for Compose Preview (above); the debug unit tests cover the app's own logic, so `check` keeps
+// why: the release unit tests exist only for Compose Preview (above); the debug unit tests cover the app's own logic, so `test` keeps
 // only them and does not compile the three release variants for nothing
-afterEvaluate {
-    tasks.named("test") { setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name.endsWith("ReleaseUnitTest") }) }
+tasks.matching { it.name == "test" }.configureEach {
+    setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name.endsWith("ReleaseUnitTest") })
 }
 
 // why: generation is manual (an emulator is needed), so release builds never run it; the profile is committed under src/release
@@ -133,7 +166,7 @@ baselineProfile {
 
 val hostSqliteNatives = configurations.dependencyScope("hostSqliteNatives")
 val hostSqlite = configurations.resolvable("hostSqlite") {
-    extendsFrom(hostSqliteNatives.get())
+    extendsFrom(hostSqliteNatives)
     isTransitive = false
 }
 
@@ -185,19 +218,20 @@ dependencies {
 
 // why: #767, the Android bundled driver ships only Android ABIs, and it loads androidx.sqlite.driver.bundled.path/name before its own
 // library, so the unit tests point it at the same version's natives for the host from the JVM artifact
-val hostSqliteDir = run {
-    val os = System.getProperty("os.name").lowercase()
-    val arch = if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x64"
+val hostSqliteDir = providers.systemProperty("os.name").zip(providers.systemProperty("os.arch")) { osName, arch ->
+    val os = osName.lowercase()
+    val archDir = if (arch in setOf("aarch64", "arm64")) "arm64" else "x64"
     when {
-        "windows" in os -> "windows_$arch"
-        "mac" in os -> "osx_$arch"
-        else -> "linux_$arch"
+        "windows" in os -> "windows_$archDir"
+        "mac" in os -> "osx_$archDir"
+        else -> "linux_$archDir"
     }
 }
 val unpackHostSqlite = tasks.register<Sync>("unpackHostSqlite") {
     description = "Unpacks the host's bundled SQLite natives for the unit tests."
+    // why: the provider is read when the lazy task is configured, so the pattern is stored without a script-capturing filter
+    include("natives/${hostSqliteDir.get()}/*")
     from({ hostSqlite.get().files.map { zipTree(it) } }) {
-        include("natives/$hostSqliteDir/*")
         eachFile { path = name }
     }
     includeEmptyDirs = false

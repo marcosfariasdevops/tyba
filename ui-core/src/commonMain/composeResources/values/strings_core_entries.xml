@@ -1,0 +1,22 @@
+<resources>
+    <string name="series_entry_new">New</string>
+    <string name="series_entries_tools">Search and filter</string>
+    <string name="series_entries_search">Search by title or number</string>
+    <string name="series_entries_newest">Newest first</string>
+    <string name="series_entries_default">Default order</string>
+    <string name="series_entries_sort">Sort</string>
+    <string name="series_entries_no_match">Nothing matches these filters</string>
+    <string name="series_entries_clear">Clear filters</string>
+    <string name="series_entries_loaded">Loaded so far: %1$s</string>
+    <string name="series_entries_load_all">Load all</string>
+    <string name="series_see_all">See all</string>
+    <string name="series_select_all">Select all</string>
+    <string name="series_entries_oldest">Oldest first</string>
+    <string name="series_entries_reversed">Reversed</string>
+    <string name="series_entries_unplayed">Not played</string>
+    <string name="series_entries_played">Played</string>
+    <string name="entry_time_left">%1$s left</string>
+    <string name="entry_play_named">Play %1$s</string>
+    <string name="entry_pause_named">Pause %1$s</string>
+    <string name="entry_loading_named">Loading %1$s</string>
+</resources>

@@ -22,7 +22,7 @@ internal fun parseDependencyFloors(text: String): List<DependencyFloor> {
  * configuration extends; a constraint only raises a module the graph already holds, and a request for more wins.
  */
 internal fun Project.dependencyFloors() {
-    val file = isolated.rootProject.projectDirectory.file("gradle/dependency-floors.txt")
+    val file = layout.settingsDirectory.file("gradle/dependency-floors.txt")
     val floors = parseDependencyFloors(providers.fileContents(file).asText.get())
     val bucket = configurations.dependencyScope("dependencyFloors").get().apply {
         description = "The version floors of gradle/dependency-floors.txt (ADR 0018)."

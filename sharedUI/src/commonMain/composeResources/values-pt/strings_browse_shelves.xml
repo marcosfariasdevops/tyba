@@ -6,12 +6,28 @@
     <string name="browse_type_comic">Quadrinhos</string>
     <string name="browse_type_book">Livros</string>
     <string name="browse_sources">Fontes</string>
+    <string name="browse_sources_all">Todas as fontes</string>
+    <string name="browse_sources_pinned">Fixadas</string>
+    <string name="browse_sources_by_name">De A a Z</string>
+    <string name="browse_source_pin">Fixar fonte</string>
+    <string name="browse_source_unpin">Desafixar fonte</string>
+    <string name="browse_source_no_sections">Esta fonte não tem seções para explorar. Use a busca.</string>
     <plurals name="browse_sections">
         <item quantity="one">%1$d seção</item>
         <item quantity="other">%1$d seções</item>
     </plurals>
-    <string name="browse_hint_type">Buscar em %1$s</string>
+    <plurals name="browse_languages">
+        <item quantity="one">%1$d idioma</item>
+        <item quantity="other">%1$d idiomas</item>
+    </plurals>
+    <string name="browse_hint">Buscar ou ir para uma fonte</string>
+    <string name="browse_hint_type">Buscar %1$s ou ir para uma fonte</string>
     <string name="browse_hint_source">Buscar em %1$s</string>
+    <string name="browse_hint_source_go">Buscar em %1$s ou ir para uma fonte</string>
+    <string name="browse_go_to_source">Ir para a fonte</string>
+    <string name="browse_go_to_source_key">Enter</string>
+    <string name="browse_search_within">Buscar “%1$s” em</string>
+    <string name="browse_home_empty">Ainda não há prateleiras aqui. Fixe as seções que você quer ver.</string>
     <string name="browse_manage">Gerenciar prateleiras</string>
     <string name="browse_manage_hint">Fixe as seções que você quer no Explorar. Cada tipo mostra suas prateleiras fixadas nesta ordem.</string>
     <string name="browse_manage_empty">Ainda não há seções para fixar</string>
@@ -23,7 +39,6 @@
     <string name="browse_open_source">Abrir %1$s</string>
     <string name="browse_pin">Fixar prateleira</string>
     <string name="browse_unpin">Desafixar prateleira</string>
-    <string name="browse_pin_hint">Fixe uma seção para mantê-la aberta aqui e em %1$s.</string>
     <string name="browse_more_sections_title">Mais seções</string>
     <string name="browse_pair">%1$s · %2$s</string>
     <plurals name="browse_results_head">
@@ -34,4 +49,18 @@
     <string name="browse_results_in">“%1$s” em %2$s</string>
     <string name="browse_where_all">todas as fontes</string>
     <string name="browse_type_audiobook">Audiolivros</string>
+    <string name="browse_source_no_search">Esta fonte não tem busca</string>
+    <string name="browse_channels">Seus canais</string>
+    <string name="browse_channels_choose">Escolher canais</string>
+    <string name="browse_channels_videos">Vídeos novos</string>
+    <string name="browse_channels_pictures">Fotos novas</string>
+    <string name="browse_channels_all">Mostrar todos os %1$d canais</string>
+    <plurals name="browse_channels_hint">
+        <item quantity="one">Buscar no seu %1$d canal</item>
+        <item quantity="other">Buscar nos seus %1$d canais</item>
+    </plurals>
+    <plurals name="browse_results_loaded">
+        <item quantity="one">Mostrando %1$d de %2$d resultado carregado</item>
+        <item quantity="other">Mostrando %1$d de %2$d resultados carregados</item>
+    </plurals>
 </resources>

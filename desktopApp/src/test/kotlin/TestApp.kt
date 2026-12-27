@@ -1,29 +1,122 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
-import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.koin.compose.KoinIsolatedContext
+import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 
-/** [App] on an isolated Koin graph of [library] and [player] (ADR 0002), for the shots and the journey; a build with no tracker clients. */
+/**
+ * What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player].
+ * The [default] dispatcher runs inline, as Main does in the shots and the journey, so a click shows what it changed without a wait.
+ */
+internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
+    // why: included modules load after the outer one, so the graph bindings sit in a module included after uiModule to override its PlayerUi
+    includes(
+        uiModule,
+        module {
+            single<StreamRepository> { graph.streams }
+            single<HistoryRepository> { graph.history }
+            single<BrowseRepository> { graph.browse }
+            single<ExtensionRepository> { graph.extensions }
+            single<FeedRepository> { graph.feed }
+            single<FeedHighlights> { graph.get() }
+            single<InboxRepository> { graph.inbox }
+            single<ChannelRepository> { graph.channels }
+            single<SubscriptionRepository> { graph.subscriptions }
+            single<BackupRepository> { graph.backup }
+            single { graph.gatekeeper }
+            single { graph.tunnelControl }
+            single { graph.trackerSignIns }
+            single { graph.device }
+            single<() -> Long>(Clock) { graph.clock }
+            single<GroupRepository> { graph.groups }
+            single<MediaLinkRepository> { graph.mediaLinkRepository }
+            single<SavedViewRepository> { graph.get() }
+            single<BookmarkRepository> { graph.bookmarkRepository }
+            single<SeriesRepository> { graph.seriesRepository }
+            single<PlaylistRepository> { graph.playlistRepository }
+            single<TrackingRepository> { graph.tracking }
+            single<ArtworkRepository> { graph.artwork }
+            single<LocalBookRepository> { graph.localBooks }
+            single<QueueRepository> { graph.queueRepository }
+            single { graph.prefs }
+            single { graph.http }
+            single { graph.networkPreferences }
+            single { graph.network }
+            single { graph.lockSecrets }
+            // why: coreModule's, syncModule's and watchModule's, which this graph leaves out
+            single { graph.syncHost }
+            single { graph.deviceSync }
+            single { graph.sourceRelay }
+            single { graph.sourceCalls }
+            single { graph.db.textVariants() }
+            single { graph.watchTogether }
+            single { graph.workReader }
+            single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
+            single<CoroutineDispatcher>(DefaultDispatcher) { default }
+            single<CoroutineScope>(BackgroundScope) { graph.scope }
+            single { graph.networkPolicy }
+            single(CacheDir) { graph.cacheDir }
+            single { graph.branding }
+            single { player }
+            single { player.platform }
+            single { player.controller }
+            single { player.downloads }
+            single { graph.startup }
+            single { graph.get<Torrents>() }
+            single { graph.get<AddedTorrents>() }
+            single { graph.get<TorrentDownloads>() }
+            single { graph.get<TorrentCovers>() }
+            single { graph.linkResolver }
+            single { graph.titles }
+        },
+    )
+}
+
+/** [App] on an isolated Koin graph of [graph] and [player] (ADR 0002), for the shots and the journey. */
 @Composable
-internal fun TestApp(library: Library, player: PlayerUi, desktop: DesktopUi? = null) {
-    val koin = remember(library, player) {
-        koinApplication {
-            modules(
-                module {
-                    single { library }
-                    single { player }
-                    single { TrackerConfig(null, null, loopback = false) }
-                },
-            )
-        }
-    }
+internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null) {
+    val koin = remember(graph, player) { koinApplication { modules(desktopTestAppModule(graph, player)) } }
+    DisposableEffect(koin) { onDispose { koin.close() } }
     KoinIsolatedContext(koin) { App(desktop = desktop) }
 }

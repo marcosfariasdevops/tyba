@@ -1,0 +1,7 @@
+<resources>
+    <string name="dlmenu_download">Download</string>
+    <string name="dlmenu_download_audio">Download audio only</string>
+    <string name="dlmenu_added">Added to downloads</string>
+    <string name="dlmenu_badge">Downloaded</string>
+    <string name="dlmenu_waiting">In the download queue</string>
+</resources>

@@ -37,10 +37,7 @@ public fun procStatusProbe(file: Path = "/proc/self/status".toPath(), fs: FileSy
 }
 
 /** The Java heap as the runtime sees it: in use, committed and its cap. */
-public fun heapProbe(runtime: Runtime = Runtime.getRuntime()): MemoryProbe = MemoryProbe {
-    val total = runtime.totalMemory()
-    mapOf("heap" to (total - runtime.freeMemory()) / 1024, "heap-committed" to total / 1024, "heap-max" to runtime.maxMemory() / 1024)
-}
+public expect fun heapProbe(): MemoryProbe
 
 private val nmtTotal = Regex("""^Total: reserved=(\d+)KB, committed=(\d+)KB""")
 private val nmtCategory = Regex("""^-\s+(.+?) \(reserved=(\d+)KB, committed=(\d+)KB""")

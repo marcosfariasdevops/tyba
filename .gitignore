@@ -7,7 +7,6 @@ local.properties
 .DS_Store
 *.keystore
 *.jks
-sharedUI/src/commonMain/composeResources/files/about/
 .claude/worktrees/
 .cifuzz-corpus/
 crash-*

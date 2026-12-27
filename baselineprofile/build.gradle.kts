@@ -6,8 +6,8 @@ plugins {
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba.baselineprofile"
     defaultConfig {
-        // why: Macrobenchmark and baseline profile generation need API 28
-        minSdk = 29
+        // why: Macrobenchmark and baseline profile generation need API 28; the module matches the app's minSdk from the catalog
+        minSdk = libs.versions.android.minSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     targetProjectPath = ":androidApp"

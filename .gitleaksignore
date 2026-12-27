@@ -1,0 +1,3 @@
+# One fingerprint per finding that is no secret, each with its reason.
+# The public key of RFC 8032's first Ed25519 test vector (7.1, TEST 1), named KEY in that commit.
+2d87b81933455214382a76cdc278a0d39e2245bc:sharedLogic/src/commonTest/kotlin/crypto/Ed25519EncodingTest.kt:generic-api-key:15

@@ -1,0 +1,72 @@
+name: review
+
+# Publishes the commit status `review` on each pull request head from the trusted checkout's scripts/check/review-gate.sh
+# and scripts/dev/review-tier.sh (#1263). Checking out dev for milestone/* bases (matching #1097) or base.sha otherwise keeps
+# a pull request from lowering its own review tier; bootstrap falls back to head.sha once when base lacks review-gate.sh.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout trusted base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ startsWith(github.event.pull_request.base.ref, 'milestone/') && 'dev' || github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect bootstrap adoption
+        id: detect
+        run: |
+          if [ ! -f scripts/check/review-gate.sh ]; then
+            echo "bootstrap=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "bootstrap=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout PR head for bootstrap adoption
+        if: steps.detect.outputs.bootstrap == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Evaluate review
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set +e
+          out=$(sh scripts/check/review-gate.sh --pr "$PR" --head "$HEAD" 2>&1)
+          code=$?
+          printf '%s\n' "$out"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "line=$(printf '%s' "$out" | head -n 1)" >> "$GITHUB_OUTPUT"
+      - name: Publish review status
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          CODE: ${{ steps.gate.outputs.code }}
+          LINE: ${{ steps.gate.outputs.line }}
+        run: |
+          if [ "$CODE" = 0 ]; then state=success; else state=failure; fi
+          desc=$(printf '%s' "${LINE:-review gate did not run}" | cut -c1-140)
+          # why: exit 0 once the commit status is published so branch protection enforces `review` without failing Actions runs on draft PRs awaiting review
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD" \
+            -f state="$state" -f context="review" -f description="$desc" >/dev/null

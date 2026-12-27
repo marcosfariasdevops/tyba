@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesPerScreen
 
 /** Whether a paged book shows two columns side by side (docs/reader.md): [perScreen] decides, and on auto an expanded or landscape window does. */
 public fun bookSpreads(flow: BookFlow, perScreen: PagesPerScreen, expanded: Boolean, landscape: Boolean): Boolean = when {

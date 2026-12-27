@@ -2,23 +2,30 @@ import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.Lint
 import com.android.build.api.dsl.TestExtension
+import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
-import org.gradle.api.plugins.ExtensionAware
+import org.gradle.api.artifacts.component.ModuleComponentSelector
+import org.gradle.api.attributes.java.TargetJvmEnvironment
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
+import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.withType
+import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
-private fun Project.catalogVersion(name: String): Int = extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion.toInt()
+private fun Project.catalogVersion(name: String): Int = catalogString(name).toInt()
+
+private fun Project.catalogString(name: String): String = extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion
 
 /** Sets the module's version to the app version. */
 private fun Project.appVersion() {
@@ -38,9 +45,16 @@ private fun Project.kotlinToolchain() {
     // whose /tmp is RAM (tmpfs) 4 GB of copies piled up and OOM-killed the CI job (#350),
     // so they go to the task's dir under build/; the tests leave their files behind, so each run first empties what the last one left (#413)
     tasks.withType<Test>().configureEach {
-        val tmp = temporaryDir
-        systemProperty("java.io.tmpdir", tmp.absolutePath)
-        doFirst { tmp.listFiles()?.forEach { it.deleteRecursively() } }
+        val tmp = layout.buildDirectory.dir("tmp/$name")
+        // why: the argument provider reads the build directory lazily, once the task executes
+        jvmArgumentProviders.add(
+            CommandLineArgumentProvider {
+                listOf("-Djava.io.tmpdir=${tmp.get().asFile.absolutePath}")
+            },
+        )
+        doFirst {
+            tmp.get().asFile.apply { mkdirs() }.listFiles()?.forEach { it.deleteRecursively() }
+        }
         // why: the short format names only the exception and the test's first line, which a helper shares between many waits; the message
         // and the stack say which wait timed out, and a flaky failure on a runner is often the only evidence there is (#566)
         testLogging { exceptionFormat = TestExceptionFormat.FULL }
@@ -51,11 +65,22 @@ private fun Project.kotlinToolchain() {
 private fun Lint.strictLint(project: Project) {
     warningsAsErrors = true
     abortOnError = true
-    lintConfig = project.isolated.rootProject.projectDirectory.file("config/lint/lint.xml").asFile
+    lintConfig = project.layout.settingsDirectory.file("config/lint/lint.xml").asFile
 }
 
-// why: runTest and TestScope, the test dispatchers and the Flow test helpers are ExperimentalCoroutinesApi; every test source set uses them
+// why: runTest and TestScope, the test dispatchers and the Flow test helpers are ExperimentalCoroutinesApi; only a module whose tests use them
+// opts in, so a module without coroutines tests needs no coroutines-test dependency
 private const val TEST_OPT_IN = "kotlinx.coroutines.ExperimentalCoroutinesApi"
+
+/**
+ * Opts the module's test source sets in to ExperimentalCoroutinesApi. Call it only in a module whose tests declare kotlinx-coroutines-test: the
+ * marker lives in that dependency, so opting in a module without it forces the module to carry a dependency its tests never use.
+ */
+fun Project.optInExperimentalCoroutinesApiInTests() {
+    extensions.configure<KotlinProjectExtension>("kotlin") {
+        sourceSets.matching { it.name == "test" || it.name.endsWith("Test") }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
+    }
+}
 
 /** Kotlin Multiplatform with the jvm() target on the catalog's JDK. */
 class KmpPlugin : Plugin<Project> {
@@ -67,7 +92,6 @@ class KmpPlugin : Plugin<Project> {
             dependencyFloors()
             extensions.configure<KotlinMultiplatformExtension> {
                 jvm()
-                sourceSets.matching { it.name.endsWith("Test") }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
             }
         }
     }
@@ -81,6 +105,12 @@ class KmpLibraryPlugin : Plugin<Project> {
             pluginManager.apply("com.android.kotlin.multiplatform.library")
             // why: ADR 0002, code the JVM and Android targets share byte for byte sits in jvmSharedMain; the rest of the default hierarchy stays
             extensions.configure<KotlinMultiplatformExtension> {
+                // why: behind -Pios so no other build downloads the Kotlin/Native compiler or its libraries
+                // why: the simulator target too, which is what a runner can start and photograph
+                if (providers.gradleProperty("ios").isPresent) {
+                    iosArm64()
+                    iosSimulatorArm64()
+                }
                 applyDefaultHierarchyTemplate {
                     common {
                         group("jvmShared") {
@@ -95,38 +125,95 @@ class KmpLibraryPlugin : Plugin<Project> {
             pluginManager.apply("com.android.lint")
             // why: com.android.lint also lints the jvm target, where Room's generated DAOs and the JetBrains AndroidX artifacts read as restricted API; Android Lint is for the Android target (#348)
             tasks.matching { it.name.startsWith("lint") && "Jvm" in it.name }.configureEach { enabled = false }
-            val kotlin = extensions.getByType<KotlinMultiplatformExtension>() as ExtensionAware
-            kotlin.extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
-                namespace = "io.gitlab.marcosfariasdev.tyba." + project.name.lowercase().replace("-", "")
-                compileSdk = catalogVersion("android-compileSdk")
-                minSdk = catalogVersion("android-minSdk")
-                lint { strictLint(project) }
+            extensions.configure<KotlinMultiplatformExtension> {
+                targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
+                    namespace = "io.gitlab.marcosfariasdev.tyba." + project.name.lowercase().replace("-", "")
+                    compileSdk = catalogVersion("android-compileSdk")
+                    minSdk = catalogVersion("android-minSdk")
+                    lint { strictLint(project) }
+                }
             }
         }
     }
 }
 
-/** Enables the Android library's host compilation of commonTest for an opt-in module. */
-fun KotlinMultiplatformExtension.enableAndroidHostTest() {
-    (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") { withHostTest {} }
+/**
+ * Enables the Android library's host compilation of commonTest for an opt-in module. [includeAndroidResources] hands the module's merged
+ * manifest, resources and assets to the host tests, which Robolectric reads (the Android plugin's `isIncludeAndroidResources`).
+ */
+fun KotlinMultiplatformExtension.enableAndroidHostTest(includeAndroidResources: Boolean = false) {
+    targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
+        withHostTest { isIncludeAndroidResources = includeAndroidResources }
+    }
+    // why: the coverage floor uses the JVM run of commonTest; the Android host runs the same suite as a separate verification
+    project.pluginManager.withPlugin("org.jetbrains.kotlinx.kover") {
+        project.extensions.configure<KoverProjectExtension> {
+            currentProject { instrumentation { disabledForTestTasks.add("testAndroidHostTest") } }
+        }
+    }
+}
+
+/**
+ * Runs the module's Android host tests on the JVM variants of [libraries], module coordinates ("group:name") whose Android variant needs a
+ * device or a `Context` the tests do not pass.
+ */
+fun Project.androidHostTestOnJvmVariants(libraries: Set<String>) {
+    val hostJvm = objects.named<TargetJvmEnvironment>(TargetJvmEnvironment.STANDARD_JVM)
+    extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
+        onVariants { variant ->
+            variant.hostTests.values.forEach { hostTest ->
+                listOf(hostTest.compileConfiguration, hostTest.runtimeConfiguration).forEach { configuration ->
+                    configuration.resolutionStrategy.dependencySubstitution {
+                        all {
+                            val dependency = requested as? ModuleComponentSelector
+                            if (dependency != null && dependency.moduleIdentifier.toString() in libraries) {
+                                // why: use the JVM variant (in-memory Room without a Context, the host's JNI libraries, the HTTP client) instead of the Android one
+                                useTarget(
+                                    variant(dependency) {
+                                        attributes {
+                                            attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, hostJvm)
+                                            attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Binds kotlin.test to JUnit 5 and runs the module's Android host tests on the JUnit Platform. */
+fun Project.androidHostTestOnJUnitPlatform() {
+    extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
+        onVariants { variant -> variant.hostTests.values.forEach { it.configureTestTask { testTask -> testTask.useJUnitPlatform() } } }
+    }
+    // why: both test tasks use the JUnit Platform, so kotlin.test must bind to JUnit 5 here; :testing still pins the JUnit 4 variant for the other modules
+    configurations.configureEach {
+        resolutionStrategy.capabilitiesResolution.withCapability("org.jetbrains.kotlin:kotlin-test-framework-impl") {
+            select(candidates.first { "junit5" in (it.variantName ?: "") || "junit5" in it.id.displayName })
+        }
+    }
 }
 
 /**
  * Compose Multiplatform for a module that draws UI: the Compose compiler plugin and the JetBrains Compose plugin, the stability configuration
- * (`compose-stability.conf` in the module, when it has one) and, in a Kotlin Multiplatform module, the Material 3 opt-ins every source set shares. Apply it next to a Kotlin plugin.
+ * (`config/compose/stability.conf`, for the Kotlin Multiplatform UI modules) and, in a Kotlin Multiplatform module, the Material 3 opt-ins every source set shares. Apply it next to a Kotlin plugin.
  */
 class ComposePlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
             pluginManager.apply("org.jetbrains.compose")
-            // why: only :sharedUI has a compose-stability.conf; the file is looked up when the plugin applies, because the compiler extension takes the file list at configuration and a missing file would fail the build
-            val stability = layout.projectDirectory.file("compose-stability.conf")
-            extensions.configure<ComposeCompilerGradlePluginExtension> {
-                if (stability.asFile.exists()) stabilityConfigurationFiles.add(stability)
-            }
-            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
+            // why: the multiplatform UI modules share one stability file at the root, so a class one module marks stable stays stable where
+            // another module reads it; the app modules have no shared UI types to mark
+            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:ui-core, the feature modules, :sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
             pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+                extensions.configure<ComposeCompilerGradlePluginExtension> {
+                    stabilityConfigurationFiles.add(layout.settingsDirectory.file("config/compose/stability.conf"))
+                }
                 extensions.configure<KotlinMultiplatformExtension> {
                     sourceSets.configureEach {
                         languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
@@ -147,9 +234,6 @@ class JvmPlugin : Plugin<Project> {
             kotlinToolchain()
             appVersion()
             dependencyFloors()
-            extensions.configure<KotlinProjectExtension>("kotlin") {
-                sourceSets.matching { it.name == "test" }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
-            }
         }
     }
 }

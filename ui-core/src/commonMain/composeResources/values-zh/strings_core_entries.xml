@@ -1,0 +1,22 @@
+<resources>
+    <string name="series_entry_new">新</string>
+    <string name="series_entries_tools">搜索和筛选</string>
+    <string name="series_entries_search">按标题或编号搜索</string>
+    <string name="series_entries_newest">最新优先</string>
+    <string name="series_entries_default">默认顺序</string>
+    <string name="series_entries_sort">排序</string>
+    <string name="series_entries_no_match">没有符合筛选条件的内容</string>
+    <string name="series_entries_clear">清除筛选</string>
+    <string name="series_entries_loaded">目前已加载：%1$s</string>
+    <string name="series_entries_load_all">全部加载</string>
+    <string name="series_see_all">查看全部</string>
+    <string name="series_select_all">全选</string>
+    <string name="series_entries_oldest">最早优先</string>
+    <string name="series_entries_reversed">倒序</string>
+    <string name="series_entries_unplayed">未播放</string>
+    <string name="series_entries_played">已播放</string>
+    <string name="entry_time_left">剩余 %1$s</string>
+    <string name="entry_play_named">播放%1$s</string>
+    <string name="entry_pause_named">暂停%1$s</string>
+    <string name="entry_loading_named">正在加载%1$s</string>
+</resources>

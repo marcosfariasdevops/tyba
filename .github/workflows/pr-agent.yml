@@ -1,24 +1,20 @@
 name: pr-agent
 
-# Automated pull request reviews via PR-Agent using DeepSeek (#572).
-# Runs on pull request lifecycle events and responds to slash commands (/review, /improve, /describe, /ask) in PR comments.
+# On-demand pull request reviews via PR-Agent using DeepSeek (#572).
 on:
-  pull_request:
-    types: [opened, reopened, ready_for_review, synchronize]
   issue_comment:
     types: [created]
-
-# why: a newer push to a pull request supersedes an in-flight review; comment commands run to completion
-concurrency:
-  group: pr-agent-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
   pr-agent:
-    if: ${{ github.event.sender.type != 'Bot' && (github.event_name == 'pull_request' || github.event.issue.pull_request) }}
+    if: >-
+      ${{ github.event.issue.pull_request && github.event.sender.type != 'Bot' &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+          (contains(github.event.comment.body, '/review') || contains(github.event.comment.body, '/improve') ||
+           contains(github.event.comment.body, '/describe') || contains(github.event.comment.body, '/ask')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -26,8 +22,29 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      # why: fork pull requests (and repositories before the secret is configured) do not receive DEEPSEEK_API_KEY; skip cleanly instead of failing
+      - name: requested-command
+        id: requested
+        shell: bash
+        env:
+          COMMENT: ${{ github.event.comment.body }}
+          IS_PR: ${{ github.event.issue.pull_request != null }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association }}
+        run: |
+          if [[ "$IS_PR" != true || "$SENDER_TYPE" == Bot ]]; then
+            exit 0
+          fi
+          case "$AUTHOR_ASSOCIATION" in
+            OWNER|MEMBER|COLLABORATOR) ;;
+            *) exit 0 ;;
+          esac
+          shopt -s nocasematch
+          if [[ "$COMMENT" =~ ^[[:space:]]*/(review|improve|describe|ask)($|[[:space:]]) ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      # why: a repository may run without a DeepSeek secret
       - name: check-key
+        if: ${{ steps.requested.outputs.run == 'true' }}
         id: check-key
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
@@ -48,9 +65,3 @@ jobs:
           config.model: "deepseek/deepseek-chat"
           config.fallback_models: '["deepseek/deepseek-reasoner"]'
           github_app.feedback_on_draft_pr: "true"
-          github_action_config.auto_review: "true"
-          github_action_config.auto_describe: "false"
-          github_action_config.auto_improve: "true"
-          github_action_config.pr_actions: '["opened", "reopened", "ready_for_review"]'
-          github_action_config.handle_push_trigger: "true"
-          github_action_config.push_commands: '["/review"]'

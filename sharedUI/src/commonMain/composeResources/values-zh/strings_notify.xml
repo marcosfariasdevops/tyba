@@ -1,8 +1,4 @@
 <resources>
-    <string name="notify_section">通知</string>
-    <string name="notify_uploads">新上传</string>
-        <string name="notify_uploads_hint">在后台检查你的订阅，并在有新视频、直播和单集时通知你。可在“订阅”中的频道菜单或频道页面设置其铃铛。</string>
-    <string name="notify_every">检查间隔</string>
     <plurals name="notify_every_minutes">
         <item quantity="other">%1$d 分钟</item>
     </plurals>
@@ -10,7 +6,6 @@
         <item quantity="other">%1$d 小时</item>
     </plurals>
     <string name="notify_close_quits">关闭窗口会退出 Tyba，检查也会停止。在 外观 › 布局 中开启“关闭时最小化”即可继续检查。</string>
-    <string name="notify_channel">上传时通知</string>
     <string name="tray_open">打开 Tyba</string>
     <string name="tray_refresh">立即检查上传</string>
     <string name="tray_quit">退出</string>
@@ -25,22 +20,34 @@
     <plurals name="notify_summary">
         <item quantity="other">%1$d 个新上传</item>
     </plurals>
+    <plurals name="notify_entries_episode">
+        <item quantity="other">%1$d 集新剧集</item>
+    </plurals>
+    <plurals name="notify_entries_chapter">
+        <item quantity="other">%1$d 个新章节</item>
+    </plurals>
+    <plurals name="notify_entries_issue">
+        <item quantity="other">%1$d 期新期刊</item>
+    </plurals>
+    <plurals name="notify_entries_track">
+        <item quantity="other">%1$d 首新曲目</item>
+    </plurals>
     <string name="out_of_memory_notice">Tyba 内存不足，可能无法正常工作。请重新启动。详情见 %1$s</string>
-    <string name="notify_for">通知范围</string>
-    <string name="notify_for_hint">除非频道自己的铃铛另有设置，哪些频道会通知。铃铛在“订阅”中的频道菜单和频道页面里。</string>
+    <string name="notify_downloaded">下载完成</string>
     <string name="notify_for_all">所有频道</string>
     <string name="notify_for_often">我常看的频道</string>
     <string name="notify_for_chosen">仅我开启的频道</string>
     <string name="notify_often_empty">还没有频道属于“常看”层级，因此在有观看记录之前不会有通知。此选择会保留。</string>
-    <string name="notify_mode_default">默认</string>
-    <string name="notify_mode_always">始终</string>
-    <string name="notify_mode_never">从不</string>
-    <string name="notify_channel_mode">通知：%1$s</string>
-    <string name="updates_tab">更新</string>
-    <string name="updates_empty">暂无更新。订阅的新上传会显示在这里，即使通知已关闭。</string>
-    <string name="updates_new">新</string>
-    <string name="updates_mark_all_read">全部标为已读</string>
-    <plurals name="updates_unread">
-        <item quantity="other">%1$d 条未读更新</item>
-    </plurals>
+    <string name="notify_system_allowed">已允许</string>
+    <string name="notify_system_blocked">Android 未允许，因此不会显示通知。刷新和“待看”不受影响。</string>
+    <string name="notify_system_open">打开设置</string>
+    <string name="notify_desktop_tray">在此系统上，只有窗口隐藏到托盘时 Tyba 才能通知你。开启“关闭时最小化”（外观 › 布局）后，关闭窗口会将其隐藏到托盘。</string>
+    <string name="notify_desktop_none">此系统没有显示通知的服务，因此 Tyba 无法通知你。新内容仍会出现在“最近”和“待看”中。</string>
+    <string name="notify_refresh_off">后台刷新（通知与刷新 › 刷新）已关闭，因此只有当刷新在你离开 Tyba 期间完成时，你才会收到通知。</string>
+    <string name="refresh_battery_none">Android 未设限制</string>
+    <string name="refresh_battery_delayed">Android 可能为省电而推迟检查，因此新内容可能晚于此处设置的间隔出现</string>
+    <string name="refresh_battery_stopped">Android 限制了 Tyba 的电池用量，因此不会在后台检查。打开应用时仍会刷新。</string>
+    <string name="notify_ios_blocked">iOS 不允许，因此不会显示通知。刷新和“待看”照常工作。</string>
+    <string name="refresh_ios_decides">iOS 主要根据你打开 Tyba 的频率决定何时检查，因此新内容可能比这里设置的时间晚到</string>
+    <string name="refresh_ios_off">iOS 不允许 Tyba 在后台刷新，因此不会在后台检查。打开应用时仍会刷新。</string>
 </resources>

@@ -1,0 +1,24 @@
+<resources>
+    <string name="playlists_title">播放列表</string>
+    <string name="playlists_liked">已点赞</string>
+    <string name="playlists_disliked">已点踩</string>
+    <string name="playlists_watch_later">稍后观看</string>
+    <string name="playlists_new">新建播放列表</string>
+    <string name="playlists_name">名称</string>
+    <string name="playlists_create">创建</string>
+    <string name="playlists_count">%1$d 个项目</string>
+    <string name="playlists_like">点赞</string>
+    <string name="playlists_unlike">从“已点赞”中移除</string>
+    <string name="playlists_dislike">点踩</string>
+    <string name="playlists_undislike">从“已点踩”中移除</string>
+    <string name="playlists_watch_later_add">保存到“稍后观看”</string>
+    <string name="playlists_watch_later_remove">从“稍后观看”中移除</string>
+    <string name="playlists_save_to">保存到播放列表…</string>
+    <string name="playlists_saved">已保存到 %1$s</string>
+    <string name="playlists_done">完成</string>
+    <string name="playlists_pick_filter">筛选播放列表</string>
+    <string name="playlists_pick_none">没有名为 %1$s 的播放列表</string>
+    <string name="playlists_pick_first">创建你的第一个播放列表</string>
+    <string name="playlists_pick_saved">%1$s，%2$s，已保存</string>
+    <string name="playlists_pick_unsaved">%1$s，%2$s，未保存</string>
+</resources>

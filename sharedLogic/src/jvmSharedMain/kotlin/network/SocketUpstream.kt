@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import java.io.InputStream
-import java.io.OutputStream
 import java.net.Socket
 import kotlin.concurrent.thread
 
@@ -13,10 +12,12 @@ public class SocketUpstream(public val socket: Socket, public val input: InputSt
 /** An [Upstream] on [socket], read from [input]. */
 public fun Upstream(socket: Socket, input: InputStream): Upstream = SocketUpstream(socket, input)
 
-private fun pipe(from: InputStream, to: OutputStream) {
+// why: a socket closed from another thread refuses its stream too, which must end the copy and not the process
+private fun pipe(from: InputStream, to: Socket) {
     runCatching {
-        from.copyTo(to)
-        to.flush()
+        val output = to.getOutputStream()
+        from.copyTo(output)
+        output.flush()
     }
 }
 
@@ -28,10 +29,10 @@ private fun Socket.endOutput() {
 /** Copies bytes both ways between [a] and [b] until both directions end; returns when they have. */
 public fun splice(a: Socket, aInput: InputStream, b: Socket, bInput: InputStream) {
     val down = thread(isDaemon = true) {
-        pipe(bInput, a.getOutputStream())
+        pipe(bInput, a)
         a.endOutput()
     }
-    pipe(aInput, b.getOutputStream())
+    pipe(aInput, b)
     b.endOutput()
     down.join()
 }

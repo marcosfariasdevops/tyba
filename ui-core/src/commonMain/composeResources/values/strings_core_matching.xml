@@ -1,0 +1,5 @@
+<resources>
+    <string name="match_also_on">Also on %1$s</string>
+    <string name="source_order_title">Source order</string>
+    <string name="source_order_hint">A video that the channels of a media link post on several sources shows once and plays from the first of them in this list.</string>
+</resources>

@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.PageActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PageActions
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

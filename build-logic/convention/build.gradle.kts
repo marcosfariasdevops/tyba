@@ -23,6 +23,8 @@ dependencies {
     detektPlugins(libs.compose.rules.detekt)
 }
 
+val repoRoot = layout.settingsDirectory.dir("..")
+
 spotless {
     lineEndings = LineEnding.UNIX
     kotlin {
@@ -34,7 +36,7 @@ spotless {
 
 detekt {
     buildUponDefaultConfig = true
-    config.setFrom(rootDir.resolve("../config/detekt/detekt.yml"))
+    config.setFrom(repoRoot.file("config/detekt/detekt.yml"))
     source.setFrom(layout.projectDirectory.dir("src"))
 }
 
@@ -46,12 +48,12 @@ tasks.register("detektChecks") {
 }
 
 // why: the tests run the real task types in a Gradle ProjectBuilder, and the dependency-floor parity test runs a build through TestKit on the Gradle that runs
-// this one, so it needs no download; it reads the root build script and the floors file, which are therefore inputs
+// this one, so it needs no download; it reads the root build script and the floors file, and VerifyJarsTest the verifier, which are therefore inputs
 tasks.test {
     useJUnitPlatform()
     systemProperty("tyba.gradleHome", gradle.gradleHomeDir!!.absolutePath)
-    systemProperty("tyba.root", rootDir.parentFile.absolutePath)
-    inputs.files(rootDir.resolve("../build.gradle.kts"), rootDir.resolve("../gradle/dependency-floors.txt"))
+    systemProperty("tyba.root", repoRoot.asFile.absolutePath)
+    inputs.files(repoRoot.file("build.gradle.kts"), repoRoot.file("gradle/dependency-floors.txt"), repoRoot.file("scripts/package/VerifyJars.java"))
         .withPropertyName("rootBuildInputs").withPathSensitivity(PathSensitivity.NONE)
 }
 
@@ -81,6 +83,10 @@ gradlePlugin {
             id = "tyba.compose"
             implementationClass = "ComposePlugin"
         }
+        register("uiLibrary") {
+            id = "tyba.ui.library"
+            implementationClass = "UiLibraryPlugin"
+        }
         register("jvm") {
             id = "tyba.jvm"
             implementationClass = "JvmPlugin"
@@ -92,6 +98,10 @@ gradlePlugin {
         register("androidTest") {
             id = "tyba.android.test"
             implementationClass = "AndroidTestPlugin"
+        }
+        register("coverageRatchet") {
+            id = "tyba.coverage.ratchet"
+            implementationClass = "CoverageRatchetPlugin"
         }
         register("pitest") {
             id = "tyba.pitest"

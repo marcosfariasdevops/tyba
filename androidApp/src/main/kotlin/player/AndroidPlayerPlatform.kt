@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -39,24 +38,28 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.gitlab.marcosfariasdev.tyba.book.AndroidBookReadAloud
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.screenshotName
-import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReadAloud
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.levelToSteps
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.stepsToLevel
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.PageActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderOrientation
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookReadAloud
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PICTURE_WIDTH
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PageActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Screenshots
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.levelToSteps
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.stepsToLevel
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,11 +69,14 @@ import java.io.ByteArrayOutputStream
 import java.lang.ref.WeakReference
 import kotlin.math.roundToInt
 
+private const val PICTURE_QUALITY = 85
+
 class AndroidPlayerPlatform internal constructor(
     private val context: Context,
+    network: AppNetwork,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : PlayerPlatform {
-    val media3 = Media3Engine(context)
+    val media3 = Media3Engine(context, network)
     override val engine = media3
     internal val speech by lazy { AndroidBookReadAloud(context) }
     override val bookReadAloud: BookReadAloud get() = speech
@@ -89,9 +95,9 @@ class AndroidPlayerPlatform internal constructor(
 
     @Composable
     override fun VideoSurface(modifier: Modifier) {
-        val state = engine.state.collectAsState().value
-        val cues = media3.cues.collectAsState().value
-        val appearance = media3.subtitleAppearance.collectAsState().value
+        val state = engine.state.collectAsStateWithLifecycle().value
+        val cues = media3.cues.collectAsStateWithLifecycle().value
+        val appearance = media3.subtitleAppearance.collectAsStateWithLifecycle().value
         val stats = state.stats
         val w = stats.width
         val h = stats.height
@@ -213,7 +219,19 @@ class AndroidPlayerPlatform internal constructor(
         }
     }
 
-    override val screenshots = Screenshots { saveFrame() }
+    override val screenshots = object : Screenshots {
+        override suspend fun save(): String? = saveFrame()
+
+        override suspend fun picture(): ByteArray? {
+            val frame = withContext(Dispatchers.Main) {
+                surface?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 }?.let { v ->
+                    val width = v.width.coerceAtMost(PICTURE_WIDTH)
+                    v.getBitmap(width, (v.height.toLong() * width / v.width).toInt().coerceAtLeast(1))
+                }
+            } ?: return null
+            return withContext(ioDispatcher) { ByteArrayOutputStream().also { frame.compress(Bitmap.CompressFormat.JPEG, PICTURE_QUALITY, it) }.toByteArray() }
+        }
+    }
 
     override val pageActions: PageActions = AndroidPageActions(context, ioDispatcher)
 
@@ -267,10 +285,13 @@ class AndroidPlayerPlatform internal constructor(
                     val s = engine.state.value
                     if (videoPlaying(s)) activity.enterPictureInPictureMode(pipParams(s))
                 }
-            }
-            CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
-                engine.state.collect { s ->
-                    if (Build.VERSION.SDK_INT >= 31) this@AndroidWindowMode.activity.get()?.setPictureInPictureParams(pipParams(s))
+            } else {
+                activity.lifecycleScope.launch {
+                    activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        engine.state.collect { s ->
+                            activity.setPictureInPictureParams(pipParams(s))
+                        }
+                    }
                 }
             }
         }

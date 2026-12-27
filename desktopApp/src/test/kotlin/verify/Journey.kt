@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -46,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.desktop.shots.click
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.clickDesc
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.expectCard
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.expectText
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.historyStats
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.library
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.openSubscriptions
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.pickChip
@@ -56,22 +58,21 @@ import io.gitlab.marcosfariasdev.tyba.desktop.shots.tap
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.type
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MemoryBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
@@ -93,6 +94,7 @@ import java.awt.image.BufferedImage
 import java.io.File
 import java.lang.management.ManagementFactory
 import java.util.Locale
+import java.util.Properties
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
@@ -138,8 +140,17 @@ private const val P95 = 0.95
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 class Journey {
     private val threads = TestThreads()
-    private val file = File(checkNotNull(System.getProperty("journey.file")) { "journey.file is not set: run through the :desktopApp:journey task" })
-    private val out = File(checkNotNull(System.getProperty("journey.out"))).apply { mkdirs() }
+
+    // why: journey.sh writes the run's request (file, out, jfr, absolute paths) to the file the task names, so the values never key the
+    // configuration cache (#1243); the request is consumed, so a bare :desktopApp:journey run fails instead of replaying the last one
+    private val request = Properties().apply {
+        val path = File(checkNotNull(System.getProperty("journey.request")) { "journey.request is not set: run through the :desktopApp:journey task" })
+        check(path.isFile) { "no journey request at $path: run .agents/skills/verify-tyba/scripts/journey.sh" }
+        path.reader().use { load(it) }
+        path.delete()
+    }
+    private val file = File(checkNotNull(request.getProperty("file")) { "no journey file in the request" })
+    private val out = File(checkNotNull(request.getProperty("out")) { "no evidence directory in the request" }).apply { mkdirs() }
     private val fixtures = File(checkNotNull(System.getProperty("fixtures.dir")))
     private val transcript = File(out, "transcript.txt")
     private var shots = 0
@@ -227,7 +238,7 @@ class Journey {
             platform.engine,
             FakeDownloadHost(listOf(DownloadLocation(File(out, "downloads").path))),
             threads.scope(),
-            newLibrary = { d, clock -> Library(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work.toOkioPath()) },
+            newGraph = { d, clock -> TestGraph(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work.toOkioPath()) },
         )
         val showcase = Showcase(Thumbs(File(work, "thumbs")))
         if (seed != "empty") runBlocking { fixture.seed(showcase.all(fixtures, File(work, "comic")) + Showcase.stableLook) }
@@ -243,11 +254,11 @@ class Journey {
         }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
         // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
-        fixture.library.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
-        val ui = PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads)
+        fixture.graph.startup.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
+        val ui = PlayerUi(fixture.graph.watchTogether, fixture.controller, platform, fixture.downloads)
         var failure: Throwable? = null
         // why: JOURNEY_JFR=1 (journey.sh) profiles the steps alone, without the seeding, into journey.jfr beside the evidence
-        val recording = if (System.getProperty("journey.jfr").toBoolean()) Recording(Configuration.getConfiguration("profile")).apply { start() } else null
+        val recording = if (request.getProperty("jfr").toBoolean()) Recording(Configuration.getConfiguration("profile")).apply { start() } else null
         try {
             onEventThread {
                 runDesktopComposeUiTest((size.w * size.density).toInt(), (size.h * size.density).toInt(), effectContext = composition) {
@@ -256,7 +267,7 @@ class Journey {
                         override val lifecycle: Lifecycle get() = reg
                     }
                     val start = System.nanoTime()
-                    setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { TestApp(fixture.library, ui, desktop = if (size.desktop) DesktopUi() else null) } }
+                    setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { TestApp(fixture.graph, ui, desktop = if (size.desktop) DesktopUi() else null) } }
                     waitForIdle()
                     startup = (System.nanoTime() - start) / NANOS_PER_MICRO
                     log("      startup: first composition ${startup / MICROS_PER_MILLI} ms")
@@ -268,6 +279,8 @@ class Journey {
                             log("ok    line $n: $line (${System.currentTimeMillis() - t0} ms)")
                         } catch (t: Throwable) {
                             log("FAIL  line $n: $line: ${t.message?.lineSequence()?.firstOrNull()}")
+                            // why: Koin says which class it could not create, and only the innermost cause says why
+                            generateSequence(t.cause) { it.cause }.lastOrNull()?.let { log("      cause: ${it.brief()}") }
                             runCatching { capture("FAILED-line-$n") }
                             throw t
                         }
@@ -278,6 +291,8 @@ class Journey {
             }
         } catch (t: Throwable) {
             failure = t
+            // why: a coroutine that failed on its own, or the time limit, is thrown once the steps are over, and no line of the journey names it
+            log("      thrown: ${t.brief()}")
         } finally {
             recording?.use {
                 it.dump(File(out, "journey.jfr").toPath())
@@ -289,6 +304,8 @@ class Journey {
         log(if (failure == null) "PASS" else "FAILED")
         failure?.let { throw it }
     }
+
+    private fun Throwable.brief(): String = "${this::class.simpleName}: ${message?.lineSequence()?.firstOrNull()}${stackTrace.firstOrNull { "tyba" in it.className }?.let { " at $it" }.orEmpty()}"
 
     /**
      * Runs [block] on the Swing event thread, where the App runs: zoomimage, which the comic reader zooms with, refuses any other thread
@@ -366,6 +383,14 @@ class Journey {
         check(n == 0) { "\"$t\" is still on screen ($n nodes)" }
     }
 
+    /** The nodes whose text or description has the rest of [arg], in a node tagged with its first word. */
+    private fun within(arg: String): SemanticsMatcher {
+        require(' ' in arg) { "a tag and a text, not \"$arg\"" }
+        val tag = hasTestTag(arg.substringBefore(' '))
+        val text = arg.substringAfter(' ')
+        return (hasText(text, substring = true) or hasContentDescription(text, substring = true)) and (tag or hasAnyAncestor(tag))
+    }
+
     private fun ComposeUiTest.step(line: String) {
         val cmd = line.substringBefore(' ')
         val arg = line.substringAfter(' ', "").trim()
@@ -407,6 +432,8 @@ class Journey {
 
             "library" -> library(need())
 
+            "history-stats" -> historyStats()
+
             "subscriptions" -> openSubscriptions()
 
             "chip" -> pickChip(need())
@@ -418,6 +445,18 @@ class Journey {
             "expect-card", "expect-desc" -> expectCard(need())
 
             "absent" -> absent(need())
+
+            // why: a row's size on disk changes with its pages, and other rows share the screen, so these look for a part of a text in one tagged row
+            "holds" -> {
+                settle()
+                waitUntil(timeoutMillis = 5_000) { onAllNodes(within(need())).fetchSemanticsNodes().isNotEmpty() }
+            }
+
+            "lacks" -> {
+                settle()
+                check(onAllNodes(hasTestTag(need().substringBefore(' '))).fetchSemanticsNodes().isNotEmpty()) { "no ${arg.substringBefore(' ')} on screen" }
+                check(onAllNodes(within(arg)).fetchSemanticsNodes().isEmpty()) { "\"${arg.substringAfter(' ')}\" is in ${arg.substringBefore(' ')}" }
+            }
 
             "ctrl-k" -> {
                 onAllNodes(isRoot()).onFirst().performKeyInput {

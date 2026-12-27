@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 /**
  * A numeric IPv4 (4 bytes) or IPv6 (16 bytes) address. An IPv4-mapped IPv6 address (`::ffff:a.b.c.d`) is held as its IPv4 address,
- * and the flags and [hostAddress] read as `java.net.InetAddress` reads them, so the classifiers that moved here answer as before.
+ * and the flags and [hostAddress] read as `InetAddress` reads them, so the classifiers that moved here answer as before.
  */
 public class IpAddress(bytes: ByteArray) {
     private val octets: ByteArray = if (bytes.size == IPV6_SIZE && isIpv4Mapped(bytes)) bytes.copyOfRange(IPV6_SIZE - IPV4_SIZE, IPV6_SIZE) else bytes.copyOf()

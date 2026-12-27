@@ -33,4 +33,17 @@ expect "--fix passes" [ "$code" = 0 ]
 expect "--fix regenerates the ADR index" [ "$(cat docs/adr/README.md)" = "$(sh scripts/check/adr-index.sh)" ]
 expect "--fix restores the skill links" [ "$(readlink .claude/skills/verify-tyba)" = ../../.agents/skills/verify-tyba ]
 
+# why: an agent runs fast.sh --fix before its first commit, so docs.sh must read the working tree, not only the committed range (#1047)
+echo '[gone](no-such-file.md)' >> docs/README.md
+sh scripts/check/docs.sh HEAD > /dev/null 2>&1 && code=0 || code=$?
+expect "docs.sh checks an uncommitted doc" [ "$code" = 1 ]
+git checkout -q docs/README.md
+
+# why: the deny list is written in byte order, so a run under any locale leaves .claude/settings.json unchanged (#1047)
+for l in en_US.UTF-8 C.UTF-8 C; do
+    LC_ALL=$l sh scripts/check/agents.sh --write > /dev/null 2>&1 || true
+    expect "agents.sh --write under $l keeps the deny list in byte order" \
+        [ "$(jq -r '.permissions.deny[]' .claude/settings.json)" = "$(jq -r '.permissions.deny[]' .claude/settings.json | LC_ALL=C sort -u)" ]
+done
+
 finish_tests

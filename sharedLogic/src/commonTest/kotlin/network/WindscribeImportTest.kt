@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 class WindscribeImportTest {
-    private fun key(b: Int) = Base64.getEncoder().encodeToString(ByteArray(32) { b.toByte() })
+    private fun key(b: Int) = Base64.encode(ByteArray(32) { b.toByte() })
 
     private fun config(preshared: Boolean = true, dns: Boolean = true) = buildString {
         appendLine("[Interface]")
@@ -36,5 +36,16 @@ class WindscribeImportTest {
     @Test fun dnsFallback() {
         val ok = assertIs<WindscribeImport.Ok>(parseWindscribeConfig(config(dns = false)))
         assertEquals(listOf(WINDSCRIBE_DNS), ok.account.dns)
+    }
+
+    @Test fun portsStartWithTheFirstOneThenWindscribesOthersInOrder() {
+        assertEquals(listOf(53, 443, 80, 123, 1194, 65142), windscribePorts(53))
+        assertEquals(listOf(1443, 443, 80, 53, 123, 1194, 65142), windscribePorts(1443))
+    }
+
+    @Test fun thePortThatAnsweredLastComesFirstElseTheConfigsPort() {
+        val account = assertIs<WindscribeImport.Ok>(parseWindscribeConfig(config())).account
+        assertEquals(443, account.firstPort(remembered = 0))
+        assertEquals(53, account.firstPort(remembered = 53))
     }
 }

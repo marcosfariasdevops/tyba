@@ -1,0 +1,10 @@
+<resources>
+    <string name="torrents_connection">Connection</string>
+    <string name="torrents_sharing">Space and sharing</string>
+    <string name="torrents_off_note">While this is off, no torrent runs and nothing connects.</string>
+    <string name="torrents_ratio_none">As soon as it arrives</string>
+    <string name="torrents_ratio_half">After sending half of what you got</string>
+    <string name="torrents_ratio_same">After sending as much as you got</string>
+    <string name="torrents_ratio_double">After sending twice what you got</string>
+    <string name="torrents_ratio_five">After sending five times what you got</string>
+</resources>

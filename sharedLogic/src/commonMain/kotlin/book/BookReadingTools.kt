@@ -39,7 +39,7 @@ public class BookReadingTimeIndex(private val document: BookDocument) {
     public fun wordsBetween(start: Int, end: Int): Int = (wordIndex(end) - wordIndex(start)).coerceAtLeast(0)
 
     private fun wordIndex(offset: Int): Int {
-        val index = wordOffsets.binarySearch(offset)
+        val index = wordOffsets.asList().binarySearch(offset)
         return if (index >= 0) index else -index - 1
     }
 }

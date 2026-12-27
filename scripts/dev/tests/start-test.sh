@@ -50,6 +50,14 @@ expect "a remote branch exits 0" [ "$code" = 0 ]
 expect "a remote branch is checked out" [ "$(git -C "$out" symbolic-ref --short HEAD 2> /dev/null)" = docs/14-remote ]
 expect "a remote branch is tracked" [ "$(git -C "$out" rev-parse --abbrev-ref '@{upstream}' 2> /dev/null)" = origin/docs/14-remote ]
 
+# A preview (scripts/dev/preview.sh) carries the issue's number but is not its work
+new_repo
+git branch docs/17-work && git push -q origin docs/17-work dev:chore/17-gate-preview && git branch -D -q docs/17-work
+gh_rule 0 'pr list *' "echo '[{\"number\":41,\"headRefName\":\"chore/17-gate-preview\",\"url\":\"https://github.com/o/r/pull/41\"}]'"
+out=$(sh "$start" 17 2> "$tmp/err") || true
+expect "a preview is not continued" [ "$(git -C "$out" symbolic-ref --short HEAD 2> /dev/null)" = docs/17-work ]
+expect "a preview is not reported as the issue's pull request" ! has "$(cat "$tmp/err")" pull/41
+
 # A stash and an open pull request are reported
 new_repo
 git branch feat/15-x
@@ -69,6 +77,32 @@ out=$(sh "$start" --new "chore(dev): a new script" --body-file "$tmp/body.md" 2>
 expect "--new exits 0" [ "$code" = 0 ]
 expect "--new files the issue" gh_called "issue create --title chore(dev): a new script --body-file $tmp/body.md"
 expect "--new works on the new issue" [ "$out" = "$tmp/repo.worktrees/chore-16-new-script" ]
+
+# An issue whose milestone has an integration branch starts from it (ADR 0024); milestone 1 does not take milestone/10's
+new_repo
+git push -q origin dev:milestone/10-kmp-conventions
+git commit -q --allow-empty -m "chore: on dev only" && git push -q origin dev
+gh_rule 0 'issue view 21 *' "echo '{\"title\":\"feat: in the milestone\",\"state\":\"OPEN\",\"milestone\":{\"number\":10}}'"
+gh_rule 0 'issue view 22 *' "echo '{\"title\":\"feat: in milestone one\",\"state\":\"OPEN\",\"milestone\":{\"number\":1}}'"
+gh_rule 0 'pr list *' "echo '[]'"
+out=$(sh "$start" 21 2> /dev/null) && code=0 || code=$?
+expect "a milestone's issue exits 0" [ "$code" = 0 ]
+expect "a milestone's issue starts at its integration branch" [ "$(git -C "$out" rev-parse HEAD 2> /dev/null)" = "$(git rev-parse origin/milestone/10-kmp-conventions)" ]
+# Every milestone has an integration branch (#1199): the first issue of one without it makes the branch, then starts from it
+gh_rule 0 'api repos/{owner}/{repo}/milestones/1' "echo '{\"title\":\"Feed polish\",\"state\":\"open\"}'"
+out=$(sh "$start" 22 2> "$tmp/err") && code=0 || code=$?
+expect "a milestone with no branch of its own exits 0" [ "$code" = 0 ]
+expect "its issue is said to start from the new integration branch" has "$(cat "$tmp/err")" "from origin/milestone/1-feed-polish"
+expect "a milestone with no branch of its own gets one from origin/dev" [ "$(git ls-remote --heads origin refs/heads/milestone/1-feed-polish | cut -f1)" = "$(git rev-parse origin/dev)" ]
+expect "its issue starts at the new integration branch" [ "$(git -C "$out" rev-parse HEAD 2> /dev/null)" = "$(git rev-parse origin/dev)" ]
+expect "the new integration branch is fetched" git rev-parse -q --verify refs/remotes/origin/milestone/1-feed-polish
+# A milestone whose branch cannot be made (a closed one) starts nothing
+gh_rule 0 'issue view 23 *' "echo '{\"title\":\"feat: in a closed milestone\",\"state\":\"OPEN\",\"milestone\":{\"number\":2}}'"
+gh_rule 0 'api repos/{owner}/{repo}/milestones/2' "echo '{\"title\":\"Done\",\"state\":\"closed\"}'"
+sh "$start" 23 > /dev/null 2>&1 && code=0 || code=$?
+expect "a milestone whose branch cannot be made exits 1" [ "$code" = 1 ]
+expect "a milestone whose branch cannot be made gets no work branch" ! git show-ref --verify --quiet refs/heads/feat/23-closed-milestone
+expect "a milestone whose branch cannot be made gets no worktree" [ ! -d "$tmp/repo.worktrees/feat-23-closed-milestone" ]
 
 # A closed issue, or a title that is not Conventional Commits, starts nothing
 new_repo

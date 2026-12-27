@@ -12,7 +12,18 @@ private class TestMpv : MpvPort {
     override fun set(name: String, value: String) {
         props[name] = value
     }
-    override fun command(c: String) {}
+    override fun command(c: String) {
+        // why: mpv refuses this while it has no file, and the new track comes after the ones it has
+        if (!c.startsWith("sub-add ") || props["path"] == null) return
+        val at = props["track-list/count"]?.toInt() ?: 0
+        track(at, "sub")
+        props["track-list/$at/external-filename"] = c.removePrefix("sub-add ").substringBeforeLast(' ').removeSurrounding("\"")
+    }
+    fun track(at: Int, type: String) {
+        props["track-list/$at/id"] = "${at + 1}"
+        props["track-list/$at/type"] = type
+        props["track-list/count"] = "${at + 1}"
+    }
     override fun load(path: String) {
         props["path"] = path
         props.remove("time-pos")
@@ -36,8 +47,12 @@ class MpvEngineContractTest : EngineContract() {
         mpv.props["core-idle"] = "no"
         mpv.props["pause"] = "no"
         mpv.props["video-params/w"] = "1920"
+        mpv.track(0, "audio")
         (e as MpvEngine).poll()
     }
+
+    // why: one poll hands mpv the captions and the next one reads the track
+    override suspend fun publish(e: PlayerEngine) = repeat(2) { (e as MpvEngine).poll() }
     override suspend fun reachEnd(e: PlayerEngine) {
         mpv.props["eof-reached"] = "yes"
         (e as MpvEngine).poll()

@@ -1,13 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +24,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * How a peer stands, for the Devices list, a device's page and the tray: one classification, the UI only picks wording.
@@ -60,12 +63,18 @@ public data class PeerOverview(
 }
 
 /**
- * Everything this device knows about each paired peer (ADR 0007 and docs/sync.md): what is stored ([SyncPeer], [LastSeenPref],
+ * Everything this device knows about each paired peer (ADR 0007 and docs/sync.md): what is stored ([io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer], [LastSeenPref],
  * [PeerDetailsPref]) and what lives only while a connection does (status, offers, counts, tunnels, what it plays). The service reports
  * what happens to a connection; this turns it into the peers' part of [SyncOverview] and forgets a peer in one call.
  */
-internal class PeerRecords(private val library: Library, private val store: SyncStore, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
-    private val dao get() = library.db.sync()
+internal class PeerRecords(
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val clock: () -> Long,
+    private val store: SyncStore,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+    private val dao get() = db.sync()
     private val lock = Mutex()
 
     // why: the writes that follow a message must not hold up reading the next one, so they run here; [idle] waits for them
@@ -84,9 +93,17 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     /** What each peer last told it plays, as told: a disconnect does not change it, so a reconnect is not taken for a start. */
     private val told = MutableStateFlow<Map<String, RemotePlayback>>(emptyMap())
 
+    /** What [rests] answers, for the peers heard. */
+    private val resting = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
     /** Changes sent to and received from each connected peer in its connection now. */
     private val counts = MutableStateFlow<Map<String, Pair<Long, Long>>>(emptyMap())
     private val sent = MutableStateFlow<Map<String, Pair<Long, Set<String>>>>(emptyMap())
+
+    /** Cancels the background writes permanently. */
+    fun close() {
+        writesJob.cancel()
+    }
 
     /** Waits until the writes started by [pulled] and [offered] are stored. */
     suspend fun idle() {
@@ -102,7 +119,7 @@ internal class PeerRecords(private val library: Library, private val store: Sync
         val shown = if (dialed) reached else inboundHost ?: reached
         _status.update { it + (peer to PeerStatus(true, shown)) }
         counts.update { it + (peer to (0L to 0L)) }
-        change(peer) { d -> d.fromHello(hello).copy(connectedAtMillis = library.clock(), sent = 0, received = 0) }
+        change(peer) { d -> d.fromHello(hello).copy(connectedAtMillis = clock(), sent = 0, received = 0) }
     }
 
     /** [peer]'s hello says its versions differ from this device's. */
@@ -164,8 +181,13 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     /** [peer] told what it plays (null: nothing); returns what it told before, also across a disconnect. */
     fun heard(peer: String, received: RemotePlayback?): RemotePlayback? {
         _remote.update { if (received == null) it - peer else it + (peer to received) }
+        // why: a peer tells nothing while its next item loads, so after an item that played, or one at its end, nothing does not mean that it stopped
+        resting.update { it + (peer to if (received == null) it[peer] ?: true else !received.playing && !received.atEnd) }
         return told.getAndUpdate { if (received == null) it - peer else it + (peer to received) }[peer]
     }
+
+    /** [peer] is known to play nothing: it told a pause, or nothing at all since it was first heard. False for one that may only be between two items. */
+    fun rests(peer: String): Boolean = resting.value[peer] == true
 
     fun tunnelOpened(peer: String) {
         _tunnels.update { it + (peer to (it[peer] ?: 0) + 1) }
@@ -183,9 +205,12 @@ internal class PeerRecords(private val library: Library, private val store: Sync
         // why: a replaced connection ends after the one that replaced it is up, which must keep showing as connected
         if (!current) return
         _offers.update { it - peer }
-        runCatching { touch(peer) }
         val last = counts.value[peer]
-        runCatching { change(peer) { d -> d.copy(connectedAtMillis = library.clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
+        // why: the session reports its end from a finally, which stop() reaches by cancelling it, so the record is written under NonCancellable; a failed write leaves the rest of the cleanup running
+        withContext(NonCancellable) {
+            runCatchingContained { touch(peer) }
+            runCatchingContained { change(peer) { d -> d.copy(connectedAtMillis = clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
+        }
         counts.update { it - peer }
         _remote.update { m -> m[peer]?.let { m + (peer to it.copy(playing = false)) } ?: m }
         // why: a peer forgotten while its connection closes must not get a status again
@@ -211,12 +236,13 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     suspend fun forget(peer: String) {
         dao.deletePeer(peer)
         lock.withLock {
-            library.set(LastSeenPref, library.prefValue(LastSeenPref) - peer)
-            library.set(PeerDetailsPref, library.prefValue(PeerDetailsPref) - peer)
+            prefs.set(LastSeenPref, prefs.prefValue(LastSeenPref) - peer)
+            prefs.set(PeerDetailsPref, prefs.prefValue(PeerDetailsPref) - peer)
         }
         _status.update { it - peer }
         _remote.update { it - peer }
         told.update { it - peer }
+        resting.update { it - peer }
         _offers.update { it - peer }
         _tunnels.update { it - peer }
         counts.update { it - peer }
@@ -227,8 +253,8 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     fun overview(me: String): Flow<List<PeerOverview>> {
         val toSend = combine(sent, store.observeLastSeq().conflate()) { s, _ -> s }
             .map { s -> s.mapValues { (peer, v) -> store.count(v.first, peer, v.second) } }
-        val live = combine(_status, _tunnels, _offers, counts, library.pref(PeerDetailsPref)) { status, tunnels, offers, counts, details -> Live(status, tunnels, offers, counts, details) }
-        return combine(dao.observeDevices(), dao.observePeers(), live, library.pref(LastSeenPref), toSend) { devices, peers, l, seen, pending ->
+        val live = combine(_status, _tunnels, _offers, counts, prefs.pref(PeerDetailsPref)) { status, tunnels, offers, counts, details -> Live(status, tunnels, offers, counts, details) }
+        return combine(dao.observeDevices(), dao.observePeers(), live, prefs.pref(LastSeenPref), toSend) { devices, peers, l, seen, pending ->
             devices.filter { it.id != me }.map { d ->
                 val details = l.details[d.id] ?: PeerDetails()
                 val shown = l.counts[d.id]?.let { (sent, received) -> details.copy(sent = sent, received = received) } ?: details
@@ -254,13 +280,18 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     /** Changes what is stored about [peer], a member of the group. */
     private suspend fun change(peer: String, change: (PeerDetails) -> PeerDetails) = lock.withLock {
         if (dao.device(peer) == null) return@withLock
-        val all = library.prefValue(PeerDetailsPref)
+        val all = prefs.prefValue(PeerDetailsPref)
         val before = all[peer] ?: PeerDetails()
         val after = change(before)
-        if (after != before) library.set(PeerDetailsPref, all + (peer to after))
+        if (after != before) prefs.set(PeerDetailsPref, all + (peer to after))
     }
 
     private suspend fun touch(peer: String) = lock.withLock {
-        if (dao.device(peer) != null) library.set(LastSeenPref, library.prefValue(LastSeenPref) + (peer to library.clock()))
+        if (dao.device(peer) != null) prefs.set(LastSeenPref, prefs.prefValue(LastSeenPref) + (peer to clock()))
     }
 }
+
+/** Whether it is at the end of its item, as far as the item's length is known; the length a source tells can differ from the file's by a few seconds. */
+private val RemotePlayback.atEnd: Boolean get() = item.durationSeconds?.let { positionMillis >= it * 1000 - END_SLACK_MILLIS } == true
+
+private const val END_SLACK_MILLIS = 5_000L

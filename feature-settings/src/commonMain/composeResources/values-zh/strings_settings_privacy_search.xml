@@ -1,0 +1,5 @@
+<resources>
+    <string name="privacy_search_clear_confirm">清除搜索历史？</string>
+    <string name="privacy_search_clear_action">清除</string>
+    <string name="privacy_search_cleared">搜索历史已清除</string>
+</resources>

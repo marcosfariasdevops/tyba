@@ -3,27 +3,34 @@
 Status: accepted
 
 ## Context
-AGP 9 no longer lets the Kotlin Multiplatform plugin share a module with `com.android.application`, so the recommended structure puts each entry point in its own module over shared KMP libraries. Every module also needs the same Kotlin and Android setup. The shared modules compile for the JVM and Android today, and screens need a few platform services (player engine, camera scanner, OS auth, background reach).
+AGP 9 no longer lets the KMP plugin share a module with `com.android.application`. Every module needs the same Kotlin and Android setup. Screens need platform services. Kotlin 2.4 rebuilds a whole multiplatform compilation on any `commonMain` edit.
 
 ## Decision
 - Each entry point is its own module over shared KMP libraries.
-- `commonMain` is platform-neutral and holds no JDK API (`java.*`, `javax.*`), as the Kotlin Multiplatform docs recommend. Platform code lives in `androidMain` and `jvmMain` behind `expect`/`actual` functions or interfaces, and common code uses multiplatform libraries.
-- The default hierarchy template applies, plus one custom group: `jvmSharedMain`, an intermediate source set of the JVM and Android targets (`tyba.kmp.library`), for an `actual` that is byte for byte the same on both. `commonMain` stays platform-neutral and `jvmSharedMain` may use JDK API. A pair that differs stays in `jvmMain` and `androidMain`.
-- Directories are relative to the module's base package ([ARCHITECTURE.md](../../ARCHITECTURE.md)), not the full package chain.
+- `commonMain` is platform-neutral, without JDK APIs (`java.*`, `javax.*`). `expect`/`actual` holds small stateless functions; a platform service with state is a `commonMain` interface the platform Koin module binds, faked in `testing`. No `expect` types (Room's constructor aside) or service factories; `ArchitectureTest` checks.
+- The default hierarchy template applies, plus `jvmSharedMain` (JVM and Android) and `skiaMain` (desktop and iOS, over Skia).
+- Directories are relative to the module's base package, not the full package chain.
+- `sharedLogic` and the UI have one package per feature (`history/`, `feed/`) with its models, repository, Koin module, ViewModel and screens; shared code in `core/`, Room entities, DAOs, converters and migrations in `database/`; `ArchitectureTest` checks.
+- `sharedLogic` stays one module over one Room `TybaDatabase`. The UI splits into `ui-core` (`core`, `detail`, `itemdialogs`, `filter`), feature modules over it alone (`feature-reader`, `feature-player`, `feature-subscriptions`, `feature-settings`), and the `sharedUI` shell; each has a `Res`, packages keep their names. Numbers: [build performance](../build-performance.md#feature-modules).
 - Shared Gradle setup lives in `build-logic` convention plugins, so a new module declares one plugin.
 - Data lives in repositories, one per data type: an interface over its Room DAOs, declared in Koin.
-- Koin builds the graph with its DSL, without annotations or KSP: a module per domain in `sharedLogic`, the UI module in `sharedUI`, a platform module per app. The entry points call `startKoin`; `App` takes the graph with `koinInject` and passes it down, and no other composable reaches the container.
+- Koin builds the graph with its DSL: a module per domain in `sharedLogic`, `uiModule` in `sharedUI`, a platform module per app. Classes take dependencies as constructor parameters. `App` takes the graph with `koinInject`, each destination its ViewModel with `koinViewModel`; no other composable reaches the container.
+- Destinations keep state in a multiplatform `ViewModel` with a `SavedStateHandle`.
 
 Modules, packages and conventions: [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 ## Alternatives
-- **Mirror the full package path in directories:** a mechanical move of every file for no compile-time or runtime difference.
-- **A hand-built graph:** it grew with each platform object, ran through `App`'s parameters and `CompositionLocal`s, and ViewModels would need hand-written factories.
-- **Hilt or Koin Annotations:** compile-time checks, but Hilt is Android-only and both need annotation processing.
+- **Mirror the full package path in directories:** no gain.
+- **Feature modules in `sharedLogic`:** every domain shares one Room `TybaDatabase`.
+- **One `sharedUI`:** every edit rebuilt it whole.
+- **A hand-built graph:** ViewModels would need hand-written factories.
+- **`expect` service factories:** cannot be faked.
+- **Hilt or Koin Annotations:** Hilt is Android-only; both need annotation processing.
 
 ## Consequences
-- JDK-backed code needs a multiplatform library or an `expect`/`actual` pair before it can be shared.
-- IDE new-package helpers do not line up with the package; navigation goes through the declaration or file name.
-- A missing definition fails at runtime; the module tests catch it in CI.
-- `App` keeps as parameters only what an Activity or window provides; a screen's needs show in its signature.
+- JDK-backed code needs a multiplatform library, an `expect` function or a Koin-bound interface before sharing.
+- IDE new-package helpers do not line up with the package.
+- Declarations shared across UI modules are public: Kotlin has no friend modules across Gradle projects.
+- A missing definition fails at runtime; the module tests catch it.
+- `App` keeps as parameters only what an Activity or window provides.
 - Nothing persisted depends on package names.

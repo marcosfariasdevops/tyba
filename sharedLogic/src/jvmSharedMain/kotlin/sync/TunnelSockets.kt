@@ -12,6 +12,6 @@ internal val Upstream.socket: Socket get() = (this as SocketUpstream).socket
 /** The stream to read an [Upstream] from. */
 internal val Upstream.input: InputStream get() = (this as SocketUpstream).input
 
-internal actual fun spliceTunnel(peer: Upstream, destination: Upstream) {
+internal fun spliceTunnel(peer: Upstream, destination: Upstream) {
     splice(peer.socket, peer.input, destination.socket, destination.input)
 }

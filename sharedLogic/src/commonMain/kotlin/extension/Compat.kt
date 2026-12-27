@@ -56,6 +56,8 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if (m.domains.isEmpty() && !m.userDomains) throw ExtensionRejected("${m.id} lists no domains")
     m.domains.forEach(::requireDomain)
     if (Capability.SEGMENTS in m.capabilities && m.segmentSources.isEmpty()) throw ExtensionRejected("${m.id} lists no segmentSources")
+    // why: a shared id space lets a result stand in for another source's, and segmentSources hands over what plays, so neither may name what is the app's own
+    (listOfNotNull(m.idSpace) + m.segmentSources).firstOrNull(::namesBuiltIn)?.let { throw ExtensionRejected("${m.id} names a built-in source: $it") }
     m.webViewUrl?.let { raw ->
         if (Capability.WEBVIEW !in m.capabilities) {
             throw ExtensionRejected("${m.id} sets webViewUrl without webview capability")

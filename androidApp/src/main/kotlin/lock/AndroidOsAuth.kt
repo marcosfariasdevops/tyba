@@ -10,7 +10,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.withResumed
 import io.gitlab.marcosfariasdev.tyba.R
-import io.gitlab.marcosfariasdev.tyba.sharedui.OsAuth
+import io.gitlab.marcosfariasdev.tyba.sharedui.lock.OsAuth
 import kotlinx.coroutines.CompletableDeferred
 
 // why: androidx.biometric refuses BIOMETRIC_STRONG | DEVICE_CREDENTIAL on API 29, the minimum (AuthenticatorUtils.isSupportedCombination)

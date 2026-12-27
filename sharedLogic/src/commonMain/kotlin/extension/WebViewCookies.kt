@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.isIpLiteral
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.parseCookieExpiryMillis
 import io.ktor.http.Url
+import kotlin.time.Clock
 
 internal data class ParsedSetCookie(
     val cookie: WebViewCookie,
@@ -196,7 +197,7 @@ internal class CookieJarHttp(
     private val policy: WebViewPolicy,
     private val session: WebViewSessionStore,
     private val inner: HttpFetcher,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : HttpFetcher {
     override suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse {
         val url = runCatching { Url(request.url) }.getOrNull()

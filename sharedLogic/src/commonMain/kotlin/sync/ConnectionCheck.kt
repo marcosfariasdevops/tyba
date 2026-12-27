@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -56,23 +56,12 @@ public class ConnectionCheck internal constructor(
         job = scope.launch(start = CoroutineStart.LAZY) {
             deviceIds.forEach { id ->
                 launch {
-                    val list = try {
-                        known(id)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
+                    // why: user-triggered (the connection check); a device whose addresses cannot be read shows none
+                    val list = runCatchingExceptions { known(id) }.getOrDefault(emptyList())
                     write(id) { DeviceCheck(list, list.associate { it.address to null }) }
                     list.forEach { a ->
                         launch {
-                            val p = try {
-                                dial(a.address)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                Probe(a.address, Reach.NO_ROUTE)
-                            }
+                            val p = runCatchingExceptions { dial(a.address) }.getOrElse { Probe(a.address, Reach.NO_ROUTE) }
                             write(id) { it.copy(probes = it.probes + (a.address to p)) }
                         }
                     }
@@ -89,13 +78,7 @@ public class ConnectionCheck internal constructor(
         val a = address.trim()
         flow.update { it.copy(typed = TypedProbe(a)) }
         typedJob = scope.launch {
-            val p = try {
-                dial(a)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                Probe(a, Reach.NO_ROUTE)
-            }
+            val p = runCatchingExceptions { dial(a) }.getOrElse { Probe(a, Reach.NO_ROUTE) }
             flow.update { s -> if (s.typed?.address == a) s.copy(typed = TypedProbe(a, p)) else s }
         }
     }

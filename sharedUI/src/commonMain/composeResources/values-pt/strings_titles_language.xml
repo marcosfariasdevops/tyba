@@ -1,6 +1,6 @@
 <resources>
-    <string name="ext_titles_language">Idioma dos títulos</string>
-    <string name="ext_titles_language_hint">Idioma em que esta fonte é solicitada a mostrar títulos e descrições</string>
+    <string name="ext_titles_language">Outros idiomas</string>
+    <string name="ext_titles_language_hint">O que esta fonte deve mostrar para títulos e descrições em idiomas que você não lê</string>
     <string name="ext_titles_default">Usar o padrão (%1$s)</string>
     <string name="ext_titles_romanized">%1$s (romanizado)</string>
 </resources>

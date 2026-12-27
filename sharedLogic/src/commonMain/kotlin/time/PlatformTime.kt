@@ -34,6 +34,9 @@ public expect fun shortMonthName(month: Month): String
 /** [text] in Unicode normal form D: each accented letter becomes the letter and its combining marks. */
 public expect fun decomposeNfd(text: String): String
 
+/** [text] in Unicode normal form C: a letter and its combining marks become the one accented letter, where Unicode has it. */
+internal expect fun composeNfc(text: String): String
+
 /** The epoch milliseconds of a cookie `Expires` value (RFC 1123, or the older dashed forms), or null when it is none of them. */
 internal expect fun parseCookieExpiryMillis(text: String): Long?
 

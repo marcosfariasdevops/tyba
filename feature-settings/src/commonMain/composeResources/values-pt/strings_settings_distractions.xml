@@ -1,0 +1,13 @@
+<resources>
+    <string name="hidden_words_field">Palavra, frase ou regex</string>
+    <string name="hidden_words_regex">Regex</string>
+    <string name="hidden_words_channel">Também no nome do canal</string>
+    <string name="hidden_words_add">Adicionar</string>
+    <string name="hidden_words_remove">Remover</string>
+    <string name="hidden_words_invalid">Regex inválida</string>
+    <string name="hidden_words_kind_regex">Regex</string>
+    <string name="hidden_words_kind_channel">título e canal</string>
+    <string name="sfw_style_blur">Desfocar</string>
+    <string name="sfw_style_hide">Ocultar</string>
+    <string name="distractions_note">Shorts, transmissões ao vivo, itens exclusivos para membros e palavras escondidas saem de Recentes e de Pendentes. Os filtros de uma tela podem tirar mais, mas nunca trazem esses de volta.</string>
+</resources>

@@ -1,9 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,7 +12,6 @@ import kotlinx.coroutines.launch
 import org.freedesktop.dbus.DBusPath
 import org.freedesktop.dbus.annotations.DBusInterfaceName
 import org.freedesktop.dbus.connections.impl.DBusConnection
-import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.types.UInt32
 import org.freedesktop.dbus.types.Variant
@@ -39,11 +39,11 @@ internal fun inhibitFlags(awake: Awake): Long = when (awake) {
 }
 
 // why: the XDG Inhibit portal answers inside the Flatpak sandbox and on GNOME and KDE alike; the inhibition lasts until its request is closed
-internal fun inhibitWhilePlaying(controller: PlayerController, library: Library, scope: CoroutineScope, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
+internal fun inhibitWhilePlaying(controller: PlayerController, prefs: PrefStore, device: DeviceState, scope: CoroutineScope, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
     scope.launch(ioDispatcher) {
-        val bus: DBusConnection = runCatching { DBusConnectionBuilder.forSessionBus().withShared(false).build() }.getOrNull() ?: return@launch
+        val bus: DBusConnection = runCatching { openSessionBus() }.getOrNull() ?: return@launch
         var held: DBusPath? = null
-        controller.awake(library).collect { awake ->
+        controller.awake(prefs, device).collect { awake ->
             held?.let { path -> runCatching { bus.getRemoteObject(PORTAL, path.path, PortalRequest::class.java).Close() } }
             held = null
             val flags = inhibitFlags(awake)

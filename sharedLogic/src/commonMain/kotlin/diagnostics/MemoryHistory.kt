@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.appendText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
@@ -39,6 +40,7 @@ public class MemoryHistory(
     private val fs: FileSystem = systemFileSystem(),
 ) {
     private val entries = ArrayDeque<HistoryEntry>()
+    private val lock = newLock()
     private val _changes = MutableStateFlow(0L)
 
     /** Bumps on every change, for a screen that follows the history live. */
@@ -62,10 +64,10 @@ public class MemoryHistory(
 
     public fun mark(text: String, time: Instant = clock()): Unit = append(HistoryEntry.Event(time, text.replace(Regex("\\s+"), " ").trim()))
 
-    public fun entries(): List<HistoryEntry> = synchronized(entries) { entries.toList() }
+    public fun entries(): List<HistoryEntry> = lock.withLock { entries.toList() }
 
     public fun clear() {
-        synchronized(entries) {
+        lock.withLock {
             entries.clear()
             writer { fs.deleteQuietly(file) }
         }
@@ -73,7 +75,7 @@ public class MemoryHistory(
     }
 
     private fun append(entry: HistoryEntry) {
-        synchronized(entries) {
+        lock.withLock {
             entries.addLast(entry)
             // why: rewriting on every sample would wear the disk; the file may run a quarter over before it is cut back to [keep]
             if (entries.size > keep) entries.removeFirst()

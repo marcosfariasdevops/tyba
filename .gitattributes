@@ -1,0 +1,2 @@
+# why: the delegate ledger is append-only JSON Lines, so parallel branches append different lines and every sync conflicted there (#1220)
+.agent-delegate/ledger.jsonl merge=union

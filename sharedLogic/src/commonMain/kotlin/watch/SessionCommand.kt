@@ -33,10 +33,10 @@ public sealed interface Command {
     @SerialName("s-page")
     public data class Page(val position: ReaderPosition, val item: WireItem? = null) : Command
 
-    /** Opens an item at the given playback or reader position. */
+    /** Opens an item at the given playback or reader position; [autoplay] starts it after everyone is ready. */
     @Serializable
     @SerialName("s-open")
-    public data class Open(val item: WireItem, val positionMillis: Long = 0, val reader: ReaderPosition? = null) : Command
+    public data class Open(val item: WireItem, val positionMillis: Long = 0, val reader: ReaderPosition? = null, val autoplay: Boolean = false) : Command
 
     /** Sets whether playback and reader controls are reserved for the host. */
     @Serializable
@@ -67,6 +67,66 @@ public sealed interface Command {
     @Serializable
     @SerialName("s-remove-guest")
     public data class RemoveGuest(val participantId: String) : Command
+
+    /** Starts or resumes the countdown without waiting for participants who are not ready yet. */
+    @Serializable
+    @SerialName("s-start-now")
+    public data object StartNow : Command
+
+    /** Sets whether a guest's Pause marks only that guest not ready instead of pausing everyone. */
+    @Serializable
+    @SerialName("s-set-pause-not-ready")
+    public data class SetPauseMakesGuestNotReady(val on: Boolean) : Command
+
+    /** The host's engine resolved the current item as live, with its distance behind the edge and seekable window. */
+    @Serializable
+    @SerialName("s-set-live")
+    public data class SetLive(val edgeDistanceMillis: Long, val windowMillis: Long? = null) : Command
+
+    /** Seeks a live session to [distanceMillis] behind each device's live edge; 0 goes to the live edge on everyone. */
+    @Serializable
+    @SerialName("s-seek-live")
+    public data class SeekLive(val distanceMillis: Long) : Command
+
+    /** Adds a media reference to the shared queue directly (host or an add-to-queue guest). */
+    @Serializable
+    @SerialName("s-add-queue")
+    public data class AddToQueue(val item: WireItem) : Command
+
+    /** Proposes an item for the shared queue when the guest cannot add directly. */
+    @Serializable
+    @SerialName("s-suggest-queue")
+    public data class SuggestToQueue(val item: WireItem) : Command
+
+    /** Accepts or rejects a guest's queue suggestion (host only). */
+    @Serializable
+    @SerialName("s-resolve-suggestion")
+    public data class ResolveSuggestion(val id: Long, val accept: Boolean) : Command
+
+    /** Removes a queue entry other than the current one (host only). */
+    @Serializable
+    @SerialName("s-remove-queue")
+    public data class RemoveQueueEntry(val entryId: Long) : Command
+
+    /** Reorders the shared queue by the full order of entry ids, also used for shuffling (host only). */
+    @Serializable
+    @SerialName("s-queue-order")
+    public data class SetQueueOrder(val order: List<Long>) : Command
+
+    /** Sets what happens after the current item ends (host only). */
+    @Serializable
+    @SerialName("s-set-repeat")
+    public data class SetRepeat(val repeat: SessionRepeat) : Command
+
+    /** Sets whether the host advances to the next queued item when one ends (host only). */
+    @Serializable
+    @SerialName("s-set-autoplay")
+    public data class SetAutoplay(val on: Boolean) : Command
+
+    /** Moves the session to a queued media reference; [autoplay] starts it after everyone is ready. */
+    @Serializable
+    @SerialName("s-play-entry")
+    public data class PlayEntry(val entryId: Long, val autoplay: Boolean = true) : Command
 }
 
 /** The host's response to a guest's request for control. */
@@ -94,18 +154,125 @@ public fun SessionState.apply(sender: String, command: Command, now: Long): Outc
     val updated = when (command) {
         is Command.Open -> {
             if (command.positionMillis < 0 || command.reader?.isValid() == false) return Outcome.Rejected(RejectReason.INVALID)
-            copy(
+            val opened = openQueueItem(command.item, sender)
+            opened.copy(
                 item = command.item,
                 positionMillis = command.positionMillis,
                 atMillis = now,
-                playing = false,
+                playing = command.autoplay,
+                stalled = false,
                 reader = command.reader,
-                participants = participants.map { it.copy(readiness = Readiness.Loading) },
+                participants = participants.map { it.copy(readiness = Readiness.Loading, liveLimited = false) },
+                countdownEndsAtMillis = null,
+                bypassed = emptySet(),
+                live = false,
+                liveEdgeDistanceMillis = 0,
+                liveWindowMillis = null,
+            )
+        }
+
+        is Command.AddToQueue -> {
+            if (!command.item.type.isSessionQueueable) return Outcome.Rejected(RejectReason.INVALID)
+            if (queue.any { sameQueueItem(it.item, command.item) } || suggestions.any { sameQueueItem(it.item, command.item) }) {
+                return Outcome.Rejected(RejectReason.INVALID)
+            }
+            copy(
+                queue = queue + SessionQueueEntry(id = nextQueueId, item = command.item, addedBy = sender),
+                nextQueueId = nextQueueId + 1,
+            )
+        }
+
+        is Command.SuggestToQueue -> {
+            if (!command.item.type.isSessionQueueable) return Outcome.Rejected(RejectReason.INVALID)
+            if (queue.any { sameQueueItem(it.item, command.item) } || suggestions.any { sameQueueItem(it.item, command.item) }) {
+                return Outcome.Rejected(RejectReason.INVALID)
+            }
+            copy(
+                suggestions = suggestions + QueueSuggestion(id = nextQueueId, item = command.item, suggestedBy = sender),
+                nextQueueId = nextQueueId + 1,
+            )
+        }
+
+        is Command.ResolveSuggestion -> {
+            val suggestion = suggestions.firstOrNull { it.id == command.id } ?: return Outcome.Rejected(RejectReason.INVALID)
+            val remaining = suggestions.filterNot { it.id == command.id }
+            if (!command.accept) {
+                copy(suggestions = remaining)
+            } else {
+                if (queue.any { sameQueueItem(it.item, suggestion.item) }) return Outcome.Rejected(RejectReason.INVALID)
+                copy(
+                    suggestions = remaining,
+                    queue = queue + SessionQueueEntry(suggestion.id, suggestion.item, suggestion.suggestedBy, suggestion.availability),
+                )
+            }
+        }
+
+        is Command.RemoveQueueEntry -> {
+            if (command.entryId == currentQueueId || queue.none { it.id == command.entryId }) return Outcome.Rejected(RejectReason.INVALID)
+            copy(queue = queue.filterNot { it.id == command.entryId })
+        }
+
+        is Command.SetQueueOrder -> {
+            if (command.order.size != queue.size || command.order.toSet().size != queue.size || command.order.toSet() != queue.map { it.id }.toSet()) {
+                return Outcome.Rejected(RejectReason.INVALID)
+            }
+            val byId = queue.associateBy { it.id }
+            copy(queue = command.order.mapNotNull(byId::get))
+        }
+
+        is Command.SetRepeat -> copy(repeat = command.repeat)
+
+        is Command.SetAutoplay -> copy(autoplay = command.on)
+
+        is Command.PlayEntry -> {
+            val entry = queue.firstOrNull { it.id == command.entryId } ?: return Outcome.Rejected(RejectReason.INVALID)
+            copy(
+                item = entry.item,
+                currentQueueId = entry.id,
+                positionMillis = 0,
+                atMillis = now,
+                playing = command.autoplay,
+                stalled = false,
+                reader = null,
+                participants = participants.map { it.copy(readiness = Readiness.Loading, liveLimited = false) },
+                countdownEndsAtMillis = null,
+                bypassed = emptySet(),
+                live = false,
+                liveEdgeDistanceMillis = 0,
+                liveWindowMillis = null,
             )
         }
 
         is Command.SetHostOnly -> {
             copy(hostOnly = command.on, participants = participants.map { it.copy(guestPermissions = null) })
+        }
+
+        is Command.SetPauseMakesGuestNotReady -> copy(pauseMakesGuestNotReady = command.on)
+
+        Command.StartNow -> {
+            if (item == null) return Outcome.Rejected(RejectReason.NO_ITEM)
+            val bypass = waitingFor.mapTo(HashSet()) { it.id }
+            if (playing && !stalled) {
+                copy(bypassed = bypassed + bypass)
+            } else {
+                armPlayback(now, bypass)
+            }
+        }
+
+        is Command.SetLive -> {
+            if (item == null) return Outcome.Rejected(RejectReason.NO_ITEM)
+            if (command.edgeDistanceMillis < 0 || command.windowMillis?.let { it < 0 } == true) return Outcome.Rejected(RejectReason.INVALID)
+            val countdownEnd = countdownEndsAtMillis?.takeIf { playing && !stalled && now < it }
+            val anchor = countdownEnd ?: now
+            val distance = command.edgeDistanceMillis + (anchor - now).coerceAtLeast(0)
+            copy(
+                live = true,
+                liveEdgeDistanceMillis = distance,
+                liveWindowMillis = command.windowMillis,
+                atMillis = anchor,
+                positionMillis = positionAt(now),
+                participants = if (live) participants else participants.map { it.copy(liveLimited = false) },
+            )
         }
 
         is Command.SetGuestPermissions -> {
@@ -142,7 +309,7 @@ public fun SessionState.apply(sender: String, command: Command, now: Long): Outc
 
         else -> {
             if (item == null) return Outcome.Rejected(RejectReason.NO_ITEM)
-            applyControl(command, now) ?: return Outcome.Rejected(RejectReason.INVALID)
+            applyControl(sender, command, now) ?: return Outcome.Rejected(RejectReason.INVALID)
         }
     }
     return Outcome.Applied(updated.held(now).copy(revision = revision + 1))
@@ -157,16 +324,40 @@ private fun SessionState.rejectionFor(participant: Participant, command: Command
         is Command.TransferHost,
         is Command.ResolveControlRequest,
         is Command.RemoveGuest,
+        Command.StartNow,
+        is Command.SetPauseMakesGuestNotReady,
+        is Command.SetLive,
+        is Command.ResolveSuggestion,
+        is Command.RemoveQueueEntry,
+        is Command.SetQueueOrder,
+        is Command.SetRepeat,
+        is Command.SetAutoplay,
         -> return RejectReason.NOT_HOST
 
         Command.RequestControl -> return null
 
+        is Command.AddToQueue -> {
+            return when {
+                permissions.addToQueue -> null
+                hostOnly && participant.guestPermissions == null -> RejectReason.HOST_ONLY
+                else -> RejectReason.PERMISSION_DENIED
+            }
+        }
+
+        is Command.SuggestToQueue -> return null
+
         is Command.Open -> permissions.changeItem
+
+        is Command.PlayEntry -> permissions.changeItem
+
+        is Command.SeekLive -> permissions.playback
 
         is Command.Page -> {
             val target = command.item
             if (target == null || target.sameItemAs(item)) permissions.playback else permissions.changeItem
         }
+
+        Command.Play -> permissions.playback || participant.readiness == Readiness.Paused
 
         else -> permissions.playback
     }
@@ -179,7 +370,12 @@ private fun SessionState.rejectionFor(participant: Participant, command: Command
 
 private fun SessionState.withGuestPermissions(participantId: String, permissions: GuestPermissions): SessionState = copy(participants = participants.map { if (it.id == participantId) it.copy(guestPermissions = permissions) else it })
 
-private fun SessionState.transferHost(participantId: String): SessionState = copy(hostId = participantId, controlRequests = controlRequests - participantId)
+private fun SessionState.transferHost(participantId: String): SessionState = copy(
+    hostId = participantId,
+    controlRequests = controlRequests - participantId,
+    // why: a guest who made themselves not ready cannot become the host still marked not ready
+    participants = participants.map { if (it.id == participantId && it.readiness == Readiness.Paused) it.copy(readiness = Readiness.Loading) else it },
+)
 
 private fun SessionState.resolveControlRequest(command: Command.ResolveControlRequest): SessionState {
     val id = command.participantId
@@ -193,21 +389,60 @@ private fun SessionState.resolveControlRequest(command: Command.ResolveControlRe
 
 private fun ReaderPosition.isValid(): Boolean = section >= 0 && offset >= 0
 
-private fun SessionState.applyControl(command: Command, now: Long): SessionState? {
-    val rebased = copy(positionMillis = positionAt(now), atMillis = now)
+private fun SessionState.applyControl(sender: String, command: Command, now: Long): SessionState? {
+    if (command is Command.Play) return applyPlay(sender, now)
+    if (command is Command.SeekLive) return applySeekLive(command, now)
+    val end = countdownEndsAtMillis
+    val liveDistance = if (live) liveDistanceAt(now) else liveEdgeDistanceMillis
+    val rebased = if (playing && !stalled && end != null && now < end) {
+        this
+    } else {
+        copy(positionMillis = positionAt(now), atMillis = now, countdownEndsAtMillis = null, liveEdgeDistanceMillis = liveDistance)
+    }
     return when (command) {
-        Command.Play -> rebased.copy(playing = true)
+        Command.Play, is Command.SeekLive -> null
 
-        Command.Pause -> rebased.copy(playing = false)
+        Command.Pause -> {
+            if (sender != hostId && pauseMakesGuestNotReady) {
+                val participant = participants.firstOrNull { it.id == sender } ?: return null
+                if (participant.readiness == Readiness.Paused) return this
+                val marked = copy(
+                    participants = participants.map { if (it.id == sender) it.copy(readiness = Readiness.Paused) else it },
+                    bypassed = bypassed - sender,
+                )
+                if (playing) {
+                    marked.held(now)
+                } else {
+                    marked.copy(
+                        playing = false,
+                        stalled = false,
+                        countdownEndsAtMillis = null,
+                        positionMillis = positionAt(now),
+                        atMillis = now,
+                        liveEdgeDistanceMillis = marked.liveDistanceAt(now),
+                    )
+                }
+            } else {
+                copy(
+                    playing = false,
+                    stalled = false,
+                    positionMillis = positionAt(now),
+                    atMillis = now,
+                    countdownEndsAtMillis = null,
+                    bypassed = emptySet(),
+                    liveEdgeDistanceMillis = liveDistanceAt(now),
+                )
+            }
+        }
 
         is Command.Seek -> {
-            if (command.positionMillis < 0) return null
+            if (live || command.positionMillis < 0) return null
             val durationMillis = item?.durationSeconds?.seconds?.inWholeMilliseconds?.coerceAtLeast(0)
             rebased.copy(positionMillis = command.positionMillis.coerceAtMost(durationMillis ?: Long.MAX_VALUE))
         }
 
         is Command.Speed -> {
-            if (command.rate !in 0.25..4.0) return null
+            if (live || command.rate !in 0.25..4.0) return null
             rebased.copy(speed = command.rate)
         }
 
@@ -216,7 +451,23 @@ private fun SessionState.applyControl(command: Command, now: Long): SessionState
             val target = command.item
             when {
                 target == null || target.sameItemAs(item) -> rebased.copy(reader = command.position)
-                target.sameWorkAs(item) -> rebased.copy(item = target, reader = command.position, participants = participants.map { it.copy(readiness = Readiness.Loading) })
+
+                target.sameWorkAs(item) -> {
+                    val turned = turnQueueItem(target, sender)
+                    turned.copy(
+                        item = target,
+                        reader = command.position,
+                        positionMillis = positionAt(now),
+                        atMillis = now,
+                        participants = participants.map { it.copy(readiness = Readiness.Loading, liveLimited = false) },
+                        countdownEndsAtMillis = null,
+                        bypassed = emptySet(),
+                        live = false,
+                        liveEdgeDistanceMillis = 0,
+                        liveWindowMillis = null,
+                    )
+                }
+
                 else -> null
             }
         }
@@ -228,7 +479,93 @@ private fun SessionState.applyControl(command: Command, now: Long): SessionState
         Command.RequestControl,
         is Command.ResolveControlRequest,
         is Command.RemoveGuest,
+        Command.StartNow,
+        is Command.SetPauseMakesGuestNotReady,
+        is Command.SetLive,
+        is Command.AddToQueue,
+        is Command.SuggestToQueue,
+        is Command.ResolveSuggestion,
+        is Command.RemoveQueueEntry,
+        is Command.SetQueueOrder,
+        is Command.SetRepeat,
+        is Command.SetAutoplay,
+        is Command.PlayEntry,
         -> null
+    }
+}
+
+private fun SessionState.applySeekLive(command: Command.SeekLive, now: Long): SessionState? {
+    if (!live || command.distanceMillis < 0) return null
+    val wanted = liveWindowMillis?.let { command.distanceMillis.coerceAtMost(it) } ?: command.distanceMillis
+    val end = countdownEndsAtMillis
+    val countdown = playing && !stalled && end != null && now < end
+    val position = positionAt(now)
+    return if (countdown) {
+        copy(
+            liveEdgeDistanceMillis = wanted + (end - now).coerceAtLeast(0),
+            atMillis = end,
+            positionMillis = position,
+        )
+    } else {
+        copy(
+            liveEdgeDistanceMillis = wanted,
+            atMillis = now,
+            positionMillis = position,
+        )
+    }
+}
+
+private fun SessionState.applyPlay(sender: String, now: Long): SessionState {
+    val self = participants.firstOrNull { it.id == sender }
+    val selfPaused = self?.readiness == Readiness.Paused
+    if (!playing) {
+        // why: a paused guest without playback permission may mark only themselves ready, not start the paused group
+        if (selfPaused && sender != hostId && !guestPermissions(sender).playback) {
+            return copy(
+                participants = participants.map { if (it.id == sender) it.copy(readiness = Readiness.Ready) else it },
+                bypassed = bypassed - sender,
+            ).held(now)
+        }
+        val base = if (selfPaused) {
+            copy(
+                participants = participants.map { if (it.id == sender) it.copy(readiness = Readiness.Ready) else it },
+                bypassed = bypassed - sender,
+            )
+        } else {
+            this
+        }
+        val position = base.positionAt(now)
+        val liveDistance = if (base.live) base.liveDistanceAt(now) else base.liveEdgeDistanceMillis
+        return if (base.waitingFor.isNotEmpty()) {
+            base.copy(
+                playing = true,
+                stalled = true,
+                positionMillis = position,
+                atMillis = now,
+                countdownEndsAtMillis = null,
+                bypassed = emptySet(),
+                liveEdgeDistanceMillis = liveDistance,
+            )
+        } else {
+            base.copy(bypassed = emptySet(), liveEdgeDistanceMillis = liveDistance, atMillis = now).armPlayback(now)
+        }
+    }
+    if (selfPaused) {
+        return copy(
+            participants = participants.map { if (it.id == sender) it.copy(readiness = Readiness.Ready) else it },
+            bypassed = bypassed - sender,
+        ).held(now)
+    }
+    val end = countdownEndsAtMillis
+    return if (end != null && now < end) {
+        copy()
+    } else {
+        copy(
+            positionMillis = positionAt(now),
+            atMillis = now,
+            countdownEndsAtMillis = null,
+            liveEdgeDistanceMillis = if (live) liveDistanceAt(now) else liveEdgeDistanceMillis,
+        )
     }
 }
 

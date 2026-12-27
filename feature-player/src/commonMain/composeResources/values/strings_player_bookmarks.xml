@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bookmarks_add">Add bookmark</string>
+    <string name="bookmarks_add_at">Bookmark at %1$s</string>
+    <string name="bookmarks_add_here">Bookmark at %1$s</string>
+    <string name="bookmarks_item_empty">No bookmarks in this item yet.</string>
+    <string name="bookmarks_saved">Bookmark saved at %1$s</string>
+</resources>

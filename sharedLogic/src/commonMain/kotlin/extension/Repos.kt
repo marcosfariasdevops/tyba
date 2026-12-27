@@ -1,16 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.encodedPath
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 
 public fun normalizeRepoUrl(input: String): String {
     val s = input.trim()
@@ -65,7 +70,8 @@ private const val STORE_TOTAL_MAX = 8 * 1024 * 1024
 internal class DbExtensionStore(
     private val extensionId: String,
     initial: List<StoredValue>,
-    private val library: Library,
+    private val dao: ExtensionDao,
+    private val writes: StoreWrites,
 ) : ExtensionStore {
     private val map = initial.associate { it.key to it.value }.toMutableMap()
 
@@ -77,12 +83,33 @@ internal class DbExtensionStore(
         val total = map.entries.sumOf { (k, v) -> if (k == key) 0 else k.length + v.length } + if (value == null) 0 else key.length + value.length
         if (total > STORE_TOTAL_MAX) throw ExtensionRejected("store is full")
         if (value == null) map.remove(key) else map[key] = value
-        val dao = library.db.extensions()
-        library.storeWrites.trySend { if (value == null) dao.removeStore(extensionId, key) else dao.putStore(StoredValue(extensionId, key, value)) }
+        writes.trySend { if (value == null) dao.removeStore(extensionId, key) else dao.putStore(StoredValue(extensionId, key, value)) }
     }
 }
 
-/** Returns once every store write queued before the call is in the database. */
-internal suspend fun Library.awaitStoreWrites() {
-    CompletableDeferred<Unit>().also { done -> storeWrites.send { done.complete(Unit) } }.await()
+/**
+ * Extension store and WebView session writes, run one at a time in call order on [scope], the background scope; a failed write is logged and
+ * the next one runs.
+ */
+public class StoreWrites(scope: CoroutineScope) {
+    // why: a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
+    private val channel = Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
+        // why: on the scope's own dispatcher (BackgroundScope's IoDispatcher in the app), so a test graph's Unconfined scope runs a write on its caller as its database does
+        scope.launch {
+            for (write in ch) {
+                // why: a cancelled scope must end the loop, not log each queued write as a failure; an Error from one write is logged too, since one that left would end the loop and every later write with it
+                runCatchingContained { write() }.onFailure { CrashReports.error("extension-store", it) }
+            }
+        }.invokeOnCompletion { ch.close() }
+    }
+
+    /** Queues [write] behind the writes already waiting. */
+    internal fun trySend(write: suspend () -> Unit) {
+        channel.trySend(write)
+    }
+
+    /** Returns once every write queued before the call is in the database. */
+    internal suspend fun await() {
+        CompletableDeferred<Unit>().also { done -> channel.send { done.complete(Unit) } }.await()
+    }
 }

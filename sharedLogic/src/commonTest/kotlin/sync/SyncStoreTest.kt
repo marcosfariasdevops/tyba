@@ -3,38 +3,41 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncRemoval
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSeriesGrouping
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSeriesGrouping
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.Retention
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -49,7 +52,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private class Device(val id: String) {
-    val library: Library = testLibrary()
+    val library: TestGraph = testGraph()
     val store = SyncStore(library.db)
     val cursors = mutableMapOf<String, Long>()
 }
@@ -107,6 +110,13 @@ private fun watched(id: String, at: Long) = HistoryEntry("yt", id, ContentType.V
 
 private fun item(id: String) = PlayItem("yt", id, ContentType.VIDEO, "Title $id", "https://x/$id")
 
+private suspend fun customDb(table: String, ddl: String): TybaDatabase = testDatabase().also { db ->
+    db.useWriterConnection { c ->
+        c.execSQL("DROP TABLE ${quoted(table)}")
+        c.execSQL(ddl)
+    }
+}
+
 private suspend fun Device.userGroups(name: String) = library.db.groups().listUserGroups().filter { it.name.trim().equals(name, ignoreCase = true) && it.autoCategory == null }
 
 private suspend fun Device.userPlaylists(name: String) = library.db.playlists().list().filter { it.name == name && it.builtin == null && it.remoteSource == null }
@@ -117,6 +127,69 @@ private suspend fun Device.entries(playlistId: Long) = library.db.playlists().en
 private fun Change.without(vararg keys: String) = copy(row = row?.let { JsonObject(Json.parseToJsonElement(it).jsonObject - keys.toSet()).toString() })
 
 class SyncStoreTest {
+    // why: a peer whose app does not compose its feed texts sends them as its sources wrote them
+    @Test fun aPeersFeedTextsAreStoredComposed() = runBlocking {
+        val (a, b) = device("a") to device("b")
+        a.library.db.subscriptions().upsert(sub("c"))
+        val entry = EntryRef("s", decomposeNfd("Época"), number = 12.0)
+        a.library.db.feed().upsertAll(listOf(FeedItem("yt", "v", "c", decomposeNfd("Vovó"), ContentType.VIDEO, decomposeNfd("Ação"), "u", entry = entry)))
+
+        assertEquals(0, pull(b, a).rejected)
+
+        val stored = assertNotNull(b.library.db.feed().get("yt", "v"))
+        assertEquals("Ação" to "Vovó", stored.title to stored.creatorName)
+        assertEquals(entry.copy(seriesTitle = "Época"), stored.entry)
+        assertEquals(emptyList(), b.store.after(0, "a"), "the composed row is not a change of this device")
+    }
+
+    @Test fun aFullPullReadsTheSamePagesWhicheverIndexItUses() = runBlocking<Unit> {
+        val d = Device("a")
+        d.store.start("a")
+        repeat(7) {
+            d.library.db.subscriptions().upsert(Subscription("yt", "s$it", "s$it"))
+            d.library.db.history().upsert(HistoryEntry("yt", "h$it", ContentType.VIDEO, "h$it", "u", lastWatchedAtMillis = it.toLong()))
+        }
+        d.store.apply(listOf(Change("history", """["yt","theirs"]""", 1_000L, "b", deleted = true, seq = 1)))
+        val whole = d.store.after(0, "", limit = 1_000).filter { it.table == "history" }
+        assertEquals(8, whole.size)
+        assertEquals(8, d.store.countFull(0, setOf("history")))
+        assertEquals(15, d.store.countFull(0, setOf("history", "subscriptions")))
+        assertEquals(0, d.store.countFull(0, emptySet()))
+        // why: how many are left picks the index
+        for (left in listOf(0L, 3L, 4L, 1_000L)) {
+            assertEquals(whole.take(3), d.store.fullAfter(0, "history", left, limit = 3))
+            assertEquals(whole.takeLast(2), d.store.fullAfter(whole[5].seq, "history", left, limit = 3))
+            assertEquals(emptyList(), d.store.fullAfter(whole.last().seq, "history", left, limit = 3))
+        }
+        assertEquals(2, d.store.countFull(whole[5].seq, setOf("history")))
+    }
+
+    @Test fun compositePrimaryKeyReplaysTheTriggersExactKeyAndRowBytes() = runBlocking<Unit> {
+        val ddl = "CREATE TABLE grants (a TEXT NOT NULL, b TEXT NOT NULL, PRIMARY KEY (b, a))"
+        val dbA = customDb("grants", ddl)
+        val dbB = customDb("grants", ddl)
+        val a = SyncStore(dbA).also { it.start("a") }
+        val b = SyncStore(dbB).also { it.start("b") }
+        dbA.useWriterConnection { it.execSQL("INSERT INTO grants (a, b) VALUES ('one', 'two')") }
+        val inserted = a.after(0, "b", tables = setOf("grants")).single()
+        assertEquals("""["two","one"]""", inserted.pk)
+        assertEquals("""{"a":"one","b":"two"}""", inserted.row)
+        assertEquals(inserted.row, a.logged("grants", inserted.pk)?.row)
+        b.apply(listOf(inserted))
+        assertEquals(inserted.row, b.logged("grants", inserted.pk)?.row)
+
+        dbA.useWriterConnection { it.execSQL("UPDATE grants SET a = 'uno' WHERE b = 'two'") }
+        val changes = a.after(inserted.seq, "b", tables = setOf("grants"))
+        val updated = changes.single { it.pk == """["two","uno"]""" }
+        assertEquals("""["two","uno"]""", updated.pk)
+        assertEquals("""{"a":"uno","b":"two"}""", updated.row)
+        assertEquals(updated.row, a.logged("grants", updated.pk)?.row)
+        b.apply(changes)
+        assertEquals(updated.row, b.logged("grants", updated.pk)?.row)
+        assertTrue(assertNotNull(b.logged("grants", """["two","one"]""")).deleted)
+        assertEquals(1L, b.rows("grants"))
+    }
+
     // why: apply() checks only the rows it wrote for a missing parent, which holds only while every delete cascades to children by the parent's key
     @Test fun everyForeignKeyOfASyncedTableCascadesFromItsParentsKey() = runBlocking<Unit> {
         val a = device("a")
@@ -184,6 +257,26 @@ class SyncStoreTest {
         assertNull(b.store.logged("feed_items", child.pk))
     }
 
+    @Test fun aPagesParentsLoggedLaterLeaveOutWhatThePeerIsNotSent() = runBlocking<Unit> {
+        val a = device("a")
+        val ids = listOf("later", "earlier", "gone", "peers", "distrusted")
+        a.library.db.subscriptions().upsert(sub("earlier"))
+        (ids - "earlier").forEach { a.library.db.subscriptions().upsert(sub(it, "old")) }
+        a.library.db.feed().upsertAll(ids.map { FeedItem("yt", "v-$it", it, it, ContentType.VIDEO, "V", "u", fetchedAtMillis = 5) })
+        val page = a.store.after(0, "b", tables = setOf("feed_items"))
+        (ids - "earlier").forEach { a.library.db.subscriptions().upsert(sub(it, "new")) }
+        a.library.db.useWriterConnection {
+            it.execSQL("UPDATE sync_log SET deleted = 1 WHERE tbl = 'subscriptions' AND pk = '[\"yt\",\"gone\"]'")
+            it.execSQL("UPDATE sync_log SET device = 'b' WHERE tbl = 'subscriptions' AND pk = '[\"yt\",\"peers\"]'")
+            it.execSQL("UPDATE sync_log SET ts = 0 WHERE tbl = 'subscriptions' AND pk = '[\"yt\",\"distrusted\"]'")
+        }
+        assertEquals(emptyList(), a.store.parentsLoggedLater(page, "b", setOf("feed_items"), mutableSetOf()))
+        val seen = mutableSetOf<RowKey>()
+        val both = setOf("feed_items", "subscriptions")
+        assertEquals(listOf("""["yt","later"]"""), a.store.parentsLoggedLater(page, "b", both, seen).map { it.pk })
+        assertEquals(emptyList(), a.store.parentsLoggedLater(page, "b", both, seen))
+    }
+
     @Test fun aHeldChildIsAppliedOnceItsParentArrivesWithTheNextPage() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
@@ -214,15 +307,15 @@ class SyncStoreTest {
     @Test fun aWorksGroupingTravels() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
-        a.library.setSeriesGrouping("rss", "s", 15, false)
+        a.library.seriesRepository.setGrouping("rss", "s", 15, false)
         pull(b, a)
         assertEquals(15, b.library.db.seriesGrouping().listAll().single().blockSize)
 
-        b.library.setSeriesGrouping("rss", "s", 20, true)
+        b.library.seriesRepository.setGrouping("rss", "s", 20, true)
         pull(a, b)
         assertEquals(20 to true, a.library.db.seriesGrouping().listAll().single().let { it.blockSize to it.overSource })
 
-        a.library.clearSeriesGrouping("rss", "s")
+        a.library.seriesRepository.clearGrouping("rss", "s")
         pull(b, a)
         assertEquals(emptyList(), b.library.db.seriesGrouping().listAll())
     }
@@ -283,11 +376,11 @@ class SyncStoreTest {
         val b = device("b")
         val synced = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
         val local = boolPref("device.window.max", PrefScope.DEVICE, false)
-        a.library.set(synced, true)
-        a.library.set(local, true)
+        a.library.prefs.set(synced, true)
+        a.library.prefs.set(local, true)
         pull(b, a)
-        assertTrue(b.library.prefValue(synced))
-        assertEquals(false, b.library.prefValue(local))
+        assertTrue(b.library.prefs.prefValue(synced))
+        assertEquals(false, b.library.prefs.prefValue(local))
     }
 
     @Test fun concurrentEditsConverge() = runBlocking<Unit> {
@@ -298,6 +391,46 @@ class SyncStoreTest {
         both(a, b)
         both(a, b)
         assertEquals(a.library.db.subscriptions().get("yt", "c1")?.name, b.library.db.subscriptions().get("yt", "c1")?.name)
+    }
+
+    @Test fun followStatesMergeByGenerationCompletedBaselineAndLaterBaselineTime() = runBlocking<Unit> {
+        val a = Device("a")
+        val b = Device("b")
+        b.library.db.followStates().upsert(FollowState("rss", "gen", generation = 2, baselineComplete = true, baselineAtMillis = 50))
+        a.library.db.followStates().upsert(FollowState("rss", "gen", generation = 3, baselineComplete = false))
+        b.library.db.followStates().upsert(FollowState("rss", "done", generation = 2, baselineComplete = true, baselineAtMillis = 60))
+        b.library.db.followStates().upsert(FollowState("rss", "later", generation = 4, baselineComplete = true, baselineAtMillis = 80))
+        a.store.start("a")
+        b.store.start("b")
+        val seeded = b.store.after(0, "a", tables = setOf("follow_states")).single { it.pk == """["rss","done"]""" }
+        assertEquals(60L, seeded.ts)
+        // why: a's later writes are newer in the log, but the completed baseline and the later baseline time still win
+        a.library.db.followStates().upsert(FollowState("rss", "done", generation = 2, baselineComplete = false))
+        a.library.db.followStates().upsert(FollowState("rss", "later", generation = 4, baselineComplete = true, baselineAtMillis = 70))
+
+        both(a, b)
+        both(a, b)
+        val expected = mapOf(
+            "gen" to FollowState("rss", "gen", generation = 3, baselineComplete = false),
+            "done" to FollowState("rss", "done", generation = 2, baselineComplete = true, baselineAtMillis = 60),
+            "later" to FollowState("rss", "later", generation = 4, baselineComplete = true, baselineAtMillis = 80),
+        )
+        for (d in listOf(a, b)) assertEquals(expected, d.library.db.followStates().list().associateBy { it.creatorId })
+    }
+
+    @Test fun aDistrustedFollowStateLosesToThePeersRow() = runBlocking<Unit> {
+        val a = Device("a")
+        val b = Device("b")
+        a.store.start("a")
+        b.store.start("b")
+        b.library.db.followStates().upsert(FollowState("rss", "c", generation = 4, baselineComplete = true, baselineAtMillis = 100))
+        b.store.distrust(setOf("follow_states"))
+        assertEquals(0L, checkNotNull(b.store.logged("follow_states", """["rss","c"]""")).ts)
+        a.library.db.followStates().upsert(FollowState("rss", "c", generation = 3, baselineComplete = false))
+
+        val result = pull(b, a)
+        assertEquals(1, result.applied)
+        assertEquals(FollowState("rss", "c", generation = 3, baselineComplete = false), b.library.db.followStates().get("rss", "c"))
     }
 
     @Test fun changesTravelThroughAThirdDevice() = runBlocking<Unit> {
@@ -379,6 +512,17 @@ class SyncStoreTest {
         val r = pull(b, a)
         assertEquals(1, r.rejected)
         assertNull(b.library.db.extensions().installed("victim"))
+    }
+
+    @Test fun aRowUnderABuiltInIdIsRejected() = runBlocking<Unit> {
+        val keys = Keys()
+        val a = device("a")
+        val b = device("b")
+        a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
+        a.library.db.extensions().upsertInstalled(signedExtension(keys, "https://repo", "@fake", "1.0.0"))
+        val r = pull(b, a)
+        assertEquals(1, r.rejected)
+        assertNull(b.library.db.extensions().installed("@fake"))
     }
 
     @Test fun aRowWhoseVersionIsNotTheSignedManifestsIsRejected() = runBlocking<Unit> {
@@ -469,7 +613,7 @@ class SyncStoreTest {
             ),
         )
         assertEquals(2, r.rejected)
-        assertEquals(false, b.library.prefValue(local))
+        assertEquals(false, b.library.prefs.prefValue(local))
         assertEquals("pinned", b.library.db.extensions().repo("https://repo")?.publicKey)
     }
 
@@ -655,7 +799,7 @@ class SyncStoreTest {
         a.library.db.history().upsert(watched("old", 1_000))
         a.library.db.partProgress().upsert(PartProgress("yt", "old", "p1", 5, 10, false, 1))
         pull(b, a)
-        a.library.set(HistoryKeepPref, Retention.DAYS_30)
+        a.library.prefs.set(HistoryKeepPref, Retention.DAYS_30)
         assertEquals(1, a.library.history.prune(nowMillis = 400 * DAY))
         assertNull(a.store.logged("history", """["yt","old"]"""))
         assertNull(a.store.logged("part_progress", """["yt","old","p1"]"""))

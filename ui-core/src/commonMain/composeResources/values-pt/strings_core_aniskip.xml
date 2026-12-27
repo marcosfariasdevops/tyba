@@ -1,0 +1,6 @@
+<resources>
+    <string name="aniskip_title">AniSkip</string>
+    <string name="aniskip_enable">Usar o AniSkip</string>
+    <string name="aniskip_enable_hint">Tempos de abertura, encerramento e recapitulação de episódios de anime, enviados pela comunidade</string>
+    <string name="segment_recap">Recapitulação</string>
+</resources>

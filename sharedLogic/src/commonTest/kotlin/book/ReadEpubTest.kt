@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-import okio.Path.Companion.toOkioPath
-import java.io.File
-import kotlin.io.path.createTempFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -18,12 +18,12 @@ private val readEpubChapters = listOf(
 )
 
 private fun <T> opened(bytes: ByteArray, block: (OpenedBook) -> T): T {
-    val f: File = createTempFile("read-epub", ".epub").toFile()
+    val f = tempFile("read-epub", ".epub")
     try {
         f.writeBytes(bytes)
-        return openEpubFile(f.toOkioPath()).use(block)
+        return openEpubFile(f).use(block)
     } finally {
-        f.delete()
+        f.deleteQuietly()
     }
 }
 
@@ -49,6 +49,14 @@ class ReadEpubTest {
             assertTrue(anchor > 0)
             assertEquals(listOf(TocEntry("First", 0, 0, 0), TocEntry("Second sec", 1, anchor, 0), TocEntry("Deep", 1, 0, 1)), d.toc)
             assertEquals("First", d.chapters[0].title, "the TOC title wins")
+        }
+    }
+
+    @Test fun duplicateTocHrefsKeepTheFirstTitleForTheChapter() {
+        val nav = NAV_HEAD + """<li><a href="c1.xhtml">First</a></li><li><a href="c1.xhtml#x">Second</a></li><li><a href="c2.xhtml">Two</a></li>""" + NAV_TAIL
+        opened(testEpub(chapters = readEpubChapters, images = images, tocXml = nav)) { b ->
+            assertEquals(listOf("First", "Two"), b.document.chapters.map { it.title })
+            assertEquals(listOf("First", "Second", "Two"), b.document.toc.map { it.title })
         }
     }
 

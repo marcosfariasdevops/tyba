@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ad_label">Ad</string>
+    <string name="ad_recommended">Recommended</string>
+    <string name="ad_shown_by">Shown by %1$s</string>
+    <string name="ad_about">About this ad</string>
+    <string name="ad_about_body">%1$s chooses this ad and asks every app that opens its channels to show it. Tyba earns nothing from it. %1$s is told when you see, open or report it.</string>
+    <string name="ad_report">Report ad</string>
+    <string name="ad_report_done">Thank you. %1$s got your report.</string>
+    <string name="ad_report_no_more">%1$s will show you no more ads.</string>
+    <string name="ad_report_needs_payment">%1$s keeps this for people who pay for it.</string>
+    <string name="ad_report_too_old">This ad is too old to report.</string>
+    <string name="ad_report_failed">The report did not reach %1$s. Try again.</string>
+    <string name="ad_view_channel">View channel</string>
+</resources>

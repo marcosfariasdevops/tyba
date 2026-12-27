@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesPerScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderFullscreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderOrientationPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.VolumeKeysPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
 
 public const val BOOK_TEXT_SIZE_MIN: Int = 12
 public const val BOOK_TEXT_SIZE_MAX: Int = 36

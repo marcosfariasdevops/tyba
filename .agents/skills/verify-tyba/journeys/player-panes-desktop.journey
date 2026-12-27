@@ -2,7 +2,7 @@
 size desktop
 click Browse
 card Trending 1
-expect Like
+expect-desc Like
 shot player-panel-beside
 hover
 desc Settings

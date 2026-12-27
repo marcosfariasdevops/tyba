@@ -7,8 +7,6 @@
     <string name="stats_watched">Watch time</string>
     <string name="stats_channels">Channels</string>
     <string name="stats_per_day">Per day</string>
-    <string name="stats_hm">%1$d h %2$d min</string>
-    <string name="stats_min">%1$d min</string>
     <string name="stats_no_channel">No channel</string>
     <string name="stats_empty">Nothing watched in this period.</string>
     <string name="stats_note">Only time spent playing counts. What you watched before this update is not included.</string>

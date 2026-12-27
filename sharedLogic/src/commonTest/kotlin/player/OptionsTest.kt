@@ -4,8 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -44,6 +44,11 @@ class OptionsTest {
             listOf(OptionId.QUALITY, OptionId.SPEED, OptionId.AUDIO_LANGUAGE, OptionId.SLEEP_TIMER),
             rows(twoTracks).ids().take(4),
         )
+    }
+
+    @Test fun anEngineWithoutAudioFiltersOffersNone() {
+        val ids = playerOptions(np, controlState(np, es), loop = false, SleepState.Off, skipSilence = true, normalizeVolume = true, audioFilters = false).ids()
+        assertEquals(listOf(OptionId.QUALITY, OptionId.SPEED, OptionId.SLEEP_TIMER, OptionId.AUDIO_ONLY, OptionId.LOOP), ids)
     }
 
     @Test fun qualityChecksTheCurrentPick() {

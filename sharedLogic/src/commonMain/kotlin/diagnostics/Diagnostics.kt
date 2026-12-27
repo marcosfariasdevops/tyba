@@ -9,10 +9,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import okio.Path
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -81,7 +83,7 @@ public object Diagnostics {
         scope.launch { observePlayback(nowPlaying) { mark(it.text) } }
     }
 
-    public fun environment(): Map<String, String> = runCatching { setup() }.getOrDefault(emptyMap()) + facts.toSortedMap()
+    public fun environment(): Map<String, String> = runCatching { setup() }.getOrDefault(emptyMap()) + facts.toList().sortedBy { it.first }.toMap()
 
     public fun report(now: Instant = Clock.System.now()): String = memoryReport(memory?.entries().orEmpty(), environment(), now)
 
@@ -103,4 +105,12 @@ public object Diagnostics {
                 }
             }
         }
+
+    // why: commonTest proves environment() through this process-wide singleton; reset its state between tests
+    internal fun resetForTest() {
+        facts.clear()
+        setup = { emptyMap() }
+        dir = null
+        memory = null
+    }
 }

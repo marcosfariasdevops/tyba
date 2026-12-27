@@ -1,0 +1,37 @@
+<resources>
+    <string name="library_part_songs">Músicas</string>
+    <string name="library_part_albums">Álbuns</string>
+    <string name="library_part_artists">Artistas</string>
+    <string name="library_part_channels">Canais</string>
+    <string name="library_part_downloaded">Baixados</string>
+    <string name="library_part_recent">Tocados recentemente</string>
+    <string name="library_part_empty">Nada aqui ainda</string>
+    <string name="library_sort_creator">Criador</string>
+    <string name="library_play_named">Tocar %1$s</string>
+    <string name="library_no_music">Nenhuma música ainda</string>
+    <string name="library_no_music_body">As músicas que você curte, os álbuns que salva e os artistas que segue ficam aqui.</string>
+    <string name="library_find_music">Procurar música</string>
+    <string name="library_no_videos">Nenhum vídeo ainda</string>
+    <string name="library_no_videos_body">Os vídeos que você curte, salva ou baixa e os canais que segue ficam aqui.</string>
+    <string name="library_find_videos">Procurar vídeos</string>
+    <plurals name="library_songs">
+        <item quantity="one">%1$d música</item>
+        <item quantity="many">%1$d de músicas</item>
+        <item quantity="other">%1$d músicas</item>
+    </plurals>
+    <plurals name="library_videos">
+        <item quantity="one">%1$d vídeo</item>
+        <item quantity="many">%1$d de vídeos</item>
+        <item quantity="other">%1$d vídeos</item>
+    </plurals>
+    <string name="library_telegram_videos">Vídeos salvos</string>
+    <string name="library_telegram_music">Músicas salvas</string>
+    <string name="library_telegram_comics">Quadrinhos salvos</string>
+    <string name="library_telegram_books">Livros salvos</string>
+    <string name="library_telegram_off">O Telegram não está conectado</string>
+    <string name="library_telegram_off_body">Conecte sua conta e escolha canais. O que você salvar deles fica aqui.</string>
+    <string name="library_telegram_unchosen">Nenhum canal escolhido ainda</string>
+    <string name="library_telegram_unchosen_body">Os canais que você escolher, e o que você salvar deles, ficam aqui.</string>
+    <string name="library_telegram_off_note">Conecte sua conta para ver seus canais.</string>
+    <string name="library_telegram_unchosen_note">Nenhum canal escolhido ainda.</string>
+</resources>

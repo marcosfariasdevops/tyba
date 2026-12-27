@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_telegram_account">Telegram is not connected</string>
+    <string name="player_error_telegram_account_hint">Connect your account in Settings › Integrations &amp; trackers › Telegram, then retry.</string>
+    <string name="player_error_telegram_pause">Telegram asks for a pause</string>
+    <string name="player_error_telegram_pause_hint">It had too many requests from your account. Try again in a few minutes.</string>
+</resources>

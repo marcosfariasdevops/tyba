@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
+import kotlin.concurrent.Volatile
 
 /**
  * A source server that keeps one audiobook's place (API 1.35.0, docs/library.md), stamped with its own [clock], which need not agree with the device's.

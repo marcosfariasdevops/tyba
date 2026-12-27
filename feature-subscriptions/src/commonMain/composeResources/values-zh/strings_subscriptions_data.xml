@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="failed_empty">所有订阅均已正常更新。</string>
+    <string name="failed_retry">重试</string>
+    <string name="failed_retry_ok">已更新</string>
+    <string name="failed_retry_failed">仍然失败：%1$s</string>
+</resources>

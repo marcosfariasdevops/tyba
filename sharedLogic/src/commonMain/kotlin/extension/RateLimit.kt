@@ -5,6 +5,8 @@ import io.ktor.http.Url
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
+import kotlin.time.TimeSource
 
 public sealed interface RateLimit {
     public data object Auto : RateLimit
@@ -79,11 +81,19 @@ public data class CallCount(val calls: Int = 0, val refusals: Int = 0) {
     public operator fun plus(o: CallCount): CallCount = CallCount(calls + o.calls, refusals + o.refusals)
 }
 
+// why: one origin for the default clock, so timestamps from different pacers compare
+private val pacerOrigin = TimeSource.Monotonic.markNow()
+
 // why: runtimes are opened per call, so the pace lives here, one pacer per (extension, host, route), for the app's lifetime
-public class Pacers(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
+public class Pacers(private val now: () -> Long = { pacerOrigin.elapsedNow().inWholeMilliseconds }) {
     private val map = concurrentMap<Pair<String, String>, Pacer>()
     private val counts = concurrentMap<String, CallCount>()
+    private val locks = concurrentMap<String, Mutex>()
+
     public fun of(extensionId: String, host: String, route: String? = null): Pacer = map.getOrCreate(extensionId to (route?.let { "$host via $it" } ?: host)) { Pacer(now) }
+
+    // why: runtimes open per call, so the per-extension WebView lock lives here with the pace
+    internal fun extensionLock(extensionId: String): Mutex = locks.getOrCreate(extensionId) { Mutex() }
 
     internal fun count(extensionId: String, refused: Boolean) {
         counts.mergeValue(extensionId, CallCount(1, if (refused) 1 else 0), CallCount::plus)

@@ -1,16 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.previewRestore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreTrustingRepos
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.KdfParams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.restoreTrustingRepos
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -41,7 +40,7 @@ class ReposTest {
         return IndexEntry(man.id, man.name, man.version, "m.json", "b.js", keys.sign(mb, BUNDLE.encodeToByteArray()))
     }
 
-    private fun lib(key: ByteArray = keys.public): Library = testLibrary(
+    private fun lib(key: ByteArray = keys.public): TestGraph = testGraph(
         HttpClient(
             MockEngine { req ->
                 val body = when (req.url.encodedPath) {
@@ -67,7 +66,7 @@ class ReposTest {
     }
 
     @Test fun refusesOversizedDownloads() = runBlocking<Unit> {
-        fun big(n: Int) = testLibrary(HttpClient(MockEngine { respond("x".repeat(n)) }) { expectSuccess = true })
+        fun big(n: Int) = testGraph(HttpClient(MockEngine { respond("x".repeat(n)) }) { expectSuccess = true })
         assertFailsWith<ExtensionRejected> { big(1024 * 1024 + 1).extensions.previewRepo("repo.test") }
         val l = big(16 * 1024 * 1024 + 1)
         l.db.extensions().insertRepos(listOf(Repo(url, Base64.encode(keys.public))))
@@ -75,7 +74,7 @@ class ReposTest {
     }
 
     @Test fun storeRefusesOversizedEntries() = runBlocking<Unit> {
-        val store = DbExtensionStore("test.ext", emptyList(), lib())
+        val store = lib().let { l -> DbExtensionStore("test.ext", emptyList(), l.db.extensions(), l.storeWrites) }
         assertFailsWith<ExtensionRejected> { store.set("k".repeat(257), "v") }
         assertFailsWith<ExtensionRejected> { store.set("k", "v".repeat(1024 * 1024 + 1)) }
         repeat(1000) { store.set("k$it", "v") }
@@ -150,7 +149,7 @@ class ReposTest {
         l.extensions.trustRepo(l.extensions.previewRepo("repo.test"))
         l.extensions.install(url, entry(), approved = ALL)
         l.extensions.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
-        l.awaitStoreWrites()
+        l.storeWrites.await()
         assertEquals("x", l.db.extensions().storeOf("test.ext").single().value)
         assertNotNull(l.extensions.openRuntime("test.ext")).close()
         l.db.extensions().addGrants(listOf(Grant("test.ext", "video.example.org")))
@@ -184,16 +183,16 @@ class ReposTest {
     }
 
     @Test fun noOrphanGrants() = runBlocking<Unit> {
-        suspend fun installed(): Library = lib().also {
+        suspend fun installed(): TestGraph = lib().also {
             man = manifest(userDomains = true)
             it.extensions.trustRepo(it.extensions.previewRepo("repo.test"))
             it.extensions.install(url, entry(), approved = ALL)
             it.extensions.addGrant("test.ext", "video.example.org")
         }
-        fun backup(key: ByteArray) = testLibrary().let { s ->
+        fun backup(key: ByteArray) = testGraph().let { s ->
             runBlocking {
-                s.db.extensions().insertRepos(listOf(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo(url, Base64.encode(key))))
-                s.exportBackup()
+                s.db.extensions().insertRepos(listOf(io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo(url, Base64.encode(key))))
+                s.backup.export()
             }
         }
         installed().let {
@@ -205,11 +204,11 @@ class ReposTest {
             assertTrue(it.db.extensions().listGrants().isEmpty())
         }
         installed().let {
-            it.restoreBackup(it.previewRestore(backup(keys.public)), trusted = emptySet(), mode = RestoreMode.REPLACE)
+            it.backup.restore(it.backup.previewRestore(backup(keys.public)), trusted = emptySet(), mode = RestoreMode.REPLACE)
             assertTrue(it.db.extensions().grantsOf("test.ext").isEmpty())
         }
         installed().let {
-            it.restoreBackup(it.previewRestore(backup(Keys().public)), trusted = setOf(url))
+            it.backup.restore(it.backup.previewRestore(backup(Keys().public)), trusted = setOf(url))
             assertNull(it.db.extensions().installed("test.ext"))
             assertTrue(it.db.extensions().listGrants().isEmpty())
         }
@@ -244,11 +243,11 @@ class ReposTest {
         src.extensions.trustRepo(src.extensions.previewRepo("repo.test"))
         src.extensions.install(url, entry(), approved = ALL)
         src.extensions.addGrant("test.ext", "video.example.org")
-        src.db.extensions().putStore(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue("test.ext", "token", "t1"))
-        val bytes = src.exportBackup(BackupSection.entries.toSet(), "password", KdfParams(1, 8, 1))
+        src.db.extensions().putStore(io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredValue("test.ext", "token", "t1"))
+        val bytes = (src.backup as RoomBackupRepository).export(BackupSection.entries.toSet(), "password", KdfParams(1, 8, 1))
         val dst = lib()
-        val r = dst.previewRestore(bytes, "password").let { dst.restoreBackup(it, trusted = it.repos.map { r -> r.url }.toSet()) }
-        assertEquals(listOf(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRestore("test.ext", "Test", true)), r.extensions)
+        val r = dst.backup.previewRestore(bytes, "password").let { dst.backup.restore(it, trusted = it.repos.map { r -> r.url }.toSet()) }
+        assertEquals(listOf(io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ExtensionRestore("test.ext", "Test", true)), r.extensions)
         assertEquals(listOf("video.example.org"), dst.db.extensions().grantsOf("test.ext"))
         assertEquals(listOf("t1"), dst.db.extensions().storeOf("test.ext").map { it.value })
         assertTrue(dst.db.extensions().installed("test.ext")!!.code.isNotEmpty())
@@ -258,9 +257,9 @@ class ReposTest {
         val src = lib()
         src.extensions.trustRepo(src.extensions.previewRepo("repo.test"))
         src.extensions.install(url, entry(), approved = ALL)
-        src.db.extensions().putStore(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue("test.ext", "token", "t1"))
+        src.db.extensions().putStore(io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredValue("test.ext", "token", "t1"))
         val dst = lib()
-        dst.restoreTrustingRepos(src.exportBackup())
+        dst.restoreTrustingRepos(src.backup.export())
         assertTrue(dst.db.extensions().installed("test.ext") != null)
         assertEquals(emptyList(), dst.db.extensions().storeOf("test.ext"))
     }
@@ -269,7 +268,7 @@ class ReposTest {
         val src = lib()
         src.extensions.trustRepo(src.extensions.previewRepo("repo.test"))
         src.extensions.install(url, entry(), approved = ALL)
-        val bytes = src.exportBackup()
+        val bytes = src.backup.export()
         man = manifest(domains = listOf("example.org", "new.org"))
         val dst = lib()
         val r = dst.restoreTrustingRepos(bytes)
@@ -283,7 +282,7 @@ class ReposTest {
         src.extensions.trustRepo(src.extensions.previewRepo("repo.test"))
         src.extensions.install(url, entry(), approved = ALL)
         val dst = lib()
-        val r = dst.restoreBackup(dst.previewRestore(src.exportBackup()), trusted = emptySet())
+        val r = dst.backup.restore(dst.backup.previewRestore(src.backup.export()), trusted = emptySet())
         assertEquals("repo not trusted", r.extensions.single().reason)
     }
 }

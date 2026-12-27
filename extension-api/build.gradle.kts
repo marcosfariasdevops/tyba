@@ -9,10 +9,6 @@ kotlin {
     explicitApi()
     sourceSets {
         commonMain.dependencies { api(libs.serialization.json) }
-        commonTest.dependencies {
-            implementation(libs.kotlin.test)
-            // why: the convention plugin opts every test source set in to ExperimentalCoroutinesApi, which needs the marker on the classpath
-            implementation(libs.coroutines.test)
-        }
+        commonTest.dependencies { implementation(libs.kotlin.test) }
     }
 }

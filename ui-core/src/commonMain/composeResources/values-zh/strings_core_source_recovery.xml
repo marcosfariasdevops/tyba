@@ -1,0 +1,17 @@
+<resources>
+    <string name="source_recovery_verify">此来源需要先在浏览器中完成验证才能加载。</string>
+    <string name="source_recovery_sign_in">此来源需要身份验证才能加载。</string>
+    <string name="source_recovery_verify_action">在浏览器中验证</string>
+    <string name="source_recovery_sign_in_action">登录</string>
+    <string name="source_recovery_allowlist">此来源尝试访问允许域名之外的站点。</string>
+    <string name="source_recovery_rate_limit">此来源正在限制请求。请稍后再试。</string>
+    <string name="source_recovery_tunnel_down">WireGuard 隧道未连接。</string>
+    <string name="source_recovery_proxy_auth">代理拒绝了已保存的凭据。</string>
+    <string name="source_recovery_browser_error">无法打开浏览器。</string>
+    <string name="source_recovery_webview_unavailable">此设备上没有可用的浏览器。</string>
+    <string name="source_recovery_other">此来源无法完成请求。</string>
+    <string name="source_recovery_account">此设备尚未连接 Telegram。</string>
+    <string name="source_recovery_account_action">连接 Telegram</string>
+    <string name="source_recovery_not_chosen">请在此设备上选择要在这里查看的 Telegram 频道。</string>
+    <string name="source_recovery_not_chosen_action">选择频道</string>
+</resources>

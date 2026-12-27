@@ -1,7 +1,7 @@
 size phone
-# Feed on a compact window: bottom bar, View lifts the layout options as a bottom sheet
+# Feed on a compact window: bottom bar, View and filters lifts its panel as a bottom sheet
 expect Feed
 shot feed
-desc View
-expect Columns
+tag feed-filter-action
+expect Layout
 shot view-sheet

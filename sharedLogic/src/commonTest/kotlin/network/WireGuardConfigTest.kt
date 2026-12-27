@@ -71,6 +71,47 @@ class WireGuardConfigTest {
         assertNull(noDns.mtu)
     }
 
+    // why: wireproxy refuses a key without its padding with a line that quotes the key, and that line is shown in Settings
+    @Test fun `a key without its padding reaches wireproxy padded`() {
+        val open = key.removeSuffix("=")
+        val c = parseWireGuardConfig("x", "[Interface]\nPrivateKey = $open\nAddress = 10.2.0.2/32\n[Peer]\nPublicKey = $open\nPresharedKey = $open\nEndpoint = h:1\n")
+        val lines = c.wireproxyConfig("203.0.113.5", 4000, "tyba", "pw").lines().filter { "Key = " in it }
+        assertEquals(listOf("PrivateKey = $key", "PublicKey = $key", "PresharedKey = $key"), lines)
+    }
+
+    @Test fun `a provider account stored without padding reaches wireproxy padded`() {
+        val open = key.removeSuffix("=")
+        val server = ProviderServer("a", "", "", "", key, "203.0.113.5")
+        val text = WindscribeAccount(open, listOf("10.2.0.2/32"), open, 443, listOf("10.255.255.1")).config(server).wireproxyConfig("203.0.113.5", 4000, "tyba", "pw")
+        assertEquals(listOf("PrivateKey = $key", "PublicKey = $key", "PresharedKey = $key"), text.lines().filter { "Key = " in it })
+    }
+
+    @Test fun `the tunnel is ready only once a ping comes back through it`() {
+        val dual = parseWireGuardConfig("x", file()).wireproxyConfig("203.0.113.5", 4000, "tyba", "pw")
+        assertTrue("CheckAlive = 1.1.1.1\n" in dual.substringBefore("[Peer]"))
+        val v6Only = parseWireGuardConfig("x", file().replace("Address = 10.2.0.2/32, fd00::2/128", "Address = fd00::2/128"))
+        assertTrue("CheckAlive = 2606:4700:4700::1111\n" in v6Only.wireproxyConfig("203.0.113.5", 4000, "tyba", "pw").substringBefore("[Peer]"))
+    }
+
+    @Test fun `an IPv4-only config pings over IPv4 and a split tunnel is not pinged outside its routes`() {
+        val v4Only = parseWireGuardConfig("x", file().replace("Address = 10.2.0.2/32, fd00::2/128", "Address = 10.2.0.2/32"))
+        assertTrue("CheckAlive = 1.1.1.1\n" in v4Only.wireproxyConfig("203.0.113.5", 4000, "tyba", "pw"))
+        val split = parseWireGuardConfig("x", file(peer = "PublicKey = $key\nEndpoint = vpn.example.com:51820\nAllowedIPs = 10.2.0.0/24"))
+        assertFalse("CheckAlive" in split.wireproxyConfig("203.0.113.5", 4000, "tyba", "pw"))
+    }
+
+    // why: wireproxy pings for as long as it runs, by default every 5 s, and refuses an interval without an address to ping
+    @Test fun `the ping goes out every 10 seconds and has no interval in a config without one`() {
+        assertTrue("CheckAliveInterval = 10\n" in parseWireGuardConfig("x", file()).wireproxyConfig("203.0.113.5", 4000, "tyba", "pw").substringBefore("[Peer]"))
+        val split = parseWireGuardConfig("x", file(peer = "PublicKey = $key\nEndpoint = vpn.example.com:51820\nAllowedIPs = 10.2.0.0/24"))
+        assertFalse("CheckAliveInterval" in split.wireproxyConfig("203.0.113.5", 4000, "tyba", "pw"))
+    }
+
+    @Test fun `names resolve to IPv4 first`() {
+        val text = parseWireGuardConfig("x", file()).wireproxyConfig("203.0.113.5", 4000, "tyba", "pw")
+        assertTrue("[Resolve]\nResolveStrategy = ipv4\n" in text)
+    }
+
     @Test fun `server names are unique`() {
         assertEquals("Home", serverName("Home.conf", emptyList()))
         assertEquals("Home (2)", serverName("Home.conf", listOf("Home")))

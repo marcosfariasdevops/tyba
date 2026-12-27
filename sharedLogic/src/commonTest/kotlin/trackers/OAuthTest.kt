@@ -18,12 +18,12 @@ class OAuthTest {
     }
 
     @Test fun malAuthorizeUrlCarriesPkcePlain() {
-        val url = Url(malAuthorizeUrl("cid", TrackerRedirects.MAL_ANDROID, "ver", "st ate"))
+        val url = Url(malAuthorizeUrl("cid", "ver", "st ate"))
         assertEquals("myanimelist.net", url.host)
         assertEquals("/v1/oauth2/authorize", url.encodedPath)
         assertEquals("code", url.parameters["response_type"])
         assertEquals("cid", url.parameters["client_id"])
-        assertEquals("tyba://mal-auth", url.parameters["redirect_uri"])
+        assertEquals("http://localhost:47615/callback", url.parameters["redirect_uri"])
         assertEquals("ver", url.parameters["code_challenge"])
         assertEquals("plain", url.parameters["code_challenge_method"])
         assertEquals("st ate", url.parameters["state"])
@@ -38,13 +38,12 @@ class OAuthTest {
 
     @Test fun aniListTokenFromFragment() {
         val tail = "#access_token=abc&token_type=Bearer&expires_in=31536000"
-        assertEquals("abc" to 31536000L, aniListTokenFrom(TrackerRedirects.DESKTOP + tail))
-        assertEquals("abc" to 31536000L, aniListTokenFrom(TrackerRedirects.ANILIST_ANDROID + tail))
+        assertEquals("abc" to 31536000L, aniListTokenFrom(TRACKER_REDIRECT + tail))
     }
 
     @Test fun aniListStateFromFragment() {
-        assertEquals("s1", aniListStateFrom(TrackerRedirects.DESKTOP + "#access_token=abc&state=s1"))
-        assertNull(aniListStateFrom(TrackerRedirects.DESKTOP + "#access_token=abc"))
+        assertEquals("s1", aniListStateFrom(TRACKER_REDIRECT + "#access_token=abc&state=s1"))
+        assertNull(aniListStateFrom(TRACKER_REDIRECT + "#access_token=abc"))
     }
 
     @Test fun aniListTokenAbsent() {
@@ -54,7 +53,6 @@ class OAuthTest {
 
     @Test fun malCodeNeedsMatchingState() {
         assertEquals("c0de", malCodeFrom("http://localhost:47615/callback?code=c0de&state=s1", "s1"))
-        assertEquals("c0de", malCodeFrom("tyba://mal-auth?code=c0de&state=s1", "s1"))
         assertNull(malCodeFrom("http://localhost:47615/callback?code=c0de&state=other", "s1"))
         assertNull(malCodeFrom("http://localhost:47615/callback?code=c0de", "s1"))
     }

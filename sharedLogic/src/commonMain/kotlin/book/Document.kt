@@ -7,7 +7,7 @@ internal fun String.isWebUrl(): Boolean = startsWith("http://", ignoreCase = tru
 /** The document of an opened EPUB: each spine item through htmlBlocks, the TOC mapped to chapters and blocks (docs/reader.md). */
 public fun readEpub(pkg: EpubPackage): BookDocument {
     val tocTitles = HashMap<String, String>()
-    for (t in pkg.toc) tocTitles.putIfAbsent(t.href.substringBefore('#'), t.title)
+    for (t in pkg.toc) tocTitles.getOrPut(t.href.substringBefore('#')) { t.title }
     val chapters = pkg.spine.map { href -> readEpubChapter(pkg, href, tocTitles[href]) }
     val index = pkg.spine.withIndex().associate { (i, h) -> h to i }
     val mapped = pkg.toc.mapNotNull { t ->

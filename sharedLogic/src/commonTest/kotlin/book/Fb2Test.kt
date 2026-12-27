@@ -65,6 +65,17 @@ class Fb2Test {
         assertEquals(0, notes.anchors["n1"])
     }
 
+    @Test fun duplicateIdsKeepTheFirstChapterMapping() {
+        val body = """<body>
+<section id="dup"><title><p>One</p></title><p id="same">First <a l:href="#same">to same</a>.</p></section>
+<section id="dup"><title><p>Two</p></title><p id="same">Second <a l:href="#dup">to dup</a> and <a l:href="#same">to same again</a>.</p></section>
+</body>"""
+        val d = readFb2(fb2(body = body).encodeToByteArray()).document
+        fun links(chapter: Int) = d.chapters[chapter].blocks.filterIsInstance<Block.Paragraph>().flatMap { it.runs }.mapNotNull { it.link }
+        assertEquals("c0#same", links(0).single())
+        assertEquals(listOf("c0#dup", "c0#same"), links(1))
+    }
+
     @Test fun webLinksStayAndPoemLinesAreKept() {
         val ch = doc.chapters[1]
         assertTrue(ch.blocks.filterIsInstance<Block.Paragraph>().flatMap { it.runs }.any { it.link == "https://e.org/x" })
@@ -106,5 +117,25 @@ class Fb2Test {
         assertEquals(BookRejection.BROKEN, assertFailsWith<BookRejected> { readFb2("<html><body>x</body></html>".encodeToByteArray()) }.reason)
         assertEquals(BookRejection.BROKEN, assertFailsWith<BookRejected> { readFb2(byteArrayOf()) }.reason)
         assertEquals(BookRejection.BROKEN, assertFailsWith<BookRejected> { readFb2("<FictionBook><description/></FictionBook>".encodeToByteArray()) }.reason)
+    }
+
+    @Test fun deeplyNestedElementsAreRejectedAsBroken() {
+        val depth = 5_000
+        val body = buildString {
+            append("<body>")
+            repeat(depth) { append("<section>") }
+            append("<p>Deep.</p>")
+            repeat(depth) { append("</section>") }
+            append("</body>")
+        }
+        val rejected = assertFailsWith<BookRejected> { readFb2(fb2(body = body).encodeToByteArray()) }
+        assertEquals(BookRejection.BROKEN, rejected.reason)
+    }
+
+    @Test fun aParserStackOverflowIsRejectedAsNestedTooDeep() {
+        val rejected = assertFailsWith<BookRejected> {
+            readFb2Protected { throw StackOverflowError() }
+        }
+        assertEquals(BookRejection.BROKEN, rejected.reason)
     }
 }

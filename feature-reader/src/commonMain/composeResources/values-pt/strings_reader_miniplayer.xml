@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_player_show">Mostrar o player</string>
+    <string name="reader_player_tuck">Esconder o player</string>
+    <string name="reader_player_toolbar">Tocando agora: %1$s</string>
+</resources>

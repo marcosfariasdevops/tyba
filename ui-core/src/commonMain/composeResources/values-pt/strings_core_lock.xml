@@ -1,0 +1,11 @@
+<resources>
+    <string name="lock_section">Bloqueio do app</string>
+    <string name="lock_switch">Bloquear o app</string>
+    <string name="lock_hint">Esconde o app até você desbloquear. Não criptografa seus dados neste aparelho. A reprodução e os downloads continuam durante o bloqueio.</string>
+    <string name="lock_timeout">Bloquear após</string>
+    <string name="lock_timeout_hint">O app também bloqueia toda vez que abre.</string>
+    <string name="lock_change">Mudar PIN ou senha</string>
+    <string name="lock_now">Bloquear agora</string>
+    <string name="lock_now_hint">Ctrl+L</string>
+    <string name="secrets_title">Segredos</string>
+</resources>

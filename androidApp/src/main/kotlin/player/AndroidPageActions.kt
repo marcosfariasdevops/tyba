@@ -8,7 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.PageActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PageActions
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File

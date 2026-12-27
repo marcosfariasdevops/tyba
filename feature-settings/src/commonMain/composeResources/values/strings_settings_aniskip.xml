@@ -1,0 +1,3 @@
+<resources>
+    <string name="aniskip_privacy">When on, AniSkip gets the MyAnimeList id and episode number of each anime episode you play from a work linked to MyAnimeList or AniList. For an AniList link, AniList is asked for the MyAnimeList id first. Read only: nothing is submitted.</string>
+</resources>

@@ -1,5 +1,7 @@
 <resources>
     <string name="download_channel">Downloads</string>
+    <string name="sharing_notification">Compartilhando torrents</string>
+    <string name="sharing_notification_stop">Parar de compartilhar</string>
     <string name="download_notification_one">Baixando %1$s</string>
     <string name="uploads_channel">Novos envios</string>
     <string name="scan_hint">Aponte a câmera para o QR code de pareamento</string>
@@ -15,15 +17,13 @@
     <string name="watch_session_title">Assistir juntos</string>
     <string name="watch_session_text">Uma sessão está aberta</string>
     <string name="watch_session_leave">Sair</string>
+    <string name="sign_in_channel">Login nos rastreadores</string>
+    <string name="sign_in_title">Aguardando o seu login</string>
+    <string name="sign_in_text">Conclua no navegador e volte ao Tyba</string>
     <plurals name="download_notification_title">
         <item quantity="one">Baixando %1$d item</item>
         <item quantity="many">Baixando %1$d de itens</item>
         <item quantity="other">Baixando %1$d itens</item>
-    </plurals>
-    <plurals name="uploads_summary">
-        <item quantity="one">%1$d novo envio</item>
-        <item quantity="many">%1$d de novos envios</item>
-        <item quantity="other">%1$d novos envios</item>
     </plurals>
     <string name="scan_preview_description">Visualização da câmera para escanear um QR code</string>
     <string name="webview_done">Concluir</string>

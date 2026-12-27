@@ -25,7 +25,7 @@ internal fun Path.readBytes(): ByteArray = disk.read(this) { readByteArray() }
 /** Writes [bytes], replacing what is there. */
 internal fun Path.writeBytes(bytes: ByteArray) = disk.write(this) { write(bytes) }
 
-/** When the file last changed, in epoch milliseconds; 0 when it is not there or the platform does not say, like java.io.File.lastModified. */
+/** When the file last changed, in epoch milliseconds; 0 when it is not there or the platform does not say, like File.lastModified. */
 internal fun Path.lastModifiedMillis(): Long = disk.metadataOrNull(this)?.lastModifiedAtMillis ?: 0L
 
 /** The zip file at this path as a read-only file system; throws IOException when it is not one. */
@@ -34,18 +34,20 @@ internal fun Path.openZip(): FileSystem = disk.openZip(this)
 /** Writes [text] as UTF-8, replacing what is there. */
 internal fun Path.writeText(text: String) = disk.write(this) { writeUtf8(text) }
 
-/** Creates this folder and the missing ones above it; true when it is a folder afterwards, false (never throws) when a file is in the way, like java.io.File.mkdirs. */
+/** Creates this folder and the missing ones above it; true when it is a folder afterwards, false (never throws) when a file is in the way, like File.mkdirs. */
 internal fun Path.mkdirs(): Boolean {
     try {
         disk.createDirectories(this, mustCreate = false)
     } catch (_: IOException) {
-        // why: a file in the way is reported by the result below, as java.io.File.mkdirs does
+        // why: a file in the way is reported by the result below, as File.mkdirs does
     }
     return isDirectory()
 }
 
 /** The names of the entries in this folder, empty when it is not one. */
 internal fun Path.children(): List<Path> = disk.listOrNull(this).orEmpty()
+
+internal fun Path.openSource(): okio.Source = disk.source(this)
 
 internal fun Path.openSink(append: Boolean): okio.Sink = if (append) disk.appendingSink(this, mustExist = false) else disk.sink(this)
 
@@ -73,6 +75,28 @@ internal fun Path.renameOver(target: Path): Boolean = try {
     false
 }
 
+/**
+ * [block]'s result; when it throws anything, [undo] runs first and the same exception goes on. A `return` out of [block] is not a failure.
+ *
+ * why: a copy that fails half way must leave nothing behind, and the failure still belongs to the caller, so the cleanup cannot be a catch
+ * that names the exceptions; this runs [undo] for an exception, a cancellation and an Error alike and throws the same one again.
+ */
+internal inline fun <T> undoOnFailure(undo: () -> Unit, block: () -> T): T = runCatching(block).onFailure { undo() }.getOrThrow()
+
+/**
+ * [block]'s result, or null when what it reads is gone, damaged or of another shape.
+ *
+ * why: a stored file or value may come from an older version, a restored backup or a write that did not finish. Reading it throws an
+ * [IOException], decoding it a SerializationException, which is an [IllegalArgumentException]; nothing else is expected, so nothing else is caught.
+ */
+internal inline fun <T : Any> readStoredOrNull(block: () -> T): T? = try {
+    block()
+} catch (_: IOException) {
+    null
+} catch (_: IllegalArgumentException) {
+    null
+}
+
 /** Copies this file to [target], replacing it and creating the folders above it. */
 internal fun Path.copyFileTo(target: Path) {
     target.parent?.mkdirs()
@@ -89,7 +113,7 @@ internal fun Path.copyTreeTo(target: Path) {
     }
 }
 
-/** This path with symlinks resolved; a part that does not exist stays as written (like java.io.File.getCanonicalFile). */
+/** This path with symlinks resolved; a part that does not exist stays as written (like File.getCanonicalFile). */
 internal fun Path.canonical(): Path = try {
     disk.canonicalize(this)
 } catch (_: IOException) {

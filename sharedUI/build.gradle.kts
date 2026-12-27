@@ -7,84 +7,128 @@ plugins {
 }
 
 kotlin {
+    // why: Robolectric reads the merged manifest (ui-test-manifest's ComponentActivity, which runComposeUiTest launches), resources and assets
+    enableAndroidHostTest(includeAndroidResources = true)
+    // why: UiTest, the base class of a screen test, is an expect class whose Android host actual carries Robolectric's runner, and expect/actual classes are still Beta
+    targets.configureEach { compilations.matching { "test" in it.name.lowercase() }.configureEach { compileTaskProvider.configure { compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes") } } }
     android {
         androidResources { enable = true }
     }
     sourceSets {
         commonMain.dependencies {
             api(projects.sharedLogic)
-            implementation(libs.compose.runtime)
+            // why: #1016, the shared UI the features and the apps build on (PlayerUi, PlayerPlatform, BookReadAloud reach the apps through it)
+            api(projects.uiCore)
+            // why: #1016, the comic and book readers App draws as overlays
+            implementation(projects.featureReader)
+            // why: the player and watch together screens App draws
+            implementation(projects.featurePlayer)
+            // why: the subscriptions and media link screens App draws
+            implementation(projects.featureSubscriptions)
+            implementation(projects.featureSettings)
+            // why: #725, App resolves the graph the entry points start with koinInject, and the UI modules share their Compose, Lifecycle and Koin stack
+            implementation(libs.bundles.ui.compose)
+            implementation(libs.bundles.ui.lifecycle)
+            implementation(libs.bundles.ui.koin)
             // why: :androidApp and :desktopApp draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
             api(libs.compose.foundation)
-            implementation(libs.material3)
             implementation(libs.material3.navigation.suite)
             implementation(libs.adaptive)
             implementation(libs.adaptive.layout)
-            implementation(libs.adaptive.navigation)
-            implementation(libs.materialkolor)
-            implementation(libs.compose.components.resources)
-            // why: @Preview in commonMain, rendered by the IDE from the jvm target
-            implementation(libs.compose.ui.tooling.preview)
-            implementation(libs.navigation.compose)
-            implementation(libs.material.icons.core)
-            implementation(libs.material.icons.extended)
             implementation(libs.filekit.dialogs.compose)
-            implementation(libs.room.runtime)
             implementation(libs.coil.compose)
-            implementation(libs.coil.network.ktor3)
-            implementation(libs.zoomimage.compose.coil3)
             implementation(libs.navigationevent.compose)
-            implementation(libs.aboutlibraries.compose.m3)
-            // why: docs/sync.md, draws the pairing QR code; only its encoder is used
-            implementation(libs.zxing.core)
-            // why: #725, App resolves the graph the entry points start with koinInject (ADR 0002)
-            implementation(libs.koin.compose)
-        }
-        androidMain.dependencies {
-            implementation(libs.coil.gif)
-        }
-        jvmMain.dependencies {
-            implementation(libs.avif)
-            implementation(libs.jxlatte)
+            // why: #952, a ViewModel per destination with its SavedStateHandle, declared with viewModelOf and taken with koinViewModel (docs/ui.md)
+            implementation(libs.lifecycle.viewmodel.savedstate)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.compose.ui.test)
             implementation(libs.coroutines.test)
+            // why: the screen tests (TestHost) build the app's graph from the fakes and the in-memory Room library of :testing, on the JVM and on the Android host
+            implementation(projects.testing)
+            // why: MihonImportScreenTest serves a repo index from a MockEngine
+            implementation(libs.ktor.client.mock)
+            implementation(libs.sqlite.bundled)
+            // why: PushedRoutesTest serializes the routes' saved state
+            implementation(libs.savedstate)
+        }
+        // why: the Android docs run Compose UI host tests on Robolectric, whose runner is JUnit 4; kotlin.test binds to JUnit 4 through :testing
+        matching { it.name == "androidHostTest" }.configureEach {
+            dependencies {
+                implementation(libs.robolectric)
+                implementation(libs.junit4)
+                implementation(libs.compose.ui.test.manifest)
+            }
         }
         jvmTest.dependencies {
-            // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
-            implementation(projects.testing)
+            // why: the reader tests that stay here (AnimatedPageRequestsTest, PagePreloadLayoutTest) drive zoomimage, which :feature-reader keeps to itself
+            implementation(libs.zoomimage.compose.coil3)
+            // why: ThumbnailRetryUiTest reads the network exception and response types that :ui-core's fetcher throws
+            implementation(libs.coil.network.ktor3)
+            // why: QrImageTest encodes with ZXing, which :feature-settings keeps to itself
+            implementation(libs.zxing.core)
             implementation(libs.roborazzi.compose.desktop)
             implementation(libs.roborazzi.core)
             implementation(compose.desktop.currentOs)
-            // why: MihonImportScreenTest serves a repo index from a MockEngine
-            implementation(libs.ktor.client.mock)
             // why: #725, KoinModulesTest checks that every module resolves
             implementation(libs.koin.test)
-            implementation(libs.room.runtime)
-            implementation(libs.sqlite.bundled)
         }
     }
 }
+
+optInExperimentalCoroutinesApiInTests()
+
+// why: the Compose plugin wires the resources of the Android target only as assets (the variant and its device test), never onto the host test
+// classpath, while the host run reads them with the JVM resources library from the classpath. The plugin's own asset copy of the Android main
+// variant already holds them under composeResources/<package>/, the layout that reader expects
+kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
+    // why: the plugin registers the copy task (an internal class) once the Android variant exists, so it is matched lazily by name; the device test has a copy of its own
+    resources.srcDir(tasks.named { it.startsWith("copy") && it.endsWith("ComposeResourcesToAndroidAssets") && "Test" !in it })
+    // why: the strings and fonts of ui-core and the feature modules live in the same layout (tyba.ui.library); list each module the shell builds on
+    resources.srcDir(hostTestComposeResourcesOf(projects.uiCore, projects.featureReader, projects.featurePlayer, projects.featureSubscriptions, projects.featureSettings))
+}
+
+// why: testDatabase() (:testing) opens an in-memory Room without a Context and the bundled SQLite of the host, which only the JVM variants
+// offer; Compose, Material and the rest of the UI run their Android variants on Robolectric
+androidHostTestOnJvmVariants(
+    libraries = setOf(
+        libs.room.runtime.get().module.toString(),
+        libs.sqlite.core.get().module.toString(),
+        libs.sqlite.bundled.get().module.toString(),
+        libs.quickjs.get().module.toString(),
+    ),
+)
 
 // why: zoomimage brings coroutines-swing, which makes Swing the Main of every :sharedUI test and breaks the navigation tests' teardown; the desktop App brings its own
 configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-swing") }
 
 // why: ADR 0015, the screen goldens: ScreenshotTest renders the main destinations per window size class and theme. Kept out of jvmTest so a
 // golden run never rides on the other tests' load; `check` runs verifyScreenshots, `recordScreenshots` rewrites the goldens.
-tasks.named<Test>("jvmTest") { filter.excludeTestsMatching("*.screenshots.*") }
+tasks.named<Test>("jvmTest") {
+    filter.excludeTestsMatching("*.screenshots.*")
+    filter.excludeTestsMatching("*.captures.*")
+}
 
-fun screenshotTask(name: String, mode: String) = tasks.register<Test>(name) {
-    group = "verification"
+// why: one JVM runs all of this module's UI tests, and Gradle's default heap of 512 MB ran out at about 1800 of them: the worker then hung
+// on an OutOfMemoryError until the job's timeout, with no test named
+tasks.withType<Test>().configureEach { maxHeapSize = "1g" }
+
+// why: a golden waits on the real clock until its screen stops changing (ScreenshotTest.settle), so 300 of them in one JVM took 6 to 10 min
+// (#1505). Each part takes the tests whose names start with its prefixes and Rest takes every other one, so a new test always runs.
+// The configuration cache runs the parts side by side
+val screenshotParts = mapOf("Feed" to listOf("feed"), "Library" to listOf("library", "series"))
+
+fun screenshotPart(name: String, mode: String, select: TestFilter.() -> Unit) = tasks.register<Test>(name) {
     val compilation = kotlin.targets.getByName("jvm").compilations.getByName("test")
     classpath = files(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
     testClassesDirs = compilation.output.classesDirs
-    filter.includeTestsMatching("*.screenshots.*")
+    filter.select()
     // why: run beside jvmTest, the two test JVMs load the runner enough to expose the UI tests' timing races
     mustRunAfter(tasks.named("jvmTest"))
     val dir = layout.projectDirectory.dir("src/jvmTest/screenshots")
-    inputs.dir(dir)
+    // why: the goldens are what a recording writes, one part beside the other, so only the verification reads them as an input
+    if (mode == "verify") inputs.dir(dir) else inputs.file(dir.file("fonts.conf"))
     // why: fixed fonts, zone and locale are what make a golden the same on every machine
     environment("FONTCONFIG_FILE", dir.file("fonts.conf").asFile.path)
     jvmArgs("-Duser.timezone=UTC", "-Duser.language=en", "-Duser.country=US", "-Dfile.encoding=UTF-8")
@@ -93,21 +137,73 @@ fun screenshotTask(name: String, mode: String) = tasks.register<Test>(name) {
     systemProperty("roborazzi.output.dir", layout.buildDirectory.dir("screenshots").get().asFile.path)
     testLogging.showStandardStreams = false
 }
-val recordScreenshots = screenshotTask("recordScreenshots", "record")
-recordScreenshots { outputs.upToDateWhen { false } }
-val verifyScreenshots = screenshotTask("verifyScreenshots", "verify")
+
+fun screenshotTasks(name: String, mode: String): TaskProvider<Task> {
+    val parts = screenshotParts.map { (part, prefixes) ->
+        screenshotPart("$name$part", mode) { prefixes.forEach { includeTestsMatching("*.screenshots.*.$it*") } }
+    }
+    val rest = screenshotPart("${name}Rest", mode) {
+        includeTestsMatching("*.screenshots.*")
+        screenshotParts.values.flatten().forEach { excludeTestsMatching("*.screenshots.*.$it*") }
+    }
+    return tasks.register(name) {
+        group = "verification"
+        dependsOn(parts, rest)
+    }
+}
+screenshotTasks("recordScreenshots", "record")
+// why: a recording writes into the source tree, which is no output of the task, so it must run even when nothing it reads changed
+tasks.withType<Test>().named { it.startsWith("recordScreenshots") }.configureEach {
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+}
+val verifyScreenshots = screenshotTasks("verifyScreenshots", "verify")
+
+// why: the captures the home page and the README show (docs/site.md). Every release records them from its own code (release.yml), in each
+// of the page's languages, so the language is the JVM's
+val captures = mapOf("en" to "US", "pt" to "BR", "zh" to "CN").mapValues { (language, country) ->
+    tasks.register<Test>("recordCaptures${language.replaceFirstChar(Char::uppercase)}") {
+        val compilation = kotlin.targets.getByName("jvm").compilations.getByName("test")
+        classpath = files(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
+        testClassesDirs = compilation.output.classesDirs
+        filter.includeTestsMatching("*.captures.*")
+        // why: one more test JVM beside the goldens' would slow them towards their limit for a screen to settle
+        mustRunAfter(tasks.named("jvmTest"), (screenshotParts.keys + "Rest").map { tasks.named("verifyScreenshots$it") })
+        val dir = layout.projectDirectory.dir("src/jvmTest/captures")
+        inputs.dir(dir)
+        val recorded = layout.buildDirectory.dir("captures/$language")
+        outputs.dir(recorded)
+        environment("FONTCONFIG_FILE", dir.file("fonts.conf").asFile.path)
+        jvmArgs("-Duser.timezone=UTC", "-Duser.language=$language", "-Duser.country=$country", "-Dfile.encoding=UTF-8")
+        systemProperty("roborazzi.test.record", "true")
+        systemProperty("captures.dir", recorded.get().asFile.path)
+        systemProperty("captures.covers", dir.dir("covers").asFile.path)
+        maxHeapSize = "2g"
+    }
+}
+tasks.register("recordCaptures") {
+    group = "documentation"
+    dependsOn(captures.values)
+}
+// why: a screen change that breaks a capture shows on its pull request, not in the middle of a release; one language is enough for that
+verifyScreenshots.configure { dependsOn(captures.getValue("en")) }
 tasks.named("check") { dependsOn(verifyScreenshots) }
 
 compose.resources {
     packageOfResClass = "io.gitlab.marcosfariasdev.tyba.sharedui.resources"
 }
 
-// Settings > About reads these from composeResources/files (gitignored, rebuilt on every build).
-val aboutDir = layout.projectDirectory.dir("src/commonMain/composeResources/files/about")
+// Settings > About reads these from composeResources/files: the files are generated under buildDirectory and merged with the source
+// resources into the custom Compose resources directory.
+val generatedAboutDir = layout.buildDirectory.dir("generated/about")
+val generatedLibrariesFile = layout.buildDirectory.file("generated/aboutLibraries/files/about/libraries.json")
+val generatedComposeResources = layout.buildDirectory.dir("generated/composeResources/commonMain")
 
 aboutLibraries {
+    // why: a POM says the licence of Telegram's Kotlin library, not those of the native ones inside it (ADR 0029), and the torrent engine comes from a GitHub release, which has none (ADR 0028)
+    collect { configPath = layout.settingsDirectory.dir("config/aboutlibraries") }
     export {
-        outputFile = aboutDir.file("libraries.json")
+        outputFile.set(generatedLibrariesFile)
         excludeFields.addAll("developers", "funding")
     }
 }
@@ -115,26 +211,24 @@ aboutLibraries {
 // why: only a packaging build (-PappVersion) shows the tags' release notes; any other build shows CHANGELOG.md alone, so a new tag changes
 // no input of aboutFiles and of every task that reads sharedUI's resources (#438)
 val changelogCommand = listOfNotNull("sh", layout.settingsDirectory.file("scripts/release/changelog.sh").asFile.path, "--no-tags".takeUnless { providers.gradleProperty("appVersion").isPresent })
-val changelog = providers.exec { commandLine(changelogCommand) }.standardOutput.asText
+val releaseNotes = providers.exec { commandLine(changelogCommand) }.standardOutput.asText
 
-val aboutFiles = tasks.register("aboutFiles") {
-    val version = project.version.toString()
-    val license = layout.settingsDirectory.file("LICENSE").asFile
-    val out = aboutDir.asFile
-    // why: the configuration cache cannot store a reference to the build script, so the task keeps its own copy of the provider
-    val changelog = changelog
-    inputs.property("version", version)
-    inputs.property("changelog", changelog)
-    inputs.file(license)
-    outputs.files(listOf("CHANGELOG.md", "LICENSE", "version.txt").map(out::resolve))
-    doLast {
-        out.mkdirs()
-        out.resolve("CHANGELOG.md").writeText(changelog.get())
-        license.copyTo(out.resolve("LICENSE"), overwrite = true)
-        out.resolve("version.txt").writeText(version)
-    }
+val aboutFiles = tasks.register<AboutFiles>("aboutFiles") {
+    version.set(project.version.toString())
+    changelog.set(releaseNotes)
+    license.set(layout.settingsDirectory.file("LICENSE"))
+    outputDir.set(generatedAboutDir)
 }
 
-// why: every Compose resources task reads the whole composeResources dir, so each must run after the two that write into it
-tasks.matching { it.name != "aboutFiles" && it.name != "exportLibraryDefinitions" && ("Resource" in it.name || "ResClass" in it.name) }
-    .configureEach { dependsOn(aboutFiles, "exportLibraryDefinitions") }
+val aboutComposeResources = tasks.register<AboutComposeResources>("aboutComposeResources") {
+    sourceDir.set(layout.projectDirectory.dir("src/commonMain/composeResources"))
+    aboutDir.set(aboutFiles.flatMap { it.outputDir })
+    libraries.set(generatedLibrariesFile)
+    outputDir.set(generatedComposeResources)
+    dependsOn("exportLibraryDefinitions")
+}
+
+// why: the provider carries the producer dependency, so every Compose resources task depends on the task that writes the custom directory
+compose.resources {
+    customDirectory("commonMain", aboutComposeResources.flatMap { it.outputDir })
+}

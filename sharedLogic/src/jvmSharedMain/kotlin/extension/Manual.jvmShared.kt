@@ -3,10 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.util.zip.GZIPInputStream
 import java.util.zip.ZipInputStream
-
-internal actual fun inflateExtension(bytes: ByteArray): ByteArray = GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readLimited() }
 
 private fun InputStream.readLimited(): ByteArray {
     val out = ByteArrayOutputStream()

@@ -2,7 +2,8 @@
 Type=Application
 Name=Tyba
 Comment=Video, live and podcast aggregator
-Exec=tyba
+Exec=tyba %U
 Icon=io.gitlab.marcosfariasdev.tyba
 Categories=AudioVideo;Video;
+MimeType=x-scheme-handler/magnet;application/x-bittorrent;
 Terminal=false
