@@ -31,3 +31,7 @@ expect fun SideListScrollbar(state: ScrollState, modifier: Modifier = Modifier)
 /** [SideListScrollbar] for a [LazyListState]. */
 @Composable
 expect fun SideListScrollbar(state: LazyListState, modifier: Modifier = Modifier)
+
+/** [SideListScrollbar] for a [LazyGridState]. */
+@Composable
+expect fun SideListScrollbar(state: LazyGridState, modifier: Modifier = Modifier)

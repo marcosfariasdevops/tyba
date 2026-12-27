@@ -80,6 +80,9 @@ actual fun SideListScrollbar(state: ScrollState, modifier: Modifier) = Gutter(re
 actual fun SideListScrollbar(state: LazyListState, modifier: Modifier) = Gutter(rememberScrollbarAdapter(state), modifier)
 
 @Composable
+actual fun SideListScrollbar(state: LazyGridState, modifier: Modifier) = Gutter(rememberScrollbarAdapter(state), modifier)
+
+@Composable
 private fun Gutter(adapter: ScrollbarAdapter, modifier: Modifier) {
     val pointer = remember { MutableInteractionSource() }
     val drag = remember { MutableInteractionSource() }

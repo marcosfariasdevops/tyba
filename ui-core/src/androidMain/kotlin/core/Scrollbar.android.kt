@@ -20,3 +20,6 @@ actual fun SideListScrollbar(state: ScrollState, modifier: Modifier) = Unit
 
 @Composable
 actual fun SideListScrollbar(state: LazyListState, modifier: Modifier) = Unit
+
+@Composable
+actual fun SideListScrollbar(state: LazyGridState, modifier: Modifier) = Unit

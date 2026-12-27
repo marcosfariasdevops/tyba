@@ -8,7 +8,6 @@
     <string name="browse_sources">来源</string>
     <string name="browse_sources_all">所有来源</string>
     <string name="browse_sources_pinned">已固定</string>
-    <string name="browse_sources_by_name">按名称排序</string>
     <string name="browse_source_pin">固定来源</string>
     <string name="browse_source_unpin">取消固定来源</string>
     <string name="browse_source_no_sections">此来源没有可浏览的分区。请改用搜索。</string>
