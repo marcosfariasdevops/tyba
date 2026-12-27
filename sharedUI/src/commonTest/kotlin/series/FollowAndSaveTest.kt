@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -92,7 +93,7 @@ globalThis.extension = {
         assertNull(followed())
     }
 
-    @Test fun theEditorOffersAListWithNoWorkInItAndTypingItsNameInAnotherCasePicksIt() = runComposeUiTest(420, 2000) {
+    @Test fun theEditorOffersAListWithNoWorkInItAndTypingItsNameInAnotherCasePicksIt() = runComposeUiTest(textDialogWidth, 2000) {
         open(emptyList = "Cozy")
         click("Add to library")
         waitFor(hasText("Cozy") and hasClickAction())
@@ -105,7 +106,7 @@ globalThis.extension = {
         assertEquals(listOf("Cozy"), saved()?.tagList)
     }
 
-    @Test fun puttingAWorkInAListSavesItAsPlannedAndFollowsNothing() = runComposeUiTest(420, 2000) {
+    @Test fun puttingAWorkInAListSavesItAsPlannedAndFollowsNothing() = runComposeUiTest(textDialogWidth, 2000) {
         open()
         onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-more"))).performClick()
         click("Add to list")
