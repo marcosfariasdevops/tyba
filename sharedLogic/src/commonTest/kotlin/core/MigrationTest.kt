@@ -108,7 +108,7 @@ class MigrationTest {
         }
         val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
-            assertEquals(emptyList(), db.translationHistory().page(null, null, null, 10, 0))
+            assertEquals(emptyList(), db.translationHistory().page(limit = 10, offset = 0))
         } finally {
             db.close()
         }
