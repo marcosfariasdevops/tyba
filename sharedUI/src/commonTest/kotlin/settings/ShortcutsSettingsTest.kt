@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -38,7 +39,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-class ShortcutsSettingsTest {
+class ShortcutsSettingsTest : UiTest() {
     private fun androidx.compose.ui.test.ComposeUiTest.show(graph: TestGraph) = setContent { TestHost(graph, desktop = true, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.SHORTCUTS, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
 
     private fun TestGraph.keymap() = runBlocking { prefs.pref(ShortcutsPref).first() }

@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -34,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.TestGroupEditor
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -46,7 +48,7 @@ import kotlin.test.assertTrue
 
 /** ADR 0006 in the UI: the Add to media link picker, the media link page and Edit members, the Subscriptions rows and the group editor's rows. */
 @OptIn(ExperimentalTestApi::class)
-class MediaLinkUiTest {
+class MediaLinkUiTest : UiTest() {
     private val alpha = Subscription("rss", "https://h/alpha", "Alpha")
     private val clips = Subscription("other", "clips", "Alpha clips")
     private val gamma = Subscription("third", "g", "Gamma")
@@ -67,18 +69,13 @@ class MediaLinkUiTest {
         onAllNodes(matcher).onFirst().assertExists()
     }
 
-    private fun ComposeUiTest.assertIdle(condition: () -> Boolean) {
-        waitForIdle()
-        assertTrue(condition())
-    }
-
     @Test fun pickingAnExistingMediaLinkAddsTheMemberToIt() = runComposeUiTest(1000, 800) {
         subs(alpha, clips, gamma)
         val id = link(alpha, clips)
         setContent { TestHost(graph) { AddToMediaLinkScreen(gamma.asMember(), wide = true) {} } }
         assertTagCount("link-picker-link", 1)
         onNodeWithTag("link-picker-link").performClick()
-        assertIdle { gamma.memberKey in links().byId(id)?.keys.orEmpty() }
+        waitFor { gamma.memberKey in links().byId(id)?.keys.orEmpty() }
         assertEquals(1, links().links.size)
     }
 
@@ -91,10 +88,10 @@ class MediaLinkUiTest {
         // why: the search field starts with the member's title, so only the subscriptions named like it are listed
         assertTagCount("link-picker-sub", 1)
         onNode(hasTestTag("link-picker-sub") and hasText("Alpha clips", substring = true), useUnmergedTree = false).performClick()
-        assertIdle { links().links.size == 1 }
+        waitFor { links().links.size == 1 }
         val made = links().links.single()
         assertEquals(listOf(alpha.memberKey, clips.memberKey), made.keys)
-        assertIdle { stack.shown.lastOrNull() is MediaLinkRoute }
+        waitFor { stack.shown.lastOrNull() is MediaLinkRoute }
         assertEquals(made.id, (stack.shown.last() as MediaLinkRoute).id)
     }
 
@@ -119,11 +116,11 @@ class MediaLinkUiTest {
         onNode(hasText("Edit members") and hasClickAction()).performClick()
         assertTagCount("link-edit-member", 2)
         onAllNodesWithTag("link-edit-member").onFirst().performCustomAccessibilityActionWithLabel("Move Alpha down")
-        assertIdle { links().byId(id)?.keys == listOf(clips.memberKey, alpha.memberKey) }
+        waitFor { links().byId(id)?.keys == listOf(clips.memberKey, alpha.memberKey) }
         onAllNodes(hasContentDescription("Remove from media link") and hasClickAction()).onFirst().performClick()
         assertExists(hasText("Remove from media link") and hasClickAction())
         onNode(hasText("Remove from media link") and hasClickAction()).performClick()
-        assertIdle { links().byId(id) == null && closed }
+        waitFor { links().byId(id) == null && closed }
     }
 
     @Test fun aSubscriptionInTwoMediaLinksShowsInsideEachAndNotOnItsOwn() = runComposeUiTest(1000, 800) {
@@ -131,7 +128,7 @@ class MediaLinkUiTest {
         link(alpha, clips)
         link(alpha, gamma)
         setContent { TestHost(graph) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
-        assertIdle { onAllNodesWithTag("link-member-icons", useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
+        waitFor { onAllNodesWithTag("link-member-icons", useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
         assertTrue(onAllNodesWithTag("channel-cell").fetchSemanticsNodes().isEmpty() && onAllNodesWithTag("channel-row").fetchSemanticsNodes().isEmpty())
     }
 
@@ -144,7 +141,7 @@ class MediaLinkUiTest {
         assertExists(hasTestTag("media-link-row"))
         // why: the row can sit below the fold of the editor's list; the click action needs no pointer over it
         onNodeWithTag("media-link-row").performSemanticsAction(SemanticsActions.OnClick)
-        assertIdle { id in draft.mediaLinks }
+        waitFor { id in draft.mediaLinks }
         assertTrue(draft.added.isEmpty() && draft.banned.isEmpty())
     }
 
@@ -163,7 +160,7 @@ class MediaLinkUiTest {
         // why: the search starts with the link's name, and the members already in it are not offered
         assertTagCount("link-picker-sub", 1)
         onNodeWithTag("link-picker-sub").performClick()
-        assertIdle { manga.memberKey in links().byId(id)?.keys.orEmpty() }
+        waitFor { manga.memberKey in links().byId(id)?.keys.orEmpty() }
         assertEquals(ContentType.COMIC, links().byId(id)!!.members.first { it.key == manga.memberKey }.member.type)
     }
 }

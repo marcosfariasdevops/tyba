@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,15 +39,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Run
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.TINY_PNG
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.paginate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
+import kotlin.math.ceil
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-class BookPageTest {
+class BookPageTest : UiTest() {
     private val widthDp = 360
     private val heightDp = 300
 
@@ -68,31 +72,38 @@ class BookPageTest {
         Box(Modifier.size(widthDp.dp, heightDp.dp)) { BookPage(book ?: error("no book"), chapter, measured, slice, style, onLink) }
     }
 
-    private fun androidx.compose.ui.test.ComposeUiTest.withSetup(block: (Setup) -> Unit) {
+    // why: Android takes one setContent per test, so the test hands what it draws to this one, once it has measured with the setup's text measurer
+    private fun androidx.compose.ui.test.ComposeUiTest.withSetup(block: (Setup, show: (@Composable () -> Unit) -> Unit) -> Unit) {
         var setup: Setup? = null
+        var content by mutableStateOf<(@Composable () -> Unit)?>(null)
         setContent {
             val style = bookStyle(BookFont.SERIF, 18, BookLineSpacing.NORMAL, BookMargins.NARROW, BookTheme.LIGHT)
             setup = Setup(style, rememberTextMeasurer(), LocalDensity.current)
+            content?.invoke()
         }
         waitForIdle()
-        block(checkNotNull(setup))
+        block(checkNotNull(setup)) {
+            content = it
+            waitForIdle()
+        }
     }
 
     private fun openWithImage(): OpenedBook {
         val lib = testGraph()
         val epub = testEpub(chapters = listOf("c1.xhtml" to "<p>Before</p><img src=\"img/a.png\" alt=\"A picture\"/>"), images = mapOf("img/a.png" to TINY_PNG))
-        lib.localBooks.file("h1").toFile().writeBytes(epub)
+        systemFileSystem().write(lib.localBooks.file("h1")) { write(epub) }
         return runBlocking { lib.localBooks.open("@device", "h1") }
     }
 
     @Test fun aSliceThatCutsAParagraphDrawsOnlyItsLines() = runComposeUiTest {
-        withSetup { setup ->
+        withSetup { setup, show ->
             val chapter = chapterOf(p(words(400)))
             val measured = measure(setup, chapter)
             val pages = paginate(measured, heightDp * setup.density.density)
             assertTrue(pages.size >= 2, "the paragraph needs more than one page")
             val index = mutableIntStateOf(0)
-            setContent { Host(openWithImage(), chapter, measured, pages[index.intValue], setup.style) }
+            val book = openWithImage()
+            show { Host(book, chapter, measured, pages[index.intValue], setup.style) }
             for (page in 0..1) {
                 index.intValue = page
                 waitForIdle()
@@ -102,7 +113,7 @@ class BookPageTest {
                 assertEquals(measured[0].lineBottoms.size, results.single().lineCount, "the drawn lines are the measured lines")
                 val slice = pages[page]
                 val top = if (slice.from.line == 0) 0f else measured[0].lineBottoms[slice.from.line - 1]
-                assertEquals(-Math.ceil(top.toDouble()).toInt(), node.positionInRoot.y.toInt(), "the text is pushed up past the lines of the earlier pages")
+                assertEquals(-ceil(top).toInt(), node.positionInRoot.y.toInt(), "the text is pushed up past the lines of the earlier pages")
             }
             val text = chapter.blocks[0].let { (it as Block.Paragraph).runs.single().text }
             assertTrue(text.substring(measured[0].lineStarts[pages[1].from.line]).startsWith("w"), "page 1 starts at a line start")
@@ -111,7 +122,7 @@ class BookPageTest {
     }
 
     @Test fun aHeadingStaysWithItsParagraphWhenItWouldEndAPage() = runComposeUiTest {
-        withSetup { setup ->
+        withSetup { setup, _ ->
             var moved = false
             for (lines in 1..30) {
                 val chapter = chapterOf(p(words(lines * 8)), Block.Heading(2, listOf(Run("Title"))), p(words(300)))
@@ -127,11 +138,12 @@ class BookPageTest {
     }
 
     @Test fun aLinkCallsBackWithItsStoredTarget() = runComposeUiTest {
-        withSetup { setup ->
+        withSetup { setup, show ->
             val chapter = chapterOf(Block.Paragraph(listOf(Run("see "), Run("here", link = "c2.xhtml#n1"), Run(" please"))))
             val measured = measure(setup, chapter)
             val opened = mutableListOf<Run>()
-            setContent { Host(openWithImage(), chapter, measured, paginate(measured, 10_000f).single(), setup.style) { opened += it } }
+            val book = openWithImage()
+            show { Host(book, chapter, measured, paginate(measured, 10_000f).single(), setup.style) { opened += it } }
             // why: a touch lands on a glyph only at a pixel the layout decides; the click handler is the annotation's listener, so the test calls that listener from the semantics text
             val text = onNodeWithText("here", substring = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
             val link = text.getLinkAnnotations(0, text.length).single().item as LinkAnnotation.Clickable
@@ -141,12 +153,12 @@ class BookPageTest {
     }
 
     @Test fun anImageBlockShowsItsAltText() = runComposeUiTest {
-        withSetup { setup ->
+        withSetup { setup, show ->
             val book = openWithImage()
             val chapter = book.document.chapters.single()
             assertTrue(chapter.blocks.any { it is Block.Image }, "the fixture has an image")
             val measured = measure(setup, chapter)
-            setContent { Host(book, chapter, measured, paginate(measured, heightDp * setup.density.density).first(), setup.style) }
+            show { Host(book, chapter, measured, paginate(measured, heightDp * setup.density.density).first(), setup.style) }
             onNodeWithContentDescription("A picture").assertExists()
         }
     }
@@ -214,25 +226,20 @@ class BookPageTest {
     @Test fun spreadPageDrawsTwoSlicesSideBySide() = runComposeUiTest {
         val spreadWidth = 900
         val chapter = chapterOf(p("Left-slot-text"), p("Right-slot-text"))
-        var setup: Setup? = null
-        setContent {
-            val style = bookStyle(BookFont.SERIF, 18, BookLineSpacing.NORMAL, BookMargins.NARROW, BookTheme.LIGHT)
-            setup = Setup(style, rememberTextMeasurer(), LocalDensity.current)
-        }
-        waitForIdle()
-        val s = checkNotNull(setup)
-        val widthPx = bookColumnWidthPx((spreadWidth * s.density.density).toInt(), s.style, s.density, spread = true)
-        val measured = measureChapter(chapter, s.style, s.measurer, widthPx, heightDp * s.density.density, s.density)
-        val leftSlice = BookPageSlice(PageMark(0, 0), PageMark(1, 0))
-        val rightSlice = BookPageSlice(PageMark(1, 0), PageMark(2, 0))
-        setContent {
-            Box(Modifier.size(spreadWidth.dp, heightDp.dp)) {
-                BookSpreadPage(openWithImage(), chapter, measured, leftSlice, rightSlice, s.style, {})
+        withSetup { s, show ->
+            val widthPx = bookColumnWidthPx((spreadWidth * s.density.density).toInt(), s.style, s.density, spread = true)
+            val measured = measureChapter(chapter, s.style, s.measurer, widthPx, heightDp * s.density.density, s.density)
+            val leftSlice = BookPageSlice(PageMark(0, 0), PageMark(1, 0))
+            val rightSlice = BookPageSlice(PageMark(1, 0), PageMark(2, 0))
+            val book = openWithImage()
+            show {
+                Box(Modifier.size(spreadWidth.dp, heightDp.dp)) {
+                    BookSpreadPage(book, chapter, measured, leftSlice, rightSlice, s.style, {})
+                }
             }
+            val leftNode = onNodeWithText("Left-slot-text").fetchSemanticsNode()
+            val rightNode = onNodeWithText("Right-slot-text").fetchSemanticsNode()
+            assertTrue(leftNode.positionInRoot.x < rightNode.positionInRoot.x, "left slice renders left of right slice")
         }
-        waitForIdle()
-        val leftNode = onNodeWithText("Left-slot-text").fetchSemanticsNode()
-        val rightNode = onNodeWithText("Right-slot-text").fetchSemanticsNode()
-        assertTrue(leftNode.positionInRoot.x < rightNode.positionInRoot.x, "left slice renders left of right slice")
     }
 }

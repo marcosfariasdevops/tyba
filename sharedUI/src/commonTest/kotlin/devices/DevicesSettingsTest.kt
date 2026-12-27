@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -36,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
@@ -55,7 +58,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 @OptIn(ExperimentalTestApi::class)
-class DevicesSettingsTest {
+class DevicesSettingsTest : UiTest() {
     @Test
     fun categoryHoldsTheSyncSectionsThenBackupAndImport() = assertEquals(
         listOf(SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION, SettingsSection.BACKUP, SettingsSection.TRANSFER),
@@ -148,8 +151,8 @@ class DevicesSettingsTest {
     fun theScanButtonAppearsOnlyWithAScannerAndOpensIt() = runComposeUiTest {
         val graph = testGraph()
         val order = mutableListOf<String>()
-        var scanner: QrScanner? = null
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(graph) {} } } }
+        var scanner by mutableStateOf<QrScanner?>(null)
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(graph) { order += "dismiss" } } } }
         onNodeWithTag("pair-dialog").assertExists()
         onNodeWithTag("pair-scan").assertDoesNotExist()
         scanner = object : QrScanner {
@@ -159,7 +162,7 @@ class DevicesSettingsTest {
 
             override fun scanWireGuard(onText: (String) -> Unit) = Unit
         }
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(graph) { order += "dismiss" } } } }
+        waitForIdle()
         onNodeWithTag("pair-scan").performClick()
         // why: the scanner opens over the screen, not over a dialog that is about to go
         assertEquals(listOf("dismiss", "scan"), order)

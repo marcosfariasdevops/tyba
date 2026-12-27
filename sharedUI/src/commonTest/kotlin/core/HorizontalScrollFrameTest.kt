@@ -10,14 +10,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ScrollWheel
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
-import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 
 /** The desktop scroll frame for horizontal rows: its pure wheel and button rules, then a real row under a mouse. */
 @OptIn(ExperimentalTestApi::class)
-class HorizontalScrollFrameTest {
+class HorizontalScrollFrameTest : UiTest() {
     @Test
     fun wheelDelta() {
         assertNull(horizontalWheelDelta(Offset(0f, 2f), false, 10f))
@@ -45,7 +45,7 @@ class HorizontalScrollFrameTest {
     }
 
     @Test
-    fun rowUnderMouse() = runComposeUiTest(400, 300) {
+    fun theWheelScrollsTheRowUnderTheMouse() = runComposeUiTest(400, 300) {
         lateinit var state: LazyListState
         setContent {
             state = rememberLazyListState()
@@ -56,12 +56,24 @@ class HorizontalScrollFrameTest {
         onRoot().performMouseInput { scroll(3f, ScrollWheel.Horizontal) }
         waitForIdle()
         assertTrue(state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0)
-        runBlocking { state.scrollToItem(0) }
+    }
+
+    // why: apart from the wheel's test, since on Android a wheel event injected before the pointer entered leaves the row unhovered for the move that follows
+    @Test
+    fun theButtonsOverTheRowUnderTheMousePageIt() = runComposeUiTest(400, 300) {
+        lateinit var state: LazyListState
+        setContent {
+            state = rememberLazyListState()
+            HorizontalScrollFrame(state) {
+                LazyRow(state = state) { items((0 until 30).toList()) { Box(Modifier.size(100.dp)) } }
+            }
+        }
         onRoot().performMouseInput { moveTo(center) }
         waitForIdle()
         onNodeWithContentDescription("Scroll forward").assertExists()
         assertTrue(onAllNodes(hasContentDescription("Scroll back")).fetchSemanticsNodes().isEmpty())
-        onNodeWithContentDescription("Scroll forward").performClick()
+        // why: the mouse's own click, since a touch on Android ends the hover that keeps the button there
+        onNodeWithContentDescription("Scroll forward").performMouseInput { click() }
         mainClock.advanceTimeBy(2000)
         waitForIdle()
         assertTrue(state.firstVisibleItemIndex >= 3, "index ${state.firstVisibleItemIndex}")

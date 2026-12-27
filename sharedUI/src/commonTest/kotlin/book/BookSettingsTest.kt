@@ -33,12 +33,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.TocEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderDefaultsSettings
@@ -56,7 +58,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 @OptIn(ExperimentalTestApi::class)
-class BookSettingsTest {
+class BookSettingsTest : UiTest() {
     private val inWork = PlayItem("s", "e1", ContentType.BOOK, "Entry 1", "u", entry = EntryRef("w", "Work"))
     private val loose = PlayItem("s", "e2", ContentType.BOOK, "Entry", "u")
 
@@ -123,7 +125,7 @@ class BookSettingsTest {
 
     @Test fun aTapInTheContentsOpensThatChapter() = runComposeUiTest(400, 800) {
         val graph = testGraph()
-        graph.localBooks.file("t1").toFile().writeBytes(testEpub(chapters = listOf("c1.xhtml" to "<h1>First</h1><p>Opening words</p>", "c2.xhtml" to "<h1>Second</h1><p>Later words</p>")))
+        systemFileSystem().write(graph.localBooks.file("t1")) { write(testEpub(chapters = listOf("c1.xhtml" to "<h1>First</h1><p>Opening words</p>", "c2.xhtml" to "<h1>Second</h1><p>Later words</p>"))) }
         mountReader(graph, PlayItem(LOCAL_SOURCE, "t1", ContentType.BOOK, "Book", "u"))
         // why: the book opens on the IO dispatcher, so the text arrives on a real thread, not on the test clock
         waitUntil(timeoutMillis = 20_000) { onAllNodesWithText("Opening words").fetchSemanticsNodes().isNotEmpty() }

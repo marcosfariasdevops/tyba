@@ -16,17 +16,18 @@ import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class, coil3.annotation.ExperimentalCoilApi::class, coil3.annotation.DelicateCoilApi::class)
-class SeekMomentAvatarSourceTest {
-    private val captured = CopyOnWriteArrayList<ImageRequest>()
+class SeekMomentAvatarSourceTest : UiTest() {
+    private val captured = concurrentSet<ImageRequest>()
 
     // why: the fake loader is process-wide and would make every later test in this JVM fail setSingletonImageLoaderFactory
     @AfterTest fun resetLoader() {

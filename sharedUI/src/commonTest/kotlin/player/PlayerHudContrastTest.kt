@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExpandedPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
@@ -30,7 +31,7 @@ import kotlin.test.assertTrue
 
 /** docs/player.md: the controls are readable over any picture, so over a white one, the worst for white text. */
 @OptIn(ExperimentalTestApi::class)
-class PlayerHudContrastTest {
+class PlayerHudContrastTest : UiTest() {
     private class White(private val base: PlayerPlatform) : PlayerPlatform by base {
         @Composable override fun VideoSurface(modifier: Modifier) = Box(modifier.background(Color.White))
     }
