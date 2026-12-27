@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.luminance
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -12,7 +13,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The colour of a source's tile (docs/ui.md) where it has no icon to take one from. */
-class SourceColourTest {
+// why: the drawn icons need Robolectric's native graphics on the Android host, which UiTest brings
+class SourceColourTest : UiTest() {
     @Test fun aSourceWithoutAnIconKeepsItsOwnColour() {
         assertEquals(sourceColour(null, "one"), sourceColour(null, "one"))
         assertNotEquals(sourceColour(null, "one"), sourceColour(null, "two"))

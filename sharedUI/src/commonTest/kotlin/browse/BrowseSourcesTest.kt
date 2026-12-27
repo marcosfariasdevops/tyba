@@ -43,6 +43,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -167,6 +168,18 @@ class BrowseSourcesTest : UiTest() {
         waitForIdle()
         onAllNodes(hasSetTextAction()).assertCountEquals(2)
         onAllNodes(hasSetTextAction()).onLast().performTextInput("ats")
+        waitForIdle()
+        assertEquals("cats", session.field.query)
+    }
+
+    @Test fun whatTheAppMakesOfTheTypedTextShowsInTheField() = runComposeUiTest(400, 900) {
+        val session = focusedByKeyboard()
+        onNode(hasSetTextAction()).performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).onLast().performTextInput(" ")
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).onLast().assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        onAllNodes(hasSetTextAction()).onLast().performTextInput("cats")
         waitForIdle()
         assertEquals("cats", session.field.query)
     }
