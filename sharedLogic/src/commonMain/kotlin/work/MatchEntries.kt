@@ -37,4 +37,17 @@ public fun matchEntries(sources: List<SourceEntries>, byHand: Map<EntryKey, Entr
     return rows + apart.map { (key, _) -> EntryRow(null, itemsBySource(listOf(key))) }
 }
 
+private const val FIRST_SEASON = ""
+
+/**
+ * [matchEntries] over entries that are only a part of what the [sources] list, as the feed and history hold them. A number starts again in each season of a
+ * [video], and the season it is not known to be in may be missing here, so one with no section is taken for the first season's and never for a later one's.
+ */
+internal fun matchKnown(sources: List<SourceEntries>, byHand: Map<EntryKey, EntryPlace>, video: Boolean): List<EntryRow> {
+    if (!video) return matchEntries(sources, byHand)
+    val unplaced = sources.flatMap { s -> s.entries.map { byHand[EntryKey(s.source, it.itemId)] ?: EntryPlace(it.section, it.number) } }.filter { it.section == null }.mapNotNull { it.number }.distinct()
+    val firstSeason = SourceEntries(FIRST_SEASON, unplaced.map { WorkEntry("$it", 1, it) })
+    return matchEntries(sources + firstSeason, byHand).mapNotNull { row -> row.copy(items = row.items - FIRST_SEASON).takeIf { it.items.isNotEmpty() } }
+}
+
 private fun itemsBySource(keys: List<EntryKey>): Map<String, List<String>> = keys.groupBy({ it.source }, { it.itemId })

@@ -144,6 +144,13 @@ public interface HistoryDao {
     )
     public suspend fun marksOfWork(homeSource: String, homeSeriesId: String): List<HistoryMark>
 
+    /** The finished entries of every source of a work, as [marksOfWork] gives them. */
+    @Query(
+        "SELECT h.source, h.itemId, h.episode, h.title, h.finished FROM work_sources w CROSS JOIN history h ON h.source = w.source AND json_extract(h.episode, '$.seriesId') = w.seriesId " +
+            "WHERE h.finished = 1",
+    )
+    public fun observeFinishedOfWorks(): Flow<List<HistoryMark>>
+
     // why: the episode column holds EntryRef as JSON; keep '$.seriesId' and '$.number' in step with its field names
 
     /** The rows of [source]'s series [seriesId] numbered [number], in any section. */

@@ -61,6 +61,16 @@ public interface WorkSourceDao {
     @Query("SELECT s.* FROM work_sources s JOIN work_sources m ON s.homeSource = m.homeSource AND s.homeSeriesId = m.homeSeriesId WHERE m.source = :source AND m.seriesId = :seriesId ORDER BY s.position, s.source, s.seriesId")
     public suspend fun list(source: String, seriesId: String): List<WorkSource>
 
+    // why: in SQL, since Room's reader throws for a type that a peer with a newer app may have written
+
+    /** Whether the source is of a comic or a book, whose chapter numbers go on from one volume to the next. */
+    @Query("SELECT EXISTS(SELECT 1 FROM work_sources WHERE source = :source AND seriesId = :seriesId AND type IN ('COMIC', 'BOOK'))")
+    public suspend fun isRead(source: String, seriesId: String): Boolean
+
+    /** Every source of a work that is read and not watched, as [isRead]. */
+    @Query("SELECT source, seriesId FROM work_sources WHERE type IN ('COMIC', 'BOOK')")
+    public fun observeRead(): Flow<List<WorkKey>>
+
     @Query("SELECT * FROM work_sources WHERE source = :source AND seriesId = :seriesId")
     public suspend fun get(source: String, seriesId: String): WorkSource?
 

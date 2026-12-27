@@ -57,7 +57,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.entries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.work
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberSeriesIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.followsOfWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workMarks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -397,7 +399,7 @@ internal class RoomSeriesRepository(
         val row = Subscription(
             source, series.id, series.title, url = series.url, avatar = series.poster, addedAtMillis = clock(),
             description = series.description.orEmpty(), tags = tagsText(series.genres), kind = SubscriptionKind.SERIES,
-        )
+        ).let { row -> followsOfWork(db, source, series.id).firstOrNull()?.let { row.copy(notify = it.notify, showInInbox = it.showInInbox) } ?: row }
         val created = groups.addSubscription(row, groupIds, newGroups)
         val sub = db.subscriptions().get(source, series.id) ?: return created
         rememberSeriesIds(db, clock, source, series)
@@ -498,11 +500,13 @@ internal class RoomSeriesRepository(
 
     private suspend fun nextUnread(walked: Walked, source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?, further: Boolean): Item? {
         val passed = mutableSetOf(currentId)
+        val work = workMarks(db, source, ref.seriesId)
         var at = currentId
         var from = ref
         while (true) {
             val next = nextEntry(walked, source, from, at, visit, pagesOf(further)) ?: return null
-            if (db.history().get(source, next.id)?.finished != true) return next
+            val read = db.history().get(source, next.id)?.finished == true || next.entry?.let { work?.finished(source, next.id, it) } == true
+            if (!read) return next
             // why: a source that lists an entry in two sections would be walked round for ever
             if (!passed.add(next.id)) return null
             if (!further && passed.size > SKIP_READ_NEAR_STEPS) throw WalkUnfinishedException()

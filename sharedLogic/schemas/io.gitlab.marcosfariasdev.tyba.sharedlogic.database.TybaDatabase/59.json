@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 59,
-    "identityHash": "ebd6917e185a611e9915aa9ca1b47641",
+    "identityHash": "050bebe7a85baaad2f08f7cac4a67d16",
     "entities": [
       {
         "tableName": "subscriptions",
@@ -2391,7 +2391,7 @@
       },
       {
         "tableName": "feed_matches",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `linkId` INTEGER NOT NULL, `groupKey` TEXT NOT NULL, `preferred` INTEGER NOT NULL, `preferredSource` TEXT NOT NULL, `preferredItemId` TEXT NOT NULL, PRIMARY KEY(`linkId`, `source`, `itemId`), FOREIGN KEY(`source`, `itemId`) REFERENCES `feed_items`(`source`, `itemId`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`linkId`) REFERENCES `media_links`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `linkId` INTEGER, `groupKey` TEXT NOT NULL, `preferred` INTEGER NOT NULL, `preferredSource` TEXT NOT NULL, `preferredItemId` TEXT NOT NULL, PRIMARY KEY(`groupKey`, `source`, `itemId`), FOREIGN KEY(`source`, `itemId`) REFERENCES `feed_items`(`source`, `itemId`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`linkId`) REFERENCES `media_links`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "source",
@@ -2408,8 +2408,7 @@
           {
             "fieldPath": "linkId",
             "columnName": "linkId",
-            "affinity": "INTEGER",
-            "notNull": true
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "groupKey",
@@ -2439,7 +2438,7 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "linkId",
+            "groupKey",
             "source",
             "itemId"
           ]
@@ -2456,13 +2455,13 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_feed_matches_source_itemId` ON `${TABLE_NAME}` (`source`, `itemId`)"
           },
           {
-            "name": "index_feed_matches_groupKey",
+            "name": "index_feed_matches_linkId",
             "unique": false,
             "columnNames": [
-              "groupKey"
+              "linkId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_feed_matches_groupKey` ON `${TABLE_NAME}` (`groupKey`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_feed_matches_linkId` ON `${TABLE_NAME}` (`linkId`)"
           }
         ],
         "foreignKeys": [
@@ -2842,7 +2841,7 @@
       },
       {
         "tableName": "pending_progress",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `seriesId` TEXT NOT NULL, `chapterUrl` TEXT NOT NULL, `number` REAL, `title` TEXT NOT NULL, `finished` INTEGER NOT NULL, `page` INTEGER NOT NULL, `addedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`source`, `seriesId`, `chapterUrl`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `seriesId` TEXT NOT NULL, `chapterUrl` TEXT NOT NULL, `number` REAL, `title` TEXT NOT NULL, `finished` INTEGER NOT NULL, `page` INTEGER NOT NULL, `addedAtMillis` INTEGER NOT NULL, `section` INTEGER, PRIMARY KEY(`source`, `seriesId`, `chapterUrl`))",
         "fields": [
           {
             "fieldPath": "source",
@@ -2890,6 +2889,11 @@
             "columnName": "addedAtMillis",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "section",
+            "columnName": "section",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -3603,7 +3607,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ebd6917e185a611e9915aa9ca1b47641')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '050bebe7a85baaad2f08f7cac4a67d16')"
     ]
   }
 }

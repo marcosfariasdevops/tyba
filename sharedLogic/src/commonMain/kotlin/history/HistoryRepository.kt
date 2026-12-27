@@ -44,6 +44,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.finishedElsewhere
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workMarks
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -105,6 +107,7 @@ public interface HistoryRepository {
     /** Like [resumePositionOf], for one part (the same rules as [Progress.resumeMillis]). */
     public suspend fun resumePartPosition(item: PlayItem, partId: String): Long
 
+    /** Where to resume [item]; an episode goes on from where it was left on any source of its work (ADR 0030). */
     public suspend fun resumePosition(item: PlayItem): Long
 
     /** Newest first; [query] is a [TextSearch] over the title, the series and the creator (blank = all); [device] keeps the items it watched (docs/sync.md). */
@@ -123,8 +126,8 @@ public interface HistoryRepository {
     public suspend fun markWatched(items: List<PlayItem>)
 
     /**
-     * Takes the item and its video copies out of history and drops their resume points; an entry copy (ADR 0006) only loses its finished
-     * mark and keeps its own position. The watch time stays in Stats.
+     * Takes the item and its video copies out of history and drops their resume points; an entry copy (ADR 0006), or the same entry on another source of
+     * the work (ADR 0030), only loses its finished mark, a comic's or a book's keeping its own position. The watch time stays in Stats.
      */
     public suspend fun markUnwatched(source: String, itemId: String)
 
@@ -240,7 +243,7 @@ public class RoomHistoryRepository(
         val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
         db.history().upsert(entry)
         consumeInbox(db, entry.source, entry.itemId, entry.entry, entry.lastWatchedAtMillis)
-        shareHistoryWithCopies(entry, db.history(), db.matches(), tracking::recountTracked)
+        shareHistoryWithCopies(entry, db, tracking::recountTracked)
         tracking.trackAfterHistory(listOf(item), entry.finished && !wasFinished)
     }
 
@@ -277,7 +280,14 @@ public class RoomHistoryRepository(
 
     override suspend fun resumePartPosition(item: PlayItem, partId: String): Long = db.partProgress().get(item.source, item.itemId, partId)?.progress(item.type)?.resumeMillis ?: 0
 
-    override suspend fun resumePosition(item: PlayItem): Long = (db.history().get(item.source, item.itemId)?.progress ?: Progress.none(item.type)).resumeMillis
+    override suspend fun resumePosition(item: PlayItem): Long {
+        val own = db.history().get(item.source, item.itemId)
+        val entry = item.entry
+        // why: an episode of another source of the work is one video with this one, so the one played last says where to go on
+        val others = if (item.type == ContentType.VIDEO && entry != null) workMarks(db, item.source, entry.seriesId)?.of(item.source, item.itemId, entry).orEmpty() else emptyList()
+        val last = (listOfNotNull(own) + others.mapNotNull { db.history().get(it.source, it.itemId) }).maxByOrNull { it.lastWatchedAtMillis }
+        return (last?.progress ?: Progress.none(item.type)).resumeMillis
+    }
 
     // shortcut: search filters in memory over the whole table; move to SQL LIKE if history grows past a few thousand rows
     override fun entries(query: String, device: DeviceFilter): Flow<List<HistoryEntry>> {
@@ -306,7 +316,7 @@ public class RoomHistoryRepository(
                     val entry = watchedRow(item, row, now + i).copy(deviceId = id, deviceName = name)
                     db.history().upsert(entry)
                     consumeInbox(db, entry.source, entry.itemId, item.entry ?: entry.entry, entry.lastWatchedAtMillis)
-                    shareHistoryWithCopies(entry, db.history(), db.matches()) { source, seriesId -> copied += SubKey(source, seriesId) }
+                    shareHistoryWithCopies(entry, db) { source, seriesId -> copied += SubKey(source, seriesId) }
                 }
                 val works = items.filter { it.entry != null }.groupBy { SubKey(it.source, checkNotNull(it.entry).seriesId) }
                 for (entries in works.values) {
@@ -345,6 +355,9 @@ public class RoomHistoryRepository(
     private suspend fun unwatch(source: String, itemId: String): Set<SubKey> {
         val works = mutableSetOf<SubKey>()
         val copies = db.matches().copiesOf(source, itemId)
+        val row = db.history().get(source, itemId)
+        val entry = row?.entry ?: db.feed().get(source, itemId)?.entry
+        val elsewhere = entry?.let { workMarks(db, source, it.seriesId)?.of(source, itemId, it) }.orEmpty()
         val gone = listOf(ItemKey(source, itemId)) + copies.filter { it.entry == null }.map { ItemKey(it.source, it.itemId) }
         for (key in gone) {
             db.history().get(key.source, key.itemId)?.entry?.let { works += SubKey(key.source, it.seriesId) }
@@ -357,6 +370,12 @@ public class RoomHistoryRepository(
             val row = db.history().get(c.source, c.itemId)?.takeIf { it.finished } ?: continue
             db.history().upsert(row.copy(finished = false))
             works += SubKey(c.source, ref.seriesId)
+        }
+        for (mark in elsewhere) {
+            val other = db.history().get(mark.source, mark.itemId) ?: continue
+            val next = other.copy(finished = false, positionMillis = if (other.type == ContentType.VIDEO) 0 else other.positionMillis)
+            if (next != other) db.history().upsert(next)
+            works += SubKey(mark.source, mark.entry.seriesId)
         }
         return works
     }
@@ -492,10 +511,12 @@ public class RoomHistoryRepository(
             rows.associate { "${it.source}/${it.itemId}" to Progress.of(it.type, it.positionMillis, it.durationMillis, it.finished).let { p -> ItemStatus(p.finished, p.fraction?.drawn()) } }
         }.distinctUntilChanged()
         val downloads = db.downloads().observeStates().distinctUntilChanged().map { rows -> rows.associate { "${it.source}/${it.itemId}" to downloadOffer(it.status, it.error) } }
-        combine(history, downloads) { byKey, offers ->
-            (byKey.keys + offers.keys).associateWith { key ->
+        val elsewhere = finishedElsewhere(db).map { items -> items.mapTo(HashSet()) { "${it.source}/${it.itemId}" } }
+        combine(history, downloads, elsewhere) { byKey, offers, finished ->
+            (byKey.keys + offers.keys + finished).associateWith { key ->
                 val offer = offers[key]
-                (byKey[key] ?: ItemStatus.NONE).copy(downloaded = offer == DownloadOffer.DONE, downloading = offer == DownloadOffer.QUEUED, undownloadable = offer == DownloadOffer.UNAVAILABLE)
+                val own = byKey[key] ?: ItemStatus.NONE
+                own.copy(watched = own.watched || key in finished, downloaded = offer == DownloadOffer.DONE, downloading = offer == DownloadOffer.QUEUED, undownloadable = offer == DownloadOffer.UNAVAILABLE)
             }
         }.distinctUntilChanged().stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }

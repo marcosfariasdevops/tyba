@@ -221,6 +221,7 @@ public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wro
     val finished: Boolean = false,
     val page: Int = 0,
     val addedAtMillis: Long,
+    val section: Int? = null,
 )
 
 @Serializable internal data class BTrackerRecord(
@@ -514,8 +515,8 @@ internal fun BBookmark.toEntity() = Bookmark(
     durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
 )
 
-internal fun PendingProgress.toWire() = BPending(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis)
-internal fun BPending.toEntity() = PendingProgress(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis)
+internal fun PendingProgress.toWire() = BPending(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis, section)
+internal fun BPending.toEntity() = PendingProgress(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis, section)
 internal fun TrackerRecord.toWire() = BTrackerRecord(source, seriesId, service, remoteId, libraryId, title, url, status, score, chaptersRead, totalChapters, startedOn, finishedOn, updatedAtMillis)
 internal fun BTrackerRecord.toEntity() = TrackerRecord(source, seriesId, service, remoteId, libraryId, title, url, status, score, chaptersRead, totalChapters, startedOn, finishedOn, updatedAtMillis)
 
