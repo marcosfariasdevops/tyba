@@ -146,6 +146,22 @@ class DetailPageTest : UiTest() {
         assertEquals((pane.right - pane.left - 32.dp).value, (about.right - about.left).value, 1f)
     }
 
+    @Test fun withCoverColoursOffNoBackdropIsDrawn() = runComposeUiTest(1300, 900) {
+        val graph = testGraph()
+        var colours by mutableStateOf(true)
+        setContent {
+            TestHost(graph) {
+                val model = remember { richDetail(testLinkEvents(graph), calls) }
+                CompositionLocalProvider(LocalCoverColours provides colours) { Page(model, rows()) }
+            }
+        }
+        waitForIdle()
+        onAllNodesWithTag("detail-backdrop").assertCountEquals(2)
+        colours = false
+        waitForIdle()
+        onAllNodesWithTag("detail-backdrop").assertCountEquals(0)
+    }
+
     @Test fun aMediumPageIsOneColumnWithTabs() = runComposeUiTest(700, 1000) {
         show { richDetail(it, calls) }
         onNodeWithTag("t-header-pane").assertDoesNotExist()
