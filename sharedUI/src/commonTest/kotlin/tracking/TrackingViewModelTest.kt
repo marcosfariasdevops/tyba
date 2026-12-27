@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -79,7 +80,7 @@ class TrackingViewModelTest : UiTest() {
 
     private val calm = FacetValue(FacetKind.WORK_TAG, "Calm")
 
-    private val seriesOnly = mediaFacet(FeedKind.SERIES)
+    private val seriesOnly = familyFacet(FeedKind.SERIES)
 
     private val series = FacetSelection().include(seriesOnly, collectionFacets)
 

@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -104,7 +105,7 @@ class CollectionViewsTest : UiTest() {
         val vm = viewModel()
         vm.filterBy(COZY)
         val id = vm.saved("Cozy")
-        vm.filterBy(mediaFacet(FeedKind.SERIES))
+        vm.filterBy(familyFacet(FeedKind.SERIES))
         assertTrue(vm.savedViews.first { it.changed }.canSave)
         assertEquals(1, stored.views(ViewSurface.COLLECTION).first { it.isNotEmpty() }.single().query.facets.size)
 
@@ -173,7 +174,7 @@ class CollectionViewsTest : UiTest() {
         stored.startView(ViewSurface.COLLECTION).first { it == id }
         val handle = SavedStateHandle()
         val vm = viewModel(handle)
-        assertEquals(setOf(mediaFacet(FeedKind.COMICS)), vm.uiState.value.picks.facets.included[FacetKind.MEDIA])
+        assertEquals(setOf(familyFacet(FeedKind.COMICS)), vm.uiState.value.picks.facets.included[FacetKind.MEDIA])
         assertEquals(TrackSort.TITLE, vm.uiState.value.sort)
         assertEquals(id, vm.savedViews.first { it.active != null }.active?.id)
 
