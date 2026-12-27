@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.BookFileImport
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.importBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingUiState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +96,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The dialogs and sheets of the series page that stay open across process death (a volume dialog holds a shelf's own objects, so it stays in the page). */
-internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER }
+internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER, LISTS }
 
 /**
  * The page's settings (docs/ui.md): its [density], the installed extensions ([sources]), the tracked type's score [scale], the work's language pick
@@ -147,6 +148,8 @@ internal data class SeriesUiState(
     val items: SeriesItems = SeriesItems(),
     /** What the page of a torrent shows of it; null on any other page. */
     val torrent: TorrentPage? = null,
+    /** The saved works and the user's lists of them, for the dialog that picks this one's; null while it is closed. */
+    val library: TrackingUiState? = null,
 ) {
     /** The series is followed (a subscription of its kind). */
     val followed: Boolean get() = subscription?.kind == SubscriptionKind.SERIES
@@ -263,9 +266,13 @@ internal class SeriesViewModel(
 
     private val torrent: Flow<TorrentPage?> = if (isTorrent) combine(flowOf(torrentLayer.available), torrents.torrent(seriesId), prefs.pref(TorrentsOnPref), torrentLayer.access, torrents.kept(seriesId), ::TorrentPage) else flowOf(null)
 
+    private val library: Flow<TrackingUiState?> = openDialogs.map { SeriesDialog.LISTS.name in it }.distinctUntilChanged().flatMapLatest { open ->
+        if (open) combine(tracking.savedWorks(), tracking.listMarks()) { saved, marks -> TrackingUiState(saved.works, ratings = saved.ratings, marks = marks) } else flowOf(null)
+    }
+
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
         SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
-    }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
+    }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }.combine(library.onStart { emit(null) }) { state, works -> state.copy(library = works) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
 
     // why: one for each creator, so that a reading and its failure are still there when the page is opened again after its flows stopped
     private val channelWorks = mutableMapOf<String, ChannelWorks>()
@@ -436,6 +443,16 @@ internal class SeriesViewModel(
     /** Saves the work in the library as [row]. It follows nothing: that is [follow]'s. */
     fun save(row: TrackedWork) {
         viewModelScope.launch { tracking.save(row) }
+    }
+
+    /** Puts [row] in the user's list [list] or takes it out; a work not in the library yet is saved there as [row]. */
+    fun setInList(row: TrackedWork, list: String, inList: Boolean) {
+        viewModelScope.launch { tracking.setInList(row, list, inList) }
+    }
+
+    /** Makes the list [name], unless it is there, and puts [row] in it, as [setInList] does. */
+    fun addToNewList(row: TrackedWork, name: String) {
+        viewModelScope.launch { tracking.setInList(row, tracking.createList(name), true) }
     }
 
     /** Takes the work out of the library; it stays followed when it was. */

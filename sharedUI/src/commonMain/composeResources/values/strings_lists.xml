@@ -1,0 +1,26 @@
+<resources>
+    <string name="lists_new">New list</string>
+    <string name="lists_name">List name</string>
+    <string name="lists_none">No lists yet. Make one, then add works to it from their menu.</string>
+    <string name="lists_no_match">No list matches</string>
+    <string name="lists_empty">Nothing in this list yet. Add works to it from their menu, with “Add to list”.</string>
+    <string name="lists_pinned">Pinned</string>
+    <string name="lists_others">Others</string>
+    <string name="lists_pin">Pin list</string>
+    <string name="lists_unpin">Unpin list</string>
+    <string name="lists_sort_changed">Last changed</string>
+    <string name="lists_sort_name">Name</string>
+    <string name="lists_sort_size">Number of works</string>
+    <string name="lists_add">Add to list</string>
+    <string name="lists_add_none">You have no lists yet.</string>
+    <string name="lists_rename">Rename list</string>
+    <string name="lists_delete">Delete list</string>
+    <string name="lists_delete_title">Delete the list “%1$s”?</string>
+    <plurals name="lists_delete_body">
+        <item quantity="one">%1$d work leaves it and stays in your library.</item>
+        <item quantity="other">%1$d works leave it and stay in your library.</item>
+    </plurals>
+    <string name="lists_delete_body_uncounted">Every work leaves it and stays in your library.</string>
+    <string name="lists_field_hint">Type a new list or pick one you have</string>
+    <string name="lists_field_remove">Remove from the list %1$s</string>
+</resources>

@@ -2,6 +2,8 @@
     <string name="appearance_theme">Theme</string>
     <string name="appearance_palette">Colors</string>
     <string name="appearance_palette_hint">Dynamic uses the system's colours on Android 12+ and Linux, or Tyba's where there are none</string>
+    <string name="appearance_cover_colours">Cover colours on pages</string>
+    <string name="appearance_cover_colours_hint">Show the cover’s colour behind a page’s header</string>
     <string name="appearance_mode">Mode</string>
     <string name="appearance_layout">Layout</string>
     <string name="appearance_layout_hint">The layout button on each screen changes the same setting</string>

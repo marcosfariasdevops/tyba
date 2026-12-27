@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ListMark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.SavedWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScaleTypes
@@ -62,6 +63,7 @@ import kotlinx.coroutines.launch
  * What the collection and Library's list of its parts draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing saved";
  * [continuing] is what the Continue row offers, [reading] the entry opened last of each work started and not completed, and [ratings] the age ratings known of the works, which the content gate reads; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
  * [picks] is the filters and the search of the list they were made in, and [draft] what the open filter editor holds. [installed] names the sources, and [facts] is what the works do not say of themselves.
+ * [marks] is what is kept of the user's lists besides their works, and [listing] the work whose lists are being picked.
  */
 @Immutable
 internal data class TrackingUiState(
@@ -78,6 +80,8 @@ internal data class TrackingUiState(
     val renaming: Boolean = false,
     val deleting: Boolean = false,
     val scales: Map<ContentType, ScoreScale> = ScoreScaleTypes.associateWith { scoreScalePref(it).default },
+    val marks: Map<String, ListMark> = emptyMap(),
+    val listing: SubKey? = null,
     val facts: CollectionFacts = CollectionFacts(),
 ) {
     /** Everything that narrows [list], which is what was picked in it, with [facts] when a pick needs them. */
@@ -158,11 +162,14 @@ internal class TrackingViewModel(
     // why: the search field reads its text in the frame it is typed; the filtered list follows through the state
     private var typed: CollectionFilter by mutableStateOf(filterOf(picked.value))
 
-    private val works = combine(tracking.savedWorks(), artwork.customCovers(), ::Works)
+    // why: empty is no work, since one always has a source and an id
+    private val listing = handle.getMutableStateFlow(LISTING, ArrayList<String>())
+
+    private val works = combine(tracking.savedWorks(), artwork.customCovers(), tracking.listMarks(), ::Works)
 
     private val narrowing = combine(picked, draftLines, sort) { p, d, order -> Narrowing(filterOf(p), draftOf(d), sortOf(order)) }
 
-    private val dialogs = combine(stats, renaming, deleting) { s, r, d -> Dialogs(s, r, d) }
+    private val dialogs = combine(stats, renaming, deleting, listing) { s, r, d, l -> Dialogs(s, r, d, workOf(l)) }
 
     // why: prefState holds the stored scales from the first frame, so a score is drawn on its own scale at once and not on the default first
     private val scaleStates = ScoreScaleTypes.map { prefs.prefState(scoreScalePref(it)) }
@@ -170,7 +177,7 @@ internal class TrackingViewModel(
     private val scales = combine(scaleStates) { ScoreScaleTypes.zip(it.toList()).toMap() }
 
     val uiState: StateFlow<TrackingUiState> = combine(works, narrowing, dialogs, scales, extensions.installed()) { w, n, d, s, installed ->
-        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s, CollectionFacts(w.saved.genres, w.saved.today))
+        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s, w.marks, d.listing, CollectionFacts(w.saved.genres, w.saved.today))
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
@@ -183,6 +190,7 @@ internal class TrackingViewModel(
             renaming = renaming.value,
             deleting = deleting.value,
             scales = ScoreScaleTypes.zip(scaleStates.map { it.value }).toMap(),
+            listing = workOf(listing.value),
         ),
     )
 
@@ -328,22 +336,47 @@ internal class TrackingViewModel(
         viewModelScope.launch { tracking.setStatus(work.source, work.seriesId, status) }
     }
 
+    /** Opens the dialog that picks the lists of [work], or closes it for null. */
+    fun pickLists(work: TrackedWork?) {
+        listing.value = if (work == null) ArrayList() else arrayListOf(work.source, work.seriesId)
+    }
+
+    /** Puts [work] in the user's list [list] or takes it out. */
+    fun setInList(work: TrackedWork, list: String, inList: Boolean) {
+        viewModelScope.launch { tracking.setInList(work, list, inList) }
+    }
+
+    /** Makes the list [name], unless it is there, and puts [work] in it. */
+    fun addToNewList(work: TrackedWork, name: String) {
+        viewModelScope.launch { tracking.setInList(work, tracking.createList(name), true) }
+    }
+
+    /** Makes the list [name] and returns the name it has, once the state holds it: a list that is not in the state yet reads as deleted to its page. */
+    suspend fun createList(name: String): String = tracking.createList(name).also { made -> uiState.first { it.hasList(made) } }
+
+    /** Pins the list [name] over the others, or lets it go. */
+    fun pinList(name: String, pinned: Boolean) {
+        viewModelScope.launch { tracking.pinList(name, pinned) }
+    }
+
     /** Renames tag [from] to [to] on every work and in the saved views that pick it; the caller moves its selection once this returns. */
     suspend fun renameTag(from: String, to: String) {
         tracking.renameTag(from, to)
         views.renameFacet(ViewSurface.COLLECTION, FacetKind.WORK_TAG.name, from, to)
         // why: a pick of the old name would match no work, and read as a change to the view that picks the new one
         change(typed.list) { it.renamed(FacetValue(FacetKind.WORK_TAG, from), to) }
+        // why: as in createList, the page follows to a list the state has to hold
+        uiState.first { it.hasList(to) }
     }
 
     /** Takes tag [name] off every work; the caller moves its selection once this returns. */
     suspend fun deleteTag(name: String) = tracking.deleteTag(name)
 
-    private data class Works(val saved: SavedWorks, val covers: Map<Pair<String, String>, KeptImage>)
+    private data class Works(val saved: SavedWorks, val covers: Map<Pair<String, String>, KeptImage>, val marks: Map<String, ListMark>)
 
     private data class Narrowing(val picks: CollectionFilter, val draft: CollectionFilter?, val sort: TrackSort)
 
-    private data class Dialogs(val stats: Boolean, val renaming: Boolean, val deleting: Boolean)
+    private data class Dialogs(val stats: Boolean, val renaming: Boolean, val deleting: Boolean, val listing: SubKey?)
 
     private companion object {
         const val VIEW = "view"
@@ -353,9 +386,12 @@ internal class TrackingViewModel(
         const val STATS = "stats"
         const val RENAMING = "renaming"
         const val DELETING = "deleting"
+        const val LISTING = "listing"
 
         // why: the list keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
+
+        fun workOf(saved: List<String>): SubKey? = if (saved.size == 2) SubKey(saved[0], saved[1]) else null
 
         // why: a saved state may name a value a later version dropped, which reads as nothing picked
         fun sortOf(name: String): TrackSort = TrackSort.entries.firstOrNull { it.name == name } ?: TrackSort.UPDATED

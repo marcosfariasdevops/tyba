@@ -659,6 +659,20 @@ class ScreenshotTest {
         waitForIdle()
     }
 
+    /** My lists with a pinned one, one with nothing in it and two of works. */
+    @Test fun libraryLists() = everyClass(
+        "library-lists",
+        { graph, thumbs ->
+            seedCollection(graph, thumbs)
+            graph.tracking.createList("To watch with Ana")
+            graph.tracking.pinList("Cozy", true)
+            graph.prefs.set(StartSectionPref, LibrarySection.LISTS)
+        },
+    ) {
+        open(s(Res.string.nav_library))
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("list-card").fetchSemanticsNodes().size == 3 }
+    }
+
     /** Every saved work on a phone, behind its tile. */
     @Test fun libraryAll() = listOf(false, true).forEach { dark -> shot(Width.COMPACT, dark, "library-all", ::seedCollection) { openAll() } }
 

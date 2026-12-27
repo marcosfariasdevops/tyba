@@ -11,8 +11,11 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -20,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
@@ -34,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -82,6 +87,20 @@ globalThis.extension = {
         waitFor(hasText("Plan to read", substring = true) and hasClickAction())
         waitUntilDoesNotExist(hasTestTag("tracking-dialog"), 10_000)
         onNode(hasText("Follow") and hasClickAction()).assertExists()
+        assertNull(followed())
+    }
+
+    @Test fun puttingAWorkInAListSavesItAsPlannedAndFollowsNothing() = runComposeUiTest(420, 2000) {
+        open()
+        onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-more"))).performClick()
+        click("Add to list")
+        waitFor(hasTestTag("add-to-list"))
+        assertNull(saved(), "opening the dialog saves nothing")
+        onNode(hasTestTag("add-to-list-name")).performTextInput("Cozy")
+        onNode(hasContentDescription("Create")).performClick()
+        waitFor(isToggleable() and hasText("Cozy") and isOn())
+        assertEquals(TrackStatus.PLANNED, saved()?.status)
+        assertEquals(listOf("Cozy"), saved()?.tagList)
         assertNull(followed())
     }
 

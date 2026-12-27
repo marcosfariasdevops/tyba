@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
@@ -39,9 +40,11 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** How far down the page's cover colour reaches: under the header of one column, in the supporting pane, and over the contents beside it. */
+/** Whether a detail page shows its cover's colour behind its header (Settings > Appearance); the app root provides it. */
+val LocalCoverColours = staticCompositionLocalOf { true }
+
+/** How far down the page's cover colour reaches: under the header of one column and over the contents beside it. */
 internal val ColumnBackdrop = 320.dp
-internal val PaneBackdrop = 360.dp
 internal val ContentsBackdrop = 220.dp
 
 /** The most of the cover's colour the backdrop shows, where the text over it allows as much. */
@@ -87,7 +90,7 @@ fun backdropColour(art: DetailArt?, source: String?, blurred: Boolean, loaded: S
     val scheme = MaterialTheme.colorScheme
     val ratio = if (LocalAccessibility.current.highContrast) READABLE_HIGH else READABLE
     // why: a cover's colour would tell a blurred page's work as its art does
-    val colour = artColour(art.takeUnless { blurred }, source, loaded, drawn)
+    val colour = artColour(art.takeUnless { blurred || !LocalCoverColours.current }, source, loaded, drawn)
     val shown = remember(colour, scheme, ratio) {
         colour?.let { it.copy(alpha = backdropStrength(it, scheme.surface, listOf(scheme.onSurface, scheme.onSurfaceVariant, scheme.primary, scheme.error), ratio)) }
     }
@@ -132,10 +135,13 @@ private suspend fun loadColour(context: PlatformContext, data: Any, source: Stri
 
 /** The cover's [colour] behind the top [height] of a page, fading to nothing; [offset] is how far the page's header has scrolled up from under the bar, null once it is gone. */
 @Composable
-fun Backdrop(colour: () -> Color, height: Dp, modifier: Modifier = Modifier, offset: () -> Int? = { 0 }) = Box(
-    modifier.fillMaxWidth().height(height).testTag("detail-backdrop").drawBehind {
-        val up = offset() ?: return@drawBehind
-        val top = colour()
-        drawRect(Brush.verticalGradient(listOf(top, top.copy(alpha = 0f)), startY = -up.toFloat(), endY = size.height - up))
-    },
-)
+fun Backdrop(colour: () -> Color, height: Dp, modifier: Modifier = Modifier, offset: () -> Int? = { 0 }) {
+    if (!LocalCoverColours.current) return
+    Box(
+        modifier.fillMaxWidth().height(height).testTag("detail-backdrop").drawBehind {
+            val up = offset() ?: return@drawBehind
+            val top = colour()
+            drawRect(Brush.verticalGradient(listOf(top, top.copy(alpha = 0f)), startY = -up.toFloat(), endY = size.height - up))
+        },
+    )
+}

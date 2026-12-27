@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_mode_light
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_palette_dynamic
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_palette_tyba
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CoverColoursPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -83,6 +84,15 @@ class AppearanceSettingsTest : UiTest() {
             val name = runBlocking { getString(it) }
             onNode(hasText(name) and hasAnyAncestor(hasTestTag("layout-row-${LayoutScreen.entries.first { s -> s.name.equals(it.key.removePrefix("appearance_screen_"), true) }.name}")), useUnmergedTree = true).assertExists()
         }
+    }
+
+    @Test
+    fun theCoverColoursSwitchWritesTheSetting() = runComposeUiTest {
+        val graph = testGraph()
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THEME, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        onNodeWithTag("cover-colours").performScrollTo()
+        onNode(hasAnyAncestor(hasTestTag("cover-colours")) and isToggleable(), useUnmergedTree = true).performClick()
+        waitUntil { runBlocking { !graph.prefs.pref(CoverColoursPref).first() } }
     }
 
     @Test

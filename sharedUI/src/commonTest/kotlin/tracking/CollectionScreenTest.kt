@@ -357,7 +357,7 @@ class CollectionScreenTest : UiTest() {
                 Box(Modifier.width(0.dp).height(400.dp)) {
                     WorkGrid(rememberLazyGridState()) {
                         item { ContinueRow(listOf(item), emptyMap(), { false }, null, 16.dp) {} }
-                        item { TrackedCard(checkNotNull(item.work), null, null, ScoreScale.STARS_5, null, blurred = false) {} }
+                        item { TrackedCard(checkNotNull(item.work), null, null, ScoreScale.STARS_5, null, blurred = false, onLists = {}) {} }
                     }
                 }
             }
@@ -503,7 +503,7 @@ class CollectionScreenTest : UiTest() {
         onNode(card("Alpha")).assertExists()
     }
 
-    @Test fun deletingATagCountsItsWorksOnlyWhenNoneIsHidden() = runComposeUiTest(400, 900) {
+    @Test fun deletingAListCountsItsWorksOnlyWhenNoneIsHidden() = runComposeUiTest(400, 900) {
         val tagged = library(listOf(opened("a", finished = false).copy(contentRating = ContentRating.EROTICA)))
         runBlocking { tagged.tracking.save(work("d", "Delta", TrackStatus.CURRENT, tags = arrayOf("Cozy"))) }
         var gate by mutableStateOf(ContentGate(max = ContentRating.PORNOGRAPHIC))
@@ -514,10 +514,10 @@ class CollectionScreenTest : UiTest() {
         }
         waitUntilAtLeastOneExists(card("Alpha"), 10_000)
         onNodeWithTag("collection-more").performClick()
-        onNode(hasText("Delete tag")).performClick()
+        onNode(hasText("Delete list")).performClick()
         waitUntilAtLeastOneExists(hasText("2 works", substring = true), 10_000)
         gate = ContentGate(max = ContentRating.SUGGESTIVE)
-        waitUntilAtLeastOneExists(hasText("every work that has it", substring = true), 10_000)
+        waitUntilAtLeastOneExists(hasText("Every work leaves it", substring = true), 10_000)
         onNode(hasText("1 work", substring = true)).assertDoesNotExist()
     }
 

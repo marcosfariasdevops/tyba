@@ -40,7 +40,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -48,6 +50,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarksScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -85,12 +88,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.AddToListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionContinue
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionList
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.MyListsEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.MyListsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.continuing
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.lists
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
@@ -127,6 +134,7 @@ internal fun LibraryScreen(
     val gate = LocalContentGate.current
     val visible = remember(collection, gate) { collection.shown(gate) }
     val tracked = visible.rows.orEmpty()
+    val lists = remember(collection, gate) { collection.lists(gate) }
     val section = state.picked ?: state.start
     val tag = state.tag
     var searchAll by remember { mutableStateOf(false) }
@@ -134,6 +142,7 @@ internal fun LibraryScreen(
     val select = viewModel::select
     val margin = LocalShell.current.window.windowMargin
     val navigator = LocalShell.current.nav
+    val listEvents = remember(viewModel, tracking) { MyListsEvents({ viewModel.pickTag(it.key) }, viewModel::pickTag, tracking::createList) { list, pinned -> tracking.pinList(list.key, pinned) } }
     SideEffect(navigator.libraryFocus) {
         navigator.libraryFocus?.let(select)
         navigator.libraryFocus = null
@@ -172,9 +181,9 @@ internal fun LibraryScreen(
                         }
                     }
                     if (pane.twoPane) {
-                        LibrarySideList(tracked, counts, section, tag, padding, select, viewModel::pickTag)
+                        LibrarySideList(tracked, counts, lists.orEmpty().size, section, padding, select)
                     } else {
-                        LibraryHome(tracked, counts, select, viewModel::pickTag) {
+                        LibraryHome(tracked, counts, lists.orEmpty().size, select) {
                             val continuing = remember(visible) { visible.continuing.continuing(CollectionFilter(), tracked) }
                             if (continuing.isNotEmpty()) CollectionContinue(continuing, visible, margin, onPlay, tracking::next)
                         }
@@ -185,22 +194,42 @@ internal fun LibraryScreen(
                 val shown = key ?: section
                 val bar = SectionBar(stringResource(shown.label), pane.back)
                 val width = pane.width
-                sectionState.SaveableStateProvider(shown.name) {
+                // why: each list keeps its own place, and the page of them all has it back when one closes
+                sectionState.SaveableStateProvider(if (shown == LibrarySection.LISTS && tag != null) "${shown.name}/$tag" else shown.name) {
                     when (shown) {
-                        LibrarySection.TRACKING -> TrackingScreen(CollectionList(TrackStatus.CURRENT.takeIf { tag == null }, tag), width, bar, onPlay, viewModel::setTag)
+                        LibrarySection.TRACKING -> TrackingScreen(CollectionList(TrackStatus.CURRENT), width, bar, onPlay, viewModel::setTag)
+
+                        LibrarySection.LISTS -> if (tag == null) {
+                            MyListsScreen(lists, collection, bar, listEvents)
+                        } else {
+                            BackHandler { viewModel.setTag(null) }
+                            TrackingScreen(CollectionList(tag = tag), width, SectionBar(bar.title) { viewModel.setTag(null) }, onPlay, viewModel::setTag)
+                        }
+
                         LibrarySection.QUEUE -> QueueScreen(onPlay, onShowPlayer, width, bar)
+
                         LibrarySection.HISTORY -> HistoryScreen(onPlay, width, bar)
+
                         LibrarySection.BOOKMARKS -> BookmarksScreen(onPlay, onPlayFrom, width, bar)
+
                         LibrarySection.PLAYLISTS -> PlaylistsScreen(onPlay, width, bar)
+
                         LibrarySection.TORRENTS -> TorrentsScreen(width, bar)
+
                         LibrarySection.DOWNLOADS -> DownloadsScreen(onPlay, width, bar)
-                        LibrarySection.VIDEOS, LibrarySection.MUSIC -> MediaPageScreen(checkNotNull(shown.family), bar.title, collection, tracking::setStatus, tracking::turnSfwOff, width, bar.onBack, onPlay)
+
+                        LibrarySection.VIDEOS, LibrarySection.MUSIC -> MediaPageScreen(checkNotNull(shown.family), bar.title, collection, tracking::setStatus, tracking::pickLists, tracking::turnSfwOff, width, bar.onBack, onPlay)
+
                         LibrarySection.TELEGRAM -> TelegramPageScreen(bar.title, tracking::turnSfwOff, width, bar.onBack, onPlay)
+
                         else -> TrackingScreen(CollectionList(family = shown.family), width, bar, onPlay, viewModel::setTag, startSearch = searchAll, onSearchStarted = { searchAll = false })
                     }
                 }
             },
         )
+    }
+    tracked.firstOrNull { SubKey(it.source, it.seriesId) == collection.listing }?.let { work ->
+        AddToListDialog(lists.orEmpty(), work.tagList.toSet(), { list, on -> tracking.setInList(work, list, on) }, { tracking.addToNewList(work, it) }) { tracking.pickLists(null) }
     }
 }
 

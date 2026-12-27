@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.AnimationsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionIntensityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionScopePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CoverColoursPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GesturesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
@@ -168,6 +169,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_license_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_source
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.aniskip_enable
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.aniskip_enable_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_cover_colours
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_cover_colours_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_images_avatars
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_images_banners
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_images_hint
@@ -837,6 +840,8 @@ class Setting private constructor(
         val extManualTitle = add(SettingsSection.MANUAL_INSTALL, CoreRes.string.ext_manual_title)
 
         val appearancePalette = add(SettingsSection.THEME, CoreRes.string.appearance_palette, CoreRes.string.appearance_palette_hint, pref = ThemePalettePref)
+
+        val appearanceCoverColours = add(SettingsSection.THEME, CoreRes.string.appearance_cover_colours, CoreRes.string.appearance_cover_colours_hint, pref = CoverColoursPref)
 
         // why: one of the theme's previews, so it is listed with them; it alone syncs, and the line under the previews says so
         val a11yHighContrast = add(SettingsSection.THEME, CoreRes.string.a11y_high_contrast, CoreRes.string.a11y_high_contrast_hint, pref = HighContrastPref, words = CoreRes.string.settings_words_accessibility, apart = true)

@@ -64,7 +64,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.family
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
@@ -107,6 +106,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberFilterTap
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_delete_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_delete_body_uncounted
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_delete_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_name
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_audiobooks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_books
@@ -137,12 +143,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_score
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_updated
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_delete
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_delete_body
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_delete_body_uncounted
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_delete_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_name
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watching
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -231,8 +231,8 @@ private val TrackSort.label: StringResource get() = when (this) {
     TrackSort.ADDED -> Res.string.tracking_sort_added
 }
 
-/** The section this list is the page of. */
-private val CollectionList.section: LibrarySection get() = LibrarySection.entries.firstOrNull { it.family != null && it.family == family } ?: LibrarySection.WORKS
+/** The section this list is the page of, or stands in. */
+private val CollectionList.section: LibrarySection get() = if (tag != null) LibrarySection.LISTS else LibrarySection.entries.firstOrNull { it.family != null && it.family == family } ?: LibrarySection.WORKS
 
 /** What the list is called: its tag, its status in the words of [type], its type of media, or All works. */
 @Composable
@@ -280,8 +280,8 @@ internal fun CollectionContinue(items: List<ContinueItem>, state: TrackingUiStat
 
 /**
  * The saved works of [list] (docs/library.md): a Continue row of what was opened last, over a poster grid, both as the content gate leaves them. The search, the filters (media, status, tag and source, each
- * offered when it has something to choose), a sort and Statistics work on the saved works alone. An entry to continue goes to [onPlay]. A tag's list also
- * renames and deletes the tag (docs/backup.md); [onTag] moves to the renamed tag, or away (null) once the tag is gone. With [startSearch] the list opens on its search, and [onSearchStarted] says it did.
+ * offered when it has something to choose), a sort and Statistics work on the saved works alone. An entry to continue goes to [onPlay]. One of the user's
+ * lists, which is a tag, is also pinned, renamed and deleted here; [onTag] moves to the renamed one, or away (null) once it is gone. With [startSearch] the list opens on its search, and [onSearchStarted] says it did.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -293,9 +293,8 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val state = remember(stored, gate) { stored.shown(gate) }
     val tag = list.tag
     val onTagNow by rememberUpdatedState(onTag)
-    DisposableEffect(rows, tag) {
-        val current = rows
-        if (tag != null && current != null && tag !in trackTags(current)) onTagNow(null)
+    DisposableEffect(rows, stored.marks, tag) {
+        if (tag != null && rows != null && !stored.hasList(tag)) onTagNow(null)
         onDispose {}
     }
     val scope = rememberCoroutineScope()
@@ -357,7 +356,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val editor: @Composable () -> Unit = { CollectionFilterPanel(offers, draft ?: filter.facets, tap, type, state.installed, viewModel::edit) }
     Column(Modifier.fillMaxSize()) {
         AppBar(title, bar.onBack, filters = chips.takeIf { statuses.isNotEmpty() && !underBar }, search = search.spec(stringResource(Res.string.tracking_search, searched), toggle = searching), scroll = scroll, under = under) {
-            CollectionActions(sort, viewModel::sortBy, action.takeUnless { underBar }, { viewModel.showStats(true) }, statsEnabled = !blocked, onRename = { viewModel.renaming(true) }.takeIf { tag != null }, onDelete = { viewModel.deleting(true) }.takeIf { tag != null })
+            CollectionActions(sort, viewModel::sortBy, action.takeUnless { underBar }, { viewModel.showStats(true) }, statsEnabled = !blocked, listActions = if (tag == null) null else ListActions(stored.marks[tag]?.pinned == true, { viewModel.pinList(tag, it) }, { viewModel.renaming(true) }) { viewModel.deleting(true) })
         }
         val grid = rememberLazyGridState()
         ScrollToTopOnReselect(LibraryRoute, grid)
@@ -377,7 +376,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 shown.isEmpty() -> Column(Modifier.fillMaxSize()) {
                     if (continuing.isNotEmpty()) Box(Modifier.padding(start = margin, end = margin, top = Spacing.sm)) { continueRow() }
                     if (all.isEmpty()) {
-                        GateOrEmpty(stored.hiddenBy(gate, list), viewModel::turnSfwOff) { EmptyState(list.section.icon, stringResource(Res.string.tracking_empty)) }
+                        GateOrEmpty(stored.hiddenBy(gate, list), viewModel::turnSfwOff) { EmptyState(list.section.icon, stringResource(if (tag == null) Res.string.tracking_empty else Res.string.lists_empty)) }
                     } else {
                         EmptyState(
                             list.section.icon,
@@ -396,7 +395,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                             item("works", { GridItemSpan(maxLineSpan) }, contentType = "heading") { CollectionHeading(worksCount(family, shown.size), Modifier.padding(top = Spacing.lg + Spacing.xs, bottom = Spacing.sm)) }
                         }
                         items(shown, key = { "${it.source}/${it.seriesId}" }, contentType = { "work" }) { w ->
-                            TrackedCard(w, type, state.reading[SubKey(w.source, w.seriesId)], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR) { s -> viewModel.setStatus(w, s) }
+                            TrackedCard(w, type, state.reading[SubKey(w.source, w.seriesId)], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR, { viewModel.pickLists(w) }) { s -> viewModel.setStatus(w, s) }
                         }
                     }
                     ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
@@ -423,7 +422,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     if (!wide && draft != null) FilterEditorSheet(COLLECTION_TAG, tap, { tap = it }, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor, intro = viewPanel) { editor() }
     if (tag != null && state.renaming) {
         PlaylistNameDialog(
-            stringResource(Res.string.tracking_tag_rename),
+            stringResource(Res.string.lists_rename),
             tag,
             stringResource(CoreRes.string.common_save),
             Icons.Default.Check,
@@ -434,14 +433,14 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 }
             },
             { viewModel.renaming(false) },
-            label = stringResource(Res.string.tracking_tag_name),
+            label = stringResource(Res.string.lists_name),
         )
     }
     if (tag != null && state.deleting) {
         ConfirmDialog(
-            title = stringResource(Res.string.tracking_tag_delete_title, tag),
-            // why: the tag also leaves the works the content gate hides, so a count of the shown ones would be wrong
-            text = if (rows.orEmpty().count { tag in it.tagList } > all.size) stringResource(Res.string.tracking_tag_delete_body_uncounted) else pluralStringResource(Res.plurals.tracking_tag_delete_body, all.size, all.size),
+            title = stringResource(Res.string.lists_delete_title, tag),
+            // why: the works the content gate hides leave the list too, so a count of the shown ones would be wrong
+            text = if (rows.orEmpty().count { tag in it.tagList } > all.size) stringResource(Res.string.lists_delete_body_uncounted) else pluralStringResource(Res.plurals.lists_delete_body, all.size, all.size),
             confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
             onConfirm = {
@@ -458,9 +457,12 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
 /** The page of this work. */
 internal fun TrackedWork.route(): SeriesRoute = SeriesRoute(source, seriesId, title, poster)
 
-/** What a list of the collection does as a whole: its sort, its [filter] when the bar has the room for it, Statistics, and a tag's rename and delete. */
+/** What one of the user's lists does as a whole: a pin ([pinned] or not), a new name, and its deletion. */
+private class ListActions(val pinned: Boolean, val onPin: (Boolean) -> Unit, val onRename: () -> Unit, val onDelete: () -> Unit)
+
+/** What a list of the collection does as a whole: its sort, its [filter] when the bar has the room for it, Statistics, and what one of the user's own does ([listActions]). */
 @Composable
-private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, filter: (@Composable () -> Unit)?, onStats: () -> Unit, statsEnabled: Boolean, onRename: (() -> Unit)?, onDelete: (() -> Unit)?) {
+private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, filter: (@Composable () -> Unit)?, onStats: () -> Unit, statsEnabled: Boolean, listActions: ListActions?) {
     var sorting by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     val sortLabel = stringResource(Res.string.tracking_sort)
@@ -484,8 +486,11 @@ private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, filt
                 action()
             }
             OverflowItem(stringResource(Res.string.tracking_stats), Icons.Outlined.Insights, enabled = statsEnabled) { act(onStats) }
-            if (onRename != null) OverflowItem(stringResource(Res.string.tracking_tag_rename), Icons.Outlined.Edit) { act(onRename) }
-            if (onDelete != null) OverflowItem(stringResource(Res.string.tracking_tag_delete), Icons.Outlined.Delete) { act(onDelete) }
+            if (listActions != null) {
+                PinItem(listActions.pinned) { act { listActions.onPin(it) } }
+                OverflowItem(stringResource(Res.string.lists_rename), Icons.Outlined.Edit) { act(listActions.onRename) }
+                OverflowItem(stringResource(Res.string.lists_delete), Icons.Outlined.Delete) { act(listActions.onDelete) }
+            }
         }
     }
 }

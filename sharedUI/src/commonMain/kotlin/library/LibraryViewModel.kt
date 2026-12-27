@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 
 /**
  * What Library's two panes keep (docs/ui.md): [picked] is the section chosen since the app started (null shows the start section), [onSection] is whether the
- * detail pane is showing on a one-pane window (false is the list), and [tag] is the tag whose list [LibrarySection.TRACKING] shows, or null for the works in progress.
+ * detail pane is showing on a one-pane window (false is the list), and [tag] is the user's list that [LibrarySection.LISTS] shows, or null for the page of them all.
  * [start] is the section Library opens on.
  */
 @Immutable
@@ -82,8 +82,13 @@ internal class LibraryViewModel(
     val counts: StateFlow<LibraryCounts> = combine(media.counts(), torrents, telegram.state, telegram.picks) { kept, torrents, state, picks -> LibraryCounts(kept, torrents.takeIf { engine.available }, picks.size.takeIf { state != TelegramState.Unavailable }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), LibraryCounts(torrents = 0.takeIf { engine.available }))
 
-    /** Shows [section]'s page. */
+    /** Shows [section]'s page; My lists opens on all of them, whichever was open in it. */
     fun select(section: LibrarySection) {
+        if (section == LibrarySection.LISTS) tag.value = null
+        show(section)
+    }
+
+    private fun show(section: LibrarySection) {
         picked.value = section.name
         onSection.value = true
     }
@@ -93,16 +98,15 @@ internal class LibraryViewModel(
         onSection.value = false
     }
 
-    /** Opens the list of [tag]. */
+    /** Opens the user's list [tag]. */
     fun pickTag(tag: String) {
         this.tag.value = tag
-        select(LibrarySection.TRACKING)
+        show(LibrarySection.LISTS)
     }
 
-    /** Follows the tag of the open list to its new name [tag], or to every work once the tag is gone (null). */
+    /** Follows the open list to its new name [tag], or goes back to all of them (null), as when it is gone. */
     fun setTag(tag: String?) {
         this.tag.value = tag
-        if (tag == null) picked.value = LibrarySection.WORKS.name
     }
 
     /** Imports the book file [bytes] (named [fileName]) into the local books and says how it went. */

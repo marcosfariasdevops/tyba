@@ -67,7 +67,7 @@ internal val conditionalSettings = setOf(
 class SettingsInventoryTest : UiTest() {
     // why: written out, so a setting that goes missing, moves or shows up twice is a change someone made on purpose
     private val inventory = mapOf(
-        SettingsSection.THEME to listOf("appearance_palette", "a11y_high_contrast", "appearance_mode"),
+        SettingsSection.THEME to listOf("appearance_palette", "appearance_cover_colours", "a11y_high_contrast", "appearance_mode"),
         SettingsSection.LAYOUT to listOf("appearance_interface", "close_minimizes"),
         SettingsSection.ACCESSIBILITY to listOf("lang_title", "a11y_animations", "a11y_cc_cc", "a11y_cc_intensity", "a11y_cc_scope"),
         SettingsSection.SCREEN_LAYOUTS to listOf("appearance_screen_feed", "appearance_screen_feed_comics", "appearance_screen_history", "appearance_screen_downloads", "appearance_screen_browse", "appearance_screen_channel", "appearance_screen_remote_playlist", "appearance_screen_playlists", "appearance_screen_playlist", "appearance_screen_subscriptions", "appearance_screen_groups", "appearance_screen_series", "appearance_screen_search"),
