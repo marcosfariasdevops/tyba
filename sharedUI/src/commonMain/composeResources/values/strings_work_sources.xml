@@ -18,4 +18,16 @@
     <string name="work_source_remove_title">Remove %1$s from this work?</string>
     <string name="work_source_remove_body">What you watched or read there stays in your history. You can add it again later.</string>
     <string name="work_source_remove_confirm">Remove</string>
+    <string name="work_source_add">Add source</string>
+    <string name="work_source_add_menu">Add another source</string>
+    <string name="work_add_title">Add a source</string>
+    <string name="work_add_help">Pick the result that is this same work.</string>
+    <string name="work_add_search">Search your sources</string>
+    <string name="work_add_type_only">%1$s only</string>
+    <string name="work_add">Add</string>
+    <string name="work_add_from">Add %1$s from %2$s</string>
+    <string name="work_add_none">Nothing found. Try another title.</string>
+    <string name="work_add_no_sources">None of these sources can be searched.</string>
+    <string name="work_add_failed">Could not search %1$s.</string>
+    <string name="work_add_match">Add %1$s</string>
 </resources>

@@ -17,4 +17,16 @@
     <string name="work_source_remove_title">要从此作品中移除 %1$s 吗？</string>
     <string name="work_source_remove_body">你在那里看过或读过的内容仍保留在历史记录中。之后可以重新添加。</string>
     <string name="work_source_remove_confirm">移除</string>
+    <string name="work_source_add">添加来源</string>
+    <string name="work_source_add_menu">添加其他来源</string>
+    <string name="work_add_title">添加来源</string>
+    <string name="work_add_help">选择与此作品相同的结果。</string>
+    <string name="work_add_search">搜索你的来源</string>
+    <string name="work_add_type_only">仅%1$s</string>
+    <string name="work_add">添加</string>
+    <string name="work_add_from">从 %2$s 添加 %1$s</string>
+    <string name="work_add_none">未找到结果。请尝试其他标题。</string>
+    <string name="work_add_no_sources">这些来源都不支持搜索。</string>
+    <string name="work_add_failed">无法搜索 %1$s。</string>
+    <string name="work_add_match">添加 %1$s</string>
 </resources>

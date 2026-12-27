@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.frequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
@@ -83,6 +84,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_unnamed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_to
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_to
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_source_add_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackStatusLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -175,7 +177,7 @@ internal fun seriesDetail(
                 series?.type == ContentType.MUSIC -> listOf(shuffle(body, events.playAll))
                 else -> emptyList()
             },
-            overflow = overflow(state, body, isLocal, isTorrent, events) + if (state.blurred(route.source)) emptyList() else links(state, events),
+            overflow = overflow(state, body, isLocal, isTorrent, events) + if (state.blurred(route.source)) emptyList() else links(state, isLocal, events),
         ),
         if (isLocal) bookProgress(state, body) else progress(state, body),
         about(route, state, body, title, events, sources),
@@ -360,9 +362,11 @@ private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, i
 
 /** Joining the work to others and to a tracker's entry; both name it, so a blurred page has neither. */
 @Composable
-private fun links(state: SeriesUiState, events: SeriesDetailEvents): List<DetailAction> {
+private fun links(state: SeriesUiState, isLocal: Boolean, events: SeriesDetailEvents): List<DetailAction> {
     val mediaLink = DetailAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { events.show(SeriesDialog.LINK) }
-    return listOf(mediaLink) + if (state.tracked?.type in TRACKER_TYPES) trackerLinks(state.items, events.linkTracker) else emptyList()
+    // why: a work of several sources has this in their list, only a shelf merges the entries of its sources, and a book on this device is no series of a source
+    val source = if (state.work.sources?.isEmpty() == true && state.info?.series?.type?.shelved == true && !isLocal) DetailAction(stringResource(Res.string.work_source_add_menu), Icons.Default.Add) { events.show(SeriesDialog.ADD_SOURCE) } else null
+    return listOfNotNull(source, mediaLink) + if (state.tracked?.type in TRACKER_TYPES) trackerLinks(state.items, events.linkTracker) else emptyList()
 }
 
 @Composable

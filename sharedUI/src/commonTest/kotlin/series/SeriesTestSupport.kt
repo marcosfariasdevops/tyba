@@ -46,6 +46,7 @@ internal fun testSeriesViewModel(
     graph.get(),
     graph.get(),
     graph.get(),
+    graph.browse,
     graph.scope,
     route,
     handle,

@@ -209,7 +209,7 @@ internal fun SeriesScreen(
     val work = seriesWork(state.work, settings.sources, sourcesPage)
     // why: until it is known whose entries they are the page would ask its own source for a list it may not show
     val body = rememberSeriesBody(viewModel.sections, items, route.source, route.seriesId, info.takeIf { state.work.ready }, state.reload, series?.type ?: tracked?.type, selectable = true, pending = state.items.pending, continuing = state.continuing?.item?.itemId, work = work) { viewModel.settled() }
-    val sources = detailSources(state, body, sourcesPage, viewModel.work) { viewModel.show(SeriesDialog.SOURCES) }
+    val sources = detailSources(state, body, sourcesPage, viewModel.work, { viewModel.show(SeriesDialog.SOURCES) }) { viewModel.show(SeriesDialog.ADD_SOURCE) }
     val shelfState = body.shelfState
     // why: a volume dialog holds the shelf's own volumes and the picked chapters, which a saved state cannot hold, so the page keeps it
     var volumeDialog by remember(route) { mutableStateOf<VolumeDialog?>(null) }
@@ -385,6 +385,7 @@ internal fun SeriesScreen(
     VolumeDialogs(viewModel.volumeEvents, body, volumeDialog) { volumeDialog = it }
     val blurred = state.blurred(route.source)
     SeriesSourcesDialogs(sourcesPage, state, body, viewModel.work, sources?.takeIf { state.shows(SeriesDialog.SOURCES) && !blurred }, { viewModel.hide(SeriesDialog.SOURCES) }, onPlay)
+    if (state.shows(SeriesDialog.ADD_SOURCE) && !blurred) AddSourceDialogs(sourcesPage, state, body, viewModel.work, viewModel.sourceSearch) { viewModel.hide(SeriesDialog.ADD_SOURCE) }
     val name = (series?.title ?: route.title.orEmpty()).let { if (blurred) it.masked() else it }
     if (state.shows(SeriesDialog.COVER) && !blurred) {
         CoverViewer(
