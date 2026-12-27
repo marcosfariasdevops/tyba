@@ -186,8 +186,8 @@ public interface TranslationProviders {
     /**
      * Tests [draft] as it is, saved or not, and says how far it is; to stop collecting stops the request. It first asks for the models (`GET /models`), then, if the draft
      * names one, for a short sentence, which counts toward the daily limit. A provider that lists no models still passes when its model answers. The person asked for it, so
-     * an outside service needs no consent for it: none of their text is sent. A draft of a saved provider that keeps its key and host is tested with that key, and its
-     * outcome is the provider's new health.
+     * an outside service needs no consent for it: none of their text is sent. A draft of a saved provider that keeps its key and host is tested with that key; when it
+     * also keeps its address and model, the outcome is the provider's new health.
      */
     public fun test(draft: ProviderDraft): Flow<ProviderTest>
 

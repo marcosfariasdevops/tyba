@@ -250,7 +250,7 @@ public class MetadataTranslator internal constructor(
         val before = fields.value[key]?.takeIf { it.text == input.text && it.language == input.source && it.target == input.target }
         val joined = lock.withLock { pending(Ask(key.field, input)) != null }
         when {
-            !joined && (!auto || lock.withLock { key in declined }) -> put(key, if (before?.status == FieldStatus.FAILED) before else idle)
+            !joined && (!auto || lock.withLock { key in declined }) -> put(key, if (before?.status == FieldStatus.FAILED && !lock.withLock { leftBehind(before, rules.provider) }) before else idle)
 
             !joined && lock.withLock { paused(rules.provider) } -> put(key, idle.copy(status = FieldStatus.FAILED, failure = TranslationFailure.NO_ANSWER))
 
@@ -358,8 +358,8 @@ public class MetadataTranslator internal constructor(
             job.join()
             lock.withLock {
                 request = null
-                // why: a request that was cancelled or broke leaves nobody waiting
-                batch.filterNot { it.done.isCompleted }.forEach { finish(it) { now -> now.idle() } }
+                // why: a request that was cancelled or broke leaves nobody waiting, but for what waits for another provider
+                batch.filter { !it.done.isCompleted && running[it.ask] === it }.forEach { finish(it) { now -> now.idle() } }
             }
         }
     }
@@ -395,7 +395,7 @@ public class MetadataTranslator internal constructor(
     private suspend fun ask(batch: List<Wanted>) {
         if (batch.size > 1) {
             when (val answer = attempt(batch)) {
-                is TranslationAnswer.Failed -> return fail(batch, answer.reason)
+                is TranslationAnswer.Failed -> return fail(batch, answer)
 
                 is TranslationAnswer.Translated -> {
                     val texts = textsOf(answer.result.text, batch.size)
@@ -408,7 +408,7 @@ public class MetadataTranslator internal constructor(
             if (lock.withLock { w.fields.isEmpty() }) return@forEachIndexed
             when (val answer = attempt(listOf(w))) {
                 is TranslationAnswer.Translated -> store(w, answer.result.text, answer.result)
-                is TranslationAnswer.Failed -> return fail(batch.drop(i), answer.reason)
+                is TranslationAnswer.Failed -> return fail(batch.drop(i), answer)
             }
         }
     }
@@ -450,7 +450,7 @@ public class MetadataTranslator internal constructor(
         )
         // why: what the person stopped waiting for is neither shown nor kept
         if (lock.withLock { wanted.fields.isEmpty() }) return
-        if (!keep(owner.field, entry)) return fail(listOf(wanted), TranslationFailure.NO_ANSWER)
+        if (!keep(owner.field, entry)) return fail(listOf(wanted), TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, result.provider))
         lock.withLock {
             pause = null
             finish(wanted) { done(entry) }
@@ -495,14 +495,32 @@ public class MetadataTranslator internal constructor(
         }
     }
 
-    private suspend fun fail(batch: List<Wanted>, reason: TranslationFailure) {
+    private suspend fun fail(batch: List<Wanted>, answer: TranslationAnswer.Failed) {
         if (batch.isEmpty()) return
         val provider = prefs.translationProviderInUse()
         lock.withLock {
-            if (reason == TranslationFailure.NO_ANSWER) pause = Pause(clock() + PAUSE_MILLIS, provider, sender.restarts.value)
-            batch.forEach { w -> finish(w) { it.failed(reason) } }
+            if (answer.reason == TranslationFailure.NO_ANSWER) pause = Pause(clock() + PAUSE_MILLIS, answer.provider, sender.restarts.value)
+            val switched = answer.reason == TranslationFailure.NO_ANSWER && provider != answer.provider
+            batch.forEach { w -> if (switched) askAnew(w) else finish(w) { it.failed(answer.reason) } }
         }
     }
+
+    /** Puts [wanted] back in the queue, for the provider that is in use now; a text that nobody shows or pressed for any more is let go. Runs under [lock]. */
+    private fun askAnew(wanted: Wanted) {
+        if (running[wanted.ask] !== wanted) return
+        if (!wanted.pressed) {
+            val (shown, gone) = wanted.fields.partition { it in watchers }
+            gone.forEach { key -> settle(key, wanted) { it.idle() } }
+            wanted.fields.clear()
+            wanted.fields += shown
+        }
+        if (wanted.fields.isEmpty()) return finish(wanted) { it.idle() }
+        running.remove(wanted.ask)
+        waiting[wanted.ask] = wanted
+    }
+
+    /** Whether [failed] is a failure of another provider than [provider]. Read under [lock]. */
+    private fun leftBehind(failed: FieldTranslation, provider: StoredProvider?): Boolean = failed.failure == TranslationFailure.NO_ANSWER && pause?.provider != provider
 
     private fun finish(wanted: Wanted, state: (FieldTranslation) -> FieldTranslation) {
         wanted.fields.toSet().forEach { key -> settle(key, wanted, state) }

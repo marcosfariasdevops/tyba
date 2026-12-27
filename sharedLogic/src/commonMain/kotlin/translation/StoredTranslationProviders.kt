@@ -79,7 +79,7 @@ internal class StoredTranslationProviders(
     }
 
     private sealed interface Start {
-        /** [known] is whether the outcome tells of a saved provider: the draft keeps its server and its key. */
+        /** [known] is whether the outcome tells of a saved provider: the draft keeps its address, model and key. */
         class Ready(val to: Destination, val known: Boolean) : Start
 
         class Not(val problem: DraftProblem) : Start
@@ -89,15 +89,8 @@ internal class StoredTranslationProviders(
     private suspend fun start(draft: ProviderDraft): Start = prefs.atOnce {
         val before = draft.id?.let { find(it) ?: return@atOnce Start.Not(DraftProblem.GONE) }
         draft.problem(before, saving = false)?.let { return@atOnce Start.Not(it) }
-        val provider = StoredProvider(
-            before?.id ?: draftUsageId(draft.baseUrl),
-            draft.name.ifEmpty { providerHost(draft.baseUrl).orEmpty() },
-            draft.baseUrl,
-            draft.model,
-            draft.modelName,
-            draft.external,
-        )
-        val known = before != null && sameServer(before.baseUrl, draft.baseUrl) && draft.key?.secret == null && (draft.key != null) == (before.keyName != null)
+        val provider = draft.stored(before).copy(id = before?.id ?: draftUsageId(draft.baseUrl), name = draft.name.ifEmpty { providerHost(draft.baseUrl).orEmpty() })
+        val known = before != null && before.baseUrl == draft.baseUrl && before.model == draft.model && draft.key?.secret == null && (draft.key != null) == (before.keyName != null)
         val typed = draft.key?.secret
         when {
             draft.key == null || typed != null -> Start.Ready(Destination(provider, typed), known)

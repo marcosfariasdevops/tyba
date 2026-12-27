@@ -37,7 +37,8 @@ internal class TranslationResult(val text: String, val model: String, val provid
 internal sealed interface TranslationAnswer {
     class Translated(val result: TranslationResult) : TranslationAnswer
 
-    class Failed(val reason: TranslationFailure) : TranslationAnswer
+    /** [provider] is the one that was in use for the request, which may be another by now. */
+    class Failed(val reason: TranslationFailure, val provider: StoredProvider?) : TranslationAnswer
 }
 
 /** Sends text to the provider in use, within the requests of the day, and notes how it went. */
@@ -51,12 +52,11 @@ internal class TranslationSender(private val prefs: PrefStore, private val engin
 
     /** Translates [request] with the provider in use; without the person's permission or its key it is not asked. */
     suspend fun attempt(request: TranslationRequest): TranslationAnswer {
-        val none = TranslationAnswer.Failed(TranslationFailure.NO_ANSWER)
-        if (request.text.isBlank() || request.source.isBlank() || request.target.isBlank()) return none
-        val to = destination() ?: return none
-        val answer = send(request, to) ?: return TranslationAnswer.Failed(TranslationFailure.LIMIT)
+        val to = if (request.text.isBlank() || request.source.isBlank() || request.target.isBlank()) null else destination()
+        if (to == null) return TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, prefs.translationProviderInUse())
+        val answer = send(request, to) ?: return TranslationAnswer.Failed(TranslationFailure.LIMIT, to.provider)
         note(to.provider, answer)
-        val given = (answer as? ProviderAnswer.Given)?.value ?: return none
+        val given = (answer as? ProviderAnswer.Given)?.value ?: return TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, to.provider)
         val model = given.model?.takeIf { it != to.provider.model } ?: to.provider.modelName
         return TranslationAnswer.Translated(TranslationResult(given.text, model, to.provider))
     }
@@ -68,10 +68,10 @@ internal class TranslationSender(private val prefs: PrefStore, private val engin
         return if (reserve(to.provider)) engine.translate(request, to) else null
     }
 
-    /** Keeps how a request to [asked] went as its health, unless it was deleted or moved to another server since. */
+    /** Keeps how a request to [asked] went as its health, unless it was deleted or has another address, model or key since. */
     suspend fun note(asked: StoredProvider, answer: ProviderAnswer<*>) = prefs.atOnce {
         val now = prefs.translationProviders().firstOrNull { it.id == asked.id }
-        if (now == null || !sameServer(now.baseUrl, asked.baseUrl)) return@atOnce
+        if (now == null || !now.answersFor(asked)) return@atOnce
         val problem = (answer as? ProviderAnswer.Refused)?.problem
         val before = prefs.translationHealth(asked.id)
         val since = before?.sinceMillis?.takeIf { problem != null && before.problem != null } ?: clock()

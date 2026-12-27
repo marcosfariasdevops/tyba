@@ -27,6 +27,9 @@ internal data class StoredProvider(
 ) {
     val ready: Boolean get() = saved(inUse = false, health = null).ready
 
+    /** Whether what [asked], this provider at another time, answered tells of this one: the address, the model and the key are the same. */
+    fun answersFor(asked: StoredProvider): Boolean = baseUrl == asked.baseUrl && model == asked.model && keyVersion == asked.keyVersion && keySaved == asked.keySaved
+
     fun saved(inUse: Boolean, health: ProviderHealth?): SavedProvider = SavedProvider(id, name, baseUrl, model, modelName, external, keyName?.let { ProviderKey(it, keyVersion, keySaved) }, allowedAtMillis, inUse, health)
 }
 
