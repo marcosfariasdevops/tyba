@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -59,6 +60,15 @@ class SyncSelectionTest {
         }
         sw.selection.exchange("peer").caughtUp(SyncType.QUEUE.tables.toSet())
         assertEquals(setOf(SyncType.FEED), sw.of().refetchTypes)
+    }
+
+    @Test fun aSwitchThatFailsHoldsNoSessionBack() = runTest {
+        val sw = Switches()
+        val failing = SyncSelection(sw.library.prefs, sw.library.clock, sw.store) { throw IllegalStateException("no members") }
+        failing.setSyncs(SyncType.HISTORY, false)
+        assertFailsWith<IllegalStateException> { failing.setSyncs(SyncType.HISTORY, true) }
+        assertTrue(sw.store.returning.value.isEmpty())
+        assertTrue(SyncType.HISTORY.tables.none { it in sw.of().tables })
     }
 
     @Test fun everythingTravelsByDefault() = runTest {

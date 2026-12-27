@@ -373,12 +373,14 @@ class SyncLogWalkTest {
         val (a, b) = group("a", "b")
         a.selection.setSyncs(SyncType.HISTORY, false)
         val link = Link(scope, a, b)
+        a.follow("before")
+        settled(a, b)
         a.selection.setSyncs(SyncType.HISTORY, true)
         a.follow("between")
         a.selection.setSyncs(SyncType.HISTORY, false)
         a.follow("after")
         settled(a, b)
-        assertEquals(setOf("between", "after"), b.db.subscriptions().list().map { it.creatorId }.toSet())
+        assertEquals(setOf("before", "between", "after"), b.db.subscriptions().list().map { it.creatorId }.toSet())
         link.drop()
     }
 
