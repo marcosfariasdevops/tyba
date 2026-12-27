@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -29,6 +30,14 @@ class TranslationHistoryTest {
             val dao = db.translationHistory()
             val first = TranslationHistory("one", "source", "work", "series", "title", "Original", "Source text", "ja", "en", 100, "provider", "model", "alias", "version", "Translated")
             val second = first.copy(id = "two", createdAtMillis = 101, model = "new model", credentialAlias = null, credentialVersion = null, result = "Again")
+            assertFailsWith<IllegalArgumentException> { first.copy(credentialVersion = null) }
+            assertFailsWith<IllegalArgumentException> { first.copy(credentialAlias = null) }
+            assertFailsWith<IllegalArgumentException> { first.copy(credentialVersion = " ") }
+            assertFailsWith<IllegalArgumentException> { first.copy(credentialAlias = "") }
+            val keyless = first.copy(id = "keyless", credentialAlias = null, credentialVersion = null)
+            dao.record(keyless, "local")
+            assertEquals(keyless, dao.cached("local"))
+            dao.delete(keyless.id)
             dao.record(first, "cache-key")
             assertEquals(first, dao.cached("cache-key"))
             dao.record(second, "cache-key")
