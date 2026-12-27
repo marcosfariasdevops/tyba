@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
@@ -207,5 +208,56 @@ class WorkSourcesSyncTest {
         assertNull(a.saved("x"))
         assertNull(b.saved("x"))
         assertEquals(listOf("ty"), b.saved("y")?.tagList)
+    }
+
+    @Test fun aReplaceBringsTheHomesOfItsBackupToEveryDevice() = runTest {
+        val a = workDevice("a")
+        val b = workDevice("b")
+        shared(a, b, "x", "y")
+        a.save("z", "tz")
+        a.works.join(series("z"), series("w"))
+        settle(a, b)
+        val before = a.homes() to a.library.db.tracked().list().toSet()
+        val backup = a.library.backup.export()
+        b.works.join(series("z"), series("x"))
+        settle(a, b)
+        assertEquals(setOf("z"), b.homes().values.toSet())
+        a.library.backup.restore(backup, RestoreMode.REPLACE)
+        settle(a, b)
+        assertEquals(a.state(), b.state())
+        assertEquals(before, a.homes() to a.library.db.tracked().list().toSet())
+        assertEquals(listOf("tag"), b.tagsOfWork("y"))
+        assertEquals(listOf("tz"), b.saved("z")?.tagList)
+    }
+
+    @Test fun aNewOrderFromBeforeAReplaceDoesNotUndoItsHomes() = runTest {
+        val a = workDevice("a")
+        val b = workDevice("b")
+        shared(a, b, "x", "y")
+        val backup = a.library.backup.export()
+        a.works.removeSource(series("x").key, series("x").key)
+        a.works.join(series("y"), series("z"))
+        settle(a, b)
+        a.library.backup.restore(backup, RestoreMode.REPLACE)
+        b.works.reorder(series("y").key, listOf(series("z").key, series("y").key))
+        settle(a, b)
+        assertEquals(a.state(), b.state())
+        assertEquals("x", a.homes()["y"])
+        assertEquals(listOf("tag"), b.tagsOfWork("y"))
+    }
+
+    @Test fun aReplaceFromBeforeAnyJoinTakesThemApartOnEveryDevice() = runTest {
+        val a = workDevice("a")
+        val b = workDevice("b")
+        a.save("x", "tx")
+        a.save("y", "ty")
+        val backup = a.library.backup.export()
+        a.works.join(series("x"), series("y"))
+        settle(a, b)
+        a.library.backup.restore(backup, RestoreMode.REPLACE)
+        settle(a, b)
+        assertEquals(a.state(), b.state())
+        assertEquals(emptyMap(), b.homes())
+        assertEquals(listOf("tx") to listOf("ty"), b.saved("x")?.tagList to b.saved("y")?.tagList)
     }
 }

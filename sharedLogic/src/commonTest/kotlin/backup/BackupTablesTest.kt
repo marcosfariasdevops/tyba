@@ -123,7 +123,7 @@ private val rows: Map<String, suspend TestGraph.() -> Set<Any>> = mapOf(
     "tracked" to { db.tracked().list().toSet() },
     "customVolumes" to { db.customVolumes().listAll().toSet() },
     "seriesGrouping" to { db.seriesGrouping().listAll().toSet() },
-    "workSources" to { db.workSources().listAll().toSet() },
+    "workSources" to { db.workSources().listAll().map { it.copy(homeAtMillis = 0) }.toSet() },
     "entryPlaces" to { db.entryPlaces().listAll().toSet() },
     "pendingProgress" to { db.pendingProgress().list().toSet() },
     "trackerRecords" to { db.trackerRecords().list().toSet() },
@@ -292,8 +292,14 @@ class BackupTablesTest {
         val bytes = src.backup.export()
         dst.backup.restore(bytes, RestoreMode.MERGE)
         assertEquals(mapOf("x" to "y", "y" to "y", "z" to "w", "w" to "w", "q" to "w"), dst.db.workSources().listAll().associate { it.seriesId to it.homeSeriesId })
+        assertEquals(21, dst.db.workSources().get("rss", "z")?.homeAtMillis, "a merge keeps the time of the backup")
+        val latest = 5_000_000L
+        dst.db.workSources().upsertAll(listOf(workSource("late", "late", at = latest - 1)))
         dst.backup.restore(bytes, RestoreMode.REPLACE)
-        assertEquals(src.db.workSources().listAll().toSet(), dst.db.workSources().listAll().toSet())
+        val replaced = dst.db.workSources().listAll()
+        assertEquals(src.db.workSources().listAll().map { it.copy(homeAtMillis = 0) }.toSet(), replaced.map { it.copy(homeAtMillis = 0) }.toSet())
+        assertEquals(1, replaced.map { it.homeAtMillis }.toSet().size, "a replace gives every home one time")
+        assertTrue(replaced.first().homeAtMillis > latest, "later than the homes it replaces")
     }
 
     private suspend fun TestGraph.link(name: String, vararg refs: String, at: Long = 0): Long {
