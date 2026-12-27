@@ -9,6 +9,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -40,15 +41,19 @@ class TranslationSettingsViewModelTest {
         val model = TranslationSettingsViewModel(graph.get<TranslationProvider>(), graph.db.translationHistory())
         val endpoint = TranslationEndpoint("https://example.org/v1", "model", allowExternal = true)
         model.configure(endpoint, "Office", "first-token")
+        model.state.first { it.configuration != null }
         assertEquals(0, requests)
         val version = assertNotNull(model.state.value.configuration?.credentialVersion)
         model.configure(endpoint, "Office", "second-token")
+        model.state.first { it.configuration?.credentialVersion != version }
         assertNotEquals(version, model.state.value.configuration?.credentialVersion)
         assertFalse(model.state.value.toString().contains("second-token"))
         model.testConnection()
+        model.state.first { !it.testing && it.connection != TranslationConnectionStatus.NotTested }
         assertEquals(1, requests)
         assertEquals(TranslationConnectionStatus.Success, model.state.value.connection)
         model.disable()
+        model.state.first { it.configuration == null }
         assertNull(model.state.value.configuration)
         assertEquals(1, requests)
         graph.stop()
@@ -61,18 +66,27 @@ class TranslationSettingsViewModelTest {
         val dao = graph.db.translationHistory()
         repeat(55) { index -> dao.insert(entry(index)) }
         val model = TranslationSettingsViewModel(graph.get<TranslationProvider>(), dao)
+        model.state.first { it.hasMore && !it.loading }
         assertEquals(50, model.state.value.history.size)
         assertTrue(model.state.value.hasMore)
+        model.setFilter(TranslationHistoryFilter(title = "translated"))
+        model.state.first { it.filter.title == "translated" && !it.loading && it.history.isNotEmpty() }
+        assertEquals(50, model.state.value.history.size)
         model.loadMore()
+        model.state.first { !it.loading && !it.hasMore }
         assertEquals(55, model.state.value.history.size)
         assertFalse(model.state.value.hasMore)
         model.setFilter(TranslationHistoryFilter(title = "Title 4", model = "model", credentialAlias = "Office", afterMillis = 40, beforeMillis = 49))
+        model.state.first { it.history.size == 10 }
         assertEquals(10, model.state.value.history.size)
         model.delete("49")
+        model.state.first { it.history.size == 9 }
         assertEquals(9, model.state.value.history.size)
         model.clearHistory()
+        model.state.first { it.history.isEmpty() }
         assertTrue(model.state.value.history.isEmpty())
         model.setFilter(TranslationHistoryFilter())
+        model.state.first { it.filter == TranslationHistoryFilter() && !it.loading }
         assertTrue(model.state.value.history.isEmpty())
         graph.stop()
         graph.db.close()
@@ -82,6 +96,7 @@ class TranslationSettingsViewModelTest {
         val graph = testGraph()
         val model = TranslationSettingsViewModel(graph.get<TranslationProvider>(), graph.db.translationHistory())
         model.configure(TranslationEndpoint("http://example.org", "model"), null, null)
+        model.state.first { it.error != null }
         assertNotNull(model.state.value.error)
         assertNull(model.state.value.configuration)
         model.dismissError()
