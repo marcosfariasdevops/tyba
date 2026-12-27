@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.lifecycle.SavedStateHandle
@@ -169,6 +171,42 @@ class TranslationHistoryScreenTest : UiTest() {
         onNodeWithText("Clear search").performClick()
         waitForIdle()
         onNodeWithText("Title 1").assertIsDisplayed()
+    }
+
+    @Test fun emptyingTheSearchKeepsItsField() = phone {
+        val histories = FakeTranslationHistories(listOf(entry(1)))
+        show(histories, wide = false)
+        onNodeWithTag("history-search").performTextInput("green")
+        waitUntilAtLeastOneExists(hasText("Nothing with “green”"), 5_000)
+        mainClock.autoAdvance = false
+        onNodeWithTag("history-search").performTextClearance()
+        mainClock.advanceTimeByFrame()
+        onNodeWithText("No translations yet").assertDoesNotExist()
+        onNodeWithTag("history-search").assertIsFocused()
+        mainClock.autoAdvance = true
+        waitUntilAtLeastOneExists(hasText("Title 1"), 5_000)
+    }
+
+    @Test fun anEmptyHistorySaysSoWhateverTheFilters() = wide {
+        val histories = FakeTranslationHistories(listOf(entry(1)))
+        show(histories, wide = true)
+        onNodeWithText("Any date").performClick()
+        onNodeWithText("Titles").performClick()
+        onNodeWithTag("history-filter-apply").performClick()
+        waitForIdle()
+        histories.entries.value = emptyList()
+        waitUntilAtLeastOneExists(hasText("No translations yet"), 5_000)
+    }
+
+    @Test fun theFiltersStayInReachWithEveryOneSet() = wide {
+        show(FakeTranslationHistories(List(3, ::entry)), wide = true)
+        onNodeWithTag("history-filter-chip").assertDoesNotExist()
+        onNodeWithText("Any date").performClick()
+        val editor = hasAnyAncestor(hasTestTag("history-filters"))
+        listOf("30 days", "Home server", "m1", "Personal", "Videos").forEach { onNode(hasText(it) and editor).performClick() }
+        onNodeWithTag("history-filter-apply").performClick()
+        onNodeWithTag("history-filter-chip").performClick()
+        onNodeWithTag("history-filters").assertIsDisplayed()
     }
 
     @Test fun anErrorIsTriedAgain() = phone {

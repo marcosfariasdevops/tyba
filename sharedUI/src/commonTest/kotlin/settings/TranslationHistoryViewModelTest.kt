@@ -102,6 +102,22 @@ class TranslationHistoryViewModelTest {
         assertEquals(listOf("2"), state().page.entries.map { it.id })
     }
 
+    @Test fun aSearchBesideTheOpenFiltersCountsInThem() {
+        val model = model(FakeTranslationHistories(List(3, ::entry)))
+        model.editFilters()
+        model.search("Title 2")
+        assertEquals(1, model.state.value.draftCount)
+    }
+
+    @Test fun applyingTheSameFiltersKeepsThePagesThatWereRead() {
+        val model = model(FakeTranslationHistories(List(120, ::entry)))
+        model.loadMore()
+        model.editFilters()
+        model.applyDraft()
+        assertEquals(100, model.state.value.page.entries.size)
+        assertFalse(model.state.value.loading)
+    }
+
     @Test fun theOldestCanComeFirst() {
         val model = model(FakeTranslationHistories(List(3, ::entry)))
         model.order(HistoryOrder.OLDEST)
