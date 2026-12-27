@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 
 /** The tab of Recent, the first one; a member's tab is its key. */
@@ -242,8 +243,10 @@ class MediaLinkViewModel(
     }
 
     // why: a refresh keeps the series shown until the new one arrives
-    private fun seriesOf(k: MemberKey): Flow<MemberContent> = reload.flatMapLatest {
+    private fun seriesOf(k: MemberKey): Flow<MemberContent> = reload.withIndex().flatMapLatest { (load, _) ->
         flow {
+            // why: the stored header draws the tab while the source is asked, as on the series page
+            if (load == 0) series.cachedInfo(k.source, k.refId)?.let { emit(MemberContent(k, series = it)) }
             val info = series.info(k.source, k.refId)
             // why: a load that failed with nothing stored says nothing of the rating, so the one known before it stays
             ratings.update { it + (k to (info.series.contentRating ?: it[k].takeIf { info.error != null })) }
