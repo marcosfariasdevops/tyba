@@ -6,10 +6,13 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -31,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.link_dont_ask
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.link_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.link_open_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.link_play
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -102,7 +106,7 @@ class LinkedTextTest : UiTest() {
             ""
         }
         val code = """globalThis.extension = { $handleFn async resolveUrl(url) { const m = /claims\.test\/c\/(\w+)/.exec(url); if (m) return { kind: "creator", id: m[1] }; const v = /claims\.test\/v\/(\w+)/.exec(url); return v ? { kind: "item", id: v[1] } : null; },
-          async detail(id) { return { item: { id, type: "video", title: "Video " + id, url: "https://claims.test/v/" + id } }; } };"""
+          async detail(id) { return { item: { id, type: "video", title: "Video " + id, url: "https://claims.test/v/" + id, contentRating: id === "adult" ? "erotica" : null } }; } };"""
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["claims.test"],"capabilities":["creator","detail"]}"""
         runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("claims.test")) }
         return lib
@@ -111,15 +115,18 @@ class LinkedTextTest : UiTest() {
     // why: the dialog is composed only after LinkResolver answers, which on a cold JVM (the test run alone) takes up to LINK_RESOLVE_MILLIS (3 s) of wall-clock time; waitForIdle does not wait for it (#384)
     private fun ComposeUiTest.awaitText(text: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
+    private fun ComposeUiTest.awaitGone(text: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+
     private fun ComposeUiTest.show(
         lib: TestGraph,
         text: String,
         uris: Uris,
         stack: NavState = NavState(),
         context: LinkContext = LinkContext(null),
+        gate: ContentGate = ContentGate(),
     ) = setContent {
         TestHost(lib, shell = testShell(stack = stack)) {
-            CompositionLocalProvider(LocalUriHandler provides uris) { LinkedText(text, context, remember { testLinkEvents(lib) }, remember { testItemActions(lib).menuEvents() }, {}) }
+            CompositionLocalProvider(LocalUriHandler provides uris, LocalContentGate provides gate) { LinkedText(text, context, remember { testLinkEvents(lib) }, remember { testItemActions(lib).menuEvents() }, {}) }
         }
     }
 
@@ -145,6 +152,25 @@ class LinkedTextTest : UiTest() {
         onNodeWithText(play).performClick()
         onNodeWithText(play).assertDoesNotExist()
         assertEquals(emptyList(), uris.opened)
+    }
+
+    private fun ComposeUiTest.assertMenuNamesNothing(style: SfwStyle) {
+        show(seededGraph(), "https://claims.test/v/adult", Uris(), gate = ContentGate(sfwMode = true, style = style))
+        onNodeWithText("https://claims.test/v/adult").performClick()
+        awaitText(s(CoreRes.string.feed_add_to_queue))
+        onAllNodesWithText("Video adult", substring = true).assertCountEquals(0)
+        onNodeWithText(s(CoreRes.string.player_play)).performClick()
+        awaitGone(s(CoreRes.string.feed_add_to_queue))
+    }
+
+    @Test fun theMenuOfALinkToABlurredVideoDoesNotNameIt() = runComposeUiTest { assertMenuNamesNothing(SfwStyle.BLUR) }
+
+    @Test fun theMenuOfALinkToAHiddenVideoDoesNotNameIt() = runComposeUiTest { assertMenuNamesNothing(SfwStyle.HIDE) }
+
+    @Test fun theMenuOfALinkNamesARatedVideoWithSfwModeOff() = runComposeUiTest {
+        show(seededGraph(), "https://claims.test/v/adult", Uris())
+        onNodeWithText("https://claims.test/v/adult").performClick()
+        awaitText(s(CoreRes.string.link_play, "Video adult"))
     }
 
     @Test fun anUnclaimedLinkAsksAndCanTrustTheDomain() = runComposeUiTest {
