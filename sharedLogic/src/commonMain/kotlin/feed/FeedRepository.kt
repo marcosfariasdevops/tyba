@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SharedRead
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.last24h
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
@@ -27,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.SourceOverview
@@ -181,7 +183,7 @@ internal class RoomFeedRepository(
 
     override fun items(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> = feedReads.page(filter, limit, text, gatekeeper.contentGate())
 
-    override fun pager(scope: CoroutineScope, limit: Int): FeedPager = FeedPager(scope, { f, t, n -> items(f, n, t) }, channelRepository.autoload(AutoloadList.FEED), limit)
+    override fun pager(scope: CoroutineScope, limit: Int): FeedPager = FeedPager(scope, { f, t, n -> items(f, n, t) }, prefs.pref(autoloadPref(AutoloadList.FEED)), limit)
 
     override suspend fun item(source: String, itemId: String): FeedItem? = db.feed().get(source, itemId)
 
@@ -225,7 +227,7 @@ internal class RoomFeedRepository(
                 ofSource.size,
                 ofSource.groupingBy { (signals[it.key]?.watch ?: UNWATCHED).tier }.eachCount(),
                 stats.last24h(now),
-                if (rss) RateLimit.Off else extensionRepository.rateLimitOf(source),
+                if (rss) RateLimit.Off else prefs.prefValue(rateLimitPref(source)),
                 if (rss) 0 else pacers.autoGap(source),
                 heavyNow(source, { stats }, { ofSource.size }),
                 stats,

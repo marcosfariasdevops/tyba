@@ -3,6 +3,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RefreshLease
@@ -159,7 +160,7 @@ class RefreshTest {
         assertTrue(retryAt in START + 60_000..START + 120_000, "retry at $retryAt")
         assertNull(l.sub("ch2").lastRefreshMillis)
         assertTrue(l.subscriptions.failed().first().isEmpty())
-        assertEquals(retryAt, l.sourceCalls.sourceStats(SOURCE).first().retryAtMillis)
+        assertEquals(retryAt, l.prefs.pref(sourceStatsPref(SOURCE)).first().retryAtMillis)
         l.scope.cancel()
     }
 
@@ -181,7 +182,7 @@ class RefreshTest {
         assertEquals(1, calls.load(), "no call before the retry time")
         advanceTimeBy(1)
         // why: the retry's last write clears the stored retry time, and Room's flow tells the test when it is there
-        l.sourceCalls.sourceStats(SOURCE).first { it.retryAtMillis == null }
+        l.prefs.pref(sourceStatsPref(SOURCE)).first { it.retryAtMillis == null }
         l.feed.updates.first { !it.running }
         assertNull(l.sub("ch1").lastError)
         assertEquals(2, calls.load())
@@ -228,11 +229,11 @@ class RefreshTest {
         assertNull(l.sub("ch3").lastRefreshMillis)
         assertNull(l.sub("ch2").lastError)
         assertTrue(!l.feed.updates.value.running)
-        assertNull(l.sourceCalls.sourceStats(SOURCE).first().lastFullRefreshMillis, "a stopped round is not a full refresh")
+        assertNull(l.prefs.pref(sourceStatsPref(SOURCE)).first().lastFullRefreshMillis, "a stopped round is not a full refresh")
         hang = false
         val again = l.feed.refresh(RefreshMode.ALL)
         assertEquals(3, again.refreshed)
-        assertNotNull(l.sourceCalls.sourceStats(SOURCE).first().lastFullRefreshMillis)
+        assertNotNull(l.prefs.pref(sourceStatsPref(SOURCE)).first().lastFullRefreshMillis)
         l.scope.cancel()
     }
 

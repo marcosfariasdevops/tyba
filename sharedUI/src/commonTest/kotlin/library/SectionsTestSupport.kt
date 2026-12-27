@@ -33,7 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.fixtureOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryPaused
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.AutoloadUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.UpNextUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineDispatcher
@@ -60,7 +60,7 @@ internal fun sectionSearchKeys(graph: TestGraph) = SearchKeysUseCase(graph.prefs
 
 internal fun sectionLinks(graph: TestGraph) = LinkTrustUseCase(graph.linkResolver, graph.gatekeeper)
 
-internal fun sectionAutoload(graph: TestGraph) = AutoloadUseCase(graph.channels)
+internal fun sectionUpNext(graph: TestGraph) = UpNextUseCase(graph.channels)
 
 internal fun sectionTitles(graph: TestGraph) = TitlesChangesUseCase(graph.titles)
 
