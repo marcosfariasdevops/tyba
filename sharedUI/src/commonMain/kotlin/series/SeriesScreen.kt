@@ -72,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.Volume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
@@ -161,7 +162,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
@@ -410,7 +410,7 @@ internal fun SeriesScreen(
     }
     if (state.shows(SeriesDialog.EDIT)) {
         series?.let { s ->
-            val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).toString() }
+            val today = remember { Clock.System.todayIn(systemTimeZone()).toString() }
             LibraryDialog(
                 tracked ?: viewModel.newWork(s),
                 scale = scale,

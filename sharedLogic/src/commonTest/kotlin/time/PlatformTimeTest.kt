@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.time
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -16,7 +17,7 @@ class PlatformTimeTest {
     @Test fun localDateOfCutsTheDayInTheGivenZone() {
         val oneAmUtc = 1L * 3_600_000
         assertEquals(LocalDate(1970, 1, 1), localDateOf(oneAmUtc, TimeZone.UTC))
-        assertEquals(LocalDate(1969, 12, 31), localDateOf(oneAmUtc, TimeZone.of("America/Sao_Paulo")))
+        assertEquals(LocalDate(1969, 12, 31), localDateOf(oneAmUtc, TimeZoneContext.System.get("America/Sao_Paulo")))
     }
 
     @Test fun cookieExpiryReadsRfc1123AndTheDashedForms() {

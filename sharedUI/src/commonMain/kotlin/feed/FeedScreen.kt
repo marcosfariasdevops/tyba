@@ -109,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkBucket
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
@@ -274,7 +275,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val applied = state.applied.map { if (it is AppliedChoice.Highlight && !named) it.copy(work = null) else it }
     val filter = state.scope
     val pager = viewModel.list
-    val zone = remember { TimeZone.currentSystemDefault() }
+    val zone = remember { systemTimeZone() }
     LifecycleResumeEffect(viewModel) {
         viewModel.onResume()
         onPauseOrDispose { }

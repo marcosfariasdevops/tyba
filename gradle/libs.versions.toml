@@ -32,8 +32,8 @@ ktor = "3.6.1"
 # why: #1625, only the iOS target of -Pios uses it (Apache-2.0)
 cryptography = "0.6.0"
 serialization = "1.13.0"
-# why: #718, dates and time zones in commonMain without java.time (Apache-2.0); 0.8.0 uses kotlin.time.Instant and Clock
-datetime = "0.8.0"
+# why: #718, dates and time zones in commonMain without java.time (Apache-2.0); it uses kotlin.time.Instant and Clock
+datetime = "0.9.1"
 ksoup = "0.2.6"
 # why: #616, Markdown books go to HTML through JetBrains' parser (Apache-2.0, Kotlin Multiplatform) and then the same reader as an EPUB chapter; 0.7.18 is the newest release
 markdown = "0.7.18"
