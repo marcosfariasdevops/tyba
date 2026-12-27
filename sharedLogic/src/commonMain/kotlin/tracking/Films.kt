@@ -64,7 +64,7 @@ internal fun strictestFacts(a: String, b: String): String = factsText(factsOf(a)
 
 internal val PlayItem.filmFacts: FilmFacts get() = FilmFacts(contentRating, creatorId, creatorName)
 
-private val HistoryEntry.filmFacts: FilmFacts get() = FilmFacts(contentRating, creatorId, creatorName)
+internal val HistoryEntry.filmFacts: FilmFacts get() = FilmFacts(contentRating, creatorId, creatorName)
 
 /** The facts of the films among [works], from the [settings] rows and from the [watched] films of history; a film neither knows is left out. */
 internal fun filmFacts(works: List<TrackedWork>, settings: Map<String, String>, watched: List<HistoryEntry>): Map<SubKey, FilmFacts> {

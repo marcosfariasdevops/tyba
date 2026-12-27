@@ -221,8 +221,10 @@ internal class RoomTrackingRepository(
         require(item.isFilm) { "Only a video of no series is a film" }
         prefs.atOnce {
             val id = filmId(item.itemId)
-            raiseFacts(item.source, item.itemId, item.filmFacts)
-            if (db.tracked().get(item.source, id) == null) db.tracked().upsert(newFilm(item, id, db.history().get(item.source, item.itemId)))
+            val seen = db.history().get(item.source, item.itemId)
+            // why: the list it is saved from may give no rating where history has one, which would go with the history
+            raiseFacts(item.source, item.itemId, item.filmFacts.strictest(seen?.filmFacts))
+            if (db.tracked().get(item.source, id) == null) db.tracked().upsert(newFilm(item, id, seen))
         }
     }
 
