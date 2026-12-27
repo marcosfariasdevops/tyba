@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -236,7 +237,7 @@ private fun rememberOpening(expanded: Boolean, expand: () -> Unit): Opening {
             if (it is PressInteraction.Cancel) pressed = false
         }
     }
-    LaunchedEffect(expanded) { if (expanded) pressed = false }
+    SideEffect(expanded) { if (expanded) pressed = false }
     return Opening(interactions) { openNow ->
         // why: a screen reader's click opens the closed bar; in the open view it stays the field's own
         val click = if (openNow) {
