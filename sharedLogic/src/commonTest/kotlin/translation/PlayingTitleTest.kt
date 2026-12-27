@@ -5,12 +5,14 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.titled
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
@@ -78,6 +80,20 @@ class PlayingTitleTest {
         job.cancel()
         graph.stop()
         graph.db.close()
+    }
+
+    @Test fun aPartKeepsItsOwnTitleAfterTheTranslation() {
+        val item = playing().item
+        val detail = Detail(Item("v", ContentType.VIDEO, "Low water", "https://x.test/v"), parts = listOf(Part("p1", "Morning"), Part("p2", "Night")))
+        val title = PlayingTitle("Low water", "Maré baixa")
+        assertEquals("Maré baixa · Night", title.over(titled(item, detail, partIndex = 1).title))
+        assertEquals("Maré baixa", title.over(titled(item, detail, partIndex = null).title))
+    }
+
+    @Test fun theTitleOfAnotherItemIsLeftAlone() {
+        val title = PlayingTitle("Low water", "Maré baixa")
+        assertNull(title.over("High water"))
+        assertNull(title.over("Low waters"))
     }
 
     @Test fun whatTheGateCoversIsNotSent() = runTest {

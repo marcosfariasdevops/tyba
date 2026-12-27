@@ -1,18 +1,26 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
@@ -42,6 +50,7 @@ import kotlinx.coroutines.runBlocking
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /** docs/ui.md, Settings › Artificial intelligence: what the page says while AI is off, before there is a provider and after, and the pages it opens. */
 @OptIn(ExperimentalTestApi::class)
@@ -68,6 +77,12 @@ class AiSettingsTest : UiTest() {
     }
 
     private suspend fun graph(): TestGraph = translating().also { it.get<TranslationProviders>().save(ProviderDraft(name = "Home server", baseUrl = "http://127.0.0.1:11434/v1", model = "m1")) }
+
+    /** [graph] with one source installed, "Harbor". */
+    private suspend fun sourceGraph(): TestGraph = graph().also {
+        val manifest = """{"id":"c.ext","name":"Harbor","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
+        it.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), "globalThis.extension = {};".encodeToByteArray()), approved = setOf("c.test"))
+    }
 
     /** A graph whose one provider is an outside service that got no permission. */
     private suspend fun waitingGraph(): TestGraph = translating().also {
@@ -133,9 +148,7 @@ class AiSettingsTest : UiTest() {
     }
 
     @Test fun aSourceGetsAChoiceOfItsOwn() = runComposeUiTest(390, 1200) {
-        val graph = graph()
-        val manifest = """{"id":"c.ext","name":"Harbor","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
-        graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), "globalThis.extension = {};".encodeToByteArray()), approved = setOf("c.test"))
+        val graph = sourceGraph()
         show(graph)
         waitFor("What to translate")
         open("What to translate")
@@ -149,6 +162,30 @@ class AiSettingsTest : UiTest() {
         onNodeWithContentDescription("Back").performClick()
         waitFor("0 follow the choices above")
         onNode(hasText("Harbor") and hasText("Never translated by AI")).assertExists()
+    }
+
+    @Test fun backFromTheSourcesAfterAHitStillReturnsToTheResults() = runComposeUiTest(390, 1200) {
+        val graph = sourceGraph()
+        var section by mutableStateOf<SettingsSection?>(null)
+        setContent {
+            TestHost(graph, shell = testShell(expanded = false)) {
+                SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}))
+            }
+        }
+        val result = hasText("Descriptions") and hasText("Artificial intelligence", substring = true)
+        onNodeWithTag("settings-search").performClick()
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).onLast().performTextInput("Descriptions")
+        waitUntilAtLeastOneExists(result, 5_000)
+        onAllNodes(result).onFirst().performClick()
+        waitFor("AI translates only what it does not offer")
+        open("Choose for another source")
+        waitFor("Same as for the other sources")
+        onNodeWithContentDescription("Back").performClick()
+        waitFor("AI translates only what it does not offer")
+        onNodeWithContentDescription("Back").performClick()
+        waitUntilAtLeastOneExists(result, 5_000)
+        assertNull(section)
     }
 
     @Test fun usageSaysTheDayAndSetsItsLimits() = runComposeUiTest(390, 1200) {
