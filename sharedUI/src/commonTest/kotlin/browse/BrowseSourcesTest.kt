@@ -3,12 +3,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -41,6 +43,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.navigation3.runtime.NavEntry
@@ -126,6 +129,53 @@ class BrowseSourcesTest : UiTest() {
         assertEquals(first.top, second.top)
         assertTrue(second.left > first.left)
         assertTrue(row("p3").getBoundsInRoot().top > first.top)
+    }
+
+    @Test fun aTileGrowsWithLargeText() = runComposeUiTest(300, 900) {
+        setContent {
+            TestHost(testGraph()) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                    SourceListRows(list(), rememberLazyGridState(), PaddingValues(0.dp))
+                }
+            }
+        }
+        assertTrue(row("s").getBoundsInRoot().height > 100.dp)
+    }
+
+    private fun ComposeUiTest.focusedByKeyboard(): BrowseViewModel {
+        val graph = testGraph()
+        runBlocking { graph.install("one", "two") }
+        val session = testBrowseViewModel(graph)
+        val keyboard = KeyboardMode()
+        setContent {
+            TestHost(graph) {
+                keyboard.Capture()
+                BrowseScreen(session, onView = {}) {}
+            }
+        }
+        await("browse-sources-chip")
+        runOnIdle { keyboard.use() }
+        onNode(hasSetTextAction()).requestFocus()
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).assertCountEquals(1)
+        return session
+    }
+
+    @Test fun typingInTheFocusedFieldOpensTheSearchAndKeepsTheOrder() = runComposeUiTest(400, 900) {
+        val session = focusedByKeyboard()
+        onNode(hasSetTextAction()).performTextInput("c")
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).assertCountEquals(2)
+        onAllNodes(hasSetTextAction()).onLast().performTextInput("ats")
+        waitForIdle()
+        assertEquals("cats", session.field.query)
+    }
+
+    @Test fun downInTheFocusedFieldOpensTheSearch() = runComposeUiTest(400, 900) {
+        focusedByKeyboard()
+        onNode(hasSetTextAction()).performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).assertCountEquals(2)
     }
 
     @Test fun focusAloneDoesNotOpenTheSearch() = runComposeUiTest(400, 900) {
