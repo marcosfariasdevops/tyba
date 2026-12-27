@@ -14,6 +14,9 @@ import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
@@ -22,6 +25,15 @@ import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.takeWhile
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
+
+/** What the progress notification says of the running downloads: how many, and the title of a single one it may name. */
+internal data class DownloadTitle(val count: Int, val name: String?)
+
+// why: a lock screen shows the notification to anyone, so a hidden row is out of the count and a blurred one is not named (docs/downloads.md)
+internal fun downloadTitle(running: List<DownloadEntry>, gate: ContentGate): DownloadTitle {
+    val shown = running.filter { gate.visibility(it) != ContentVisibility.HIDE }
+    return DownloadTitle(shown.size, shown.singleOrNull()?.takeIf(gate::mayName)?.title)
+}
 
 @OptIn(FlowPreview::class)
 class DownloadWorker(context: Context, params: WorkerParameters) :
@@ -32,22 +44,25 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
         // after a process death this recreates the manager, whose start() resumes queued rows
         val m = AndroidDownloads.start(applicationContext, get())
         val torrents = get<TorrentDownloads>()
+        val gates = get<ContentGatekeeper>().contentGate()
         setForeground(info(emptyList(), false))
         // why: sample throttles to one notification update per second
-        combine(m.running(), m.pending(), torrents.sharing.map { it.isNotEmpty() }, ::Triple).takeWhile { it.second }.sample(1000).collect { (running, _, sharing) -> setForeground(info(running, sharing)) }
+        val state = combine(m.running(), m.pending(), torrents.sharing.map { it.isNotEmpty() }, ::Triple).takeWhile { it.second }
+        state.sample(1000).combine(gates, ::Pair).collect { (now, gate) -> setForeground(info(now.first, now.third, gate)) }
         return Result.success()
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo = info(emptyList(), false)
 
-    private fun info(running: List<DownloadEntry>, sharing: Boolean): ForegroundInfo {
+    private fun info(running: List<DownloadEntry>, sharing: Boolean, gate: ContentGate = ContentGate()): ForegroundInfo {
         val ctx = applicationContext
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.download_channel), NotificationManager.IMPORTANCE_LOW))
-        val title = when (running.size) {
-            0 -> if (sharing) ctx.getString(R.string.sharing_notification) else ctx.resources.getQuantityString(R.plurals.download_notification_title, 0, 0)
-            1 -> ctx.getString(R.string.download_notification_one, running[0].title)
-            else -> ctx.resources.getQuantityString(R.plurals.download_notification_title, running.size, running.size)
+        val shown = downloadTitle(running, gate)
+        val title = when {
+            running.isEmpty() && sharing -> ctx.getString(R.string.sharing_notification)
+            shown.name != null -> ctx.getString(R.string.download_notification_one, shown.name)
+            else -> ctx.resources.getQuantityString(R.plurals.download_notification_title, shown.count, shown.count)
         }
         // why: a chapter has no byte total up front, so each row gives a fraction (pages or bytes) and the bar shows their mean
         val fractions = running.map {

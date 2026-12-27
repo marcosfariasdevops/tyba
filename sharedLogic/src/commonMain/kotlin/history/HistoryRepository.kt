@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
@@ -154,7 +155,10 @@ public interface HistoryRepository {
     /** Upserts the session of [item] started at [startedAtMillis]; no-op while history is paused, off for the source, or under [WATCH_MIN_MILLIS]. */
     public suspend fun recordWatch(item: PlayItem, startedAtMillis: Long, watchedMillis: Long)
 
-    /** Stats of [period], of the sessions [device] played (docs/sync.md). */
+    /**
+     * Stats of [period], of the sessions [device] played (docs/sync.md), under the content gate (docs/library.md): a hidden session is left out
+     * of every figure and a blurred one marks its channel. A session takes the rating of its history row, else its source's default.
+     */
     public fun watchStats(period: StatsPeriod, zone: TimeZone = systemTimeZone(), device: DeviceFilter = DeviceFilter.All): Flow<WatchStats>
 
     /** The watch total of media link [id] over [period], kept up to date; zero once the link is gone. [period] counts back from now, so [zone] changes nothing yet; it matches [watchStats]. */
@@ -430,7 +434,12 @@ public class RoomHistoryRepository(
 
     override fun watchStats(period: StatsPeriod, zone: TimeZone, device: DeviceFilter): Flow<WatchStats> {
         val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-        return combine(db.watchSessions().observeSince(since), mediaLinks.mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
+        // why: distinct, so the playback ticks that write history rows do not sum the sessions again
+        val ratings = db.history().observe().map { rows -> rows.associate { ItemKey(it.source, it.itemId) to it.contentRating } }.distinctUntilChanged()
+        return combine(db.watchSessions().observeSince(since), mediaLinks.mediaLinks(), ratings, gatekeeper.contentGate()) { rows, links, rated, gate ->
+            val verdicts = rows.filter { device.takes(it.deviceId) }.associateWith { gate.visibility(it.source, rated[ItemKey(it.source, it.itemId)], it.creatorId, stored = true) }
+            watchStats(verdicts.filterValues { it != ContentVisibility.HIDE }.keys.toList(), zone, links) { verdicts[it] == ContentVisibility.BLUR }
+        }
     }
 
     override fun mediaLinkTotals(id: Long, period: StatsPeriod, zone: TimeZone): Flow<MediaLinkTotals> {
