@@ -617,6 +617,8 @@ public class PlayerController internal constructor(
         playWhenLoaded = autoplay
         if (newVideo) entriesJob?.cancel()
         start.changesServer = newVideo
+        // why: a retry starts the same one again, also when it was closed a moment before
+        start.closed = false
         starting = start
         _nowPlaying.value = NowPlaying(item, clip = start.clip)
         if (start.clip) updateNavigation()
