@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.KeyFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.Retranslation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslationHistoryRoute
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,7 +43,7 @@ class TranslationHistoryViewModelTest {
 
     private fun at(date: LocalDate, hour: Int = 0) = date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() + hour * 3_600_000L
 
-    private fun model(histories: FakeTranslationHistories, entry: String? = null, handle: SavedStateHandle = SavedStateHandle()) = TranslationHistoryViewModel(histories, FakeTranslationProviders(), flowOf(emptyList()), handle, entry, { at(today, 12) }, TimeZone.UTC)
+    private fun model(histories: FakeTranslationHistories, entry: String? = null, handle: SavedStateHandle = SavedStateHandle()) = TranslationHistoryViewModel(histories, FakeTranslationProviders(), { flowOf(emptyList()) }, handle, TranslationHistoryRoute(entry), { at(today, 12) }, TimeZone.UTC)
 
     @Test fun readsMorePagesAndFollowsTheHistory() {
         val histories = FakeTranslationHistories(List(55, ::entry))

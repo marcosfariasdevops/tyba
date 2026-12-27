@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslationHistoryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -57,7 +58,7 @@ class TranslationHistoryScreenTest : UiTest() {
 
     private fun ComposeUiTest.show(histories: FakeTranslationHistories, wide: Boolean, entry: String? = null, gate: ContentGate = ContentGate(), provider: SavedProvider = saved) {
         val graph = testGraph()
-        val model = TranslationHistoryViewModel(histories, FakeTranslationProviders(listOf(provider)), flowOf(emptyList()), SavedStateHandle(), entry, { NOW })
+        val model = TranslationHistoryViewModel(histories, FakeTranslationProviders(listOf(provider)), { flowOf(emptyList()) }, SavedStateHandle(), TranslationHistoryRoute(entry), { NOW })
         setContent {
             TestHost(graph, shell = remember { testShell(expanded = wide, rail = wide, large = wide, stack = stack) }) {
                 CompositionLocalProvider(LocalContentGate provides gate) {

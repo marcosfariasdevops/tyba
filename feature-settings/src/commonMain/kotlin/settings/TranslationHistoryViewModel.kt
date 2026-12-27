@@ -39,11 +39,17 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
+import org.koin.core.parameter.ParametersDefinition
+import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
 
 internal val translationHistoryModule: Module = module {
-    viewModel { params -> TranslationHistoryViewModel(get(), get(), get<ExtensionRepository>().installed(), get(), params.getOrNull<TranslationHistoryRoute>()?.entry, get(Clock)) }
+    viewModel { params -> TranslationHistoryViewModel(get(), get(), get<ExtensionRepository>()::installed, get(), params.getOrNull() ?: TranslationHistoryRoute(), get(Clock)) }
 }
+
+/** The Koin parameters of the [TranslationHistoryViewModel] of [route]. */
+// why: built here, so the destination hands them to koinViewModel without reaching Koin's parameter API itself (ArchitectureTest)
+fun translationHistoryParameters(route: TranslationHistoryRoute): ParametersDefinition = { parametersOf(route) }
 
 /** The entry [id] that is being translated again, or was not, for the reason [failure]. */
 data class Again(val id: String, val failure: TranslationFailure? = null)
@@ -100,9 +106,9 @@ interface TranslationHistoryEvents {
 class TranslationHistoryViewModel(
     private val histories: TranslationHistories,
     providers: TranslationProviders,
-    extensions: Flow<List<InstalledExtension>>,
+    installed: () -> Flow<List<InstalledExtension>>,
     private val handle: SavedStateHandle,
-    entry: String?,
+    route: TranslationHistoryRoute,
     private val clock: () -> Long,
     private val zone: TimeZone = systemTimeZone(),
 ) : ViewModel(),
@@ -112,7 +118,7 @@ class TranslationHistoryViewModel(
 
     private val today: LocalDate get() = localDateOf(clock(), zone)
     private val ask = MutableStateFlow(Ask())
-    private val opened = MutableStateFlow((if (OPENED in handle) handle.get<String>(OPENED) else entry)?.ifEmpty { null })
+    private val opened = MutableStateFlow((if (OPENED in handle) handle.get<String>(OPENED) else route.entry)?.ifEmpty { null })
     private val drafts = MutableStateFlow<HistoryFilter?>(null)
     private val mutableState = MutableStateFlow(TranslationHistoryState(today, openedId = opened.value))
     val state: StateFlow<TranslationHistoryState> = mutableState.asStateFlow()
@@ -129,7 +135,7 @@ class TranslationHistoryViewModel(
         }
         follow(drafts, { draft -> if (draft == null) flowOf(null) else histories.count(draft.asked()) }) { copy(draftCount = it) }
         follow(attempts, { providers.saved }) { copy(providers = it) }
-        follow(attempts, { extensions }) { copy(extensions = it) }
+        follow(attempts, { installed() }) { copy(extensions = it) }
     }
 
     override fun search(query: String) {

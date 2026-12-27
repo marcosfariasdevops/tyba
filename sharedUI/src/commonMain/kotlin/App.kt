@@ -230,6 +230,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerKeyScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TranslationHistoryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TunnelInfoScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.translationHistoryParameters
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.ShortcutsDialog
@@ -274,7 +275,6 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.parameter.parametersOf
 
 private val Destination.icon: ImageVector get() = when (this) {
     Destination.Feed -> Icons.Default.Home
@@ -604,7 +604,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                 settingFocus.seek(setting)
                                 navigator.openSettings(setting.section)
                             }
-                            TranslationHistoryScreen(koinViewModel { parametersOf(route) }, onBack = back, links = links)
+                            TranslationHistoryScreen(koinViewModel(parameters = translationHistoryParameters(route)), onBack = back, links = links)
                         }
                         entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.setEnteringLink(true) }, focus = settingFocus) } }
                     }
