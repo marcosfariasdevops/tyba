@@ -92,6 +92,10 @@ public interface WorkSourceDao {
     @Query("SELECT * FROM work_sources")
     public suspend fun listAll(): List<WorkSource>
 
+    /** [listAll], observed. */
+    @Query("SELECT * FROM work_sources")
+    public fun observeAll(): Flow<List<WorkSource>>
+
     @Upsert public suspend fun upsertAll(rows: List<WorkSource>)
 
     @Query("DELETE FROM work_sources WHERE source = :source AND seriesId = :seriesId")
