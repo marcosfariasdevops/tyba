@@ -18,6 +18,11 @@ class MpvArgsTest {
         assertTrue(demuxerOptions(liveBack = 5).endsWith("],live_start_index=-5"))
     }
 
+    // why: #2132, the app renders on the UI thread, where mpv would otherwise wait for each frame's time
+    @Test fun mpvHandsOverAFrameAtItsTime() {
+        assertEquals("0", MPV_OPTIONS["video-timing-offset"])
+    }
+
     @Test fun edlKeepsSeparatorsInUrls() {
         val v = "https://h/v?a=1;b,2"
         assertEquals("edl://!new_stream;!no_clip;!no_chapters;%${v.length}%$v;!new_stream;!no_clip;!no_chapters;%9%https://a", edlOf(v, "https://a"))
