@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.testZipBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.zip64Of
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -178,6 +179,10 @@ class EpubPackageTest {
                 }
             }
         }
+    }
+
+    @Test fun anEntryThatClaimsANegativeSizeIsBroken() = withFile(zip64Of("a.txt" to "hello", size = -5)) { file ->
+        FileZip(file).use { zip -> assertEquals(BookRejection.BROKEN, assertFailsWith<BookRejected> { zip.read("a.txt") }.reason) }
     }
 
     @Test fun closeClosesTheFile() {
