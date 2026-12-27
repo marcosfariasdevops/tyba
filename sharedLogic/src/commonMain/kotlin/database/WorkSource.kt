@@ -1,0 +1,70 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Query
+import androidx.room.Upsert
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * One source of a work (ADR 0030): the series [seriesId] of [source], in the work of its home, [homeSource] and [homeSeriesId], whose own row
+ * names itself. What is saved of the work is kept under the home's key. The source with the lowest [position] is the preferred one. [name],
+ * [url], [poster] and [type] are what the source said when it was added. A series with no row is a work with one source.
+ */
+@Entity(tableName = "work_sources", primaryKeys = ["source", "seriesId"], indices = [Index("homeSource", "homeSeriesId")])
+public data class WorkSource(
+    val source: String,
+    val seriesId: String,
+    val homeSource: String,
+    val homeSeriesId: String,
+    val position: Int,
+    val name: String,
+    val url: String,
+    val poster: String?,
+    val type: ContentType,
+    val updatedAtMillis: Long,
+)
+
+/** Where a [WorkSource] points, without what its source said. */
+public data class WorkSourceLink(val source: String, val seriesId: String, val homeSource: String, val homeSeriesId: String, val position: Int)
+
+@Dao
+public interface WorkSourceDao {
+    /** Every source of the work that the series is a source of, preferred first. */
+    @Query("SELECT s.* FROM work_sources s JOIN work_sources m ON s.homeSource = m.homeSource AND s.homeSeriesId = m.homeSeriesId WHERE m.source = :source AND m.seriesId = :seriesId ORDER BY s.position, s.source, s.seriesId")
+    public fun observe(source: String, seriesId: String): Flow<List<WorkSource>>
+
+    /** [observe], read once. */
+    @Query("SELECT s.* FROM work_sources s JOIN work_sources m ON s.homeSource = m.homeSource AND s.homeSeriesId = m.homeSeriesId WHERE m.source = :source AND m.seriesId = :seriesId ORDER BY s.position, s.source, s.seriesId")
+    public suspend fun list(source: String, seriesId: String): List<WorkSource>
+
+    @Query("SELECT * FROM work_sources WHERE source = :source AND seriesId = :seriesId")
+    public suspend fun get(source: String, seriesId: String): WorkSource?
+
+    // why: without the type, which a peer with a newer app may have written and Room's reader would throw for
+    @Query("SELECT source, seriesId, homeSource, homeSeriesId, position FROM work_sources")
+    public suspend fun links(): List<WorkSourceLink>
+
+    @Query("UPDATE work_sources SET homeSource = :homeSource, homeSeriesId = :homeSeriesId WHERE source = :source AND seriesId = :seriesId")
+    public suspend fun setHome(source: String, seriesId: String, homeSource: String, homeSeriesId: String)
+
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM work_sources WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<WorkSource>
+
+    @Query("SELECT * FROM work_sources WHERE source = :source AND seriesId IN (:seriesIds)")
+    public suspend fun among(source: String, seriesIds: List<String>): List<WorkSource>
+
+    @Query("SELECT * FROM work_sources")
+    public suspend fun listAll(): List<WorkSource>
+
+    @Upsert public suspend fun upsertAll(rows: List<WorkSource>)
+
+    @Query("DELETE FROM work_sources WHERE source = :source AND seriesId = :seriesId")
+    public suspend fun delete(source: String, seriesId: String)
+
+    @Query("DELETE FROM work_sources")
+    public suspend fun deleteAll()
+}

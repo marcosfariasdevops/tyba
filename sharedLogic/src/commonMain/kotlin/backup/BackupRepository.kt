@@ -201,6 +201,7 @@ internal class RoomBackupRepository(
             val caller = currentCoroutineContext()
             db.useWriterConnection { tx ->
                 tx.immediateTransaction {
+                    if (replace) BackupTables.all.filter { it.section in pick && it !in b.tables }.forEach { it.replaceAbsent?.invoke(tables) }
                     b.read(todo.flatMap { it.readings }, caller) { reading, input -> reading.restore(tables, input, replace, run) }
                     // why: Room would commit what a cancelled caller no longer waits for
                     caller.ensureActive()

@@ -27,6 +27,9 @@ public interface ExternalIdDao {
     @Query("SELECT * FROM external_ids WHERE localKey = :localKey ORDER BY scheme")
     public fun observe(localKey: String): Flow<List<ExternalId>>
 
+    @Query("SELECT * FROM external_ids WHERE localKey = :localKey")
+    public suspend fun of(localKey: String): List<ExternalId>
+
     @Query("SELECT * FROM external_ids WHERE localKey = :localKey AND scheme = :scheme")
     public suspend fun get(localKey: String, scheme: String): ExternalId?
 
