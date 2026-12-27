@@ -57,6 +57,18 @@ private fun Source.readCapped(max: Long): ByteArray {
     }
 }
 
+/** The bytes of the entry [name] of this zip; [BookRejected] with TOO_LARGE past [max] and BROKEN when it cannot be read. */
+internal fun FileSystem.readEntry(name: String, max: Long): ByteArray = try {
+    source(ZIP_ROOT / name).use { it.readCapped(max) }
+} catch (e: IOException) {
+    throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
+} catch (e: IllegalStateException) {
+    throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
+} catch (e: IllegalArgumentException) {
+    // why: Okio 3.18 and later refuse an entry that claims a negative size this way
+    throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
+}
+
 internal fun missingEntry(name: String) = BookRejected(BookRejection.BROKEN, "missing entry $name")
 
 // why: Okio reads a zip's central directory once and opens the file again for each entry, so the closed flag keeps the old contract that reads after close fail;
@@ -95,16 +107,7 @@ internal class FileZip(path: Path) : ZipSource {
     override fun read(name: String, max: Long): ByteArray {
         if (closed) throw BookRejected(BookRejection.BROKEN, "the archive is closed")
         if (name !in sizes) throw missingEntry(name)
-        return try {
-            zip.source(ZIP_ROOT / name).use { it.readCapped(max) }
-        } catch (e: IOException) {
-            throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
-        } catch (e: IllegalStateException) {
-            throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
-        } catch (e: IllegalArgumentException) {
-            // why: Okio 3.18 and later refuse an entry that claims a negative size this way
-            throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
-        }
+        return zip.readEntry(name, max)
     }
 
     override fun close() {
