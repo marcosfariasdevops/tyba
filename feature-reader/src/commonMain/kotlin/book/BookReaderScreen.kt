@@ -797,7 +797,7 @@ private fun BookReaderReady(
     if (speechControlsOpen && speech != null && speechState != null) {
         BookSpeechControls(
             speechState,
-            onPlay = { speech.play(doc, item.entry?.seriesTitle ?: doc.title, offsetNow) },
+            onPlay = { speech.play(doc, item.entry?.seriesTitle ?: doc.title, item, offsetNow) },
             onPause = speech::pause,
             onStop = { speech.stop(doc) },
             onSpeed = speech::setSpeed,

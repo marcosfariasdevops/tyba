@@ -189,7 +189,7 @@ private fun start(): AppLock {
     val appLock = AppLock.following(koin.get(), clock, scope, koin.get())
     val cover = SnapshotCover(scope)
     val player = koin.get<IosPlayerPlatform>()
-    PlaybackSession(controller, player, scope) { resumeTunnel(koin) }.start(koin.get(), koin.get())
+    PlaybackSession(controller, player, scope, koin.get()) { resumeTunnel(koin) }.start(koin.get(), koin.get())
     // why: iOS may start the app, and even ask for its screen, for its downloads alone
     syncHost.onScreen.value = UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateBackground
     if (!syncHost.onScreen.value) player.away()
