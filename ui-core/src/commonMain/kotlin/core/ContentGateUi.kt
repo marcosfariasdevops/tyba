@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -92,6 +94,20 @@ fun GatedTitle(title: String, blurred: Boolean, style: TextStyle, modifier: Modi
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** A line of a row that is not a card; [blurred], it is masked and blurred, and a screen reader hears only that. */
+@Composable
+fun MaskedText(
+    text: String,
+    blurred: Boolean,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    val label = stringResource(CoreRes.string.sfw_blurred)
+    val mask = if (blurred) Modifier.clearAndSetSemantics { contentDescription = label }.sfwBlur(true) else Modifier
+    Text(if (blurred) text.masked() else text, modifier.then(mask), style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
 /** The colour over blurred artwork: dense enough to cover it where [Modifier.blur] is not supported. */

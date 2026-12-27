@@ -59,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MaskedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MembersOnlyBadge
@@ -100,16 +101,18 @@ fun PostCardSkeleton(modifier: Modifier = Modifier) {
 
 /**
  * A read-only community post; the card opens the post's page in the browser. Its video's menu does what [menu] says, its text's links go
- * through [links], and [onPlay] plays the video or a linked one.
+ * through [links], and [onPlay] plays the video or a linked one. [creatorId] is the channel the content gate goes by.
  */
 @Composable
-fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier) {
+fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier, creatorId: String? = post.creator?.id) {
+    // why: a post carries no rating of its own, so it follows the attached video's rating, or else the source's default
+    val visibility = LocalContentGate.current.visibility(source, post.video?.contentRating, creatorId)
+    if (visibility == ContentVisibility.HIDE) return
+    val blurred = visibility == ContentVisibility.BLUR
     val context = LocalPlatformContext.current
     val uri = LocalUriHandler.current
     val shell = LocalShell.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    // why: a post carries no rating of its own, so it follows the attached video's rating, or the source's default
-    val blurred = LocalContentGate.current.visibility(source, post.video?.contentRating) == ContentVisibility.BLUR
     // why: a post can credit several channels; the row opens the list when it does (docs/library.md)
     val channels = post.creators.ifEmpty { listOfNotNull(post.creator) }
     var channelsOpen by remember(post.id) { mutableStateOf(false) }
@@ -126,14 +129,18 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val name = post.creator?.name.orEmpty()
                 Row(Modifier.weight(1f).clickable(enabled = channels.isNotEmpty(), onClick = openChannels), verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(name, post.creator?.avatar, Sizes.avatar, source = source)
-                    Text(channels.channelLabel().ifEmpty { name }, Modifier.padding(horizontal = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // why: an initial or a face would name a blurred creator
+                    Avatar(if (blurred) "" else name, post.creator?.avatar.takeUnless { blurred }, Sizes.avatar, source = source)
+                    MaskedText(channels.channelLabel().ifEmpty { name }, blurred, Modifier.padding(horizontal = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 }
                 post.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.bodySmall, color = muted) }
                 if (post.membersOnly) Box(Modifier.padding(start = Spacing.sm)) { MembersOnlyBadge() }
             }
             if (channelsOpen) ChannelListScreen(source, post.video?.id, channels, blurred, onDismiss = { channelsOpen = false })
-            if (post.text.isNotBlank()) {
+            if (post.text.isNotBlank() && blurred) {
+                // why: without its links, whose own words and menus would name what is masked
+                MaskedText(post.text, blurred = true, style = MaterialTheme.typography.bodyMedium, maxLines = 6)
+            } else if (post.text.isNotBlank()) {
                 var expanded by remember(post.id) { mutableStateOf(false) }
                 var overflow by remember(post.id) { mutableStateOf(false) }
                 LinkedText(
@@ -168,7 +175,7 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
                 poll.choices.forEach { c ->
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(c.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            MaskedText(c.text, blurred, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             c.votePercent?.let { Text(localized("%.0f%%", it), style = MaterialTheme.typography.bodySmall, color = muted) }
                         }
                         c.votePercent?.let { LinearProgressIndicator({ (it / 100).toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth()) }
