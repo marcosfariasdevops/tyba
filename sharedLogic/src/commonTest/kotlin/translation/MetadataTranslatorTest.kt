@@ -41,9 +41,10 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MetadataTranslatorTest {
-    /** A model that answers "<text> pt", or whatever [reply] makes of the text sent; [asked] holds each request's text. */
+    /** A model that answers "<text> pt", or whatever [reply] makes of the text sent; [asked] holds each request's text and [hosts] where it went. */
     private class Model(test: TestScope, var reply: suspend (String) -> String? = ::translated) {
         val asked = mutableListOf<String>()
+        val hosts = mutableListOf<String>()
         val http = HttpClient(MockEngine) {
             followRedirects = false
             engine {
@@ -53,6 +54,7 @@ class MetadataTranslatorTest {
                     val body = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
                     val text = body.getValue("messages").jsonArray.last().jsonObject.getValue("content").jsonPrimitive.content
                     asked += text
+                    hosts += request.url.host
                     val answer = reply(text)
                     if (answer == null) respond("", HttpStatusCode.InternalServerError) else respond("""{"model":"m1","choices":[{"message":{"content":${JsonPrimitive(answer)}}}]}""")
                 }
@@ -364,6 +366,63 @@ class MetadataTranslatorTest {
         assertNull(assertNotNull(providers.retry(id)).problem)
         assertEquals("Title 1 pt", graph.translator.await(title("1"), FieldStatus.DONE).shown)
         shown.cancel()
+        graph.end()
+    }
+
+    private suspend fun TestGraph.addSecond(): String = assertIs<ProviderSave.Saved>(get<TranslationProviders>().save(ProviderDraft(name = "Spare", baseUrl = "http://127.0.0.2:11434/v1", model = "m1"))).id
+
+    @Test fun aSwitchDuringARequestThatFailsAsksTheNewProvider() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val model = Model(this) {
+            started.complete(Unit)
+            gate.await()
+            null
+        }
+        val graph = graph(model)
+        val translator = graph.translator
+        val spare = graph.addSecond()
+        val shown = show(graph, "1")
+        val gone = show(graph, "2")
+        started.await()
+        gone.cancelAndJoin()
+        graph.get<TranslationProviders>().use(spare)
+        model.reply = ::translated
+        gate.complete(Unit)
+        // the title that scrolled past is not sent again
+        assertEquals(spare, translator.await(title("1"), FieldStatus.DONE).entry?.providerId)
+        assertEquals(listOf("""["Title 1","Title 2"]""", "Title 1"), model.asked)
+        assertEquals(listOf("127.0.0.1", "127.0.0.2"), model.hosts)
+        translator.await(title("2"), FieldStatus.OFFERED)
+        // nothing holds the next title back
+        val next = show(graph, "3")
+        translator.await(title("3"), FieldStatus.DONE)
+        listOf(shown, next).forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun aSwitchAfterAFailureStartsAnew() = runTest {
+        val model = Model(this) { null }
+        val graph = graph(model)
+        val translator = graph.translator
+        val providers = graph.get<TranslationProviders>()
+        val home = providers.saved.first().single().id
+        val spare = graph.addSecond()
+        val shown = show(graph, "1")
+        translator.await(title("1"), FieldStatus.FAILED)
+        model.reply = ::translated
+        providers.use(spare)
+        assertEquals(spare, translator.await(title("1"), FieldStatus.DONE).entry?.providerId)
+        // on demand, what one provider failed at is not said of the other
+        graph.prefs.set(AiTitlesPref, "manual")
+        model.reply = { null }
+        val asked = show(graph, "2")
+        translator.await(title("2"), FieldStatus.OFFERED)
+        translator.translate(title("2"), "Title 2")
+        translator.await(title("2"), FieldStatus.FAILED)
+        providers.use(home)
+        assertNull(translator.await(title("2"), FieldStatus.OFFERED).failure)
+        listOf(shown, asked).forEach { it.cancel() }
         graph.end()
     }
 

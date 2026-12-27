@@ -223,6 +223,7 @@ class TranslationProvidersTest {
         graph.providers.test(saved.copy(key = KeyDraft("Reading", "second-key"))).last()
         graph.providers.test(saved.copy(key = null)).last()
         graph.providers.test(cloud.copy(baseUrl = "https://example.net/v1", id = id)).last()
+        for (other in listOf(saved.copy(model = "m2"), saved.copy(model = ""), saved.copy(baseUrl = "https://example.org/v2"))) graph.providers.test(other).last()
         assertNull(graph.provider(id).health)
         graph.providers.test(saved).last()
         assertEquals("/v1/chat/completions Bearer first-key", service.seen.last())

@@ -16,8 +16,10 @@ import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -140,6 +142,28 @@ class TranslationSenderTest {
         assertEquals(ProviderProblem.UNREACHABLE, problem { awaitCancellation() })
         answer = { throw CancellationException("cancelled") }
         assertFailsWith<CancellationException> { graph.translate() }
+        graph.end()
+    }
+
+    @Test fun anAnswerToTheKeyOfBeforeSaysNothingOfTheNewOne() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val http = client {
+            started.complete(Unit)
+            gate.await()
+            respond("", HttpStatusCode.Unauthorized)
+        }
+        val graph = testGraph(http, secretVault = FakeSecretVault())
+        val id = graph.save(cloud)
+        graph.get<TranslationProviders>().allow(id, true)
+        val request = launch { assertNull(graph.translate()) }
+        started.await()
+        graph.get<TranslationProviders>().replaceKey(id, "second-token")
+        gate.complete(Unit)
+        request.join()
+        assertNull(graph.provider(id).health)
+        graph.translate()
+        assertEquals(ProviderProblem.KEY_REJECTED, graph.provider(id).health?.problem)
         graph.end()
     }
 
