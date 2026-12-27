@@ -110,6 +110,17 @@ class TranslationHistoryViewModelTest {
         assertEquals(1, model.state.value.draftCount)
     }
 
+    @Test fun aSearchClearedInTheListStaysClearedWhenTheOpenFiltersApply() {
+        val model = model(FakeTranslationHistories(List(3, ::entry)))
+        model.editFilters()
+        model.search("green")
+        model.draft(HistoryFilter(query = "green", work = WorkGroup.VIDEOS))
+        model.applyFilter(HistoryFilter())
+        assertEquals(HistoryFilter(work = WorkGroup.VIDEOS), model.state.value.draft, "what else was picked stays")
+        model.applyDraft()
+        assertEquals(HistoryFilter(work = WorkGroup.VIDEOS), model.state.value.filter)
+    }
+
     @Test fun applyingTheSameFiltersKeepsThePagesThatWereRead() {
         val model = model(FakeTranslationHistories(List(120, ::entry)))
         model.loadMore()

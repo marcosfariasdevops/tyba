@@ -183,6 +183,7 @@ class TranslationHistoryScreenTest : UiTest() {
         onNodeWithTag("history-search").performTextClearance()
         mainClock.advanceTimeByFrame()
         onNodeWithText("No translations yet").assertDoesNotExist()
+        onNodeWithText("Nothing with these filters").assertDoesNotExist()
         onNodeWithTag("history-search").assertIsFocused()
         mainClock.autoAdvance = true
         waitUntilAtLeastOneExists(hasText("Title 1"), 5_000)
