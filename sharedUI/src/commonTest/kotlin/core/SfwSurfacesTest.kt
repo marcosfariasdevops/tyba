@@ -54,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
@@ -134,7 +135,7 @@ class SfwSurfacesTest : UiTest() {
         assertFalse(SECRET in asked, "a blurred card loads its creator's picture")
         gate = gate.copy(sfwMode = false)
         assertFalse(drawn("I").contentEquals(drawn("W")), "the pixels do not tell two names apart")
-        await { SECRET in asked }
+        waitFor { SECRET in asked }
     }
 
     @Test fun theAvatarOfABlurredCardIsMasked() = runComposeUiTest { assertAvatarMasked { MediaCard(MediaItemUi(it), NoMenu, {}, creatorAvatar = CreatorAvatar(SECRET)) } }
@@ -181,7 +182,7 @@ class SfwSurfacesTest : UiTest() {
         showCard(collab, blur.copy(sfwMode = false))
         openChannels()
         onNodeWithText("Secret Alpha").assertExists()
-        await { SECRET in asked }
+        waitFor { SECRET in asked }
     }
 
     private fun copy(id: String, name: String, rating: ContentRating) = FeedItem("other", id, "c-$name", name, ContentType.VIDEO, "Copy", "https://x/$id", contentRating = rating)
@@ -218,11 +219,11 @@ class SfwSurfacesTest : UiTest() {
     @Test fun aBlurredBookmarkIsNamedNowhere() = runComposeUiTest(400, 1000) {
         showBookmarks(graph(), blur)
         onAllNodesWithTag("bookmark-channel-card").assertCountEquals(2)
-        await { OPEN in asked }
+        waitFor { OPEN in asked }
         assertNoSecret()
         assertFalse(SECRET in asked, "the mosaic loads a blurred cover")
-        // why: the channel with the newest bookmark is the first
-        onAllNodesWithTag("bookmark-channel-card").onFirst().performClick()
+        // why: not by position, since two bookmarks of one millisecond are ordered by their random ids
+        onNode(hasTestTag("bookmark-channel-card") and hasContentDescription("Adult content", substring = true)).performClick()
         awaitTag("bookmark-list-pane")
         assertNoSecret()
         onNodeWithText("18+", useUnmergedTree = true).assertExists()
@@ -246,7 +247,7 @@ class SfwSurfacesTest : UiTest() {
         onNode(hasContentDescription("Secret creator", substring = true)).performClick()
         awaitTag("bookmark-list-pane")
         onNode(hasText("Secret video"), useUnmergedTree = true).assertExists()
-        await { SECRET in asked }
+        waitFor { SECRET in asked }
     }
 
     // Playlists
@@ -265,10 +266,10 @@ class SfwSurfacesTest : UiTest() {
         val graph = graphWithPlaylist(secret, open)
         setContent { TestHost(graph) { CompositionLocalProvider(LocalContentGate provides gate) { PlaylistsScreen({}, 900.dp, SectionBar("Library", null)) } } }
         awaitPlaylist(2)
-        await { OPEN in asked }
+        waitFor { OPEN in asked }
         assertFalse(SECRET in asked)
         gate = gate.copy(sfwMode = false)
-        await { SECRET in asked }
+        waitFor { SECRET in asked }
     }
 
     @Test fun thePlaylistGridNamesNoCreatorOfABlurredItem() = runComposeUiTest(900, 1000) {
@@ -301,7 +302,7 @@ class SfwSurfacesTest : UiTest() {
         graph.hideAdult()
         setContent { TestHost(graph) { CompositionLocalProvider(LocalContentGate provides blur.copy(style = SfwStyle.HIDE)) { PlaylistsScreen({}, 900.dp, SectionBar("Library", null)) } } }
         awaitPlaylist(1)
-        await { OPEN in asked }
+        waitFor { OPEN in asked }
         assertFalse(SECRET in asked)
     }
 
@@ -351,10 +352,10 @@ class SfwSurfacesTest : UiTest() {
         val graph = graphWithPlaylist(secret, open)
         setContent { TestHost(graph) { CompositionLocalProvider(LocalContentGate provides gate) { SaveToPlaylistScreen(open, wide = true) {} } } }
         awaitPlaylist(2)
-        await { OPEN in asked }
+        waitFor { OPEN in asked }
         assertFalse(SECRET in asked)
         gate = gate.copy(sfwMode = false)
-        await { SECRET in asked }
+        waitFor { SECRET in asked }
     }
 
     @Test fun theSaveToPlaylistDialogDoesNotCountAHiddenItem() = runComposeUiTest(900, 1000) {
