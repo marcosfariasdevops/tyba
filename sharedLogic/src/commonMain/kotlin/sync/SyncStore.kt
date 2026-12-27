@@ -106,8 +106,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     private val dao get() = db.sync()
 
     /**
-     * The tables of the types turned back on, from before their entries get new numbers ([renumber], [distrust]). A session that began earlier leaves
-     * them out, so it sends nothing more: a later number it sent would take the peer's cursor past them.
+     * The tables of the types turned back on, from before their entries get new numbers ([renumber], [distrust]) until the type is turned off again.
+     * A session that leaves them out, begun before the switch was stored, sends no further change: a later number would take the peer's cursor past them.
      */
     internal val returning: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
 

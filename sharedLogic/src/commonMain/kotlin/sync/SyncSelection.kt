@@ -4,11 +4,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
@@ -79,6 +81,9 @@ public class SyncSelection internal constructor(
 ) {
     private val lock = Mutex()
 
+    /** One switch at a time: each reads what the one before it stored. */
+    private val switching = Mutex()
+
     /**
      * Turns [type] on or off on this device. Turning it back on re-pulls its tables in full from every member at the next connection.
      * After a short time off, this device's log entries of them get new numbers, so what changed here while it was off goes out too.
@@ -86,24 +91,18 @@ public class SyncSelection internal constructor(
      * to any peer's and are not sent; the first full pull removes those its peer wrote and no longer has, and the rest await the user's
      * review, still unsent (docs/library.md). Its own deletions still go out.
      */
-    public suspend fun setSyncs(type: SyncType, on: Boolean) {
+    public suspend fun setSyncs(type: SyncType, on: Boolean): Unit = switching.withLock {
         val wasOn = prefs.prefValue(type.onPref)
-        val tables = type.tables.toSet()
-        if (on && !wasOn) {
-            turnOn(type, tables)
-            return
+        when {
+            // why: a switch left half way would leave the type on with an old session free to pass its rows over, or lose since when it was off
+            on && !wasOn -> withContext(NonCancellable) { turnOn(type) }
+
+            !on -> turnOff(type, wasOn)
         }
-        if (!on && wasOn) {
-            lock.withLock {
-                val off = prefs.prefValue(SyncOffSincePref)
-                if (type.name !in off) prefs.set(SyncOffSincePref, off + (type.name to clock()))
-            }
-        }
-        if (!on) store.returning.update { it - tables }
-        prefs.set(type.onPref, on)
     }
 
-    private suspend fun turnOn(type: SyncType, tables: Set<String>) {
+    private suspend fun turnOn(type: SyncType) {
+        val tables = type.tables.toSet()
         store.returning.update { it + tables }
         var turnedOn = false
         try {
@@ -127,6 +126,18 @@ public class SyncSelection internal constructor(
             // why: a switch that failed leaves the type off, and the sessions as they are go on
             if (!turnedOn) store.returning.update { it - tables }
         }
+    }
+
+    private suspend fun turnOff(type: SyncType, wasOn: Boolean) {
+        if (wasOn) {
+            lock.withLock {
+                val off = prefs.prefValue(SyncOffSincePref)
+                if (type.name !in off) prefs.set(SyncOffSincePref, off + (type.name to clock()))
+            }
+        }
+        // why: before the switch is stored, or a session that begins without the type could wait for good
+        store.returning.update { it - type.tables.toSet() }
+        prefs.set(type.onPref, false)
     }
 
     /** Whether handoff runs: sync on and not paused, with the Handoff type on. Off, it neither takes up a peer's playback nor stores this one's. */
