@@ -199,7 +199,7 @@ fun SettingsScreen(
                 list = { pane ->
                     Column(Modifier.fillMaxSize().barScroll(scroll)) {
                         AppBar(title, onBack, search = searchSpec, scroll = scroll, container = if (pane.twoPane) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface) {
-                            // why: the bar leaves its actions half the margin; the field ends as far from the edge as it starts, and beside a page where the cards under it do
+                            // why: the bar leaves its actions half the margin; the field ends as far from the edge as it starts, and beside a page where the cards under it do with a mouse
                             Spacer(Modifier.width(if (pane.twoPane) Spacing.md else Spacing.sm))
                         }
                         CategoryList(category.takeIf { pane.twoPane }, listScroll, if (pane.twoPane) maxOf(Sizes.listGutter, pane.handleReach) else Spacing.lg) { c ->

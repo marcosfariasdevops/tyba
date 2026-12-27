@@ -73,6 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LazyReorder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetailPane
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -282,7 +283,9 @@ internal fun SourcesChip(list: SourceList, label: String) {
             list.onMove,
         )
         ModalBottomSheet({ open = false }, Modifier.testTag("browse-sources-sheet").semantics { paneTitle = title }) {
-            SourceListRows(picking, rememberLazyListState(), PaddingValues(end = Sizes.listGutter - Spacing.sm, bottom = Spacing.xl))
+            // why: only the desktop draws a bar in the gutter
+            val gutter = if (LocalDesktop.current) Sizes.listGutter - Spacing.sm else 0.dp
+            SourceListRows(picking, rememberLazyListState(), PaddingValues(end = gutter, bottom = Spacing.xl))
         }
     }
 }
