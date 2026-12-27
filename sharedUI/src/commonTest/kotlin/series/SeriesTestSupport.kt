@@ -52,4 +52,4 @@ internal fun testSeriesViewModel(
 private fun seriesItemStatus(graph: TestGraph) = ItemStatusUseCase(graph.history, graph.artwork, graph.queueRepository)
 
 // why: the menu's download goes to a manager of its own; no test here downloads from an item's menu
-private fun seriesItemActions(graph: TestGraph, history: HistoryRepository) = ItemActions(history, graph.channels, graph.playlistRepository, graph.queueRepository, DownloadManager(graph, FakeDownloadHost(manifestsOn = true)))
+private fun seriesItemActions(graph: TestGraph, history: HistoryRepository) = ItemActions(history, graph.channels, graph.playlistRepository, graph.queueRepository, DownloadManager(graph, FakeDownloadHost(manifestsOn = true)), graph.tracking)
