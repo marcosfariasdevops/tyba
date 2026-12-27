@@ -59,6 +59,7 @@ class WorkListingTest {
         return try {
             val sections = seriesRepository.sections(scope, server.source, server.seriesId, chosenVolume = chosen, selectable = true)
             sections.show(work.series, work)
+            assertEquals(work, sections.state.value.work)
             withTimeout(10_000) { sections.state.map { it.shelf }.filterNotNull().flatMapLatest { it.state }.first(until) }
         } finally {
             scope.cancel()
@@ -91,9 +92,15 @@ class WorkListingTest {
         val play = work.play("harbor\ne1")!!
         assertEquals("harbor" to "e1", play.source to play.itemId)
         assertEquals(EntryRef("h", "Show", "2", 2, 1.0), play.entry)
-        assertEquals("harbor\ne1", work.idOf(play))
-        assertNull(work.idOf(play.copy(itemId = "gone")))
+        assertEquals("harbor\ne1", work.idOf("harbor", "e1"))
+        assertEquals(EntryRef("s", "Show", "work:2", 2, 1.0), work.placeOf(play))
+        assertNull(work.idOf("harbor", "gone"))
         assertNull(work.play("gone"))
+    }
+
+    @Test fun theCopiesOfAnEntryAreGivenTogetherThePreferredFirst() {
+        val entries = listing(harbor, server).entries.map { all -> all.map { it.title } }
+        assertEquals(listOf(listOf("harbor e2", "server e1"), listOf("server e2"), listOf("harbor e1"), listOf("server sp1"), listOf("harbor clip")), entries)
     }
 
     @Test fun anEntryWatchedOnOneSourceIsWatchedForTheWork() = runBlocking<Unit> {

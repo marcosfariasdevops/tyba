@@ -22,6 +22,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -95,6 +96,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -784,6 +788,26 @@ class ScreenshotTest {
         serve(graph, source, "Harbor Shows", id, series, sections)
     }
 
+    /** The show of [seedShow] as a work of two sources: the second one, of another name, has a season and an episode more and one without a number. The comic of it is saved too. */
+    private suspend fun seedWork(graph: TestGraph, thumbs: Thumbs) {
+        seedShow(graph, thumbs, art = false)
+        val id = "pa-tapes"
+        val title = "Tidewatch"
+        val source = "pier.archive"
+        val url = "https://fake-tube.example.com/$id"
+        val counts = mapOf(1 to 4, 2 to 4, 3 to 5, 4 to 2)
+        val names = listOf("The first reel is blank", "Low water", "Someone else's voice on the tape", "What the harbor master kept", "Nobody rewound it")
+        fun episode(s: Int, n: Int) = """{"id":"$id-$s-$n","type":"video","title":"${names[n - 1]}","url":"$url/$s/$n","thumbnail":"${thumbs.thumb((s + n) % 6)}","durationSeconds":1440,"publishedAtMillis":${NOW - (20 - s * 4 - n) * 86_400_000L},"language":"en","group":"Dockside","entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"s$s","section":$s,"number":$n}}"""
+        val seasons = counts.keys.joinToString(",") { """{"id":"s$it","title":"Season $it","number":$it}""" }
+        val series = """{"id":"$id","title":"$title","url":"$url","type":"video","poster":"${thumbs.thumb(5)}","sections":[$seasons,{"id":"sp","title":"Specials"}]}"""
+        val special = """{"id":"$id-sp-1","type":"video","title":"Behind the tapes","url":"$url/sp/1","durationSeconds":1800,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"sp"}}"""
+        serve(graph, source, "Pier Archive", id, series, counts.entries.associate { (s, n) -> "s$s" to """{"items":[${(1..n).joinToString(",") { episode(s, it) }}]}""" } + ("sp" to """{"items":[$special]}"""))
+        val show = WorkSourceInfo(WorkKey("harbor.shows", "ls-show"), "The Tidewatch Tapes", "https://fake-tube.example.com/ls-show", thumbs.thumb(5), ContentType.VIDEO)
+        graph.get<WorkSourceRepository>().join(show, WorkSourceInfo(WorkKey(source, id), title, url, thumbs.thumb(5), ContentType.VIDEO))
+        // why: the case of the title tells its card from the show's in Library
+        graph.db.tracked().upsert(saved(COMICS_SOURCE, "tide-comic", "The Tidewatch tapes", ContentType.COMIC, thumbs.thumb(3), TrackStatus.CURRENT, 4))
+    }
+
     private fun saved(source: String, id: String, title: String, type: ContentType, cover: String, status: TrackStatus, progress: Int) = TrackedWork(
         source, id, type, title, "https://fake-tube.example.com/$id", cover, status, null, progress, null, addedAtMillis = NOW - 86_400_000L, updatedAtMillis = NOW - 86_400_000L,
     )
@@ -877,6 +901,49 @@ class ScreenshotTest {
 
     /** The same show from a source that has a picture of each season. */
     @Test fun seriesSeasonCovers() = everyClass("series-season-covers", { graph, thumbs -> seedShow(graph, thumbs, art = true) }) { openWork("The Tidewatch Tapes") }
+
+    /** A work of two sources: each entry once with the source it plays from, the chips that list one alone, and the sources with the comic of it in the pane. */
+    @Test fun workPage() = everyClass("work-page", ::seedWork) {
+        openWork("The Tidewatch Tapes")
+        waitForSources()
+    }
+
+    /** The sources of a work: a sheet on a narrow page, the pane's section beside the contents; the menu of the second is open. */
+    @Test fun workSources() = everyClass("work-sources", ::seedWork) {
+        openWork("The Tidewatch Tapes")
+        waitForSources()
+        if (onAllNodesWithTag("detail-sources-chip").fetchSemanticsNodes().isNotEmpty()) clickTag("detail-sources-chip")
+        onNode(hasContentDescription("Options for Pier Archive")).performClick()
+        waitForIdle()
+    }
+
+    /** Where to watch an episode that both sources have. */
+    @Test fun workWatchIn() = everyClass("work-watch-in", ::seedWork) {
+        openWork("The Tidewatch Tapes")
+        waitForSources()
+        val row = hasTestTag("episode") and hasContentDescription("Low water", substring = true) or (hasTestTag("episode-current") and hasContentDescription("Low water", substring = true))
+        scrollPageTo(row)
+        onNode(hasContentDescription("More") and hasAnyAncestor(row)).performClick()
+        clickTag("entry-open-in")
+    }
+
+    /** How the episodes of a source match those of the work, season by season. */
+    @Test fun workMatch() = everyClass("work-match", ::seedWork) {
+        openWork("The Tidewatch Tapes")
+        waitForSources()
+        if (onAllNodesWithTag("detail-sources-chip").fetchSemanticsNodes().isNotEmpty()) clickTag("detail-sources-chip")
+        onNode(hasContentDescription("Options for Pier Archive")).performClick()
+        onNode(hasText("Match episodes")).performClick()
+        waitForTag("match-row")
+    }
+
+    // why: the sources are read after the page is there, and the counts are the last to come
+    private fun ComposeUiTest.waitForSources() {
+        val sources = hasTestTag("detail-sources-chip") or hasTestTag("detail-sources")
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(sources).fetchSemanticsNodes().isNotEmpty() }
+        showTool(hasTestTag("source-filter"))
+        waitForIdle()
+    }
 
     /** The search, filters and order over the chapters. */
     @Test fun seriesTools() = everyClass("series-tools", ::seedLongComic) {
