@@ -337,7 +337,7 @@ class PlayerViewModel(
 
     /** Subscribes to [target] in the ticked groups [groupIds] and the new groups [newGroups]. */
     suspend fun subscribe(target: ChannelTarget, groupIds: Set<Long>, newGroups: List<String>) {
-        subscriptions.subscribe(target.source, target.creator, groupIds, newGroups)
+        subscriptions.subscribe(target.source, target.creator, groupIds, newGroups, awaitFetch = false)
     }
 
     fun unsubscribe(target: ChannelTarget) {
