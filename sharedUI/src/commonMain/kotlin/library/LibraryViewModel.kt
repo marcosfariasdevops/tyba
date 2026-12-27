@@ -25,7 +25,8 @@ import kotlinx.coroutines.launch
 
 /**
  * What Library's two panes keep (docs/ui.md): [picked] is the section chosen since the app started (null shows the start section), [onSection] is whether the
- * detail pane is showing on a one-pane window (false is the list), and [tag] is the user's list that [LibrarySection.LISTS] shows, or null for the page of them all.
+ * detail pane is showing on a one-pane window (false is the list), [tag] is the list made by hand that [LibrarySection.LISTS] shows, and [rules] the id of the one its rules
+ * fill; with neither it shows the page of them all.
  * [start] is the section Library opens on.
  */
 @Immutable
@@ -33,6 +34,7 @@ internal data class LibraryUiState(
     val picked: LibrarySection? = null,
     val onSection: Boolean = false,
     val tag: String? = null,
+    val rules: String? = null,
     val start: LibrarySection = StartSectionPref.default,
 )
 
@@ -56,14 +58,15 @@ internal class LibraryViewModel(
     // why: null until the user goes to a section or back to the list, so the start section says which of the two a phone opens on
     private val onSection = handle.getMutableStateFlow<Boolean?>(ON_SECTION, null)
     private val tag = handle.getMutableStateFlow<String?>(TAG, null)
+    private val rules = handle.getMutableStateFlow<String?>(RULES, null)
 
     // why: prefState holds the stored values from the first frame, so Library opens on its start section in one layout, with no empty bar first (#433)
     private val startState = prefs.prefState(StartSectionPref)
 
-    private val nav = combine(picked, onSection, tag, ::Triple)
+    private val nav = combine(picked, onSection, tag, rules, ::Nav)
 
-    val uiState: StateFlow<LibraryUiState> = combine(nav, startState) { (picked, on, tag), start ->
-        LibraryUiState(sectionOf(picked), on ?: opensOnSection(start), tag, start)
+    val uiState: StateFlow<LibraryUiState> = combine(nav, startState) { (picked, on, tag, rules), start ->
+        LibraryUiState(sectionOf(picked), on ?: opensOnSection(start), tag, rules, start)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
@@ -71,6 +74,7 @@ internal class LibraryViewModel(
             sectionOf(picked.value),
             onSection.value ?: opensOnSection(startState.value),
             tag.value,
+            rules.value,
             startState.value,
         ),
     )
@@ -84,7 +88,7 @@ internal class LibraryViewModel(
 
     /** Shows [section]'s page; My lists opens on all of them, whichever was open in it. */
     fun select(section: LibrarySection) {
-        if (section == LibrarySection.LISTS) tag.value = null
+        if (section == LibrarySection.LISTS) setTag(null)
         show(section)
     }
 
@@ -100,22 +104,33 @@ internal class LibraryViewModel(
 
     /** Opens the user's list [tag]. */
     fun pickTag(tag: String) {
-        this.tag.value = tag
+        setTag(tag)
+        show(LibrarySection.LISTS)
+    }
+
+    /** Opens the list by rules or ready-made one [id]. */
+    fun pickRules(id: String) {
+        tag.value = null
+        rules.value = id
         show(LibrarySection.LISTS)
     }
 
     /** Follows the open list to its new name [tag], or goes back to all of them (null), as when it is gone. */
     fun setTag(tag: String?) {
         this.tag.value = tag
+        rules.value = null
     }
 
     /** Imports the book file [bytes] (named [fileName]) into the local books and says how it went. */
     suspend fun importBook(bytes: ByteArray, fileName: String?): BookFileImport = importBookFile(books, bytes, fileName)
 
+    private data class Nav(val picked: String?, val onSection: Boolean?, val tag: String?, val rules: String?)
+
     private companion object {
         const val PICKED = "picked"
         const val ON_SECTION = "onSection"
         const val TAG = "tag"
+        const val RULES = "rules"
 
         // why: the state keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L

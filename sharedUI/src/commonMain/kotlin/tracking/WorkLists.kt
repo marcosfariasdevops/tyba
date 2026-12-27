@@ -41,13 +41,16 @@ internal data class WorkList(
     val blocked: Boolean = false,
 ) {
     /** Tells it from every other list, whatever its kind. */
-    val id: String get() = "$kind:$key"
+    val id: String get() = workListId(kind, key)
 
     val count: Int get() = works.size
 
     /** The works whose covers stand for the list. */
     val covers: List<TrackedWork> get() = works.take(LIST_COVERS)
 }
+
+/** The [WorkList.id] of the list [key] of [kind]. */
+internal fun workListId(kind: WorkListKind, key: String): String = "$kind:$key"
 
 /** How many covers a list's card has room for. */
 internal const val LIST_COVERS: Int = 3
