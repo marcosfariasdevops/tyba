@@ -420,6 +420,13 @@ class CollectionScreenTest : UiTest() {
         onNodeWithTag("continue-row").assertDoesNotExist()
     }
 
+    @Test fun aSeenWorkOfOneEntrySetAsideNamesItsListAlone() = runComposeUiTest(1300, 900) {
+        val graph = library()
+        runBlocking { graph.db.tracked().upsert(work("seen", "Seen", TrackStatus.PLANNED).copy(progress = 1, total = 1)) }
+        open(graph)
+        onNode(card("Seen") and hasStateDescription("Planned")).assertExists()
+    }
+
     @Test fun aPhoneSortsFromItsBar() = runComposeUiTest(390, 844) {
         open(library(), wide = false)
         onNode(hasContentDescription("Sort")).performClick()
