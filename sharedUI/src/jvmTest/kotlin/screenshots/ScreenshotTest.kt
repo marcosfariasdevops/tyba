@@ -111,6 +111,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
@@ -149,6 +150,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.testSeriesViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSearchResults
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
@@ -175,6 +178,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.plus
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
@@ -970,6 +974,34 @@ class ScreenshotTest {
         onNode(hasContentDescription("Add Tidewatch Tapes from Dock Library")).performClick()
         waitForTag("match-row")
     }
+
+    /** The show of [seedShow] saved, and the same one from another source, which is not. */
+    private suspend fun seedSameShow(graph: TestGraph, thumbs: Thumbs) {
+        seedShow(graph, thumbs, art = false)
+        val id = "pa-tapes"
+        val url = "https://fake-tube.example.com/$id"
+        val series = """{"id":"$id","title":"The Tidewatch Tapes","url":"$url","type":"video","poster":"${thumbs.thumb(2)}","sections":[{"id":"s1","title":"Season 1","number":1,"entryCount":1}]}"""
+        val episode = """{"id":"$id-1","type":"video","title":"The first reel is blank","url":"$url/1","thumbnail":"${thumbs.thumb(3)}","durationSeconds":1440,"entry":{"seriesId":"$id","seriesTitle":"The Tidewatch Tapes","sectionId":"s1","section":1,"number":1}}"""
+        serve(graph, "pier.archive", "Pier Archive", id, series, mapOf("s1" to """{"items":[$episode]}"""))
+    }
+
+    /** What the page asks when the show it saves looks like a saved one. */
+    @Test fun workSame() = sceneShot(
+        "work-same",
+        seed = ::seedSameShow,
+        steps = {
+            waitForTag("episode")
+            clickTag("detail-save")
+            onNode(hasText(s(CoreRes.string.common_save)) and hasClickAction() and !hasTestTag("detail-save")).performClick()
+            waitForTag("same-work")
+        },
+    ) { graph, _ ->
+        val route = remember { SeriesRoute("pier.archive", "pa-tapes") }
+        SeriesScreen(route, {}, {}, viewModel = remember { testSeriesViewModel(graph, route) })
+    }
+
+    /** A work of two sources in Library: one card, which says how many it has. */
+    @Test fun librarySources() = listOf(false, true).forEach { dark -> shot(Width.COMPACT, dark, "library-sources", ::seedWork) { openAll() } }
 
     // why: the sources are read after the page is there, and the counts are the last to come
     private fun ComposeUiTest.waitForSources() {
