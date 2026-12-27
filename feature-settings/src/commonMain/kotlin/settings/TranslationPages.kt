@@ -125,15 +125,17 @@ internal fun TranslationPage(model: SettingsModel, page: String, back: () -> Uni
     val models = LocalTranslationModels.current
     val focus = LocalSettingFocus.current
     val open = LocalOpenPage.current
+    // why: a page opened from the one a search hit opened leads back to it, and from there to the results
+    val hit = if (page.endsWith(InPlace.AI_HIT)) InPlace.AI_HIT else ""
     val leave = {
         back()
-        if (page.endsWith(InPlace.AI_HIT)) focus.toResults()
+        if (hit.isNotEmpty()) focus.toResults()
     }
     when (AiPage.entries.first { it.name == page.removePrefix(InPlace.AI).removeSuffix(InPlace.AI_HIT) }) {
         AiPage.HISTORY -> TranslationHistoryScreen(models.history(), back)
         AiPage.PROVIDER, AiPage.OWN_SERVER, AiPage.SERVICE -> TranslationProviderScreen(models.provider(), leave)
-        AiPage.OPTIONS -> SubPage(stringResource(CoreRes.string.ai_what), leave) { TranslationOptions(model) { open.value = InPlace.AI + AiPage.SOURCES.name } }
-        AiPage.SOURCES -> SubPage(stringResource(SettingsRes.string.ai_panel_sources), { open.value = InPlace.AI + AiPage.OPTIONS.name }) { SourceChoices(model) }
+        AiPage.OPTIONS -> SubPage(stringResource(CoreRes.string.ai_what), leave) { TranslationOptions(model) { open.value = InPlace.AI + AiPage.SOURCES.name + hit } }
+        AiPage.SOURCES -> SubPage(stringResource(SettingsRes.string.ai_panel_sources), { open.value = InPlace.AI + AiPage.OPTIONS.name + hit }) { SourceChoices(model) }
         AiPage.LANGUAGES -> SubPage(stringResource(CoreRes.string.ai_languages), leave) { TitlesLanguageSection(model, SettingsSection.TITLES) }
         AiPage.USAGE -> SubPage(stringResource(CoreRes.string.ai_usage), leave) { TranslationLimits(model, rememberHubState()) }
         AiPage.PRIVACY -> SubPage(stringResource(CoreRes.string.ai_privacy), leave) { TranslationPrivacy(models.hub()) }

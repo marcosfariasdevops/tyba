@@ -329,13 +329,12 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
     fun showTitle(title: PlayingTitle?) {
         playingTitle = title
         val item = exo.currentMediaItem ?: return
-        val shown = systemTitle(loadedTitle ?: return)
+        // why: the next item is known before it loads, and until then what still plays keeps its own title
+        val shown = loadedTitle?.let { title?.over(it) } ?: return
         // why: Media3 changes the title of an item in place, but a live one whose settings its source adjusted would load again
         if (exo.isCurrentMediaItemLive || item.mediaMetadata.title?.toString() == shown) return
         exo.replaceMediaItem(exo.currentMediaItemIndex, item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setTitle(shown).build()).build())
     }
-
-    private fun systemTitle(sent: String): String = playingTitle?.takeIf { it.sent == sent }?.shown ?: sent
 
     override fun load(source: MediaSource) {
         kind = source.kind
@@ -386,7 +385,7 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
                 },
             )
             .setMediaMetadata(
-                MediaMetadata.Builder().setTitle(systemTitle(source.title)).setArtist(source.artist)
+                MediaMetadata.Builder().setTitle(playingTitle?.over(source.title) ?: source.title).setArtist(source.artist)
                     .setArtworkUri(source.artworkUrl?.toUri()).build(),
             )
             .apply { if (source.live) setLiveConfiguration(MediaItem.LiveConfiguration.Builder().build()) }
