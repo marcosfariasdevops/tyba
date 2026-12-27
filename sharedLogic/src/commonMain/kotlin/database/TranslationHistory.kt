@@ -167,7 +167,7 @@ public data class HistoryWork(val workKind: String, val workType: ContentType, v
 public data class HistorySummary(val count: Int = 0, val lastAtMillis: Long? = null, val savedBytes: Long = 0)
 
 /**
- * The requests sent on one [day] (`2026-05-18`) with one [model] of a provider, failed ones and tests included. [model] is the one asked for, since a failed request names no
+ * The requests sent on one [day] (`2026-05-18`) with one [model] of a provider, failed ones and tests included. [model] is the one asked for, by its name for people, since a failed request names no
  * other, while [TranslationHistory.model] is the one that answered. The tests of a draft that is not saved go by a [providerId] that no saved provider has.
  */
 @Entity(tableName = "translation_usage", primaryKeys = ["day", "providerId", "model"])
@@ -189,6 +189,10 @@ public interface TranslationUsageDao {
     // why: with one MAX in the query SQLite takes the name from its row, so a provider goes by the last name it had
     @Query("SELECT providerId, provider, model, SUM(requests) AS requests FROM translation_usage WHERE day >= :day GROUP BY providerId, model HAVING MAX(day) IS NOT NULL ORDER BY requests DESC, provider, model")
     public fun since(day: String): Flow<List<ProviderUsage>>
+
+    /** Counts the requests of the provider [from], which has no more of them than its tests before it was saved, under its new id. */
+    @Query("UPDATE translation_usage SET providerId = :to, provider = :provider WHERE providerId = :from")
+    public suspend fun move(from: String, to: String, provider: String)
 
     @Query("DELETE FROM translation_usage WHERE day < :day")
     public suspend fun deleteBefore(day: String)

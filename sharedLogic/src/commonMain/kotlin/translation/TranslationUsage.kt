@@ -4,13 +4,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ProviderUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationUsageDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
+import kotlinx.datetime.plus
+import kotlin.time.Clock
+import kotlin.time.Duration
 
 /** The requests this device sent to translation providers, failed ones and tests included. */
 public interface TranslationUsage {
@@ -22,10 +27,19 @@ public interface TranslationUsage {
 }
 
 /** [today] is the setting the limit is held by; the days before come from their table. */
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class StoredTranslationUsage(prefs: PrefStore, private val dao: TranslationUsageDao, private val clock: () -> Long) : TranslationUsage {
-    override val today: Flow<Int> = prefs.pref(AiUsagePref).map(::translationCount)
+    override val today: Flow<Int> = prefs.pref(AiUsagePref).transformLatest { value ->
+        val count = translationCount(value)
+        emit(count)
+        if (count > 0) {
+            delay(untilMidnight())
+            emit(0)
+        }
+    }
 
-    override fun lastDays(days: Int): Flow<List<ProviderUsage>> = dao.since(day().minus(days - 1, DateTimeUnit.DAY).toString())
-
-    private fun day(): LocalDate = Instant.fromEpochMilliseconds(clock()).toLocalDateTime(systemTimeZone()).date
+    // why: the first day is that of the page that opens, not of the start of the app
+    override fun lastDays(days: Int): Flow<List<ProviderUsage>> = flow { emitAll(dao.since(dayOf(clock()).minus(days - 1, DateTimeUnit.DAY).toString())) }
 }
+
+private fun untilMidnight(): Duration = Clock.System.now().let { now -> dayOf(now.toEpochMilliseconds()).plus(1, DateTimeUnit.DAY).atStartOfDayIn(systemTimeZone()) - now }
