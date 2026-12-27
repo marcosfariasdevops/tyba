@@ -1,5 +1,4 @@
 <resources>
-    <string name="ai_history_title">Translation history</string>
     <string name="ai_history_search">Search by title</string>
     <string name="ai_history_filters">Filters</string>
     <string name="ai_history_clear">Clear history</string>

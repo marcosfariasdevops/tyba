@@ -80,7 +80,7 @@ fun CaptionsLanguageSection(model: SettingsModel, shown: SettingsSection?) = Sec
 
 /** Content & languages › Titles and descriptions. */
 @Composable
-fun TitlesLanguageSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.TITLES, shown) {
+fun TitlesLanguageSection(model: SettingsModel, shown: SettingsSection?, onSection: (SettingsSection) -> Unit = {}) = Section(SettingsSection.TITLES, shown) {
     val kept = rememberPref(model.prefs, KeptLanguagesPref)
     val other = rememberPref(model.prefs, OtherLanguagesPref)
     val legacy = rememberPref(model.prefs, TitlesLanguagePref)
@@ -100,7 +100,7 @@ fun TitlesLanguageSection(model: SettingsModel, shown: SettingsSection?) = Secti
         extras = extras,
         modifier = Modifier.testTag("other-languages"),
     ) { picked -> other.set(picked.ifEmpty { APP_LANGUAGE }) }
-    if (shown == null) TranslationLink(model)
+    if (shown == null) TranslationLink(model) { onSection(SettingsSection.AI) }
 }
 
 /** Content & languages › Reading languages. */

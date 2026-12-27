@@ -1,12 +1,13 @@
 <resources>
+    <string name="ai_section">人工智能</string>
+    <string name="ai_entry">来源没有译文时</string>
     <string name="ai_use">使用 AI</string>
     <string name="ai_use_hint">翻译没有您所选语言版本的标题和简介。</string>
-    <string name="ai_source_first">优先采用来源译文</string>
-    <string name="ai_source_first_hint">AI 只补充缺少的翻译。您能阅读的语言保留原文。</string>
-    <string name="ai_titles">标题</string>
-    <string name="ai_descriptions">简介</string>
-    <string name="ai_daily_limit">每日请求数</string>
-    <string name="ai_length">每次请求的最大字符数</string>
-    <string name="ai_saved_text">保存在此设备上</string>
-    <string name="ai_saved_text_hint">历史记录包含原文、译文、模型和密钥名称。删除记录也会移除缓存译文。历史记录不会显示 API 密钥。</string>
+    <string name="ai_what">翻译内容</string>
+    <string name="ai_languages">语言</string>
+    <string name="ai_languages_hint">阅读语言和目标语言</string>
+    <string name="ai_provider">服务提供方</string>
+    <string name="ai_history">翻译历史</string>
+    <string name="ai_usage">用量与限制</string>
+    <string name="ai_privacy">隐私与保存的文本</string>
 </resources>

@@ -78,7 +78,9 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
         val back = { open.value = null }
         val page = open.value
         when {
-            shownPage != null -> SubPage(stringResource(shownPage.title), { if (!focus.toResults()) onSection(category.sections.first()) }) { SectionContent(model, shownPage, shownPage, slots) }
+            page != null && page.startsWith(InPlace.AI) -> TranslationPage(model, page, back)
+
+            shownPage != null -> SubPage(stringResource(shownPage.title), { if (!focus.toResults()) onSection(category.sections.first()) }) { SectionContent(model, shownPage, shownPage, slots, onSection) }
 
             page == null -> {
                 val tiles: @Composable () -> Unit = { PageTiles(model, category, onSection) }
@@ -90,8 +92,6 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
                     tiles()
                 }
             }
-
-            page.startsWith(InPlace.AI) -> TranslationSettings(model, page, back)
 
             page == InPlace.REMOVED_DOWNLOADS -> RemovedPage(model, back)
 
@@ -213,7 +213,9 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
 
         SettingsSection.READING -> ReadingLanguagesSection(model, shown)
 
-        SettingsSection.TITLES -> TitlesLanguageSection(model, shown)
+        SettingsSection.TITLES -> TitlesLanguageSection(model, shown, onSection)
+
+        SettingsSection.AI -> AiSection(model)
 
         SettingsSection.DISTRACTIONS -> DistractionsSettings(model, shown)
 
