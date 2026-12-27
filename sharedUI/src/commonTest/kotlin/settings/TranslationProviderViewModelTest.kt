@@ -201,9 +201,44 @@ class TranslationProviderViewModelTest {
         model.removeKey()
         assertEquals(ProviderKey("Personal", 3, saved = false), providers.saved.value.single().key)
         val form = assertNotNull(model.state.value.form)
-        assertEquals(KeyDraft("Personal", ""), form.draft.key)
-        assertNull(form.sent().key)
-        assertFalse(form.keepsKey)
+        assertEquals(KeyDraft("Personal"), form.sent().key)
+        assertFalse(form.keepsKey || form.filled || model.state.value.replacing)
+    }
+
+    @Test fun aProviderWhoseKeyWasRemovedIsSavedWithAnotherOrAsOneThatAsksForNone() = runTest {
+        val removed = router.copy(key = ProviderKey("Personal", 2, saved = false))
+        val providers = FakeTranslationProviders(listOf(removed, removed.copy(id = "other")))
+        val model = TranslationProviderViewModel(providers)
+        model.edit("router")
+        assertFalse(model.state.value.canSave)
+        model.changeKey("typed")
+        model.changeKey("")
+        assertEquals(KeyDraft("Personal"), model.state.value.form?.sent()?.key)
+        model.changeKey("typed")
+        model.save()
+        assertEquals(ProviderKey("Personal", 3), providers.saved.value.first().key)
+        model.edit("other")
+        model.changeAlias("")
+        assertTrue(model.state.value.canSave)
+        model.save()
+        assertNull(providers.saved.value.last().key)
+        assertTrue(providers.saved.value.last().ready)
+    }
+
+    @Test fun aModelListedTwiceShowsOnce() = runTest {
+        val providers = FakeTranslationProviders(listOf(home))
+        providers.testing = { _, emit -> emit(ProviderTest.Connected(listOf(ProviderModel("m1", "One"), ProviderModel("m2"), ProviderModel("m1", "Again")), "m1", 1)) }
+        val model = TranslationProviderViewModel(providers)
+        model.edit("home")
+        model.test()
+        assertEquals(listOf(ProviderModel("m1", "One"), ProviderModel("m2")), model.state.value.form?.models)
+    }
+
+    @Test fun spacesAroundAnAddressDoNotHideItsHost() = runTest {
+        val model = TranslationProviderViewModel(FakeTranslationProviders(listOf(router)))
+        model.edit("router")
+        model.changeAddress(" ${router.baseUrl} ")
+        assertTrue(assertNotNull(model.state.value.form).run { allowed && keepsKey })
     }
 
     @Test fun theSecureStoreIsAskedAgain() = runTest {
