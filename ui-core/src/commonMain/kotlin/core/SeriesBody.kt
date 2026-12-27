@@ -33,7 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
@@ -41,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
@@ -105,7 +108,23 @@ class SeriesBody(
     /** The sections whose pages left are all being loaded, which [rest] does. */
     val loadingRest: Set<String> = emptySet(),
     val rest: (String) -> Unit = {},
+    /** The entries are those of a work of several sources, by the ids [WorkListing][io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkListing] gives them; null for the entries of [source] alone. */
+    val work: SeriesWorkUi? = null,
 ) {
+    /** What entry [item] of the list is at its source. */
+    internal fun play(item: Item): PlayItem = work?.play(item) ?: item.toPlayItem(source)
+
+    /** The history of [item] as the page knows it, by the id its entry has in the list. */
+    fun seen(item: PlayItem): HistoryEntry? = (shelfState?.progress ?: progress)[idOf(item)]
+
+    /** The entry [item] is on the page: its section and number in the work. */
+    fun entryOf(item: PlayItem): EntryRef? = work?.listing?.placeOf(item) ?: item.entry
+
+    internal fun idOf(item: PlayItem): String = work?.listing?.idOf(item.source, item.itemId) ?: item.itemId
+
+    /** The status of the entry that is [id] in the list. */
+    internal fun status(id: String): ItemStatus = work?.listing?.play(id)?.let { items.statuses.status(it.source, it.itemId) } ?: items.statuses.status(source, id)
+
     /** Its entries are listened to (music, a podcast, an audiobook), so they are rows with their number and length and never cards. */
     val audio: Boolean get() = entryShape == CardShape.SQUARE
 
@@ -142,10 +161,10 @@ class SeriesBody(
     /** The open volume's loaded entries as [tools] shows them, without the ones [gate] hides. */
     val rows: List<EntryTranslations> get() {
         val st = shelfState ?: return emptyList()
-        val entries = st.open?.entries.orEmpty()
+        val entries = st.open?.entries.orEmpty().let { work?.of(it) ?: it }
         val view = tools.view
-        val listed = if (view.changes) entries.viewed(view, { st.progress[it]?.finished == true }, { items.statuses.status(source, it).downloaded }, { it in pending }) else entries
-        return listed.filter { gate.shows(source, it.shown.contentRating ?: rating) }
+        val listed = if (view.changes) entries.viewed(view, { st.progress[it]?.finished == true }, { status(it).downloaded }, { it in pending }) else entries
+        return listed.filter { gate.shows(play(it.shown).source, it.shown.contentRating ?: rating) }
     }
 
     /** The loaded entries of [page] as [tools] shows them, without the ones [gate] hides. */
@@ -177,16 +196,19 @@ class SeriesBody(
     internal fun ratedBy(rating: ContentRating?): SeriesBody = if (rating == this.rating) {
         this
     } else {
-        SeriesBody(source, info, comic, shelved, sections, section, terms, pages, progress, select, more, retry, shelf, shelfState, selectable, gate, items, entryShape, pending, tools, rating, continuing, loadingRest, rest)
+        SeriesBody(source, info, comic, shelved, sections, section, terms, pages, progress, select, more, retry, shelf, shelfState, selectable, gate, items, entryShape, pending, tools, rating, continuing, loadingRest, rest, work)
     }
 
     /** The first openable entry of the shelf or of the first section, what Play starts with nothing to continue (unavailable entries are passed over). */
     val first: PlayItem? get() =
-        if (shelved) shelfState?.first?.toPlayItem(source) else sections.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull { it.unavailable == null }
+        if (shelved) shelfState?.first?.let(::play) else sections.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull { it.unavailable == null }
 
     /** The first section, which Play starts, has not answered yet: it may not be the one on screen. */
     val awaitsFirst: Boolean get() = !shelved && sections.firstOrNull()?.let { pages[it.id] == null } == true
 }
+
+/** The work whose entries a shelf shows now. */
+private class HeldWork(var work: SeriesWorkUi? = null)
 
 /** Makes the sections holder of a series in the caller's scope: `SeriesRepository.sections`, handed down from a destination's ViewModel. */
 fun interface SectionsFactory {
@@ -196,7 +218,8 @@ fun interface SectionsFactory {
 /**
  * The [SeriesBody] of series [seriesId] on [source] once [info] is known, its holder made by [sections] and its entries drawn from [items]: the open
  * section's entries are fetched again whenever [reload] changes, then [onSettled] runs. [fallbackType] names the entries while the series is unknown,
- * [pending] are its items waiting in the Inbox, and [continuing] is the entry its button carries on with, whose place is read wherever it is listed.
+ * [pending] are its items waiting in the Inbox, and [continuing] is the entry its button carries on with, whose place is read wherever it is listed. The entries of
+ * a [work] of several sources take the place of the ones [source] lists.
  */
 // why: the holder lives in the composition's scope, as long as the page shows this series: a media link's tab shows one member's series at a time
 @Composable
@@ -211,6 +234,7 @@ fun rememberSeriesBody(
     selectable: Boolean = false,
     pending: Set<String> = emptySet(),
     continuing: String? = null,
+    work: SeriesWorkUi? = null,
     onSettled: () -> Unit = {},
 ): SeriesBody {
     var savedSection by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
@@ -220,9 +244,9 @@ fun rememberSeriesBody(
     val holder = remember(source, seriesId) { sections.sections(scope, source, seriesId, savedSection, savedVolume, selectable) }
     DisposableEffect(holder) { onDispose { holder.close() } }
     val st by holder.state.collectAsStateWithLifecycle()
-    val series = info?.series
-    DisposableEffect(holder, series) {
-        holder.show(series)
+    val series = work?.listing?.series ?: info?.series
+    DisposableEffect(holder, series, work?.listing) {
+        holder.show(series, work?.listing)
         onDispose {}
     }
     DisposableEffect(holder, continuing) {
@@ -237,6 +261,9 @@ fun rememberSeriesBody(
         st.chosenVolume?.let { savedVolume = it }
         onDispose {}
     }
+    // why: a changed listing reaches the shelf a frame later, and until then its rows go by the ids of the one before
+    val held = remember(holder) { HeldWork() }
+    if (st.work == work?.listing) held.work = work
     val settled by rememberUpdatedState(onSettled)
     val firstReload = remember(source, seriesId) { reload }
     LaunchedEffect(reload) {
@@ -251,7 +278,7 @@ fun rememberSeriesBody(
     val type = series?.type ?: fallbackType
     val comic = type?.readable == true
     val entryShape = type?.let { cardShape(it) } ?: CardShape.LANDSCAPE
-    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, holder::retry, st.shelf, shelfState, selectable, LocalContentGate.current, items, entryShape, pending, tools, continuing = continuing, loadingRest = st.loadingRest, rest = holder::rest)
+    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, holder::retry, st.shelf, shelfState, selectable, LocalContentGate.current, items, entryShape, pending, tools, continuing = continuing, loadingRest = st.loadingRest, rest = holder::rest, work = held.work)
 }
 
 /**

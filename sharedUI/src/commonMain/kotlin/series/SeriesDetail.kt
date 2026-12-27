@@ -66,10 +66,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPrimary
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSave
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailStep
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSynopsis
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailTag
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.PublicationStatus
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.visibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.bytes
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
@@ -135,7 +137,8 @@ internal class SeriesDetailEvents(
 /**
  * The series page's [state] and entries ([body]) as a detail page shows them (docs/ui.md, "Detail pages"): saving, following and the bell are
  * three independent actions, and a part the source does not know is left out. A book on this device is one book: it has no volumes,
- * chapters or downloads of its own, and its place is a share of its text. [notice] is the page's own recovery of a failed load.
+ * chapters or downloads of its own, and its place is a share of its text. [notice] is the page's own recovery of a failed load, and
+ * [sources] are those of a work that has several.
  */
 @Composable
 internal fun seriesDetail(
@@ -145,6 +148,7 @@ internal fun seriesDetail(
     title: TitleLanguageUi,
     events: SeriesDetailEvents,
     notice: (@Composable () -> Unit)?,
+    sources: DetailSources? = null,
 ): DetailModel {
     val series = state.info?.series
     val tracked = state.tracked
@@ -158,7 +162,7 @@ internal fun seriesDetail(
         enabled = series != null || state.followed,
     )
     return DetailModel(
-        identity(route, state, body, title, events),
+        identity(route, state, body, title, events, sources),
         DetailActions(
             primary = if ((isLocal && !state.hasCopy) || (isTorrent && state.torrent?.torrent?.content == null)) null else primary(state, body, isLocal, events),
             save = DetailSave(tracked?.let { trackStatusLabel(it.status, it.type) }, enabled = series != null) { events.show(SeriesDialog.EDIT) },
@@ -174,8 +178,10 @@ internal fun seriesDetail(
             overflow = overflow(state, body, isLocal, isTorrent, events) + if (state.blurred(route.source)) emptyList() else links(state, events),
         ),
         if (isLocal) bookProgress(state, body) else progress(state, body),
-        about(route, state, body, title, events),
+        about(route, state, body, title, events, sources),
         notice,
+        sources,
+        detailRelated(state.work.related, state.settings.sources),
     )
 }
 
@@ -186,7 +192,7 @@ private fun shuffle(body: SeriesBody, playAll: (List<PlayItem>) -> Unit): Detail
 }
 
 @Composable
-private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, events: SeriesDetailEvents): DetailIdentity {
+private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, events: SeriesDetailEvents, sources: DetailSources?): DetailIdentity {
     val info = state.info
     val series = info?.series
     val nav = LocalShell.current.nav
@@ -203,7 +209,7 @@ private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody,
         ) { events.show(SeriesDialog.COVER) },
         rating = state.rating,
         ratingPending = state.ratingPending,
-        sourceName = sourceLabel(route.source, state.settings.sources.installed.orEmpty()),
+        sourceName = sources?.label() ?: sourceLabel(route.source, state.settings.sources.installed.orEmpty()),
         creators = listOfNotNull(
             series?.creator?.let { c ->
                 val open = { nav.openChannel(ChannelRoute(route.source, c.id, c.name, c.avatar)) }
@@ -255,9 +261,9 @@ private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, ev
 
         else -> DetailStep.OPEN
     }
-    val seen = (body.shelfState?.progress ?: body.progress)[item.itemId]
+    val seen = body.seen(item)
     // why: the only section of a list is not worth naming, and a book on this device has neither sections nor entries
-    val entry = item.entry.takeUnless { isLocal || (step == DetailStep.OPEN && item.type == ContentType.MUSIC) }
+    val entry = body.entryOf(item).takeUnless { isLocal || (step == DetailStep.OPEN && item.type == ContentType.MUSIC) }
     return DetailPrimary.Ready(
         step,
         item.type,
@@ -298,7 +304,7 @@ private fun bookProgress(state: SeriesUiState, body: SeriesBody): DetailProgress
 }
 
 @Composable
-private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, events: SeriesDetailEvents): DetailAbout {
+private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, events: SeriesDetailEvents, sources: DetailSources?): DetailAbout {
     val series = state.info?.series
     val tracked = state.tracked
     val nav = LocalShell.current.nav
@@ -306,7 +312,9 @@ private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, ti
     val text = title.text?.description?.takeIf { it.isNotBlank() } ?: series?.description
     return DetailAbout(
         synopsis = text?.let { DetailSynopsis(it, LinkContext(route.source), events.links, events.menu, onPlay = events.play) },
-        facts = listOf(
+        facts = listOfNotNull(
+            // why: the header counts the sources, and here is the room to name them
+            sources?.let { DetailFact(DetailFactKind.SOURCE, it.all.joinToString(", ") { s -> s.name }) },
             DetailFact(DetailFactKind.NARRATOR, body.page?.walk?.items.orEmpty().flatMap { it.narrators }.distinct().joinToString(", ")),
             DetailFact(DetailFactKind.SCHEDULE, state.schedule?.let { stringResource(it.label) }.orEmpty()),
             DetailFact(DetailFactKind.ENTRIES, body.total?.takeIf { route.source != LOCAL_SOURCE }?.toString().orEmpty()),

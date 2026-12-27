@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionReads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.entryKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.openable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -62,14 +63,20 @@ public class WorkListing(entries: WorkEntries, private val header: Series) {
 
     private val WorkRow.ids: List<String> get() = copies.map { copyId(it.source.source, it.item.id) }.distinct()
 
-    /** The id [item] has here; null when the work does not list it. */
-    public fun idOf(item: PlayItem): String? = copyId(item.source, item.itemId).takeIf { it in copies }
+    /** The copies of each entry in the work's order, the one it opens first, each as its source knows it. */
+    public val entries: List<List<PlayItem>> by lazy { items.values.flatMap { all -> all.groupBy { it.entryKey() }.values.map { same -> same.mapNotNull { play(it.id) } } } }
+
+    /** The id that item [itemId] of [source] has here; null when the work does not list it. */
+    public fun idOf(source: String, itemId: String): String? = copyId(source, itemId).takeIf { it in copies }
 
     /** The source that gives the copy [id]; null for an id that is not of this work. */
     public fun sourceOf(id: String): WorkKey? = copies[id]?.source
 
     /** The copy [id] as its source knows it; null for an id that is not of this work. */
     public fun play(id: String): PlayItem? = copies[id]?.let { it.item.toPlayItem(it.source.source) }
+
+    /** Where [item] is in [series]; null when the work does not list it. */
+    public fun placeOf(item: PlayItem): EntryRef? = listed[copyId(item.source, item.itemId)]?.entry
 
     /** [real] with the entries of this work in the place of what a source lists. */
     public fun over(real: SeriesRepository): SeriesRepository = Merged(real)

@@ -73,6 +73,8 @@ public data class SeriesSectionsState(
     val progress: Map<String, HistoryEntry> = emptyMap(),
     /** The shelf (docs/library.md) once a shelved series is known; null for any other series. */
     val shelf: SeriesShelf? = null,
+    /** The work of several sources whose entries [shelf] has; null for the entries of the series alone. */
+    val work: WorkListing? = null,
 )
 
 /** A series page's sections, pages and shelf. Not thread-safe: call from one dispatcher (the UI's). */
@@ -151,7 +153,7 @@ public class SeriesSections internal constructor(
         shelfSeries = series
         shelfWork = work
         val shelf = shelfOf(shelfScope, work?.over(entries) ?: entries, series, mutable.value.chosenVolume)
-        publish { it.copy(shelf = shelf) }
+        publish { it.copy(shelf = shelf, work = work) }
         shelfScope.launch {
             shelf.state.map { it.chosen }.distinctUntilChanged().collect { c -> if (c != null) publish { it.copy(chosenVolume = c) } }
         }
@@ -162,7 +164,7 @@ public class SeriesSections internal constructor(
         shelfScope = null
         shelfSeries = null
         shelfWork = null
-        if (mutable.value.shelf != null) publish { it.copy(shelf = null) }
+        if (mutable.value.shelf != null) publish { it.copy(shelf = null, work = null) }
     }
 
     // why: with nothing to continue, Play starts the first section, which may not be the one on screen

@@ -1,0 +1,22 @@
+<resources>
+    <string name="work_sources">Fontes</string>
+    <plurals name="work_source_count">
+        <item quantity="one">%1$d fonte</item>
+        <item quantity="other">%1$d fontes</item>
+    </plurals>
+    <string name="work_sources_all">Todas as fontes</string>
+    <string name="work_source_more">%1$s +%2$d</string>
+    <string name="work_source_preferred">%1$s · preferida</string>
+    <string name="work_source_prefer">Reproduzir daqui primeiro</string>
+    <string name="work_source_prefer_comic">Ler daqui primeiro</string>
+    <string name="work_source_open">Abrir em %1$s</string>
+    <string name="work_source_failed">Não foi possível ler</string>
+    <string name="work_source_loading">Lendo a lista…</string>
+    <string name="work_source_missing">Ainda não está lá</string>
+    <string name="work_source_actions">Opções de %1$s</string>
+    <string name="work_sources_order">Arraste para escolher qual toca primeiro.</string>
+    <string name="work_sources_order_comic">Arraste para escolher qual abre primeiro.</string>
+    <string name="work_watch_in_help">Sua fonte preferida toca quando tem o episódio.</string>
+    <string name="work_read_in_help">Sua fonte preferida abre quando tem o capítulo.</string>
+    <string name="work_related">Relacionados</string>
+</resources>
