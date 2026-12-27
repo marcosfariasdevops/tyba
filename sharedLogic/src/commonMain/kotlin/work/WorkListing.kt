@@ -14,10 +14,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.entryKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.openable
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
@@ -40,6 +42,9 @@ public class WorkListing(entries: WorkEntries, private val header: Series) {
     private val rows = entries.rows
     private val sections = entries.sections
     private val order = entries.listings.map { it.source }
+
+    // why: what was read on a source that loads or failed is in no row
+    private val silent = entries.listings.any { (it.entries ?: 0) == 0 }
     private val sectionOf: Map<Pair<WorkKey, String>, Section> = sections.flatMap { (key, all) -> all.map { (key to it.id) to it } }.toMap()
     private val groupOf: Map<WorkRow, Group> = rows.associateWith { it.group() }
     private val groups: Map<Group, List<WorkRow>> = groupOf.entries.groupBy({ it.value }, { it.key })
@@ -78,10 +83,10 @@ public class WorkListing(entries: WorkEntries, private val header: Series) {
     /** Where [item] is in [series]; null when the work does not list it. */
     public fun placeOf(item: PlayItem): EntryRef? = listed[copyId(item.source, item.itemId)]?.entry
 
-    /** [real] with the entries of this work in the place of what a source lists. */
+    /** [real] with the entries of this work in the place of what a source lists. What it goes on with keeps its own source and id when no source lists it now. */
     public fun over(real: SeriesRepository): SeriesRepository = Merged(real)
 
-    override fun equals(other: Any?): Boolean = other is WorkListing && rows == other.rows && sections == other.sections && order == other.order && header == other.header
+    override fun equals(other: Any?): Boolean = other is WorkListing && rows == other.rows && sections == other.sections && order == other.order && silent == other.silent && header == other.header
 
     override fun hashCode(): Int = 31 * rows.hashCode() + header.hashCode()
 
@@ -106,6 +111,7 @@ public class WorkListing(entries: WorkEntries, private val header: Series) {
     private fun isWhole(key: WorkKey, section: Section): Boolean = sections[key].orEmpty().size > 1 &&
         rows.filter { row -> row.copies.any { it.source == key && it.item.entry?.sectionId == section.id } }.mapTo(HashSet()) { groupOf.getValue(it) }.size == 1
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private inner class Merged(private val real: SeriesRepository) : SeriesRepository by real {
         override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> = Page(items[sectionId].orEmpty())
 
@@ -135,18 +141,35 @@ public class WorkListing(entries: WorkEntries, private val header: Series) {
             }.toMap()
         }
 
-        override fun seriesContinue(source: String, seriesId: String): Flow<SeriesContinue?> = history.map { read ->
-            val last = read.values.maxByOrNull { it.lastWatchedAtMillis } ?: return@map null
-            val id = if (last.finished) after(last.itemId) else last.itemId
-            id?.let { listed[it] }?.let { SeriesContinue(it.toPlayItem(source), resume = true) }
+        override fun seriesContinue(source: String, seriesId: String): Flow<SeriesContinue?> = lastRead.flatMapLatest { last ->
+            if (last != null) flowOf(goOn(last, source)?.let { SeriesContinue(it, resume = true) }) else real.seriesContinue(source, seriesId).map { next -> next?.copy(item = next.item.here(source)) }
         }.distinctUntilChanged()
+
+        /**
+         * The copy watched last; null when nothing listed was, or when a source lists nothing now or not an entry that was read there, as while it loads: only the
+         * history of the whole work tells then what was read last.
+         */
+        private val lastRead: Flow<HistoryEntry?> get() = history.map { read ->
+            // why: a copy never watched on its own source has no time, and only goes by another
+            val watched = read.values.filter { it.lastWatchedAtMillis > 0 }
+            val told = watched.mapTo(HashSet()) { rowOf[it.itemId] }
+            watched.maxByOrNull { it.lastWatchedAtMillis }?.takeIf { !silent && read.keys.all { id -> rowOf[id] in told } }
+        }.distinctUntilChanged()
+
+        private fun goOn(last: HistoryEntry, source: String): PlayItem? = (if (last.finished) after(last.itemId) else last.itemId)?.let { listed[it] }?.toPlayItem(source)
+
+        /** This item under its id here; itself when no source lists it now. */
+        private fun PlayItem.here(page: String): PlayItem = idOf(source, itemId)?.let { listed[it] }?.toPlayItem(page) ?: this
 
         private fun after(id: String): String? {
             val all = groups.values.flatten()
             return all.drop(all.indexOf(rowOf[id]) + 1).firstNotNullOfOrNull { row -> row.ids.firstOrNull { listed[it]?.openable == true } }
         }
 
-        override suspend fun entryToContinue(source: String, seriesId: String): PlayItem? = seriesContinue(source, seriesId).first()?.item
+        override suspend fun entryToContinue(source: String, seriesId: String): PlayItem? {
+            val last = lastRead.first() ?: return real.entryToContinue(source, seriesId)?.here(source)
+            return goOn(last, source)
+        }
 
         override fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>> = real.customVolumes(source, seriesId).map { all -> all.map { v -> v.copy(itemIds = v.itemIds.flatMap { v.here(it) }.distinct()) } }
 
