@@ -73,13 +73,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LazyReorder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetailPane
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OfferIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SideListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.moveActions
@@ -150,7 +151,7 @@ internal fun SourcesPane(session: BrowseViewModel, open: String?, pane: ListDeta
                 BarAction(Icons.Default.Add, stringResource(CoreRes.string.ext_add_title), { nav.openSettings(SettingsCategory.SOURCES) })
             }
         }
-        SourceListRows(rememberSourceList(session, ui, view, open), session.sourcesList, PaddingValues(end = (pane.handleReach - Spacing.sm).coerceAtLeast(0.dp), bottom = Spacing.lg))
+        SourceListRows(rememberSourceList(session, ui, view, open), session.sourcesList, PaddingValues(end = maxOf(Sizes.listGutter, pane.handleReach) - Spacing.sm, bottom = Spacing.lg))
     }
 }
 
@@ -188,7 +189,7 @@ internal fun SourceListRows(list: SourceList, state: LazyListState, padding: Pad
                 items(list.rows.others, key = { it.key }, contentType = { "source" }) { source -> SourceItem(source, list, Modifier.animateItem(), pinned = false) }
             }
         }
-        ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+        SideListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
 
@@ -282,7 +283,9 @@ internal fun SourcesChip(list: SourceList, label: String) {
             list.onMove,
         )
         ModalBottomSheet({ open = false }, Modifier.testTag("browse-sources-sheet").semantics { paneTitle = title }) {
-            SourceListRows(picking, rememberLazyListState(), PaddingValues(bottom = Spacing.xl))
+            // why: only the desktop draws a bar in the gutter
+            val gutter = if (LocalDesktop.current) Sizes.listGutter - Spacing.sm else 0.dp
+            SourceListRows(picking, rememberLazyListState(), PaddingValues(end = gutter, bottom = Spacing.xl))
         }
     }
 }
