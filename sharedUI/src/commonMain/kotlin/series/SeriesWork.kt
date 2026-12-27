@@ -1,7 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
@@ -18,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkListing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSuggestion
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -59,6 +64,9 @@ internal data class SeriesWork(
     /** Why there are no entries at all: every source failed, and nothing was kept of any. */
     val error: String? get() = entries?.takeIf { it.rows.isEmpty() && !it.loading }?.listings?.takeIf { all -> all.all { it.error != null } }?.firstNotNullOfOrNull { it.error }
 }
+
+/** The [saved] work that looks like the one the page is [adding] to the library, for the user to say whether they are one; [rating] is what is known of the saved one. */
+internal data class SameWork(val suggestion: WorkSuggestion, val saved: Work, val adding: Work, val rating: ContentRating?)
 
 /** What of a work's entries is shown while they are read again: the last whole answer, or the most there was before one. */
 private data class Shown(val entries: WorkEntries? = null, val refreshing: Boolean = false) {
@@ -108,6 +116,13 @@ internal class SeriesSources(
         SeriesWork(all, on, entries, listing, now.refreshing, alike)
     }.stateIn(scope, started, SeriesWork())
 
+    /** The saved work that most looks like the page's; null without one, and for a page or a work whose entries would not merge. */
+    val same: Flow<WorkSuggestion?> = known.filterNotNull().map(::infoOf).distinctUntilChanged().flatMapLatest { info ->
+        if (info.type.shelved && key.source != LOCAL_SOURCE) works.suggestions(info).map { all -> all.firstOrNull { savedOf(it).joinable } } else flowOf(null)
+    }
+
+    private val Work.joinable: Boolean get() = saved != null && sources.none { it.key.source == LOCAL_SOURCE }
+
     private val listing: Flow<WorkListing?> = state.map { it.listing }.distinctUntilChanged()
 
     /** What to carry on with, over every source. */
@@ -138,6 +153,23 @@ internal class SeriesSources(
     fun add(series: Series, source: WorkSourceInfo) {
         scope.launch { sources.addSource(infoOf(series), source) }
     }
+
+    private fun savedOf(suggestion: WorkSuggestion): Work = with(suggestion) { if (into.sources.any { it.key == key }) other else into }
+
+    /** [suggestion] of the page's work as a question, with the age [ratings] known of the saved works. */
+    fun question(suggestion: WorkSuggestion, ratings: Map<SubKey, ContentRating>): SameWork {
+        val saved = savedOf(suggestion)
+        return SameWork(suggestion, saved, if (saved == suggestion.into) suggestion.other else suggestion.into, ratings[SubKey(saved.home.source, saved.home.seriesId)])
+    }
+
+    /** Makes the two works of [suggestion] one. */
+    suspend fun join(suggestion: WorkSuggestion) {
+        val into = suggestion.into.info ?: return
+        sources.join(into, suggestion.other.info ?: return)
+    }
+
+    /** Never asks about the two works of [suggestion] again. */
+    suspend fun keepSeparate(suggestion: WorkSuggestion) = works.keepSeparate(listOf(suggestion))
 
     /** Reads the sources that failed again. */
     fun retry() = retries.update { it + 1 }

@@ -19,8 +19,12 @@ public interface ChannelCacheDao {
 
     @Upsert public suspend fun put(entry: ChannelCacheEntry)
 
-    /** The cached series of every saved work that has one. */
-    @Query("SELECT c.source, c.creatorId AS seriesId, c.json FROM tracked t JOIN channel_cache c ON c.source = t.source AND c.creatorId = t.seriesId AND c.`key` = 'series'")
+    /** The cached series of every saved work that has one, those of the sources joined to it included. */
+    @Query(
+        "SELECT c.source, c.creatorId AS seriesId, c.json FROM tracked t JOIN channel_cache c ON c.source = t.source AND c.creatorId = t.seriesId AND c.`key` = 'series' UNION ALL " +
+            "SELECT c.source, c.creatorId AS seriesId, c.json FROM work_sources w JOIN tracked t ON t.source = w.homeSource AND t.seriesId = w.homeSeriesId " +
+            "JOIN channel_cache c ON c.source = w.source AND c.creatorId = w.seriesId AND c.`key` = 'series'",
+    )
     public fun observeSavedSeries(): Flow<List<SavedSeries>>
 
     // why: nothing refreshes a saved work that is not followed, and its cached series is what the content gate knows its rating by

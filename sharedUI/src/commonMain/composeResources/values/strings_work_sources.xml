@@ -30,4 +30,10 @@
     <string name="work_add_no_sources">None of these sources can be searched.</string>
     <string name="work_add_failed">Could not search %1$s.</string>
     <string name="work_add_match">Add %1$s</string>
+    <string name="work_same_title">Is it the same work?</string>
+    <string name="work_same_help">Joined, they share progress and rating.</string>
+    <string name="work_same_saved">In your library</string>
+    <string name="work_same_adding">Adding now</string>
+    <string name="work_same_keep">Keep separate</string>
+    <string name="work_same_join">Join</string>
 </resources>

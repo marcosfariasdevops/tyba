@@ -29,4 +29,10 @@
     <string name="work_add_no_sources">这些来源都不支持搜索。</string>
     <string name="work_add_failed">无法搜索 %1$s。</string>
     <string name="work_add_match">添加 %1$s</string>
+    <string name="work_same_title">是同一部作品吗？</string>
+    <string name="work_same_help">合并后，它们共享进度和评分。</string>
+    <string name="work_same_saved">已在媒体库中</string>
+    <string name="work_same_adding">正在添加</string>
+    <string name="work_same_keep">保持分开</string>
+    <string name="work_same_join">合并</string>
 </resources>

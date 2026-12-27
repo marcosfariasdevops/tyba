@@ -28,11 +28,11 @@ public fun List<TrackedWork>.inOrder(sort: TrackSort): List<TrackedWork> = when 
 }
 
 /**
- * The collection (docs/library.md): the saved [works], each once under its home source (ADR 0030), last updated first, with the entry count their source lists now, the age [ratings] known of
+ * The collection (docs/library.md): the saved [works], each once under its home source (ADR 0030), last updated first, with the entry count their source lists now, the largest where a work has several, the age [ratings] known of
  * them by source and work id, what to continue, the last opened first, and in [reading] the entry opened last of each work started and not completed, by source
- * and work id. [bySeries] has the work of every source and work id it goes by, its joined sources included. The content gate is for the screen to apply.
+ * and work id. [bySeries] has the work of every source and work id it goes by, its joined sources included, and [sources] how many each work has, by its home, where there are several. The content gate is for the screen to apply.
  */
-public data class SavedWorks(val works: List<TrackedWork>, val ratings: Map<SubKey, ContentRating>, val continuing: List<ContinueItem>, val reading: Map<SubKey, HistoryEntry>, val bySeries: Map<SubKey, TrackedWork>)
+public data class SavedWorks(val works: List<TrackedWork>, val ratings: Map<SubKey, ContentRating>, val continuing: List<ContinueItem>, val reading: Map<SubKey, HistoryEntry>, val bySeries: Map<SubKey, TrackedWork>, val sources: Map<SubKey, Int> = emptyMap())
 
 /** Something to carry on with: the history entry opened [last], of a saved [work], or of none (null) for music, a podcast or an audiobook heard part way. */
 public data class ContinueItem(val last: HistoryEntry, val work: TrackedWork? = null)

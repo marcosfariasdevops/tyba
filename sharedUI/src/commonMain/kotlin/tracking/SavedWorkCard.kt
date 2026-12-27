@@ -91,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_progress_of
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.work_source_count
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -207,18 +208,19 @@ internal fun WorkPoster(w: TrackedWork, custom: KeptImage?, blurred: Boolean, mo
 }
 
 /**
- * A saved work in the grid (docs/ui.md): its cover with the score, a tag naming its list and a progress bar, its title, and how far it is in words. A tap opens the work;
+ * A saved work in the grid (docs/ui.md): its cover with the score, a tag naming its list and a progress bar, its title, and how far it is in words, with how many [sources] it has when they are several. A tap opens the work;
  * the menu, also on a right click, moves it to another list. [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
  */
 @Composable
-internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, shape: CardShape = CardShape.PORTRAIT, onStatus: (TrackStatus) -> Unit) {
+internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, shape: CardShape = CardShape.PORTRAIT, sources: Int = 1, onStatus: (TrackStatus) -> Unit) {
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)
     val label = if (blurred) stringResource(CoreRes.string.sfw_blurred) else w.title
     val progress = w.cardProgress(last)
     val words = progressWords(w, progress)
-    val state = listOf(coverStatusLabel(w.coverStatus(progress), w.type), words).distinct().joinToString()
+    val count = if (sources > 1) pluralStringResource(CoreRes.plurals.work_source_count, sources, sources) else null
+    val state = listOfNotNull(coverStatusLabel(w.coverStatus(progress), w.type), words, count).distinct().joinToString()
     val interaction = remember { MutableInteractionSource() }
     val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
         TrackStatus.entries.forEach { s ->
@@ -249,7 +251,9 @@ internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale,
                 Row(Modifier.padding(top = Spacing.sm)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(if (blurred) w.title.masked() else w.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // why: a phone's three covers leave no room for both on one line, and the count then goes whole to the next
+                        val line = if (count == null) words else "$words · ${count.replace(' ', '\u00A0')}"
+                        Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (count == null) 1 else 2, overflow = TextOverflow.Ellipsis)
                     }
                     // why: the 48dp target is centred 12dp inside the card, so it ends in the gap and never covers the next card
                     Box(Modifier.size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {

@@ -386,6 +386,7 @@ internal fun SeriesScreen(
     val blurred = state.blurred(route.source)
     SeriesSourcesDialogs(sourcesPage, state, body, viewModel.work, sources?.takeIf { state.shows(SeriesDialog.SOURCES) && !blurred }, { viewModel.hide(SeriesDialog.SOURCES) }, onPlay)
     if (state.shows(SeriesDialog.ADD_SOURCE) && !blurred) AddSourceDialogs(sourcesPage, state, body, viewModel.work, viewModel.sourceSearch) { viewModel.hide(SeriesDialog.ADD_SOURCE) }
+    state.same?.takeUnless { blurred }?.let { same -> SameWorkDialog(same, settings.sources, { viewModel.answer(same, join = it) }) { viewModel.hide(SeriesDialog.SAME_WORK) } }
     val name = (series?.title ?: route.title.orEmpty()).let { if (blurred) it.masked() else it }
     if (state.shows(SeriesDialog.COVER) && !blurred) {
         CoverViewer(
