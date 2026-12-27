@@ -155,7 +155,8 @@ internal fun HistoryList(state: TranslationHistoryState, events: TranslationHist
             SearchField(state.filter.query, events::search, Modifier.padding(horizontal = LocalGridMargin.current))
             FilterChips(state, events, wide)
             when {
-                none && state.loading -> DelayedSkeleton { HistorySkeleton(wide) }
+                // why: with no filter only a page that is still to be read again is empty here
+                none && (state.loading || state.filter == HistoryFilter()) -> DelayedSkeleton { HistorySkeleton(wide) }
 
                 none -> NothingFound(state.filter, events)
 

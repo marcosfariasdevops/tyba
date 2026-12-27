@@ -139,9 +139,7 @@ class TranslationHistoryViewModel(
     }
 
     override fun search(query: String) {
-        mutableState.update { it.copy(filter = it.filter.copy(query = query)) }
-        // why: the editor counts with the search that applies with it
-        state.value.draft?.let { draft(it.copy(query = query)) }
+        filterBy(state.value.filter.copy(query = query))
         typing?.cancel()
         typing = viewModelScope.launch {
             delay(TYPING_MILLIS)
@@ -155,8 +153,14 @@ class TranslationHistoryViewModel(
     }
 
     override fun applyFilter(filter: HistoryFilter) {
-        mutableState.update { it.copy(filter = filter) }
+        filterBy(filter)
         read()
+    }
+
+    private fun filterBy(filter: HistoryFilter) {
+        mutableState.update { it.copy(filter = filter) }
+        // why: an open editor counts and applies with the search of the list, which it does not show
+        state.value.draft?.let { draft(it.copy(query = filter.query)) }
     }
 
     override fun editFilters() = draft(state.value.filter)
