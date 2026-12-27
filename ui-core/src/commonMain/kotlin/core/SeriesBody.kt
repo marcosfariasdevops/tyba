@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -207,7 +208,7 @@ class SeriesBody(
     val awaitsFirst: Boolean get() = !shelved && sections.firstOrNull()?.let { pages[it.id] == null } == true
 }
 
-/** The work whose entries a shelf shows now. */
+/** The work the page had last. */
 private class HeldWork(var work: SeriesWorkUi? = null)
 
 /** Makes the sections holder of a series in the caller's scope: `SeriesRepository.sections`, handed down from a destination's ViewModel. */
@@ -261,9 +262,10 @@ fun rememberSeriesBody(
         st.chosenVolume?.let { savedVolume = it }
         onDispose {}
     }
-    // why: a changed listing reaches the shelf a frame later, and until then its rows go by the ids of the one before
+    // why: a changed listing reaches the shelf a frame later, and until then its rows go by the ids of the one before, also once the work has one source again
     val held = remember(holder) { HeldWork() }
-    if (st.work == work?.listing) held.work = work
+    if (work != null) held.work = work
+    val shown = st.work?.let { held.work?.over(it) }
     val settled by rememberUpdatedState(onSettled)
     val firstReload = remember(source, seriesId) { reload }
     LaunchedEffect(reload) {
@@ -273,12 +275,13 @@ fun rememberSeriesBody(
             settled()
         }
     }
-    val shelfState = st.shelf?.state?.collectAsStateWithLifecycle()?.value
+    // why: without the key a new shelf shows the entries of the one before for a frame, whose ids its work does not know
+    val shelfState = key(st.shelf) { st.shelf?.state?.collectAsStateWithLifecycle()?.value }
     val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
     val type = series?.type ?: fallbackType
     val comic = type?.readable == true
     val entryShape = type?.let { cardShape(it) } ?: CardShape.LANDSCAPE
-    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, holder::retry, st.shelf, shelfState, selectable, LocalContentGate.current, items, entryShape, pending, tools, continuing = continuing, loadingRest = st.loadingRest, rest = holder::rest, work = held.work)
+    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, holder::retry, st.shelf, shelfState, selectable, LocalContentGate.current, items, entryShape, pending, tools, continuing = continuing, loadingRest = st.loadingRest, rest = holder::rest, work = shown)
 }
 
 /**

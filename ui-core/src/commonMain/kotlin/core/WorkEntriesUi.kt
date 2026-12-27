@@ -71,6 +71,9 @@ class SeriesWorkUi(
     val onPick: (WorkKey?) -> Unit,
     val onOpenIn: (EntryTranslations) -> Unit,
 ) {
+    /** The same work with the entries of [listing]. */
+    internal fun over(listing: WorkListing): SeriesWorkUi = if (listing == this.listing) this else SeriesWorkUi(listing, sources, picked, onPick, onOpenIn)
+
     /** What [item] of the listing is at its source. */
     internal fun play(item: Item): PlayItem = checkNotNull(listing.play(item.id))
 
