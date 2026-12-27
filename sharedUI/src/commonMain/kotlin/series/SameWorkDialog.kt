@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -60,7 +61,7 @@ internal fun SameWorkDialog(same: SameWork, installed: InstalledSources, onAnswe
     AlertDialog(
         onDismiss,
         confirmButton = { Button({ onAnswer(true) }, Modifier.testTag("same-work-join")) { Text(stringResource(Res.string.work_same_join)) } },
-        modifier = Modifier.testTag("same-work"),
+        modifier = Modifier.widthIn(max = WIDTH).testTag("same-work"),
         dismissButton = { TextButton({ onAnswer(false) }, Modifier.testTag("same-work-keep")) { Text(stringResource(Res.string.work_same_keep)) } },
         title = { Text(stringResource(Res.string.work_same_title), Modifier.semantics { heading() }) },
         text = {
@@ -80,12 +81,14 @@ internal fun SameWorkDialog(same: SameWork, installed: InstalledSources, onAnswe
 private fun Side(label: String, work: Work, installed: InstalledSources, blurred: Boolean, modifier: Modifier) {
     val first = work.sources.first()
     val type = work.type ?: ContentType.VIDEO
+    val aspect = cardShape(type, ItemKind.SERIES).aspect
     val title = if (blurred) work.title.masked() else work.title
     val name = installed.nameOf(first.key.source)
     val from = if (work.sources.size > 1) stringResource(CoreRes.string.work_source_more, name, work.sources.size - 1) else name
     Surface(modifier.fillMaxHeight().clearAndSetSemantics { contentDescription = "$label, $title, $from" }, MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.md), Arrangement.spacedBy(Spacing.xs), Alignment.CenterHorizontally) {
-            Thumbnail(listOfNotNull(work.saved?.poster ?: first.poster), type, Modifier.width(COVER), shape = MaterialTheme.shapes.small, aspect = cardShape(type, ItemKind.SERIES).aspect, itemSource = first.key.source, decorative = true, blurred = blurred, typeBadge = false)
+            // why: with its height given too, since the row asks how tall the cover is at the card's width, not at its own
+            Thumbnail(listOfNotNull(work.saved?.poster ?: first.poster), type, Modifier.size(COVER, COVER / aspect), shape = MaterialTheme.shapes.small, aspect = aspect, itemSource = first.key.source, decorative = true, blurred = blurred, typeBadge = false)
             Text(label, Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
             Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(from, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -94,3 +97,4 @@ private fun Side(label: String, work: Work, installed: InstalledSources, blurred
 }
 
 private val COVER = 88.dp
+private val WIDTH = 440.dp
