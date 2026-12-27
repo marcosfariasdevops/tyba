@@ -88,7 +88,10 @@ private val LayoutScreen.catalogueEntry: Setting
 @Composable
 fun ThemeSection(model: SettingsModel, shown: SettingsSection?) = OpenSection(SettingsSection.THEME, shown) {
     ThemePicker(model)
-    SettingsGroup { PaletteRow(model) }
+    SettingsGroup {
+        PaletteRow(model)
+        Box(Modifier.testTag("cover-colours")) { SwitchRow(Setting.appearanceCoverColours, model.prefs) }
+    }
 }
 
 /** Appearance & accessibility › Layout: the interface, the way to the screen layouts ([onSection]) and closing the window. */
