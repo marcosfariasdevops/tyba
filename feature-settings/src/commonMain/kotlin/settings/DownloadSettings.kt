@@ -195,6 +195,7 @@ fun RemovedPage(model: SettingsModel, onBack: () -> Unit) {
     val gate = LocalContentGate.current
     SubPage(stringResource(CoreRes.string.dlset_removed_title), onBack) {
         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+            // why: the button clears every row, the ones the gate hides too, so it counts them all; it names none
             if (all.size > 1) ActionRow(Setting.dlsetRemoved, stringResource(SettingsRes.string.dlset_removed_clear), hint = stringResource(SettingsRes.string.dlset_removed_count, all.size)) { confirmAll = true }
             SettingNote(stringResource(CoreRes.string.dlset_removed_hint))
         }
