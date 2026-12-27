@@ -60,8 +60,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwipeToRemove
@@ -165,15 +163,10 @@ internal fun LibraryScreen(
                                     select(LibrarySection.WORKS)
                                 }
                             }
-                            SfwAction(state.sfw, viewModel::setSfw)
                             OverflowAction { close ->
                                 OverflowItem(stringResource(Res.string.local_open_file), Icons.Default.AutoStories) {
                                     close()
                                     openBookFile()
-                                }
-                                SfwItem(state.sfw) { on ->
-                                    close()
-                                    viewModel.setSfw(on)
                                 }
                             }
                         }
