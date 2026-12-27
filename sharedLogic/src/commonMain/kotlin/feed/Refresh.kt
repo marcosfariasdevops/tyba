@@ -189,6 +189,7 @@ internal class Refresh(
     val inbox: InboxRepository,
     val groups: GroupRepository,
     val seriesFeed: SeriesFeed,
+    private val firstFetches: FirstFetches,
     refreshState: RefreshState,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     val scope: CoroutineScope,
@@ -307,7 +308,7 @@ internal class Refresh(
                     }
                     val all = db.subscriptions().list()
                     retainFailures(all.filter { it.lastError != null }.mapTo(HashSet()) { it.key })
-                    val plan = planRound(all, channelSignals(), clock(), mode, prefs.prefValue(SmartUpdatesPref))
+                    val plan = planRound(all.filterNot { firstFetches.isRunning(it.key) }, channelSignals(), clock(), mode, prefs.prefValue(SmartUpdatesPref))
                     val sources = plan.due.map { it.source }.distinct()
                     val heavy = sources.filter { networkPolicy.isHeavyLoad(it) }.toSet()
                     val stats = sources.associateWith { prefs.prefValue(sourceStatsPref(it)) }

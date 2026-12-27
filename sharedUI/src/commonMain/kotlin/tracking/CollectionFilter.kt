@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetCapabilities
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
 
 /** One list of the collection (docs/library.md): the works of [family], of [status] or tagged [tag], or, with none of them, every saved work. */
 @Immutable
@@ -30,9 +31,6 @@ internal data class CollectionFilter(val list: CollectionList = CollectionList()
 
 /** What each facet of the collection supports: several values, included or excluded. */
 internal val collectionFacets = FacetCapabilities(exclude = true)
-
-/** The facet value of a media family, one of [FeedKind]'s. */
-internal fun mediaFacet(family: FeedKind) = FacetValue(FacetKind.MEDIA, family.name)
 
 /** The works that fit every part of [by], in the order of [sort]. */
 internal fun List<TrackedWork>.collection(by: CollectionFilter, sort: TrackSort = TrackSort.UPDATED): List<TrackedWork> {
@@ -64,7 +62,7 @@ internal fun List<ContinueItem>.continuing(by: CollectionFilter, works: List<Tra
 }
 
 private fun facets(family: FeedKind, source: String, status: TrackStatus, tags: List<String>): Map<FacetKind, Set<FacetValue>> = mapOf(
-    FacetKind.MEDIA to setOf(mediaFacet(family)),
+    FacetKind.MEDIA to setOf(familyFacet(family)),
     FacetKind.SOURCE to setOf(FacetValue(FacetKind.SOURCE, source)),
     FacetKind.STATUS to setOf(statusFacet(status)),
     FacetKind.WORK_TAG to tags.mapTo(HashSet()) { FacetValue(FacetKind.WORK_TAG, it) },

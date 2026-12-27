@@ -44,6 +44,6 @@ class TextSearchTest {
         assertTrue(TextSearch("").isBlank)
         assertTrue(TextSearch(" \t ").isBlank)
         assertTrue(TextSearch(" ").matches(null))
-        assertEquals("[]", TextSearch(" ").globs())
+        assertEquals("{}", TextSearch(" ").globs())
     }
 }

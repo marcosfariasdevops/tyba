@@ -6,9 +6,9 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-class AutoloadUseCaseTest {
+class UpNextUseCaseTest {
     @Test fun upNextIsEmptyWithoutRelatedItems() = runTest {
         val graph = testGraph()
-        assertTrue(AutoloadUseCase(graph.channels).upNext(null, "s").first().items.isEmpty())
+        assertTrue(UpNextUseCase(graph.channels).upNext(null, "s").first().items.isEmpty())
     }
 }

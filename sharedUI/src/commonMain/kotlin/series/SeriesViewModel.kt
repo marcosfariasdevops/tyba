@@ -90,6 +90,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -201,7 +202,13 @@ internal class SeriesViewModel(
     private val linking = handle.getMutableStateFlow<String?>(LINKING, null)
 
     // why: the open work loads again on each reload, and the old text stays until the new arrives (docs/library.md)
-    private val info: Flow<SeriesInfo?> = reloads.flatMapLatest { flow<SeriesInfo?> { emit(seriesRepository.info(source, seriesId)) } }.onStart { emit(null) }
+    // why: the stored header draws the page while the source is asked (docs/library.md); only the first load, so that a reload keeps what shows, its error too
+    private val info: Flow<SeriesInfo?> = reloads.withIndex().flatMapLatest { (load, _) ->
+        flow<SeriesInfo?> {
+            if (load == 0) seriesRepository.cachedInfo(source, seriesId)?.let { emit(it) }
+            emit(seriesRepository.info(source, seriesId))
+        }
+    }.onStart { emit(null) }
 
     private val data = combine(
         info,
@@ -415,7 +422,7 @@ internal class SeriesViewModel(
 
     /** Follows [series] into the groups [groupIds] and the new groups [names]; it does not save it in the library. */
     suspend fun follow(series: Series, groupIds: Set<Long>, names: List<String>) {
-        seriesRepository.followSeries(source, series, groupIds, names)
+        seriesRepository.followSeries(source, series, groupIds, names, awaitFetch = false)
     }
 
     /** Stops following; a work saved in the library stays there. */

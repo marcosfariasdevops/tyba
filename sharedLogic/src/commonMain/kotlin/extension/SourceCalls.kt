@@ -285,9 +285,6 @@ public class SourceCalls internal constructor(
         return text
     }
 
-    /** What this device knows about refreshing [source] ([SourceStats]), live. */
-    public fun sourceStats(source: String): Flow<SourceStats> = prefs.pref(sourceStatsPref(source))
-
     /** [headers] plus the missing allowlisted WebView session headers for [source]'s requests to [urls]; explicit values win. */
     internal suspend fun webViewHeaders(source: String?, headers: Map<String, String>, urls: Collection<String>): Map<String, String> = extensions.mergeWebViewSessionHeaders(source, headers, urls)
 

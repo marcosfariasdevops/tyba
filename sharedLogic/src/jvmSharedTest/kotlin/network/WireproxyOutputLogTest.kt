@@ -34,6 +34,16 @@ class WireproxyOutputLogTest {
         assertEquals(listOf("second run"), file.readLines())
     }
 
+    @Test fun `a run that continues the log keeps the runs before it and counts them toward the cap`() {
+        WireproxyOutputLog(file, maxBytes = 25).use { it.line("first run") }
+        WireproxyOutputLog(file, maxBytes = 25, continued = true).use { log ->
+            log.line("second run")
+            assertEquals(listOf("first run", "second run"), file.readLines())
+            log.line("third")
+        }
+        assertEquals(listOf("third"), file.readLines())
+    }
+
     @Test fun `the log starts over at its cap, so the newest lines stay`() {
         WireproxyOutputLog(file, maxBytes = 25).use { log -> repeat(10) { log.line("line $it") } }
         assertEquals(listOf("line 9"), file.readLines())
@@ -41,17 +51,45 @@ class WireproxyOutputLogTest {
     }
 
     @Test fun `the tunnel writes the output of a run that fails`() = runBlocking {
+        val tunnel = tunnel("echo 'handshake did not complete'\nexit 1")
+        assertFailsWith<TunnelDownException> { tunnel.start(server(51820)) }
+        assertLog("Server port 51820", "handshake did not complete")
+    }
+
+    @Test fun `the ports tried after one with no answer add to its log`() = runBlocking {
+        val tunnel = tunnel("echo 'no handshake'\nexec sleep 30", readyTimeoutMillis = 1_500)
+        assertFailsWith<TunnelNoAnswerException> { tunnel.start(server(443)) }
+        assertLog("Server port 443", "no handshake")
+        assertFailsWith<TunnelNoAnswerException> { tunnel.start(server(80)) }
+        assertLog("Server port 443", "no handshake", "Server port 80", "no handshake")
+    }
+
+    @Test fun `a start after a run that ended another way replaces the log`() = runBlocking {
+        val tunnel = tunnel("echo 'config refused'\nexit 1")
+        assertFailsWith<TunnelDownException> { tunnel.start(server(443)) }
+        assertLog("Server port 443", "config refused")
+        assertFailsWith<TunnelDownException> { tunnel.start(server(80)) }
+        assertLog("Server port 80", "config refused")
+    }
+
+    private fun tunnel(script: String, readyTimeoutMillis: Long = 15_000): WireproxyTunnel {
         val bin = File(dir, "fake-wireproxy").apply {
-            writeText("#!/bin/sh\necho 'handshake did not complete'\nexit 1\n")
+            writeText("#!/bin/sh\n$script\n")
             setExecutable(true)
         }
-        val tunnel = WireproxyTunnel({ bin }, File(dir, "work"), { listOf(InetAddress.getLoopbackAddress()) }, { file })
+        return WireproxyTunnel({ bin }, File(dir, "work"), { listOf(InetAddress.getLoopbackAddress()) }, { file }, readyTimeoutMillis = readyTimeoutMillis)
+    }
+
+    private fun server(port: Int): WireGuardConfig {
         val key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-        val server = parseWireGuardConfig("x", "[Interface]\nPrivateKey = $key\nAddress = 10.2.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = 127.0.0.1:51820\n")
-        assertFailsWith<TunnelDownException> { tunnel.start(server) }
+        return parseWireGuardConfig("x", "[Interface]\nPrivateKey = $key\nAddress = 10.2.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = 127.0.0.1:$port\n")
+    }
+
+    // why: the output is written by the thread that reads it, which a start does not always wait for
+    private suspend fun assertLog(vararg lines: String) {
         val deadline = System.nanoTime() + 5_000_000_000L
-        while (!(file.isFile && "handshake did not complete" in file.readText()) && System.nanoTime() < deadline) delay(50)
-        assertEquals(listOf("handshake did not complete"), file.readLines())
+        while ((!file.isFile || file.readLines() != lines.toList()) && System.nanoTime() < deadline) delay(50)
+        assertEquals(lines.toList(), file.readLines())
     }
 
     @Test fun `a closed log writes nothing more`() {
