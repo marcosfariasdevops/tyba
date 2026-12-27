@@ -28,8 +28,8 @@ public interface ConcurrentMap<K : Any, V : Any> : MutableMap<K, V> {
 public expect fun <K : Any, V : Any> concurrentMap(): ConcurrentMap<K, V>
 
 /**
- * What this collection holds now, while other threads may still change it. Kotlin's `toList` asks the size first and throws when the only
- * element leaves before it is read.
+ * What this collection holds now, while other threads may still change it. Kotlin's `toList` asks the size first and may throw when
+ * elements leave before they are read.
  */
 internal fun <T> Collection<T>.copied(): List<T> = buildList { for (element in this@copied) add(element) }
 
