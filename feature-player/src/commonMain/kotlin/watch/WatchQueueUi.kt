@@ -45,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_queue_shuffl
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_queue_suggested_by
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_queue_suggestions
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_queue_up
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
@@ -52,6 +53,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionRepeat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.canChangeItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.movedQueueOrder
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MaskedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -67,6 +70,17 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
     val isHost = snapshot.hostId == session.selfId
     val canChange = snapshot.canChangeItem(session.selfId)
     val send = onCommand
+    // why: only what this member sees; the session's queue, and so what the others see, keeps every entry
+    val gate = LocalContentGate.current
+    val queue = snapshot.queue.filter { gate.visibility(it.item) != ContentVisibility.HIDE }
+    val suggestions = snapshot.suggestions.filter { gate.visibility(it.item) != ContentVisibility.HIDE }
+    // why: a step goes past the entries left out, or it would look like nothing happened
+    val move: (Long, Int) -> Unit = { id, by ->
+        queue.getOrNull(queue.indexOfFirst { it.id == id } + by)?.let { onto ->
+            val delta = snapshot.queue.indexOfFirst { it.id == onto.id } - snapshot.queue.indexOfFirst { it.id == id }
+            snapshot.queue.movedQueueOrder(id, delta)?.let { send(Command.SetQueueOrder(it)) }
+        }
+    }
     ModalBottomSheet(onDismiss) {
         Column(
             Modifier.fillMaxWidth().testTag("watch-queue-sheet").verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl),
@@ -76,18 +90,18 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
                 Modifier.padding(horizontal = Spacing.gutter).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
             )
-            if (snapshot.queue.isEmpty()) {
+            if (queue.isEmpty()) {
                 Text(
                     stringResource(PlayerRes.string.watch_queue_empty),
                     Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            snapshot.queue.forEach { entry ->
+            queue.forEach { entry ->
                 val current = entry.id == snapshot.currentQueueId
                 val addedBy = snapshot.participants.firstOrNull { it.id == entry.addedBy }?.name ?: entry.addedBy
                 ListItem(
-                    headlineContent = { Text(entry.item.title) },
+                    headlineContent = { MaskedText(entry.item.title, gate.visibility(entry.item) == ContentVisibility.BLUR) },
                     supportingContent = {
                         Column {
                             if (current) Text(stringResource(PlayerRes.string.watch_queue_playing), color = MaterialTheme.colorScheme.primary)
@@ -104,12 +118,12 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
                             }
                             if (isHost) {
                                 TextButton(
-                                    { snapshot.queue.movedQueueOrder(entry.id, -1)?.let { send(Command.SetQueueOrder(it)) } },
-                                    enabled = snapshot.queue.firstOrNull()?.id != entry.id,
+                                    { move(entry.id, -1) },
+                                    enabled = queue.firstOrNull()?.id != entry.id,
                                 ) { Text(stringResource(PlayerRes.string.watch_queue_up)) }
                                 TextButton(
-                                    { snapshot.queue.movedQueueOrder(entry.id, 1)?.let { send(Command.SetQueueOrder(it)) } },
-                                    enabled = snapshot.queue.lastOrNull()?.id != entry.id,
+                                    { move(entry.id, 1) },
+                                    enabled = queue.lastOrNull()?.id != entry.id,
                                 ) { Text(stringResource(PlayerRes.string.watch_queue_down)) }
                                 if (!current) {
                                     TextButton({ send(Command.RemoveQueueEntry(entry.id)) }) {
@@ -121,16 +135,16 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
                     },
                 )
             }
-            if (snapshot.suggestions.isNotEmpty()) {
+            if (suggestions.isNotEmpty()) {
                 Text(
                     stringResource(PlayerRes.string.watch_queue_suggestions),
                     Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                 )
-                snapshot.suggestions.forEach { suggestion ->
+                suggestions.forEach { suggestion ->
                     val suggestedBy = snapshot.participants.firstOrNull { it.id == suggestion.suggestedBy }?.name ?: suggestion.suggestedBy
                     ListItem(
-                        headlineContent = { Text(suggestion.item.title) },
+                        headlineContent = { MaskedText(suggestion.item.title, gate.visibility(suggestion.item) == ContentVisibility.BLUR) },
                         supportingContent = {
                             Column {
                                 Text(stringResource(PlayerRes.string.watch_queue_suggested_by, suggestedBy))
