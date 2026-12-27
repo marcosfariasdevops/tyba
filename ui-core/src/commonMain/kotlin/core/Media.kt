@@ -169,6 +169,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -768,10 +769,10 @@ fun MediaCard(
     val tap = onClick
     val shown = rememberBranded(item)
     val workId = item.entry?.seriesId
-    val text = if (title == null) rememberCardText(item, shown.title) else rememberWorkText(item.source, workId, title, visible = !blurred)
+    val text = if (title == null) rememberCardText(item, shown.title) else rememberWorkText(item.source, workId, title, item.seriesInfo(), visible = !blurred)
     val displayTitle = text.title
     // why: the card beside its cover is titled by the work, and says the entry in its facts
-    val work = item.entry?.seriesTitle?.takeIf { beside != null }?.let { rememberWorkText(item.source, workId, it, visible = !blurred) } ?: text
+    val work = item.entry?.seriesTitle?.takeIf { beside != null }?.let { rememberWorkText(item.source, workId, it, item.seriesInfo(), visible = !blurred) } ?: text
     val byAi = stringResource(CoreRes.string.ai_text_done).takeIf { work.translated }
     val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }

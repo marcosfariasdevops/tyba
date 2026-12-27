@@ -94,6 +94,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSeriesTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionName
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAboutContent
@@ -267,9 +268,10 @@ internal fun SourceLine(n: NowPlaying, channel: PlayerChannel, compact: Boolean,
     val primary = targets.singleOrNull()
     val entry = n.entryRef ?: n.item.entry
     val name = n.item.creatorName
+    val series = rememberSeriesTitle(n.item.copy(contentRating = n.contentRating), entry)
     val published = n.detail?.item?.publishedAtMillis?.let { relativeTime(it) }
     val line = if (entry != null) {
-        listOfNotNull(entry.seriesTitle.ifBlank { null }, entry.section?.let { sectionName(Terms.of(n.item.type).section, it) }, published.takeIf { !compact })
+        listOfNotNull(series, entry.section?.let { sectionName(Terms.of(n.item.type).section, it) }, published.takeIf { !compact })
     } else {
         listOfNotNull(
             name?.let { targets.map { t -> t.creator }.channelLabel().ifEmpty { it } },

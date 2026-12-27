@@ -10,10 +10,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.hasPicture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.PlayingTitle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import platform.AVFAudio.AVAudioSessionInterruptionNotification
 import platform.AVFAudio.AVAudioSessionInterruptionOptionKey
@@ -57,12 +60,13 @@ private class WindowControls(private val controller: PlayerController, private v
 
 /**
  * What iOS and the player tell each other while [controller] plays: calls and headphones, the lock screen's controls, the screen that must stay on.
- * [woken] runs before playback goes on in an app that iOS may have suspended.
+ * [woken] runs before playback goes on in an app that iOS may have suspended, and [titles] is what the lock screen writes over the title of what plays.
  */
 internal class PlaybackSession(
     private val controller: PlayerController,
     private val platform: IosPlayerPlatform,
     private val scope: CoroutineScope,
+    private val titles: Flow<PlayingTitle?>,
     private val woken: () -> Unit,
 ) {
     private var interrupted = false
@@ -76,9 +80,9 @@ internal class PlaybackSession(
         onEvery(AVAudioSessionMediaServicesWereResetNotification) { platform.reopenSound() }
         lockScreenCommands()
         scope.launch(Dispatchers.Main) {
-            combine(controller.nowPlaying, controller.engine.state) { now, state -> now to state }
-                .distinctUntilChangedBy { (now, state) -> now?.let { info(it, state) - MPNowPlayingInfoPropertyElapsedPlaybackTime to state.positionMillis / POSITION_STEP_MILLIS } }
-                .collect { (now, state) -> MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = now?.let { info(it, state) } }
+            combine(controller.nowPlaying, controller.engine.state, titles.onStart { emit(null) }, ::Triple)
+                .distinctUntilChangedBy { (now, state, title) -> now?.let { info(it, state, title) - MPNowPlayingInfoPropertyElapsedPlaybackTime to state.positionMillis / POSITION_STEP_MILLIS } }
+                .collect { (now, state, title) -> MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = now?.let { info(it, state, title) } }
         }
         val window = FloatingWindow(platform, WindowControls(controller, ::wakeOffScreen))
         platform.window = window
@@ -131,8 +135,9 @@ internal class PlaybackSession(
         }
     }
 
-    private fun info(now: NowPlaying, state: EngineState): Map<Any?, Any> = buildMap {
-        put(MPMediaItemPropertyTitle, now.item.title)
+    private fun info(now: NowPlaying, state: EngineState, title: PlayingTitle?): Map<Any?, Any> = buildMap {
+        // why: the title of the item before arrives once more after the next one started
+        put(MPMediaItemPropertyTitle, title?.takeIf { it.sent == now.item.title }?.shown ?: now.item.title)
         now.item.creatorName?.let { put(MPMediaItemPropertyArtist, it) }
         state.durationMillis?.let { put(MPMediaItemPropertyPlaybackDuration, it / MILLIS) }
         put(MPNowPlayingInfoPropertyElapsedPlaybackTime, state.positionMillis / MILLIS)

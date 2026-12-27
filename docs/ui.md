@@ -96,8 +96,9 @@ What AI translated says so wherever it shows, and the original is one press away
 
 - **Translate icon** (`TranslateAction`), beside the name of a series page, a video and the audio page: the one control of the page's language. It is an extra small icon button (32 dp in a 48 dp touch target), so it does not compete with the title: plain while the source's text shows, lightly filled (`surfaceContainerHigh`, icon in the primary colour) while AI's does, has a progress ring while a text is on its way, and is in the error colour with a warning badge after a failure; its label says which. It shows only when there is something to choose or do: the source has another language, or AI applies to the title or the description. On a phone's series page it is at the end of the title's line, under the bar's buttons, else right after the title.
 - **Its menu** goes for the title and the description together. First the languages with the current one checked: AI's (*By AI*), the original (*Original*) and those of the source (*From the source*), written with the source's tags; where the source names no language for the text it sent and there is another one, *From the source* leads back to it. Past five of the source, the menu has only those at hand and *More languages*, which opens the picker. Picking a language of the source stops a translation on its way. *Translate with AI* follows while the title is not translated, or *Translate description* when only that is missing. Then what stands: what failed and why, with *Try again* and the provider, *Cancel the translation* while one runs, *About this translation* and *Translate again*. Last, *Never for* the source, which a snackbar can undo, or *Allow AI for* it. A series page that shows its original shows its entries' too.
-- **Mark** (`AiMark`): a small translate icon before the line of facts of a card or a row whose title AI translated; a screen reader hears "Translated by AI". The item menu of one has *Show original* and *About this translation*.
+- **Mark** (`AiMark`): a small translate icon before the line of facts of a card or a row whose title AI translated; a screen reader hears "Translated by AI". A card without such a line, a comic of the Feed, has it before the title. The item menu of one has *Show original* and *About this translation*.
 - **About this translation** (`AboutTranslationDialog`): both texts, when it was made, the provider, model and key name, and the way to its entry in the history.
+- **Names without a mark**: the line of the series under a video, the mini and floating players, the video's top bar, what the audio page plays next, the reader's player and the queue of a watch session show the translation alone; so do the notification and the lock screen.
 - What the content gate blurs or hides is not sent.
 
 ## The player page
@@ -122,21 +123,22 @@ The player and both readers offer **Watch together** in their overflow menus, an
 
 ## Settings
 
-Thirteen categories, one per intent, in four groups (App experience: 1 to 3; Content: 4 to 8; Data & connectivity: 9 to 11; App: 12 and 13):
+Fourteen categories, one per intent, in four groups (App experience: 1 to 3; Content: 4 to 9; Data & connectivity: 10 to 12; App: 13 and 14):
 
 1. **Appearance & accessibility**: Theme (a preview of System, Light, Dark and High contrast to pick from, the colors, and cover colours on pages), Layout (interface, the Screen layouts page with grid or list and columns per screen, close minimizes on desktop), Language and accessibility (app language, animations, color correction, the Keyboard shortcuts page on desktop).
 2. **Playback**: Video and audio, Audio language, Subtitles, Gestures, Trusted links.
 3. **Reading**: the comic reader's defaults (Reading, Layout, Display) and the book reader's (Books).
 4. **Feed & library**: Feed (the type it opens on, how many days Recent goes back, Hide finished in Recent, Also new), Library (the section it opens on, episodes per group), Subscriptions (failed, add feed, categories), Tracking (track automatically, score scales), History (with its per-source page).
-5. **Content & languages**: content rating (the age limit, SFW mode and its Blur or Hide style, the last two only above Suggestive), reading languages, titles and descriptions (with the row that opens Artificial intelligence, a page of its own for translation), Hide (Shorts, lives, Up next, Explore, members-only, hidden words and channels).
+5. **Content & languages**: content rating (the age limit, SFW mode and its Blur or Hide style, the last two only above Suggestive), reading languages, titles and descriptions (with a row that says what AI does with them and opens its category), Hide (Shorts, lives, Up next, Explore, members-only, hidden words and channels).
 6. **Notifications & refresh**: Notifications, Refresh (now, in the background, smart updates, what is reused, each source), Load more as you scroll.
 7. **Sources & extensions**: the Extensions entry page.
 8. **Integrations & trackers**: Trackers (AniList, MyAnimeList); the Telegram page ([telegram.md](telegram.md#connecting)); pages SponsorBlock, DeArrow, Return YouTube Dislike and AniSkip under Third-party integrations.
-9. **Downloads & storage**: Archive (with its Removed page), manual downloads, chapters, location, images, on metered connections; the Torrents page, whose tile says whether they are on.
-10. **Devices, sync & backup**: this device, paired devices, what syncs, connection; pages Backup and Import and export under Backup and files.
-11. **Network**: proxy and DNS-over-HTTPS; the WireGuard page, whose tile says whether the tunnel is on.
-12. **Privacy & security**: app lock and saved secrets, search privacy, and a link to the content rating in Content & languages.
-13. **About & diagnostics**: version, What's new, license, open source projects, diagnostics, source code.
+9. **Artificial intelligence**: the switch first, then what fits its state. Off: what AI does, and the history if there is one. On without a provider: the two kinds to start with; What to translate waits for one. On: What to translate (off, on demand or automatic for titles and for descriptions, and the sources with a choice of their own), Languages, Provider, Translation history, Usage and limits (today, the limits, metered connections, the last 30 days), Privacy and saved text (where text goes, with the consent of each outside service, and clearing the saved text). Each row says its page's state, and the pages open in place.
+10. **Downloads & storage**: Archive (with its Removed page), manual downloads, chapters, location, images, on metered connections; the Torrents page, whose tile says whether they are on.
+11. **Devices, sync & backup**: this device, paired devices, what syncs, connection; pages Backup and Import and export under Backup and files.
+12. **Network**: proxy and DNS-over-HTTPS; the WireGuard page, whose tile says whether the tunnel is on.
+13. **Privacy & security**: app lock and saved secrets, search privacy, and a link to the content rating in Content & languages.
+14. **About & diagnostics**: version, What's new, license, open source projects, diagnostics, source code.
 
 - On one pane (under 840 dp) the categories come first; on two panes the list, under the search bar, and the picked category's page sit side by side. The list shows a category's icon, name and what it holds. Crossing that width keeps the open page and its scroll; Back to the list returns to its scroll.
 - **Notifications, refresh, the Inbox and follows are four things**, each with its own words and its own effect. *Notifications*: New uploads (off by default) decides only whether a new item posts an OS notification, and Notify for picks channels while it is on. *Refresh*: Background refresh (on by default) turns the periodic refresh on or off, and Check every sets its 30 min to 12 h interval, disabled while it is off; neither depends on notifications. *Each follow*: the bell and Show in Inbox are choices of that follow, so the settings hold only a link to Subscriptions.

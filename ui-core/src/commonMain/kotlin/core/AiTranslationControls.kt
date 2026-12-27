@@ -217,7 +217,7 @@ private class PageTranslator(private val fields: List<AiField>, val translator: 
     fun translate(which: List<AiField>) {
         show()
         if (which.any { it.key.field == TranslatedField.TITLE }) onTranslate()
-        which.forEach { translator.translate(it.key, it.title) }
+        which.forEach { translator.translate(it.key, it.title, it.work) }
     }
 
     fun show() = fields.filter { it.state.entry != null }.forEach { translator.showOriginal(it.key, false) }

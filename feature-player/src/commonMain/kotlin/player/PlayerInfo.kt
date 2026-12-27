@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.workInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageUi
@@ -79,18 +80,19 @@ fun playerDetail(n: NowPlaying, onSeek: (Long) -> Unit, text: LocalizedText? = n
 internal fun rememberPlayingTexts(n: NowPlaying, languages: TitleLanguageUi): AiTexts {
     val d = n.detail
     val input = remember(d) { d?.item?.titleLanguageInput(d) }
-    return rememberAiTexts(n.item.source, n.item.itemId, TextVariantKind.ITEM, input, languages, LocalPlayerActions.current.sourceName() ?: n.item.source, visible = showsAbout(n))
+    val work = remember(n.item, n.entryRef, n.contentRating) { n.item.copy(entry = n.entryRef ?: n.item.entry, contentRating = n.contentRating).workInfo() }
+    return rememberAiTexts(n.item.source, n.item.itemId, TextVariantKind.ITEM, input, languages, LocalPlayerActions.current.sourceName() ?: n.item.source, work, visible = showsAbout(n))
 }
 
 /** The playing item's title where the page names it, an entry's after its number ("2. Low water"); [text] is it in the language picked for it. */
 @Composable
-fun playingTitle(n: NowPlaying, text: LocalizedText? = null): String = numberedTitle((n.entryRef ?: n.item.entry)?.number, text?.title ?: rememberBranded(n.item).title)
+fun playingTitle(n: NowPlaying, text: LocalizedText?): String = numberedTitle((n.entryRef ?: n.item.entry)?.number, text?.title ?: rememberBranded(n.item).title)
 
 /** Whether the content gate shows the About of [n]. A blurred item's description and facts would tell what it is, so there is then nothing to open. */
 @Composable
 @ReadOnlyComposable
 fun showsAbout(n: NowPlaying): Boolean = LocalContentGate.current.visibility(n.item.source, n.contentRating, n.item.creatorId) == ContentVisibility.SHOW
 
-private val NowPlaying.contentRating get() = detail?.item?.contentRating ?: item.contentRating
+internal val NowPlaying.contentRating get() = detail?.item?.contentRating ?: item.contentRating
 
 private const val MILLIS = 1_000L

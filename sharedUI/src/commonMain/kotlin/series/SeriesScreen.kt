@@ -78,6 +78,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.Volume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
@@ -214,6 +215,7 @@ internal fun SeriesScreen(
         remember(series) { series?.titleLanguageInput() },
         titleLanguage,
         sourceLabel(route.source, settings.sources.installed.orEmpty()),
+        remember(series) { series?.let { WorkInfo(it.type, it.poster, it.url, it.contentRating, creatorId = it.creator?.id, creatorName = it.creator?.name) } },
         visible = state.visibility(route.source) == ContentVisibility.SHOW,
     )
     // why: who asks for the title of a work wants its list too, where titles are translated on demand

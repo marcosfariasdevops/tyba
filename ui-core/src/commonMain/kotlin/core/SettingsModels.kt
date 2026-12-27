@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Sync
@@ -19,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_section
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_section_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.aniskip_enable_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.aniskip_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_images
@@ -132,6 +134,7 @@ enum class SettingsCategory(val icon: ImageVector, val title: StringResource, va
     NOTIFICATIONS(Icons.Outlined.Notifications, CoreRes.string.settings_cat_notifications, CoreRes.string.settings_cat_notifications_hint, CategoryGroup.CONTENT),
     SOURCES(Icons.Outlined.Extension, CoreRes.string.settings_cat_sources, CoreRes.string.settings_cat_sources_hint, CategoryGroup.CONTENT),
     INTEGRATIONS(Icons.Outlined.Sync, CoreRes.string.settings_cat_integrations, CoreRes.string.settings_cat_integrations_hint, CategoryGroup.CONTENT, CoreRes.string.settings_pages_integrations),
+    AI(Icons.Outlined.Memory, CoreRes.string.ai_section, CoreRes.string.ai_section_hint, CategoryGroup.CONTENT),
     DOWNLOADS(Icons.Outlined.Download, CoreRes.string.settings_cat_downloads, CoreRes.string.settings_cat_downloads_hint, CategoryGroup.DATA),
     DEVICES(Icons.Outlined.Devices, CoreRes.string.settings_cat_devices, CoreRes.string.settings_devices_hint, CategoryGroup.DATA, CoreRes.string.settings_pages_backup),
     NETWORK(Icons.Outlined.Lan, CoreRes.string.net_section, CoreRes.string.settings_cat_network_hint, CategoryGroup.DATA),
@@ -175,7 +178,6 @@ enum class SettingsSection(val category: SettingsCategory, val title: StringReso
     RATING(SettingsCategory.CONTENT, CoreRes.string.settings_section_rating),
     READING(SettingsCategory.CONTENT, CoreRes.string.lang_reading_section),
     TITLES(SettingsCategory.CONTENT, CoreRes.string.lang_titles_section),
-    AI(SettingsCategory.CONTENT, CoreRes.string.ai_section, SectionPage(hint = null, amongRows = true)),
     DISTRACTIONS(SettingsCategory.CONTENT, CoreRes.string.settings_section_hide),
     NOTIFICATIONS(SettingsCategory.NOTIFICATIONS, CoreRes.string.notify_section),
     UPDATES_SMART(SettingsCategory.NOTIFICATIONS, CoreRes.string.updates_section_refresh),
@@ -194,6 +196,7 @@ enum class SettingsSection(val category: SettingsCategory, val title: StringReso
     DEARROW(SettingsCategory.INTEGRATIONS, CoreRes.string.dearrow_title, SectionPage(CoreRes.string.dearrow_enable_hint)),
     RYD(SettingsCategory.INTEGRATIONS, CoreRes.string.ryd_title, SectionPage(CoreRes.string.ryd_enable_hint)),
     ANISKIP(SettingsCategory.INTEGRATIONS, CoreRes.string.aniskip_title, SectionPage(CoreRes.string.aniskip_enable_hint)),
+    AI(SettingsCategory.AI, CoreRes.string.ai_section),
     ARCHIVE(SettingsCategory.DOWNLOADS, CoreRes.string.downloads_section_archive),
     MANUAL(SettingsCategory.DOWNLOADS, CoreRes.string.downloads_section_manual),
     CHAPTERS(SettingsCategory.DOWNLOADS, CoreRes.string.dlset_chapters),

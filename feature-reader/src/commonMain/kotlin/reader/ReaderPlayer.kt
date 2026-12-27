@@ -65,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPlayingNames
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_loading
@@ -86,15 +87,15 @@ import kotlin.math.roundToInt
 fun BoxScope.ReaderPlayer(player: PlayerUi, tuckPref: PrefState<ReaderPlayerTuck>, chrome: Boolean) {
     val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value ?: return
     val tuck = tuckPref.value
-    val branded = rememberBranded(np.item)
-    val label = stringResource(ReaderRes.string.reader_player_toolbar, listOfNotNull(branded.title, creatorLine(np.item)).joinToString(" · "))
+    val named = rememberPlayingNames(np)
+    val label = stringResource(ReaderRes.string.reader_player_toolbar, listOfNotNull(named.title, creatorLine(named)).joinToString(" · "))
     val lift = if (chrome) bottomBarSpace() + Spacing.sm else CHIP_CLEARANCE
     val align = if (tuck == ReaderPlayerTuck.START) Alignment.BottomStart else Alignment.BottomEnd
     Box(Modifier.matchParentSize().windowInsetsPadding(WindowInsets.systemBars)) {
         if (tuck == ReaderPlayerTuck.SHOWN) {
-            Toolbar(player, branded.thumbnail, np.item.source, label, { tuckPref.set(it) }, Modifier.align(Alignment.BottomEnd).padding(end = Spacing.lg, bottom = lift))
+            Toolbar(player, named.thumbnail, np.item.source, label, { tuckPref.set(it) }, Modifier.align(Alignment.BottomEnd).padding(end = Spacing.lg, bottom = lift))
         } else {
-            TuckedHandle(player, branded.thumbnail, np.item.source, tuck, { tuckPref.set(ReaderPlayerTuck.SHOWN) }, Modifier.align(align).padding(bottom = lift))
+            TuckedHandle(player, named.thumbnail, np.item.source, tuck, { tuckPref.set(ReaderPlayerTuck.SHOWN) }, Modifier.align(align).padding(bottom = lift))
         }
     }
 }

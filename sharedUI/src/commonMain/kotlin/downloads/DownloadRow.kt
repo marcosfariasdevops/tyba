@@ -82,6 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
@@ -215,7 +216,7 @@ private fun SeriesDownloadRow(s: SeriesDownloads, items: Map<String, MediaItemUi
     val next = remember(s, items) { s.next { items[it.key]?.status?.watched == true } }
     val play = next?.let { e -> playAction(s.type.readable) { onPlay(e.toPlayItem()) } }
     val open = ItemAction(stringResource(CoreRes.string.entries_show, stringResource(Terms.of(s.type).entry.titleRes())), Icons.AutoMirrored.Filled.List) { onOpen(s) }
-    val name = rememberWorkText(s.source, first.entry?.seriesId, s.title, visible = visibility == ContentVisibility.SHOW)
+    val name = rememberWorkText(s.source, first.entry?.seriesId, s.title, item.seriesInfo(s.cover), visible = visibility == ContentVisibility.SHOW)
     RowCard(
         cover = { RowCover(listOfNotNull(s.cover), s.type, cardShape(s.type, ItemKind.SERIES), s.source, visibility == ContentVisibility.BLUR) },
         title = name.title,

@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -45,6 +46,8 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_queue_shuffl
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_queue_suggested_by
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_queue_suggestions
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_queue_up
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
@@ -54,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.canChangeItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.movedQueueOrder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardText
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import org.jetbrains.compose.resources.stringResource
@@ -87,7 +91,7 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
                 val current = entry.id == snapshot.currentQueueId
                 val addedBy = snapshot.participants.firstOrNull { it.id == entry.addedBy }?.name ?: entry.addedBy
                 ListItem(
-                    headlineContent = { Text(entry.item.title) },
+                    headlineContent = { Text(sharedTitle(entry.item)) },
                     supportingContent = {
                         Column {
                             if (current) Text(stringResource(PlayerRes.string.watch_queue_playing), color = MaterialTheme.colorScheme.primary)
@@ -130,7 +134,7 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
                 snapshot.suggestions.forEach { suggestion ->
                     val suggestedBy = snapshot.participants.firstOrNull { it.id == suggestion.suggestedBy }?.name ?: suggestion.suggestedBy
                     ListItem(
-                        headlineContent = { Text(suggestion.item.title) },
+                        headlineContent = { Text(sharedTitle(suggestion.item)) },
                         supportingContent = {
                             Column {
                                 Text(stringResource(PlayerRes.string.watch_queue_suggested_by, suggestedBy))
@@ -184,6 +188,10 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
         }
     }
 }
+
+/** The title of an item of the session as this device's cards write it. */
+@Composable
+private fun sharedTitle(item: WireItem): String = rememberCardText(remember(item) { item.toPlayItem() }, item.title).title
 
 @Composable
 fun QueueAvailabilityText(snapshot: SessionState, availability: Map<String, LoadFailure?>) {

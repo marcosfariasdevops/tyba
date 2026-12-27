@@ -71,6 +71,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.eventAtMillis
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
@@ -263,8 +265,14 @@ private fun CardMenu(group: InboxGroup, entries: List<InboxEvent>?, today: Local
 private fun CardHeader(group: InboxGroup, count: Int, entries: List<InboxEvent>?, room: Dp, follow: Subscription?, art: WorkArt, page: PageOpener, events: InboxEvents, waiting: Boolean) {
     val blurred = group.visibility != ContentVisibility.SHOW
     val key = group.key
-    val name = if (key is InboxGroupKey.Series) rememberWorkText(key.work.source, key.work.seriesId, group.title, visible = !blurred) else CardText(group.title)
     val type = group.mainType
+    val name = if (key is InboxGroupKey.Series) {
+        val poster = art.poster(key.work.source, key.work.seriesId)
+        val work = entries?.let { all -> (all.firstOrNull { it.contentRating != null } ?: all.firstOrNull())?.seriesInfo(poster) } ?: WorkInfo(type, poster)
+        rememberWorkText(key.work.source, key.work.seriesId, group.title, work, visible = !blurred)
+    } else {
+        CardText(group.title)
+    }
     val cover = coverShape(group.key, type)
     val height = if (cover == CardShape.PORTRAIT) PORTRAIT_HEIGHT else SQUARE_SIZE
     Row(

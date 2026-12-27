@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPlayingNames
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_loading
@@ -78,8 +79,9 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                     if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(4.dp), label = false)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                    creatorLine(np.item)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
+                    val named = rememberPlayingNames(np)
+                    Text(named.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                    creatorLine(named)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
                 }
                 Tip(stringResource(if (st.playing) CoreRes.string.miniplayer_pause else CoreRes.string.miniplayer_play)) {
                     IconButton({ player.controller.togglePlay() }) {

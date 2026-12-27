@@ -64,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortMonthName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeText
@@ -255,7 +256,7 @@ internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEn
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)
-    val name = rememberWorkText(w.source, w.seriesId, w.title, visible = !blurred)
+    val name = rememberWorkText(w.source, w.seriesId, w.title, WorkInfo(w.type, w.poster, w.url.ifEmpty { null }), visible = !blurred)
     val label = if (blurred) stringResource(CoreRes.string.sfw_blurred) else name.title
     val byAi = stringResource(CoreRes.string.ai_text_done).takeIf { name.translated }
     val progress = w.cardProgress(last)

@@ -31,8 +31,9 @@ class TranslationHubViewModel(private val providers: TranslationProviders, priva
     private val history = histories.summary().catch { emit(HistorySummary()) }
     private val days = usage.lastDays().catch { emit(emptyList()) }
 
-    val state: StateFlow<TranslationHubState> = combine(providers.saved, history, usage.today, days, ::TranslationHubState)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TranslationHubState())
+    /** Null until everything it sums up was read, so the page does not start as if there were no provider. */
+    val state: StateFlow<TranslationHubState?> = combine(providers.saved, history, usage.today, days, ::TranslationHubState)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Allows text to go to the outside service [id], or takes that back. */
     fun allow(id: String, allowed: Boolean) {

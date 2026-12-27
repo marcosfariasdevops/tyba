@@ -20,16 +20,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldTranslation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.workInfo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
 import kotlinx.coroutines.flow.flowOf
@@ -49,9 +55,9 @@ val LocalPageTitles = compositionLocalOf { PageTitles() }
 @Immutable
 data class CardText(val title: String, val translated: Boolean = false)
 
-/** One title or description of a page as its menu needs it: how its translation stands, and the [title] and [sourceName] its work goes by. */
+/** One title or description of a page as its menu needs it: how its translation stands, the [title] and [sourceName] its work goes by, and the [work] as history keeps it. */
 @Immutable
-class AiField(val key: FieldKey, val state: FieldTranslation, val title: String, val sourceName: String) {
+class AiField(val key: FieldKey, val state: FieldTranslation, val title: String, val sourceName: String, val work: WorkInfo? = null) {
     val shown: String? get() = state.shown
 }
 
@@ -73,7 +79,7 @@ private fun rememberTranslation(key: FieldKey?, text: Any?, asked: Boolean, read
 @Composable
 private fun rememberAiField(key: FieldKey?, text: FieldText?, sourceName: String): AiField? {
     val state = rememberTranslation(key.takeIf { text != null }, text, asked = false) { text }
-    return if (key == null || text == null || state == null) null else AiField(key, state, text.title, sourceName)
+    return if (key == null || text == null || state == null) null else AiField(key, state, text.title, sourceName, text.work)
 }
 
 /** The title and the description of one page, each null while it cannot be translated. */
@@ -93,17 +99,17 @@ class AiTexts(val title: AiField? = null, val description: AiField? = null) {
 }
 
 /**
- * The texts [input] of the page of [id] as AI may translate them (docs/library.md), beside the [languages] of its source. [visible] is whether the
- * content gate shows the page.
+ * The texts [input] of the page of [id] as AI may translate them (docs/library.md), beside the [languages] of its source; [work] is what history keeps of the page's
+ * work. [visible] is whether the content gate shows the page.
  */
 @Composable
-fun rememberAiTexts(source: String, id: String, kind: TextVariantKind, input: TitleLanguageInput?, languages: TitleLanguageUi, sourceName: String, visible: Boolean = true): AiTexts {
+fun rememberAiTexts(source: String, id: String, kind: TextVariantKind, input: TitleLanguageInput?, languages: TitleLanguageUi, sourceName: String, work: WorkInfo?, visible: Boolean = true): AiTexts {
     val available = remember(input, languages.choices) { input?.textLanguages.orEmpty() + languages.choices }
 
-    fun text(sent: String?, original: String?) = if (input == null || sent.isNullOrBlank()) null else FieldText(sent, input.textLanguage, original, input.originalLanguage, available, input.title)
+    fun text(sent: String?, original: String?) = if (input == null || sent.isNullOrBlank()) null else FieldText(sent, input.textLanguage, original, input.originalLanguage, available, input.title, work)
     val key = remember(source, id, kind) { FieldKey(source, id, kind, TranslatedField.TITLE) }
-    val title = remember(input, available) { text(input?.title, input?.originalTitle) }
-    val description = remember(input, available) { text(input?.description, input?.originalDescription) }
+    val title = remember(input, available, work) { text(input?.title, input?.originalTitle) }
+    val description = remember(input, available, work) { text(input?.description, input?.originalDescription) }
     return AiTexts(
         rememberAiField(key.takeIf { visible }, title, sourceName),
         rememberAiField(key.copy(field = TranslatedField.DESCRIPTION).takeIf { visible }, description, sourceName),
@@ -112,30 +118,53 @@ fun rememberAiTexts(source: String, id: String, kind: TextVariantKind, input: Ti
 
 /**
  * A card's title: the translation by AI, else the variant of its source picked in this session, else [title]. What the content gate covers is not
- * sent anywhere.
+ * sent anywhere. [language] is the one the title is in, where the source said it.
  */
 @Composable
-fun rememberCardText(item: PlayItem, title: String): CardText {
+fun rememberCardText(item: PlayItem, title: String, language: String? = null): CardText {
     val key = remember(item.source, item.itemId, item.kind) { titleKey(item) }
-    val translated = rememberShownTitle(key.takeIf { rememberVisibility(item) == ContentVisibility.SHOW }, title)
+    val translated = rememberShownTitle(key.takeIf { rememberVisibility(item) == ContentVisibility.SHOW }, title, item.workInfo(), language)
     val titles = LocalTitleLanguages.current
     val language = titleLanguageKey(item.source, item.itemId)
     val picked by remember(titles, language) { titles?.pickedTitle(language) ?: flowOf<String?>(null) }.collectAsStateWithLifecycle(null)
     return if (translated != null) CardText(translated, translated = true) else CardText(picked ?: title)
 }
 
-/** The [title] of the work [seriesId] of [source], as a card that names a work writes it; [visible] is whether the content gate shows it. */
+/** The [title] of the work [seriesId] of [source], as a card that names a work writes it; [work] is what history keeps of it, and [visible] whether the content gate shows it. */
 @Composable
-fun rememberWorkText(source: String, seriesId: String?, title: String, visible: Boolean = true): CardText {
+fun rememberWorkText(source: String, seriesId: String?, title: String, work: WorkInfo?, visible: Boolean = true): CardText {
     val key = remember(source, seriesId) { seriesId?.let { FieldKey(source, it, TextVariantKind.SERIES, TranslatedField.TITLE) } }
-    val translated = rememberShownTitle(key.takeIf { visible }, title)
+    val translated = rememberShownTitle(key.takeIf { visible }, title, work)
     return CardText(translated ?: title, translated != null)
 }
 
+/** The name of the series that [entry] of [item] is of, as [rememberWorkText] writes it; null when the entry names none. */
 @Composable
-private fun rememberShownTitle(key: FieldKey?, title: String): String? {
+fun rememberSeriesTitle(item: PlayItem, entry: EntryRef?): String? {
+    val sent = entry?.seriesTitle?.ifBlank { null } ?: return null
+    return rememberWorkText(item.source, entry.seriesId, sent, item.seriesInfo(), visible = rememberVisibility(item) == ContentVisibility.SHOW).title
+}
+
+/** What plays as the bars of the player name it: its branding, under the titles of the item and of its series that AI translated. */
+@Composable
+fun rememberPlayingNames(n: NowPlaying): PlayItem {
+    val detail = n.detail?.item
+    val branded = rememberBranded(n.item)
+    // why: the player's page translates the title of the detail, and a bar over it that asked for another one would take that translation away
+    val sent = detail?.title ?: n.item.title
+    val gated = n.item.copy(contentRating = detail?.contentRating ?: n.item.contentRating)
+    val title = rememberCardText(gated, sent, detail?.textLanguage).title
+    val entry = n.entryRef ?: n.item.entry
+    val series = rememberSeriesTitle(gated, entry)
+    return branded.copy(title = if (title == sent) branded.title else title, entry = entry?.copy(seriesTitle = series.orEmpty()))
+}
+
+@Composable
+private fun rememberShownTitle(key: FieldKey?, title: String, work: WorkInfo?, language: String? = null): String? {
     val page = LocalPageTitles.current
-    val state = rememberTranslation(key, title, page.asked) { if (key == null) null else it.cardText(key, title) }
+    val state = rememberTranslation(key, title to language, page.asked) {
+        if (key == null) null else it.cardText(key, title, work).let { text -> if (text.language == null) text.copy(language = language) else text }
+    }
     // why: the state still holds the text before for a moment when a list gives an item another title
     return state?.shown?.takeUnless { page.original }
 }

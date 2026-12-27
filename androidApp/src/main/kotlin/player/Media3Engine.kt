@@ -54,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleFormatOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.PlayingTitle
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -320,8 +321,25 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         }
     }
 
+    /** What the notification and the lock screen write over the title of what plays, and the title that [load] got for it. */
+    private var playingTitle: PlayingTitle? = null
+    private var loadedTitle: String? = null
+
+    /** Writes [title] in the notification and on the lock screen: now, or once its item loads. */
+    fun showTitle(title: PlayingTitle?) {
+        playingTitle = title
+        val item = exo.currentMediaItem ?: return
+        val shown = systemTitle(loadedTitle ?: return)
+        // why: Media3 changes the title of an item in place, but a live one whose settings its source adjusted would load again
+        if (exo.isCurrentMediaItemLive || item.mediaMetadata.title?.toString() == shown) return
+        exo.replaceMediaItem(exo.currentMediaItemIndex, item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setTitle(shown).build()).build())
+    }
+
+    private fun systemTitle(sent: String): String = playingTitle?.takeIf { it.sent == sent }?.shown ?: sent
+
     override fun load(source: MediaSource) {
         kind = source.kind
+        loadedTitle = source.title
         merged = source.audioUrl != null
         endedSent = false
         started = false
@@ -368,7 +386,7 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
                 },
             )
             .setMediaMetadata(
-                MediaMetadata.Builder().setTitle(source.title).setArtist(source.artist)
+                MediaMetadata.Builder().setTitle(systemTitle(source.title)).setArtist(source.artist)
                     .setArtworkUri(source.artworkUrl?.toUri()).build(),
             )
             .apply { if (source.live) setLiveConfiguration(MediaItem.LiveConfiguration.Builder().build()) }

@@ -92,7 +92,7 @@ private fun CategoryContent(model: SettingsModel, category: SettingsCategory, se
     }
 
     SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.NOTIFICATIONS,
-    SettingsCategory.INTEGRATIONS, SettingsCategory.DOWNLOADS, SettingsCategory.DEVICES, SettingsCategory.NETWORK,
+    SettingsCategory.INTEGRATIONS, SettingsCategory.AI, SettingsCategory.DOWNLOADS, SettingsCategory.DEVICES, SettingsCategory.NETWORK,
     -> SectionsPage(model, category, section, slots, onSection)
 }
 
