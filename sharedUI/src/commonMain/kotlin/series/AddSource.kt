@@ -117,7 +117,7 @@ internal fun AddSourceDialog(work: SoughtWork, search: SearchSession, installed:
     val keys = asked.map { it.key }
     SideEffect(search, keys) { search.setScope(keys) }
     // why: the same work most often has the same title elsewhere; a page drawn again after a resize keeps the search it had
-    SideEffect(search) { if (search.state.value.searched.isEmpty()) search.submit(query) }
+    SideEffect(search) { if (search.state.value.searched.isEmpty()) search.submit(query, remember = false) }
     val state by search.state.collectAsStateWithLifecycle()
     val close = {
         search.clear()

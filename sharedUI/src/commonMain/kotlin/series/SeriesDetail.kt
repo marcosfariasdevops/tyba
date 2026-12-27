@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.frequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
@@ -363,8 +364,8 @@ private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, i
 @Composable
 private fun links(state: SeriesUiState, isLocal: Boolean, events: SeriesDetailEvents): List<DetailAction> {
     val mediaLink = DetailAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { events.show(SeriesDialog.LINK) }
-    // why: a work of several sources has this in their list, and a book on this device is no series of a source
-    val source = if (state.work.sources?.isEmpty() == true && !isLocal) DetailAction(stringResource(Res.string.work_source_add_menu), Icons.Default.Add, state.info != null) { events.show(SeriesDialog.ADD_SOURCE) } else null
+    // why: a work of several sources has this in their list, only a shelf merges the entries of its sources, and a book on this device is no series of a source
+    val source = if (state.work.sources?.isEmpty() == true && state.info?.series?.type?.shelved == true && !isLocal) DetailAction(stringResource(Res.string.work_source_add_menu), Icons.Default.Add) { events.show(SeriesDialog.ADD_SOURCE) } else null
     return listOfNotNull(source, mediaLink) + if (state.tracked?.type in TRACKER_TYPES) trackerLinks(state.items, events.linkTracker) else emptyList()
 }
 
