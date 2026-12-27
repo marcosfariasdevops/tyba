@@ -59,6 +59,14 @@ class MihonImportViewModelTest {
         assertTrue(draft.notImported.isNotEmpty())
     }
 
+    @Test fun theDraftOffersAListWithNoWorkInIt() = runTest {
+        val graph = testGraph()
+        graph.tracking.createList("Cozy")
+        val vm = viewModel(graph)
+        vm.start(graph.backup.previewMihon(sampleMihonBackup()))
+        assertEquals(listOf("Cozy"), assertNotNull(vm.uiState.first { it.draft != null }.draft).tags)
+    }
+
     @Test fun startingTheSamePreviewAgainKeepsTheDraft() = runTest {
         val graph = testGraph()
         val preview = graph.backup.previewMihon(sampleMihonBackup())

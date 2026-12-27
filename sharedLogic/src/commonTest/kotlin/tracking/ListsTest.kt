@@ -43,6 +43,14 @@ class ListsTest {
         assertEquals(setOf("Films"), g.marks { it.isNotEmpty() }.keys)
     }
 
+    @Test fun theNamesHoldAListWithNoWorkInItToo() = runBlocking {
+        val g = graph()
+        g.tracking.save(work("a", "films", "Zen"))
+        g.tracking.createList("Cozy")
+        g.tracking.pinList("Zen", true)
+        assertEquals(listOf("Cozy", "films", "Zen"), g.tracking.listNames().first { it.size > 2 })
+    }
+
     @Test fun addingAndRemovingAWorkLeavesTheRestOfItsRow() = runBlocking {
         val g = graph()
         g.tracking.save(work("a", "Films"))
