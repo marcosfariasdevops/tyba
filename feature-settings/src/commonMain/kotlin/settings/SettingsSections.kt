@@ -34,6 +34,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The pages a section opens in place of its category's page (docs/ui.md), besides the sections that are pages of their own. */
 object InPlace {
+    const val AI = "translation-"
+
     /** History › Per source: the list; `history:<source>` is one source's page. */
     const val HISTORY_SOURCES = "history"
 
@@ -88,6 +90,8 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
                     tiles()
                 }
             }
+
+            page.startsWith(InPlace.AI) -> TranslationSettings(model, page, back)
 
             page == InPlace.REMOVED_DOWNLOADS -> RemovedPage(model, back)
 

@@ -12,7 +12,7 @@ import kotlinx.serialization.json.Json
 import kotlin.uuid.Uuid
 
 @Serializable
-public data class TranslationEndpoint(public val baseUrl: String, public val model: String, public val allowExternal: Boolean = false)
+public data class TranslationEndpoint(public val baseUrl: String, public val model: String, public val allowExternal: Boolean = false, public val name: String = "")
 
 @Serializable
 public data class TranslationConfiguration(public val endpoint: TranslationEndpoint, public val alias: String?, public val credentialVersion: String?)
@@ -54,6 +54,7 @@ public class TranslationProvider internal constructor(private val prefs: PrefSto
     public suspend fun translate(request: TranslationRequest): TranslationResult? {
         if (request.text.isBlank() || request.source.isBlank() || request.target.isBlank()) return null
         val account = account() ?: return null
+        if (!prefs.reserveTranslation(request.text.length)) return null
         return engine.translate(request, account.provider, account.token)
     }
 

@@ -100,6 +100,7 @@ fun TitlesLanguageSection(model: SettingsModel, shown: SettingsSection?) = Secti
         extras = extras,
         modifier = Modifier.testTag("other-languages"),
     ) { picked -> other.set(picked.ifEmpty { APP_LANGUAGE }) }
+    if (shown == null) TranslationLink(model)
 }
 
 /** Content & languages › Reading languages. */

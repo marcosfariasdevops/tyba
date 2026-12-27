@@ -1,0 +1,21 @@
+<resources>
+    <string name="ai_provider_title">Translation provider</string>
+    <string name="ai_provider_description">Configure one provider for AI translation. Saving replaces the current provider.</string>
+    <string name="ai_provider_name">Provider name</string>
+    <string name="ai_provider_address">API address</string>
+    <string name="ai_provider_model">Model</string>
+    <string name="ai_provider_alias">Key alias (optional)</string>
+    <string name="ai_provider_key">API key (optional)</string>
+    <string name="ai_provider_key_hint">To replace a saved provider with a key, enter both the alias and key again.</string>
+    <string name="ai_provider_consent">I consent to sending text to an external provider over HTTPS.</string>
+    <string name="ai_provider_error">Could not save or delete the provider. Check the address, consent and credentials.</string>
+    <string name="ai_provider_test_success">Connection successful.</string>
+    <string name="ai_provider_test_failed">Connection failed. Check the saved configuration.</string>
+    <string name="ai_provider_save">Save provider</string>
+    <string name="ai_provider_testing">Testing…</string>
+    <string name="ai_provider_test">Test connection</string>
+    <string name="ai_provider_test_hint">Save changes before testing. The test sends a sample text to the saved provider.</string>
+    <string name="ai_provider_delete">Delete provider</string>
+    <string name="ai_provider_delete_title">Delete provider?</string>
+    <string name="ai_provider_delete_message">Translation will be disabled on this device.</string>
+</resources>

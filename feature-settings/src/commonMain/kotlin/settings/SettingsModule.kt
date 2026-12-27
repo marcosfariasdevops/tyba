@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviders
 import org.koin.core.module.Module
@@ -12,6 +13,7 @@ import org.koin.dsl.module
 /** Settings' Koin module (ADR 0002): the ViewModels of the Settings destination and of a tracker's Client ID page, and the tunnel providers it signs in to. */
 val settingsModule: Module = module {
     factory { TunnelProviders(get(), get(), get(Clock), get<AppNetwork>().outsideTunnelHttp) }
+    viewModel { TranslationSettingsViewModel(get(), get<TybaDatabase>().translationHistory()) }
     viewModel { params -> TrackerKeyViewModel(params.get(), get(), get()) }
     // why: the background scope, the clock and the IO dispatcher are qualified definitions, which viewModelOf cannot tell apart
     viewModel {
