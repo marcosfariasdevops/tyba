@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
@@ -17,27 +19,35 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.respondError
+import io.ktor.http.HttpStatusCode
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.jetbrains.compose.resources.getString
-import kotlin.io.encoding.Base64
-import kotlin.test.Test
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
-/** Add extension shows each repo's offers as it answers, also while an earlier repo does not. */
+/** Add extension shows each repo's offers as it answers, and no later answer moves the rows that show (docs/ui.md). */
 @OptIn(ExperimentalTestApi::class)
 class ExtensionRepoOffersUiTest : UiTest() {
     private val key = Base64.encode(ByteArray(32) { 1 })
 
     private fun index(name: String) = """{"publicKey":"$key","extensions":[{"id":"$name","name":"$name","version":"1.0.0","manifest":"m.json","bundle":"b.js","signature":"sig"}]}"""
 
-    @Test fun aLiveReposOffersShowWhileAnEarlierOneHangs() = runComposeUiTest {
+    @Test fun aLiveReposOffersShowWhileAnEarlierOneHangsAndStayPutWhenItAnswers() = checkLateAnswer(fails = false)
+
+    @Test fun aRowStaysPutWhenAnEarlierRepoFailsLate() = checkLateAnswer(fails = true)
+
+    private fun checkLateAnswer(fails: Boolean) = runComposeUiTest {
         val slow = CompletableDeferred<Unit>()
         val client = HttpClient(
             MockEngine { request ->
-                if (request.url.host == "slow.test") slow.await()
-                respond(index(if (request.url.host == "slow.test") "Slow source" else "Live source"))
+                val late = request.url.host == "slow.test"
+                if (late) slow.await()
+                if (late && fails) respondError(HttpStatusCode.InternalServerError) else respond(index(if (late) "Slow source" else "Live source"))
             },
         ) { expectSuccess = true }
         val db = testDatabase()
@@ -48,9 +58,13 @@ class ExtensionRepoOffersUiTest : UiTest() {
         waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText("Live source").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Slow source").assertDoesNotExist()
         onNodeWithText(runBlocking { getString(Res.string.ext_none_offered) }).assertDoesNotExist()
+        waitForIdle()
+        val top = onNodeWithText("Live source").getUnclippedBoundsInRoot().top
 
         slow.complete(Unit)
-        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText("Slow source").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Live source").assertExists()
+        val late = { if (fails) onAllNodesWithTag("ext-repo-error") else onAllNodesWithText("Slow source") }
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { late().fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        assertEquals(top, onNodeWithText("Live source").getUnclippedBoundsInRoot().top)
     }
 }

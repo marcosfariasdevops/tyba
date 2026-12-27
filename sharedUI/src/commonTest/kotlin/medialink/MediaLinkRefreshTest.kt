@@ -106,8 +106,19 @@ class MediaLinkRefreshTest : UiTest() {
         assertEquals(listOf("a1", "b", "a2"), feed.asked)
     }
 
+    @Test fun theFeedsOfOneHostAreAskedOneAtATime() = runTest {
+        val vm = opened(RSS_SOURCE to "https://h/1", RSS_SOURCE to "https://H/2", RSS_SOURCE to "https://i/1")
+        val first = CompletableDeferred<Unit>()
+        feed.answers["https://h/1"] = first
+        vm.refresh()
+        assertEquals(listOf("https://h/1", "https://i/1"), feed.asked)
+        first.complete(Unit)
+        vm.uiState.first { !it.refreshing }
+        assertEquals(listOf("https://h/1", "https://i/1", "https://H/2"), feed.asked)
+    }
+
     @Test fun atMostFourFeedsAreAskedAtOnce() = runTest {
-        val urls = List(6) { "https://h/$it" }
+        val urls = List(6) { "https://h$it/feed" }
         val vm = opened(*urls.map { RSS_SOURCE to it }.toTypedArray())
         feed.hanging = urls.toSet()
         vm.refresh()

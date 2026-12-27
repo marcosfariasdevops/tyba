@@ -17,20 +17,22 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The repos of Settings > Sources & extensions are asked together (docs/extensions.md). */
+/** The repos of Settings > Sources & extensions are asked together (docs/ui.md). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RepoPreviewsTest {
     private fun preview(url: String) = RepoPreview(url, RepoIndex("k", emptyList()), KeyCheck.Trusted)
 
     private class Answer(val urls: List<String>, val error: String?)
 
-    @Test fun theReposKeepTheirOrderHoweverTheyAnswer() = runTest {
+    // why: what already shows stays where it is, so a tap cannot land on a row that moved in under it
+    @Test fun lateAnswersGoBelowAndTheResultKeepsTheReposOrder() = runTest {
         val answers = mutableListOf<Answer>()
-        previewRepos(listOf("a", "b", "c"), { url ->
+        val all = previewRepos(listOf("a", "b", "c"), { url ->
             delay(mapOf("a" to 300L, "b" to 200L, "c" to 100L).getValue(url))
             preview(url)
         }) { previews, error -> answers += Answer(previews.map { it.url }, error) }
-        assertEquals(listOf(listOf("c"), listOf("b", "c"), listOf("a", "b", "c")), answers.map { it.urls })
+        assertEquals(listOf(listOf("c"), listOf("c", "b"), listOf("c", "b", "a")), answers.map { it.urls })
+        assertEquals(listOf("a", "b", "c"), all.map { it.url })
         assertEquals(300, currentTime)
     }
 
