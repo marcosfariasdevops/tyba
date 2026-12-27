@@ -13,7 +13,7 @@ export function sources(H, penpot) {
   };
   const T = "The Tidewatch Tapes";
   const SRC = [
-    ["My server", "Seasons 1 and 2 · 8 episodes", P[2]],
+    ["My server", "Seasons 1 and 2 · 7 episodes", P[2]],
     ["Harbor Shows", "Seasons 1 to 3 and specials · 13 episodes", P[8]],
   ];
   const mark = (p, x, y, name, art, s = 40) => {
@@ -82,7 +82,7 @@ export function sources(H, penpot) {
     }
     mark(r, tx, 12, d[0], d[2]);
     H.text(r, d[0] + (i ? "" : " · preferred"), tx + 52, 12, 14, 500, "onSurface", { lh: 20 });
-    H.text(r, o.short ? (i ? "13 episodes" : "8 episodes") : d[1], tx + 52, 34, 12, 400, "onSurfaceVariant", { lh: 16 });
+    H.text(r, o.short ? (i ? "13 episodes" : "7 episodes") : d[1], tx + 52, 34, 12, 400, "onSurfaceVariant", { lh: 16 });
     if (o.more !== false) H.icon(r, "more", w - 36, 20, 24, "onSurfaceVariant");
   };
   const related = (p, x, y, w) =>
@@ -251,7 +251,7 @@ export function sources(H, penpot) {
   // 5. Check how the episodes match before joining
   const match = (p, y, w) =>
     [
-      ["Season 1", "8 of 8 match", 0],
+      ["Season 1", "4 of 4 match", 0],
       ["Season 2", "3 match · 1 only in Harbor Shows", 0],
       ["Season 3", "Only in Harbor Shows", 0],
       ["Specials", "1 could not be placed", 1],
@@ -278,7 +278,7 @@ export function sources(H, penpot) {
   // 6. Asked when saving something that looks like a saved work
   const same = (d, w) => {
     [
-      ["In your library", "My server · 8 episodes", P[2]],
+      ["In your library", "My server · 7 episodes", P[2]],
       ["Adding now", "Harbor Shows · 13 episodes", P[8]],
     ].forEach((x, i) => {
       const half = (w - 56) / 2,
