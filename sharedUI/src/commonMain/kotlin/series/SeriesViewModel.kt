@@ -399,10 +399,10 @@ internal class SeriesViewModel(
         }
     }
 
-    /** Queues [group], what the shelf lists of one group, each entry once; the number queued. */
-    suspend fun downloadGroup(group: List<PlayItem>): Int {
+    /** Queues [group], what the shelf lists of one group, each entry once, only from the source [picked] when there is one; the number queued. */
+    suspend fun downloadGroup(group: List<PlayItem>, picked: WorkKey?): Int {
         val listing = uiState.value.work.listing
-        val plays = if (listing == null) group else group.distinctBy { play -> play.entry?.let { e -> e.number?.let { e.sectionId to it } } ?: play.itemId }.mapNotNull { listing.play(it.itemId) }
+        val plays = if (listing == null) group else group.filter { picked == null || listing.sourceOf(it.itemId) == picked }.distinctBy { play -> play.entry?.let { e -> e.number?.let { e.sectionId to it } } ?: play.itemId }.mapNotNull { listing.play(it.itemId) }
         return downloadChapters(plays.map { SeriesChapter(it, read = false, downloaded = false) })
     }
 

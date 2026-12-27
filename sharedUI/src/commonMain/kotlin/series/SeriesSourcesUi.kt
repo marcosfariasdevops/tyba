@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.SourceListing
@@ -25,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpenInDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesBody
@@ -33,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesWorkUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkSourceUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAction
@@ -141,17 +144,20 @@ private fun sourceLine(listing: SourceListing, terms: Terms): String {
     }
 }
 
-/** The same work in other formats, each with where the user is in it, or else its source. */
+/** The same work in other formats that the content gate lets show, each with where the user is in it, or else its source. */
 @Composable
 internal fun detailRelated(related: List<Work>, installed: InstalledSources): List<DetailRelatedWork> {
     val nav = LocalShell.current.nav
+    val gate = LocalContentGate.current
     return related.mapNotNull { work ->
         val type = work.type ?: return@mapNotNull null
         val from = work.sources.firstOrNull() ?: return@mapNotNull null
+        val visibility = gate.visibility(from.key.source, null)
+        if (visibility == ContentVisibility.HIDE) return@mapNotNull null
         val saved = work.saved
         val line = if (saved == null) installed.nameOf(from.key.source) else listOf(trackStatusLabel(saved.status, type), saved.progressText()).joinToString(" · ")
         val poster = saved?.poster ?: from.poster
-        DetailRelatedWork(work.title, type, poster, from.key.source, line) { nav.openSeries(SeriesRoute(from.key.source, from.key.seriesId, work.title, poster)) }
+        DetailRelatedWork(if (visibility == ContentVisibility.SHOW) work.title else work.title.masked(), type, poster, from.key.source, line) { nav.openSeries(SeriesRoute(from.key.source, from.key.seriesId, work.title, poster)) }
     }
 }
 

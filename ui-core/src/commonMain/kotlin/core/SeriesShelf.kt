@@ -544,7 +544,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
         hiddenBy != null -> item(key = "hidden/${v.id}", span = { GridItemSpan(maxLineSpan) }) { GateOrEmpty(hiddenBy, b.items.onSfwOff) {} }
 
         // why: the group stays open when the source picked has nothing in it, and the chips are the way back
-        b.work?.of(v.entries)?.isEmpty() == true -> item(key = "none-there/${v.id}", span = { GridItemSpan(maxLineSpan) }) {
+        b.work?.picked != null && b.work.of(v.entries).isEmpty() -> item(key = "none-there/${v.id}", span = { GridItemSpan(maxLineSpan) }) {
             EmptyState(if (b.comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Outlined.VideoLibrary, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp), stringResource(CoreRes.string.work_sources_all), { b.work.onPick(null) })
         }
 

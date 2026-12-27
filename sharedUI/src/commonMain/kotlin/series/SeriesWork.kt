@@ -32,9 +32,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -55,11 +55,14 @@ internal data class SeriesWork(
 ) {
     /** The page can list entries: it knows whose they are, and has some of them or all there are. */
     val ready: Boolean get() = sources != null && (!merges || listing != null)
+
+    /** Why there are no entries at all: every source failed, and nothing was kept of any. */
+    val error: String? get() = entries?.takeIf { it.rows.isEmpty() && !it.loading }?.listings?.takeIf { all -> all.all { it.error != null } }?.firstNotNullOfOrNull { it.error }
 }
 
-/** What of a work's entries is shown while they are read again: the last whole answer. */
+/** What of a work's entries is shown while they are read again: the last whole answer, or the most there was before one. */
 private data class Shown(val entries: WorkEntries? = null, val refreshing: Boolean = false) {
-    fun with(next: WorkEntries) = if (next.loading && entries?.loading == false) copy(refreshing = true) else Shown(next)
+    fun with(next: WorkEntries) = if (next.loading && entries != null && (!entries.loading || entries.rows.size > next.rows.size)) copy(refreshing = true) else Shown(next)
 }
 
 /**
@@ -80,13 +83,22 @@ internal class SeriesSources(
     dispatcher: CoroutineDispatcher,
 ) {
     private val retries = MutableStateFlow(0)
-    private val known = series.distinctUntilChanged()
+
+    // why: these flows stop a while after the page is left and start over on return, while its rows still have the ids of the last listing. An entry marked then,
+    // with the series or the listing gone, would be stored under an id that no source has
+    private val lastSeries = MutableStateFlow<Series?>(null)
+    private val held = MutableStateFlow(Shown())
+    private val known = series.map { now -> lastSeries.updateAndGet { now ?: it } }.distinctUntilChanged()
     private val joined: Flow<List<WorkSource>> = sources.sources(key).map { all -> all.takeIf { it.size > 1 }.orEmpty() }.distinctUntilChanged()
     private val merges: Flow<Boolean> = combine(joined, known) { all, s -> all.isNotEmpty() && s?.type?.shelved == true }.distinctUntilChanged()
 
     // why: the entries on the page stay while the sources are read again, since a reload would empty it otherwise
     private val shown: Flow<Shown> = merges.flatMapLatest { on ->
-        if (on) reloads.flatMapLatest { works.entries(key, retries.drop(1)) }.scan(Shown()) { held, next -> held.with(next) } else flowOf(Shown())
+        if (on) {
+            reloads.flatMapLatest { works.entries(key, retries.drop(1)) }.map { next -> held.updateAndGet { it.with(next) } }.onStart { emit(held.value) }
+        } else {
+            flowOf(Shown()).onStart { held.value = Shown() }
+        }
     }
     private val related: Flow<List<Work>> = known.map { it?.let(::infoOf) }.distinctUntilChanged().flatMapLatest { info -> info?.let(works::related) ?: flowOf(emptyList()) }
 
