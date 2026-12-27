@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.SavepointCounter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -17,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
@@ -54,9 +56,10 @@ private const val PLAYLIST_BUNDLE = """globalThis.extension = {
   async playlist(pid, cursor) {
     const ids = (store.get("ids") ?? "a,b,c").split(",");
     const creators = JSON.parse(store.get("cr") ?? "{}");
+    const extra = JSON.parse(store.get("x") ?? "{}");
     const half = Math.ceil(ids.length / 2);
     const page = cursor ? ids.slice(half) : ids.slice(0, half);
-    return { items: page.map((id) => ({ id, type: "video", title: id.toUpperCase(), url: "https://e/" + id, creator: creators[id] })), nextCursor: cursor || ids.length <= half ? undefined : "p2" };
+    return { items: page.map((id) => ({ id, type: "video", title: id.toUpperCase(), url: "https://e/" + id, creator: creators[id], ...extra[id] })), nextCursor: cursor || ids.length <= half ? undefined : "p2" };
   } };"""
 
 private const val OLD_BUNDLE = """globalThis.extension = { async search(q) { return { items: [] }; } };"""
@@ -202,6 +205,82 @@ class SyncedPlaylistsTest {
         assertEquals(listOf("D", "B"), lib.titles(id))
         assertEquals(addedB, lib.playlistRepository.playlistEntries(id).first().first { it.itemId == "b" }.addedAtMillis)
         assertEquals(now, lib.db.playlists().get(id)!!.syncedAtMillis)
+    }
+
+    private suspend fun TestGraph.setExtra(json: String) = db.extensions().putStore(StoredValue("p.ext", "x", json))
+
+    private suspend fun TestGraph.import(): Long = playlistRepository.addSyncedPlaylist("p.ext", playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
+
+    /** The log entries of playlist items written after [seq], which is what peers are sent. */
+    private suspend fun SyncStore.itemsAfter(seq: Long) = after(seq, "peer", 1_000).filter { it.table == "playlist_items" }
+
+    private val everyField = """{"b":{"creator":{"id":"U1","name":"One"},"thumbnail":"https://e/b.jpg","thumbnails":[{"url":"https://e/b.jpg","width":320}],
+        "durationSeconds":61,"contentRating":"safe","kind":"series","entry":{"seriesId":"s","seriesTitle":"S","number":2.5}}}"""
+
+    @Test fun aSyncThatFindsNothingNewWritesNoItemAndSendsNone() = runTest {
+        val lib = graph()
+        val store = SyncStore(lib.db) { now }.also { it.start("me") }
+        lib.setExtra(everyField)
+        val id = lib.import()
+        val stored = lib.db.playlists().entries(id)
+        val seq = store.lastSeq()
+        now += SYNC_EVERY_MILLIS
+
+        lib.playlistRepository.syncPlaylist(id)
+
+        assertEquals(emptyList(), store.itemsAfter(seq))
+        assertEquals(stored, lib.db.playlists().entries(id))
+        assertEquals(now, lib.db.playlists().get(id)!!.syncedAtMillis)
+        // why: the playlist's own row still travels, so a peer knows it was synced just now
+        assertEquals(listOf("playlists"), store.after(seq, "peer", 1_000).map { it.table })
+    }
+
+    @Test fun anyChangeAtTheSourceIsStored() = runTest {
+        val lib = graph()
+        val id = lib.import()
+        suspend fun synced(): List<PlaylistEntry> {
+            now += SYNC_EVERY_MILLIS
+            lib.playlistRepository.syncPlaylist(id)
+            return lib.db.playlists().entries(id)
+        }
+        var before = lib.db.playlists().entries(id)
+        // why: a thumbnail address that rotates, a new one behind the same path, a size, a title, a rating and an entry number are all updates
+        val changes = listOf(
+            """{"a":{"thumbnail":"https://e/a.jpg?sig=1"}}""",
+            """{"a":{"thumbnail":"https://e/a.jpg?sig=2"}}""",
+            """{"a":{"thumbnail":"https://e/a.jpg?sig=2","thumbnails":[{"url":"https://e/a-s.jpg","width":320}]}}""",
+            """{"a":{"title":"New"}}""",
+            """{"a":{"title":"New","durationSeconds":9}}""",
+            """{"a":{"title":"New","durationSeconds":9,"entry":{"seriesId":"s","seriesTitle":"S","number":1}}}""",
+        )
+        for (change in changes) {
+            lib.setExtra(change)
+            val after = synced()
+            assertTrue(after != before, change)
+            assertEquals(before.map { it.addedAtMillis }, after.map { it.addedAtMillis }, change)
+            before = after
+        }
+        for (ids in listOf("b,a,c", "b,a", "b,a,d")) {
+            lib.setRemote(ids)
+            assertEquals(ids.split(","), synced().map { it.itemId })
+        }
+    }
+
+    // why: a type turned back on after the tombstone lifetime holds rows back unsent, and writing them again from the source is what settles them
+    @Test fun aSyncSettlesItemsThatAreHeldBackFromPeers() = runTest {
+        val lib = graph()
+        val store = SyncStore(lib.db) { now }.also { it.start("me") }
+        val id = lib.import()
+        for (hold in listOf<suspend () -> Unit>({ store.distrust(setOf("playlist_items")) }, { store.distrust(setOf("playlist_items")); store.settleDistrusted(setOf("playlist_items"), "peer") })) {
+            hold()
+            val seq = store.lastSeq()
+            assertEquals(emptyList(), store.itemsAfter(0))
+            now += SYNC_EVERY_MILLIS
+
+            lib.playlistRepository.syncPlaylist(id)
+
+            assertEquals(3, store.itemsAfter(seq).count { !it.deleted })
+        }
     }
 
     @Test fun cloneIsAnEditableCopy() = runTest {
