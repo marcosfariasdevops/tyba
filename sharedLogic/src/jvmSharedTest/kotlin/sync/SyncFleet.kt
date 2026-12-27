@@ -183,13 +183,10 @@ internal class SyncFleet(private val scope: TestScope, private val history: Sync
 
     private suspend fun verify() {
         val first = devices.first()
-        val excused = model.excuse()
         for (table in Tables.synced) {
-            val but = excused.filter { it.table == table.name }.map { it.value }
-            fun List<String>.compared() = filterNot { row -> but.any { it in row } }
-            val rows = dump(first.db, table).compared()
+            val rows = dump(first.db, table)
             for (other in devices.drop(1)) {
-                val theirs = dump(other.db, table).compared()
+                val theirs = dump(other.db, table)
                 check(rows == theirs) { "differ: ${table.name}, only on ${first.id}: ${rows - theirs.toSet()}, only on ${other.id}: ${theirs - rows.toSet()}" }
             }
         }

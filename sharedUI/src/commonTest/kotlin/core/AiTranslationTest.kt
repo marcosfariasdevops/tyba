@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -82,6 +83,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 /** docs/ui.md, text translated by AI: the icon beside a work's name and its menu, and the mark and the menu of a card. */
@@ -149,6 +151,17 @@ globalThis.extension = {
         waitUntilDoesNotExist(hasContentDescription("First night PT", substring = true), 5_000)
         pick("Portuguese (Brazil)")
         waitUntilAtLeastOneExists(title("Lighthouse PT"), 5_000)
+    }
+
+    @Test fun onAWidePageTheIconIsBesideTheTitleOnItsCard() = runComposeUiTest(1440, 900) {
+        showSeries(graph())
+        waitUntilAtLeastOneExists(title("Lighthouse PT"), 10_000)
+        onNode(icon("Translated by AI, change language") and hasAnyAncestor(hasTestTag("detail-header-card"))).assertExists()
+        val name = onNodeWithTag("detail-title").getUnclippedBoundsInRoot()
+        val action = onNodeWithTag("translate-action").getUnclippedBoundsInRoot()
+        assertTrue(action.left >= name.right && action.top < name.bottom && action.bottom > name.top, "title $name, icon $action")
+        pick("English")
+        waitUntilAtLeastOneExists(title("Lighthouse"), 5_000)
     }
 
     @Test fun aboutSaysWhoTranslatedAndLeadsToTheHistory() = runComposeUiTest(420, 2000) {

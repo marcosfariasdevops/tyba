@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.detail
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -16,8 +18,16 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,9 +36,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
@@ -41,6 +54,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_show_less
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_show_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_about_work
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_library_entry
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_my_tags
@@ -54,59 +69,99 @@ import org.jetbrains.compose.resources.stringResource
  * opens something looks like a control. With [titled] the synopsis has the About heading and the facts follow it, for where no tab names it; one about the
  * object's work names that work instead. [DetailPage] draws it; the player's details can draw it alone.
  *
+ * With [cards] (a page's supporting pane) the descriptions are one card, collapsed until asked, and the facts with what follows them another.
+ *
  * It reads the content gate itself and draws nothing for a hidden or blurred object, whose synopsis, tags and facts would tell what it is.
  */
 @Composable
-fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier = Modifier) {
+fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier = Modifier, maxWidth: Dp = Sizes.textMax, cards: Boolean = false) {
     val about = model.about ?: return
     if (model.identity.visibility() != ContentVisibility.SHOW) return
     val synopsis = about.synopsis?.takeIf { it.text.isNotBlank() }
     val parts = about.parts.filter { it.synopsis.text.isNotBlank() }
     val style = if (titled) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge
-    // why: a line of text past about 60 characters is hard to follow, so a wide page keeps a column
-    Column(modifier.widthIn(max = Sizes.textMax).padding(bottom = Spacing.lg).testTag("detail-about")) {
-        synopsis?.let { s ->
-            if (s.work != null) {
-                SectionHeader(stringResource(CoreRes.string.detail_about_work, s.work), inset = 0.dp)
-            } else if (titled) {
-                SectionHeader(stringResource(CoreRes.string.about_title), inset = 0.dp)
+    val facts = factsOf(model.identity, about)
+    val described = synopsis != null || parts.isNotEmpty()
+    val listed = facts.isNotEmpty() || about.libraryEntry != null || about.myTags.isNotEmpty() || about.onOpenSource != null
+    // why: a line of text past about 60 characters is hard to follow, so a wide page keeps a column; a pane the user resizes passes its own
+    Column(modifier.widthIn(max = maxWidth).padding(bottom = Spacing.lg).testTag("detail-about"), verticalArrangement = Arrangement.spacedBy(if (cards) Spacing.sm else 0.dp)) {
+        if (described) {
+            AboutBlock(cards, "detail-about-card") {
+                synopsis?.let { s ->
+                    if (s.work != null) {
+                        SectionHeader(stringResource(CoreRes.string.detail_about_work, s.work), inset = 0.dp)
+                    } else if (titled) {
+                        SectionHeader(stringResource(CoreRes.string.about_title), inset = 0.dp)
+                    }
+                    Synopsis(s, style, "detail-synopsis", cards)
+                }
+                parts.forEach { p ->
+                    SectionHeader(p.title, inset = 0.dp)
+                    Synopsis(p.synopsis, style, "detail-part", cards)
+                }
             }
-            Synopsis(s, style, "detail-synopsis")
         }
-        parts.forEach { p ->
-            SectionHeader(p.title, inset = 0.dp)
-            Synopsis(p.synopsis, style, "detail-part")
-        }
-        val facts = factsOf(model.identity, about)
-        if (facts.isNotEmpty()) {
-            // why: right under the object's own words the facts are part of its About; after another's they would read as facts of that one
-            if (titled && synopsis != null && synopsis.work == null && parts.isEmpty()) {
-                Spacer(Modifier.height(Spacing.md))
-            } else {
-                SectionHeader(stringResource(CoreRes.string.error_details), inset = 0.dp)
+        if (listed) {
+            AboutBlock(cards, "detail-facts-card") {
+                if (facts.isNotEmpty()) {
+                    // why: right under the object's own words the facts are part of its About; after another's they would read as facts of that one
+                    if (titled && synopsis != null && synopsis.work == null && parts.isEmpty()) {
+                        Spacer(Modifier.height(Spacing.md))
+                    } else {
+                        SectionHeader(stringResource(CoreRes.string.error_details), inset = 0.dp)
+                    }
+                    facts.forEach { if (cards && it.kind == about.tagKind && it.values.all { tag -> tag.onOpen != null }) TagChips(it) else FactRow(it) }
+                }
+                about.libraryEntry?.let { entry ->
+                    SectionHeader(stringResource(CoreRes.string.detail_library_entry), inset = 0.dp)
+                    entry()
+                }
+                if (about.myTags.isNotEmpty()) {
+                    SectionHeader(stringResource(CoreRes.string.detail_my_tags), inset = 0.dp)
+                    Text(about.myTags.joinToString(", "), Modifier.padding(vertical = Spacing.xs), style = MaterialTheme.typography.bodyMedium)
+                }
+                about.onOpenSource?.let { open ->
+                    Row(Modifier.padding(top = Spacing.lg)) { HeaderButton(Icons.AutoMirrored.Filled.OpenInNew, stringResource(CoreRes.string.feed_open_in_browser), open) }
+                }
             }
-            facts.forEach { FactRow(it) }
-        }
-        about.libraryEntry?.let { entry ->
-            SectionHeader(stringResource(CoreRes.string.detail_library_entry), inset = 0.dp)
-            entry()
-        }
-        if (about.myTags.isNotEmpty()) {
-            SectionHeader(stringResource(CoreRes.string.detail_my_tags), inset = 0.dp)
-            Text(about.myTags.joinToString(", "), Modifier.padding(vertical = Spacing.xs), style = MaterialTheme.typography.bodyMedium)
-        }
-        about.onOpenSource?.let { open ->
-            Row(Modifier.padding(top = Spacing.lg)) { HeaderButton(Icons.AutoMirrored.Filled.OpenInNew, stringResource(CoreRes.string.feed_open_in_browser), open) }
         }
     }
 }
 
+/** [content] as it is in a column, or with [cards] on a card of its own, tagged [tag]. */
 @Composable
-private fun Synopsis(s: DetailSynopsis, style: TextStyle, tag: String) = Column {
+private fun AboutBlock(cards: Boolean, tag: String, content: @Composable ColumnScope.() -> Unit) {
+    if (!cards) return Column(content = content)
+    Surface(Modifier.fillMaxWidth().testTag(tag), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs), content = content)
+    }
+}
+
+/** The source's genres or tags as chips, each opening its own, under no label: what they are is plain from their words. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagChips(line: FactLine) {
+    val label = stringResource(line.kind.label)
+    FlowRow(Modifier.fillMaxWidth().semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        line.values.forEach { SuggestionChip(it.onOpen ?: {}, { Text(it.name) }) }
+    }
+}
+
+/** The description's lines in a card before Show more. */
+private const val COLLAPSED_LINES = 4
+
+@Composable
+private fun Synopsis(s: DetailSynopsis, style: TextStyle, tag: String, collapses: Boolean) {
+    var expanded by rememberSaveable(s.text) { mutableStateOf(false) }
+    var long by remember(s.text) { mutableStateOf(false) }
     LinkedText(
         s.text, s.context, s.links, s.menu, s.onPlay, Modifier.padding(top = Spacing.xs).testTag(tag),
         style = style, current = s.current, onSeek = s.onSeek,
+        maxLines = if (collapses && !expanded) COLLAPSED_LINES else Int.MAX_VALUE,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { if (collapses) long = if (expanded) it.lineCount > COLLAPSED_LINES else it.hasVisualOverflow },
     )
+    if (long) TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) CoreRes.string.channel_show_less else CoreRes.string.channel_show_more)) }
 }
 
 /** One row of the facts: what of [values] opens something is a control of its own, and what does not between two of those is one text. */
