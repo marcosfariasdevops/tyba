@@ -78,7 +78,6 @@
     <string name="tracking_no_match">Nenhuma obra corresponde</string>
     <string name="tracking_continue">Continuar</string>
     <string name="tracking_continue_after">Depois de %1$s</string>
-    <string name="tracking_card_finished">Terminado</string>
     <string name="tracking_card_not_started">Não começado</string>
     <plurals name="tracking_card_watched">
         <item quantity="one">%1$d assistido</item>
@@ -92,6 +91,19 @@
         <item quantity="one">%1$d ouvido</item>
         <item quantity="other">%1$d ouvidos</item>
     </plurals>
+    <plurals name="tracking_card_episodes">
+        <item quantity="one">%1$d episódio</item>
+        <item quantity="other">%1$d episódios</item>
+    </plurals>
+    <plurals name="tracking_card_chapters">
+        <item quantity="one">%1$d capítulo</item>
+        <item quantity="other">%1$d capítulos</item>
+    </plurals>
+    <plurals name="tracking_card_tracks">
+        <item quantity="one">%1$d faixa</item>
+        <item quantity="other">%1$d faixas</item>
+    </plurals>
+    <string name="tracking_card_month">%1$s %2$s</string>
     <plurals name="tracking_count_works">
         <item quantity="one">%1$d obra</item>
         <item quantity="other">%1$d obras</item>

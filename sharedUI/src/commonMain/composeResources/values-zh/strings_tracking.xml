@@ -77,7 +77,6 @@
     <string name="tracking_no_match">没有匹配的作品</string>
     <string name="tracking_continue">继续</string>
     <string name="tracking_continue_after">%1$s 之后</string>
-    <string name="tracking_card_finished">已完成</string>
     <string name="tracking_card_not_started">未开始</string>
     <plurals name="tracking_card_watched">
         <item quantity="other">已看 %1$d 集</item>
@@ -88,6 +87,16 @@
     <plurals name="tracking_card_heard">
         <item quantity="other">已听 %1$d 集</item>
     </plurals>
+    <plurals name="tracking_card_episodes">
+        <item quantity="other">%1$d 集</item>
+    </plurals>
+    <plurals name="tracking_card_chapters">
+        <item quantity="other">%1$d 章</item>
+    </plurals>
+    <plurals name="tracking_card_tracks">
+        <item quantity="other">%1$d 首</item>
+    </plurals>
+    <string name="tracking_card_month">%2$s年%1$s</string>
     <plurals name="tracking_count_works">
         <item quantity="other">%1$d 部作品</item>
     </plurals>
