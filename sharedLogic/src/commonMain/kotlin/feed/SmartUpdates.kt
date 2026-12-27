@@ -9,13 +9,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
@@ -97,7 +97,7 @@ private const val SLOT_EARLY_MILLIS: Long = 2 * HOUR_MILLIS
  * The weekly slot of a channel: at least 4 of its newest 6 distinct uploads fall on one weekday within 2 h of each other
  * (local time in [zone]); the slot is that weekday at the members' median minute. Null when no such group exists.
  */
-public fun weeklySlot(publishedAt: Collection<Long>, zone: TimeZone = TimeZoneContext.System.currentTimeZone()): WeeklySlot? {
+public fun weeklySlot(publishedAt: Collection<Long>, zone: TimeZone = systemTimeZone()): WeeklySlot? {
     val local = publishedAt.distinct().sortedDescending().take(SLOT_SAMPLE).map { Instant.fromEpochMilliseconds(it).toLocalDateTime(zone) }
     if (local.size < SLOT_MIN_MATCHES) return null
     // why: local is newest first, so maxByOrNull (first max wins) gives a tie to the newer anchor
@@ -117,7 +117,7 @@ private fun LocalDateTime.minuteOfDayLocal(): Int = hour * 60 + minute
  * S + 30 min and then hourly until S + 6 h, stopping once [lastUpload] shows this week's upload landed (at or after S - 2 h).
  * One safety check at S + 3.5 days comes outside the windows. Never checked = due now (0).
  */
-public fun nextSlotCheckAt(lastCheck: Long?, lastUpload: Long?, slot: WeeklySlot, zone: TimeZone = TimeZoneContext.System.currentTimeZone()): Long {
+public fun nextSlotCheckAt(lastCheck: Long?, lastUpload: Long?, slot: WeeklySlot, zone: TimeZone = systemTimeZone()): Long {
     if (lastCheck == null) return 0
     val at = Instant.fromEpochMilliseconds(lastCheck).toLocalDateTime(zone)
     val time = LocalTime(slot.minuteOfDay / 60, slot.minuteOfDay % 60)
@@ -140,7 +140,7 @@ public fun nextSlotCheckAt(lastCheck: Long?, lastUpload: Long?, slot: WeeklySlot
 }
 
 /** [nextSlotCheckAt] when the channel has a weekly [slot], else the gap-based [nextCheckAt] from its [cadence]. */
-public fun nextCheckAt(lastCheck: Long?, cadence: UploadCadence?, slot: WeeklySlot?, zone: TimeZone = TimeZoneContext.System.currentTimeZone()): Long = if (slot != null) nextSlotCheckAt(lastCheck, cadence?.lastUploadMillis, slot, zone) else nextCheckAt(lastCheck, cadence)
+public fun nextCheckAt(lastCheck: Long?, cadence: UploadCadence?, slot: WeeklySlot?, zone: TimeZone = systemTimeZone()): Long = if (slot != null) nextSlotCheckAt(lastCheck, cadence?.lastUploadMillis, slot, zone) else nextCheckAt(lastCheck, cadence)
 
 /** SMART checks each channel by its upload cadence; ALL ("Refresh all") checks every subscription, still paced. */
 public enum class RefreshMode { SMART, ALL }
@@ -164,7 +164,7 @@ public fun planRound(
     now: Long,
     mode: RefreshMode,
     smart: Boolean,
-    zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
+    zone: TimeZone = systemTimeZone(),
 ): RoundPlan {
     if (!smart) return RoundPlan(subs)
     val signalOf = { s: Subscription -> signals[s.key] ?: ChannelSignals() }

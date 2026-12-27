@@ -68,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.heatCurve
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_seek_state
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.seekbar_description
@@ -81,7 +82,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_recap
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_selfpromo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_sponsor
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -190,7 +190,7 @@ fun formatEndsAt(
     durationMillis: Long?,
     speed: Float,
     nowWallClockMillis: Long = Clock.System.now().toEpochMilliseconds(),
-    offsetMillis: Int = TimeZoneContext.System.currentTimeZone().offsetAt(Instant.fromEpochMilliseconds(nowWallClockMillis)).totalSeconds * 1000,
+    offsetMillis: Int = systemTimeZone().offsetAt(Instant.fromEpochMilliseconds(nowWallClockMillis)).totalSeconds * 1000,
 ): String? {
     if (durationMillis == null || durationMillis <= 0L) return null
     val remainingMediaMs = (durationMillis - positionMillis).coerceAtLeast(0L)

@@ -110,6 +110,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
@@ -162,7 +163,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_newest
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_oldest
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_video
-import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -257,7 +257,7 @@ fun rememberMediaView(source: String, channel: MediaChannel?, list: ChannelMedia
 /** The days of [posts] with what [gate] and [search] leave of them; a post none of whose pieces shows is not there. */
 @Composable
 private fun rememberMediaDays(posts: List<MediaPost>?, source: String, creatorId: String?, gate: ContentGate, search: ChannelSearch?): List<Pair<HistoryDay, List<MediaPost>>> {
-    val zone = remember { TimeZoneContext.System.currentTimeZone() }
+    val zone = remember { systemTimeZone() }
     val today = remember(posts) { Clock.System.todayIn(zone) }
     return remember(posts, source, creatorId, gate, search, today) {
         groupByDay(shownPosts(posts.orEmpty(), source, creatorId, gate, search), today, zone) { it.publishedAtMillis }

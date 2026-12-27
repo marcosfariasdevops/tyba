@@ -38,13 +38,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZoneContext
 
 /**
  * Backup, restore and imports (docs/backup.md): a Tyba backup written and read by section, the auto-backup into a folder, subscription files
@@ -287,7 +287,7 @@ internal class RoomBackupRepository(
     override suspend fun importMihon(preview: MihonPreview, mapping: MihonMapping): MihonImportResult {
         val installed = db.extensions().list().associateBy { it.id }
         val sourceNames = preview.sources.associate { it.id to it.name }
-        val zone = TimeZoneContext.System.currentTimeZone()
+        val zone = systemTimeZone()
         val notImported = mutableListOf<NotImported>()
         val resolved = mutableListOf<ResolvedWork>()
         for (m in preview.favorites) {

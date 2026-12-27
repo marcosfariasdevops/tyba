@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
@@ -54,7 +55,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -92,7 +92,7 @@ private fun oneReport(name: String, text: String) = Export(name.removeSuffix(".t
 
 private fun allReports(): Export? = CrashReports.exportAll()?.let { Export("tyba-crash-reports", "zip", "application/zip", it) }
 
-private fun formatTime(report: CrashReport): String = localizedDateTime(report.time, TimeZoneContext.System.currentTimeZone(), TextLength.MEDIUM, TextLength.SHORT)
+private fun formatTime(report: CrashReport): String = localizedDateTime(report.time, systemTimeZone(), TextLength.MEDIUM, TextLength.SHORT)
 
 /** Settings > About & diagnostics > Crash reports: what the app saved when it crashed, to read, share or delete. */
 @Composable

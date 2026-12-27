@@ -52,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WatchTier
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedTime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
@@ -159,7 +160,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_refresh_now_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_retry
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -172,7 +172,7 @@ internal val WatchTier.title: StringResource
         WatchTier.RARE -> Res.string.updates_tier_rare
     }
 
-private fun dateTime(millis: Long): String = localizedDateTime(Instant.fromEpochMilliseconds(millis), TimeZoneContext.System.currentTimeZone(), TextLength.SHORT, TextLength.SHORT)
+private fun dateTime(millis: Long): String = localizedDateTime(Instant.fromEpochMilliseconds(millis), systemTimeZone(), TextLength.SHORT, TextLength.SHORT)
 
 @Composable
 private fun NotificationRows(model: SettingsModel) {

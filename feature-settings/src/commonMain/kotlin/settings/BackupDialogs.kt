@@ -84,6 +84,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoRestore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -91,7 +92,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_sections
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -223,7 +223,7 @@ fun RestoreDialog(preview: RestorePreview, onDismiss: () -> Unit, onConfirm: (tr
         title = { Text(stringResource(SettingsRes.string.data_restore_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(SettingsRes.string.data_restore_body, localizedDateTime(Instant.fromEpochMilliseconds(preview.createdAtMillis), TimeZoneContext.System.currentTimeZone(), TextLength.MEDIUM, TextLength.MEDIUM)))
+                Text(stringResource(SettingsRes.string.data_restore_body, localizedDateTime(Instant.fromEpochMilliseconds(preview.createdAtMillis), systemTimeZone(), TextLength.MEDIUM, TextLength.MEDIUM)))
                 SectionChecks(offered, picked)
                 Text(stringResource(SettingsRes.string.data_restore_mode), style = MaterialTheme.typography.titleSmall)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {

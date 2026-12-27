@@ -63,6 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.THREADS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.currentSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
@@ -77,7 +78,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.format
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
@@ -93,7 +93,7 @@ private val markerTime = LocalDateTime.Format {
     second()
 }
 
-private fun markerText(time: Instant): String = time.toLocalDateTime(TimeZoneContext.System.currentTimeZone()).format(markerTime)
+private fun markerText(time: Instant): String = time.toLocalDateTime(systemTimeZone()).format(markerTime)
 private const val MARKERS_SHOWN = 40
 private const val NATIVE_TRACKING = "native memory tracking"
 

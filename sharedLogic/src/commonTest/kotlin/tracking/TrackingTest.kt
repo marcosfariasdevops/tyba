@@ -16,11 +16,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -32,7 +32,7 @@ class TrackingTest {
     private val utc = TimeZone.UTC
 
     // why: the automatic rules date by the system zone, and the test clock sits at 1_000_000 ms
-    private val today = io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf(1_000_000, TimeZoneContext.System.currentTimeZone()).toString()
+    private val today = io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf(1_000_000, systemTimeZone()).toString()
     private val series = Series("s1", "Show", "https://e/s1", ongoing = false, sections = listOf(Section("a", "S1", 1, 2), Section("b", "S2", 2, 1)))
 
     private fun ep(n: Int, season: String = if (n <= 2) "a" else "b", number: Int = if (n <= 2) n else n - 2) = PlayItem("x", "e$n", ContentType.VIDEO, "E$n", "u", entry = EntryRef("s1", "Show", season, if (season == "a") 1 else 2, number.toDouble()))
