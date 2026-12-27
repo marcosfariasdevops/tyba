@@ -31,6 +31,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
@@ -92,6 +96,10 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single { graph.sourceRelay }
             single { graph.sourceCalls }
             single { graph.db.textVariants() }
+            single<TranslationProviders> { graph.get() }
+            single<TranslationHistories> { graph.get() }
+            single<TranslationUsage> { graph.get() }
+            single<MetadataTranslator> { graph.get() }
             single { graph.watchTogether }
             single { graph.workReader }
             single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }

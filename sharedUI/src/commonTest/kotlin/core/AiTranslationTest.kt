@@ -160,7 +160,7 @@ globalThis.extension = {
         listOf("Lighthouse", "Original · English", "Lighthouse PT", "AI translation · Portuguese (Brazil)", "Home server", "m1").forEach { onNode(hasText(it) and hasAnyAncestor(hasTestTag("about-translation"))).assertExists() }
         onNodeWithText("See in the history").performClick()
         val entry = graph.db.translationHistory().page(field = "title", limit = 10, offset = 0).first { it.workId == "m" }
-        assertEquals(entry.id, assertIs<TranslationFocus.Entry>(shell.nav.translationFocus).id)
+        assertEquals(entry.id, assertIs<TranslationFocus.History>(shell.nav.translationFocus).entry)
         assertEquals(SettingsSection.AI, shell.nav.settingsSection)
     }
 
@@ -311,9 +311,9 @@ globalThis.extension = {
     @Test fun aLinkToATranslationOpensItInTheHistory() = runComposeUiTest(390, 1600) {
         val graph = graph()
         val shell = testShell()
-        val entry = TranslationHistory("t1", "c.ext", "v", "item", "title", "Low water", "Low water", "en", "pt-BR", 1_600_000_000_000, "Home server", "m1", null, null, "Maré baixa")
+        val entry = TranslationHistory("t1", "c.ext", "v", "item", "title", "Low water", "Low water", "en", "pt-BR", 1_600_000_000_000, "Home server", "m1", null, null, "Maré baixa", "p1")
         graph.db.translationHistory().record(entry, "key")
-        shell.nav.openTranslation(TranslationFocus.Entry("t1"))
+        shell.nav.openTranslationHistory("t1")
         setContent {
             TestHost(graph, shell = shell) { SettingsScreen(shell.nav.settingsSection, { shell.nav.settingsSection = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) }
         }

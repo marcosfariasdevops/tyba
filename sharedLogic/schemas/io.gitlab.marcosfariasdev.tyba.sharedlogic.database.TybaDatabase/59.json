@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 59,
-    "identityHash": "c40e8eb09f6acbd8b78272ba7e1b27de",
+    "identityHash": "8495a7fd5d05845d31d89c09a4ddb238",
     "entities": [
       {
         "tableName": "subscriptions",
@@ -3465,7 +3465,7 @@
       },
       {
         "tableName": "translation_history",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `source` TEXT NOT NULL, `workId` TEXT NOT NULL, `workKind` TEXT NOT NULL, `field` TEXT NOT NULL, `titleReference` TEXT NOT NULL, `sourceText` TEXT NOT NULL, `sourceLanguage` TEXT NOT NULL, `targetLanguage` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `provider` TEXT NOT NULL, `model` TEXT NOT NULL, `credentialAlias` TEXT, `credentialVersion` TEXT, `result` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `source` TEXT NOT NULL, `workId` TEXT NOT NULL, `workKind` TEXT NOT NULL, `field` TEXT NOT NULL, `titleReference` TEXT NOT NULL, `sourceText` TEXT NOT NULL, `sourceLanguage` TEXT NOT NULL, `targetLanguage` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `provider` TEXT NOT NULL, `model` TEXT NOT NULL, `credentialAlias` TEXT, `credentialVersion` TEXT, `result` TEXT NOT NULL, `providerId` TEXT NOT NULL, `workType` TEXT, `workCover` TEXT, `workUrl` TEXT, `contentRating` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -3554,6 +3554,32 @@
             "columnName": "result",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "providerId",
+            "columnName": "providerId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "workType",
+            "columnName": "workType",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "workCover",
+            "columnName": "workCover",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "workUrl",
+            "columnName": "workUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "contentRating",
+            "columnName": "contentRating",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -3610,11 +3636,55 @@
             ]
           }
         ]
+      },
+      {
+        "tableName": "translation_usage",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`day` TEXT NOT NULL, `providerId` TEXT NOT NULL, `provider` TEXT NOT NULL, `model` TEXT NOT NULL, `requests` INTEGER NOT NULL, PRIMARY KEY(`day`, `providerId`, `model`))",
+        "fields": [
+          {
+            "fieldPath": "day",
+            "columnName": "day",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "providerId",
+            "columnName": "providerId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "provider",
+            "columnName": "provider",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "model",
+            "columnName": "model",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "requests",
+            "columnName": "requests",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "day",
+            "providerId",
+            "model"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c40e8eb09f6acbd8b78272ba7e1b27de')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8495a7fd5d05845d31d89c09a4ddb238')"
     ]
   }
 }

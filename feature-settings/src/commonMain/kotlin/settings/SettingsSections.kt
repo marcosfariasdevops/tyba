@@ -84,7 +84,7 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
     // why: a link to one translation or to the provider opens that page over the section's own
     DisposableEffect(translation) {
         if (translation != null && section == SettingsSection.AI) {
-            open.value = InPlace.AI + (if (translation is TranslationFocus.Entry) AiPage.HISTORY else AiPage.PROVIDER).name
+            open.value = InPlace.AI + (if (translation is TranslationFocus.History) AiPage.HISTORY else AiPage.PROVIDER).name
             // why: the history takes the entry itself
             if (translation is TranslationFocus.Provider) nav.translationFocus = null
         }

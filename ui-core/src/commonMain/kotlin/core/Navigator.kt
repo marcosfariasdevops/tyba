@@ -10,9 +10,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 
-/** What of the translations by AI Settings shows next: one [Entry] of the history, or the provider. */
+/** What of the translations by AI Settings shows next: the [History], on one [entry][History.entry] or as it is, or the provider. */
 sealed interface TranslationFocus {
-    data class Entry(val id: String) : TranslationFocus
+    data class History(val entry: String? = null) : TranslationFocus
     data object Provider : TranslationFocus
 }
 
@@ -97,6 +97,9 @@ class Navigator(
         translationFocus = focus
         openSettings(SettingsSection.AI)
     }
+
+    /** Opens the history of translations, on the translation [entry] when it is given. */
+    fun openTranslationHistory(entry: String? = null) = openTranslation(TranslationFocus.History(entry))
 
     /** The Settings entry of the bar or rail: opens Settings where it was left, or goes back from a page opened over it. */
     fun selectSettings() {

@@ -17,7 +17,22 @@ public val AiDescriptionsPref: Pref<String> = stringPref("device.translation.des
 
 public val AiDailyLimitPref: Pref<String> = stringPref("device.translation.limit", PrefScope.DEVICE, "200")
 public val AiLengthPref: Pref<String> = stringPref("device.translation.length", PrefScope.DEVICE, "2000")
+
+/** What automatic translation does on a metered connection, in the words of [AiTitlesPref]: "auto" as on any other, "manual" only what the person asks for, "off" nothing. */
+public val AiMeteredPref: Pref<String> = stringPref("device.translation.metered", PrefScope.DEVICE, "manual")
 public val AiUsagePref: Pref<String> = stringPref("device.translation.usage", PrefScope.DEVICE)
+
+/** The saved providers as JSON, without a key in it ([TranslationProviders]). */
+internal val TranslationProvidersPref: Pref<String> = stringPref("device.translation.providers", PrefScope.DEVICE)
+
+/** The id of the provider in use; empty for none. */
+internal val TranslationInUsePref: Pref<String> = stringPref("device.translation.inUse", PrefScope.DEVICE)
+
+/** The key of the provider [id], a secret setting. */
+internal fun translationKeyPref(id: String): Pref<String> = stringPref("device.translation.key.$id", PrefScope.DEVICE)
+
+/** How the last requests to the provider [id] went ([ProviderHealth]), as JSON. */
+internal fun translationHealthPref(id: String): Pref<String> = stringPref("device.translation.health.$id", PrefScope.DEVICE)
 
 /** Follow the app-wide mode of each field. */
 public const val AI_FOR_SOURCE_DEFAULT: String = ""

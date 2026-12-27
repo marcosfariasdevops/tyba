@@ -34,16 +34,16 @@ import org.jetbrains.compose.resources.stringResource
 /** The pages the AI page opens in place. */
 @Composable
 internal fun TranslationPage(model: SettingsModel, page: String, back: () -> Unit) {
-    val vm = LocalTranslationSettings.current()
+    val models = LocalTranslationModels.current
     val focus = LocalSettingFocus.current
     val leave = {
         back()
         if (page.endsWith(InPlace.AI_HIT)) focus.toResults()
     }
     when (AiPage.entries.first { it.name == page.removePrefix(InPlace.AI).removeSuffix(InPlace.AI_HIT) }) {
-        AiPage.HISTORY -> TranslationHistoryScreen(vm, back)
+        AiPage.HISTORY -> TranslationHistoryScreen(models.history(), back)
 
-        AiPage.PROVIDER -> TranslationProviderScreen(vm, leave)
+        AiPage.PROVIDER -> TranslationProviderScreen(models.provider(), leave)
 
         AiPage.OPTIONS -> SubPage(stringResource(CoreRes.string.ai_what), leave) { TranslationModes(model) }
 

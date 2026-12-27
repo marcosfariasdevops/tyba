@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
@@ -49,7 +51,13 @@ public enum class TranslatedField(internal val id: String) { TITLE("title"), DES
 /** One [field] of one work; items and series with the same id stay apart by [kind]. */
 public data class FieldKey(val source: String, val workId: String, val kind: TextVariantKind, val field: TranslatedField)
 
-/** What the source gave for a field, and the [title] its work goes by in history. */
+/** What the kind says in history. */
+internal val TextVariantKind.stored: String get() = name.lowercase()
+
+/** What history keeps of a work, so its row shows a cover, opens the work and follows the content gate. A field left null is not known where the text was asked for. */
+public data class WorkInfo(val type: ContentType?, val cover: String? = null, val url: String? = null, val rating: ContentRating? = null)
+
+/** What the source gave for a field, and the [title] its work goes by in history, with the [work] itself. */
 public data class FieldText(
     val text: String,
     val language: String?,
@@ -57,6 +65,7 @@ public data class FieldText(
     val originalLanguage: String? = null,
     val availableLanguages: List<String> = emptyList(),
     val title: String = text,
+    val work: WorkInfo? = null,
 )
 
 public enum class FieldStatus {
@@ -121,7 +130,7 @@ public class MetadataTranslator internal constructor(
     private data class Ask(val field: TranslatedField, val input: TranslationInput)
 
     /** A text to ask for. Every field with the same text and target shares one, so a text is asked for once. */
-    private class Wanted(val ask: Ask, val owner: FieldKey, val title: String) {
+    private class Wanted(val ask: Ask, val owner: FieldKey, val title: String, val work: WorkInfo?) {
         val input: TranslationInput get() = ask.input
         val fields = ArrayList<FieldKey>()
 
@@ -147,12 +156,12 @@ public class MetadataTranslator internal constructor(
     /** What [state] holds now, for a first frame. */
     public fun stateNow(key: FieldKey): FieldTranslation? = fields.value[key]
 
-    /** [title] of a card, whose language is known only from what the source sent for it. */
-    public suspend fun cardText(key: FieldKey, title: String): FieldText {
+    /** [title] of a card, whose language is known only from what the source sent for it, with the [work] it stands for. */
+    public suspend fun cardText(key: FieldKey, title: String, work: WorkInfo? = null): FieldText {
         val others = TextVariantKind.entries.filter { it != key.kind }
         // why: a list gives a series as an item, whose text is stored as one
         val found = (listOf(key.kind) + others).firstNotNullOfOrNull { kind -> calls.cachedVariants(key.source, key.workId, kind).takeIf { v -> v.any { it.title == title } } }.orEmpty()
-        return FieldText(title, found.firstOrNull { it.title == title }?.language, availableLanguages = found.map(TextVariant::language))
+        return FieldText(title, found.firstOrNull { it.title == title }?.language, availableLanguages = found.map(TextVariant::language), work = work)
     }
 
     /**
@@ -228,7 +237,7 @@ public class MetadataTranslator internal constructor(
                 if (!joined) delay(SETTLE_MILLIS)
                 // why: a press may have had it translated during that wait, and what is saved is not asked for again
                 val since = if (joined) null else saved(key.field, input)
-                if (since != null) put(key, done(since)) else await(key, want(key, input, text.title, pressed = false))
+                if (since != null) put(key, done(since)) else await(key, want(key, input, text.title, text.work, pressed = false))
             }
         }
     }
@@ -254,9 +263,9 @@ public class MetadataTranslator internal constructor(
 
     private fun pending(ask: Ask): Wanted? = waiting[ask] ?: running[ask]
 
-    private suspend fun want(key: FieldKey, input: TranslationInput, title: String, pressed: Boolean): Wanted = lock.withLock {
+    private suspend fun want(key: FieldKey, input: TranslationInput, title: String, work: WorkInfo?, pressed: Boolean): Wanted = lock.withLock {
         val ask = Ask(key.field, input)
-        val wanted = pending(ask) ?: Wanted(ask, key, title).also { waiting[ask] = it }
+        val wanted = pending(ask) ?: Wanted(ask, key, title, work).also { waiting[ask] = it }
         wanted.fields += key
         if (pressed) {
             wanted.pressed = true
@@ -267,11 +276,11 @@ public class MetadataTranslator internal constructor(
         wanted
     }
 
-    /** Translates the field [key] now, also when it has a translation already; [title] names its work in history. */
-    public fun translate(key: FieldKey, title: String) {
+    /** Translates the field [key] now, also when it has a translation already; [title] names its [work] in history. */
+    public fun translate(key: FieldKey, title: String, work: WorkInfo? = null) {
         val now = fields.value[key] ?: return
         if (now.status == FieldStatus.RUNNING || now.status == FieldStatus.OFF || !translatable(key.source)) return
-        scope.launch { want(key, now.input, title, pressed = true) }
+        scope.launch { want(key, now.input, title, work, pressed = true) }
     }
 
     /** Stops the translation of [key] and leaves the original. */
@@ -398,7 +407,7 @@ public class MetadataTranslator internal constructor(
             id = Uuid.random().toString(),
             source = owner.source,
             workId = owner.workId,
-            workKind = owner.kind.name.lowercase(),
+            workKind = owner.kind.stored,
             field = owner.field.id,
             titleReference = wanted.title,
             sourceText = wanted.input.text,
@@ -410,6 +419,11 @@ public class MetadataTranslator internal constructor(
             credentialAlias = result.provider.alias,
             credentialVersion = result.provider.credentialVersion,
             result = clean,
+            providerId = result.provider.id,
+            workType = wanted.work?.type,
+            workCover = wanted.work?.cover,
+            workUrl = wanted.work?.url,
+            contentRating = wanted.work?.rating,
         )
         // why: what the person stopped waiting for is neither shown nor kept
         if (lock.withLock { wanted.fields.isEmpty() }) return
@@ -478,8 +492,6 @@ private fun FieldTranslation.failed(reason: TranslationFailure): FieldTranslatio
 private val FieldTranslation.input: TranslationInput get() = TranslationInput(text, language, target)
 
 private fun done(entry: TranslationHistory) = FieldTranslation(FieldStatus.DONE, entry.sourceText, entry.sourceLanguage, entry.targetLanguage, entry)
-
-private val TranslationEndpoint.label: String get() = name.ifBlank { baseUrl }
 
 /** A changed text or target language has another key, so an old result is never shown for a new text. */
 private fun cacheKey(field: TranslatedField, text: String, target: String): String = "${field.id}\n$target\n$text".encodeUtf8().sha256().hex()

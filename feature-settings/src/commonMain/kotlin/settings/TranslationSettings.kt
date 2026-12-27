@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_transla
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
@@ -35,7 +36,14 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_provider
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_section
 import org.jetbrains.compose.resources.stringResource
 
-internal val LocalTranslationSettings = staticCompositionLocalOf<@Composable () -> TranslationSettingsViewModel> { error("Missing translation settings") }
+/** The view models of the AI pages, each made when a page first asks for it. */
+internal class TranslationModels(
+    val provider: @Composable () -> TranslationProviderViewModel,
+    val history: @Composable () -> TranslationHistoryViewModel,
+    val hub: @Composable () -> TranslationHubViewModel,
+)
+
+internal val LocalTranslationModels = staticCompositionLocalOf<TranslationModels> { error("Missing translation settings") }
 
 internal enum class AiPage { OPTIONS, PROVIDER, HISTORY, USAGE, PRIVACY, LANGUAGES }
 
@@ -49,11 +57,12 @@ internal fun TranslationLink(model: SettingsModel, open: () -> Unit) {
 /** Content & languages › Artificial intelligence, a page of its own. */
 @Composable
 internal fun AiSection(model: SettingsModel) {
-    val vm = LocalTranslationSettings.current()
+    val vm = LocalTranslationModels.current.hub()
     val open = LocalOpenPage.current
     val show = { next: AiPage -> open.value = InPlace.AI + next.name }
     val state by vm.state.collectAsStateWithLifecycle()
-    val endpoint = state.configuration?.endpoint
+    val provider = state.inUse
+    val nav = LocalShell.current.nav
     val enabled = rememberPref(model.prefs, AiEnabledPref)
     val focus = LocalSettingFocus.current
     // why: a search hit on a row of one of the pages in place opens that page
@@ -81,17 +90,17 @@ internal fun AiSection(model: SettingsModel) {
         }
         SectionHeader(stringResource(CoreRes.string.ai_provider), GroupInset)
         SettingsGroup {
-            val name = endpoint?.name?.takeIf { it.isNotBlank() } ?: stringResource(SettingsRes.string.ai_panel_add)
-            NavRow(Setting.aiProvider, "$name\n${endpoint?.model ?: stringResource(SettingsRes.string.ai_panel_add_hint)}") { show(AiPage.PROVIDER) }
+            val name = provider?.name ?: stringResource(SettingsRes.string.ai_panel_add)
+            NavRow(Setting.aiProvider, "$name\n${provider?.modelName ?: stringResource(SettingsRes.string.ai_panel_add_hint)}") { show(AiPage.PROVIDER) }
         }
     } else {
         SourceFirstNote()
     }
     SectionHeader(stringResource(SettingsRes.string.ai_panel_activity), GroupInset)
     SettingsGroup {
-        NavRow(Setting.aiHistory, null) { show(AiPage.HISTORY) }
+        NavRow(Setting.aiHistory, null) { nav.openTranslationHistory() }
         NavRow(Setting.aiUsage, usageLabel(model)) { show(AiPage.USAGE) }
-        val route = when (endpoint?.allowExternal) {
+        val route = when (provider?.external) {
             true -> SettingsRes.string.ai_panel_external
             false -> SettingsRes.string.ai_panel_local
             null -> SettingsRes.string.ai_panel_stored

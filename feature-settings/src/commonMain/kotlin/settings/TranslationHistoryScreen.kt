@@ -83,6 +83,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.KeyFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
@@ -119,28 +122,27 @@ import kotlin.time.Instant
 
 /** The settings page already owns scrolling; the history grows one page at a time. */
 @Composable
-internal fun TranslationHistoryScreen(vm: TranslationSettingsViewModel, back: () -> Unit) {
+internal fun TranslationHistoryScreen(vm: TranslationHistoryViewModel, back: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
-    var query by rememberSaveable { mutableStateOf(state.filter.title.orEmpty()) }
+    var query by rememberSaveable { mutableStateOf(state.filter.text) }
     var filters by remember { mutableStateOf(false) }
     var clear by remember { mutableStateOf(false) }
     var deleteId by remember { mutableStateOf<String?>(null) }
-    val selected = state.history.find { it.id == selectedId } ?: state.linked?.takeIf { it.id == selectedId }
+    val selected = state.page.entries.find { it.id == selectedId } ?: state.opened?.takeIf { it.id == selectedId }
     val nav = LocalShell.current.nav
     SideEffect(nav.translationFocus) {
-        (nav.translationFocus as? TranslationFocus.Entry)?.let {
+        (nav.translationFocus as? TranslationFocus.History)?.let {
             nav.translationFocus = null
-            selectedId = it.id
-            vm.open(it.id)
+            if (it.entry != null) selectedId = it.entry
         }
     }
     LaunchedEffect(query) {
         delay(300)
-        if (query != state.filter.title.orEmpty()) vm.setFilter(state.filter.copy(title = query))
+        if (query != state.filter.text) vm.setFilter(state.filter.copy(text = query))
     }
-    DisposableEffect(vm) {
-        vm.reload()
+    DisposableEffect(vm, selectedId) {
+        vm.open(selectedId)
         onDispose {}
     }
     val scroll = LocalPageScroll.current
@@ -200,7 +202,7 @@ internal fun TranslationHistoryScreen(vm: TranslationSettingsViewModel, back: ()
             text = stringResource(SettingsRes.string.ai_history_clear_body),
             confirmLabel = stringResource(SettingsRes.string.ai_history_clear),
             onConfirm = {
-                vm.clearHistory()
+                vm.clear()
                 selectedId = null
             },
             onDismiss = { clear = false },
@@ -239,7 +241,7 @@ private fun HistoryPanes(page: ScrollState?, selectedId: String?, list: @Composa
 
 @Composable
 private fun HistoryList(
-    state: TranslationSettingsState,
+    state: TranslationHistoryState,
     selectedId: String?,
     query: String,
     onQuery: (String) -> Unit,
@@ -251,16 +253,16 @@ private fun HistoryList(
     ListFilterField(query, onQuery, stringResource(SettingsRes.string.ai_history_search))
     Row(Modifier.padding(horizontal = Spacing.md)) {
         TextButton(onFilters) { Text(stringResource(SettingsRes.string.ai_history_filters)) }
-        TextButton(onClear, enabled = state.history.isNotEmpty() || state.filter != TranslationHistoryFilter()) { Text(stringResource(SettingsRes.string.ai_history_clear)) }
+        TextButton(onClear, enabled = state.page.entries.isNotEmpty() || state.filter != TranslationFilter()) { Text(stringResource(SettingsRes.string.ai_history_clear)) }
     }
     if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (state.error == TranslationSettingsError.History) {
+    if (state.failed) {
         Text(stringResource(SettingsRes.string.ai_history_error), Modifier.padding(Spacing.md))
-    } else if (!state.loading && state.history.isEmpty()) {
+    } else if (!state.loading && state.page.entries.isEmpty()) {
         Text(stringResource(SettingsRes.string.ai_history_empty), Modifier.padding(Spacing.md))
     }
     val zone = systemTimeZone()
-    val days = remember(state.history, zone) { state.history.groupBy { Instant.fromEpochMilliseconds(it.createdAtMillis).toLocalDateTime(zone).date } }
+    val days = remember(state.page, zone) { state.page.entries.groupBy { Instant.fromEpochMilliseconds(it.createdAtMillis).toLocalDateTime(zone).date } }
     days.forEach { (date, entries) ->
         SectionHeader(localizedDate(date, TextLength.MEDIUM), GroupInset)
         SettingsGroup {
@@ -273,7 +275,7 @@ private fun HistoryList(
             }
         }
     }
-    if (state.hasMore) TextButton(onMore, enabled = !state.loading) { Text(stringResource(SettingsRes.string.ai_history_more)) }
+    if (state.page.hasMore) TextButton(onMore, enabled = !state.loading) { Text(stringResource(SettingsRes.string.ai_history_more)) }
 }
 
 @Composable
@@ -338,13 +340,13 @@ private fun historyDate(millis: Long): String = localizedDateTime(
 )
 
 @Composable
-private fun HistoryFilterDialog(state: TranslationSettingsState, onApply: (TranslationHistoryFilter) -> Unit, onDismiss: () -> Unit) {
+private fun HistoryFilterDialog(state: TranslationHistoryState, onApply: (TranslationFilter) -> Unit, onDismiss: () -> Unit) {
     val initial = state.filter
     val zone = systemTimeZone()
-    var provider by remember { mutableStateOf(initial.provider.orEmpty()) }
+    var provider by remember { mutableStateOf(initial.providerId.orEmpty()) }
     var model by remember { mutableStateOf(initial.model.orEmpty()) }
-    var key by remember { mutableStateOf(initial.credentialAlias.orEmpty()) }
-    var type by remember { mutableStateOf(initial.field.orEmpty()) }
+    var key by remember { mutableStateOf((initial.key as? KeyFilter.Named)?.alias.orEmpty()) }
+    var type by remember { mutableStateOf(initial.field?.name?.lowercase().orEmpty()) }
     var after by remember { mutableStateOf(initial.afterMillis?.let { localDateOf(it, zone) }) }
     var before by remember { mutableStateOf(initial.beforeMillis?.let { localDateOf(it, zone) }) }
     val valid = after.let { start -> start == null || before.let { end -> end == null || start <= end } }
@@ -354,9 +356,9 @@ private fun HistoryFilterDialog(state: TranslationSettingsState, onApply: (Trans
         title = { Text(stringResource(SettingsRes.string.ai_history_filters)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                ChoiceRow(stringResource(SettingsRes.string.ai_history_provider), null, listOf(all) + state.providers.map { it to it }, provider, onPick = { provider = it })
-                ChoiceRow(stringResource(SettingsRes.string.ai_history_model), null, listOf(all) + state.models.map { it to it }, model, onPick = { model = it })
-                ChoiceRow(stringResource(SettingsRes.string.ai_history_key), null, listOf(all) + state.credentialAliases.map { it to it }, key, onPick = { key = it })
+                ChoiceRow(stringResource(SettingsRes.string.ai_history_provider), null, listOf(all) + state.facets.providers.map { it.id to it.name }, provider, onPick = { provider = it })
+                ChoiceRow(stringResource(SettingsRes.string.ai_history_model), null, listOf(all) + state.facets.models.map { it to it }, model, onPick = { model = it })
+                ChoiceRow(stringResource(SettingsRes.string.ai_history_key), null, listOf(all) + state.facets.keys.map { it to it }, key, onPick = { key = it })
                 ChoiceRow(
                     stringResource(SettingsRes.string.ai_history_type),
                     null,
@@ -374,10 +376,10 @@ private fun HistoryFilterDialog(state: TranslationSettingsState, onApply: (Trans
                 onClick = {
                     onApply(
                         initial.copy(
-                            provider = provider,
-                            model = model,
-                            credentialAlias = key,
-                            field = type,
+                            providerId = provider.ifEmpty { null },
+                            model = model.ifEmpty { null },
+                            key = if (key.isEmpty()) null else KeyFilter.Named(key),
+                            field = TranslatedField.entries.firstOrNull { it.name.lowercase() == type },
                             afterMillis = after?.atStartOfDayIn(zone)?.toEpochMilliseconds(),
                             beforeMillis = before?.plus(DatePeriod(days = 1))?.atStartOfDayIn(zone)?.toEpochMilliseconds()?.minus(1),
                         ),

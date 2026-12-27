@@ -39,7 +39,9 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_test
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_test_success
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_testing
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_title
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationEndpoint
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.KeyDraft
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderDraft
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
@@ -48,18 +50,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun TranslationProviderScreen(vm: TranslationSettingsViewModel, back: () -> Unit) {
+internal fun TranslationProviderScreen(vm: TranslationProviderViewModel, back: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
-    val config = state.configuration
-    var name by remember(config) { mutableStateOf(config?.endpoint?.name.orEmpty()) }
-    var address by remember(config) { mutableStateOf(config?.endpoint?.baseUrl.orEmpty()) }
-    var model by remember(config) { mutableStateOf(config?.endpoint?.model.orEmpty()) }
-    var alias by remember(config) { mutableStateOf(config?.alias.orEmpty()) }
+    val config = state.inUse
+    var name by remember(config) { mutableStateOf(config?.name.orEmpty()) }
+    var address by remember(config) { mutableStateOf(config?.baseUrl.orEmpty()) }
+    var model by remember(config) { mutableStateOf(config?.model.orEmpty()) }
+    var alias by remember(config) { mutableStateOf(config?.key?.alias.orEmpty()) }
     var key by remember(config) { mutableStateOf("") }
-    var external by remember(config) { mutableStateOf(config?.endpoint?.allowExternal ?: false) }
+    var external by remember(config) { mutableStateOf(config?.external ?: false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val unchanged = config != null && name == config.endpoint.name && address == config.endpoint.baseUrl &&
-        model == config.endpoint.model && alias == config.alias.orEmpty() && external == config.endpoint.allowExternal && key.isEmpty()
+    val unchanged = config != null && name == config.name && address == config.baseUrl &&
+        model == config.model && alias == config.key?.alias.orEmpty() && external == config.external && key.isEmpty()
 
     SubPage(stringResource(SettingsRes.string.ai_provider_title), back) {
         Column(Modifier.fillMaxWidth().padding(horizontal = TileInset), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -74,21 +76,21 @@ internal fun TranslationProviderScreen(vm: TranslationSettingsViewModel, back: (
             OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(SettingsRes.string.ai_provider_key)) }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
             Text(stringResource(SettingsRes.string.ai_provider_key_hint))
             SwitchRow(stringResource(SettingsRes.string.ai_provider_consent), checked = external, onChange = { external = it })
-            if (state.error == TranslationSettingsError.Configuration) Text(stringResource(SettingsRes.string.ai_provider_error))
-            when (if (unchanged) state.connection else TranslationConnectionStatus.NotTested) {
-                TranslationConnectionStatus.Success -> Text(stringResource(SettingsRes.string.ai_provider_test_success))
-                TranslationConnectionStatus.Failed -> Text(stringResource(SettingsRes.string.ai_provider_test_failed))
-                TranslationConnectionStatus.LimitReached -> Text(stringResource(SettingsRes.string.ai_provider_test_limit))
-                TranslationConnectionStatus.NotTested -> Unit
+            if (state.refused != null) Text(stringResource(SettingsRes.string.ai_provider_error))
+            when (state.test.takeIf { unchanged }) {
+                is ProviderTest.Connected -> Text(stringResource(SettingsRes.string.ai_provider_test_success))
+                is ProviderTest.Failed, is ProviderTest.Invalid -> Text(stringResource(SettingsRes.string.ai_provider_test_failed))
+                ProviderTest.LimitReached -> Text(stringResource(SettingsRes.string.ai_provider_test_limit))
+                ProviderTest.AskingModels, is ProviderTest.AskingModel, null -> Unit
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                OutlinedButton(modifier = Modifier.weight(1f), onClick = vm::testConnection, enabled = unchanged && !state.testing) {
+                OutlinedButton(modifier = Modifier.weight(1f), onClick = { config?.let { vm.test(it.draft()) } }, enabled = unchanged && !state.testing) {
                     Text(stringResource(if (state.testing) SettingsRes.string.ai_provider_testing else SettingsRes.string.ai_provider_test))
                 }
                 Button(
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        vm.configure(TranslationEndpoint(address.trim(), model.trim(), external, name.trim()), alias.trim().ifBlank { null }, key.ifBlank { null })
+                        vm.save(ProviderDraft(config?.id, name.trim(), address.trim(), model.trim(), external = external, key = if (key.isBlank()) null else KeyDraft(alias.trim(), key)))
                     },
                     enabled = !unchanged && !state.testing && name.isNotBlank() && address.isNotBlank() && model.isNotBlank() && (alias.isBlank() == key.isBlank()),
                 ) { Text(stringResource(SettingsRes.string.ai_provider_save)) }
@@ -104,7 +106,7 @@ internal fun TranslationProviderScreen(vm: TranslationSettingsViewModel, back: (
             confirmLabel = stringResource(SettingsRes.string.ai_provider_delete),
             onConfirm = {
                 confirmDelete = false
-                vm.disable()
+                config?.let { vm.delete(it.id) }
             },
             onDismiss = { confirmDelete = false },
             destructive = true,

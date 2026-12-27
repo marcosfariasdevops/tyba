@@ -399,7 +399,7 @@ fun AboutTranslationDialog(entry: TranslationHistory, onDismiss: () -> Unit) {
         dismissButton = {
             FilledTonalButton({
                 onDismiss()
-                nav.openTranslation(TranslationFocus.Entry(entry.id))
+                nav.openTranslationHistory(entry.id)
             }) { Text(stringResource(CoreRes.string.ai_text_history_open)) }
         },
         tag = "about-translation",

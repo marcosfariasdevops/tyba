@@ -9,13 +9,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlin.uuid.Uuid
 
 @Serializable
 public data class TranslationEndpoint(public val baseUrl: String, public val model: String, public val allowExternal: Boolean = false, public val name: String = "")
 
 @Serializable
-public data class TranslationConfiguration(public val endpoint: TranslationEndpoint, public val alias: String?, public val credentialVersion: String?)
+public data class TranslationConfiguration(public val endpoint: TranslationEndpoint, public val alias: String?, public val credentialVersion: String?, public val id: String = SINGLE_PROVIDER)
 
 /** [text] to translate; a [list] is a JSON array of texts, answered with an array of the same length. */
 public class TranslationRequest(public val text: String, public val source: String, public val target: String, internal val list: Boolean = false)
@@ -48,6 +47,9 @@ internal interface TranslationEngine {
 @Serializable
 private class Account(val provider: TranslationConfiguration, val token: String?)
 
+/** The id of the provider while there is one ([SavedProvider.id]). */
+internal const val SINGLE_PROVIDER = "provider"
+
 internal val TranslationAccountPref = stringPref("device.translation.account", PrefScope.DEVICE)
 
 /** A single device-local provider. Only explicit configuration enables translation. */
@@ -60,7 +62,7 @@ public class TranslationProvider internal constructor(private val prefs: PrefSto
             require(endpoint.baseUrl.startsWith("https://"))
             check(prefs.secrets.store != null)
         }
-        val config = TranslationConfiguration(endpoint, alias, token?.let { Uuid.random().toString() })
+        val config = TranslationConfiguration(endpoint, alias, token?.let { ((account()?.provider?.credentialVersion?.toIntOrNull() ?: 0) + 1).toString() })
         prefs.set(TranslationAccountPref, Json.encodeToString(Account(config, token)))
     }
 
@@ -106,3 +108,6 @@ private fun TranslationEndpoint.valid(): Boolean {
     if (allowExternal) return secure
     return localDestination(host)
 }
+
+/** The provider's name for people, or its address while it has none. */
+internal val TranslationEndpoint.label: String get() = name.ifBlank { baseUrl }

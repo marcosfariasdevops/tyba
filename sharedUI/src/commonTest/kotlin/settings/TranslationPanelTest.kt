@@ -96,6 +96,6 @@ class TranslationPanelTest : UiTest() {
         id = index.toString(), source = "source", workId = "work", workKind = "book", field = "title",
         titleReference = "Original $index", sourceText = "Original $index", sourceLanguage = "fr", targetLanguage = "en",
         createdAtMillis = index.toLong(), provider = "provider", model = "model", credentialAlias = null,
-        credentialVersion = null, result = "Title $index",
+        credentialVersion = null, result = "Title $index", providerId = "p1",
     )
 }

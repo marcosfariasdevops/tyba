@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
@@ -90,6 +92,23 @@ class MetadataTranslatorTest {
         assertEquals("New title pt", graph.translator.state(title("2")).first { it?.shown == "New title pt" }?.shown)
         assertEquals(2, model.asked.size)
         again.forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun historyKeepsTheProviderAndTheWork() = runTest {
+        val graph = graph(Model(this))
+        val work = WorkInfo(ContentType.COMIC, "https://x/cover", "https://x/work", ContentRating.SUGGESTIVE)
+        val shown = launch(UnconfinedTestDispatcher(testScheduler)) { graph.translator.watch(title("1")) { graph.translator.cardText(title("1"), "Title 1", work).copy(language = "en") } }
+        val entry = assertNotNull(graph.translator.await(title("1"), FieldStatus.DONE).entry)
+        assertEquals(work, WorkInfo(entry.workType, entry.workCover, entry.workUrl, entry.contentRating))
+        assertEquals(graph.get<TranslationProviders>().saved.first().single().id, entry.providerId)
+        // a press names the work too, since the text it asks for may not be watched any more
+        val pressed = work.copy(cover = null)
+        graph.translator.translate(title("1"), "Title 1", pressed)
+        val again = assertNotNull(graph.translator.state(title("1")).first { it?.status == FieldStatus.DONE && it.entry?.id != entry.id }?.entry)
+        assertEquals(pressed, WorkInfo(again.workType, again.workCover, again.workUrl, again.contentRating))
+        assertEquals(again, graph.db.translationHistory().byId(again.id))
+        shown.cancel()
         graph.end()
     }
 
