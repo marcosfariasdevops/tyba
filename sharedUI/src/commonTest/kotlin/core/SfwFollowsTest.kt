@@ -273,6 +273,18 @@ class SfwFollowsTest : UiTest() {
 
     @Test fun addingAMemberLeavesFollowsOut() = leavesOut(content = addMember)
 
+    // why: the page's gate is live, and a follow of an extension with a named adult source is only known as adult by its stored id
+    @Test fun addingAMemberFromAMediaLinksPageJudgesTheFollowsAsStored() = runComposeUiTest(1000, 1200) {
+        follow(Subscription("named", "s", "Secret channel"), plain)
+        gate = ContentGate(sfwMode = true, storedAdultSources = setOf("named")).livePage()
+        show(addMember)
+        waitForNode(dots)
+        assertEquals(0, count(secret))
+        gate = gate.copy(style = SfwStyle.HIDE)
+        waitForNode(note)
+        assertEquals(0, count(secret) + count(dots))
+    }
+
     @Test fun aSearchResultIsJudgedByItsOwnRatingAsAMember() {
         val work = Item("w", ContentType.COMIC, "Secret work", "u", contentRating = ContentRating.EROTICA, kind = ItemKind.SERIES)
         val video = Item("v", ContentType.VIDEO, "V", "u", creator = CreatorRef("c", "Secret maker"), contentRating = ContentRating.EROTICA)

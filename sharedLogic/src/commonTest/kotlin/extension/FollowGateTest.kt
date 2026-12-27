@@ -44,6 +44,14 @@ class FollowGateTest {
         assertEquals(ContentVisibility.BLUR, blur.copy(storedAdultSources = setOf("mix"), adultSources = setOf("mix")).visibility(channel))
     }
 
+    @Test fun aFollowIsJudgedTheSameOnALivePage() {
+        val page = ContentGate(sfwMode = true, style = SfwStyle.HIDE, storedAdultSources = setOf("named")).livePage()
+        val named = channel.copy(source = "named")
+        assertEquals(ContentVisibility.SHOW, page.visibility("named", null, stored = true))
+        assertEquals(ContentVisibility.HIDE, page.visibility(named))
+        assertEquals(HiddenBy.SFW_MODE, page.followsHiddenBy(listOf(MemberKey("named", SubscriptionKind.CHANNEL, "c"))))
+    }
+
     @Test fun theAgeLimitHidesAFollowWithSfwModeOff() = assertEquals(ContentVisibility.HIDE, ContentGate(max = ContentRating.SUGGESTIVE, followRatings = mapOf(SubKey("mix", "w") to ContentRating.EROTICA)).visibility(work))
 
     @Test fun aSeriesIsMaskedWhileTheRatingsAreRead() {
