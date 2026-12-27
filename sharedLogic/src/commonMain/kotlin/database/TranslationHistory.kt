@@ -19,6 +19,7 @@ public data class TranslationHistory(
     val workKind: String,
     val field: String,
     val titleReference: String,
+    val sourceText: String,
     val sourceLanguage: String,
     val targetLanguage: String,
     val createdAtMillis: Long,
@@ -53,8 +54,25 @@ public interface TranslationHistoryDao {
     @Query("SELECT h.* FROM translation_history h INNER JOIN translation_cache c ON c.historyId = h.id WHERE c.cacheKey = :cacheKey")
     public suspend fun cached(cacheKey: String): TranslationHistory?
 
-    @Query("SELECT * FROM translation_history WHERE (:provider IS NULL OR provider = :provider) AND (:field IS NULL OR field = :field) AND (:sourceLanguage IS NULL OR sourceLanguage = :sourceLanguage) ORDER BY createdAtMillis DESC, id DESC LIMIT :limit OFFSET :offset")
-    public suspend fun page(provider: String?, field: String?, sourceLanguage: String?, limit: Int, offset: Int): List<TranslationHistory>
+    @Query(
+        "SELECT * FROM translation_history WHERE (:provider IS NULL OR provider = :provider) AND (:field IS NULL OR field = :field) " +
+            "AND (:sourceLanguage IS NULL OR sourceLanguage = :sourceLanguage) AND (:model IS NULL OR model = :model) " +
+            "AND (:credentialAlias IS NULL OR credentialAlias = :credentialAlias) AND (:title IS NULL OR titleReference LIKE '%' || :title || '%') " +
+            "AND (:afterMillis IS NULL OR createdAtMillis >= :afterMillis) AND (:beforeMillis IS NULL OR createdAtMillis <= :beforeMillis) " +
+            "ORDER BY createdAtMillis DESC, id DESC LIMIT :limit OFFSET :offset",
+    )
+    public suspend fun page(
+        provider: String? = null,
+        field: String? = null,
+        sourceLanguage: String? = null,
+        model: String? = null,
+        credentialAlias: String? = null,
+        title: String? = null,
+        afterMillis: Long? = null,
+        beforeMillis: Long? = null,
+        limit: Int,
+        offset: Int,
+    ): List<TranslationHistory>
 
     @Query("DELETE FROM translation_history WHERE id = :id")
     public suspend fun delete(id: String)
