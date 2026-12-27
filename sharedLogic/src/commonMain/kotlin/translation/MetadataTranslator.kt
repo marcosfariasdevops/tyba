@@ -365,7 +365,7 @@ public class MetadataTranslator internal constructor(
     }
 
     /** What goes in one request: a description alone, or titles of one language pair up to the longest request. */
-    private suspend fun next(): List<Wanted> {
+    private fun next(): List<Wanted> {
         // why: the person may have turned AI off, for a field or for a source, since they pressed Translate
         waiting.values.filter { w -> w.fields.none(::allowed) }.forEach { w ->
             waiting.remove(w.ask)
