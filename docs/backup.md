@@ -8,7 +8,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 
 | Section | Holds |
 |---|---|
-| Titles | subscriptions, follow states, groups (members, bans, exclusions, media links), media links, external ids, tracked works with their tags, pending progress and tracker records |
+| Titles | subscriptions, follow states, groups (members, bans, exclusions, media links), media links, external ids, tracked works with their tags, the sources of each work and its entries placed by hand, pending progress and tracker records |
 | History and progress | history, part progress, watch sessions, inbox events, downloads (rows only; one without its file is MISSING) |
 | Playlists and bookmarks | playlists, folders, smart exclusions, bookmarks, book highlights and their notes, the queue |
 | Extensions | repos, installed extensions (id, repo, version, approved domains; never code), domain grants |
@@ -38,13 +38,14 @@ A library can be larger than the heap, so no step holds all of it.
 ## Restore
 - A section the user unticks, or the file does not hold, is never touched, except that a replace that removes a subscription also drops its pending inbox events, as unfollowing does.
 - Mode is merge (default) or replace. Replace swaps a section's local rows for the backup's. Merge joins them:
-  - rows with an update time keep the newer one (history, part progress, tracked works, tracker records, own volumes);
+  - rows with an update time keep the newer one (history, part progress, tracked works, tracker records, own volumes, the sources of works, placed entries);
   - subscriptions, external ids, pending progress, watch sessions, bookmarks, book highlights (matched by highlight ID) and downloads take the union, with the local row kept on a match;
   - groups, playlists, folders, media links and repos match by name, category or built-in and get the union of their children;
   - the queue gets the backup's missing items at its end and the local current item stays current;
   - inbox events take the union; a local `UNDONE` row stays, otherwise a non-null acknowledgement beats a pending row and the earlier `ackAtMillis` (with its origin) wins; pending events of a generation older than the restored follow's are dropped, while acknowledged events stay as history until retention;
   - settings, personalization, network and secrets: the backup's values win for the keys it holds.
 - A restored follow state keeps the higher generation, but its baseline becomes pending (`baselineComplete = false`, `baselineAtMillis = null`) so the next refresh re-baselines instead of treating the restored catalogue as new discoveries; the local baseline stays only when the local row already has a completed baseline at the same generation and this device still holds at least one feed row for that follow.
+- A replace of Titles from a backup made before works had sources (ADR 0030) empties `work_sources` and `entry_places`: a join left over would hide a restored title in another work. Any other table that the file lacks keeps its rows. After either mode, a source whose home is one no more is pointed at the work's home, as after a [sync](sync.md#rows-and-conflicts).
 - Restoring the same file twice with merge changes nothing the second time.
 - Extensions are installed again, never copied. After the restore, each extension in the backup that is not installed is fetched from its repo if the user trusted that repo in the restore preview. The signature is checked as for any install, and the domains the backup says were approved count as approved. One that needs more domains, or fails, is reported. A restore never removes repos or extensions.
 - A restore on one synced device replaces the restored data on every device of the group.
@@ -155,7 +156,7 @@ flowchart TD
 | Sync identity key and certificate (`device.sync.identity`), its id (`device.sync.id`), sync switches, `device.autobackup.*` | no | no |
 | Sync group and peers (`sync_devices`, `sync_peers`, `sync_state`, `sync_log`) | the group list only; the rest is local | no |
 | Subscriptions, follow states, groups, media links, external ids | `SyncType.SUBSCRIPTIONS` | Titles |
-| Tracked works, tracker records, `pending_progress`, custom volumes, series grouping | `SyncType.HISTORY` | Titles |
+| Tracked works, `work_sources`, `entry_places`, tracker records, `pending_progress`, custom volumes, series grouping | `SyncType.HISTORY` | Titles |
 | History, part progress, watch sessions, inbox events | `SyncType.HISTORY` | History and progress |
 | Downloads rows | no | History and progress (rows only) |
 | Playlists, bookmarks, highlights | `SyncType.PLAYLISTS` | Playlists and bookmarks |

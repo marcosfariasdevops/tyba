@@ -1,0 +1,165 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.work
+
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomCover
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlacedEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import kotlinx.coroutines.flow.Flow
+
+/** A series or comic of a source, with what the source says of it, to join to a work. */
+public data class WorkSourceInfo(val key: WorkKey, val name: String, val url: String, val poster: String?, val type: ContentType)
+
+private val WorkSource.key get() = WorkKey(source, seriesId)
+private val WorkSource.home get() = WorkKey(homeSource, homeSeriesId)
+
+private fun WorkSource.withHome(home: WorkKey, now: Long) = copy(homeSource = home.source, homeSeriesId = home.seriesId, updatedAtMillis = now)
+
+/** The sources of each work and where the user put their entries (ADR 0030). Any source's key names its work. */
+public interface WorkSourceRepository {
+    /** The sources of [work], preferred first; empty when it was never joined with another. */
+    public fun sources(work: WorkKey): Flow<List<WorkSource>>
+
+    /**
+     * Joins the work of [other], with all its sources, into the work of [into], after its own. What is saved of [into] wins: its empty fields fill
+     * from [other], the tags are united, the notes appended and the earliest start date kept. What is saved of [other] stays under its own key, so
+     * [removeSource] gives it back. False, with nothing written, when the two are not of one content type.
+     */
+    public suspend fun join(into: WorkSourceInfo, other: WorkSourceInfo): Boolean
+
+    /** Joins [source] alone to the work of [home], as [join] does, and takes it out of the work it was in. */
+    public suspend fun addSource(home: WorkSourceInfo, source: WorkSourceInfo): Boolean
+
+    /**
+     * Takes [source] out of the work of [home]; nothing happens when it is not of that work or is its only source. When it is the home, what is
+     * saved of the work moves to the next source: status, score, dates, notes, tags and progress, grouping and own volumes, cover, tracker records and
+     * tracker ids. The chapters moved by hand into an own volume keep the ids of [source], which the next source does not know. History, imported
+     * progress waiting for its chapters, and the follow stay with [source].
+     */
+    public suspend fun removeSource(home: WorkKey, source: WorkKey)
+
+    /** Puts the sources of the work of [home] in [order], the first being the preferred one; those left out go last, in the order they had. */
+    public suspend fun reorder(home: WorkKey, order: List<WorkKey>)
+
+    /** Puts [entry] of the series [seriesId] at [place] in its work, or apart from every other entry when the place has no number. */
+    public suspend fun placeEntry(entry: EntryKey, seriesId: String, place: EntryPlace)
+
+    /** Puts [entry] back where its source says. */
+    public suspend fun clearPlace(entry: EntryKey)
+}
+
+/** [WorkSourceRepository] over the Room tables of [db]. */
+internal class RoomWorkSourceRepository(
+    private val db: TybaDatabase,
+    /** [io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) : WorkSourceRepository {
+    private val dao = db.workSources()
+
+    override fun sources(work: WorkKey): Flow<List<WorkSource>> = dao.observe(work.source, work.seriesId)
+
+    override suspend fun join(into: WorkSourceInfo, other: WorkSourceInfo): Boolean {
+        if (into.type != other.type) return false
+        write { attach(into, other) }
+        return true
+    }
+
+    override suspend fun addSource(home: WorkSourceInfo, source: WorkSourceInfo): Boolean {
+        if (home.type != source.type) return false
+        write {
+            val old = dao.list(source.key.source, source.key.seriesId)
+            if (old.any { it.key == home.key }) return@write
+            if (old.size > 1) detach(old, source.key)
+            attach(home, source)
+        }
+        return true
+    }
+
+    override suspend fun removeSource(home: WorkKey, source: WorkKey): Unit = write {
+        val sources = dao.list(home.source, home.seriesId)
+        if (sources.size > 1 && sources.any { it.key == source }) detach(sources, source)
+    }
+
+    override suspend fun reorder(home: WorkKey, order: List<WorkKey>): Unit = write {
+        val now = clock()
+        val sorted = dao.list(home.source, home.seriesId).sortedBy { s -> order.indexOf(s.key).let { if (it < 0) Int.MAX_VALUE else it } }
+        dao.upsertAll(sorted.mapIndexed { i, s -> if (s.position == i) s else s.copy(position = i, updatedAtMillis = now) })
+    }
+
+    override suspend fun placeEntry(entry: EntryKey, seriesId: String, place: EntryPlace): Unit = db.entryPlaces().upsertAll(listOf(PlacedEntry(entry.source, entry.itemId, seriesId, place.section, place.number, clock())))
+
+    override suspend fun clearPlace(entry: EntryKey): Unit = db.entryPlaces().delete(entry.source, entry.itemId)
+
+    // why: flat first, since a pull that was cut short can leave a home that is not here, and every write below reads its work through the home
+    private suspend fun write(block: suspend () -> Unit): Unit = db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            flattenWorks(db)
+            block()
+        }
+    }
+
+    private suspend fun attach(into: WorkSourceInfo, other: WorkSourceInfo) {
+        val now = clock()
+        val sources = sourcesOf(into, now)
+        val moving = sourcesOf(other, now)
+        val home = sources.first { it.key == it.home }
+        if (moving.first().home == home.key) return
+        // why: the home first, so of two devices that join the same two works in opposite directions at once one always moves the other's home; the
+        // other order could leave each home its own, with neither joined
+        dao.upsertAll(sources + moving.mapIndexed { i, s -> s.withHome(home.key, now).copy(position = sources.last().position + 1 + i) })
+        shareTracked(db, moving.first().home, home, now)
+    }
+
+    /** The sources of the work of [info], or [info] alone as a work not stored yet. */
+    private suspend fun sourcesOf(info: WorkSourceInfo, now: Long): List<WorkSource> = with(info) {
+        dao.list(key.source, key.seriesId).ifEmpty { listOf(WorkSource(key.source, key.seriesId, key.source, key.seriesId, 0, name, url, poster, type, now)) }
+    }
+
+    /** Takes [source] out of the work of [sources], which has another. */
+    private suspend fun detach(sources: List<WorkSource>, source: WorkKey) {
+        val left = sources.filter { it.key != source }
+        if (sources.first().home == source) {
+            val now = clock()
+            val next = left.first()
+            dao.upsertAll(left.map { it.withHome(next.key, now) })
+            moveSaved(source, next, now)
+        }
+        dao.delete(source.source, source.seriesId)
+    }
+
+    private suspend fun moveSaved(from: WorkKey, to: WorkSource, now: Long) {
+        val (source, seriesId) = from
+        db.tracked().get(source, seriesId)?.let {
+            db.tracked().upsert(it.movedTo(to).copy(updatedAtMillis = now))
+            db.tracked().delete(source, seriesId)
+        }
+        moveGroups(from, to, now)
+        db.customCovers().image(source, seriesId)?.let {
+            db.customCovers().upsert(CustomCover(to.source, to.seriesId, it, now))
+            db.customCovers().delete(source, seriesId)
+        }
+        db.trackerRecords().upsertAll(db.trackerRecords().forWork(source, seriesId).map { it.copy(source = to.source, seriesId = to.seriesId, updatedAtMillis = now) })
+        db.trackerRecords().deleteForWork(source, seriesId)
+        for (id in db.externalIds().of(LocalKeys.tracked(source, seriesId))) {
+            db.externalIds().put(id.copy(localKey = LocalKeys.tracked(to.source, to.seriesId), updatedAtMillis = now))
+            db.externalIds().delete(id.localKey, id.scheme)
+        }
+    }
+
+    // why: the two together, since own volumes win over a block size: one of the next source left behind would hide the work's
+    private suspend fun moveGroups(from: WorkKey, to: WorkSource, now: Long) {
+        val (source, seriesId) = from
+        val grouping = db.seriesGrouping().among(source, listOf(seriesId))
+        val volumes = db.customVolumes().list(source, seriesId)
+        if (grouping.isEmpty() && volumes.isEmpty()) return
+        for (key in listOf(from, to.key)) {
+            db.seriesGrouping().delete(key.source, key.seriesId)
+            db.customVolumes().deleteSeries(key.source, key.seriesId)
+        }
+        db.seriesGrouping().upsertAll(grouping.map { it.copy(source = to.source, seriesId = to.seriesId, updatedAtMillis = now) })
+        db.customVolumes().upsertAll(volumes.map { it.copy(source = to.source, seriesId = to.seriesId, updatedAtMillis = now) })
+    }
+}

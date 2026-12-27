@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.flattenWorks
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -203,6 +204,8 @@ internal class RoomBackupRepository(
                 tx.immediateTransaction {
                     if (replace) BackupTables.all.filter { it.section in pick && it !in b.tables }.forEach { it.replaceAbsent?.invoke(tables) }
                     b.read(todo.flatMap { it.readings }, caller) { reading, input -> reading.restore(tables, input, replace, run) }
+                    // why: a source joined to one work here and to another in the backup would point at a home that is one no more
+                    if (BackupSection.TITLES in pick) flattenWorks(db)
                     // why: Room would commit what a cancelled caller no longer waits for
                     caller.ensureActive()
                 }

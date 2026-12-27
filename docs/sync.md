@@ -49,6 +49,7 @@ A removed device stays out: its `sync_removed` row is synced, so every member dr
 - `feed_items.firstSeenAtMillis` is stable on one device across refreshes, and a peer's later feed row replaces it like any other column. The title, channel and series title of a feed row are stored in Unicode normal form C whatever form the peer sent; composing them is not a change and keeps the row's timestamp.
 - Rows that only the author rule cannot settle wait at timestamp -1, unsent, until reviewed (see [What each device syncs](#what-each-device-syncs)).
 - User groups, user playlists and playlist folders with the same trimmed, case-insensitive name merge into the row with the smaller id, with children moved and unioned. Bookmarks and media links are not merged by name. A peer's deletion of such a row waits for the last page; when a same-named row with a smaller id is here by then, the row merges into it instead, so children the peer never had, because its sync was interrupted, are kept. Any other edit racing a same-name merge goes the way of an edit racing a delete.
+- The sources of a work and the entries placed by hand (ADR 0030), `work_sources` and `entry_places`, travel with history and seed at `updatedAtMillis`. After the last page of a pull `flattenWorks` gives every source a home that points at itself: joins made on two devices that form a chain take its last home, those that form a cycle its smallest key, and the sources of a home removed elsewhere take the first of them. What was saved under a former home fills the new home's row. It writes only what the rows say, so all devices end alike. A custom cover stays on its device, so when another device removes a work's home, the cover set here does not move to the next source.
 - A switch off past the tombstone lifetime cannot trust the local copy, so the type is re-pulled in full.
 
 How one row change travels from a write on this device to a peer's table.
@@ -68,6 +69,7 @@ flowchart TD
   R -- "yes" --> A["Apply: write the row, or a tombstone<br/>kept 90 days (TOMBSTONE_MAX_AGE_MILLIS)"]
   A --> N{"Last page of the pull?"}
   N -- "yes" --> M["mergeSameNamed for groups, playlists, folders:<br/>smaller id wins, children moved and unioned"]
+  M --> F["flattenWorks: one home per work"]
   N -- "no" --> D["Next page"]
 ```
 

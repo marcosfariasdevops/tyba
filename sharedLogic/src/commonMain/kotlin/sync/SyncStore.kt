@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.forgetFeedCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.flattenWorks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -117,7 +118,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     /**
      * Turns sync on for [deviceId] (idempotent), makes sure every synced table has current triggers and every row a log entry,
-     * and merges same-named groups, playlists and folders already in the database (ADR 0007).
+     * and merges same-named groups, playlists and folders already in the database (ADR 0007) and works joined in a row ([flattenWorks]).
      */
     public suspend fun start(deviceId: String) {
         db.useWriterConnection { tx ->
@@ -130,6 +131,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 }
                 installSync(syncSql())
                 mergeSameNamed(this)
+                flattenWorks(db)
             }
         }
     }
@@ -373,7 +375,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
      * are two exceptions, while the local log entry is not distrusted (timestamp 0, which loses as for other tables). In
      * `follow_states` a peer row wins on higher generation, then a completed baseline, then a later baseline. In `inbox_events` an
      * acknowledgement wins over a pending row and the earlier acknowledgement over the later; an undo follows the later write.
-     * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), and rows left without their
+     * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), works joined on both sides get one
+     * home ([flattenWorks]), and rows left without their
      * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
      * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
      * next page, and nothing is merged, since a merge could delete a parent that a later page's children need. A deletion of a group,
@@ -510,7 +513,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 st.step()
             }
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
-            if (last) mergeSameNamed(this)
+            if (last) {
+                mergeSameNamed(this)
+                flattenWorks(db)
+            }
             Applied(applied, skipped, rejected, orphansRemoved, clockAhead, orphans + waiting)
         }
     }

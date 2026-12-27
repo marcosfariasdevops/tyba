@@ -8,6 +8,14 @@ A media app that plays and organizes content from extension sources.
 A series or comic in the user's tracking lists, with its status, score, progress, rewatch count and start and finish dates. Separate from following it.
 _Avoid_: shelf item, list entry
 
+**Work**:
+A series, comic or book in the library with every source that has it (ADR 0030). One medium: a series and its comic are two works.
+_Avoid_: title, merged series, media link (which joins what is not one work)
+
+**Home source**:
+The source whose key names a work: what is saved of the work is kept under it. Removing it hands that to the next source. Not the preferred source, which plays the entries.
+_Avoid_: main source, primary source
+
 **Tracking tag**:
 A name the user puts on tracked works, such as "Best adaptations"; a work can have many, and each opens as a view in Library. Exists while a work has it (docs/backup.md).
 
@@ -180,7 +188,7 @@ An audiobook saved for offline listening: a folder of one audio file per chapter
 _Avoid_: book archive, chapter downloads (each chapter is not a row)
 
 **Backup table**:
-One table a backup carries, with its section, its shape in the file, its export and how a restore merges or replaces it: the newer row wins, the union, a match by name, appended, or the backup's values win. A table the file lacks is never touched (ADR 0008).
+One table a backup carries, with its section, its shape in the file, its export and how a restore merges or replaces it: the newer row wins, the union, a match by name, appended, or the backup's values win. A table the file lacks is not touched (ADR 0008), except the sources of works, which a replace empties.
 _Avoid_: backup field, backup section (a section holds several tables)
 
 **Series shelf**:
