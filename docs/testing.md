@@ -144,6 +144,9 @@ No mocking libraries: write a fake in `testing` that behaves like the real thing
 - kotest-property runs inside `kotlin.test` (no Kotest runner): `checkAll(props(), Arb.string()) { ... }` inside `runTest`. `props()` (`sharedLogic/src/commonTest/kotlin/Property.kt`) fixes the seed and the iteration count, so a CI failure repeats locally and the test time stays flat. Keep the count low (25 to 60) when each iteration builds a `TestGraph`.
 - Good properties: `decode(encode(x)) == x`, a parser fed any bytes or text only throws its own rejection type, and a value only the signer or the key holder could make is refused when changed. Examples: `PrefPropertyTest`, `BackupPropertyTest`, `OpmlPropertyTest`, `BridgePropertyTest`, `KeymapPropertyTest`.
 
+### Random sync histories
+`SyncHistoryTest` (`sharedLogic/src/jvmSharedTest/kotlin/sync`) plays seeded random histories on two and three devices over real sync sessions and checks them against a model: the same rows everywhere, nothing lost or brought back, no orphan and nothing left to send. CI plays fixed seeds. `TYBA_SYNC_SEEDS=<first> TYBA_SYNC_SECONDS=<n>` plays new ones from there for `n` seconds (`./gradlew :sharedLogic:jvmTest --tests '*SyncHistoryTest' --rerun`). A failure prints the seed and the shortest history it shrank to.
+
 ## Hunting a bug
 1. Reproduce it in a failing test at the lowest layer that shows it (unit, then UI, then journey).
 2. Fix the code until the test passes, and keep the test.
