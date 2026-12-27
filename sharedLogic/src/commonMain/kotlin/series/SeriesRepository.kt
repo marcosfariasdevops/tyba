@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chaptersAhead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
@@ -74,7 +75,10 @@ public interface SeriesRepository {
     /** The series' header, from the cache while fresh (docs/network.md), else from the source and stored. A failed call never throws: see [SeriesInfo.error]. */
     public suspend fun info(source: String, seriesId: String): SeriesInfo
 
-    /** The series' header as last stored, however old, for a page to draw while [info] loads; null when none is. */
+    /**
+     * The series' header as last stored, however old, for a page to draw while [info] loads; null when none is, and in SFW mode when it has no
+     * rating, so that the page stays masked until the source answers.
+     */
     public suspend fun cachedInfo(source: String, seriesId: String): SeriesInfo?
 
     /** The rating of the series' cached header, however old, for the content gate to go by while [info] loads; null when it has none or was never loaded. */
@@ -285,9 +289,9 @@ internal class RoomSeriesRepository(
         }
     }
 
-    override suspend fun cachedInfo(source: String, seriesId: String): SeriesInfo? = sourceCalls.read(CacheEntry.series(source, seriesId))?.value?.let {
-        SeriesInfo(source, it, db.subscriptions().get(source, seriesId)?.kind == SubscriptionKind.SERIES)
-    }
+    override suspend fun cachedInfo(source: String, seriesId: String): SeriesInfo? = sourceCalls.read(CacheEntry.series(source, seriesId))?.value
+        ?.takeIf { it.contentRating != null || !prefs.prefValue(SfwModePref) }
+        ?.let { SeriesInfo(source, it, db.subscriptions().get(source, seriesId)?.kind == SubscriptionKind.SERIES) }
 
     override suspend fun storedRating(source: String, seriesId: String): ContentRating? = sourceCalls.read(CacheEntry.series(source, seriesId))?.value?.contentRating
 
