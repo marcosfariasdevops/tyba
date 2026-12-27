@@ -1,8 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.download
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickManifestStreams
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -51,6 +53,29 @@ class FfmpegTest {
         assertEquals(1080, s[0].height)
         assertEquals(128000L, s[2].bitrate)
         assertNull(s[3].bitrate)
+    }
+
+    // why: what ffprobe 6.1 printed for each shape of manifest, since the pick rests on the programs it lists
+    private fun picked(shape: String, maxHeight: Int?, audioOnly: Boolean = false) = pickManifestStreams(parseProbe(assertNotNull(javaClass.getResource("/download/probe/$shape.txt")).readText()), maxHeight, audioOnly)
+
+    @Test fun theStreamsOfEachShapeOfManifest() {
+        // why: audio muxed into each variant, without a bitrate (MPEG-TS) and with one (fMP4)
+        assertEquals(listOf(listOf(0, 1), listOf(2, 3), listOf(4, 5)), listOf(360, 480, 720).map { picked("ts-variants", it) })
+        assertEquals(listOf(0, 1), picked("fmp4-variants", 360))
+        // why: two renditions every variant names, one of them a description
+        assertEquals(listOf(listOf(2, 1), listOf(3, 1)), listOf(360, 720).map { picked("renditions", it) })
+        assertEquals(listOf(listOf(2, 0), listOf(3, 1)), listOf(360, 720).map { picked("groups-per-variant", it) })
+        assertEquals(listOf(listOf(2, 1), listOf(4, 1)), listOf(360, 720).map { picked("variants-per-group", it) })
+        assertEquals(listOf(listOf(1, 0), listOf(3, 0)), listOf(360, 720).map { picked("extra-language", it) })
+        assertEquals(listOf(listOf(0, 3), listOf(1, 3)), listOf(360, 720).map { picked("dash", it) })
+        assertEquals(listOf(3), picked("dash", null, audioOnly = true))
+    }
+
+    @Test fun aStreamListedInProgramsIsListedOnce() {
+        val streams = parseProbe(assertNotNull(javaClass.getResource("/download/probe/renditions.txt")).readText())
+        assertEquals(listOf(0, 1, 2, 3), streams.map { it.index })
+        assertEquals(listOf(setOf(0, 1), setOf(0, 1), setOf(0), setOf(1)), streams.map { it.programs })
+        assertTrue(probeArgs("u").any { "program=program_id:program_stream=index" in it })
     }
 
     @Test

@@ -22,4 +22,34 @@ class ManifestStreamsTest {
         assertEquals(listOf(2), pickManifestStreams(streams, null, true))
         assertEquals(listOf(0), pickManifestStreams(streams.filter { it.type == "video" }, null, false))
     }
+
+    private fun video(index: Int, height: Int, vararg programs: Int) = ManifestStream(index, "video", height, null, programs.toSet())
+
+    private fun audio(index: Int, bitrate: Long?, vararg programs: Int) = ManifestStream(index, "audio", null, bitrate, programs.toSet())
+
+    // why: audio muxed into another variant is read from that variant's segments, all of which would be fetched for it
+    @Test fun theAudioComesFromTheChosenVideosProgram() {
+        val muxed = listOf(video(0, 360, 0), audio(1, null, 0), video(2, 480, 1), audio(3, null, 1), video(4, 720, 2), audio(5, null, 2))
+        assertEquals(listOf(4, 5), pickManifestStreams(muxed, null, false))
+        assertEquals(listOf(2, 3), pickManifestStreams(muxed, 480, false))
+        val known = muxed.map { if (it.type == "audio") it.copy(bitrate = it.index * 1000L) else it }
+        assertEquals(listOf(0, 1), pickManifestStreams(known, 360, false))
+        assertEquals(listOf(5), pickManifestStreams(known, 360, true))
+    }
+
+    @Test fun aRenditionThatServesSeveralVariantsIsPickedAsBefore() {
+        val shared = listOf(audio(0, 72_000, 0, 1), audio(1, 125_000, 0, 1), video(2, 360, 0), video(3, 720, 1))
+        assertEquals(listOf(2, 1), pickManifestStreams(shared, 360, false))
+        // why: each variant listed once for each group, so the first one at the height is in the program of one group alone
+        val twice = listOf(audio(0, 72_000, 0, 2), audio(1, 125_000, 1, 3), video(2, 360, 0), video(3, 360, 1), video(4, 720, 2), video(5, 720, 3))
+        assertEquals(listOf(4, 1), pickManifestStreams(twice, null, false))
+        // why: one more language beside the audio muxed into each variant
+        val dubbed = listOf(audio(0, 125_000, 0, 1), video(1, 360, 0), audio(2, null, 0), video(3, 720, 1), audio(4, null, 1))
+        assertEquals(listOf(1, 0), pickManifestStreams(dubbed, 360, false))
+    }
+
+    @Test fun aVideoWithoutAudioInItsProgramTakesTheBestOfAll() {
+        val streams = listOf(video(0, 360, 0), audio(1, 64_000, 0), video(2, 720, 1))
+        assertEquals(listOf(2, 1), pickManifestStreams(streams, null, false))
+    }
 }
