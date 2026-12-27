@@ -43,10 +43,22 @@ public data class TrackedWork(
 /** [TrackedWork.tags] as a list. */
 public val TrackedWork.tagList: List<String> get() = tags.split('\n').filter { it.isNotBlank() }
 
+// why: a source joined to a work keeps the row it had, for when it is taken out again (ADR 0030)
+private const val HOMES_ONLY = "NOT EXISTS (SELECT 1 FROM work_sources w WHERE w.source = t.source AND w.seriesId = t.seriesId AND NOT (w.homeSource = w.source AND w.homeSeriesId = w.seriesId))"
+
 @Dao
 public interface TrackedDao {
-    @Query("SELECT * FROM tracked ORDER BY updatedAtMillis DESC")
+    /** The saved works, last updated first, each once ([HOMES_ONLY]). */
+    @Query("SELECT t.* FROM tracked t WHERE $HOMES_ONLY ORDER BY t.updatedAtMillis DESC")
     public fun observe(): Flow<List<TrackedWork>>
+
+    /** [observe], read once and in no order. */
+    @Query("SELECT t.* FROM tracked t WHERE $HOMES_ONLY")
+    public suspend fun works(): List<TrackedWork>
+
+    /** The row of the work that the series is a source of. */
+    @Query("SELECT * FROM tracked WHERE source = $HOME_SOURCE AND seriesId = $HOME_SERIES")
+    public fun observeWork(source: String, seriesId: String): Flow<TrackedWork?>
 
     /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
     @Query("SELECT * FROM tracked WHERE rowid BETWEEN :first AND :last ORDER BY rowid")

@@ -51,6 +51,10 @@ public interface PendingProgressDao {
     @Query("SELECT * FROM pending_progress WHERE source = :source AND seriesId = :seriesId")
     public suspend fun forWork(source: String, seriesId: String): List<PendingProgress>
 
+    /** The rows of every source of the home's work. */
+    @Query("SELECT p.* FROM work_sources w JOIN pending_progress p ON p.source = w.source AND p.seriesId = w.seriesId WHERE w.homeSource = :homeSource AND w.homeSeriesId = :homeSeriesId")
+    public suspend fun ofWork(homeSource: String, homeSeriesId: String): List<PendingProgress>
+
     @Query("SELECT EXISTS(SELECT 1 FROM pending_progress WHERE source = :source AND seriesId = :seriesId)")
     public suspend fun hasAny(source: String, seriesId: String): Boolean
 

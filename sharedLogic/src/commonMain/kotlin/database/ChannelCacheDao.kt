@@ -8,8 +8,9 @@ import kotlinx.coroutines.flow.Flow
 /** The cached series of a saved work, as the [json] of its row. */
 public data class SavedSeries(val source: String, val seriesId: String, val json: String)
 
-/** The row is the series of a saved work (docs/library.md). */
-private const val SAVED_SERIES = "(`key` = 'series' AND EXISTS (SELECT 1 FROM tracked t WHERE t.source = channel_cache.source AND t.seriesId = channel_cache.creatorId))"
+/** The row is the series of a source of a saved work (docs/library.md). */
+private const val SAVED_SERIES = "(`key` = 'series' AND (EXISTS (SELECT 1 FROM tracked t WHERE t.source = channel_cache.source AND t.seriesId = channel_cache.creatorId) OR " +
+    "EXISTS (SELECT 1 FROM work_sources w JOIN tracked t ON t.source = w.homeSource AND t.seriesId = w.homeSeriesId WHERE w.source = channel_cache.source AND w.seriesId = channel_cache.creatorId)))"
 
 @Dao
 public interface ChannelCacheDao {

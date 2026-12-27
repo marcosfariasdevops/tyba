@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Insert
@@ -8,6 +9,7 @@ import androidx.room.Query
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RESUME_MIN_LENGTH_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RESUME_MIN_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.SeenDevice
@@ -25,8 +27,11 @@ public data class DownloadWatch(val source: String, val itemId: String, val last
 /** How many history entries of [type], in a series or not ([series]), were last opened at or after a time, for Automatic (docs/library.md). */
 public data class HistoryTypeCount(val type: ContentType, val series: Boolean, val items: Int)
 
-/** The [entry] of one saved work opened last, at [openedAtMillis]. */
-public data class LastOpened(@Embedded val entry: HistoryEntry, val openedAtMillis: Long)
+/** The [entry] of one saved work opened last, at [openedAtMillis], from any source of the work, which is saved as [workSeriesId] of [workSource]. */
+public data class LastOpened(@Embedded val entry: HistoryEntry, val openedAtMillis: Long, val workSource: String, val workSeriesId: String)
+
+/** What history holds of one entry of a work, for counting. */
+public data class HistoryMark(val source: String, val itemId: String, @ColumnInfo("episode") val entry: EntryRef, val title: String, val finished: Boolean)
 
 /** An age rating that history holds for an entry of a saved work. */
 public data class WorkRating(val source: String, val seriesId: String, val contentRating: ContentRating?)
@@ -94,7 +99,8 @@ public interface HistoryDao {
 
     /** The entry opened last of each saved work that was started and is not completed (docs/library.md). */
     @Query(
-        "SELECT h.*, MAX(h.lastWatchedAtMillis) AS openedAtMillis FROM history h CROSS JOIN tracked t ON t.source = h.source AND t.seriesId = json_extract(h.episode, '$.seriesId') " +
+        "SELECT h.*, MAX(h.lastWatchedAtMillis) AS openedAtMillis, t.source AS workSource, t.seriesId AS workSeriesId FROM history h LEFT JOIN work_sources w ON w.source = h.source AND w.seriesId = json_extract(h.episode, '$.seriesId') " +
+            "CROSS JOIN tracked t ON t.source = COALESCE(w.homeSource, h.source) AND t.seriesId = COALESCE(w.homeSeriesId, json_extract(h.episode, '$.seriesId')) " +
             "WHERE h.episode IS NOT NULL AND t.status IN ('CURRENT', 'REPEATING', 'PAUSED', 'DROPPED') GROUP BY t.source, t.seriesId",
     )
     public fun observeLastOpened(): Flow<List<LastOpened>>
@@ -106,7 +112,9 @@ public interface HistoryDao {
     @Query(
         "SELECT * FROM history WHERE finished = 0 AND type IN ('MUSIC', 'PODCAST', 'AUDIOBOOK') AND (partIndex > 1 OR (partCount > 1 AND positionMillis > 0) OR " +
             "(positionMillis > $RESUME_MIN_MILLIS AND (durationMillis IS NULL OR durationMillis <= 0 OR durationMillis >= $RESUME_MIN_LENGTH_MILLIS))) AND (episode IS NULL OR NOT EXISTS (" +
-            "SELECT 1 FROM tracked t WHERE t.source = history.source AND t.seriesId = json_extract(history.episode, '$.seriesId'))) ORDER BY lastWatchedAtMillis DESC",
+            "SELECT 1 FROM tracked t WHERE " +
+            "t.source = COALESCE((SELECT w.homeSource FROM work_sources w WHERE w.source = history.source AND w.seriesId = json_extract(history.episode, '$.seriesId')), history.source) AND " +
+            "t.seriesId = COALESCE((SELECT w.homeSeriesId FROM work_sources w WHERE w.source = history.source AND w.seriesId = json_extract(history.episode, '$.seriesId')), json_extract(history.episode, '$.seriesId')))) ORDER BY lastWatchedAtMillis DESC",
     )
     public fun observeUnsavedListening(): Flow<List<HistoryEntry>>
 
@@ -114,7 +122,8 @@ public interface HistoryDao {
 
     /** Every rating history holds for the entries of each saved work. */
     @Query(
-        "SELECT DISTINCT t.source, t.seriesId, h.contentRating FROM history h CROSS JOIN tracked t ON t.source = h.source AND t.seriesId = json_extract(h.episode, '$.seriesId') " +
+        "SELECT DISTINCT t.source, t.seriesId, h.contentRating FROM history h LEFT JOIN work_sources w ON w.source = h.source AND w.seriesId = json_extract(h.episode, '$.seriesId') " +
+            "CROSS JOIN tracked t ON t.source = COALESCE(w.homeSource, h.source) AND t.seriesId = COALESCE(w.homeSeriesId, json_extract(h.episode, '$.seriesId')) " +
             "WHERE h.episode IS NOT NULL AND h.contentRating IS NOT NULL",
     )
     public fun observeSavedRatings(): Flow<List<WorkRating>>
@@ -125,6 +134,15 @@ public interface HistoryDao {
 
     @Query("SELECT * FROM history WHERE source = :source AND json_extract(episode, '$.seriesId') = :seriesId")
     public fun observeOfSeries(source: String, seriesId: String): Flow<List<HistoryEntry>>
+
+    // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name
+
+    /** What history holds of the entries of every source of the home's work. */
+    @Query(
+        "SELECT h.source, h.itemId, h.episode, h.title, h.finished FROM work_sources w CROSS JOIN history h ON h.source = w.source AND json_extract(h.episode, '$.seriesId') = w.seriesId " +
+            "WHERE w.homeSource = :homeSource AND w.homeSeriesId = :homeSeriesId",
+    )
+    public suspend fun marksOfWork(homeSource: String, homeSeriesId: String): List<HistoryMark>
 
     // why: the episode column holds EntryRef as JSON; keep '$.seriesId' and '$.number' in step with its field names
 

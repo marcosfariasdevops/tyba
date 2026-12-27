@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MediaHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
@@ -177,7 +178,7 @@ public val repositoryModule: Module get() = module {
             clock = get(Clock),
         )
     }
-    single<ArtworkRepository> { RoomArtworkRepository(get(), get(), get(), get(Clock)) }
+    single<ArtworkRepository> { RoomArtworkRepository(get(), get(), get(), get<TybaDatabase>().workSources(), get(Clock)) }
     single<SourceCalls> { SourceCalls(get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
     single { BuiltInSourceRegistry(lazy { getAll<BuiltInSources>() }) }
     // why: lazy, since the feed's reads go through the channels, which read the gate

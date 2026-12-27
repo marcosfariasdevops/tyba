@@ -20,8 +20,9 @@ public data class SeriesGrouping(
 
 @Dao
 public interface SeriesGroupingDao {
-    @Query("SELECT * FROM series_grouping WHERE source = :source AND seriesId = :seriesId")
-    public fun observe(source: String, seriesId: String): Flow<SeriesGrouping?>
+    /** The grouping of the work that the series is a source of. */
+    @Query("SELECT * FROM series_grouping WHERE source = $HOME_SOURCE AND seriesId = $HOME_SERIES")
+    public fun observeWork(source: String, seriesId: String): Flow<SeriesGrouping?>
 
     /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
     @Query("SELECT * FROM series_grouping WHERE rowid BETWEEN :first AND :last ORDER BY rowid")

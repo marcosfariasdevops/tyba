@@ -2,11 +2,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.work
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSourceLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.coverRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 
 private val WorkSourceLink.key get() = WorkKey(source, seriesId)
@@ -15,7 +18,7 @@ private val WorkSourceLink.home get() = WorkKey(homeSource, homeSeriesId)
 /**
  * Makes every source point at a home that points at itself (ADR 0030), inside the caller's transaction. Joins and removals made on two devices,
  * or here and in a backup, can leave a chain, a cycle or a home that is gone: [workHomes] settles the first two, and the sources of a missing home
- * take the first of them that is saved, else the first. What is saved under a home that is one no more goes into the new one's row. It writes only what the rows say, with no
+ * take the first of them that is saved, else the first. What is saved under a home that is one no more fills what the new one lacks. It writes only what the rows say, with no
  * time of its own, so every device writes the same.
  */
 internal suspend fun flattenWorks(db: TybaDatabase) {
@@ -28,7 +31,7 @@ internal suspend fun flattenWorks(db: TybaDatabase) {
     for ((old, home) in joined.sortedWith(compareBy({ it.first.source }, { it.first.seriesId }))) {
         // why: a type or status from a newer app that Room's reader throws for costs this merge, not the peer's whole batch
         runCatchingContained {
-            db.workSources().get(home.source, home.seriesId)?.let { shareTracked(db, old, it) }
+            db.workSources().get(home.source, home.seriesId)?.let { shareSaved(db, old, it) }
         }.onFailure { CrashReports.error("works", it) }
     }
 }
@@ -39,8 +42,52 @@ private suspend fun nextHome(db: TybaDatabase, sources: List<WorkSourceLink>): W
     return (sorted.firstOrNull { db.tracked().has(it.source, it.seriesId) } ?: sorted.first()).key
 }
 
-/** Fills what is saved under [home] with what is saved under [from], whose row stays; stamped [now], or with the later of the two times. */
-internal suspend fun shareTracked(db: TybaDatabase, from: WorkKey, home: WorkSource, now: Long? = null) {
+/**
+ * Fills what is saved under [home] with what is saved under [from], whose rows stay: the row in the lists, the grouping with the own volumes, the
+ * covers, and the tracker ids and records. Stamped [now], or with the times the rows have.
+ */
+internal suspend fun shareSaved(db: TybaDatabase, from: WorkKey, home: WorkSource, now: Long? = null) {
+    shareTracked(db, from, home, now)
+    shareGroups(db, from, home, now)
+    if (db.customCovers().storedAt(home.source, home.seriesId) == null) copyCover(db, from.source to from.seriesId, home.source to home.seriesId, now)
+    shareTrackers(db, from, home, now)
+}
+
+// why: the two together, since own volumes win over a block size: volumes of one source beside a size of the other would hide it
+private suspend fun shareGroups(db: TybaDatabase, from: WorkKey, home: WorkSource, now: Long?) {
+    if (db.seriesGrouping().among(home.source, listOf(home.seriesId)).isNotEmpty() || db.customVolumes().list(home.source, home.seriesId).isNotEmpty()) return
+    copyGroups(db, from, home, now)
+}
+
+/** Copies the grouping and the own volumes of [from], with the volumes' covers, to [home]. */
+internal suspend fun copyGroups(db: TybaDatabase, from: WorkKey, home: WorkSource, now: Long?) {
+    db.seriesGrouping().upsertAll(db.seriesGrouping().among(from.source, listOf(from.seriesId)).map { it.copy(source = home.source, seriesId = home.seriesId, updatedAtMillis = now ?: it.updatedAtMillis) })
+    for (volume in db.customVolumes().list(from.source, from.seriesId)) {
+        val copy = volume.copy(source = home.source, seriesId = home.seriesId, updatedAtMillis = now ?: volume.updatedAtMillis)
+        db.customVolumes().upsert(copy)
+        copyCover(db, volume.source to volume.coverRef, copy.source to copy.coverRef, now)
+    }
+}
+
+private suspend fun copyCover(db: TybaDatabase, from: Pair<String, String>, to: Pair<String, String>, now: Long?) {
+    val (source, ref) = from
+    val image = db.customCovers().image(source, ref) ?: return
+    db.customCovers().upsert(CustomCover(to.first, to.second, image, now ?: checkNotNull(db.customCovers().storedAt(source, ref))))
+}
+
+private suspend fun shareTrackers(db: TybaDatabase, from: WorkKey, home: WorkSource, now: Long?) {
+    val key = LocalKeys.tracked(home.source, home.seriesId)
+    val own = db.externalIds().of(key).associate { it.scheme to it.id }
+    for (id in db.externalIds().of(LocalKeys.tracked(from.source, from.seriesId))) {
+        if (id.scheme !in own) db.externalIds().put(id.copy(localKey = key, updatedAtMillis = now ?: id.updatedAtMillis))
+    }
+    val recorded = db.trackerRecords().forWork(home.source, home.seriesId).map { it.service }.toSet()
+    // why: a record of another title than the one the home is linked to would be sent to that one
+    val records = db.trackerRecords().forWork(from.source, from.seriesId).filter { it.service !in recorded && own.getOrElse(it.service) { it.remoteId } == it.remoteId }
+    db.trackerRecords().upsertAll(records.map { it.copy(source = home.source, seriesId = home.seriesId, updatedAtMillis = now ?: it.updatedAtMillis) })
+}
+
+private suspend fun shareTracked(db: TybaDatabase, from: WorkKey, home: WorkSource, now: Long?) {
     val other = db.tracked().get(from.source, from.seriesId) ?: return
     val own = db.tracked().get(home.source, home.seriesId)
     val next = own?.filledFrom(other) ?: other.movedTo(home)
@@ -50,7 +97,7 @@ internal suspend fun shareTracked(db: TybaDatabase, from: WorkKey, home: WorkSou
 /** This row as the one of [home], with the title and link that source gives. */
 internal fun TrackedWork.movedTo(home: WorkSource): TrackedWork = copy(source = home.source, seriesId = home.seriesId, title = home.name, url = home.url, poster = home.poster ?: poster)
 
-// why: the two sources list the same entries, so the further progress is the least the work can have; adding them would count entries twice
+// why: the two sources list the same entries, so the further progress is the least the work can have; a join and every later change in history count the entries ([finishedEntries])
 private fun TrackedWork.filledFrom(other: TrackedWork): TrackedWork = copy(
     poster = poster ?: other.poster,
     score = score ?: other.score,

@@ -28,11 +28,11 @@ public fun List<TrackedWork>.inOrder(sort: TrackSort): List<TrackedWork> = when 
 }
 
 /**
- * The collection (docs/library.md): the saved [works], last updated first, with the entry count their source lists now, the age [ratings] known of
+ * The collection (docs/library.md): the saved [works], each once under its home source (ADR 0030), last updated first, with the entry count their source lists now, the age [ratings] known of
  * them by source and work id, what to continue, the last opened first, and in [reading] the entry opened last of each work started and not completed, by source
- * and work id. The content gate is for the screen to apply.
+ * and work id. [bySeries] has the work of every source and work id it goes by, its joined sources included. The content gate is for the screen to apply.
  */
-public data class SavedWorks(val works: List<TrackedWork>, val ratings: Map<SubKey, ContentRating>, val continuing: List<ContinueItem>, val reading: Map<SubKey, HistoryEntry>)
+public data class SavedWorks(val works: List<TrackedWork>, val ratings: Map<SubKey, ContentRating>, val continuing: List<ContinueItem>, val reading: Map<SubKey, HistoryEntry>, val bySeries: Map<SubKey, TrackedWork>)
 
 /** Something to carry on with: the history entry opened [last], of a saved [work], or of none (null) for music, a podcast or an audiobook heard part way. */
 public data class ContinueItem(val last: HistoryEntry, val work: TrackedWork? = null)
@@ -44,7 +44,7 @@ public data class ContinueItem(val last: HistoryEntry, val work: TrackedWork? = 
 internal fun continueItems(works: List<TrackedWork>, opened: List<LastOpened>, listening: List<HistoryEntry>): List<ContinueItem> {
     val byWork = works.filter { it.status == TrackStatus.CURRENT || it.status == TrackStatus.REPEATING }.associateBy { it.source to it.seriesId }
     val saved = opened.mapNotNull { o ->
-        val work = byWork[o.entry.source to o.entry.entry?.seriesId] ?: return@mapNotNull null
+        val work = byWork[o.workSource to o.workSeriesId] ?: return@mapNotNull null
         val total = work.total
         val caughtUp = work.status == TrackStatus.CURRENT && o.entry.finished && total != null && work.progress >= total
         if (caughtUp) null else ContinueItem(o.entry, work)

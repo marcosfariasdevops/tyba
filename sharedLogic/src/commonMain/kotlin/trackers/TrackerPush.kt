@@ -185,7 +185,7 @@ internal class TrackerPush(
 
     private suspend fun trackerPushWorks(service: TrackerService): List<PushWork> {
         val links: Map<String, ExternalId> = db.externalIds().list().filter { it.localKey.startsWith("tracked|") && it.scheme == service.scheme && it.confirmed }.associateBy { it.localKey }
-        return db.tracked().list().mapNotNull { work ->
+        return db.tracked().works().mapNotNull { work ->
             val key = LocalKeys.tracked(work.source, work.seriesId)
             val link = links[key] ?: return@mapNotNull null
             val comic = when (work.type) {
