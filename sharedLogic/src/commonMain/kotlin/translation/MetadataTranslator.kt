@@ -105,15 +105,24 @@ public class MetadataTranslator internal constructor(
 
     // guards everything below
     private val lock = Mutex()
-    private val waiting = LinkedHashMap<String, Wanted>()
-    private val running = HashMap<String, Wanted>()
+    private val waiting = LinkedHashMap<Ask, Wanted>()
+
+    // what is sent and has no answer yet; a text leaves it once it is settled, also while the rest of its batch goes on
+    private val running = HashMap<Ask, Wanted>()
     private val declined = HashSet<FieldKey>()
     private var worker: Job? = null
     private var request: Job? = null
     private var pause: Pause? = null
+    private val watchers = HashMap<FieldKey, Int>()
+
+    // the fields no screen shows, the one that left first at the start
+    private val unwatched = LinkedHashSet<FieldKey>()
+
+    private data class Ask(val field: TranslatedField, val input: TranslationInput)
 
     /** A text to ask for. Every field with the same text and target shares one, so a text is asked for once. */
-    private class Wanted(val cacheKey: String, val input: TranslationInput, val owner: FieldKey, val title: String) {
+    private class Wanted(val ask: Ask, val owner: FieldKey, val title: String) {
+        val input: TranslationInput get() = ask.input
         val fields = ArrayList<FieldKey>()
 
         /** Asked for by a press, so it stays wanted when the screen that shows it goes. */
@@ -153,10 +162,38 @@ public class MetadataTranslator internal constructor(
     public suspend fun watch(key: FieldKey, asked: Boolean = false, read: suspend () -> FieldText?) {
         if (!translatable(key.source)) return
         val extension = parseSourceKey(key.source).first
-        prefs.prefRows.filterNotNull().map { it.rules(extension) }.distinctUntilChanged().collectLatest { rules ->
-            val mode = rules.of(key.field)
-            val text = if (rules.policy.enabled && mode != Mode.OFF) read() else null
-            if (text == null) put(key, null) else resolve(key, text, rules, auto = mode == Mode.AUTO || asked)
+        lock.withLock { hold(key) }
+        try {
+            prefs.prefRows.filterNotNull().map { it.rules(extension) }.distinctUntilChanged().collectLatest { rules ->
+                val mode = rules.of(key.field)
+                val text = if (rules.policy.enabled && mode != Mode.OFF) read() else null
+                if (text == null) put(key, null) else resolve(key, text, rules, auto = mode == Mode.AUTO || asked)
+            }
+        } finally {
+            withContext(NonCancellable) { lock.withLock { release(key) } }
+        }
+    }
+
+    private fun hold(key: FieldKey) {
+        watchers[key] = (watchers[key] ?: 0) + 1
+        unwatched -= key
+    }
+
+    /** Remembers [key] for when it scrolls back, but only the last [REMEMBERED] fields, or each title ever seen would stay. */
+    private fun release(key: FieldKey) {
+        val left = (watchers[key] ?: 1) - 1
+        if (left > 0) {
+            watchers[key] = left
+            return
+        }
+        watchers -= key
+        // why: a person's pick of the original holds for the session
+        if (fields.value[key]?.original != true) unwatched += key
+        if (unwatched.size > REMEMBERED) {
+            unwatched.first().let {
+                unwatched -= it
+                put(it, null)
+            }
         }
     }
 
@@ -179,11 +216,11 @@ public class MetadataTranslator internal constructor(
             return
         }
         val before = fields.value[key]?.takeIf { it.text == input.text && it.language == input.source && it.target == input.target }
-        val joined = lock.withLock { cacheKey(key.field, input.text, input.target).let { waiting[it] ?: running[it] } != null }
+        val joined = lock.withLock { pending(Ask(key.field, input)) != null }
         when {
             !joined && (!auto || lock.withLock { key in declined }) -> put(key, if (before?.status == FieldStatus.FAILED) before else idle)
 
-            !joined && paused(rules.account) -> put(key, idle.copy(status = FieldStatus.FAILED, failure = TranslationFailure.NO_ANSWER))
+            !joined && lock.withLock { paused(rules.account) } -> put(key, idle.copy(status = FieldStatus.FAILED, failure = TranslationFailure.NO_ANSWER))
 
             else -> {
                 put(key, if (joined) idle.copy(status = FieldStatus.RUNNING) else idle)
@@ -204,15 +241,17 @@ public class MetadataTranslator internal constructor(
     }
 
     private suspend fun leave(key: FieldKey, wanted: Wanted) = lock.withLock {
-        if (wanted.pressed || waiting[wanted.cacheKey] !== wanted) return@withLock
+        if (wanted.pressed || waiting[wanted.ask] !== wanted) return@withLock
         wanted.fields.remove(key)
-        if (key !in wanted.fields) change(key) { it.idle() }
-        if (wanted.fields.isEmpty()) waiting.remove(wanted.cacheKey)
+        if (key !in wanted.fields) settle(key, wanted) { it.idle() }
+        if (wanted.fields.isEmpty()) waiting.remove(wanted.ask)
     }
 
+    private fun pending(ask: Ask): Wanted? = waiting[ask] ?: running[ask]
+
     private suspend fun want(key: FieldKey, input: TranslationInput, title: String, pressed: Boolean): Wanted = lock.withLock {
-        val id = cacheKey(key.field, input.text, input.target)
-        val wanted = waiting[id] ?: running[id] ?: Wanted(id, input, key, title).also { waiting[id] = it }
+        val ask = Ask(key.field, input)
+        val wanted = pending(ask) ?: Wanted(ask, key, title).also { waiting[ask] = it }
         wanted.fields += key
         if (pressed) {
             wanted.pressed = true
@@ -227,22 +266,22 @@ public class MetadataTranslator internal constructor(
     public fun translate(key: FieldKey, title: String) {
         val now = fields.value[key] ?: return
         if (now.status == FieldStatus.RUNNING || now.status == FieldStatus.OFF || !translatable(key.source)) return
-        scope.launch { want(key, TranslationInput(now.text, now.language, now.target), title, pressed = true) }
+        scope.launch { want(key, now.input, title, pressed = true) }
     }
 
     /** Stops the translation of [key] and leaves the original. */
     public fun cancel(key: FieldKey) {
         scope.launch {
             lock.withLock {
-                val wanted = (waiting.values + running.values).firstOrNull { key in it.fields } ?: return@withLock
+                val now = fields.value[key]?.takeIf { it.status == FieldStatus.RUNNING } ?: return@withLock
+                val wanted = pending(Ask(key.field, now.input)) ?: return@withLock
                 declined += key
                 wanted.fields.removeAll { it == key }
-                change(key) { it.idle() }
+                settle(key, wanted) { it.idle() }
                 if (wanted.fields.isNotEmpty()) return@withLock
-                if (waiting[wanted.cacheKey] === wanted) {
-                    waiting.remove(wanted.cacheKey)
-                } else if (running.values.all { it.fields.isEmpty() }) {
-                    request?.cancel()
+                if (waiting.remove(wanted.ask) == null) {
+                    running.remove(wanted.ask)
+                    if (running.isEmpty()) request?.cancel()
                 }
                 wanted.done.complete(Unit)
             }
@@ -268,8 +307,8 @@ public class MetadataTranslator internal constructor(
             val batch = lock.withLock {
                 next().also { taken ->
                     taken.forEach {
-                        waiting.remove(it.cacheKey)
-                        running[it.cacheKey] = it
+                        waiting.remove(it.ask)
+                        running[it.ask] = it
                     }
                     // why: under the lock, so a text wanted from now on finds that it has to start the work again
                     if (taken.isEmpty()) worker = null
@@ -282,11 +321,8 @@ public class MetadataTranslator internal constructor(
             job.join()
             lock.withLock {
                 request = null
-                batch.forEach {
-                    running.remove(it.cacheKey)
-                    // why: a request that was cancelled or broke leaves nobody waiting
-                    if (!it.done.isCompleted) finish(it) { now -> now.idle() }
-                }
+                // why: a request that was cancelled or broke leaves nobody waiting
+                batch.filterNot { it.done.isCompleted }.forEach { finish(it) { now -> now.idle() } }
             }
         }
     }
@@ -295,8 +331,15 @@ public class MetadataTranslator internal constructor(
     private suspend fun next(): List<Wanted> {
         // why: the person may have turned AI off, for a field or for a source, since they pressed Translate
         waiting.values.filter { w -> w.fields.none(::allowed) }.forEach { w ->
-            waiting.remove(w.cacheKey)
+            waiting.remove(w.ask)
             finish(w) { it.idle() }
+        }
+        // why: automatic texts that waited while a request failed wait out the pause too, instead of each batch failing on its own
+        if (paused(prefs.prefRows.value?.read(TranslationAccountPref).orEmpty())) {
+            waiting.values.filterNot { it.pressed }.forEach { w ->
+                waiting.remove(w.ask)
+                finish(w) { it.failed(TranslationFailure.NO_ANSWER) }
+            }
         }
         val first = waiting.values.firstOrNull() ?: return emptyList()
         if (first.owner.field != TranslatedField.TITLE) return listOf(first)
@@ -365,7 +408,7 @@ public class MetadataTranslator internal constructor(
         )
         // why: what the person stopped waiting for is neither shown nor kept
         if (lock.withLock { wanted.fields.isEmpty() }) return
-        val kept = clean.isNotEmpty() && runCatchingExceptions { history.record(entry, wanted.cacheKey) }.isSuccess
+        val kept = clean.isNotEmpty() && runCatchingExceptions { history.record(entry, cacheKey(owner.field, wanted.input.text, wanted.input.target)) }.isSuccess
         if (!kept) return fail(listOf(wanted), TranslationFailure.NO_ANSWER)
         lock.withLock {
             pause = null
@@ -378,17 +421,21 @@ public class MetadataTranslator internal constructor(
         val account = prefs.prefValue(TranslationAccountPref)
         lock.withLock {
             if (reason == TranslationFailure.NO_ANSWER) pause = Pause(clock() + PAUSE_MILLIS, account)
-            batch.forEach { w -> finish(w) { it.copy(status = if (it.entry == null) FieldStatus.FAILED else FieldStatus.DONE, failure = reason) } }
+            batch.forEach { w -> finish(w) { it.failed(reason) } }
         }
     }
 
     private fun finish(wanted: Wanted, state: (FieldTranslation) -> FieldTranslation) {
-        // why: a field whose source was turned off meanwhile stays off
-        wanted.fields.toSet().forEach { key -> change(key) { if (it.status == FieldStatus.RUNNING) state(it) else it } }
+        wanted.fields.toSet().forEach { key -> settle(key, wanted, state) }
+        if (running[wanted.ask] === wanted) running.remove(wanted.ask)
         wanted.done.complete(Unit)
     }
 
-    private suspend fun paused(account: String): Boolean = lock.withLock { pause?.let { clock() < it.untilMillis && it.account == account } == true }
+    /** Changes [key] only while it waits for [wanted]: its source may be off by now, or its text or target another one, which has a request of its own. */
+    private fun settle(key: FieldKey, wanted: Wanted, state: (FieldTranslation) -> FieldTranslation) = change(key) { if (it.status == FieldStatus.RUNNING && it.input == wanted.input) state(it) else it }
+
+    /** Read under [lock]. */
+    private fun paused(account: String): Boolean = pause?.let { clock() < it.untilMillis && it.account == account } == true
 
     private suspend fun saved(field: TranslatedField, text: String, target: String): TranslationHistory? = runCatchingExceptions { history.cached(cacheKey(field, text, target)) }.getOrNull()
 
@@ -421,6 +468,10 @@ private fun translatable(source: String): Boolean = parseSourceKey(source).first
 
 private fun FieldTranslation.idle(): FieldTranslation = copy(status = if (entry == null) FieldStatus.OFFERED else FieldStatus.DONE)
 
+private fun FieldTranslation.failed(reason: TranslationFailure): FieldTranslation = copy(status = if (entry == null) FieldStatus.FAILED else FieldStatus.DONE, failure = reason)
+
+private val FieldTranslation.input: TranslationInput get() = TranslationInput(text, language, target)
+
 private fun done(entry: TranslationHistory) = FieldTranslation(FieldStatus.DONE, entry.sourceText, entry.sourceLanguage, entry.targetLanguage, entry)
 
 private val TranslationEndpoint.label: String get() = name.ifBlank { baseUrl }
@@ -440,4 +491,5 @@ private val whitespace = Regex("\\s+")
 private const val BATCH = 20
 private const val SETTLE_MILLIS = 300L
 private const val GATHER_MILLIS = 100L
+private const val REMEMBERED = 200
 private const val PAUSE_MILLIS = 5 * 60_000L

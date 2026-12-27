@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
@@ -217,7 +218,7 @@ internal fun SeriesScreen(
         remember(series) { series?.titleLanguageInput() },
         titleLanguage,
         sourceLabel(route.source, settings.sources.installed.orEmpty()),
-        visible = !state.blurred(route.source),
+        visible = state.visibility(route.source) == ContentVisibility.SHOW,
     )
     // why: who asks for the title of a work wants its list too, where titles are translated on demand
     var asked by rememberSaveable(route) { mutableStateOf(false) }

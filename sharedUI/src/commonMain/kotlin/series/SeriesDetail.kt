@@ -108,7 +108,12 @@ private val SeriesUiState.ratingPending: Boolean get() = info == null && storedR
 /** The content gate blurs the page of this series on [source], and so whatever the page opens: a dialog names it no more than the header does. */
 @Composable
 @ReadOnlyComposable
-internal fun SeriesUiState.blurred(source: String): Boolean = DetailIdentity("", source, rating = rating, ratingPending = ratingPending).visibility() == ContentVisibility.BLUR
+internal fun SeriesUiState.blurred(source: String): Boolean = visibility(source) == ContentVisibility.BLUR
+
+/** What the content gate does with the page of this series on [source]. */
+@Composable
+@ReadOnlyComposable
+internal fun SeriesUiState.visibility(source: String): ContentVisibility = DetailIdentity("", source, rating = rating, ratingPending = ratingPending).visibility()
 
 /** How often a followed podcast publishes, once enough of its episodes are known to tell. */
 private val SeriesUiState.schedule: UploadFrequency? get() = subscription?.takeIf { followed && info?.series?.type == ContentType.PODCAST && (it.uploadGapMillis ?: 0) > 0 }?.frequency()
