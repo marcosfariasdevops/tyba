@@ -119,6 +119,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownPreviews
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete
@@ -370,7 +372,7 @@ private fun PlaylistRow(s: PlaylistSummary, sources: InstalledSources, onClick: 
     )
 }
 
-/** A card of the playlists grid: [art] at 16:9, a title, one line and an optional [trailing] button; [description] is what a screen reader says. */
+/** A card of the playlists grid: [art] at 16:9, a title, one line and an optional [trailing] button; [description] is what a screen reader says. [blurred] blurs the title, which the caller has masked. */
 @Composable
 internal fun CollectionCard(
     title: String,
@@ -380,6 +382,7 @@ internal fun CollectionCard(
     modifier: Modifier = Modifier,
     art: @Composable (Modifier) -> Unit,
     trailing: (@Composable (Modifier) -> Unit)? = null,
+    blurred: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Column(
@@ -389,7 +392,7 @@ internal fun CollectionCard(
         art(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.large))
         Row(Modifier.padding(top = Spacing.sm)) {
             Column(Modifier.weight(1f).clearAndSetSemantics {}) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card, as in MediaCard
@@ -444,11 +447,12 @@ internal fun CollectionRow(
     modifier: Modifier = Modifier,
     art: @Composable (Modifier) -> Unit,
     trailing: (@Composable (Modifier) -> Unit)? = null,
+    blurred: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClick = onClick).collectionSemantics(description)) {
         ListItem(
-            headlineContent = { Text(title, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            headlineContent = { Text(title, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
             supportingContent = { Text(line, Modifier.clearAndSetSemantics {}, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingContent = { art(Modifier.width(Sizes.rowThumbnail).clearAndSetSemantics {}.aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.medium)) },
@@ -469,7 +473,7 @@ private fun playlistDescription(s: PlaylistSummary): String = "${playlistLabel(s
 
 @Composable
 private fun playlistLine(s: PlaylistSummary): String {
-    val creators = s.previews.mapNotNull { it.creatorName }.distinct()
+    val creators = s.shownPreviews().mapNotNull { it.creatorName }.distinct()
     val line = if (creators.isEmpty()) stringResource(CoreRes.string.playlists_count, s.count) else creators.joinToString(" · ")
     return when {
         s.playlist.synced -> stringResource(Res.string.playlists_synced) + " · " + line
@@ -592,9 +596,7 @@ internal fun playlistIcon(b: BuiltinPlaylist?): ImageVector = when (b) {
 }
 
 @Composable
-private fun PlaylistMosaic(s: PlaylistSummary) = Mosaic(
-    s.previews.map { it.thumbnail },
-    playlistIcon(s.playlist.builtin),
-    Modifier.fillMaxSize(),
-    s.previews.map { it.source },
-)
+private fun PlaylistMosaic(s: PlaylistSummary) {
+    val previews = s.shownPreviews()
+    Mosaic(previews.map { it.thumbnail }, playlistIcon(s.playlist.builtin), Modifier.fillMaxSize(), previews.map { it.source })
+}

@@ -26,6 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
@@ -39,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_age
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_age_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_sfw
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_sfw_off
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_filter_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_mode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_turn_off
@@ -75,6 +80,19 @@ fun Modifier.sfwBlur(on: Boolean, radius: Dp = 6.dp): Modifier = if (on) blur(ra
 
 /** A blurred title or line with its letters replaced by dots: the shape stays and the words do not, also where Compose draws no blur (Android before 12). */
 fun String.masked(): String = map { if (it.isWhitespace()) it else '•' }.joinToString("")
+
+/** A title that reads as dots while it is [blurred]. */
+@Composable
+fun GatedTitle(title: String, blurred: Boolean, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = 2) {
+    val label = stringResource(CoreRes.string.sfw_blurred)
+    Text(
+        if (blurred) title.masked() else title,
+        modifier.sfwBlur(blurred).then(if (blurred) Modifier.semantics { contentDescription = label } else Modifier),
+        style = style,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
 
 /** The colour over blurred artwork: dense enough to cover it where [Modifier.blur] is not supported. */
 @Composable

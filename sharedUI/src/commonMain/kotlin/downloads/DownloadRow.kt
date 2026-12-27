@@ -82,6 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GatedTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenu
@@ -183,19 +184,6 @@ internal fun rememberVisibility(s: SeriesDownloads): ContentVisibility {
             else -> ContentVisibility.HIDE
         }
     }
-}
-
-/** A title that reads as dots while it is [blurred]. */
-@Composable
-internal fun GatedTitle(title: String, blurred: Boolean, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = 2) {
-    val label = stringResource(CoreRes.string.sfw_blurred)
-    Text(
-        if (blurred) title.masked() else title,
-        modifier.sfwBlur(blurred).then(if (blurred) Modifier.semantics { contentDescription = label } else Modifier),
-        style = style,
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
-    )
 }
 
 /** The downloads of a series as one row: how many are there, what is still going on, and one button for all of them, which plays the first one left to see once nothing is. */

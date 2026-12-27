@@ -817,7 +817,7 @@ fun MediaCard(
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
                     // why: a compact card, or a narrow one of a justified row, has no room beside its title for a picture
-                    if (creatorAvatar != null && creatorName != null && !compact && cell?.roomy != false) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source)
+                    if (creatorAvatar != null && creatorName != null && !compact && cell?.roomy != false) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source, blurred = blurred)
                     Column(Modifier.weight(1f)) {
                         TitleRow(displayTitle)
                         if (line != null) {
@@ -837,7 +837,7 @@ fun MediaCard(
         }
         PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, copies = copies) }
     }
-    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
+    channelsDialog?.let { ChannelListScreen(it, blurred, onDismiss = { channelsDialog = null }) }
 }
 
 /** How far a card is: the [fraction] of its bar, and what is [left] of a timed item begun. */
@@ -1010,7 +1010,7 @@ fun MediaRow(
                 // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
                 val creatorName = item.creatorName
                 val avatarShown = creatorAvatar != null && creatorName != null
-                if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs), source = item.source)
+                if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs), source = item.source, blurred = blurred)
                 Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
                     Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (line != null) {
@@ -1040,11 +1040,11 @@ fun MediaRow(
         }
         PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, menuSection, copies = copies) }
     }
-    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
+    channelsDialog?.let { ChannelListScreen(it, blurred, onDismiss = { channelsDialog = null }) }
 }
 
 @Composable
-private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, size, source = source) } } }
+private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null, blurred: Boolean = false) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(if (blurred) name.masked() else name, avatar.url.takeUnless { blurred }, size, source = source) } } }
 
 /** The columns of a grid [width] wide and what follows from them. A list's rows stop growing at `Sizes.listMax` and stay centred, unless it [fills] the width. */
 class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false, val fills: Boolean = false) {

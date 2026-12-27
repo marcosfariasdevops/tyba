@@ -93,6 +93,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownPreviews
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.watchTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.bytes
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.ArtistCard
@@ -479,9 +480,7 @@ private fun CreatorCard(creator: Subscription) {
 
 @Composable
 private fun PlaylistCover(playlist: PlaylistSummary, body: MediaPageBody, modifier: Modifier = Modifier) {
-    val gate = LocalContentGate.current
-    // why: the card is not masked for one of its items, so a cover the gate blurs on its row is left out here
-    val previews = playlist.previews.filter { gate.visibility(it) == ContentVisibility.SHOW }
+    val previews = playlist.shownPreviews()
     CoverCard(playlistLabel(playlist.playlist), pluralStringResource(Res.plurals.bookmarks_items, playlist.count, playlist.count), { body.onPlaylist(playlist.playlist.id) }, modifier) { art ->
         Mosaic(previews.map { it.thumbnail }, Icons.AutoMirrored.Filled.PlaylistPlay, art, previews.map { it.source })
     }

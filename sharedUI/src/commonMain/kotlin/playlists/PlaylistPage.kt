@@ -40,7 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistItem
@@ -57,7 +56,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
@@ -74,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownPreviews
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.watchTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAbout
@@ -195,9 +194,7 @@ internal fun LibraryPlaylistPage(summary: PlaylistSummary, state: PlaylistsUiSta
 private fun playlistIdentity(summary: PlaylistSummary, sources: InstalledSources, length: Long?): DetailIdentity {
     val playlist = summary.playlist
     val nav = LocalShell.current.nav
-    val gate = LocalContentGate.current
-    // why: the page is not masked for one of its items, so a cover the gate blurs or hides on its row is left out here
-    val previews = summary.previews.filter { gate.visibility(it) == ContentVisibility.SHOW }
+    val previews = summary.shownPreviews()
     val remote = playlist.remoteSource
     val creatorId = playlist.remoteCreatorId
     return DetailIdentity(
