@@ -24,6 +24,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -43,8 +44,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
@@ -298,7 +301,7 @@ fun rememberDetailPageState(): DetailPageState {
  * Without [contents] the page stays one column at every width. A page whose contents are still to load passes them from its first composition, with
  * loading rows and [DetailContents.loading]: null meanwhile, it would show another layout and lose the row it was left at.
  *
- * The cover's colour is behind the top of the page, bar included ([backdropColour]); from expanded each pane has it. A creator's banner is in its place over
+ * The cover's colour is behind the top of the page, bar included ([backdropColour]); from expanded it is behind the contents, and tints the pane's header card flat. A creator's banner is in its place over
  * the header, across the page or the pane, and only the contents beside it have the colour ([CreatorBanner]).
  *
  * A screen adopts it by mapping its state to a [DetailModel] and its list to [DetailContents], and drawing its `AppBar` in [bar] with what
@@ -407,14 +410,19 @@ fun DetailPage(
             tag,
             header = { paneWidth ->
                 Box {
-                    if (banner == null) Backdrop(backdrop, PaneBackdrop) else CreatorBanner(banner, identity.source, blurred, paneBannerHeight(), backdrop) { drawn = it }
-                    Column {
-                        // why: the pane reaches the top of the window, where a bar would keep clear of the system's; the header is gone once that room is scrolled away too
+                    if (banner != null) CreatorBanner(banner, identity.source, blurred, paneBannerHeight(), backdrop) { drawn = it }
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         val measured = Modifier.onSizeChanged { paneHeader = it.height }
-                        val place = if (banner == null) measured.windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top)).padding(top = PaneTop) else measured
-                        DetailHeader(model, paneWidth, Spacing.lg, onSfwOff, place, DetailHeaderPlace.PANE, onArt = onArt)
+                        if (banner == null) {
+                            // why: the pane reaches the top of the window, where a bar would keep clear of the system's; the header is gone once that room is scrolled away too
+                            HeaderCard(backdrop, measured.windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top)).padding(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm)) {
+                                DetailHeader(model, paneWidth - Spacing.sm * 2, Spacing.md, onSfwOff, Modifier.padding(top = Spacing.sm), DetailHeaderPlace.PANE, onArt = onArt)
+                            }
+                        } else {
+                            DetailHeader(model, paneWidth, Spacing.lg, onSfwOff, measured, DetailHeaderPlace.PANE, onArt = onArt)
+                        }
                         // why: the user drags the pane to the width they want to read at
-                        DetailAboutContent(model, titled = true, Modifier.padding(horizontal = Spacing.lg), maxWidth = Dp.Unspecified)
+                        DetailAboutContent(model, titled = true, Modifier.padding(horizontal = Spacing.sm), maxWidth = Dp.Unspecified, cards = true)
                     }
                 }
             },
@@ -424,7 +432,15 @@ fun DetailPage(
     }
 }
 
-private val PaneTop = 20.dp
+/** The pane's header on a card, tinted flat with the cover's [colour]; plain where there is none. */
+@Composable
+private fun HeaderCard(colour: () -> Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val surface = MaterialTheme.colorScheme.surface
+    Surface(modifier.fillMaxWidth().testTag("detail-header-card"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        // why: the colour is as strong as the text allows over the surface, so it goes over that and not over the card's container
+        Box(Modifier.drawBehind { colour().takeIf { it.alpha > 0f }?.let { drawRect(it.compositeOver(surface)) } }) { content() }
+    }
+}
 
 /**
  * What a page gives the bar its screen draws: the [title], empty while any of the header shows and then the page's, masked when the gate blurs it; the

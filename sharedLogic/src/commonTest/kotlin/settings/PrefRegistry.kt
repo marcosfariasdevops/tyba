@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.AnimationsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionIntensityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionScopePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CoverColoursPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GesturesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
@@ -258,7 +259,7 @@ internal val CoreFamilies: Set<String> = setOf(
 
 internal val AllPrefs: List<Pref<*>> by lazy {
     listOf(
-        ThemePalettePref, ThemeModePref,
+        ThemePalettePref, ThemeModePref, CoverColoursPref,
         HighContrastPref, AnimationsPref, ColorCorrectionPref, ColorCorrectionIntensityPref, ColorCorrectionScopePref,
         UiLayoutPref, GesturesPref, SystemVolumePref, SystemBrightnessPref,
         MeteredQualityPref, MeteredAudioQualityPref, MeteredImagesOffPref,
