@@ -16,16 +16,24 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -69,8 +77,8 @@ class MyListsScreenTest : UiTest() {
         // why: the side list tells how many lists there are and names none of them
         onNode(hasText("Cozy") and hasAnyAncestor(hasTestTag("library-list-pane"))).assertDoesNotExist()
         openLists()
-        onNode(card("Cozy") and hasText("2 works")).assertExists()
-        onNode(card("Films") and hasText("1 work")).assertExists()
+        onNode(card("Cozy") and hasText("2 works · by hand")).assertExists()
+        onNode(card("Films") and hasText("1 work · by hand")).assertExists()
         onNode(card("Cozy")).performClick()
         waitFor(work("Beta"))
         onNode(work("Gamma")).assertDoesNotExist()
@@ -97,7 +105,7 @@ class MyListsScreenTest : UiTest() {
         onNode(hasText("Create")).performClick()
         waitFor(hasText("Nothing in this list yet", substring = true))
         onNode(hasContentDescription("Back")).performClick()
-        waitFor(card("To watch with Ana") and hasText("0 works"))
+        waitFor(card("To watch with Ana") and hasText("0 works · by hand"))
     }
 
     @Test fun aPinnedListStandsUnderAHeadingOfItsOwn() = runComposeUiTest(1300, 1200) {
@@ -150,8 +158,78 @@ class MyListsScreenTest : UiTest() {
         vm.search("coz")
         vm.sortBy(ListSort.SIZE)
         vm.creating(true)
+        vm.fillBy(ListFilter.RULES)
         val again = MyListsViewModel(SavedStateHandle.createHandle(handle.savedStateProvider().saveState(), null))
-        assertEquals(MyListsUiState("coz", ListSort.SIZE, creating = true), again.uiState.value)
+        assertEquals(MyListsUiState("coz", ListSort.SIZE, creating = true, filter = ListFilter.RULES), again.uiState.value)
         assertEquals("coz", again.query)
+    }
+
+    /** [library] with a view of the works in Cozy and one of a list that is gone, and a work rated high enough for a ready-made list. */
+    private fun ruled(): TestGraph = library().also { graph ->
+        runBlocking {
+            graph.tracking.save(work("c", "Gamma").copy(score = 90))
+            val views = graph.get<SavedViewRepository>()
+            views.create(ViewSurface.COLLECTION, "Calm nights", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Cozy"))))
+            views.create(ViewSurface.COLLECTION, "Old club", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Reading club"))))
+        }
+    }
+
+    private fun ComposeUiTest.openRuled() {
+        waitFor(entry and hasText("5"))
+        onNode(entry).performClick()
+        waitFor(card("Calm nights"))
+    }
+
+    @Test fun theListsByRulesStandBesideTheOthersAndOpenAllWorksUnderTheirQuery() = runComposeUiTest(1300, 1200) {
+        open(ruled())
+        openRuled()
+        onNode(card("Calm nights") and hasText("2 works · by rules")).assertExists()
+        onNode(card("Top rated") and hasText("1 work · by rules")).assertExists()
+        onNode(hasText("Ready-made")).assertExists()
+        onNodeWithTag("lists-filter-HAND").performClick()
+        waitUntilDoesNotExist(card("Calm nights"), 10_000)
+        onAllNodesWithTag("list-card").assertCountEquals(2)
+        onNodeWithTag("lists-filter-RULES").performClick()
+        waitUntilDoesNotExist(card("Films"), 10_000)
+        onNode(card("Calm nights")).performClick()
+        waitFor(work("Beta"))
+        onNode(work("Gamma")).assertDoesNotExist()
+        onNode(entry).performClick()
+        waitFor(card("Top rated"))
+        onNode(card("Top rated")).performClick()
+        waitFor(work("Gamma"))
+        onNode(work("Beta")).assertDoesNotExist()
+    }
+
+    @Test fun aListByRulesThatLostWhatItPicksShowsNoWork() = runComposeUiTest(1300, 1200) {
+        open(ruled())
+        openRuled()
+        onNode(card("Old club") and hasText("Can’t be shown here")).assertExists()
+        onNode(card("Old club")).performClick()
+        waitFor(hasTestTag("collection-views-blocked"))
+        onNode(hasTestTag("tracked-card")).assertDoesNotExist()
+    }
+
+    @Test fun aReadyMadeListIsSavedAsOneByRulesAndThatOneIsPinned() = runComposeUiTest(1300, 1200) {
+        val graph = ruled()
+        open(graph)
+        openRuled()
+        onNode(card("Top rated")).performMouseInput { rightClick() }
+        onNode(hasText("Save list")).performClick()
+        waitUntilDoesNotExist(hasText("Ready-made"), 10_000)
+        waitFor(card("Top rated"))
+        onNode(card("Top rated")).performMouseInput { rightClick() }
+        onNode(hasText("Pin list")).performClick()
+        waitFor(card("Top rated") and hasContentDescription("Pinned"))
+        assertEquals(1, runBlocking { graph.tracking.pinnedRules().first { it.isNotEmpty() } }.size)
+    }
+
+    @Test fun theFilterEditorOffersWhatTheCachedSeriesSayOfTheWorks() = runComposeUiTest(1300, 1600) {
+        val graph = library()
+        runBlocking { graph.db.channelCache().put(ChannelCacheEntry("x", "a", "series", """{"id":"a","title":"Alpha","url":"https://x.example.com/a","type":"video","genres":["Mystery"]}""", 1)) }
+        open(graph)
+        waitFor(work("Alpha"))
+        onNodeWithTag("collection-filter-action").performClick()
+        waitFor(hasText("Mystery"))
     }
 }

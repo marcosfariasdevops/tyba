@@ -4,6 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -110,5 +113,19 @@ class ListsTest {
         val dst = graph()
         dst.backup.restore(src.backup.export())
         assertEquals(mapOf("Later" to ListMark(madeAtMillis = 1_000), "Cozy" to ListMark(pinned = true, madeAtMillis = 1_000)), dst.marks { it.size == 2 })
+    }
+
+    @Test fun aListByRulesIsPinnedByItsViewAndTheTwoGoTogether() = runBlocking {
+        val g = graph()
+        val views = g.get<SavedViewRepository>()
+        val id = views.create(ViewSurface.COLLECTION, "Cozy", ViewQuery())
+        g.tracking.pinRules(id, true)
+        assertEquals(setOf(id), g.tracking.pinnedRules().first { it.isNotEmpty() })
+        assertEquals(emptyMap(), g.marks { true }, "the pin of a view is no hand-made list")
+        g.tracking.pinRules(id, false)
+        g.tracking.pinnedRules().first { it.isEmpty() }
+        g.tracking.pinRules(id, true)
+        views.delete(ViewSurface.COLLECTION, id)
+        assertEquals(emptySet(), g.tracking.pinnedRules().first { it.isEmpty() })
     }
 }
