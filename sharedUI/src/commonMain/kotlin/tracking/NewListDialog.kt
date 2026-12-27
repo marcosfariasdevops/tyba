@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -69,6 +70,8 @@ private const val MATCH_COVERS = 5
 
 private val MatchCoverWidth = 48.dp
 
+private val PicksSaver = listSaver<FacetSelection, String>({ it.toLines() }) { facetSelectionOf(it) }
+
 /**
  * Names a new list and says what fills it (docs/ui.md): the user, or the rules picked here over the works of [collection], whose matches it counts and shows.
  * [onCreate] takes the name and the rules, null for a list made by hand.
@@ -77,8 +80,7 @@ private val MatchCoverWidth = 48.dp
 internal fun NewListDialog(collection: TrackingUiState, onCreate: (String, FacetSelection?) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var byRules by rememberSaveable { mutableStateOf(false) }
-    var lines by rememberSaveable { mutableStateOf(ArrayList<String>()) }
-    val picks = remember(lines) { facetSelectionOf(lines) }
+    var picks by rememberSaveable(stateSaver = PicksSaver) { mutableStateOf(FacetSelection()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.lists_new)) },
@@ -89,7 +91,7 @@ internal fun NewListDialog(collection: TrackingUiState, onCreate: (String, Facet
                     SegmentedButton(!byRules, { byRules = false }, SegmentedButtonDefaults.itemShape(0, 2), Modifier.testTag("new-list-hand")) { Text(stringResource(Res.string.lists_pick_by_hand), maxLines = 1) }
                     SegmentedButton(byRules, { byRules = true }, SegmentedButtonDefaults.itemShape(1, 2), Modifier.testTag("new-list-rules")) { Text(stringResource(Res.string.lists_by_rules), maxLines = 1) }
                 }
-                if (byRules) Rules(collection, picks) { lines = ArrayList(it.toLines()) }
+                if (byRules) Rules(collection, picks) { picks = it }
             }
         },
         confirmButton = {
