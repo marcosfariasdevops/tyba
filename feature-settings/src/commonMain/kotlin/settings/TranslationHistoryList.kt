@@ -134,7 +134,6 @@ internal fun HistoryList(state: TranslationHistoryState, events: TranslationHist
     val sfw = LocalSfwSwitch.current
     val rows = remember(state.page, gate) { state.page.entries.filter { gate.visibilityOf(it) != ContentVisibility.HIDE } }
     val none = state.page.entries.isEmpty()
-    val untouched = state.filter == HistoryFilter()
     when {
         state.failed -> EmptyState(
             Icons.Default.Warning,
@@ -144,7 +143,7 @@ internal fun HistoryList(state: TranslationHistoryState, events: TranslationHist
             title = stringResource(SettingsRes.string.ai_history_error),
         )
 
-        none && untouched && !state.loading -> EmptyState(
+        state.page.total == 0 && !state.loading -> EmptyState(
             Icons.Default.Translate,
             stringResource(SettingsRes.string.ai_history_empty_body),
             actionLabel = stringResource(CoreRes.string.ai_what),
@@ -230,7 +229,9 @@ private fun FilterChips(state: TranslationHistoryState, events: TranslationHisto
         filter.key?.let { AppliedChip(keyLabel(it)) { events.applyFilter(filter.copy(key = null)) } }
         filter.field?.let { AppliedChip(fieldsLabel(it)) { events.applyFilter(filter.copy(field = null)) } }
         filter.work?.let { AppliedChip(workLabel(it)) { events.applyFilter(filter.copy(work = null)) } }
-        if (!wide) {
+        // why: with every part set no other chip opens the editor
+        val full = filter.dates != null && filter.providerId != null && filter.model != null && filter.key != null && filter.work != null
+        if (!wide || full) {
             FilterChip(
                 false,
                 events::editFilters,

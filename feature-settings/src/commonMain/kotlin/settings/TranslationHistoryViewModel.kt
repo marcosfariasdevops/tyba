@@ -134,6 +134,8 @@ class TranslationHistoryViewModel(
 
     override fun search(query: String) {
         mutableState.update { it.copy(filter = it.filter.copy(query = query)) }
+        // why: the editor counts with the search that applies with it
+        state.value.draft?.let { draft(it.copy(query = query)) }
         typing?.cancel()
         typing = viewModelScope.launch {
             delay(TYPING_MILLIS)
@@ -159,8 +161,7 @@ class TranslationHistoryViewModel(
     }
 
     override fun applyDraft() {
-        // why: the search field stays in reach while the editor is open, so its text now is the one to keep
-        state.value.draft?.let { applyFilter(it.copy(query = state.value.filter.query)) }
+        state.value.draft?.let(::applyFilter)
         closeFilters()
     }
 
@@ -226,7 +227,8 @@ class TranslationHistoryViewModel(
         typing?.cancel()
         val now = state.value
         val next = Ask(now.filter.asked(), now.order, attempt = ask.value.attempt)
-        if (next == ask.value) return
+        // why: the same list with more of it read is not cut back to its first page
+        if (next == ask.value.copy(limit = next.limit)) return
         mutableState.update { it.copy(loading = true) }
         ask.value = next
     }
