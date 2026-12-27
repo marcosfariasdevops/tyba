@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.cash.turbine.test
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -684,6 +685,14 @@ class ManagerTest {
         t.lib.prefs.restoreRemovedDownload(removed.key)
         t.m.archiveWatched(item("1"), 480, false)
         assertEquals(DownloadKind.ARCHIVE, t.row("1").kind)
+    }
+
+    // why: the list of removed ones goes through the content gate, and the row that knew the rating is gone
+    @Test fun aRemovedItemKeepsItsRating() = runTest {
+        val t = Env()
+        t.m.download(item("1").copy(contentRating = ContentRating.EROTICA))
+        t.m.delete("ext", "1")
+        assertEquals(ContentRating.EROTICA, t.lib.prefs.prefValue(RemovedDownloadsPref).single().contentRating)
     }
 
     @Test fun archiveRulesSkipAndShapeArchivesButNotManualDownloads() = runTest {

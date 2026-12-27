@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,7 +68,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.watchTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_average_line
@@ -93,6 +96,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_today
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_open
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -120,7 +124,7 @@ private fun channelColors(): List<Color> = if (MaterialTheme.colorScheme.surface
 @Composable
 private fun channelColor(index: Int): Color = channelColors().getOrElse(index) { MaterialTheme.colorScheme.outlineVariant }
 
-private data class Slice(val name: String?, val millis: Long, val percent: Int, val color: Color, val other: Boolean)
+private data class Slice(val name: String?, val millis: Long, val percent: Int, val color: Color, val other: Boolean, val blurred: Boolean)
 
 private data class Bar(val label: String, val description: String, val millis: Long)
 
@@ -244,7 +248,7 @@ private fun Breakdown(s: WatchStats, period: StatsPeriod, report: StatsReport, w
     val colors = channelColors()
     val other = MaterialTheme.colorScheme.outlineVariant
     val slices = remember(report, colors) {
-        report.slices.mapIndexed { i, x -> Slice(x.channel?.name, x.watchedMillis, x.percent, if (x.isOther) other else colors[i], x.isOther) }
+        report.slices.mapIndexed { i, x -> Slice(x.channel?.name, x.watchedMillis, x.percent, if (x.isOther) other else colors[i], x.isOther, x.channel?.blurred == true) }
     }
     val otherLabel = stringResource(Res.string.stats_other)
     val noChannel = stringResource(Res.string.stats_no_channel)
@@ -261,7 +265,7 @@ private fun Breakdown(s: WatchStats, period: StatsPeriod, report: StatsReport, w
             slices.forEach { x ->
                 Row(Modifier.padding(vertical = 3.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).background(x.color, CircleShape))
-                    Text(x.label(), Modifier.weight(1f).padding(start = Spacing.sm), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ChannelName(x.label(), x.blurred && x.name != null, Modifier.weight(1f).padding(start = Spacing.sm), MaterialTheme.typography.bodyMedium)
                     Muted("${x.percent}%")
                 }
             }
@@ -352,6 +356,14 @@ private fun Timeline(report: StatsReport, wide: Boolean) {
     if (daily) Muted(stringResource(Res.string.stats_average_line), Modifier.padding(top = Spacing.xs))
 }
 
+/** A channel's name, or with [blurred] its dots, which a screen reader hears as a blurred card. */
+@Composable
+private fun ChannelName(name: String, blurred: Boolean, modifier: Modifier, style: TextStyle) {
+    val label = stringResource(CoreRes.string.sfw_blurred)
+    val spoken = if (blurred) Modifier.clearAndSetSemantics { contentDescription = label } else Modifier
+    Text(if (blurred) name.masked() else name, modifier.then(spoken).sfwBlur(blurred), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
 @Composable
 private fun ChannelRow(c: ChannelStats, color: Color, percent: Int, top: Long, onClick: (() -> Unit)?) {
     val click = if (onClick == null) {
@@ -367,7 +379,7 @@ private fun ChannelRow(c: ChannelStats, color: Color, percent: Int, top: Long, o
         Box(Modifier.size(12.dp).background(color, CircleShape))
         Column(Modifier.weight(1f).padding(start = Spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(c.name ?: stringResource(Res.string.stats_no_channel), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ChannelName(c.name ?: stringResource(Res.string.stats_no_channel), c.blurred && c.name != null, Modifier.weight(1f), MaterialTheme.typography.bodyLarge)
                 Text(watchTime(c.watchedMillis), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             }
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {

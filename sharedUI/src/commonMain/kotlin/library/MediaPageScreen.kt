@@ -85,7 +85,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
@@ -93,6 +92,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownPreviews
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.watchTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.bytes
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.ArtistCard
@@ -227,7 +228,7 @@ internal fun MediaPageScreen(
     val gate = LocalContentGate.current
     val collection = remember(stored, gate) { stored.shown(gate) }
     val body = remember(state, collection, width, gate) {
-        val shown = state.shown.copy(creators = state.shown.creators.filter { gate.visibility(it.source, null, it.creatorId) != ContentVisibility.HIDE })
+        val shown = state.shown.copy(creators = state.shown.creators.filter { gate.visibility(it) != ContentVisibility.HIDE })
         MediaPageBody(family, state.copy(shown = shown), collection, onStatus, viewModel.menu, viewModel::pick, width, onPlay, playlists::open)
     }
     val kept = state.kept
@@ -473,16 +474,14 @@ private fun AlbumCard(body: MediaPageBody, work: TrackedWork, modifier: Modifier
 @Composable
 private fun CreatorCard(creator: Subscription) {
     val nav = LocalShell.current.nav
-    val blurred = LocalContentGate.current.visibility(creator.source, null, creator.creatorId) == ContentVisibility.BLUR
+    val blurred = LocalContentGate.current.visibility(creator) == ContentVisibility.BLUR
     ArtistCard(creator.name, creator.avatar, creator.source, blurred, Modifier.testTag("media-creator")) { nav.openSubscription(creator) }
 }
 
 @Composable
 private fun PlaylistCover(playlist: PlaylistSummary, body: MediaPageBody, modifier: Modifier = Modifier) {
-    val gate = LocalContentGate.current
-    // why: the card is not masked for one of its items, so a cover the gate blurs on its row is left out here
-    val previews = playlist.previews.filter { gate.visibility(it) == ContentVisibility.SHOW }
-    CoverCard(playlistLabel(playlist.playlist), pluralStringResource(Res.plurals.bookmarks_items, playlist.count, playlist.count), { body.onPlaylist(playlist.playlist.id) }, modifier) { art ->
+    val previews = playlist.shownPreviews()
+    CoverCard(playlist.shownLabel(), pluralStringResource(Res.plurals.bookmarks_items, playlist.count, playlist.count), { body.onPlaylist(playlist.playlist.id) }, modifier) { art ->
         Mosaic(previews.map { it.thumbnail }, Icons.AutoMirrored.Filled.PlaylistPlay, art, previews.map { it.source })
     }
 }

@@ -111,7 +111,7 @@ public fun buildSource(
         url = s.url, kind = s.kind, audioUrl = audioUrl, headers = streams.playerHeaders,
         subtitles = streams.subtitles + listOfNotNull(extraSubtitle), live = live, maxHeight = maxHeight, maxAudioBitsPerSecond = audioQuality.maxBitrate, audioLanguage = audioLanguage,
         audioOnly = audioOnly, startMillis = if (live) 0 else startMillis,
-        title = item.title, artist = item.creatorName, artworkUrl = item.thumbnail,
+        title = item.title, artist = item.creatorName, artworkUrl = item.thumbnail, item = item,
     )
 
     val audio = bestAudio(streams, audioLanguage, audioQuality.maxBitrate)
