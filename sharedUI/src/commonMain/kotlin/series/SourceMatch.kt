@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,7 +71,8 @@ internal fun SourceMatchDialog(
     confirmButton: @Composable (known: Boolean) -> Unit,
 ) {
     var preview by remember(source) { mutableStateOf<SourcePreview?>(null) }
-    LaunchedEffect(source) { preview = load() }
+    val now by rememberUpdatedState(load)
+    LaunchedEffect(source) { preview = now() }
     AdaptiveDialog(
         title,
         onDismiss,
