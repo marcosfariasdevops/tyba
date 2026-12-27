@@ -56,7 +56,7 @@ class FeedTextSearchTest {
     private suspend fun TestGraph.reference(text: String): List<String> = db.useReaderConnection { c ->
         c.usePrepared(
             "SELECT f.itemId FROM feed_items f WHERE NOT EXISTS (SELECT 1 FROM json_each(?1) w WHERE " +
-                "(f.title || char(10) || f.creatorName || char(10) || COALESCE(json_extract(f.episode, '$.seriesTitle'), '')) NOT GLOB w.value) " +
+                "(f.title || char(10) || f.creatorName || char(10) || COALESCE(json_extract(f.episode, '$.seriesTitle'), '')) NOT GLOB w.key) " +
                 "ORDER BY f.publishedAtMillis DESC, f.source, f.itemId",
         ) { st ->
             st.bindText(1, TextSearch(text).globs())
@@ -80,7 +80,8 @@ class FeedTextSearchTest {
             lib.db.feed().upsertAll(items)
             var found = 0
             repeat(250) {
-                val text = List(1 + random.nextInt(3) / 2) { random.word(items) }.joinToString(" ")
+                // why: no NUL in a word, where GLOB would end the pattern; nothing types one
+                val text = List(1 + random.nextInt(3) / 2) { random.word(items) }.joinToString(" ").replace(NUL, "")
                 found += lib.assertSame(text)
             }
             assertTrue(found > 250, "$found")
