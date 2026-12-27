@@ -191,20 +191,27 @@ class JlibtorrentEngineTest {
     }
 
     // why: libtorrent reports a full disk another way than other failures, and stays in that state by itself
-    @Test fun aTorrentThatFilledTheDiskGoesOnOnceThereIsRoom() = session(TorrentRoute.Direct) { engine ->
+    @Test fun aTorrentThatFilledTheDiskGoesOnOnceThereIsRoom() = goesOnAfterAFullDisk(swarm)
+
+    // why: libtorrent does not say that the last few KB of a write found no room, and refuses who sent them as if they had sent them damaged
+    @Test fun aSmallFileThatFilledTheDiskGoesOnOnceThereIsRoom() = Swarm(1_000).use(::goesOnAfterAFullDisk)
+
+    private fun goesOnAfterAFullDisk(swarm: Swarm) {
         val full = Paths.get("/dev/full")
         assumeTrue(Files.exists(full))
-        val torrent = engine.open(link)
-        val (one, two) = torrent.files()
-        val place = folder.resolve("data/${torrent.id}/${one.path}")
-        Files.createDirectories(place.parent)
-        Files.createSymbolicLink(place, full)
-        val target = folder.toOkioPath() / "one.bin"
-        assertFailsWith<TorrentDiskException> { torrent.download(one, target) }
-        Files.delete(place)
-        for (file in listOf(one, two)) {
-            torrent.download(file, target)
-            assertContentEquals(contents.getValue(file.path), target.toFile().readBytes())
+        val place = folder.resolve("data/${swarm.id}/${swarm.contents.keys.first()}")
+        session(TorrentRoute.Direct, JlibtorrentEngine { if (Files.isSymbolicLink(place)) 0 else it.usableSpace }) { engine ->
+            val torrent = engine.open(swarm.link)
+            val (one, two) = torrent.files()
+            Files.createDirectories(place.parent)
+            Files.createSymbolicLink(place, full)
+            val target = folder.toOkioPath() / "one.bin"
+            assertFailsWith<TorrentDiskException> { torrent.download(one, target) }
+            Files.delete(place)
+            for (file in listOf(one, two)) {
+                torrent.download(file, target)
+                assertContentEquals(swarm.contents.getValue(file.path), target.toFile().readBytes())
+            }
         }
     }
 
