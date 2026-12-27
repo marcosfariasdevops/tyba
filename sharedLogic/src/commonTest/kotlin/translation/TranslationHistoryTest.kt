@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
 import androidx.room.Room
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BackupRole
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncRole
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
@@ -9,8 +12,17 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TranslationHistoryTest {
+    @Test fun historyAndCacheAreLocalAndExcludedFromBackup() {
+        for (name in listOf("translation_history", "translation_cache")) {
+            val table = Tables.all.single { it.name == name }
+            assertTrue(table.backup is BackupRole.Left)
+            assertTrue(table.sync is SyncRole.Local)
+        }
+    }
+
     @Test fun historyKeepsAttributionAndDeletingItRemovesItsCachedResult() = runBlocking {
         val db = Room.databaseBuilder<TybaDatabase>(tempFile("translation", ".db", exists = false).toString()).tyba()
         try {
