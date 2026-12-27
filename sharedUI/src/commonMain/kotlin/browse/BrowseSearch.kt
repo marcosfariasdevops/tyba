@@ -223,7 +223,18 @@ private fun rememberOpening(expanded: Boolean, expand: () -> Unit): Opening {
     }
     LaunchedEffect(expanded) { if (expanded) pressed = false }
     return Opening(interactions) { openNow ->
-        val field = Modifier
+        // why: a screen reader's click opens the closed bar; in the open view it stays the field's own
+        val click = if (openNow) {
+            Modifier
+        } else {
+            Modifier.semantics {
+                onClick {
+                    open()
+                    true
+                }
+            }
+        }
+        Modifier
             .pointerInput(Unit) {
                 // why: the initial pass, so the field may take focus by the time it sees the same press
                 awaitEachGesture {
@@ -232,17 +243,7 @@ private fun rememberOpening(expanded: Boolean, expand: () -> Unit): Opening {
                 }
             }
             .focusProperties { canFocus = !touch || openNow || pressed }
-        // why: a screen reader's click opens the closed bar; in the open view it stays the field's own
-        if (openNow) {
-            field
-        } else {
-            field.semantics {
-                onClick {
-                    open()
-                    true
-                }
-            }
-        }
+            .then(click)
     }
 }
 
