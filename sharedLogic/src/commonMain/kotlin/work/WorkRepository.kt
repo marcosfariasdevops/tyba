@@ -70,7 +70,7 @@ private const val SEPARATE_PREFIX = "work.separate."
 
 /** That the user keeps two series apart, by their [linkPairKey][io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.linkPairKey]. */
 // why: a settings row for each pair, so two devices that keep two pairs apart keep both answers
-private fun separatePref(pair: String): Pref<Boolean> = boolPref(SEPARATE_PREFIX + pair, PrefScope.SYNCED, false)
+internal fun separatePref(pair: String): Pref<Boolean> = boolPref(SEPARATE_PREFIX + pair, PrefScope.SYNCED, false)
 
 /** [WorkRepository] over the tables of [db], the lists the sources give ([series]) and the media links. */
 internal class RoomWorkRepository(
