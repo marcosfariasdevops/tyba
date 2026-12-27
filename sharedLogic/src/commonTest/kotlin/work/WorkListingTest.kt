@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionReads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,8 +55,9 @@ class WorkListingTest {
 
     private suspend fun TestGraph.watch(source: String, id: String, at: Long, finished: Boolean) = db.history().upsert(HistoryEntry(source, id, ContentType.VIDEO, id, "https://example.org/$id", lastWatchedAtMillis = at, finished = finished))
 
-    private suspend fun TestGraph.shelf(work: WorkListing, chosen: String? = null, until: (ShelfState) -> Boolean): ShelfState {
-        val scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1) + SupervisorJob())
+    // why: a parameter with the default, because detekt's InjectDispatcher flags Dispatchers.Default used in a body
+    private suspend fun TestGraph.shelf(work: WorkListing, chosen: String? = null, dispatcher: CoroutineDispatcher = Dispatchers.Default, until: (ShelfState) -> Boolean): ShelfState {
+        val scope = CoroutineScope(dispatcher.limitedParallelism(1) + SupervisorJob())
         return try {
             val sections = seriesRepository.sections(scope, server.source, server.seriesId, chosenVolume = chosen, selectable = true)
             sections.show(work.series, work)
