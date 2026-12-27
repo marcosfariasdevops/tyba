@@ -24,8 +24,9 @@ internal data class Shown(
  * [contested]: two were made or renamed to the name since everything was last synced, so a merge is still to come. [deleted]: a delete
  * happened since then, so another device may not know of it yet. [renamed]: one was renamed since then, so another device may still
  * have it under the old name, where a merge looks like a plain delete (docs/sync.md: an edit racing a same-name merge).
- * [shaky]: it took a name another was renamed away from or deleted under since then, or left a name another then took, so a device
- * that has not heard may merge the two, either way round by their ids, and a delete or a newer name then takes both (#2128).
+ * [shaky]: it took a name another was renamed away from since then, or left a name another then took, so a device that has not heard may
+ * merge the two, either way round by their ids, and a delete or a newer name then takes both. So does a change to one that was deleted, made by
+ * a device that has not heard of it, once another took its name ([heirs]).
  */
 internal class Family(val box: Box, var name: String, var here: Boolean?) {
     var contested = false
@@ -33,8 +34,8 @@ internal class Family(val box: Box, var name: String, var here: Boolean?) {
     var renamed = false
     var shaky = false
 
-    /** Edited after a delete elsewhere, which brought it back. */
-    var revived = false
+    /** Those that took its name after it was deleted, since everything was last synced. */
+    val heirs = mutableSetOf<Family>()
 }
 
 /** [fresh]: put or taken out since everything was last synced, so not every device knows. */
@@ -61,9 +62,6 @@ private class ModelRow(val channel: String, var here: Boolean?) {
     var fresh = true
 }
 
-/** A row of [table] that names [value], on which the devices may differ for good. */
-internal data class Excused(val table: String, val value: String)
-
 /**
  * What the devices must hold once synced, kept from what people did and saw. Actions are stamped in the order the history takes them,
  * so the later of two wins; where the app's own rules let a race go either way (a delete against an edit or a merge), it expects neither.
@@ -74,10 +72,6 @@ internal class SyncModel {
     /** Channels unfollowed since everything was last synced. */
     private val unfollowed = mutableSetOf<String>()
     private val feed = mutableMapOf<String, ModelRow>()
-
-    /** Channels brought back since everything was last synced. */
-    private val revivedChannels = mutableSetOf<String>()
-    private val excused = mutableSetOf<Excused>()
     private val history = mutableMapOf<String, Long?>()
     private val families = mutableListOf<Family>()
 
@@ -99,15 +93,18 @@ internal class SyncModel {
     private fun takes(f: Family, name: String) {
         val gone = deletedLately(f.box, name)
         f.contested = gone.isNotEmpty()
-        val left = vacated[f.box to nameKey(name)].orEmpty() - f
-        if (gone.isEmpty() && left.isEmpty()) return
-        // why: a device that has not heard of the delete can still change the deleted one, after another merged it into this one
-        gone.forEach { it.shaky = true }
-        for (raced in left + f) {
-            raced.shaky = true
-            raced.here = null
-        }
+        gone.forEach { it.heirs += f }
         for (link in gone.flatMap { holding(it) }) link.here = null
+        val left = vacated[f.box to nameKey(name)].orEmpty() - f
+        if (left.isNotEmpty()) (left + f).forEach { shake(it) }
+    }
+
+    /** [f] and those that took its name after a delete may each be there or not. */
+    private fun shake(f: Family) {
+        if (f.shaky) return
+        f.shaky = true
+        f.here = null
+        f.heirs.forEach { shake(it) }
     }
 
     private fun family(box: Box, id: Long) = checkNotNull(byId[box to id]) { "The model knows no $box $id" }
@@ -135,7 +132,7 @@ internal class SyncModel {
         f.here = true
         if (nameKey(f.name) != nameKey(name)) vacated.getOrPut(f.box to nameKey(f.name)) { mutableSetOf() } += f
         takes(f, name)
-        if (revived) f.revived = true
+        f.heirs.forEach { shake(it) }
         if (f.shaky) f.here = null
         f.name = name
         f.renamed = true
@@ -159,9 +156,12 @@ internal class SyncModel {
     /** A device deletes the one with [id], in which it saw [seen] (items or channels), and for a playlist in the folders [filedIn]. */
     fun delete(box: Box, id: Long, seen: Set<Any>, filedIn: Set<Family> = emptySet()) {
         val f = family(box, id)
-        linksOf(box).filter { it.family === f }.forEach { it.here = if (it.child in seen && !f.contested) false else null }
-        linksOf(Box.FOLDER).filter { it.child === f }.forEach { it.here = if (it.family in filedIn && !f.contested) false else null }
+        // why: a device that has one of the same name moves what a deleted one held there (docs/sync.md)
+        val moved = f.contested || f.heirs.isNotEmpty()
+        linksOf(box).filter { it.family === f }.forEach { it.here = if (it.child in seen && !moved) false else null }
+        linksOf(Box.FOLDER).filter { it.child === f }.forEach { it.here = if (it.family in filedIn && !moved) false else null }
         holding(f).forEach { it.fresh = true }
+        f.heirs.forEach { shake(it) }
         f.here = if (f.contested) null else false
         f.deleted = true
     }
@@ -193,7 +193,6 @@ internal class SyncModel {
     fun channel(id: String, name: String) {
         channels[id] = ModelChannel(true, name)
         if (id in unfollowed) {
-            revivedChannels += id
             linksOf(Box.GROUP).filter { it.child == id }.forEach { it.here = null }
             feed.values.filter { it.channel == id }.forEach { it.here = null }
         }
@@ -219,34 +218,6 @@ internal class SyncModel {
 
     fun unwatched(item: String) {
         history[item] = null
-    }
-
-    /**
-     * What may differ between the devices: what was put in something deleted on one and edited on another before the delete reached
-     * it. The device that deleted drops it for want of the parent and may never be sent it again (#2152). Its rows are no longer expected.
-     */
-    fun excuse(): Set<Excused> {
-        for (f in families.filter { it.revived }) {
-            for (link in holding(f).filter { it.fresh }) {
-                val box = link.family.box
-                val child = link.child
-                when {
-                    child !is Family -> excused += Excused(if (box == Box.PLAYLIST) "playlist_items" else "group_members", "\"$child\"")
-                    else -> byId.filterValues { it === child }.keys.forEach { excused += Excused("playlist_folder_members", it.second.toString()) }
-                }
-                linksOf(box).remove(link)
-            }
-        }
-        val rows = feed.filterValues { it.fresh && it.channel in revivedChannels }.keys.toList()
-        rows.forEach {
-            excused += Excused("feed_items", "\"$it\"")
-            feed.remove(it)
-        }
-        for (link in linksOf(Box.GROUP).filter { it.fresh && it.child in revivedChannels }) {
-            excused += Excused("group_members", "\"${link.child}\"")
-            linksOf(Box.GROUP).remove(link)
-        }
-        return excused
     }
 
     /** Checks synced devices against the model and settles every race with what they hold; returns what is wrong. */
@@ -289,12 +260,11 @@ internal class SyncModel {
             it.deleted = false
             it.renamed = false
             it.shaky = false
+            it.heirs.clear()
         }
         vacated.clear()
         links.values.flatten().forEach { it.fresh = false }
         feed.values.forEach { it.fresh = false }
-        families.forEach { it.revived = false }
-        revivedChannels.clear()
         return wrong
     }
 
