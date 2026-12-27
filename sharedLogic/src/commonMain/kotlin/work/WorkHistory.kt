@@ -24,7 +24,7 @@ internal class WorkHistory(private val here: WorkKey, private val rows: List<His
 
     /**
      * How far the entry [itemId] of this source is, whose own row is [own]: finished when any source has it finished, and an episode as far as it was last left on any. A
-     * page or a place in a text stays with its source.
+     * page or a place in a text stays with its source, and so does when it was watched: 0 for never here, so the copy watched last is told from the others.
      */
     fun reading(itemId: String, entry: EntryRef, own: HistoryEntry?): HistoryEntry? {
         if (own?.finished == true) return own
@@ -35,7 +35,7 @@ internal class WorkHistory(private val here: WorkKey, private val rows: List<His
             there.any { it.type == ContentType.VIDEO } -> (there + listOfNotNull(own)).maxBy { it.lastWatchedAtMillis }
             else -> own
         }
-        return row?.copy(source = here.source, itemId = itemId, entry = entry)
+        return row?.copy(source = here.source, itemId = itemId, entry = entry, lastWatchedAtMillis = own?.lastWatchedAtMillis ?: 0)
     }
 
     /** [SectionReads] of each of this source's [sections]; an entry read on another source is of the section with its number, or of the only one. */
