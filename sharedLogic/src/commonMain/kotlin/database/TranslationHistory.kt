@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -11,6 +12,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -41,6 +43,11 @@ public data class TranslationHistory(
     val workUrl: String? = null,
     /** The work's age rating, so SFW mode and the age limit cover its row as they cover the work. */
     val contentRating: ContentRating? = null,
+    /** The series, section and number when the work is an entry of one, an episode or a chapter. Opened without it, it has no next one and drops out of its series in the watch history. */
+    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
+    /** Who made the work. What is opened from here writes its watch history anew, which would lose its channel without them. */
+    val creatorId: String? = null,
+    val creatorName: String? = null,
 ) {
     init {
         require(
@@ -74,7 +81,7 @@ public interface TranslationHistoryDao {
     @Query("SELECT h.* FROM translation_history h INNER JOIN translation_cache c ON c.historyId = h.id WHERE c.cacheKey = :cacheKey")
     public suspend fun cached(cacheKey: String): TranslationHistory?
 
-    /** The filters of [page]; one that is null, false or true for [anyType] lets everything through. [title] is searched in the name of the work and in both texts of a title. */
+    /** The filters of [page]; one that is null, false or true for [anyType] lets everything through. [series] is whether to keep whole series and their entries, or only the rest. [title] is searched in the name of the work and in both texts of a title. */
     @Query("SELECT * FROM translation_history WHERE $HISTORY_FILTER ORDER BY CASE WHEN :oldestFirst THEN createdAtMillis ELSE -createdAtMillis END, id DESC LIMIT :limit OFFSET :offset")
     public suspend fun page(
         providerId: String? = null,
@@ -83,7 +90,7 @@ public interface TranslationHistoryDao {
         credentialAlias: String? = null,
         keyless: Boolean = false,
         title: String? = null,
-        workKind: String? = null,
+        series: Boolean? = null,
         anyType: Boolean = true,
         types: List<String> = emptyList(),
         afterMillis: Long? = null,
@@ -102,7 +109,7 @@ public interface TranslationHistoryDao {
         credentialAlias: String? = null,
         keyless: Boolean = false,
         title: String? = null,
-        workKind: String? = null,
+        series: Boolean? = null,
         anyType: Boolean = true,
         types: List<String> = emptyList(),
         afterMillis: Long? = null,
@@ -130,7 +137,7 @@ public interface TranslationHistoryDao {
     @Query("SELECT providerId AS id, provider AS name FROM translation_history GROUP BY providerId HAVING MAX(createdAtMillis) IS NOT NULL ORDER BY name, id")
     public suspend fun providers(): List<HistoryProvider>
 
-    @Query("SELECT DISTINCT workKind, workType FROM translation_history WHERE workType IS NOT NULL")
+    @Query("SELECT DISTINCT workKind, workType, episode IS NOT NULL AS isEntry FROM translation_history WHERE workType IS NOT NULL")
     public suspend fun works(): List<HistoryWork>
 
     @Query("SELECT DISTINCT model FROM translation_history ORDER BY model")
@@ -153,13 +160,16 @@ public interface TranslationHistoryDao {
 /** A provider with entries in the history, by the last name it had. */
 public data class HistoryProvider(val id: String, val name: String)
 
-/** A kind and type of work with entries in the history. */
-public data class HistoryWork(val workKind: String, val workType: ContentType)
+/** A kind and type of work with translations in the history; [isEntry] is whether it is an entry of a series. */
+public data class HistoryWork(val workKind: String, val workType: ContentType, val isEntry: Boolean = false)
 
 /** [count] translations with the last one at [lastAtMillis], and [savedBytes] of text that shows again without a request. */
 public data class HistorySummary(val count: Int = 0, val lastAtMillis: Long? = null, val savedBytes: Long = 0)
 
-/** The requests sent on one [day] (`2026-05-18`) with one [model] of a provider, failed ones and tests included. */
+/**
+ * The requests sent on one [day] (`2026-05-18`) with one [model] of a provider, failed ones and tests included. [model] is the one asked for, since a failed request names no
+ * other, while [TranslationHistory.model] is the one that answered. The tests of a draft that is not saved go by a [providerId] that no saved provider has.
+ */
 @Entity(tableName = "translation_usage", primaryKeys = ["day", "providerId", "model"])
 public data class UsageDay(val day: String, val providerId: String, val provider: String, val model: String, val requests: Int)
 
@@ -188,5 +198,5 @@ private const val HISTORY_FILTER = "(:providerId IS NULL OR providerId = :provid
     "AND (:credentialAlias IS NULL OR credentialAlias = :credentialAlias) AND (NOT :keyless OR credentialAlias IS NULL) " +
     "AND (:title IS NULL OR instr(lower(titleReference), lower(:title)) > 0 " +
     "OR (field = 'title' AND (instr(lower(sourceText), lower(:title)) > 0 OR instr(lower(result), lower(:title)) > 0))) " +
-    "AND (:workKind IS NULL OR workKind = :workKind) AND (:anyType OR workType IN (:types)) " +
+    "AND (:series IS NULL OR (workKind = 'series' OR episode IS NOT NULL) = :series) AND (:anyType OR workType IN (:types)) " +
     "AND (:afterMillis IS NULL OR createdAtMillis >= :afterMillis) AND (:beforeMillis IS NULL OR createdAtMillis <= :beforeMillis)"

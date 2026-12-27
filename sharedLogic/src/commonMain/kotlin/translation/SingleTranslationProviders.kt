@@ -12,7 +12,7 @@ import kotlin.time.TimeSource
 
 /**
  * [TranslationProviders] over the one provider of [TranslationProvider], which is always the one in use. To save it for an outside service is to allow it, a test asks the
- * saved provider whatever the draft says, and no health is kept.
+ * saved provider whatever the draft says, and no health is kept. A removed key leaves a provider that asks for none.
  */
 internal class SingleTranslationProviders(private val prefs: PrefStore, private val provider: TranslationProvider) : TranslationProviders {
     override val saved: Flow<List<SavedProvider>> = prefs.pref(TranslationAccountPref).distinctUntilChanged().map { listOfNotNull(provider.configuration()?.saved()) }

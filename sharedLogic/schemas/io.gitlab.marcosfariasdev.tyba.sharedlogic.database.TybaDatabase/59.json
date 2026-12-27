@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 59,
-    "identityHash": "8495a7fd5d05845d31d89c09a4ddb238",
+    "identityHash": "9b33d77b527ef0c976e8f5ac3e910290",
     "entities": [
       {
         "tableName": "subscriptions",
@@ -3465,7 +3465,7 @@
       },
       {
         "tableName": "translation_history",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `source` TEXT NOT NULL, `workId` TEXT NOT NULL, `workKind` TEXT NOT NULL, `field` TEXT NOT NULL, `titleReference` TEXT NOT NULL, `sourceText` TEXT NOT NULL, `sourceLanguage` TEXT NOT NULL, `targetLanguage` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `provider` TEXT NOT NULL, `model` TEXT NOT NULL, `credentialAlias` TEXT, `credentialVersion` TEXT, `result` TEXT NOT NULL, `providerId` TEXT NOT NULL, `workType` TEXT, `workCover` TEXT, `workUrl` TEXT, `contentRating` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `source` TEXT NOT NULL, `workId` TEXT NOT NULL, `workKind` TEXT NOT NULL, `field` TEXT NOT NULL, `titleReference` TEXT NOT NULL, `sourceText` TEXT NOT NULL, `sourceLanguage` TEXT NOT NULL, `targetLanguage` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `provider` TEXT NOT NULL, `model` TEXT NOT NULL, `credentialAlias` TEXT, `credentialVersion` TEXT, `result` TEXT NOT NULL, `providerId` TEXT NOT NULL, `workType` TEXT, `workCover` TEXT, `workUrl` TEXT, `contentRating` TEXT, `episode` TEXT, `creatorId` TEXT, `creatorName` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -3580,6 +3580,21 @@
             "fieldPath": "contentRating",
             "columnName": "contentRating",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "entry",
+            "columnName": "episode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "creatorId",
+            "columnName": "creatorId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "creatorName",
+            "columnName": "creatorName",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -3684,7 +3699,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8495a7fd5d05845d31d89c09a4ddb238')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9b33d77b527ef0c976e8f5ac3e910290')"
     ]
   }
 }

@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * What is known of a provider's key; the key itself never leaves `sharedLogic`. History keeps [alias] and [version] with each translation.
- * [version] counts the keys this provider has had and never goes back, also after one was removed. [saved] is false once the person removed the key:
- * the provider translates nothing until it gets another one.
+ * [version] counts the keys this provider has had and never goes back, also after one was removed or while the provider asked for none. [saved] is false once the person
+ * removed the key ([TranslationProviders.removeKey]): the provider translates nothing until it gets another one, or is saved as one that asks for none.
  */
 public data class ProviderKey(public val alias: String, public val version: Int, public val saved: Boolean = true)
 
@@ -53,7 +53,7 @@ public data class SavedProvider(
     public val modelName: String = model,
     /** An outside service, reached over HTTPS; false for a server on the person's own network. */
     public val external: Boolean = false,
-    /** Null when it never had a key, as a server that asks for none. */
+    /** Null for a provider that asks for none, also one that had a key before. */
     public val key: ProviderKey? = null,
     /** When the person allowed text to go to this outside service; null while they have not, or took it back. Always null when not [external]. */
     public val allowedAtMillis: Long? = null,
@@ -65,8 +65,8 @@ public data class SavedProvider(
     /** Whether text may go to it now: an outside service needs the person's permission, and a provider whose key was removed needs another. */
     public val ready: Boolean get() = (!external || allowedAtMillis != null) && key?.saved != false
 
-    /** The provider as the form starts with it. */
-    public fun draft(): ProviderDraft = ProviderDraft(id, name, baseUrl, model, modelName, external, key?.takeIf { it.saved }?.let { KeyDraft(it.alias) })
+    /** The provider as the form starts with it. One whose key was removed names it still, so it is not saved as one that asks for none unless the person says so. */
+    public fun draft(): ProviderDraft = ProviderDraft(id, name, baseUrl, model, modelName, external, key?.let { KeyDraft(it.alias) })
 }
 
 /** The key in a form: its name, and the [secret] the person typed; null keeps the saved one, which can only be replaced. */
@@ -158,7 +158,8 @@ public interface TranslationProviders {
 
     /**
      * Adds the provider of [draft], or changes the one with its id. The first one is put in use; another one is not. A typed key of a provider that had one is its next
-     * version. Leaving the key out ([ProviderDraft.key] null) removes a saved one. Consent stays while the host does, and is asked again for another host.
+     * version. Leaving the key out ([ProviderDraft.key] null) makes it a provider that asks for none: a saved key is deleted, [SavedProvider.key] is null, and only the count
+     * of its keys stays, for the next one. Consent stays while the host does, and is asked again for another host.
      */
     public suspend fun save(draft: ProviderDraft): ProviderSave
 
@@ -171,7 +172,7 @@ public interface TranslationProviders {
     /** Gives [id] the key [secret] under the name its key has, as the next version. */
     public suspend fun replaceKey(id: String, secret: String): ProviderSave
 
-    /** Deletes the key of [id] from this device. Its name and version stay ([ProviderKey.saved] is false), for history and for the next key. */
+    /** Deletes the key of [id] from this device. Its name and version stay ([ProviderKey.saved] is false), for history and for the next key, and nothing is translated without one. */
     public suspend fun removeKey(id: String)
 
     /** Allows text to go to the outside service [id] from now on, or takes that back. */
