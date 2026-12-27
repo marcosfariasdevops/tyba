@@ -102,6 +102,19 @@ private fun rowsAt(file: Path, sql: String): List<List<String?>> {
 }
 
 class MigrationTest {
+    @Test fun v58CreatesEmptyTranslationHistoryWithoutLosingExistingData() = runBlocking<Unit> {
+        val file = fileAt(58) {
+            execSQL("INSERT INTO settings (`key`, value) VALUES ('migration-test', 'kept')")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        try {
+            assertEquals(emptyList(), db.translationHistory().page(null, null, null, 10, 0))
+        } finally {
+            db.close()
+        }
+        assertEquals(listOf(listOf("kept")), rowsAt(file, "SELECT value FROM settings WHERE `key` = 'migration-test'"))
+    }
+
     @Test fun v47KeepsHighlightsAndLeavesExistingNotesEmpty() = runBlocking<Unit> {
         val file = fileAt(47) {
             execSQL("INSERT INTO book_highlights (id, source, itemId, startOffset, endOffset, quote, color) VALUES ('id', 'books', 'a', 1, 5, 'text', 'GREEN')")
