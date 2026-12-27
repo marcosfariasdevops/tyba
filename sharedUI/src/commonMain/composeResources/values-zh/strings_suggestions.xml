@@ -16,4 +16,5 @@
     <string name="suggestions_empty">没有建议</string>
     <string name="suggestions_empty_body">看起来是同一作品的内容会显示在这里，可以合并或保持分开。</string>
     <string name="suggestions_kept_empty">没有保持分开的内容</string>
+    <string name="suggestions_again_done">已重新建议：%1$s</string>
 </resources>

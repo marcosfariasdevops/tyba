@@ -171,7 +171,7 @@ internal class RoomWorkRepository(
     private fun <T> read(series: WorkSourceInfo? = null, comparedOnly: Boolean = false, answer: suspend (WorkPool) -> T): Flow<T> {
         // why: a refresh round stamps every follow it checks, and nothing of that is shown here
         val follows = db.subscriptions().observe().map { all -> all.filter { it.kind == SubscriptionKind.SERIES }.map { Subscription(it.source, it.creatorId, it.name, url = it.url, avatar = it.avatar, kind = it.kind) } }.distinctUntilChanged()
-        val tracked = db.tracked().observe().let { rows -> if (comparedOnly) rows.distinctUntilChangedBy { all -> all.map { it.compared() } } else rows }
+        val tracked = db.tracked().observe().let { rows -> if (comparedOnly) rows.distinctUntilChangedBy { all -> all.mapTo(HashSet()) { it.compared() } } else rows }
         val works = combine(tracked, follows, db.workSources().observeAll(), db.linkRows()) { tracked, subscriptions, joined, (links, members) ->
             val linked = mediaLinks(links, members, subscriptions)
             worksOf(tracked, subscriptions, joined, linked) to linked

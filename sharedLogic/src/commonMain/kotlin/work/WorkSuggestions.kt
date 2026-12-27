@@ -74,7 +74,10 @@ internal class WorkPool(
     fun find(key: WorkKey): Work? = works.firstOrNull { it.has(key) }
 
     /** The works that look like another, each pair once, with their types still to compare. [kept]: those the user keeps apart, else the others. */
-    fun alike(kept: Boolean = false): List<Alike> = traits.flatMapIndexed { i, a -> traits.subList(i + 1, traits.size).mapNotNull { b -> alike(a, b, kept) } }
+    fun alike(kept: Boolean = false): List<Alike> {
+        if (kept && separate.isEmpty()) return emptyList()
+        return traits.flatMapIndexed { i, a -> traits.subList(i + 1, traits.size).mapNotNull { b -> alike(a, b, kept) } }
+    }
 
     /** The works that look like the one [key] is a source of, which comes first in each pair. */
     fun alike(key: WorkKey): List<Alike> {

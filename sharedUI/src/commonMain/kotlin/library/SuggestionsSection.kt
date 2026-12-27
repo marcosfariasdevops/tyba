@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.removeWithUndo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.suggestions_again
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.suggestions_again_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.suggestions_comic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.suggestions_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.suggestions_empty_body
@@ -95,11 +96,16 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_select_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_selected
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_selection_clear
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /** From this width of the page its rows have room for their two buttons beside them. */
 private val WideRows = 600.dp
+
+/** The title as the page and its notices say it, masked under SFW mode's blur. */
+private val SuggestionRow.title: String get() = if (blurred) suggestion.into.title.masked() else suggestion.into.title
 
 /** What the page asks of its ViewModel about the rows of these ids. */
 private class SuggestionEvents(val toggle: (String) -> Unit, val join: (Set<String>) -> Unit, val keep: (Set<String>) -> Unit, val again: (SuggestionRow) -> Unit, val open: (Work) -> Unit)
@@ -122,7 +128,12 @@ internal fun SuggestionsScreen(width: Dp, bar: SectionBar, viewModel: Suggestion
             var removed = emptyList<WorkSuggestion>()
             removeWithUndo(notices, scope, kept, undo, { removed = viewModel.keepSeparate(ids) }, { viewModel.suggestAgain(removed) })
         },
-        again = { row -> removeWithUndo(notices, scope, row.suggestion.into.title, undo, { viewModel.suggestAgain(listOf(row.suggestion)) }, { viewModel.keepSeparate(setOf(row.id)) }) },
+        again = { row ->
+            scope.launch {
+                val message = getString(Res.string.suggestions_again_done, row.title)
+                removeWithUndo(notices, this, message, undo, { viewModel.suggestAgain(listOf(row.suggestion)) }, { viewModel.keepSeparate(row.suggestion) })
+            }
+        },
         open = { work -> nav.openSeries(SeriesRoute(work.home.source, work.home.seriesId, work.title, work.sources.firstOrNull()?.poster)) },
     )
     BackHandler(selecting, viewModel::clearSelection)
@@ -231,7 +242,6 @@ private fun SuggestionCard(row: SuggestionRow, state: SuggestionsUiState, wide: 
     val on = row.id in state.selected
     val selecting = state.selected.isNotEmpty()
     val ids = setOf(row.id)
-    val title = if (row.blurred) s.into.title.masked() else s.into.title
     val colors = MaterialTheme.colorScheme
     Surface(
         Modifier.fillMaxWidth().testTag("suggestion-card"),
@@ -250,7 +260,7 @@ private fun SuggestionCard(row: SuggestionRow, state: SuggestionsUiState, wide: 
             if (wide && !kept) Checkbox(on, { events.toggle(row.id) })
             Covers(row)
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(row.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(sourcesLine(s, state.names, wide), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(evidenceLine(s), style = MaterialTheme.typography.bodySmall, color = colors.tertiary)
             }

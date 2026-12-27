@@ -103,6 +103,11 @@ internal class SuggestionsViewModel(
         return chosen
     }
 
+    /** Keeps [suggestion] apart again, the undo of [suggestAgain]: its row has left the page by then, so no id finds it. */
+    suspend fun keepSeparate(suggestion: WorkSuggestion) {
+        works.keepSeparate(listOf(suggestion))
+    }
+
     suspend fun suggestAgain(suggestions: List<WorkSuggestion>) {
         works.suggestAgain(suggestions)
     }

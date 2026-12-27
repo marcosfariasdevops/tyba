@@ -16,4 +16,5 @@
     <string name="suggestions_empty">No suggestions</string>
     <string name="suggestions_empty_body">Works that look like the same one show here, to join or keep separate.</string>
     <string name="suggestions_kept_empty">Nothing is kept separate</string>
+    <string name="suggestions_again_done">Suggested again: %1$s</string>
 </resources>

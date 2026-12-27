@@ -16,4 +16,5 @@
     <string name="suggestions_empty">Nenhuma sugestão</string>
     <string name="suggestions_empty_body">Obras que parecem ser a mesma aparecem aqui, para juntar ou manter separadas.</string>
     <string name="suggestions_kept_empty">Nada é mantido separado</string>
+    <string name="suggestions_again_done">Sugerida de novo: %1$s</string>
 </resources>
