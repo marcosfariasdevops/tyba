@@ -87,8 +87,17 @@ public interface HistoryDao {
     public suspend fun insertAll(entries: List<HistoryEntry>)
 
     // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name
+
     @Query("SELECT * FROM history WHERE source = :source AND json_extract(episode, '$.seriesId') = :seriesId ORDER BY lastWatchedAtMillis DESC LIMIT 1")
     public fun observeLastOfSeries(source: String, seriesId: String): Flow<HistoryEntry?>
+
+    /** The entry opened last of the work that the series is a source of, on any of its sources. */
+    @Query("SELECT h.* FROM $WORK_SERIES w CROSS JOIN history h ON h.source = w.source AND json_extract(h.episode, '$.seriesId') = w.seriesId ORDER BY h.lastWatchedAtMillis DESC LIMIT 1")
+    public fun observeLastOfWork(source: String, seriesId: String): Flow<HistoryEntry?>
+
+    /** The history of the work that the series is a source of, on all of its sources. */
+    @Query("SELECT h.* FROM $WORK_SERIES w CROSS JOIN history h ON h.source = w.source AND json_extract(h.episode, '$.seriesId') = w.seriesId")
+    public fun observeOfWork(source: String, seriesId: String): Flow<List<HistoryEntry>>
 
     /** The newest address the entries of a work were opened by; null when none has one. */
     @Query("SELECT url FROM history WHERE source = :source AND json_extract(episode, '$.seriesId') = :seriesId AND url != '' ORDER BY lastWatchedAtMillis DESC LIMIT 1")
@@ -146,7 +155,7 @@ public interface HistoryDao {
 
     /** The finished entries of every source of a work, as [marksOfWork] gives them. */
     @Query(
-        "SELECT h.source, h.itemId, h.episode, h.title, h.finished FROM work_sources w CROSS JOIN history h ON h.source = w.source AND json_extract(h.episode, '$.seriesId') = w.seriesId " +
+        "SELECT h.source, h.itemId, h.episode, h.title, h.finished FROM history h CROSS JOIN work_sources w ON w.source = h.source AND w.seriesId = json_extract(h.episode, '$.seriesId') " +
             "WHERE h.finished = 1",
     )
     public fun observeFinishedOfWorks(): Flow<List<HistoryMark>>

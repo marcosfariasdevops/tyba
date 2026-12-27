@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.work
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryMark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -43,10 +44,14 @@ internal suspend fun inOneWork(db: TybaDatabase, a: WorkKey, b: WorkKey): Boolea
 /** The places set by hand in the work saved under [home]. */
 internal suspend fun placesOf(db: TybaDatabase, home: WorkKey): Map<EntryKey, EntryPlace> = db.entryPlaces().ofWork(home.source, home.seriesId).associate { EntryKey(it.source, it.itemId) to EntryPlace(it.section, it.number) }
 
-/** The entries in the feed that are finished on another source of their work, whatever history says of them. */
-internal fun finishedElsewhere(db: TybaDatabase): Flow<Set<ItemKey>> {
+/** The entries in the feed, or [listed] by a source, that are finished on another source of their work, whatever history says of them. */
+internal fun finishedElsewhere(db: TybaDatabase, listed: ListedEntries): Flow<Set<ItemKey>> {
     val works = combine(db.workSources().observeLinks().distinctUntilChanged(), db.workSources().observeRead().distinctUntilChanged(), db.entryPlaces().observeAll().distinctUntilChanged(), ::Triple)
-    return combine(works, db.feed().observeEntriesOfWorks().distinctUntilChanged(), db.history().observeFinishedOfWorks().distinctUntilChanged()) { (links, read, places), entries, finished ->
+    val listedOfWorks = combine(db.workSources().observeLinks().distinctUntilChanged(), listed.series) { links, all ->
+        links.flatMap { link -> all[WorkKey(link.source, link.seriesId)].orEmpty().map { (id, entry) -> FeedEntry(link.source, id, entry) } }
+    }.distinctUntilChanged()
+    val entriesOfWorks = combine(db.feed().observeEntriesOfWorks().distinctUntilChanged(), listedOfWorks) { fed, shown -> (fed + shown).distinct() }
+    return combine(works, entriesOfWorks, db.history().observeFinishedOfWorks().distinctUntilChanged()) { (links, read, places), entries, finished ->
         val homes = links.associate { WorkKey(it.source, it.seriesId) to WorkKey(it.homeSource, it.homeSeriesId) }
         val byHand = places.associate { EntryKey(it.source, it.itemId) to EntryPlace(it.section, it.number) }
         val marks = finished.groupBy { homes[WorkKey(it.source, it.entry.seriesId)] }.mapValues { (home, all) -> WorkMarks(all, byHand, video = home !in read) }

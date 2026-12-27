@@ -67,6 +67,9 @@ public interface SubscriptionRepository {
     /** Feed items and memberships go with the row through the foreign-key cascade, the channel's cached pages with it; its media link members stay, unfollowed (ADR 0006). A series is unfollowed on every source of its work (ADR 0030). */
     public suspend fun remove(source: String, creatorId: String)
 
+    /** [remove] for the follow of [creatorId] on [source] alone: the other sources of its work stay followed. */
+    public suspend fun removeSource(source: String, creatorId: String)
+
     /** Adds [subs] that are not subscribed yet and puts members into groups by name (creating missing groups at the end). */
     public suspend fun importAll(
         subs: List<Subscription>,
@@ -159,10 +162,14 @@ internal class RoomSubscriptionRepository(
         runCatchingExceptions { storeDetails(db, clock, source, creatorId, rt.creator(creatorId)) }
     }
 
-    override suspend fun remove(source: String, creatorId: String) {
+    override suspend fun remove(source: String, creatorId: String): Unit = unfollow { keysOf(source, creatorId) }
+
+    override suspend fun removeSource(source: String, creatorId: String): Unit = unfollow { setOf(SubKey(source, creatorId)) }
+
+    private suspend fun unfollow(follows: suspend () -> Set<SubKey>) {
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val keys = keysOf(source, creatorId)
+                val keys = follows()
                 for (key in keys) {
                     db.subscriptions().delete(key.source, key.creatorId)
                     db.channelCache().deleteChannel(key.source, key.creatorId)

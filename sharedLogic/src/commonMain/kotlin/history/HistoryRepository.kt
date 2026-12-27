@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.ListedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.finishedElsewhere
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workMarks
 import kotlinx.coroutines.CoroutineDispatcher
@@ -209,6 +210,7 @@ public class RoomHistoryRepository(
     private val scope: CoroutineScope,
     /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher], for searching the entries in memory. */
     private val defaultDispatcher: CoroutineDispatcher,
+    private val listed: ListedEntries,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : HistoryRepository {
@@ -356,7 +358,7 @@ public class RoomHistoryRepository(
         val works = mutableSetOf<SubKey>()
         val copies = db.matches().copiesOf(source, itemId)
         val row = db.history().get(source, itemId)
-        val entry = row?.entry ?: db.feed().get(source, itemId)?.entry
+        val entry = row?.entry ?: db.feed().get(source, itemId)?.entry ?: listed.entryOf(source, itemId)
         val elsewhere = entry?.let { workMarks(db, source, it.seriesId)?.of(source, itemId, it) }.orEmpty()
         val gone = listOf(ItemKey(source, itemId)) + copies.filter { it.entry == null }.map { ItemKey(it.source, it.itemId) }
         for (key in gone) {
@@ -511,7 +513,7 @@ public class RoomHistoryRepository(
             rows.associate { "${it.source}/${it.itemId}" to Progress.of(it.type, it.positionMillis, it.durationMillis, it.finished).let { p -> ItemStatus(p.finished, p.fraction?.drawn()) } }
         }.distinctUntilChanged()
         val downloads = db.downloads().observeStates().distinctUntilChanged().map { rows -> rows.associate { "${it.source}/${it.itemId}" to downloadOffer(it.status, it.error) } }
-        val elsewhere = finishedElsewhere(db).map { items -> items.mapTo(HashSet()) { "${it.source}/${it.itemId}" } }
+        val elsewhere = finishedElsewhere(db, listed).map { items -> items.mapTo(HashSet()) { "${it.source}/${it.itemId}" } }
         combine(history, downloads, elsewhere) { byKey, offers, finished ->
             (byKey.keys + offers.keys + finished).associateWith { key ->
                 val offer = offers[key]

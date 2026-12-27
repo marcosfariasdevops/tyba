@@ -39,6 +39,9 @@ internal const val HOME_SOURCE = "COALESCE((SELECT homeSource FROM work_sources 
 /** [HOME_SOURCE]'s series id. */
 internal const val HOME_SERIES = "COALESCE((SELECT homeSeriesId FROM work_sources WHERE source = :source AND seriesId = :seriesId), :seriesId)"
 
+/** SQL for the series that are sources of the work that `:seriesId` of `:source` is of, itself alone when it was never joined. */
+internal const val WORK_SERIES = "(SELECT source, seriesId FROM work_sources WHERE homeSource = $HOME_SOURCE AND homeSeriesId = $HOME_SERIES UNION SELECT :source AS source, :seriesId AS seriesId)"
+
 @Dao
 public interface WorkSourceDao {
     /** The home of the work that the series is a source of; null when it was never joined. */

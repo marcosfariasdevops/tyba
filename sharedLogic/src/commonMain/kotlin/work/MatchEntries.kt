@@ -40,8 +40,9 @@ public fun matchEntries(sources: List<SourceEntries>, byHand: Map<EntryKey, Entr
 private const val FIRST_SEASON = ""
 
 /**
- * [matchEntries] over entries that are only a part of what the [sources] list, as the feed and history hold them. A number starts again in each season of a
- * [video], and the season it is not known to be in may be missing here, so one with no section is taken for the first season's and never for a later one's.
+ * [matchEntries] over entries that are only a part of what the [sources] list, as the feed and history hold them. The number of a [video]'s episode starts again
+ * in each season, and other seasons with that number may be missing here. So an episode with no section joins the one of season 1, and stays on its own when a
+ * later season among the [sources] has its number.
  */
 internal fun matchKnown(sources: List<SourceEntries>, byHand: Map<EntryKey, EntryPlace>, video: Boolean): List<EntryRow> {
     if (!video) return matchEntries(sources, byHand)

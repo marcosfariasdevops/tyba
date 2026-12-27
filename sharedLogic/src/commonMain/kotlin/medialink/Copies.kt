@@ -81,7 +81,6 @@ private fun followedMembers(members: List<MediaLinkMember>, kinds: Map<SubKey, S
 internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, db: TybaDatabase, recount: suspend (source: String, seriesId: String) -> Unit) {
     val history = db.history()
     val own = entry.entry
-    val work = own?.let { workMarks(db, entry.source, it.seriesId) }
     for (c in db.matches().copiesOf(entry.source, entry.itemId)) {
         val ref = c.entry
         if (ref == null || (own != null && entry.type == ContentType.VIDEO && c.type == ContentType.VIDEO && inOneWork(db, WorkKey(entry.source, own.seriesId), WorkKey(c.source, ref.seriesId)))) {
@@ -94,8 +93,8 @@ internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, db: TybaDatabas
         history.upsert(row?.copy(finished = true) ?: entry.forCopy(c).copy(positionMillis = 0, finished = true))
         recount(c.source, ref.seriesId)
     }
-    if (own == null || work == null || !entry.finished) return
-    for (begun in work.of(entry.source, entry.itemId, own).filter { !it.finished }) {
+    if (own == null || !entry.finished) return
+    for (begun in workMarks(db, entry.source, own.seriesId)?.of(entry.source, entry.itemId, own).orEmpty().filter { !it.finished }) {
         history.get(begun.source, begun.itemId)?.let { history.upsert(it.copy(finished = true)) }
     }
 }
