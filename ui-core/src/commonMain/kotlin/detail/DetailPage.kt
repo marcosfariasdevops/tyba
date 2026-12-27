@@ -413,7 +413,9 @@ fun DetailPage(
                         val measured = Modifier.onSizeChanged { paneHeader = it.height }
                         val place = if (banner == null) measured.windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top)).padding(top = PaneTop) else measured
                         DetailHeader(model, paneWidth, Spacing.lg, onSfwOff, place, DetailHeaderPlace.PANE, onArt = onArt)
-                        DetailAboutContent(model, titled = true, Modifier.padding(horizontal = Spacing.lg))
+                        DetailSourcesSection(model, Modifier.padding(horizontal = Spacing.lg))
+                        DetailRelatedSection(model, Modifier.padding(horizontal = Spacing.lg))
+                        DetailAboutContent(model, titled = true, Modifier.padding(horizontal = Spacing.lg), related = false)
                     }
                 }
             },

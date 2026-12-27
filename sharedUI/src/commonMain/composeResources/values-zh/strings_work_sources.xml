@@ -1,0 +1,32 @@
+<resources>
+    <string name="work_match_episodes">匹配剧集</string>
+    <string name="work_match_chapters">匹配章节</string>
+    <string name="work_match_episodes_help">剧集按季和集数匹配。</string>
+    <string name="work_match_chapters_help">章节按卷和章节号匹配。</string>
+    <string name="work_match_all">%2$d 个中有 %1$d 个匹配</string>
+    <string name="work_match_some">%1$d 个匹配 · %2$d 个仅在 %3$s</string>
+    <string name="work_match_none">仅在 %1$s</string>
+    <plurals name="work_match_unplaced">
+        <item quantity="other">%1$d 个无法归位</item>
+    </plurals>
+    <string name="work_match_failed">无法读取 %1$s，因此这里可能不完整。</string>
+    <string name="work_match_empty">%1$s 这里还没有内容。</string>
+    <string name="work_match_show">显示是哪些</string>
+    <string name="work_match_hide">隐藏</string>
+    <string name="work_source_remove">从此作品中移除</string>
+    <string name="work_source_remove_title">要从此作品中移除 %1$s 吗？</string>
+    <string name="work_source_remove_body">你在那里看过或读过的内容仍保留在历史记录中。之后可以重新添加。</string>
+    <string name="work_source_remove_confirm">移除</string>
+    <string name="work_source_add">添加来源</string>
+    <string name="work_source_add_menu">添加其他来源</string>
+    <string name="work_add_title">添加来源</string>
+    <string name="work_add_help">选择与此作品相同的结果。</string>
+    <string name="work_add_search">搜索你的来源</string>
+    <string name="work_add_type_only">仅%1$s</string>
+    <string name="work_add">添加</string>
+    <string name="work_add_from">从 %2$s 添加 %1$s</string>
+    <string name="work_add_none">未找到结果。请尝试其他标题。</string>
+    <string name="work_add_no_sources">这些来源都不支持搜索。</string>
+    <string name="work_add_failed">无法搜索 %1$s。</string>
+    <string name="work_add_match">添加 %1$s</string>
+</resources>
