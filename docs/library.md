@@ -193,3 +193,9 @@ sequenceDiagram
 
 - [0019: Every work with entries is a shelf, grouped by presets or per work](adr/0019-every-work-is-a-shelf.md)
 - [0006: An optional media graph service](adr/0006-media-graph-service.md) (suggested links, external ids, tracker account)
+
+## Translation providers
+
+The device has no translation provider until configured. The chat completions adapter accepts an OpenAI-compatible API base URL including its version path (for example, `http://127.0.0.1:11434/v1` for Ollama). Local mode accepts localhost, loopback and private network addresses. Local requests are withheld while network settings load or an app proxy or tunnel is active. External endpoints require explicit permission and HTTPS. Credentials require HTTPS and an available system vault.
+
+The endpoint, model, consent and optional key form a single device-only setting. Saving a key assigns a new opaque version. Results carry the configured alias, version and model reported by the provider, falling back to the requested model when absent. Disabling the provider removes the setting. Redirects, errors, oversized responses and timeouts produce no translation. No other provider is contacted.

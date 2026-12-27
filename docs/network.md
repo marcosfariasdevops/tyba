@@ -24,7 +24,10 @@ flowchart TD
     C["Callers: AppNetwork.httpClient(route, publicOnlyDns)<br/>Coil, extension runtime, chat<br/>Media3 via AppNetwork.okHttp(relay)"] --> E["AppNetwork / OkHttpNetworkEngine<br/>settings read at each new connection"]
     E --> A{"Stored settings applied?<br/>awaitStored, waits for startAppNetwork"}
     A -- "could not be read" --> X0["IOException<br/>no direct fallback"]
-    A -- yes --> T{"Tunnel on and Route.APP?<br/>NetworkSettings.tunnel"}
+    A -- yes --> L{"Route.LOCAL_ONLY?"}
+    L -- "yes, proxy or tunnel active, or nonlocal host" --> X0
+    L -- "yes, local destination and no proxy or tunnel" --> LD["Direct local connection, never select a proxy"]
+    L -- no --> T{"Tunnel on and Route.APP?<br/>NetworkSettings.tunnel"}
     T -- yes --> U{"Tunnel up?<br/>ensureTunnel, waits up to 20 s"}
     U -- no --> X1["TunnelDownException<br/>no direct fallback<br/>typed through the extension runtime"]
     U -- yes --> S["wireproxy local SOCKS5<br/>name unresolved, resolved inside the tunnel"]
