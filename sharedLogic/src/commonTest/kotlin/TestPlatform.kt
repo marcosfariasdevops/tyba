@@ -33,9 +33,9 @@ internal fun zipOf(vararg entries: Pair<String, String>): ByteArray = testZipByt
 
 /**
  * A ZIP of stored entries that give their size in a ZIP64 field, and their packed size and offset in the usual ones, as some tools write small
- * files too. [size] is the size every entry claims, its own when null.
+ * files too. The checksums are 0, which a reader that checks them refuses.
  */
-internal fun zip64Of(vararg entries: Pair<String, String>, size: Long? = null): ByteArray {
+internal fun zip64Of(vararg entries: Pair<String, String>): ByteArray {
     val out = Buffer()
     val directory = Buffer()
     entries.forEach { (name, text) ->
@@ -45,7 +45,7 @@ internal fun zip64Of(vararg entries: Pair<String, String>, size: Long? = null): 
         directory.writeIntLe(ZIP_DIRECTORY_ENTRY).writeShortLe(ZIP64_VERSION).zipEntry(content.size, -1, name, extra = 12)
         // no comment, the first disk, no attributes
         directory.writeShortLe(0).writeShortLe(0).writeShortLe(0).writeIntLe(0).writeIntLe(offset).writeUtf8(name)
-        directory.writeShortLe(1).writeShortLe(Long.SIZE_BYTES).writeLongLe(size ?: content.size.toLong())
+        directory.writeShortLe(1).writeShortLe(Long.SIZE_BYTES).writeLongLe(content.size.toLong())
     }
     val start = out.size.toInt()
     val length = directory.size.toInt()
