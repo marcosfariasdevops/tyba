@@ -232,7 +232,7 @@ internal object Tables {
         ),
         Table(
             "work_sources",
-            BackupRole.Mapped(setOf("source", "seriesId", "homeSource", "homeSeriesId", "position", "name", "url", "poster", "type", "updatedAtMillis")),
+            BackupRole.Mapped(setOf("source", "seriesId", "homeSource", "homeSeriesId", "position", "name", "url", "poster", "type", "updatedAtMillis", "homeAtMillis")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis"),
         ),
         Table("entry_places", BackupRole.Mapped(setOf("source", "itemId", "seriesId", "section", "number", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis")),

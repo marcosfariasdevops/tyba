@@ -65,7 +65,7 @@ import kotlin.test.assertTrue
 
 private val REPO_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
 
-private fun workSource(id: String, home: String, position: Int = 0, at: Long = 5) = WorkSource("rss", id, "rss", home, position, "N$id", "http://$id", "http://p", ContentType.COMIC, at)
+private fun workSource(id: String, home: String, position: Int = 0, at: Long = 5) = WorkSource("rss", id, "rss", home, position, "N$id", "http://$id", "http://p", ContentType.COMIC, at, homeAtMillis = at + 1)
 
 /** Fills every table a backup carries but the extensions and the secrets, with rows whose keys hold [tag], so two tags never collide. */
 internal suspend fun TestGraph.seedEveryTable(tag: String) {

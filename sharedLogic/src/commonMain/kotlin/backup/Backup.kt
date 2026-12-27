@@ -275,9 +275,10 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
     val poster: String? = null,
     val type: ContentType,
     val updatedAtMillis: Long = 0,
+    val homeAtMillis: Long = 0,
 )
-internal fun WorkSource.toWire() = BWorkSource(source, seriesId, homeSource, homeSeriesId, position, name, url, poster, type, updatedAtMillis)
-internal fun BWorkSource.toEntity() = WorkSource(source, seriesId, homeSource, homeSeriesId, position, name, url, poster, type, updatedAtMillis)
+internal fun WorkSource.toWire() = BWorkSource(source, seriesId, homeSource, homeSeriesId, position, name, url, poster, type, updatedAtMillis, homeAtMillis)
+internal fun BWorkSource.toEntity() = WorkSource(source, seriesId, homeSource, homeSeriesId, position, name, url, poster, type, updatedAtMillis, homeAtMillis)
 
 @Serializable internal data class BEntryPlace(
     val source: String,

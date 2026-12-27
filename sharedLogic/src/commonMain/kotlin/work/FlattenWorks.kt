@@ -15,14 +15,13 @@ private val WorkSourceLink.home get() = WorkKey(homeSource, homeSeriesId)
 /**
  * Makes every source point at a home that points at itself (ADR 0030), inside the caller's transaction. Joins and removals made on two devices,
  * or here and in a backup, can leave a chain, a cycle or a home that is gone: [workHomes] settles the first two, and the sources of a missing home
- * take the first of them. What is saved under a home that is one no more goes into the new one's row. It writes only what the rows say, with no
+ * take the first of them that is saved, else the first. What is saved under a home that is one no more goes into the new one's row. It writes only what the rows say, with no
  * time of its own, so every device writes the same.
  */
 internal suspend fun flattenWorks(db: TybaDatabase) {
     val links = db.workSources().links().associateBy { it.key }
     val homes = workHomes(links.mapValues { it.value.home })
-    val first = links.values.groupBy { homes.getValue(it.key) }
-        .mapValues { (home, sources) -> if (home in links) home else sources.minWith(compareBy({ it.position }, { it.source }, { it.seriesId })).key }
+    val first = links.values.groupBy { homes.getValue(it.key) }.mapValues { (home, sources) -> if (home in links) home else nextHome(db, sources) }
     val moved = links.values.map { it to first.getValue(homes.getValue(it.key)) }.filter { (link, home) -> link.home != home }
     for ((link, home) in moved) db.workSources().setHome(link.source, link.seriesId, home.source, home.seriesId)
     val joined = moved.map { (link, home) -> link.home to home }.filter { (old, _) -> old in links }.distinct()
@@ -32,6 +31,12 @@ internal suspend fun flattenWorks(db: TybaDatabase) {
             db.workSources().get(home.source, home.seriesId)?.let { shareTracked(db, old, it) }
         }.onFailure { CrashReports.error("works", it) }
     }
+}
+
+// why: a work joined to a home that was removed elsewhere has what is saved of it under its own old home, which need not be the first
+private suspend fun nextHome(db: TybaDatabase, sources: List<WorkSourceLink>): WorkKey {
+    val sorted = sources.sortedWith(compareBy({ it.position }, { it.source }, { it.seriesId }))
+    return (sorted.firstOrNull { db.tracked().has(it.source, it.seriesId) } ?: sorted.first()).key
 }
 
 /** Fills what is saved under [home] with what is saved under [from], whose row stays; stamped [now], or with the later of the two times. */

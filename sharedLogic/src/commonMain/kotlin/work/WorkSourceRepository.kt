@@ -16,7 +16,8 @@ public data class WorkSourceInfo(val key: WorkKey, val name: String, val url: St
 private val WorkSource.key get() = WorkKey(source, seriesId)
 private val WorkSource.home get() = WorkKey(homeSource, homeSeriesId)
 
-private fun WorkSource.withHome(home: WorkKey, now: Long) = copy(homeSource = home.source, homeSeriesId = home.seriesId, updatedAtMillis = now)
+// why: past the time stored, so a device whose clock is behind still wins over the home it saw
+private fun WorkSource.withHome(home: WorkKey, now: Long) = copy(homeSource = home.source, homeSeriesId = home.seriesId, updatedAtMillis = now, homeAtMillis = maxOf(now, homeAtMillis + 1))
 
 /** The sources of each work and where the user put their entries (ADR 0030). Any source's key names its work. */
 public interface WorkSourceRepository {
@@ -24,9 +25,10 @@ public interface WorkSourceRepository {
     public fun sources(work: WorkKey): Flow<List<WorkSource>>
 
     /**
-     * Joins the work of [other], with all its sources, into the work of [into], after its own. What is saved of [into] wins: its empty fields fill
-     * from [other], the tags are united, the notes appended and the earliest start date kept. What is saved of [other] stays under its own key, so
-     * [removeSource] gives it back. False, with nothing written, when the two are not of one content type.
+     * Joins the work of [other], with all its sources, into the work of [into], after its own. The row of [into] in the lists wins: its empty
+     * fields fill from the one of [other], the tags are united, the notes appended and the earliest start date kept. Nothing else is joined:
+     * grouping, own volumes, cover, tracker records and tracker ids of [other] stay under its own key with its row, so [removeSource] gives them
+     * back. False, with nothing written, when the two are not of one content type.
      */
     public suspend fun join(into: WorkSourceInfo, other: WorkSourceInfo): Boolean
 
@@ -115,7 +117,7 @@ internal class RoomWorkSourceRepository(
 
     /** The sources of the work of [info], or [info] alone as a work not stored yet. */
     private suspend fun sourcesOf(info: WorkSourceInfo, now: Long): List<WorkSource> = with(info) {
-        dao.list(key.source, key.seriesId).ifEmpty { listOf(WorkSource(key.source, key.seriesId, key.source, key.seriesId, 0, name, url, poster, type, now)) }
+        dao.list(key.source, key.seriesId).ifEmpty { listOf(WorkSource(key.source, key.seriesId, key.source, key.seriesId, 0, name, url, poster, type, now, now)) }
     }
 
     /** Takes [source] out of the work of [sources], which has another. */

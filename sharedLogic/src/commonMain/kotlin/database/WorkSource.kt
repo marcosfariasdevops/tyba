@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.Flow
 /**
  * One source of a work (ADR 0030): the series [seriesId] of [source], in the work of its home, [homeSource] and [homeSeriesId], whose own row
  * names itself. What is saved of the work is kept under the home's key. The source with the lowest [position] is the preferred one. [name],
- * [url], [poster] and [type] are what the source said when it was added. A series with no row is a work with one source.
+ * [url], [poster] and [type] are what the source said when it was added. [homeAtMillis] is when the source last came to this home, so device sync
+ * keeps a later home over a row that only changed otherwise. A series with no row is a work with one source.
  */
 @Entity(tableName = "work_sources", primaryKeys = ["source", "seriesId"], indices = [Index("homeSource", "homeSeriesId")])
 public data class WorkSource(
@@ -25,6 +26,7 @@ public data class WorkSource(
     val poster: String?,
     val type: ContentType,
     val updatedAtMillis: Long,
+    val homeAtMillis: Long = 0,
 )
 
 /** Where a [WorkSource] points, without what its source said. */
@@ -49,6 +51,10 @@ public interface WorkSourceDao {
 
     @Query("UPDATE work_sources SET homeSource = :homeSource, homeSeriesId = :homeSeriesId WHERE source = :source AND seriesId = :seriesId")
     public suspend fun setHome(source: String, seriesId: String, homeSource: String, homeSeriesId: String)
+
+    /** [setHome] with the time the source came to it, unless it came to another later. */
+    @Query("UPDATE work_sources SET homeSource = :homeSource, homeSeriesId = :homeSeriesId, homeAtMillis = :homeAtMillis WHERE source = :source AND seriesId = :seriesId AND homeAtMillis < :homeAtMillis")
+    public suspend fun setLaterHome(source: String, seriesId: String, homeSource: String, homeSeriesId: String, homeAtMillis: Long)
 
     /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
     @Query("SELECT * FROM work_sources WHERE rowid BETWEEN :first AND :last ORDER BY rowid")

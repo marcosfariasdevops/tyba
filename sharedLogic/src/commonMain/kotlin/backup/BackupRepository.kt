@@ -74,8 +74,8 @@ public interface BackupRepository {
     public suspend fun restore(bytes: ByteArray, mode: RestoreMode = RestoreMode.MERGE): RestoreResult
 
     /**
-     * Restores the [sections] the file holds, by [mode] (ADR 0008): a table the file lacks is not touched; a table it has is merged or
-     * replaced by its own rule. Repos: only the [trusted] ones are added (a different key replaces the pinned one). Grants: only those an installed
+     * Restores the [sections] the file holds, by [mode] (ADR 0008): a table the file lacks is not touched, but for the sources of works and
+     * their placed entries, which a replace empties; a table it has is merged or replaced by its own rule. Repos: only the [trusted] ones are added (a different key replaces the pinned one). Grants: only those an installed
      * extension accepts, or that wait for an extension not installed yet. Extensions are then installed again from their trusted repos, and their
      * stored values follow. Downloads are merged; one without its file is MISSING. A subscription keeps its last refresh, and its local upload gap,
      * description and tags when the backup lacks them (docs/backup.md). Nothing is touched if the backup is invalid, a write fails or the caller is

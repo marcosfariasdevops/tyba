@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 59,
-    "identityHash": "4197b740fbb9fba5842d3eda28697d4d",
+    "identityHash": "ebd6917e185a611e9915aa9ca1b47641",
     "entities": [
       {
         "tableName": "subscriptions",
@@ -3465,7 +3465,7 @@
       },
       {
         "tableName": "work_sources",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `seriesId` TEXT NOT NULL, `homeSource` TEXT NOT NULL, `homeSeriesId` TEXT NOT NULL, `position` INTEGER NOT NULL, `name` TEXT NOT NULL, `url` TEXT NOT NULL, `poster` TEXT, `type` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`source`, `seriesId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `seriesId` TEXT NOT NULL, `homeSource` TEXT NOT NULL, `homeSeriesId` TEXT NOT NULL, `position` INTEGER NOT NULL, `name` TEXT NOT NULL, `url` TEXT NOT NULL, `poster` TEXT, `type` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `homeAtMillis` INTEGER NOT NULL, PRIMARY KEY(`source`, `seriesId`))",
         "fields": [
           {
             "fieldPath": "source",
@@ -3523,6 +3523,12 @@
           {
             "fieldPath": "updatedAtMillis",
             "columnName": "updatedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "homeAtMillis",
+            "columnName": "homeAtMillis",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -3597,7 +3603,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4197b740fbb9fba5842d3eda28697d4d')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ebd6917e185a611e9915aa9ca1b47641')"
     ]
   }
 }
