@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
@@ -39,6 +41,14 @@ private class WorkDevice(val id: String) {
     suspend fun tagsOfWork(source: String) = saved(homes().getValue(source))?.tagList
 
     suspend fun saved(source: String) = library.db.tracked().get(source, "s")
+
+    // why: a log's clock takes at least a step per row, so a change of many rows runs ahead of the time and a later one elsewhere could look older
+
+    /** Makes what is done here from now on later than all that [other] did. */
+    suspend fun goAfter(other: WorkDevice) {
+        val clock = checkNotNull(other.library.db.sync().state()).clock
+        library.db.useWriterConnection { it.execSQL("UPDATE sync_state SET clock = MAX(clock, $clock)") }
+    }
 
     /** Everything that syncs of the works here. */
     suspend fun state() = Triple(library.db.workSources().listAll().toSet(), library.db.tracked().list().toSet(), library.db.entryPlaces().listAll().toSet())
@@ -185,6 +195,7 @@ class WorkSourcesSyncTest {
         val b = workDevice("b")
         shared(a, b, "x", "y", "z")
         a.works.removeSource(series("x").key, series("x").key)
+        b.goAfter(a)
         b.works.reorder(series("x").key, listOf(series("x").key, series("z").key, series("y").key))
         settle(a, b)
         assertEquals(a.state(), b.state())
