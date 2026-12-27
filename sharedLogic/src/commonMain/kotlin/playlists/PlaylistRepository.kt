@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolderMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SmartExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.builtinPlaylistId
@@ -120,6 +121,12 @@ private val builtinNames = mapOf(BuiltinPlaylist.LIKED to "Liked", BuiltinPlayli
 // why: a source playlist can hold 5000 videos; 100 pages covers that and stops a cursor that never ends
 private const val MAX_PAGES = 100
 
+// why: when this device last found a synced playlist unchanged. Kept here and not in the playlist's row, which a peer is sent and which would then beat
+// the peer's deletion of the playlist while its items lose to theirs (#2142)
+private const val CHECKED_PREFIX = "device.playlist.checked."
+
+private fun Playlist.checked(at: String?): Playlist = at?.toLongOrNull()?.takeIf { it > (syncedAtMillis ?: 0) }?.let { copy(syncedAtMillis = it) } ?: this
+
 internal class RoomPlaylistRepository(
     private val db: TybaDatabase,
     private val gatekeeper: ContentGatekeeper,
@@ -133,11 +140,12 @@ internal class RoomPlaylistRepository(
     override val thumbnailCache: PlaylistThumbnailCache = PlaylistThumbnailCache()
 
     // shortcut: counts are computed in memory over all entries; move to SQL if playlists grow large.
-    override fun playlists(): Flow<List<PlaylistSummary>> = combine(db.playlists().observe(), entries()) { ps, es ->
+    override fun playlists(): Flow<List<PlaylistSummary>> = combine(db.playlists().observe(), entries(), db.settings().observePrefix(CHECKED_PREFIX).distinctUntilChanged()) { ps, es, checked ->
         val byList = es.groupBy { it.playlistId }
+        val checkedAt = checked.associate { it.key to it.value }
         ps.map { p ->
             val items = byList[p.id].orEmpty()
-            PlaylistSummary(p, items.size, items.sortedBy { it.position }.take(PREVIEW_COUNT))
+            PlaylistSummary(p.checked(checkedAt[CHECKED_PREFIX + p.id]), items.size, items.sortedBy { it.position }.take(PREVIEW_COUNT))
         }
     }.onStart { ensureBuiltins() }
 
@@ -354,10 +362,12 @@ internal class RoomPlaylistRepository(
                 val entries = items.distinctBy { it.id }.mapIndexed { i, item -> item.toPlayItem(source).toEntry(id, i, addedAt[source to item.id] ?: now) }
                 // why: rewritten rows are all logged and sent to every peer again (#2142), so the same list is left alone, unless a row is held
                 // back from them after its type was long off (ADR 0007), which writing it again settles. The json_array keys of this playlist start "[id,"
-                if (entries != stored || db.sync().holdsBack("playlist_items", "[$id,", "[$id-")) {
-                    db.playlists().deleteEntries(id)
-                    for (chunk in entries.chunked(SAVEPOINT_ROWS)) db.playlists().insertEntries(chunk)
+                if (entries == stored && !db.sync().holdsBack("playlist_items", "[$id,", "[$id-")) {
+                    db.settings().put(Setting(CHECKED_PREFIX + id, now.toString()))
+                    return@immediateTransaction
                 }
+                db.playlists().deleteEntries(id)
+                for (chunk in entries.chunked(SAVEPOINT_ROWS)) db.playlists().insertEntries(chunk)
                 db.playlists().setSynced(id, now)
                 // why: a playlist can mix channels; only guess the owner when the channel page did not say
                 if (db.playlists().get(id)?.remoteCreatorId == null) {
@@ -372,7 +382,8 @@ internal class RoomPlaylistRepository(
     override suspend fun syncDuePlaylists() {
         val now = clock()
         for (p in db.playlists().listSynced()) {
-            if (p.syncedAtMillis != null && now - p.syncedAtMillis < SYNC_EVERY_MILLIS) continue
+            val syncedAt = p.checked(db.settings().get(CHECKED_PREFIX + p.id)).syncedAtMillis
+            if (syncedAt != null && now - syncedAt < SYNC_EVERY_MILLIS) continue
             // why: loop-bound; offline or a broken extension, so the playlist keeps its last copy and the next round retries; an Error is not caught, so it leaves as before
             runCatchingExceptions { syncPlaylist(p.id) }
         }

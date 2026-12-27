@@ -214,6 +214,8 @@ class SyncedPlaylistsTest {
     /** The log entries of playlist items written after [seq], which is what peers are sent. */
     private suspend fun SyncStore.itemsAfter(seq: Long) = after(seq, "peer", 1_000).filter { it.table == "playlist_items" }
 
+    private suspend fun TestGraph.shownSyncedAt(id: Long) = playlistRepository.playlists().first().first { it.playlist.id == id }.playlist.syncedAtMillis
+
     private val everyField = """{"b":{"creator":{"id":"U1","name":"One"},"thumbnail":"https://e/b.jpg","thumbnails":[{"url":"https://e/b.jpg","width":320}],
         "durationSeconds":61,"contentRating":"safe","kind":"series","entry":{"seriesId":"s","seriesTitle":"S","number":2.5}}}"""
 
@@ -230,9 +232,12 @@ class SyncedPlaylistsTest {
 
         assertEquals(emptyList(), store.itemsAfter(seq))
         assertEquals(stored, lib.db.playlists().entries(id))
-        assertEquals(now, lib.db.playlists().get(id)!!.syncedAtMillis)
-        // why: the playlist's own row still travels, so a peer knows it was synced just now
-        assertEquals(listOf("playlists"), store.after(seq, "peer", 1_000).map { it.table })
+        // why: nothing at all is logged, or the playlist's row would beat a peer's deletion of it; the time is this device's own
+        assertEquals(seq, store.lastSeq())
+        assertEquals(now, lib.shownSyncedAt(id))
+        lib.setRemote("z")
+        lib.playlistRepository.syncDuePlaylists()
+        assertEquals(listOf("A", "B", "C"), lib.titles(id))
     }
 
     @Test fun anyChangeAtTheSourceIsStored() = runTest {
@@ -244,7 +249,7 @@ class SyncedPlaylistsTest {
             return lib.db.playlists().entries(id)
         }
         var before = lib.db.playlists().entries(id)
-        // why: a thumbnail address that rotates, a new one behind the same path, a size, a title, a rating and an entry number are all updates
+        // why: a thumbnail address that rotates, a new one behind the same path, a size, a title, a length and an entry number are all updates
         val changes = listOf(
             """{"a":{"thumbnail":"https://e/a.jpg?sig=1"}}""",
             """{"a":{"thumbnail":"https://e/a.jpg?sig=2"}}""",
