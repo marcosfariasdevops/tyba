@@ -11,7 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_key_changed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_not_tyba
@@ -56,7 +55,7 @@ internal class MihonImportViewModel(
         state.value = MihonImportUiState()
         viewModelScope.launch {
             val choices = extensions.importExtensions()
-            val tags = trackTags(tracking.works().first())
+            val tags = tracking.listNames().first()
             val matched = backup.matchMihonSources(preview, null)
             val draft = MihonImportDraft(preview, choices, tags).also { it.matched(matched, null) }
             // why: a newer start() replaced this preview while it loaded

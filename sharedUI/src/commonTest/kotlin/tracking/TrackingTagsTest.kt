@@ -34,20 +34,22 @@ import kotlin.test.assertEquals
 class TrackingTagsTest : UiTest() {
     private fun work(id: String, title: String, status: TrackStatus, vararg tags: String) = TrackedWork("x", id, ContentType.VIDEO, title, status = status, addedAtMillis = 1, updatedAtMillis = 1).withTags(tags.toList())
 
-    @Test fun aTagInTheListOpensItsWorksAndItsStatusFilterNarrowsThem() = runComposeUiTest(1300, 900) {
+    @Test fun aListInMyListsOpensItsWorksAndItsStatusFilterNarrowsThem() = runComposeUiTest(1300, 900) {
         val graph = testGraph()
         runBlocking {
-            graph.prefs.set(StartSectionPref, LibrarySection.TRACKING)
+            graph.prefs.set(StartSectionPref, LibrarySection.LISTS)
             listOf(work("a", "Alpha", TrackStatus.CURRENT, "Cozy"), work("b", "Beta", TrackStatus.COMPLETED, "Cozy"), work("c", "Gamma", TrackStatus.CURRENT))
                 .forEach { graph.tracking.save(it) }
         }
         setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
-        onNode(hasText("Cozy") and hasClickAction()).performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasText("Cozy") and hasClickAction(), 10_000)
+        onNode(hasText("Cozy") and hasClickAction()).performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("Beta"), 10_000)
         onNode(hasContentDescription("Beta")).assertExists()
         onNode(hasContentDescription("Gamma")).assertDoesNotExist()
         onNodeWithTag("collection-filter-action").performClick()
         waitUntilAtLeastOneExists(hasTestTag("collection-filter-status-COMPLETED"), 10_000)
-        // why: the list sets the tag itself, so its editor does not offer another
+        // why: a list is a tag, which it sets itself, so its editor does not offer another
         onNodeWithTag("collection-filter-tag-Cozy").assertDoesNotExist()
         pickFilter("collection-filter-status-COMPLETED")
         onNodeWithTag("collection-filter-apply").performClick()
@@ -55,7 +57,7 @@ class TrackingTagsTest : UiTest() {
         onNode(hasContentDescription("Beta")).assertExists()
     }
 
-    @Test fun theDialogAddsATagWithTheSpellingInUseAndRemovesOne() = runComposeUiTest(1300, 900) {
+    @Test fun theEditorAddsAListWithTheSpellingInUseAndRemovesOne() = runComposeUiTest(1300, 900) {
         var saved: TrackedWork? = null
         val start = work("a", "Alpha", TrackStatus.CURRENT, "Old")
         setContent {
@@ -74,7 +76,7 @@ class TrackingTagsTest : UiTest() {
         waitForIdle()
         onNodeWithTag("tag-field").performScrollTo().performTextInput("best ADAPTATIONS")
         onNodeWithTag("tag-field").performImeAction()
-        onNode(hasContentDescription("Remove tag Old")).performClick()
+        onNode(hasContentDescription("Remove from the list Old")).performClick()
         onNode(hasText("Save")).performClick()
         waitForIdle()
         assertEquals(listOf("Best adaptations"), saved!!.tagList)
