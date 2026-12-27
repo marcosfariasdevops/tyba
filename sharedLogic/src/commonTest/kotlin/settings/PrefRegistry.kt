@@ -232,6 +232,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LegacyScoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingSeededPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
@@ -280,7 +281,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ReaderPlayerTuckPref, ShortcutsPref,
         TorrentsOnPref, TorrentsRoutedOnlyPref, TorrentsWifiOnlyPref, TorrentSpacePref, TorrentRatioPref,
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
-        TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
+        TranslationAccountPref, TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
     ) +
         ViewSurface.entries.flatMap { listOf(savedViewPref(it, SAMPLE_ID), savedViewOrderPref(it), startViewPref(it)) } +
         SyncType.entries.map { it.onPref } +
