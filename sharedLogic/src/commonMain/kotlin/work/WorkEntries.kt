@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.work
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 
 /** One entry as the series [source] lists it. */
 public data class WorkCopy(val source: WorkKey, val item: Item)
@@ -17,8 +18,11 @@ public data class WorkRow(val place: EntryPlace?, val copies: List<WorkCopy>) {
  */
 public data class SourceListing(val source: WorkKey, val entries: Int?, val error: String? = null)
 
-/** The entries of a work's sources, each once and in order, and how the list of each source came, the preferred one first. */
-public data class WorkEntries(val rows: List<WorkRow>, val listings: List<SourceListing>) {
+/**
+ * The entries of a work's sources, each once and in order, and how the list of each source came, the preferred one first. [sections] are those each source that
+ * was read has.
+ */
+public data class WorkEntries(val rows: List<WorkRow>, val listings: List<SourceListing>, val sections: Map<WorkKey, List<Section>> = emptyMap()) {
     val loading: Boolean get() = listings.any { it.entries == null }
 }
 
@@ -57,8 +61,8 @@ public data class SourcePreview(val source: WorkKey, val entries: WorkEntries) {
     private val WorkRow.section: Int? get() = if (place != null) place.section else copies.first().item.entry?.section
 }
 
-/** What a source lists: its [items], and the [error] for which they are not all of them. */
-internal data class Listed(val items: List<Item>, val error: String?)
+/** What a source lists: its [items], the [error] for which they are not all of them, and its [sections]. */
+internal data class Listed(val items: List<Item>, val error: String?, val sections: List<Section> = emptyList())
 
 /** The entries of [sources], the preferred one first, over what is [listed] of them so far and the places set by hand ([byHand]). */
 internal fun workEntries(sources: List<WorkKey>, listed: Map<WorkKey, Listed>, byHand: Map<EntryKey, EntryPlace>): WorkEntries {
@@ -69,5 +73,5 @@ internal fun workEntries(sources: List<WorkKey>, listed: Map<WorkKey, Listed>, b
         val here = row.items.flatMap { (source, ids) -> ids.flatMap { copies.getValue(EntryKey(source, it)) } }.distinct()
         WorkRow(row.place, here.sortedBy { sources.indexOf(it.source) })
     }
-    return WorkEntries(rows, sources.map { key -> SourceListing(key, listed[key]?.items?.size, listed[key]?.error) })
+    return WorkEntries(rows, sources.map { key -> SourceListing(key, listed[key]?.items?.size, listed[key]?.error) }, sources.mapNotNull { key -> listed[key]?.let { key to it.sections } }.toMap())
 }

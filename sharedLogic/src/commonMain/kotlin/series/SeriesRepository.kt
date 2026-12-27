@@ -623,7 +623,7 @@ internal class RoomSeriesRepository(
         chosenVolume,
         cached = { ref -> cachedSectionEntries(source, ref.seriesId, checkNotNull(ref.sectionId))?.let { SectionWalk(this, source, ref, it.items, it.nextCursor) } },
         progressOf = { progress(source, it) },
-        shelfOf = { s, series, volume -> shelf(s, source, series, volume, selectable) },
+        shelfOf = { s, entries, series, volume -> SeriesShelf(s, entries, prefs, source, series, volume, selectable) },
     )
 
     override fun shelf(scope: CoroutineScope, source: String, series: Series, chosen: String?, selectable: Boolean): SeriesShelf = SeriesShelf(scope, this, prefs, source, series, chosen, selectable)
