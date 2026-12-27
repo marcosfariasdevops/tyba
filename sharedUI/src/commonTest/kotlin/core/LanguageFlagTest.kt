@@ -1,7 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
@@ -14,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.testSeriesViewModel
@@ -29,7 +33,7 @@ import kotlin.test.assertTrue
 private const val MANGADEX_TAGS = "ar az be bg bn ca cs cv da de el en eo es es-la et eu fa fi fr ga he hi hr hu hy id it ja ja-ro jv ka kk ko ko-ro la lt lv mn ms my ne nl no pl pt pt-br ro ru sk sl sq sr sv ta te th ti tl tr uk ur uz vi zh zh-hk zh-ro"
 
 @OptIn(ExperimentalTestApi::class)
-class LanguageFlagTest {
+class LanguageFlagTest : UiTest() {
     @Test fun aTagMapsToTheCountryOfItsFlag() {
         val cases = mapOf(
             "en" to "US", "pt" to "BR", "pt-PT" to "PT", "pt-br" to "BR", "es-419" to "MX", "es-LA" to "MX",
@@ -84,8 +88,12 @@ class LanguageFlagTest {
     }
 
     @Test fun everyBundledFlagDraws() = runComposeUiTest(400, 800) {
-        for (chunk in bundledFlagCodes.sorted().chunked(40)) {
-            setContent { Column { chunk.forEach { CountryFlag(it, height = 4.dp) } } }
+        val chunks = bundledFlagCodes.sorted().chunked(40)
+        var shown by mutableIntStateOf(0)
+        setContent { Column { chunks[shown].forEach { CountryFlag(it, height = 4.dp) } } }
+        chunks.forEachIndexed { index, chunk ->
+            shown = index
+            waitForIdle()
             for (c in chunk) onNodeWithTag("language-flag-$c").assertExists()
         }
     }

@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot_failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -20,7 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-class PlayerSnackbarTest {
+class PlayerSnackbarTest : UiTest() {
     @Test fun theAppsOneSnackbarShowsWhileThePlayerIsExpanded() = runComposeUiTest(1000, 800) {
         val graph = testGraph()
         val ui = testPlayerUi(graph)

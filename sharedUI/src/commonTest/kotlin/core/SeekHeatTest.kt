@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlin.test.Test
@@ -37,7 +38,7 @@ class NearestMomentTest {
 }
 
 @OptIn(ExperimentalTestApi::class)
-class SeekHeatTest {
+class SeekHeatTest : UiTest() {
     private val comments = listOf(Comment("a", "best part 0:50", CreatorRef("UC1", "@alice"), likes = 3))
 
     @Test fun hoveringNearAPeakShowsItsComments() = runComposeUiTest {

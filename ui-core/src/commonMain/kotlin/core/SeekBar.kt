@@ -45,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -352,9 +353,9 @@ fun SeekBar(
             }
     }
 
-    Box(modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp).then(gestures)) {
+    // why: the width the cards and the label are placed by comes from layout, not from the draw pass, which a host test does not run
+    Box(modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp).onSizeChanged { widthPx = it.width }.then(gestures)) {
         Canvas(Modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp)) {
-            widthPx = size.width.toInt()
             val w = size.width
             val hover = dragFraction ?: hoverFraction
             val spans = if (enabled) chapterSpans(chapters.map { frac((it.startSeconds * 1000).toLong()) }) else listOf(0f to 1f)

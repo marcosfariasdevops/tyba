@@ -18,12 +18,14 @@ import coil3.SingletonImageLoader
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -31,7 +33,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,13 +40,13 @@ import kotlin.test.assertFalse
 
 /** Whose avatar a media link's page shows, and the dialog that picks it. */
 @OptIn(ExperimentalTestApi::class, coil3.annotation.ExperimentalCoilApi::class, coil3.annotation.DelicateCoilApi::class)
-class MediaLinkAvatarTest {
+class MediaLinkAvatarTest : UiTest() {
     private val nightArt = "https://example.org/night.png"
     private val alphaArt = "https://example.org/alpha.png"
     private val night = Subscription("adult", "night", "Night lamps", avatar = nightArt)
     private val alpha = Subscription("rss", "https://h/alpha", "Alpha", avatar = alphaArt)
     private val clips = Subscription("other", "clips", "Alpha clips", avatar = "https://example.org/clips.png")
-    private val requested = CopyOnWriteArrayList<String>()
+    private val requested = concurrentSet<String>()
 
     // why: the fake loader is process-wide and would make every later test in this JVM fail setSingletonImageLoaderFactory
     @AfterTest fun resetLoader() {

@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtensi
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExpandedPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -17,7 +18,7 @@ import kotlin.test.Test
 
 /** docs/player.md, "Audio page": an item whose streams are not known stays on the page of the one before it. Its source answers for "a" and "v" and never does for any other. */
 @OptIn(ExperimentalTestApi::class)
-class AudioPageKeptTest {
+class AudioPageKeptTest : UiTest() {
     private lateinit var ui: PlayerUi
 
     private fun song(id: String) = PlayItem("tunes", id, ContentType.MUSIC, "Song $id", "https://tunes.example.com/$id")

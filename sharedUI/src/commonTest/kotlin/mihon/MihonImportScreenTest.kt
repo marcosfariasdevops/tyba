@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.mihon
 
 import androidx.compose.runtime.remember
-import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -21,9 +20,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -43,13 +44,7 @@ private const val MS_BUNDLE = """globalThis.extension = { async resolveUrl(url) 
   return m ? { kind: "series", id: m[1] } : null; } };"""
 
 @OptIn(ExperimentalTestApi::class)
-private fun ComposeUiTest.assertIdle(condition: () -> Boolean) {
-    waitForIdle()
-    check(condition()) { "condition not met" }
-}
-
-@OptIn(ExperimentalTestApi::class)
-class MihonImportScreenTest {
+class MihonImportScreenTest : UiTest() {
     // why: the fake extension MihonImportTest installs, as a local one so it needs no signing key
     private val manifest = Json.encodeToString(Manifest("ms.ext", "Manga Site", "1.0.0", "2.0.0", listOf("mangasite.test"), setOf(Capability.DETAIL), audience = Audience.GENERAL))
     private lateinit var db: TybaDatabase
@@ -74,10 +69,10 @@ class MihonImportScreenTest {
         val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
         var done: Pair<MihonImportResult, Int>? = null
         setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportScreen(preview, {}, { r, n -> done = r to n }, remember { testMihonImportViewModel(l) }) } }
-        assertIdle { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
+        waitFor { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("mihon-source-1001").assertTextContains("Matched by name", substring = true)
         onNodeWithTag("mihon-fetch").performClick()
-        assertIdle { runCatching { onNodeWithTag("mihon-source-1001").assertTextContains("Matched by address", substring = true) }.isSuccess }
+        waitFor { runCatching { onNodeWithTag("mihon-source-1001").assertTextContains("Matched by address", substring = true) }.isSuccess }
         onNodeWithTag("mihon-list").performScrollToNode(hasTestTag("mihon-category-3"))
         onNodeWithTag("mihon-category-3-menu").performClick()
         onNodeWithTag("mihon-category-3-status-PAUSED").performClick()
@@ -87,7 +82,7 @@ class MihonImportScreenTest {
         onNodeWithTag("mihon-list").performScrollToNode(hasText("Gamma · Gone Site"))
         onNode(hasText("Gamma · Gone Site")).assertExists()
         onNodeWithTag("mihon-import").performClick()
-        assertIdle { done != null }
+        waitFor { done != null }
         assertEquals(1, done?.first?.added)
         assertEquals(0, done?.second)
         assertEquals(0, runBlocking { db.subscriptions().list().size })
@@ -98,10 +93,10 @@ class MihonImportScreenTest {
         val l = seededGraph()
         val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
         setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportScreen(preview, {}, { _, _ -> }, remember { testMihonImportViewModel(l) }) } }
-        assertIdle { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
+        waitFor { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("mihon-list").performScrollToNode(hasTestTag("mihon-repo-0"))
         onNodeWithTag("mihon-repo-0").performClick()
-        assertIdle { onAllNodes(hasText("Not a Tyba repository")).fetchSemanticsNodes().isNotEmpty() }
+        waitFor { onAllNodes(hasText("Not a Tyba repository")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodes(hasText("Not a Tyba repository")).fetchSemanticsNodes().isNotEmpty())
     }
 }

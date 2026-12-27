@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CategoryGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeekBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
@@ -37,7 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class ScreensSemanticsTest {
+class ScreensSemanticsTest : UiTest() {
     private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
     @Test
@@ -52,22 +53,23 @@ class ScreensSemanticsTest {
     }
 
     @Test
-    fun channelIsOneNodeWithOpenLabel() {
-        for (density in listOf(FeedDensity.LIST, FeedDensity.AUTO)) {
-            runComposeUiTest {
-                val db = testDatabase()
-                val graph = testGraph(db)
-                runBlocking {
-                    db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
-                    graph.prefs.set(LayoutScreen.SUBSCRIPTIONS.pref, density)
-                }
-                setContent { TestHost(graph) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
-                waitUntilAtLeastOneExists(hasText("Alpha")) // why: the subscriptions load asynchronously after the first frame
-                val alpha = onAllNodes(hasText("Alpha"))
-                alpha.assertCountEquals(1)
-                assertEquals(s(CoreRes.string.channel_open), alpha[0].fetchSemanticsNode().config[SemanticsActions.OnClick].label)
-            }
+    fun channelRowIsOneNodeWithOpenLabel() = assertChannelIsOneNode(FeedDensity.LIST)
+
+    @Test
+    fun channelCellIsOneNodeWithOpenLabel() = assertChannelIsOneNode(FeedDensity.AUTO)
+
+    private fun assertChannelIsOneNode(density: FeedDensity) = runComposeUiTest {
+        val db = testDatabase()
+        val graph = testGraph(db)
+        runBlocking {
+            db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
+            graph.prefs.set(LayoutScreen.SUBSCRIPTIONS.pref, density)
         }
+        setContent { TestHost(graph) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
+        waitUntilAtLeastOneExists(hasText("Alpha")) // why: the subscriptions load asynchronously after the first frame
+        val alpha = onAllNodes(hasText("Alpha"))
+        alpha.assertCountEquals(1)
+        assertEquals(s(CoreRes.string.channel_open), alpha[0].fetchSemanticsNode().config[SemanticsActions.OnClick].label)
     }
 
     @Test
