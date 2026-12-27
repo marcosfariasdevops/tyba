@@ -81,6 +81,22 @@ class FeedRefreshTest : UiTest() {
         assertNotNull(runBlocking { db.subscriptions().list().single().lastRefreshMillis }, "the round stored its result")
     }
 
+    // why: a button that moves between press and release loses the click
+    @Test fun aRoundMovesNoOtherButtonOfTheBar() = runComposeUiTest {
+        runBlocking { db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/bad", "Bad"))) }
+        setContent { TestHost(lib, desktop = true) { FeedScreen({}, onOpenSubscriptions = {}) } }
+
+        fun places() = listOf("Subscriptions", "More options").map { onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+        waitForIdle()
+        val atRest = places()
+        onNodeWithContentDescription("More options").performClick()
+        onNode(hasText("Refresh") and hasAnySibling(hasText("Refresh all"))).performClick()
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithContentDescription("Stop").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(atRest, places())
+        gate.complete(Unit)
+        waitUntil(timeoutMillis = 15_000) { !lib.feed.updates.value.running }
+    }
+
     @Test fun onATouchDeviceTheOverflowLeavesRefreshToThePull() = runComposeUiTest {
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         onNodeWithContentDescription("More options").performClick()

@@ -524,11 +524,12 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         toggle = searching,
                     ),
                 ) {
+                    // why: first, so no other button moves under a press when a round starts or ends
+                    if (refreshing && !tight) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), viewModel::stopRefresh)
                     if (roomy && !subs.isNullOrEmpty()) filterAction(applied.size, filtersOpen, toggleEditor)
                     SfwAction(state.sfw, viewModel::setSfw)
                     val subscriptionsWait = tight && (state.sfw.on || fontScale >= LARGE_FONT)
                     if (!subscriptionsWait) BarAction(Icons.Outlined.Subscriptions, stringResource(CoreRes.string.nav_subscriptions), onOpenSubscriptions)
-                    if (refreshing && !tight) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), viewModel::stopRefresh)
                     OverflowAction { close ->
                         if (subscriptionsWait) {
                             OverflowItem(stringResource(CoreRes.string.nav_subscriptions), Icons.Outlined.Subscriptions) {
