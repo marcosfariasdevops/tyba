@@ -183,6 +183,17 @@ class NavigatorTest {
         assertTrue(nav.highlighted(Destination.Library))
     }
 
+    @Test fun tappingSettingsAgainGoesBackToItsOwnPage() {
+        nav.select(Destination.Library)
+        nav.openSettings()
+        nav.openFailedSubscriptions()
+        nav.openChannel(channel)
+        nav.selectSettings()
+        assertEquals(listOf<NavKey>(SettingsRoute), stack.stack(SettingsRoute))
+        assertTrue(nav.inSettings)
+        assertEquals(Destination.Library, nav.lastDestination)
+    }
+
     @Test fun settingsReopensTheSectionItWasLeftOn() {
         nav.openSettings(SettingsCategory.PLAYBACK)
         assertEquals(SettingsSection.QUALITY, nav.settingsSection)

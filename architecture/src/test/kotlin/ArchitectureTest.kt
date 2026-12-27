@@ -324,7 +324,8 @@ class ArchitectureTest {
         fun String?.inCore() = this != null && corePackages.any { this == it || startsWith("$it.") }
         val files = project.files.filter { f -> mainSets.any { it in f.path } && "/testing/src/" !in f.path }
         val coreFiles = files.filter { it.packagee?.name.inCore() }
-        assertTrue(coreFiles.count { "/src/commonMain/" in it.path } > 10, "found only ${coreFiles.size} core files: is the source path right?")
+        val commonCore = coreFiles.count { "/src/commonMain/" in it.path }
+        assertTrue(commonCore > 10, "found only $commonCore commonMain core files: is the source path right?")
         val feature = Regex("""^${Regex.escape(base)}\.shared(?:logic|ui)\.(\w+)""")
         fun KoFileDeclaration.feature() = feature.find(packagee?.name.orEmpty())?.groupValues?.get(1) ?: "app"
 
@@ -371,9 +372,8 @@ class ArchitectureTest {
         } while (grew)
 
         // why: `Platform.android.kt` and `Platform.jvm.kt` are each app's own platform wiring (androidSyncHost, desktopSyncHost), used by that app and by no feature
-        val appWiring = setOf("Module", "Platform")
         val single = units.filter { u ->
-            u.none { f -> appWiring.any { f.name.endsWith(it) || f.name.substringBefore('.') == it } } && offers.getValue(u).isNotEmpty() && consumers.getValue(u).size < 2
+            u.none { f -> f.name.endsWith("Module") || f.name.substringBefore('.') == "Platform" } && offers.getValue(u).isNotEmpty() && consumers.getValue(u).size < 2
         }.map { u -> "${u.first().packagee?.name}.${u.first().name} (used by ${consumers.getValue(u).ifEmpty { setOf("nothing") }.joinToString()})" }
         assertNone("move the file to the one feature package that uses it, or delete it", single)
         val viewModels = coreFiles.flatMap { f -> f.classes().filter { it.hasParentWithName("ViewModel", indirectParents = true) }.map { "${f.name}: ${it.name}" } }
@@ -533,7 +533,8 @@ class ArchitectureTest {
     // dependencies is an interface in commonMain whose implementation the platform's Koin module binds, with a fake in :testing (ADR 0002).
     // Room's KMP setup makes TybaDatabaseConstructor the one expected type. The rule rejects the three forms it can tell from a declaration:
     // an expect type, an expect fun that reads the Koin graph through a Scope, and the factory form, an expect fun that returns a service,
-    // which is an interface a class in :testing fakes; a hash, a zip reader or a map an expect fun returns is a value, not a service
+    // which is an interface a class in :testing fakes; a hash, a zip reader or a map an expect fun returns is a value, not a service.
+    // A new service written as an expect fun before its fake exists slips past the third form
     @Test fun noExpectTypeAndNoExpectFunIsAService() {
         val expectFunctions = project.functions().filter { it.hasExpectModifier }
         assertTrue(expectFunctions.size > 50, "found only ${expectFunctions.size} expect functions: is the project root right?")

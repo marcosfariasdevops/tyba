@@ -282,7 +282,16 @@ internal class TestWindowMode : WindowMode {
  * another thread, such as an extension call on its runtime's dispatcher, resumes on Main when it ends, so it would run inside the next test.
  */
 // why: bounded, so a coroutine that ignores cancellation fails this test instead of hanging the whole jvmTest run
-internal fun joinViewModels(viewModels: List<ViewModel>): Unit = runBlocking { withTimeout(5_000) { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } } }
+// why: a failed join throws before the caller's resetMain, so Main is reset here and the failure stays in one test
+internal fun joinViewModels(viewModels: List<ViewModel>) {
+    var joined = false
+    try {
+        runBlocking { withTimeout(5_000) { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } } }
+        joined = true
+    } finally {
+        if (!joined) Dispatchers.resetMain()
+    }
+}
 
 /** The item actions over [graph], as Koin builds them (docs/ui.md). */
 internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads, graph.watchTogether)
