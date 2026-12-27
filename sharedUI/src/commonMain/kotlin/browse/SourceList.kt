@@ -256,7 +256,8 @@ private fun SourceItem(source: SourceRow, list: SourceList, modifier: Modifier, 
                 Icon(type?.let(::typeIcon) ?: Icons.Default.Explore, null, Modifier.size(24.dp))
             }
             Column {
-                Text(source.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // why: with a trouble line under it the name keeps to one, so tiles of a row stay level
+                Text(source.name, style = MaterialTheme.typography.labelLarge, maxLines = if (source.trouble == null) 2 else 1, overflow = TextOverflow.Ellipsis)
                 source.trouble?.let { TroubleLine(it) }
             }
         }

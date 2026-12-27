@@ -117,7 +117,7 @@ internal fun BrowseSearchBar(
     val expand: () -> Unit = { coroutines.launch { state.animateToExpanded() } }
     val opening = rememberOpening(expanded, expand)
     // why: the bar and the open view are two text fields, so the text and its cursor live in one state, or typing that opens the view would go on at the start
-    val text = rememberQueryState(session.query) {
+    val text = rememberQueryState({ session.query }) {
         if (!expanded && it.isNotEmpty()) expand()
         onQuery(it)
     }
@@ -186,17 +186,32 @@ internal fun BrowseSearchBar(
     }
 }
 
-/** The field's text as Material keeps it, following [query] when the app sets it and telling [onTyped] what the user typed. */
+/**
+ * The field's text as Material keeps it: what the user types goes to [onTyped], and [query] is written into it only where the app changed it
+ * on its own, or made something else of the typed text. Its own echo is never written back, which would undo a key typed since.
+ */
 @Composable
-private fun rememberQueryState(query: String, onTyped: (String) -> Unit): TextFieldState {
-    val state = remember { TextFieldState(query) }
+private fun rememberQueryState(query: () -> String, onTyped: (String) -> Unit): TextFieldState {
+    val state = remember { TextFieldState(query()) }
+    val read by rememberUpdatedState(query)
     val typed by rememberUpdatedState(onTyped)
-    val current by rememberUpdatedState(query)
     LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }.collect { if (it != current) typed(it) }
-    }
-    LaunchedEffect(query) {
-        if (state.text.toString() != query) state.setTextAndPlaceCursorAtEnd(query)
+        // why: the query both sides last agreed on; only a value other than it is news
+        var known = state.text.toString()
+        launch {
+            snapshotFlow { read() }.collect {
+                if (it != known) {
+                    known = it
+                    state.setTextAndPlaceCursorAtEnd(it)
+                }
+            }
+        }
+        snapshotFlow { state.text.toString() }.collect { text ->
+            if (text == known) return@collect
+            typed(text)
+            known = read()
+            if (known != text && state.text.toString() == text) state.setTextAndPlaceCursorAtEnd(known)
+        }
     }
     return state
 }
