@@ -1,12 +1,13 @@
 <resources>
+    <string name="ai_section">Artificial intelligence</string>
+    <string name="ai_entry">When the source has no translation</string>
     <string name="ai_use">Use AI</string>
     <string name="ai_use_hint">Translate titles and descriptions unavailable in your language.</string>
-    <string name="ai_source_first">Your source comes first</string>
-    <string name="ai_source_first_hint">AI only translates missing text. Languages you read stay as written.</string>
-    <string name="ai_titles">Titles</string>
-    <string name="ai_descriptions">Descriptions</string>
-    <string name="ai_daily_limit">Requests per day</string>
-    <string name="ai_length">Maximum characters per request</string>
-    <string name="ai_saved_text">Saved on this device</string>
-    <string name="ai_saved_text_hint">History includes the original, translation, model and key name. Deleting a record removes its cached translation. The API key never appears in history.</string>
+    <string name="ai_what">What to translate</string>
+    <string name="ai_languages">Languages</string>
+    <string name="ai_languages_hint">Languages you read and translation target</string>
+    <string name="ai_provider">Provider</string>
+    <string name="ai_history">Translation history</string>
+    <string name="ai_usage">Usage and limits</string>
+    <string name="ai_privacy">Privacy and saved text</string>
 </resources>

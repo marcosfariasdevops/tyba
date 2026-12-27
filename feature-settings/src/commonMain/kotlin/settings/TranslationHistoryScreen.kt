@@ -51,9 +51,10 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_provi
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_search
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_select
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_source
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_translation
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_type
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_descriptions
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_titles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
@@ -71,8 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_descriptions
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_titles
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_history
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import kotlinx.coroutines.delay
 import kotlinx.datetime.DatePeriod
@@ -100,7 +100,7 @@ internal fun TranslationHistoryScreen(vm: TranslationSettingsViewModel, back: ()
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val wide = paneSizeClass(maxWidth).atLeastMedium
-        SubPage(stringResource(SettingsRes.string.ai_history_title), { if (!wide && selectedId != null) selectedId = null else back() }) {
+        SubPage(stringResource(CoreRes.string.ai_history), { if (!wide && selectedId != null) selectedId = null else back() }) {
             if (!wide && selected != null) {
                 HistoryDetails(selected) { deleteId = selected.id }
             } else {
@@ -219,8 +219,8 @@ private fun TranslationHistory.displayTitle(): String = if (field == "title") re
 
 @Composable
 private fun fieldName(field: String): String = when (field) {
-    "title" -> stringResource(CoreRes.string.ai_titles)
-    "description" -> stringResource(CoreRes.string.ai_descriptions)
+    "title" -> stringResource(SettingsRes.string.ai_panel_titles)
+    "description" -> stringResource(SettingsRes.string.ai_panel_descriptions)
     else -> field
 }
 

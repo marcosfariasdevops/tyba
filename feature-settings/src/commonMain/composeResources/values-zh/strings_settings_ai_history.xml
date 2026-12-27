@@ -1,5 +1,4 @@
 <resources>
-    <string name="ai_history_title">翻译历史</string>
     <string name="ai_history_search">按标题搜索</string>
     <string name="ai_history_filters">筛选</string>
     <string name="ai_history_clear">清除历史</string>

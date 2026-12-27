@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_section
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.aniskip_enable_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.aniskip_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_images
@@ -174,6 +175,7 @@ enum class SettingsSection(val category: SettingsCategory, val title: StringReso
     RATING(SettingsCategory.CONTENT, CoreRes.string.settings_section_rating),
     READING(SettingsCategory.CONTENT, CoreRes.string.lang_reading_section),
     TITLES(SettingsCategory.CONTENT, CoreRes.string.lang_titles_section),
+    AI(SettingsCategory.CONTENT, CoreRes.string.ai_section, SectionPage(hint = null, amongRows = true)),
     DISTRACTIONS(SettingsCategory.CONTENT, CoreRes.string.settings_section_hide),
     NOTIFICATIONS(SettingsCategory.NOTIFICATIONS, CoreRes.string.notify_section),
     UPDATES_SMART(SettingsCategory.NOTIFICATIONS, CoreRes.string.updates_section_refresh),

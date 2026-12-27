@@ -117,7 +117,7 @@ Thirteen categories, one per intent, in four groups (App experience: 1 to 3; Con
 2. **Playback**: Video and audio, Audio language, Subtitles, Gestures, Trusted links.
 3. **Reading**: the comic reader's defaults (Reading, Layout, Display) and the book reader's (Books).
 4. **Feed & library**: Feed (the type it opens on, how many days Recent goes back, Hide finished in Recent, Also new), Library (the section it opens on, episodes per group), Subscriptions (failed, add feed, categories), Tracking (track automatically, score scales), History (with its per-source page).
-5. **Content & languages**: content rating (the age limit, SFW mode and its Blur or Hide style, the last two only above Suggestive), reading languages, titles and descriptions, Hide (Shorts, lives, Up next, Explore, members-only, hidden words and channels).
+5. **Content & languages**: content rating (the age limit, SFW mode and its Blur or Hide style, the last two only above Suggestive), reading languages, titles and descriptions (with the row that opens Artificial intelligence, a page of its own for translation), Hide (Shorts, lives, Up next, Explore, members-only, hidden words and channels).
 6. **Notifications & refresh**: Notifications, Refresh (now, in the background, smart updates, what is reused, each source), Load more as you scroll.
 7. **Sources & extensions**: the Extensions entry page.
 8. **Integrations & trackers**: Trackers (AniList, MyAnimeList); the Telegram page ([telegram.md](telegram.md#connecting)); pages SponsorBlock, DeArrow, Return YouTube Dislike and AniSkip under Third-party integrations.

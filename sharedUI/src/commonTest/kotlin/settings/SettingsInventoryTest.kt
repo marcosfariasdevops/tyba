@@ -58,6 +58,8 @@ internal val conditionalSettings = setOf(
     Setting.netTunnelSource, Setting.netTunnelProvider, Setting.netTunnelCountry, Setting.netTunnelCity, Setting.netTunnelFreePlan, Setting.netTunnelServers,
     // the service has a Client ID
     Setting.trackersAnilistId, Setting.trackersMalId,
+    // AI is on
+    Setting.aiWhat, Setting.aiLanguages, Setting.aiProvider,
     // the lock is on
     Setting.lockTimeout, Setting.lockChange, Setting.lockNow,
 )
@@ -88,7 +90,8 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.HISTORY to listOf("playback_pause_history", "history_keep", "history_per_source", "history_source_record", "history_source_keep", "history_source_clear"),
         SettingsSection.RATING to listOf("rating_max", "sfw_mode", "sfw_style"),
         SettingsSection.READING to listOf("lang_reading"),
-        SettingsSection.TITLES to listOf("lang_kept", "lang_other"),
+        SettingsSection.TITLES to listOf("lang_kept", "lang_other", "ai_entry"),
+        SettingsSection.AI to listOf("ai_use", "ai_what", "ai_languages", "ai_provider", "ai_history", "ai_usage", "ai_privacy"),
         SettingsSection.DISTRACTIONS to listOf("distractions_shorts", "distractions_lives", "distractions_up_next", "distractions_explore", "distractions_members_only", "hidden_words_title", "hidden_channels_title"),
         SettingsSection.NOTIFICATIONS to listOf("notify_uploads", "notify_system", "notify_for", "notify_follows"),
         SettingsSection.UPDATES_SMART to listOf("updates_refresh_now", "notify_background_refresh", "notify_every", "refresh_battery", "updates_smart", "updates_channels", "cache_reuse_pages", "cache_reuse_headers", "updates_rate_limit"),

@@ -340,6 +340,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.sourceRelay }
     single { graph.sourceCalls }
     single { graph.db.textVariants() }
+    single { graph.db.translationHistory() }
     single { graph.db }
     single<TranslationProvider> { graph.get() }
     single { graph.watchTogether }
