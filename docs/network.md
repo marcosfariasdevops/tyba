@@ -375,3 +375,5 @@ flowchart TD
 
 - [0009: One app network for the proxy, DNS-over-HTTPS and tunnel](adr/0009-one-app-network.md)
 - [0023: Secret settings are sealed at rest with a key from the platform's secret store](adr/0023-secrets-sealed-at-rest.md)
+
+AI translation generations have a local history separate from the cache. Each event snapshots the work, field, language pair, provider, actual model and credential alias and version, without credential material. Cache entries point to their original event; replacing a cached result leaves earlier events intact. Deleting an event removes its cache entries, and clearing history removes all of them. Neither table participates in sync or backup.

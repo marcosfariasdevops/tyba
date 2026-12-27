@@ -17,7 +17,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 | Network | the proxy address, stream relay picks |
 | Secrets | the proxy login, the app lock, the extension store, the Telegram API key (encrypted backups only) |
 
-- Never backed up: the sync group, peers and identity, the feed and channel caches, item categories and feed matches, download folders, the auto-backup folder, search history and per-device counters.
+- Never backed up: the sync group, peers and identity, the feed and channel caches, item categories and feed matches, download folders, the auto-backup folder, search history, AI translation history and its cached results, and per-device counters.
 - A subscription carries `uploadGapMillis`, `family`, `description` and `tags`. Restore keeps the local value of a field the backup lacks; the last refresh and its error never travel. It also carries its notification choice and `showInInbox` ("Show in Inbox"); a backup without `showInInbox` counts as on, and a merge keeps the local choice.
 - A tracked work's personal tags are a column on the work. They travel with it in the Titles section and in sync.
 - An import, an export, a backup and a restore started in Settings go on after their page is left, and tell their result or failure in a notice; a Mihon import runs in its dialog's own ViewModel instead. They run on the app's background scope (`SettingsModel.outliving`), so only the end of the app's process stops one half way.
