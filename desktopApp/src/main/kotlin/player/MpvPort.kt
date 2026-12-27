@@ -31,6 +31,9 @@ internal val MPV_OPTIONS = mapOf(
     "demuxer-max-bytes" to "$DEMUXER_BYTES",
     "demuxer-max-back-bytes" to "$DEMUXER_BACK_BYTES",
     "keep-open" to "yes",
+    // why: #2132, frames are rendered on the UI thread, where mpv's software render waits for each frame's time: 50 ms ahead by default,
+    // which held that thread for most of every second of video. render.h names 0 for this
+    "video-timing-offset" to "0",
     "screenshot-format" to "png",
     // why: without curl FFmpeg opens HTTPS itself, which MPV_PROTOCOLS refuses; mpv leaves curl off by default with some FFmpeg versions
     "curl-enabled" to "yes",
