@@ -16,7 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FEED_PAGE
@@ -1243,16 +1242,6 @@ class FeedViewModelTest : UiTest() {
         assertEquals(LayoutScreen.FEED.default, vm.uiState.value.density)
     }
 
-    @Test fun theSfwSwitchTurnsSfwModeOnAndOffAboveSuggestive() = runTest {
-        graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
-        val vm = viewModel()
-        vm.setSfw(true)
-        assertTrue(vm.uiState.first { it.sfw.on }.sfw.offered)
-        vm.setSfw(false)
-        assertFalse(vm.uiState.first { !it.sfw.on }.sfw.on)
-        assertFalse(graph.prefs.pref(SfwModePref).first())
-    }
-
     @Test fun anItemShowsItsWatchedMarkFromTheStatuses() = runTest {
         seed(item("a", "Seen", 1))
         val play = item("a", "Seen", 1).toPlayItem()
@@ -1755,5 +1744,11 @@ class FeedViewModelTest : UiTest() {
             // why: this Main runs only while the test does, so the ViewModel's work has to end here and not in reset
             made.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
         }
+    }
+
+    @Test fun turningSfwModeOffFromAnEmptiedFeedStoresIt() = runTest {
+        graph.prefs.set(SfwModePref, true)
+        viewModel().turnSfwOff()
+        assertFalse(graph.prefs.pref(SfwModePref).first { !it })
     }
 }

@@ -109,6 +109,8 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single { graph.get<TorrentCovers>() }
             single { graph.linkResolver }
             single { graph.titles }
+            single<io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry> { graph.get() }
+            single<io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram> { graph.get() }
         },
     )
 }
