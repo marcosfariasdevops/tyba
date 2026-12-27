@@ -33,6 +33,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.EntryPlace
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.SourceListing
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkCopy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkEntries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
@@ -50,6 +59,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -334,5 +344,41 @@ class SeriesViewModelTest : UiTest() {
         answers.value = true
         assertEquals(error, vm.works.first { it.works != null }.error)
         assertEquals(listOf("harbor"), asked)
+    }
+
+    @Test fun theMergedEntriesAreStillKnownOnReturnToThePage() = runTest {
+        val home = WorkSourceInfo(WorkKey("s.ext", "m"), "Title", "https://s.test/m", null, ContentType.VIDEO)
+        val other = WorkSourceInfo(WorkKey("t.ext", "n"), "Title", "https://t.test/n", null, ContentType.VIDEO)
+        val graph = testGraph()
+        graph.get<WorkSourceRepository>().join(home, other)
+        fun row(source: WorkKey, number: Double) = WorkRow(EntryPlace(1, number), listOf(WorkCopy(source, Item("e", ContentType.VIDEO, "Episode", "https://v.test/e", entry = EntryRef(source.seriesId, "Title", "s1", 1, number)))))
+        val whole = WorkEntries(listOf(row(home.key, 1.0), row(other.key, 2.0)), listOf(SourceListing(home.key, 1), SourceListing(other.key, 1)))
+        val part = WorkEntries(listOf(row(home.key, 1.0)), listOf(SourceListing(home.key, 1), SourceListing(other.key, null)))
+        val answers = MutableStateFlow(true)
+        val works = object : WorkRepository by graph.get() {
+            override fun entries(key: WorkKey, retries: Flow<*>): Flow<WorkEntries> = answers.map { if (it) whole else part }
+        }
+        val published = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun info(source: String, seriesId: String): SeriesInfo {
+                answers.first { it }
+                return SeriesInfo(source, Series(seriesId, "Title", "https://s.test/m", type = ContentType.VIDEO), followed = false)
+            }
+        }
+        val vm = testSeriesViewModel(graph, route, series = published, works = works).also { made += it }
+        val visit = launch(start = CoroutineStart.UNDISPATCHED) { vm.uiState.collect {} }
+        val listing = assertNotNull(vm.uiState.first { it.work.listing != null }.work.listing)
+        val id = assertNotNull(listing.idOf("t.ext", "e"))
+
+        visit.cancelAndJoin()
+        answers.value = false
+        // why: the page's flows feed each other, so each stops its own timeout after the one that reads it
+        advanceTimeBy(60_000)
+        val seen = mutableListOf<SeriesWork>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { vm.uiState.collect { seen += it.work } }
+        vm.uiState.first { it.info == null && it.work.refreshing }
+        assertEquals("t.ext" to "e", vm.work.play(Item(id, ContentType.VIDEO, "Episode", "https://v.test/e")).run { source to itemId })
+        answers.value = true
+        vm.uiState.first { it.info != null && !it.work.refreshing }
+        assertEquals(setOf(listing), seen.map { it.listing }.toSet())
     }
 }
