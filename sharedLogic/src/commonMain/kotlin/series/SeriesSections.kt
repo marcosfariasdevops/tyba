@@ -40,6 +40,12 @@ public class SectionPage(
     internal val continuationFailed: Boolean = false,
 ) {
     public val items: List<PlayItem> = walk.items.map { it.toPlayItem(walk.source) }.distinctBy { it.itemId }
+
+    /** When each loaded entry was published, by id. */
+    public val publishedAt: Map<String, Long?> by lazy { walk.items.associate { it.id to it.publishedAtMillis } }
+
+    /** The pictures the entries have, each once. */
+    public val thumbnails: Set<String> by lazy { items.mapNotNullTo(HashSet()) { it.thumbnail } }
     public val next: String? get() = walk.cursor.takeIf { error == null }
 
     /** Pages are left, also after the last one asked for failed, which stops [next]; [SeriesSections.rest] goes on from here. */
