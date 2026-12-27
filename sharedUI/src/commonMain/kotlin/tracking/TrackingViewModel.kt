@@ -63,7 +63,8 @@ import kotlinx.coroutines.launch
  * What the collection and Library's list of its parts draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing saved";
  * [continuing] is what the Continue row offers, [reading] the entry opened last of each work started and not completed, and [ratings] the age ratings known of the works, which the content gate reads; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
  * [picks] is the filters and the search of the list they were made in, and [draft] what the open filter editor holds. [installed] names the sources, and [facts] is what the works do not say of themselves.
- * [marks] is what is kept of the user's lists besides their works, and [listing] the work whose lists are being picked.
+ * [marks] is what is kept of the user's lists besides their works, and [listing] the work whose lists are being picked. [views] are the saved views of All works,
+ * which are the lists by rules, and [pinnedRules] the ids of the pinned ones.
  */
 @Immutable
 internal data class TrackingUiState(
@@ -83,6 +84,8 @@ internal data class TrackingUiState(
     val marks: Map<String, ListMark> = emptyMap(),
     val listing: SubKey? = null,
     val facts: CollectionFacts = CollectionFacts(),
+    val views: List<SavedView> = emptyList(),
+    val pinnedRules: Set<String> = emptySet(),
 ) {
     /** Everything that narrows [list], which is what was picked in it, with [facts] when a pick needs them. */
     fun filter(list: CollectionList): CollectionFilter = picks.over(list).let { if (it.facets.asksFacts) it.copy(facts = facts) else it }
@@ -165,7 +168,7 @@ internal class TrackingViewModel(
     // why: empty is no work, since one always has a source and an id
     private val listing = handle.getMutableStateFlow(LISTING, ArrayList<String>())
 
-    private val works = combine(tracking.savedWorks(), artwork.customCovers(), tracking.listMarks(), ::Works)
+    private val works = combine(tracking.savedWorks(), artwork.customCovers(), tracking.listMarks(), viewEvents.stored, tracking.pinnedRules(), ::Works)
 
     private val narrowing = combine(picked, draftLines, sort) { p, d, order -> Narrowing(filterOf(p), draftOf(d), sortOf(order)) }
 
@@ -177,7 +180,7 @@ internal class TrackingViewModel(
     private val scales = combine(scaleStates) { ScoreScaleTypes.zip(it.toList()).toMap() }
 
     val uiState: StateFlow<TrackingUiState> = combine(works, narrowing, dialogs, scales, extensions.installed()) { w, n, d, s, installed ->
-        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s, w.marks, d.listing, CollectionFacts(w.saved.genres, w.saved.today))
+        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s, w.marks, d.listing, CollectionFacts(w.saved.genres, w.saved.today), w.views, w.pinnedRules)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
@@ -251,10 +254,31 @@ internal class TrackingViewModel(
 
     private fun openView(id: String?) {
         val query = if (id == null) ViewQuery() else viewEvents.stored.value.firstOrNull { it.id == id }?.query ?: return
+        show(query, id.orEmpty())
+    }
+
+    /** Has All works show [query], as the saved view [id] or, with an empty one, as no view. */
+    private fun show(query: ViewQuery, id: String) {
         closeEditor()
-        activeView.value = id.orEmpty()
+        activeView.value = id
         keep(query.collectionFilter())
         sortBy(query.collectionSort())
+    }
+
+    /** Has All works show [list], one by rules or a ready-made one. */
+    fun openRules(list: WorkList) {
+        showStats(false)
+        if (list.kind == WorkListKind.RULES) openView(list.key) else show(list.query, "")
+    }
+
+    /** Keeps the ready-made [list] as one by rules. */
+    fun saveRules(list: WorkList) {
+        viewModelScope.launch { views.create(ViewSurface.COLLECTION, list.name, list.query) }
+    }
+
+    /** Pins the list by rules [viewId] over the others, or lets it go. */
+    fun pinRules(viewId: String, pinned: Boolean) {
+        viewModelScope.launch { tracking.pinRules(viewId, pinned) }
     }
 
     private fun viewNow(search: Boolean): ViewQuery {
@@ -372,7 +396,7 @@ internal class TrackingViewModel(
     /** Takes tag [name] off every work; the caller moves its selection once this returns. */
     suspend fun deleteTag(name: String) = tracking.deleteTag(name)
 
-    private data class Works(val saved: SavedWorks, val covers: Map<Pair<String, String>, KeptImage>, val marks: Map<String, ListMark>)
+    private data class Works(val saved: SavedWorks, val covers: Map<Pair<String, String>, KeptImage>, val marks: Map<String, ListMark>, val views: List<SavedView>, val pinnedRules: Set<String>)
 
     private data class Narrowing(val picks: CollectionFilter, val draft: CollectionFilter?, val sort: TrackSort)
 

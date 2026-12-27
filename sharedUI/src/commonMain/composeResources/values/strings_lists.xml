@@ -23,4 +23,12 @@
     <string name="lists_delete_body_uncounted">Every work leaves it and stays in your library.</string>
     <string name="lists_field_hint">Type a new list or pick one you have</string>
     <string name="lists_field_remove">Remove from the list %1$s</string>
+    <string name="lists_by_hand">By hand</string>
+    <string name="lists_by_rules">By rules</string>
+    <string name="lists_count_by_hand">%1$s · by hand</string>
+    <string name="lists_count_by_rules">%1$s · by rules</string>
+    <string name="lists_blocked">Can’t be shown here</string>
+    <string name="lists_ready">Ready-made</string>
+    <string name="lists_top_rated">Top rated</string>
+    <string name="lists_save">Save list</string>
 </resources>

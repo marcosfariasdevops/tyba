@@ -80,6 +80,12 @@ public interface TrackingRepository {
     /** Pins the list called [name] over the others, or lets it go. */
     public suspend fun pinList(name: String, pinned: Boolean)
 
+    /** The ids of the saved views that are pinned as lists by rules (docs/library.md). */
+    public fun pinnedRules(): Flow<Set<String>>
+
+    /** Pins the list by rules that the saved view [viewId] is over the others, or lets it go. */
+    public suspend fun pinRules(viewId: String, pinned: Boolean)
+
     /**
      * Once per device (docs/library.md): series with finished episodes become In progress (Completed when every entry of an ended series is finished),
      * started on their earliest watch. Rows already tracked stay as they are.
@@ -241,6 +247,10 @@ internal class RoomTrackingRepository(
         val mark = prefs.prefValue(listMarkPref(name)) ?: ListMark(madeAtMillis = clock())
         prefs.set(listMarkPref(name), mark.copy(pinned = pinned))
     }
+
+    override fun pinnedRules(): Flow<Set<String>> = prefs.prefRows.filterNotNull().map { it.pinnedViews() }.distinctUntilChanged()
+
+    override suspend fun pinRules(viewId: String, pinned: Boolean) = prefs.set(viewMarkPref(viewId), if (pinned) ListMark(pinned = true, madeAtMillis = clock()) else null)
 
     /** Changes the tags of every work that has [tag]; it runs in a transaction. */
     private suspend fun retag(tag: String, change: (List<String>) -> List<String>) {
