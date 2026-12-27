@@ -15,6 +15,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,6 +33,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -46,6 +49,7 @@ class MetadataTranslatorTest {
             engine {
                 dispatcher = UnconfinedTestDispatcher(test.testScheduler)
                 addHandler { request ->
+                    if (request.method == HttpMethod.Get) return@addHandler respond("", HttpStatusCode.NotFound)
                     val body = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
                     val text = body.getValue("messages").jsonArray.last().jsonObject.getValue("content").jsonPrimitive.content
                     asked += text
@@ -60,7 +64,7 @@ class MetadataTranslatorTest {
         it.prefs.set(AiEnabledPref, true)
         it.prefs.set(KeptLanguagesPref, "pt")
         it.prefs.set(OtherLanguagesPref, "pt-BR")
-        it.get<TranslationProvider>().configure(TranslationEndpoint("http://127.0.0.1:11434/v1", "m1", name = "Home"))
+        it.get<TranslationProviders>().save(ProviderDraft(name = "Home", baseUrl = "http://127.0.0.1:11434/v1", model = "m1"))
     }
 
     private val TestGraph.translator: MetadataTranslator get() = get()
@@ -297,17 +301,139 @@ class MetadataTranslatorTest {
         graph.end()
     }
 
-    @Test fun theLimitsStopARequestBeforeItLeaves() = runTest {
+    @Test fun theDailyLimitStopsARequestAndALongTextWaitsForAPress() = runTest {
         val model = Model(this)
         val graph = graph(model)
+        val translator = graph.translator
         graph.prefs.set(AiLengthPref, "500")
-        val long = show(graph, "long", text = "x".repeat(501))
-        assertEquals(TranslationFailure.TOO_LONG, graph.translator.await(title("long"), FieldStatus.FAILED).failure)
+        val text = "x".repeat(501)
+        val long = show(graph, "long", text = text)
+        assertNull(translator.await(title("long"), FieldStatus.OFFERED).failure)
+        testScheduler.advanceUntilIdle()
+        assertTrue(model.asked.isEmpty())
+        translator.translate(title("long"), text)
+        assertEquals("$text pt", translator.await(title("long"), FieldStatus.DONE).shown)
+        // a page the person asked to translate goes whole
+        val asked = show(graph, "asked", text = "y".repeat(501), asked = true)
+        translator.await(title("asked"), FieldStatus.DONE)
         graph.prefs.set(AiDailyLimitPref, "0")
         val late = show(graph, "late")
-        assertEquals(TranslationFailure.LIMIT, graph.translator.await(title("late"), FieldStatus.FAILED).failure)
+        assertEquals(TranslationFailure.LIMIT, translator.await(title("late"), FieldStatus.FAILED).failure)
+        assertEquals(2, model.asked.size)
+        listOf(long, asked, late).forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun aMeteredConnectionHoldsAutomaticTextBack() = runTest {
+        val model = Model(this)
+        val graph = graph(model)
+        val translator = graph.translator
+        val before = show(graph, "1")
+        translator.await(title("1"), FieldStatus.DONE)
+        graph.device.metered.value = true
+        val later = show(graph, "2")
+        translator.await(title("2"), FieldStatus.OFFERED)
+        testScheduler.advanceUntilIdle()
+        assertEquals("Title 1 pt", translator.stateNow(title("1"))?.shown)
+        assertEquals(listOf("Title 1"), model.asked)
+        translator.translate(title("2"), "Title 2")
+        translator.await(title("2"), FieldStatus.DONE)
+        // off: what is saved still shows, and nothing is offered
+        graph.prefs.set(AiMeteredPref, "off")
+        val none = show(graph, "3")
+        testScheduler.advanceUntilIdle()
+        assertNull(translator.stateNow(title("3")))
+        assertEquals("Title 2 pt", translator.stateNow(title("2"))?.shown)
+        graph.prefs.set(AiMeteredPref, "auto")
+        translator.await(title("3"), FieldStatus.DONE)
+        assertEquals(3, model.asked.size)
+        listOf(before, later, none).forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun aRetryThatWorksEndsTheWaitAfterAFailure() = runTest {
+        val model = Model(this) { null }
+        val graph = graph(model)
+        val providers = graph.get<TranslationProviders>()
+        val id = providers.saved.first().single().id
+        val shown = show(graph, "1")
+        graph.translator.await(title("1"), FieldStatus.FAILED)
+        assertEquals(ProviderProblem.REFUSED, providers.retry(id)?.problem)
+        assertEquals(FieldStatus.FAILED, graph.translator.stateNow(title("1"))?.status)
+        model.reply = ::translated
+        assertNull(assertNotNull(providers.retry(id)).problem)
+        assertEquals("Title 1 pt", graph.translator.await(title("1"), FieldStatus.DONE).shown)
+        shown.cancel()
+        graph.end()
+    }
+
+    @Test fun nothingIsAskedOfAServiceWithoutPermission() = runTest {
+        val model = Model(this)
+        val graph = graph(model)
+        val providers = graph.get<TranslationProviders>()
+        assertTrue(graph.translator.available.first { it })
+        val service = (providers.save(ProviderDraft(name = "Router", baseUrl = "https://example.org/v1", model = "m1", external = true)) as ProviderSave.Saved).id
+        providers.use(service)
+        assertFalse(graph.translator.available.first { !it })
+        val shown = show(graph, "1")
+        testScheduler.advanceUntilIdle()
+        assertNull(graph.translator.stateNow(title("1")))
         assertTrue(model.asked.isEmpty())
-        listOf(long, late).forEach { it.cancel() }
+        providers.allow(service, true)
+        assertEquals(service, graph.translator.await(title("1"), FieldStatus.DONE).entry?.providerId)
+        assertEquals("Router", graph.translator.providerName())
+        shown.cancel()
+        graph.end()
+    }
+
+    @Test fun anEntryTranslatedAgainShowsAndADeletedOneDoesNot() = runTest {
+        val model = Model(this)
+        val graph = graph(model)
+        val translator = graph.translator
+        val histories = graph.get<TranslationHistories>()
+        graph.prefs.set(AiMeteredPref, "manual")
+        val shown = show(graph, "1")
+        val first = assertNotNull(translator.await(title("1"), FieldStatus.DONE).entry)
+        graph.device.metered.value = true
+        model.reply = { "Anew  $it" }
+        val again = assertIs<Retranslation.Done>(histories.translateAgain(first.id)).id
+        assertEquals("Anew Title 1", translator.state(title("1")).first { it?.entry?.id == again }?.shown)
+        assertEquals(listOf(first.id, again).sorted(), histories.page(limit = 10).first().entries.map { it.id }.sorted())
+        assertEquals(first.copy(id = again, result = "Anew Title 1"), histories.entry(again).first())
+        // the older entry is not the one on screen
+        histories.delete(first.id)
+        assertEquals("Anew Title 1", translator.stateNow(title("1"))?.shown)
+        histories.delete(again)
+        assertEquals(FieldStatus.OFFERED to null, translator.stateNow(title("1"))?.let { it.status to it.shown })
+        translator.translate(title("1"), "Title 1")
+        translator.await(title("1"), FieldStatus.DONE)
+        histories.clear()
+        assertNull(translator.stateNow(title("1"))?.shown)
+        model.reply = { null }
+        translator.translate(title("1"), "Title 1")
+        translator.state(title("1")).first { it?.failure != null }
+        assertEquals(Retranslation.Failed(TranslationFailure.NO_ANSWER), histories.translateAgain("gone"))
+        shown.cancel()
+        graph.end()
+    }
+
+    @Test fun anEntryIsNotTranslatedAgainWhileAiIsOffOrAgainstARuleOfItsSource() = runTest {
+        val model = Model(this)
+        val graph = graph(model)
+        val histories = graph.get<TranslationHistories>()
+        val shown = show(graph, "1")
+        val id = assertNotNull(graph.translator.await(title("1"), FieldStatus.DONE).entry).id
+        val refused = Retranslation.Failed(TranslationFailure.NO_ANSWER)
+        graph.translator.setSource("x", AI_FOR_SOURCE_NEVER)
+        assertEquals(refused, histories.translateAgain(id))
+        graph.translator.setSource("x", AI_FOR_SOURCE_DEFAULT)
+        graph.prefs.set(AiEnabledPref, false)
+        assertEquals(refused, histories.translateAgain(id))
+        graph.prefs.set(AiEnabledPref, true)
+        graph.prefs.set(AiDailyLimitPref, "1")
+        assertEquals(Retranslation.Failed(TranslationFailure.LIMIT), histories.translateAgain(id))
+        assertEquals(1, model.asked.size)
+        shown.cancel()
         graph.end()
     }
 

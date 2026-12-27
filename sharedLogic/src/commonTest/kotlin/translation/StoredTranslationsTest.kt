@@ -119,8 +119,9 @@ class StoredTranslationsTest {
     }
 
     @Test fun usageAddsUpTheLastDaysByProviderAndModel() = runTest {
-        val noon = LocalDateTime(2026, 5, 18, 12, 0).toInstant(TimeZone.UTC).toEpochMilliseconds()
-        val graph = testGraph(clock = { noon })
+        fun noon(month: Int, day: Int) = LocalDateTime(2026, month, day, 12, 0).toInstant(TimeZone.UTC).toEpochMilliseconds()
+        var now = noon(5, 18)
+        val graph = testGraph(clock = { now })
         val dao = graph.db.translationUsage()
         dao.count("2026-04-18", "p1", "Home", "m1")
         dao.count("2026-04-19", "p1", "Home", "m1")
@@ -129,11 +130,16 @@ class StoredTranslationsTest {
         val usage = graph.get<TranslationUsage>()
         assertEquals(listOf(ProviderUsage("p1", "Home server", "m1", 3), ProviderUsage("p1", "Home server", "m2", 1)), usage.lastDays().first())
         assertEquals(listOf(2, 1), usage.lastDays(1).first().map { it.requests })
+        // the days are counted from when they are read
+        val month = usage.lastDays()
+        now = noon(7, 1)
+        assertEquals(emptyList(), month.first())
+        now = noon(5, 18)
         dao.deleteBefore("2026-05-18")
         assertEquals(listOf(2, 1), usage.lastDays().first().map { it.requests })
         graph.prefs.set(AiDailyLimitPref, "1")
         assertEquals(0, usage.today.first())
-        graph.prefs.reserveTranslation(1)
+        graph.prefs.reserveTranslation()
         assertEquals(1, usage.today.first { it > 0 })
         graph.end()
     }
