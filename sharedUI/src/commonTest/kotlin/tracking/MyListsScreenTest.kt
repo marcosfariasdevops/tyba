@@ -4,6 +4,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
@@ -38,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -180,7 +183,7 @@ class MyListsScreenTest : UiTest() {
         waitFor(card("Calm nights"))
     }
 
-    @Test fun theListsByRulesStandBesideTheOthersAndOpenAllWorksUnderTheirQuery() = runComposeUiTest(1300, 1200) {
+    @Test fun theListsByRulesStandBesideTheOthersAndOpenOnAPageOfTheirOwn() = runComposeUiTest(1300, 1200) {
         open(ruled())
         openRuled()
         onNode(card("Calm nights") and hasText("2 works · by rules")).assertExists()
@@ -194,11 +197,64 @@ class MyListsScreenTest : UiTest() {
         onNode(card("Calm nights")).performClick()
         waitFor(work("Beta"))
         onNode(work("Gamma")).assertDoesNotExist()
-        onNode(entry).performClick()
+        onNode(hasText("By rules: Cozy · 2 works")).assertExists()
+        onNodeWithTag("collection-status-PLANNED").assertExists()
+        onNode(hasContentDescription("Back")).performClick()
         waitFor(card("Top rated"))
         onNode(card("Top rated")).performClick()
         waitFor(work("Gamma"))
         onNode(work("Beta")).assertDoesNotExist()
+        onNode(hasText("By rules: score 8 or more · 1 work")).assertExists()
+    }
+
+    @Test fun theSortOfAListByRulesAndItsSearchLeaveAllWorksAsItWas() = runComposeUiTest(1300, 1200) {
+        open(ruled())
+        openRuled()
+        onNode(card("Calm nights")).performClick()
+        waitFor(work("Beta"))
+        onNodeWithTag("bar-search").performClick()
+        onNode(hasSetTextAction()).performTextInput("alp")
+        waitUntilDoesNotExist(work("Beta"), 10_000)
+        onNode(hasText("All") and hasAnyAncestor(hasTestTag("library-list-pane"))).performClick()
+        waitFor(work("Gamma"))
+        onNode(work("Beta")).assertExists()
+    }
+
+    @Test fun aNewListByRulesShowsWhatItMatchesAndOpensOnItsPage() = runComposeUiTest(textDialogWidth, 2000) {
+        val graph = library()
+        open(graph, wide = false)
+        openLists()
+        onNodeWithTag("create-fab").performClick()
+        onNode(hasSetTextAction()).performTextInput("Calm nights")
+        onNodeWithTag("new-list-rules").performClick()
+        onNode(hasText("Create")).assertIsNotEnabled()
+        onNodeWithTag("rule-WORK_TAG").performClick()
+        waitFor(hasTestTag("rule-tag-Cozy"))
+        onNodeWithTag("rule-tag-Cozy").performClick()
+        waitFor(hasText("Matches 2 works"))
+        onNode(hasText("Create")).performClick()
+        waitFor(hasText("By rules: Cozy · 2 works"))
+        onNode(work("Gamma")).assertDoesNotExist()
+        val saved = runBlocking { graph.get<SavedViewRepository>().views(ViewSurface.COLLECTION).first { it.isNotEmpty() } }.single()
+        assertEquals("Calm nights", saved.name)
+        assertEquals(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Cozy")), saved.query.facets)
+    }
+
+    @Test fun aListByRulesIsRenamedAndDeletedOnItsPage() = runComposeUiTest(textDialogWidth, 2000) {
+        open(ruled(), wide = false)
+        openRuled()
+        onNode(card("Calm nights")).performClick()
+        waitFor(work("Beta"))
+        onNodeWithTag("collection-more").performClick()
+        onNode(hasText("Rename list")).performClick()
+        onNode(hasSetTextAction()).performTextReplacement("Quiet")
+        onNode(hasText("Save")).performClick()
+        waitFor(hasText("Quiet"))
+        onNodeWithTag("collection-more").performClick()
+        onNode(hasText("Delete list")).performClick()
+        onNode(hasText("Delete")).performClick()
+        waitFor(card("Cozy"))
+        onNode(card("Quiet")).assertDoesNotExist()
     }
 
     @Test fun aListByRulesThatLostWhatItPicksShowsNoWork() = runComposeUiTest(1300, 1200) {

@@ -30,4 +30,12 @@
     <string name="lists_ready">现成列表</string>
     <string name="lists_top_rated">高分作品</string>
     <string name="lists_save">保存列表</string>
+    <string name="lists_pick_by_hand">手动挑选</string>
+    <string name="lists_rules_match">符合以下所有条件的作品</string>
+    <string name="lists_rule_tags">你的标签</string>
+    <string name="lists_rule_any">任意</string>
+    <plurals name="lists_matches">
+        <item quantity="other">匹配 %1$d 部作品</item>
+    </plurals>
+    <string name="lists_rules_summary">按规则：%1$s · %2$s</string>
 </resources>
