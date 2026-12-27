@@ -46,9 +46,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiTitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderDraft
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationEndpoint
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.sourceAiPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -118,7 +118,7 @@ globalThis.extension = {
         it.prefs.set(AiEnabledPref, true)
         it.prefs.set(KeptLanguagesPref, "pt")
         it.prefs.set(OtherLanguagesPref, "pt-BR")
-        it.get<TranslationProvider>().configure(TranslationEndpoint("http://127.0.0.1:11434/v1", "m1", name = "Home server"))
+        it.get<TranslationProviders>().save(ProviderDraft(name = "Home server", baseUrl = "http://127.0.0.1:11434/v1", model = "m1"))
         val manifest = """{"id":"c.ext","name":"Harbor","version":"1.0.0","minApi":"2.2.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         it.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test"))
     }
