@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlacedEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -64,6 +66,12 @@ public interface WorkRepository {
 
     /** Never suggests the works of [suggestions] as one again, here and on every synced device. */
     public suspend fun keepSeparate(suggestions: Collection<WorkSuggestion>)
+
+    /** The pairs that would be [suggestions] had the user not kept them separate, in the same order. */
+    public fun keptSeparate(): Flow<List<WorkSuggestion>>
+
+    /** Takes back [keepSeparate] for [suggestions], here and on every synced device. */
+    public suspend fun suggestAgain(suggestions: Collection<WorkSuggestion>)
 }
 
 private const val SEPARATE_PREFIX = "work.separate."
@@ -125,7 +133,9 @@ internal class RoomWorkRepository(
         this.series.cachedSectionEntries(key.source, key.seriesId, section.id, series)?.items.orEmpty().map { it.withEntry(ref) }
     }
 
-    override fun suggestions(): Flow<List<WorkSuggestion>> = read { pool -> pool.alike().suggestions() }
+    override fun suggestions(): Flow<List<WorkSuggestion>> = read(comparedOnly = true) { pool -> pool.alike().suggestions() }
+
+    override fun keptSeparate(): Flow<List<WorkSuggestion>> = read(comparedOnly = true) { pool -> pool.alike(kept = true).suggestions() }
 
     override fun suggestions(series: WorkSourceInfo): Flow<List<WorkSuggestion>> = read(series) { pool -> pool.alike(series.key).suggestions() }
 
@@ -147,11 +157,22 @@ internal class RoomWorkRepository(
         for (pair in suggestions.flatMap { separateKeys(it.into, it.other) }.distinct()) prefs.set(separatePref(pair), true)
     }
 
-    /** [answer] over the works as they are now, with the one of [series] among them. */
-    private fun <T> read(series: WorkSourceInfo? = null, answer: suspend (WorkPool) -> T): Flow<T> {
+    override suspend fun suggestAgain(suggestions: Collection<WorkSuggestion>): Unit = prefs.atOnce {
+        val pairs = suggestions.flatMapTo(HashSet()) { separateKeys(it.into, it.other) }
+        for (pair in pairs) prefs.set(separatePref(pair), false)
+        val dismissed = prefs.prefValue(DismissedLinksPref)
+        if (dismissed.any { it in pairs }) prefs.set(DismissedLinksPref, dismissed - pairs)
+    }
+
+    /**
+     * [answer] over the works as they are now, with the one of [series] among them. [comparedOnly]: a saved work is read again only when what
+     * tells two works apart or orders them changes, so its progress and status may be old in the answer.
+     */
+    private fun <T> read(series: WorkSourceInfo? = null, comparedOnly: Boolean = false, answer: suspend (WorkPool) -> T): Flow<T> {
         // why: a refresh round stamps every follow it checks, and nothing of that is shown here
         val follows = db.subscriptions().observe().map { all -> all.filter { it.kind == SubscriptionKind.SERIES }.map { Subscription(it.source, it.creatorId, it.name, url = it.url, avatar = it.avatar, kind = it.kind) } }.distinctUntilChanged()
-        val works = combine(db.tracked().observe(), follows, db.workSources().observeAll(), db.linkRows()) { tracked, subscriptions, joined, (links, members) ->
+        val tracked = db.tracked().observe().let { rows -> if (comparedOnly) rows.distinctUntilChangedBy { all -> all.map { it.compared() } } else rows }
+        val works = combine(tracked, follows, db.workSources().observeAll(), db.linkRows()) { tracked, subscriptions, joined, (links, members) ->
             val linked = mediaLinks(links, members, subscriptions)
             worksOf(tracked, subscriptions, joined, linked) to linked
         }
@@ -161,6 +182,8 @@ internal class RoomWorkRepository(
             WorkPool(all.with(series), links, ids, apart)
         }.conflate().map { answer(it) }.distinctUntilChanged().flowOn(defaultDispatcher)
     }
+
+    private fun TrackedWork.compared() = listOf(source, seriesId, type, title, url, poster, addedAtMillis)
 
     private fun List<Work>.with(series: WorkSourceInfo?): List<Work> {
         if (series == null) return this

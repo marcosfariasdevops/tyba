@@ -57,7 +57,7 @@ private fun LibrarySection.name(): String = stringResource(if (this == LibrarySe
 
 /** What is kept outside the saved works: the items [kept] of each type, how many [torrents] were added and how many [channels] are chosen in Telegram; the last two are null where this version has none. */
 @Immutable
-internal data class LibraryCounts(val kept: Map<FeedKind, Int> = emptyMap(), val torrents: Int? = null, val channels: Int? = null) {
+internal data class LibraryCounts(val kept: Map<FeedKind, Int> = emptyMap(), val torrents: Int? = null, val channels: Int? = null, val suggestions: Int = 0) {
     val media: List<LibrarySection> get() = mediaSections.filter { (it != LibrarySection.TORRENTS || torrents != null) && (it != LibrarySection.TELEGRAM || channels != null) }
 
     /** How many of the saved works [rows] [section] holds, with what is kept of it; null for none, since an empty one says so on its page. */
@@ -79,7 +79,7 @@ internal fun LibrarySideList(rows: List<TrackedWork>, counts: LibraryCounts, sel
     LibraryColumn(padding, selectable = true) {
         SectionListHeading(stringResource(Res.string.library_media))
         SectionGroup(SectionTone.PRIMARY) { counts.media.forEach { s -> SectionItem(s.name(), s.icon, s == open, { onSelect(s) }, count = counts.of(s, rows)) } }
-        ListsAndTags(rows, open, tag, onSelect, onTag)
+        ListsAndTags(rows, counts, open, tag, onSelect, onTag)
     }
 }
 
@@ -103,7 +103,7 @@ internal fun LibraryHome(rows: List<TrackedWork>, counts: LibraryCounts, onSelec
             }
         }
         Box(Modifier.fillMaxWidth().padding(start = margin, end = margin, top = Spacing.md)) { continueRow() }
-        Column(Modifier.padding(horizontal = margin)) { ListsAndTags(rows, null, null, onSelect, onTag) }
+        Column(Modifier.padding(horizontal = margin)) { ListsAndTags(rows, counts, null, null, onSelect, onTag) }
     }
 }
 
@@ -122,10 +122,19 @@ private fun LibraryColumn(padding: PaddingValues, selectable: Boolean, content: 
 
 /** The lists and the user's tags, under the types of media; [open] is the section beside them, null where the list has the window to itself. */
 @Composable
-private fun ListsAndTags(rows: List<TrackedWork>, open: LibrarySection?, tag: String?, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit) {
+private fun ListsAndTags(rows: List<TrackedWork>, counts: LibraryCounts, open: LibrarySection?, tag: String?, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit) {
     SectionListHeading(stringResource(Res.string.library_lists), Modifier.padding(top = Spacing.lg))
     SectionGroup(SectionTone.TERTIARY) {
-        listSections.forEach { s -> if (open == null) SectionButton(s.name(), s.icon, { onSelect(s) }) else SectionItem(s.name(), s.icon, s == open, { onSelect(s) }) }
+        listSections.forEach { s ->
+            // why: of the lists only Suggestions waits for an answer, so only it says how much there is
+            val waiting = counts.suggestions.takeIf { s == LibrarySection.SUGGESTIONS && it > 0 }
+            val tagged = if (s == LibrarySection.SUGGESTIONS) Modifier.testTag("library-suggestions") else Modifier
+            if (open == null) {
+                SectionButton(s.name(), s.icon, { onSelect(s) }, count = waiting, badge = true, modifier = tagged)
+            } else {
+                SectionItem(s.name(), s.icon, s == open, { onSelect(s) }, count = waiting, modifier = tagged)
+            }
+        }
     }
     val tags = trackTags(rows)
     if (tags.isEmpty()) return

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -33,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.library_all_works
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_telegram
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.suggestions_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_current
 import org.jetbrains.compose.resources.StringResource
@@ -59,6 +61,9 @@ enum class LibrarySection(val label: StringResource, val icon: ImageVector, val 
 
     /** One tag of the collection, or the works in progress as a start choice; which one shows is the screen's own state. */
     TRACKING(CoreRes.string.tracking_current, Icons.Outlined.PlayArrow),
+
+    /** The works that look like one, to join or keep separate (docs/library.md). */
+    SUGGESTIONS(CoreRes.string.suggestions_title, Icons.Outlined.Link),
     HISTORY(CoreRes.string.history_title, Icons.Outlined.History),
     QUEUE(CoreRes.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
     BOOKMARKS(CoreRes.string.bookmarks_title, Icons.Outlined.Flag),

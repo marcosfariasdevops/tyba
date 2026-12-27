@@ -1,0 +1,19 @@
+<resources>
+    <string name="suggestions_links">来自媒体链接</string>
+    <string name="suggestions_kept">保持分开</string>
+    <string name="suggestions_keep">保持分开</string>
+    <string name="suggestions_join">合并</string>
+    <string name="suggestions_join_count">合并 %1$d 项</string>
+    <string name="suggestions_again">重新建议</string>
+    <string name="suggestions_select">选择</string>
+    <string name="suggestions_series">剧集 · %1$s</string>
+    <string name="suggestions_comic">漫画 · %1$s</string>
+    <string name="suggestions_from_link">来自你的媒体链接</string>
+    <string name="suggestions_linked">你以前关联过它们</string>
+    <string name="suggestions_same_id">同一目录条目</string>
+    <string name="suggestions_same_title">标题相同</string>
+    <string name="suggestions_kept_done">已保持分开</string>
+    <string name="suggestions_empty">没有建议</string>
+    <string name="suggestions_empty_body">看起来是同一作品的内容会显示在这里，可以合并或保持分开。</string>
+    <string name="suggestions_kept_empty">没有保持分开的内容</string>
+</resources>

@@ -2,4 +2,5 @@
     <string name="downloads_title">Downloads</string>
     <string name="downloads_section_manual">Manual downloads</string>
     <string name="downloads_section_archive">Archive</string>
+    <string name="suggestions_title">Suggestions</string>
 </resources>
