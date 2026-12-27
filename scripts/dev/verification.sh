@@ -3,11 +3,14 @@
 # dependency change: a version in gradle/libs.versions.toml, a dependency or plugin in a *.gradle.kts, or a Gradle upgrade. CI fails a pull
 # request that changes those without this file (scripts/check/verification.sh), and Gradle fails any build that resolves an artifact the
 # file does not list.
-# Usage: sh scripts/dev/verification.sh
+# Usage: sh scripts/dev/verification.sh [<gradle argument>...]   (added to every Gradle call; -I with the path of
+# scripts/ci/maven-central-mirror.init.gradle spares Maven Central the root build's dependencies when it answers HTTP 429. The plugin
+# portal still redirects to Central, so a throttled address may have to run it again)
 # It starts from an empty file, so entries for versions the build no longer uses are dropped, and resolves every resolvable configuration
 # of every project of the root build and of build-logic (an init script registers resolveAllDependencies in each), the build script
-# classpaths and the settings plugins included. A key in gradle/verification-keyring.keys is read from there; a new key is fetched from
-# the key servers. An artifact whose signer's key no key server has, or that is not signed, gets its SHA-256 instead of the key.
+# classpaths and the settings plugins included, without and with the iOS targets (-Pios). A key in gradle/verification-keyring.keys is
+# read from there; a new key is fetched from the key servers. An artifact whose signer's key no key server has, or that is not signed,
+# gets its SHA-256 instead of the key.
 # It resolves from the repositories of the settings files, as a local build does; CI's mirror of Maven Central serves the same files
 # (scripts/ci/maven-central-mirror.init.gradle). Runs through tyba-gradle (one Gradle at a time on the machine, scripts/dev/setup.sh)
 # when it is installed, in an empty Gradle home of its own, and needs gpg. Takes about 20 minutes, most of it downloading; commit both
@@ -19,7 +22,8 @@ gradle=./gradlew
 command -v tyba-gradle >/dev/null && gradle=tyba-gradle
 ktlint=$(sed -n 's/^ktlint = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
 compose=$(sed -n 's/^compose = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
-[ -n "$ktlint" ] && [ -n "$compose" ] || { echo "verification.sh: no ktlint or compose version in gradle/libs.versions.toml" >&2; exit 1; }
+kotlin=$(sed -n 's/^kotlin = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+[ -n "$ktlint" ] && [ -n "$compose" ] && [ -n "$kotlin" ] || { echo "verification.sh: no ktlint, compose or kotlin version in gradle/libs.versions.toml" >&2; exit 1; }
 
 # why: the empty Gradle home below fills with every dependency of the build (several GB), more than a tmpfs /tmp may hold; build/ is
 # on the checkout's disk and ignored by git
@@ -39,15 +43,16 @@ gradle.taskGraph.whenReady { graph ->
 // resolveDetached: what plugins and other runners resolve in configurations no project holds, at the coordinates they use
 // - ktlint: Spotless resolves it in a detached configuration of its own only when its task runs or the configuration cache stores it,
 //   neither of which happens here
-// - Compose for Desktop on Windows and macOS: compose.desktop.currentOs picks the artifacts of the OS Gradle runs on, and
-//   .github/workflows/desktop.yml packages on Windows and macOS runners
+// - Compose for Desktop on the other hosts: compose.desktop.currentOs picks the artifacts of the OS and architecture Gradle runs on, and
+//   .github/workflows/desktop.yml packages on Windows, macOS and both Linux runners
+// - the Kotlin/Native compiler for Apple silicon: the Kotlin plugin picks the one of the host, and .github/workflows/ios.yml builds on macOS
 rootProject {
     tasks.register('resolveDetached') {
         notCompatibleWithConfigurationCache('resolves at execution')
         doLast {
             def compose = project.property('verification.compose')
             def modules = ["com.pinterest.ktlint:ktlint-cli:${project.property('verification.ktlint')}"] +
-                ['windows-x64', 'macos-arm64', 'macos-x64'].collect { "org.jetbrains.compose.desktop:desktop-jvm-$it:$compose" }
+                ['linux-x64', 'linux-arm64', 'windows-x64', 'macos-arm64', 'macos-x64'].collect { "org.jetbrains.compose.desktop:desktop-jvm-$it:$compose" }
             modules.each { m ->
                 def c = project.configurations.detachedConfiguration(project.dependencies.create(m))
                 // why: the attributes a JVM runtime classpath asks with; without them Gradle cannot pick the JVM variant of a multiplatform
@@ -61,6 +66,9 @@ rootProject {
                 }
                 c.files
             }
+            project.configurations.detachedConfiguration(
+                project.dependencies.create("org.jetbrains.kotlin:kotlin-native-prebuilt:${project.property('verification.kotlin')}:macos-aarch64@tar.gz")
+            ).files
         }
     }
 }
@@ -102,21 +110,20 @@ cat > gradle/verification-metadata.xml <<'EOF'
 </verification-metadata>
 EOF
 
-# resolve [<gradle argument>...]: both passes below, with the arguments added; each merges into what the file already holds
-resolve() {
+# write <gradle argument>...: a Gradle call that merges what it resolves into the files
+write() {
     # why: the init script resolves configurations at execution time, which neither the configuration cache nor Isolated Projects
     # allow; --no-parallel keeps one project's resolution from creating tasks in another while that one resolves
-    "$gradle" --no-configuration-cache -Dorg.gradle.isolated-projects=false --no-parallel -I "$tmp/resolve-all.gradle" "$@" \
-        -Pverification.ktlint="$ktlint" -Pverification.compose="$compose" --write-verification-metadata pgp,sha256 --export-keys --continue \
-        resolveAllDependencies resolveDetached :build-logic:convention:resolveAllDependencies
+    "$gradle" --no-daemon --no-configuration-cache -Dorg.gradle.isolated-projects=false --no-parallel -I "$tmp/resolve-all.gradle" \
+        -Pverification.ktlint="$ktlint" -Pverification.compose="$compose" -Pverification.kotlin="$kotlin" \
+        --write-verification-metadata pgp,sha256 --export-keys "$@"
     rm -f gradle/verification-keyring.gpg
-    # why: a dry run of what CI, the nightly and the release run plans those graphs without running a task, and the init script reads
-    # the planned tasks' inputs; in dry-run mode Gradle writes the merged result to the .dryrun files
-    "$gradle" --no-configuration-cache -Dorg.gradle.isolated-projects=false --no-parallel -I "$tmp/resolve-all.gradle" "$@" \
-        --write-verification-metadata pgp,sha256 --export-keys --dry-run \
-        check coverageRatchet spotlessCheck detektChecks lint koverXmlReport :build-logic:convention:check :sharedLogic:pitest \
-        :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:releaseApks :desktopApp:proguardReleaseJars \
-        :desktopApp:createDistributable :desktopApp:createReleaseDistributable :desktopApp:packageReleaseDistributionForCurrentOS
+}
+
+# plan <gradle argument>...: the same for a dry run of the tasks, without running one; the init script reads the planned tasks' inputs, and
+# in dry-run mode Gradle writes the merged result to the .dryrun files
+plan() {
+    write --dry-run "$@"
     mv gradle/verification-metadata.dryrun.xml gradle/verification-metadata.xml
     mv gradle/verification-keyring.dryrun.keys gradle/verification-keyring.keys
     rm -f gradle/verification-keyring.dryrun.gpg
@@ -133,7 +140,16 @@ user_home=${GRADLE_USER_HOME:-$HOME/.gradle}
     sed '/^[[:space:]]*\(systemProp[.]\)\{0,1\}org[.]gradle[.]dependency[.]verification[[:space:]]*[=:]/d' \
         "$user_home/gradle.properties" > "$home/gradle.properties"
 [ ! -d "$user_home/wrapper" ] || ln -s "$user_home/wrapper" "$home/wrapper"
-GRADLE_USER_HOME=$home resolve --no-daemon
+export GRADLE_USER_HOME="$home"
+write "$@" --continue resolveAllDependencies resolveDetached :build-logic:convention:resolveAllDependencies
+# what CI, the nightly and the release run
+plan "$@" check coverageRatchet spotlessCheck detektChecks lint koverXmlReport :build-logic:convention:check :sharedLogic:pitest \
+    :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:releaseApks :desktopApp:proguardReleaseJars \
+    :desktopApp:createDistributable :desktopApp:createReleaseDistributable :desktopApp:packageReleaseDistributionForCurrentOS
+# why: only -Pios adds :iosApp and the iOS targets of the shared modules, with the Kotlin/Native compiler and the iOS libraries
+write "$@" -Pios --continue resolveAllDependencies
+plan "$@" -Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64 :iosApp:compileKotlinIosSimulatorArm64 \
+    :iosApp:linkReleaseFrameworkIosArm64 :iosApp:linkDebugFrameworkIosSimulatorArm64
 
 f=gradle/verification-metadata.xml
 # why: a key server can miss a key in one of the two passes and serve it in the other; the key then ends up both ignored and trusted,
