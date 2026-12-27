@@ -26,7 +26,7 @@ sequenceDiagram
         UI->>PC: retry() runs the same start with push = false
     else resolved
         Lib-->>PC: ResolvedMedia
-        PC->>HR: resumePosition(item)
+        PC->>HR: resumePosition(item), resumePartPosition for a part, neither with a startMillis
         PC->>Eng: load(MediaSource) then play()
         opt streams came first and the item plays alone
             Lib-->>PC: ResolvedMedia.later: the detail, put on NowPlaying without a load

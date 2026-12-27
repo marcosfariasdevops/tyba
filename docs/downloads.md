@@ -47,6 +47,8 @@ flowchart TD
     S --> U{"DownloadChoice"}
     U -->|"Unavailable: error unavailable"| F["FAILED"]
     O -->|"nothing to fetch, or book rejected"| F
+    R -->|"any other error: attempts left,<br/>again after a delay"| Q
+    R -->|"any other error: attempts used up"| F
     U -->|"Single, Separate, Manifest"| P1["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
     O --> P2["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
     P1 --> FE["ArtifactFetcher.fetch<br/>keeps ExtensionRequestHeaders wrapper<br/>RelayContext for the DownloadBridge of ffmpeg"]

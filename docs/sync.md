@@ -216,6 +216,7 @@ flowchart TD
   X -- "no" --> F2["The failure stands"]
   X -- "yes" --> RR["SourceRelay.reroute:<br/>retry once through that peer"]
   RR --> V2["Through that peer"]
+  V2 -- "the retry succeeds" --> OK
   V2 -- "the retry fails too" --> D2["Direct again: the source is forgotten"]
 ```
 
