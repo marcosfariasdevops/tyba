@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -35,6 +36,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
@@ -299,6 +303,47 @@ class SfwSurfacesTest : UiTest() {
         awaitPlaylist(1)
         await { OPEN in asked }
         assertFalse(SECRET in asked)
+    }
+
+    private fun ComposeUiTest.showSynced(gate: ContentGate, vararg items: PlayItem) {
+        val db = testDatabase()
+        val graph = testGraph(db)
+        runBlocking {
+            graph.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+            val id = db.playlists().insert(Playlist(name = "Secret list", remoteSource = "yt", remoteId = "PL1", syncedAtMillis = System.currentTimeMillis(), remoteCreatorId = "UC1", remoteCreatorName = "Secret channel"))
+            db.playlists().insertEntries(items.mapIndexed { i, it -> PlaylistEntry(id, it.source, it.itemId, it.type, it.title, it.url, position = i, addedAtMillis = 1, contentRating = it.contentRating) })
+        }
+        setContent { TestHost(graph) { CompositionLocalProvider(LocalContentGate provides gate) { PlaylistsScreen({}, 900.dp, SectionBar("Library", null)) } } }
+    }
+
+    private fun ComposeUiTest.awaitCard(name: String) = await { onAllNodes(hasContentDescription(name, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+
+    // why: the blurred item is past the covers, so only the whole playlist can tell
+    private val fourItems = arrayOf(open, open.copy(itemId = "5"), open.copy(itemId = "6"), secret)
+
+    @Test fun aBlurredPlaylistOfASourceIsNamedNeitherInTheGridNorOnItsPageNorInItsDialog() = runComposeUiTest(900, 1200) {
+        showSynced(blur, *fourItems)
+        awaitCard("Adult content, blurred, 4 items")
+        assertNoSecret()
+        onNode(hasContentDescription("Adult content, blurred, 4 items")).performClick()
+        awaitTag("detail-more")
+        assertNoSecret()
+        onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-more"))).performClick()
+        await { onAllNodesWithText("Delete playlist").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Delete playlist").performClick()
+        await { onAllNodes(hasText("•", substring = true) and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty() }
+        assertNoSecret()
+    }
+
+    @Test fun aPlaylistOfAnAdultSourceIsNotNamedUnderHide() = runComposeUiTest(900, 1200) {
+        showSynced(ContentGate(sfwMode = true, style = SfwStyle.HIDE, adultSources = setOf("yt")), open)
+        awaitCard("Adult content, blurred, 1 items")
+        assertNoSecret()
+    }
+
+    @Test fun aPlaylistOfASourceIsNamedWithSfwModeOff() = runComposeUiTest(900, 1200) {
+        showSynced(blur.copy(sfwMode = false), *fourItems)
+        awaitCard("Secret list, 4 items")
     }
 
     @Test fun theSaveToPlaylistDialogLeavesOutABlurredCover() = runComposeUiTest(900, 1000) {
