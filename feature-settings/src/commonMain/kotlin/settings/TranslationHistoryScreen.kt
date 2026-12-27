@@ -57,10 +57,14 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_descrip
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_titles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListFilterField
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -173,9 +177,15 @@ private fun HistoryList(
     } else if (!state.loading && state.history.isEmpty()) {
         Text(stringResource(SettingsRes.string.ai_history_empty), Modifier.padding(Spacing.md))
     }
-    SettingsGroup {
-        state.history.forEach { entry ->
-            SettingRow(entry.displayTitle(), "${fieldName(entry.field)} · ${entry.sourceLanguage} → ${entry.targetLanguage}\n${entry.model} · ${historyDate(entry.createdAtMillis)}", onClick = { onSelect(entry.id) }) { }
+    val zone = TimeZone.currentSystemDefault()
+    val days = remember(state.history, zone) { state.history.groupBy { Instant.fromEpochMilliseconds(it.createdAtMillis).toLocalDateTime(zone).date } }
+    days.forEach { (date, entries) ->
+        SectionHeader(localizedDate(date, TextLength.MEDIUM), GroupInset)
+        SettingsGroup {
+            entries.forEach { entry ->
+                val time = localizedTime(Instant.fromEpochMilliseconds(entry.createdAtMillis).toLocalDateTime(zone).time, TextLength.SHORT)
+                SettingRow(entry.displayTitle(), "${fieldName(entry.field)} · ${entry.sourceLanguage} → ${entry.targetLanguage}\n${entry.model} · $time", onClick = { onSelect(entry.id) })
+            }
         }
     }
     if (state.hasMore) TextButton(onMore, enabled = !state.loading) { Text(stringResource(SettingsRes.string.ai_history_more)) }
