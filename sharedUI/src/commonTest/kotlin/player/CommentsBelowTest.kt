@@ -76,7 +76,7 @@ class CommentsBelowTest : UiTest() {
     @Composable
     private fun threads(graph: TestGraph, fetch: suspend (String?) -> Page<Comment>): CommentThreads {
         val scope = rememberCoroutineScope()
-        return remember { CommentThreads(scope, graph.channels.autoload(AutoloadList.COMMENTS), fetch = fetch) }
+        return remember { CommentThreads(scope, graph.prefs.pref(autoloadPref(AutoloadList.COMMENTS)), fetch = fetch) }
     }
 
     private val pages = mapOf<String?, Page<Comment>>(

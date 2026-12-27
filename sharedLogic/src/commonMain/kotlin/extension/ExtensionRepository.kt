@@ -95,9 +95,6 @@ public interface ExtensionRepository {
     /** The runtime of [extensionId] (one of its sources, [sourceId]); null when it is not installed. Throws [ExtensionUnloadable] when this app no longer loads it. */
     public suspend fun openRuntime(extensionId: String, sourceId: String? = null): QuickJsRuntime?
 
-    /** The pace set for [extensionId] on this device. */
-    public suspend fun rateLimitOf(extensionId: String): RateLimit
-
     /** The values set for [m]'s settings, secrets included, by setting key. */
     public suspend fun settings(m: Manifest): Map<String, String>
 
@@ -333,7 +330,7 @@ public class RoomExtensionRepository(
             prefs.prefValue(sourceTitlesLanguagePref(extensionId)),
             otherLanguagesRule(prefs.prefValue(OtherLanguagesPref), prefs.prefValue(TitlesLanguagePref)),
         )
-        val rateLimit = rateLimitOf(extensionId)
+        val rateLimit = prefs.prefValue(rateLimitPref(extensionId))
         return ExtensionRuntime.load(
             verified,
             RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimit, pacers) { sourceRelay.peerFor(extensionId) },
@@ -359,8 +356,6 @@ public class RoomExtensionRepository(
             sourceRelay = sourceRelay,
         )
     }
-
-    override suspend fun rateLimitOf(extensionId: String): RateLimit = prefs.prefValue(rateLimitPref(extensionId))
 
     override suspend fun settings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> prefs.secrets.get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
 

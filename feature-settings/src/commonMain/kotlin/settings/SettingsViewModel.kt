@@ -122,8 +122,6 @@ class SettingsViewModel(
 
     override fun installedExtensions(): Flow<List<InstalledExtension>> = extensions.installed()
 
-    override fun integrationServer(s: IntegrationServer): Flow<String> = streams.integrationServer(s)
-
     override suspend fun setIntegrationServer(s: IntegrationServer, raw: String): Boolean = streams.setIntegrationServer(s, raw)
 
     override suspend fun clearSearchHistory() = browse.clearSearchHistory()

@@ -104,7 +104,7 @@ class UpdatesSettingsTest : UiTest() {
         val graph = testFixture(newGraph = { d, _ -> coreTestGraph(db = d, clock = { NOW }) }).graph
         runBlocking {
             graph.subscriptions.importAll(listOf(Subscription("yt", "a", "A"), Subscription("yt", "b", "B")))
-            withTimeout(10_000) { graph.sourceCalls.sourceStats("yt").first { it.lastRoundMillis != null } }
+            withTimeout(10_000) { graph.prefs.pref(sourceStatsPref("yt")).first { it.lastRoundMillis != null } }
             withTimeout(10_000) { graph.feed.updates.first { !it.running } }
             graph.prefs.set(sourceStatsPref("yt"), SourceStats(retryAtMillis = NOW + 60_000).withCalls(CallCount(40, 3), NOW))
         }

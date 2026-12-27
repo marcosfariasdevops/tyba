@@ -51,7 +51,7 @@ class AniSkipSettingsTest : UiTest() {
         onNode(hasSetTextAction() and hasText(IntegrationServer.ANISKIP.default)).performTextReplacement("not a url")
         onNodeWithText(str(SettingsRes.string.integrations_save)).performClick()
         waitUntil { onAllNodes(hasText(str(SettingsRes.string.integrations_bad_url))).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(IntegrationServer.ANISKIP.default, runBlocking { graph.streams.integrationServer(IntegrationServer.ANISKIP).first() })
+        assertEquals(IntegrationServer.ANISKIP.default, runBlocking { graph.prefs.pref(IntegrationServer.ANISKIP.pref).first() })
     }
 
     @Test fun theRecapRowIsThere() = runComposeUiTest {
