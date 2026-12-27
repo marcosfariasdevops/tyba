@@ -229,6 +229,15 @@ globalThis.extension = {
         await(reel("Reel 2.4"))
     }
 
+    @Test fun aWorkWhoseSourcesAllFailSaysWhy() = runComposeUiTest(1300, 1400) {
+        val graph = testGraph(db)
+        graph.install(server, "My server", mapOf(1 to listOf(1)), broken = true)
+        graph.install(harbor, "Harbor Shows", harborEntries, broken = true)
+        runBlocking { graph.sources.join(server, harbor) }
+        show(graph, wide = true)
+        await(hasText("gone", substring = true))
+    }
+
     @Test fun theSameWorkInAnotherFormatIsRelated() = runComposeUiTest(1300, 1400) {
         runBlocking { db.tracked().upsert(TrackedWork("comics.ext", "c", ContentType.COMIC, "The Tidewatch Tapes", status = TrackStatus.CURRENT, progress = 4, total = 24, addedAtMillis = 1, updatedAtMillis = 1)) }
         show(joined(), wide = true)

@@ -235,7 +235,7 @@ internal fun SeriesScreen(
     }
     val downloadChapters: (List<SeriesChapter>) -> Unit = { chapters -> queue { viewModel.downloadChapters(chapters) } }
     val downloadVolume: (Volume) -> Unit = { v ->
-        body.shelf?.let { shelf -> queue { viewModel.downloadGroup(shelf.toDownload(v.id)) } }
+        body.shelf?.let { shelf -> queue { viewModel.downloadGroup(shelf.toDownload(v.id), work?.picked) } }
     }
     val isTorrent = route.source == TORRENT_SOURCE
     // why: a torrent is grouped by the names of its files
@@ -255,7 +255,7 @@ internal fun SeriesScreen(
         move = { volumeDialog = VolumeDialog.Move }.takeUnless { isTorrent },
         all = { body.shelf?.pick(body.rows) },
     )
-    val loadError = info?.error
+    val loadError = info?.error ?: state.work.error
     val loadCause = info?.errorCause?.takeIf { diagnoseSourceError(it) != SourceErrorKind.OTHER }
     val notice: (@Composable () -> Unit)? = loadError?.let { msg ->
         { if (loadCause != null) SourceRecovery(loadCause, viewModel::refresh, extensions, device) else LoadFailure(stringResource(CoreRes.string.series_failed, msg)) }
