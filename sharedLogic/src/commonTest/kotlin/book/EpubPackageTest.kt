@@ -2,8 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.testZipBytes
+import okio.ForwardingFileSystem
+import okio.IOException
+import okio.Path
+import okio.Source
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -11,7 +16,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private fun <T> withFile(bytes: ByteArray, block: (okio.Path) -> T): T {
+private fun <T> withFile(bytes: ByteArray, block: (Path) -> T): T {
     val f = tempFile("epub", ".epub")
     try {
         f.writeBytes(bytes)
@@ -177,6 +182,17 @@ class EpubPackageTest {
                     assertTrue(a.bytes("OEBPS/a.png").contentEquals(b.bytes("OEBPS/a.png")))
                 }
             }
+        }
+    }
+
+    @Test fun anEntryTheZipReaderRefusesIsBroken() {
+        listOf(IOException("cut short"), IllegalStateException("closed"), IllegalArgumentException("byteCount < 0: -5")).forEach { refusal ->
+            val zip = object : ForwardingFileSystem(systemFileSystem()) {
+                override fun source(file: Path): Source = throw refusal
+            }
+            val said = assertFailsWith<BookRejected> { zip.readEntry("a.txt", max = 10) }
+            assertEquals(BookRejection.BROKEN, said.reason)
+            assertEquals(refusal, said.cause)
         }
     }
 
