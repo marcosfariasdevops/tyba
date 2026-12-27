@@ -45,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.pickAudio
@@ -144,6 +145,7 @@ public class DownloadManager(
     internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { streamRepository.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },
     // why: tests replace it
     internal val pages: suspend (PlayItem) -> Pages = { seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) },
+    private val network: AppNetwork,
 ) : DownloadQueue,
     RelayedWork {
     private val dao get() = db.downloads()
@@ -745,9 +747,12 @@ public class DownloadManager(
     }
 
     // why: one at a time, as before, for the app's own sources (their pictures are no plain fetch), through another device (its connection is
-    // shared with sync) and where the user set a rate limit
+    // shared with sync), through the WireGuard tunnel (refusals that come together would count as three in a row and change its server,
+    // BlockSwitch) and where the user set a rate limit
     private suspend fun pageGate(source: String, relay: RelayProxy?): PageGate? {
         if (relay != null || isBuiltInSource(source)) return null
+        network.awaitStored()
+        if (network.settings.tunnel != null) return null
         val extension = parseSourceKey(source).first
         if (prefs.prefValue(rateLimitPref(extension)) is RateLimit.Fixed) return null
         return pageGates.getOrCreate(extension) { PageGate() }

@@ -69,7 +69,7 @@ internal suspend fun fetchChapter(http: HttpClient, pages: Pages, temp: Path, ow
         val bytes = own(page.url)
         if (bytes == null) fetchTo(http, page.url, pages.headers, part) else systemFileSystem().write(part) { write(bytes) }
         totalFile(part).deleteQuietly()
-        check(part.renameOver(file)) { "cannot write ${file.name}" }
+        if (!part.renameOver(file)) throw LocalFileException("cannot write ${file.name}", null)
     }
 
     // why: a failure starts no further page, but those on their way arrive, so what is before the one that failed is kept, as one at a time does
@@ -108,5 +108,7 @@ internal suspend fun fetchChapter(http: HttpClient, pages: Pages, temp: Path, ow
         }
     }
     failed.value.minByOrNull { it.key }?.let { throw it.value }
+    // why: a page whose request was cancelled by itself ends without a failure, and a chapter with a hole must not count as done
+    check(names.all { (temp / it).exists() }) { "a page of the chapter is missing" }
     return names
 }

@@ -44,7 +44,12 @@ private class PageServer(private val answer: (page: String, time: Int, open: Int
                 atOnce += ++open
                 asked.count { it == page } to open
             }
-            val (status, retryAfter) = answer(page, time, now)
+            val (status, retryAfter) = try {
+                answer(page, time, now)
+            } catch (e: Throwable) {
+                lock.withLock { open-- }
+                throw e
+            }
             // why: a refusal comes back at once, and a page asked again takes longer than the ones still on their way
             if (status == HttpStatusCode.OK) delay(if (time == 1) PAGE_MILLIS else PAGE_MILLIS * 3)
             lock.withLock { open-- }
