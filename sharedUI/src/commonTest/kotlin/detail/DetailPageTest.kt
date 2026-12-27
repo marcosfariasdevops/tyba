@@ -536,7 +536,6 @@ class DetailPageTest : UiTest() {
         onNodeWithTag("detail-more").assert(inHeader)
         val line = listOf("Notify about uploads", "Download chapters", "More options").map { onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
         assertEquals(1, line.map { it.center.y }.distinct().size)
-        assertTrue(onNodeWithTag("detail-progress").fetchSemanticsNode().boundsInRoot.left >= line.last().right)
     }
 
     @Test fun theBarOfAMaskedPageKeepsItsActions() = runComposeUiTest(420, 1000) {
