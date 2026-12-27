@@ -14,8 +14,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -150,6 +156,40 @@ class WorkSuggestionsTest {
         val found = works.suggestions().first().single()
         lib.prefs.set(DismissedLinksPref, separateKeys(found.into, found.other).toSet())
         assertEquals(emptyList(), pairs())
+    }
+
+    @Test fun worksKeptApartAreListedAndCanBeSuggestedAgain() = runTest {
+        for (source in listOf("a", "b")) save(source, "Harbor Lights")
+        assertEquals(emptyList(), works.keptSeparate().first())
+        works.keepSeparate(works.suggestions().first())
+        val kept = works.keptSeparate().first()
+        assertEquals(listOf("a" to "b"), kept.map { it.into.home.source to it.other.home.source })
+        works.suggestAgain(kept)
+        assertEquals(listOf("a" to "b"), pairs())
+        assertEquals(emptyList(), works.keptSeparate().first())
+    }
+
+    @Test fun aDismissedLinkSuggestionCanBeSuggestedAgain() = runTest {
+        for (source in listOf("a", "b")) save(source, "Harbor Lights")
+        val found = works.suggestions().first().single()
+        lib.prefs.set(DismissedLinksPref, separateKeys(found.into, found.other).toSet() + "other")
+        works.suggestAgain(works.keptSeparate().first())
+        assertEquals(listOf("a" to "b"), pairs())
+        assertEquals(setOf("other"), lib.prefs.prefValue(DismissedLinksPref))
+    }
+
+    @Test fun progressOfAWorkAnswersNoNewSuggestions() = runTest(UnconfinedTestDispatcher()) {
+        for (source in listOf("a", "b")) save(source, "Harbor Lights")
+        val seen = mutableListOf<List<WorkSuggestion>>()
+        val watching = backgroundScope.launch { works.suggestions().collect { seen += it } }
+        works.suggestions().first()
+        val row = assertNotNull(lib.db.tracked().get("a", "s"))
+        lib.db.tracked().upsert(row.copy(progress = 3, updatedAtMillis = 2))
+        save("c", "Harbor Lights")
+        // why: on the real clock, since the flow answers from its own dispatcher
+        withContext(Dispatchers.Default) { withTimeout(10_000) { while (seen.lastOrNull()?.size != 3) delay(20) } }
+        watching.cancel()
+        assertEquals(listOf(1, 3), seen.map { it.size }.filter { it > 0 })
     }
 
     @Test fun keepingApartIsBackedUp() = runTest {
