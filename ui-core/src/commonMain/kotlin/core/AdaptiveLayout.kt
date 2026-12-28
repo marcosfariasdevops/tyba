@@ -37,6 +37,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -192,6 +193,7 @@ fun SidePaneScaffold(
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
+@ReadOnlyComposable
 fun paneDirective(info: WindowAdaptiveInfo, partitions: Int? = null, spacer: Dp? = null): PaneScaffoldDirective {
     val material = calculatePaneScaffoldDirective(info)
     return PaneScaffoldDirective(
