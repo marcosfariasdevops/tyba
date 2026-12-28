@@ -215,6 +215,25 @@ class NavigatorTest {
         assertEquals(listOf<NavKey>(FeedRoute, SettingsRoute, TelegramAccountRoute, TelegramChannelsRoute), stack.shown)
     }
 
+    @Test fun theHistoryOfTranslationsOpensOverThePageThatLeadsToIt() {
+        nav.openChannel(channel)
+        player.expanded = true
+        nav.openTranslationHistory("t1")
+        nav.openTranslationHistory("t1")
+        assertFalse(player.expanded)
+        assertEquals(listOf<NavKey>(FeedRoute, channel, TranslationHistoryRoute("t1")), stack.shown)
+        nav.back()
+        assertEquals(channel, stack.top)
+    }
+
+    @Test fun aLinkToASectionShowsItOverAPageOfSettings() {
+        nav.openSettings()
+        nav.openTranslationHistory()
+        nav.openSettings(SettingsSection.AI)
+        assertEquals(SettingsRoute, stack.top)
+        assertEquals(SettingsSection.AI, nav.settingsSection)
+    }
+
     @Test fun openingAPageCollapsesThePlayerButSelectingADestinationDoesNot() {
         player.expanded = true
         nav.select(Destination.Library)

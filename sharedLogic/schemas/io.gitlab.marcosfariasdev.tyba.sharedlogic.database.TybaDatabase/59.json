@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 59,
-    "identityHash": "050bebe7a85baaad2f08f7cac4a67d16",
+    "identityHash": "9b33d77b527ef0c976e8f5ac3e910290",
     "entities": [
       {
         "tableName": "subscriptions",
@@ -2391,7 +2391,7 @@
       },
       {
         "tableName": "feed_matches",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `linkId` INTEGER, `groupKey` TEXT NOT NULL, `preferred` INTEGER NOT NULL, `preferredSource` TEXT NOT NULL, `preferredItemId` TEXT NOT NULL, PRIMARY KEY(`groupKey`, `source`, `itemId`), FOREIGN KEY(`source`, `itemId`) REFERENCES `feed_items`(`source`, `itemId`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`linkId`) REFERENCES `media_links`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `linkId` INTEGER NOT NULL, `groupKey` TEXT NOT NULL, `preferred` INTEGER NOT NULL, `preferredSource` TEXT NOT NULL, `preferredItemId` TEXT NOT NULL, PRIMARY KEY(`linkId`, `source`, `itemId`), FOREIGN KEY(`source`, `itemId`) REFERENCES `feed_items`(`source`, `itemId`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`linkId`) REFERENCES `media_links`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "source",
@@ -2408,7 +2408,8 @@
           {
             "fieldPath": "linkId",
             "columnName": "linkId",
-            "affinity": "INTEGER"
+            "affinity": "INTEGER",
+            "notNull": true
           },
           {
             "fieldPath": "groupKey",
@@ -2438,7 +2439,7 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "groupKey",
+            "linkId",
             "source",
             "itemId"
           ]
@@ -2455,13 +2456,13 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_feed_matches_source_itemId` ON `${TABLE_NAME}` (`source`, `itemId`)"
           },
           {
-            "name": "index_feed_matches_linkId",
+            "name": "index_feed_matches_groupKey",
             "unique": false,
             "columnNames": [
-              "linkId"
+              "groupKey"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_feed_matches_linkId` ON `${TABLE_NAME}` (`linkId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_feed_matches_groupKey` ON `${TABLE_NAME}` (`groupKey`)"
           }
         ],
         "foreignKeys": [
@@ -2841,7 +2842,7 @@
       },
       {
         "tableName": "pending_progress",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `seriesId` TEXT NOT NULL, `chapterUrl` TEXT NOT NULL, `number` REAL, `title` TEXT NOT NULL, `finished` INTEGER NOT NULL, `page` INTEGER NOT NULL, `addedAtMillis` INTEGER NOT NULL, `section` INTEGER, PRIMARY KEY(`source`, `seriesId`, `chapterUrl`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `seriesId` TEXT NOT NULL, `chapterUrl` TEXT NOT NULL, `number` REAL, `title` TEXT NOT NULL, `finished` INTEGER NOT NULL, `page` INTEGER NOT NULL, `addedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`source`, `seriesId`, `chapterUrl`))",
         "fields": [
           {
             "fieldPath": "source",
@@ -2889,11 +2890,6 @@
             "columnName": "addedAtMillis",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "section",
-            "columnName": "section",
-            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -3468,9 +3464,15 @@
         }
       },
       {
-        "tableName": "work_sources",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `seriesId` TEXT NOT NULL, `homeSource` TEXT NOT NULL, `homeSeriesId` TEXT NOT NULL, `position` INTEGER NOT NULL, `name` TEXT NOT NULL, `url` TEXT NOT NULL, `poster` TEXT, `type` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `homeAtMillis` INTEGER NOT NULL, PRIMARY KEY(`source`, `seriesId`))",
+        "tableName": "translation_history",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `source` TEXT NOT NULL, `workId` TEXT NOT NULL, `workKind` TEXT NOT NULL, `field` TEXT NOT NULL, `titleReference` TEXT NOT NULL, `sourceText` TEXT NOT NULL, `sourceLanguage` TEXT NOT NULL, `targetLanguage` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `provider` TEXT NOT NULL, `model` TEXT NOT NULL, `credentialAlias` TEXT, `credentialVersion` TEXT, `result` TEXT NOT NULL, `providerId` TEXT NOT NULL, `workType` TEXT, `workCover` TEXT, `workUrl` TEXT, `contentRating` TEXT, `episode` TEXT, `creatorId` TEXT, `creatorName` TEXT, PRIMARY KEY(`id`))",
         "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
           {
             "fieldPath": "source",
             "columnName": "source",
@@ -3478,120 +3480,209 @@
             "notNull": true
           },
           {
-            "fieldPath": "seriesId",
-            "columnName": "seriesId",
+            "fieldPath": "workId",
+            "columnName": "workId",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "homeSource",
-            "columnName": "homeSource",
+            "fieldPath": "workKind",
+            "columnName": "workKind",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "homeSeriesId",
-            "columnName": "homeSeriesId",
+            "fieldPath": "field",
+            "columnName": "field",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "position",
-            "columnName": "position",
+            "fieldPath": "titleReference",
+            "columnName": "titleReference",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceText",
+            "columnName": "sourceText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceLanguage",
+            "columnName": "sourceLanguage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetLanguage",
+            "columnName": "targetLanguage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMillis",
+            "columnName": "createdAtMillis",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "name",
-            "columnName": "name",
+            "fieldPath": "provider",
+            "columnName": "provider",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "url",
-            "columnName": "url",
+            "fieldPath": "model",
+            "columnName": "model",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "poster",
-            "columnName": "poster",
+            "fieldPath": "credentialAlias",
+            "columnName": "credentialAlias",
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "type",
-            "columnName": "type",
+            "fieldPath": "credentialVersion",
+            "columnName": "credentialVersion",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "result",
+            "columnName": "result",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "updatedAtMillis",
-            "columnName": "updatedAtMillis",
-            "affinity": "INTEGER",
+            "fieldPath": "providerId",
+            "columnName": "providerId",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "homeAtMillis",
-            "columnName": "homeAtMillis",
-            "affinity": "INTEGER",
+            "fieldPath": "workType",
+            "columnName": "workType",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "workCover",
+            "columnName": "workCover",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "workUrl",
+            "columnName": "workUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "contentRating",
+            "columnName": "contentRating",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "entry",
+            "columnName": "episode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "creatorId",
+            "columnName": "creatorId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "creatorName",
+            "columnName": "creatorName",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "translation_cache",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cacheKey` TEXT NOT NULL, `historyId` TEXT NOT NULL, PRIMARY KEY(`cacheKey`), FOREIGN KEY(`historyId`) REFERENCES `translation_history`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "cacheKey",
+            "columnName": "cacheKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "historyId",
+            "columnName": "historyId",
+            "affinity": "TEXT",
             "notNull": true
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "source",
-            "seriesId"
+            "cacheKey"
           ]
         },
         "indices": [
           {
-            "name": "index_work_sources_homeSource_homeSeriesId",
+            "name": "index_translation_cache_historyId",
             "unique": false,
             "columnNames": [
-              "homeSource",
-              "homeSeriesId"
+              "historyId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_work_sources_homeSource_homeSeriesId` ON `${TABLE_NAME}` (`homeSource`, `homeSeriesId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_translation_cache_historyId` ON `${TABLE_NAME}` (`historyId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "translation_history",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "historyId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       },
       {
-        "tableName": "entry_places",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `seriesId` TEXT NOT NULL, `section` INTEGER, `number` REAL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`source`, `itemId`))",
+        "tableName": "translation_usage",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`day` TEXT NOT NULL, `providerId` TEXT NOT NULL, `provider` TEXT NOT NULL, `model` TEXT NOT NULL, `requests` INTEGER NOT NULL, PRIMARY KEY(`day`, `providerId`, `model`))",
         "fields": [
           {
-            "fieldPath": "source",
-            "columnName": "source",
+            "fieldPath": "day",
+            "columnName": "day",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "itemId",
-            "columnName": "itemId",
+            "fieldPath": "providerId",
+            "columnName": "providerId",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "seriesId",
-            "columnName": "seriesId",
+            "fieldPath": "provider",
+            "columnName": "provider",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "section",
-            "columnName": "section",
-            "affinity": "INTEGER"
+            "fieldPath": "model",
+            "columnName": "model",
+            "affinity": "TEXT",
+            "notNull": true
           },
           {
-            "fieldPath": "number",
-            "columnName": "number",
-            "affinity": "REAL"
-          },
-          {
-            "fieldPath": "updatedAtMillis",
-            "columnName": "updatedAtMillis",
+            "fieldPath": "requests",
+            "columnName": "requests",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -3599,15 +3690,16 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "source",
-            "itemId"
+            "day",
+            "providerId",
+            "model"
           ]
         }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '050bebe7a85baaad2f08f7cac4a67d16')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9b33d77b527ef0c976e8f5ac3e910290')"
     ]
   }
 }

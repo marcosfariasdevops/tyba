@@ -236,6 +236,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmFactsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.listMarkPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.viewMarkPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDailyLimitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDescriptionsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiLengthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiMeteredPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiTitlesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiUsagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationInUsePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProvidersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.sourceAiPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.translationHealthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.translationKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
@@ -254,6 +266,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.separatePref
  * The functions and extension properties that make a Pref from arguments; their instances are listed in [AllPrefs].
  */
 internal val CoreFamilies: Set<String> = setOf(
+    "AiPreferencesKt.sourceAiPref",
+    "AiPreferencesKt.translationHealthPref",
+    "AiPreferencesKt.translationKeyPref",
     "FilmsKt.filmFactsPref", "ListMarkKt.listMarkPref", "ListMarkKt.viewMarkPref", "AudiobooksKt.remoteSyncPref", "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "ReaderKt.workReaderPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
     "SavedViewRepositoryKt.savedViewPref", "SavedViewRepositoryKt.savedViewOrderPref", "SavedViewRepositoryKt.startViewPref",
@@ -285,7 +300,9 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ReaderPlayerTuckPref, ShortcutsPref,
         TorrentsOnPref, TorrentsRoutedOnlyPref, TorrentsWifiOnlyPref, TorrentSpacePref, TorrentRatioPref,
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
-        TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
+        AiDailyLimitPref, AiLengthPref, AiMeteredPref, AiUsagePref, sourceAiPref(SAMPLE_ID),
+        TranslationProvidersPref, TranslationInUsePref, translationKeyPref("sample-1"), translationHealthPref("sample-1"),
+        AiEnabledPref, AiTitlesPref, AiDescriptionsPref, TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
     ) +
         ViewSurface.entries.flatMap { listOf(savedViewPref(it, SAMPLE_ID), savedViewOrderPref(it), startViewPref(it)) } +
         SyncType.entries.map { it.onPref } +

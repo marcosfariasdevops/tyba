@@ -42,6 +42,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.audiobook_mark_hea
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.audiobook_mark_unheard
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.bookPlace
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
@@ -75,16 +78,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.begunFraction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playRes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.playingMasked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.remainingMillis
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.timeLeftText
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.chapters_position
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.episodes_position
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.parts_position
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import org.jetbrains.compose.resources.stringResource
 
 /** [title] with its entry's [number] before it ("2. Low water"), unless it starts with that number already. */
@@ -179,10 +187,15 @@ fun PartsList(
 
 private val PanelPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)
 
-/** An entry of the section playing: its number and title, its section, and with [menu] what can be done with it. */
+/**
+ * An entry of the section playing: its number and title, its section, and with [menu] what can be done with it. The one playing ([current]) is masked when the
+ * mini player masks it ([playingMasked]), and any other by its own rating.
+ */
 @Composable
 internal fun EntryRow(n: NowPlaying, e: Item, done: HistoryEntry?, onPick: () -> Unit, thumbnail: Dp, current: Boolean = false, menu: ItemMenuEvents? = null) {
     val terms = Terms.of(n.item.type)
+    val play = remember(e, n.item) { e.toPlayItem(n.item.source, n.item.sourceId) }
+    val masked = rememberVisibility(play) != ContentVisibility.SHOW || (current && playingMasked(n))
     PanelRow(
         numberedTitle(e.entry?.number, e.title),
         e.entry?.section?.let { sectionName(terms.section, it) },
@@ -195,8 +208,9 @@ internal fun EntryRow(n: NowPlaying, e: Item, done: HistoryEntry?, onPick: () ->
         done?.progress?.fraction,
         done?.finished == true,
         current,
+        masked,
     ) {
-        if (menu != null) RowMenu(remember(e, n.item) { e.toPlayItem(n.item.source, n.item.sourceId) }, menu, if (current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+        if (menu != null) RowMenu(play, menu, if (current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, masked)
     }
 }
 
@@ -216,12 +230,13 @@ internal fun PartRow(n: NowPlaying, i: Int, done: PartProgress?, onPick: () -> U
         done?.progress(n.item.type)?.fraction,
         done?.finished == true,
         i == n.partIndex,
+        masked = false,
     ) {
         if (onHeard != null) HeardToggle(done?.finished == true, onHeard)
     }
 }
 
-/** A row of the player's panel: the artwork, the title level with its top and [meta] with its foot, then [trailing]. */
+/** A row of the player's panel: the artwork, the title level with its top and [meta] with its foot, then [trailing]; [masked] draws neither the artwork nor the title readable. */
 @Composable
 private fun PanelRow(
     title: String,
@@ -235,10 +250,12 @@ private fun PanelRow(
     progress: Float?,
     watched: Boolean,
     current: Boolean,
+    masked: Boolean,
     trailing: @Composable () -> Unit,
 ) {
     val content = if (current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
     val fraction = begunFraction(progress, watched)
+    val hidden = stringResource(CoreRes.string.sfw_blurred)
     val left = remainingMillis(item.type, durationSeconds, fraction)?.let { timeLeftText(it) }
     val line = listOfNotNull(left, meta).joinToString(" · ").ifEmpty { null }
     Row(
@@ -257,12 +274,20 @@ private fun PanelRow(
             watched = watched,
             shape = MaterialTheme.shapes.small,
             itemSource = item.source,
+            blurred = masked,
         )
         Column(
             Modifier.weight(1f).heightIn(min = thumbnail * 9f / 16f).padding(start = Spacing.md, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
             if (line == null && fraction == null) Arrangement.Center else Arrangement.SpaceBetween,
         ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = content)
+            Text(
+                if (masked) title.masked() else title,
+                if (masked) Modifier.clearAndSetSemantics { contentDescription = hidden }.sfwBlur(true) else Modifier,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                color = content,
+            )
             CompositionLocalProvider(LocalContentColor provides content) {
                 if (line == null) {
                     ProgressLine(fraction)
@@ -278,10 +303,10 @@ private fun PanelRow(
 private val ROW_GAP = 12.dp
 
 @Composable
-private fun RowMenu(item: PlayItem, menu: ItemMenuEvents, tint: Color) = Box {
+private fun RowMenu(item: PlayItem, menu: ItemMenuEvents, tint: Color, blurred: Boolean) = Box {
     var open by remember { mutableStateOf(false) }
     IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more), { open = true }, tint = tint)
-    ItemMenu(open, { open = false }, item, menu)
+    ItemMenu(open, { open = false }, item, menu, blurred = blurred)
 }
 
 /** Marks a chapter heard or not heard (docs/library.md): a filled check while heard. */

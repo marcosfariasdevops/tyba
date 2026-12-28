@@ -1,0 +1,33 @@
+<resources>
+    <string name="ai_text_translate">Translate with AI</string>
+    <string name="ai_text_running">Translating</string>
+    <string name="ai_text_running_change">Translating, options</string>
+    <string name="ai_text_cancel">Cancel the translation</string>
+    <string name="ai_text_done">Translated by AI</string>
+    <string name="ai_text_done_change">Translated by AI, change language</string>
+    <string name="ai_text_original_in">Original · %1$s</string>
+    <string name="ai_text_translation_in">AI translation · %1$s</string>
+    <string name="ai_text_original">Original</string>
+    <string name="ai_text_ai">By AI</string>
+    <string name="ai_text_source">From the source</string>
+    <string name="ai_text_failed">Not translated</string>
+    <string name="ai_text_title_failed">Title not translated</string>
+    <string name="ai_text_description_failed">Description not translated</string>
+    <string name="ai_text_again_failed">Not translated again</string>
+    <string name="ai_text_see_why">%1$s, see why</string>
+    <string name="ai_text_about">About this translation</string>
+    <string name="ai_text_again">Translate again</string>
+    <string name="ai_text_never">Never for %1$s</string>
+    <string name="ai_text_allow">Allow AI for %1$s</string>
+    <string name="ai_text_stopped">No more AI for %1$s</string>
+    <string name="ai_text_no_answer">%1$s does not answer</string>
+    <string name="ai_text_no_answer_unnamed">The provider does not answer</string>
+    <string name="ai_text_limit">The daily limit of requests is reached</string>
+    <string name="ai_text_provider_open">See the provider</string>
+    <string name="ai_text_history_open">See in the history</string>
+    <string name="ai_text_made">Made</string>
+    <string name="ai_text_model">Model</string>
+    <string name="ai_text_key">Key</string>
+    <string name="ai_text_description">Translate description</string>
+    <string name="ai_text_description_running">Translating the description</string>
+</resources>

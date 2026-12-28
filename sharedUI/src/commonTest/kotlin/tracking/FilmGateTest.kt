@@ -84,6 +84,14 @@ class FilmGateTest {
         assertEquals(ContentVisibility.BLUR, unknown.visibility(ContentGate(sfwMode = true, style = SfwStyle.BLUR), film("adult")))
     }
 
+    // why: the history of translations goes by the gate too, and names the film also after it left the library
+    @Test fun aTranslationKeepsTheRatingOfItsWork() {
+        assertEquals(ContentRating.EROTICA, both.workInfo(ContentGate(), film("adult")).rating)
+        assertEquals(ContentRating.PORNOGRAPHIC, state(listOf(film("adult")), emptyMap()).workInfo(ContentGate(), film("adult")).rating)
+        val series = film("s").copy(seriesId = "s")
+        assertEquals(ContentRating.EROTICA, both.copy(ratings = mapOf(SubKey("x", "s") to ContentRating.EROTICA)).workInfo(ContentGate(), series).rating)
+    }
+
     @Test fun anUnratedFilmIsWhatItsSourceIs() {
         val gate = sfw.copy(adultSources = setOf("x"))
         assertEquals(emptyList(), both.shown(gate).rows)

@@ -39,6 +39,9 @@ internal class AppDialer(private val network: AppNetwork, private val sockets: S
     suspend fun dial(host: String, port: Int, route: Route, publicOnly: Boolean): Connection {
         if (route == Route.APP) network.ensureTunnel() else network.awaitStored()
         val settings = network.settings
+        if (route == Route.LOCAL_ONLY && (settings.proxy != null || settings.tunnel != null || !localDestination(host))) {
+            throw IOException("Local route unavailable")
+        }
         val tunnel = settings.tunnel.takeIf { route == Route.APP }
         val proxy = settings.proxy
         return when {

@@ -29,7 +29,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Whether a player that stands over the app's tabs or over a page (the mini players, the reader's player bar) masks [n] (docs/ui.md, "SFW toggle").
- * One the gate hides is masked and not left out, since what sounds must stay in reach of pause and close. The open player does not ask.
+ * One the gate hides is masked and not left out, since what sounds must stay in reach of pause and close. The open player shows [n] all the same, but its item menu and its row of the episodes go by this, and so does what it lets AI translate.
  */
 @Composable
 @ReadOnlyComposable
@@ -62,7 +62,8 @@ fun PlayingCovered(modifier: Modifier = Modifier) {
 @Composable
 fun PlayingLines(n: NowPlaying, titleStyle: TextStyle, modifier: Modifier = Modifier, creatorColor: Color = Color.Unspecified) {
     val masked = playingMasked(n)
-    val title = rememberBranded(n.item).title
+    val named = rememberPlayingNames(n)
+    val title = named.title
     val hidden = stringResource(CoreRes.string.sfw_blurred)
     Column(modifier) {
         Text(
@@ -72,7 +73,7 @@ fun PlayingLines(n: NowPlaying, titleStyle: TextStyle, modifier: Modifier = Modi
             overflow = TextOverflow.Ellipsis,
             style = titleStyle,
         )
-        creatorLine(n.item)?.let {
+        creatorLine(named)?.let {
             Text(
                 if (masked) it.masked() else it,
                 if (masked) Modifier.clearAndSetSemantics {}.sfwBlur(true) else Modifier,

@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.finished
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DarwinNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
@@ -30,6 +31,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.OffScreenSync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerSignIns
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.playingTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
@@ -189,7 +192,8 @@ private fun start(): AppLock {
     val appLock = AppLock.following(koin.get(), clock, scope, koin.get())
     val cover = SnapshotCover(scope)
     val player = koin.get<IosPlayerPlatform>()
-    PlaybackSession(controller, player, scope, koin.get()) { resumeTunnel(koin) }.start(koin.get(), koin.get())
+    val titles = koin.get<MetadataTranslator>().playingTitle(controller.nowPlaying, koin.get<ContentGatekeeper>().contentGate())
+    PlaybackSession(controller, player, scope, koin.get(), titles) { resumeTunnel(koin) }.start(koin.get(), koin.get())
     // why: iOS may start the app, and even ask for its screen, for its downloads alone
     syncHost.onScreen.value = UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateBackground
     if (!syncHost.onScreen.value) player.away()

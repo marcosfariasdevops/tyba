@@ -170,12 +170,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_media_live
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_media_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_media_thumbnail_retry
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.autoload_busy
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.browse_load_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
@@ -773,12 +775,18 @@ fun MediaCard(
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
     val shown = rememberBranded(item)
-    val displayTitle = title ?: rememberCardTitle(item, shown.title)
+    val workId = item.entry?.seriesId
+    val text = if (title == null) rememberCardText(item, shown.title) else rememberWorkText(item.source, workId, title, item.seriesInfo(), visible = !blurred)
+    val displayTitle = text.title
+    // why: the card beside its cover is titled by the work, and says the entry in its facts
+    val work = item.entry?.seriesTitle?.takeIf { beside != null }?.let { rememberWorkText(item.source, workId, it, item.seriesInfo(), visible = !blurred) } ?: text
+    val byAi = stringResource(CoreRes.string.ai_text_done).takeIf { work.translated }
     val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val far = howFar(ui, progress, indeterminate)
-    val line = far.lead(meta)
+    // why: a translated title is marked at the start of its line, also of one with nothing else to say
+    val line = far.lead(meta) ?: "".takeIf { work.translated }
     // why: a transfer's bar goes with the words about it, a watch's with the line under the title
     val barOnStatus = status != null && (line == null || progress != null || indeterminate)
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
@@ -795,7 +803,7 @@ fun MediaCard(
             }
         }
     }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line, status ?: badge, watched, downloaded, menuState, tap != null, openChannel)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line?.ifEmpty { null }, listOfNotNull(byAi, status ?: badge).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel)) {
         if (beside != null) {
             BoxWithConstraints(Modifier.padding(Spacing.sm)) {
                 // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
@@ -804,10 +812,10 @@ fun MediaCard(
                 Row(Modifier.height(h)) {
                     Thumbnail(candidates, item.type, Modifier.height(h).width(h * CardShape.PORTRAIT.aspect).testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, typeBadge = typeBadge, aspect = CardShape.PORTRAIT.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-                        TitleRow(item.entry?.seriesTitle ?: displayTitle)
+                        TitleRow(work.title)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                             beside.forEachIndexed { i, fact ->
-                                ProgressLine(far.fraction.takeIf { i == 0 }) { CardFactLine(fact.icon, if (blurred) fact.text.masked() else fact.text, small, Modifier.clearAndSetSemantics {}.sfwBlur(blurred)) }
+                                ProgressLine(far.fraction.takeIf { i == 0 }) { AiMarked(work.translated && i == 0) { CardFactLine(fact.icon, if (blurred) fact.text.masked() else fact.text, small, Modifier.clearAndSetSemantics {}.sfwBlur(blurred)) } }
                             }
                             targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.takeIf { it.isNotEmpty() }?.let {
                                 CardFactLine(Icons.Outlined.Person, if (blurred) it.masked() else it, small, Modifier.channelClick(item, openChannel).sfwBlur(blurred))
@@ -829,7 +837,9 @@ fun MediaCard(
                         TitleRow(displayTitle)
                         if (line != null) {
                             ProgressLine(far.fraction.takeUnless { barOnStatus }, Modifier.padding(top = 2.dp), far.indeterminate && !barOnStatus) {
-                                Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                AiMarked(work.translated) {
+                                    Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                         if (status != null) {
@@ -949,12 +959,23 @@ fun MediaRow(
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     val tap = onClick
     val shown = rememberBranded(item)
-    val displayTitle = rememberCardTitle(item, shown.title)
+    val text = rememberCardText(item, shown.title)
+    val displayTitle = text.title
+    val byAi = stringResource(CoreRes.string.ai_text_done).takeIf { text.translated }
+    val lead: (@Composable () -> Unit)? = if (text.translated) {
+        {
+            AiMark()
+            metaLeading?.invoke()
+        }
+    } else {
+        metaLeading
+    }
     val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val far = howFar(ui, progress, indeterminate)
-    val line = far.lead(meta)
+    // why: as on a card, the mark needs a line
+    val line = far.lead(meta) ?: "".takeIf { text.translated }
     val barOnStatus = status != null && (line == null || progress != null || indeterminate)
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
@@ -962,7 +983,7 @@ fun MediaRow(
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line, listOfNotNull(status ?: badge, note).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
+    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line?.ifEmpty { null }, listOfNotNull(byAi, status ?: badge, note).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
             Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
@@ -985,7 +1006,7 @@ fun MediaRow(
                             Column {
                                 if (line != null) {
                                     ProgressLine(far.fraction.takeUnless { barOnStatus }, indeterminate = far.indeterminate && !barOnStatus) {
-                                        MetaLine(metaLeading) { Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                        MetaLine(lead) { Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                     }
                                 }
                                 if (status != null) {
@@ -1022,7 +1043,7 @@ fun MediaRow(
                     Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (line != null) {
                         ProgressLine(far.fraction.takeUnless { barOnStatus }, Modifier.padding(top = Spacing.xs), far.indeterminate && !barOnStatus) {
-                            MetaLine(metaLeading) {
+                            MetaLine(lead) {
                                 Text(
                                     if (blurred) line.masked() else line,
                                     Modifier.channelClick(item, openChannel).sfwBlur(blurred),
