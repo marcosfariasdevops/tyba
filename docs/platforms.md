@@ -81,6 +81,22 @@ iOS uses the phone and tablet layouts and the touch input of Android.
 
 Every size has the same three destinations: Feed, Library and Browse ([ui](ui.md)).
 
+## Keep awake
+
+While something plays or a chapter is open, the playback keep-awake setting holds off the device's idle sleep: the screen stays on for video and reading, and only the computer or phone stays awake for sound.
+
+| System | How |
+|---|---|
+| Android | `keepScreenOn`, for video and reading |
+| iOS | `idleTimerDisabled`, for video and reading |
+| Linux | The XDG Inhibit portal; without a session bus, nothing |
+| macOS | IOKit power assertions (`pmset -g assertions` lists them) |
+| Windows | A power request (`powercfg /requests` lists it) |
+
+- On the desktop the system drops the hold when the app quits or crashes.
+- Closing the lid or choosing Sleep still puts a macOS or Windows computer to sleep.
+- A Windows computer with Modern Standby, on battery, drops the request to stay awake 5 minutes after its sleep timeout.
+
 ## Known limits
 
 - The Windows and macOS packages are not signed or notarized until certificates exist, so the system warns the first time one opens; the release notes say so (`scripts/release/github.sh`).
