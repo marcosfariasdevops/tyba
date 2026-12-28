@@ -47,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.workInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardIndicator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
@@ -61,7 +62,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberWorkText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.timeLeft
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyMeta
@@ -110,7 +110,7 @@ internal fun ContinueRow(items: List<ContinueItem>, covers: Map<Pair<String, Str
 @Composable
 private fun ContinueCard(c: ContinueItem, custom: KeptImage?, blurred: Boolean, opening: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val work = c.work
-    val name = if (work == null) rememberCardText(remember(c.last) { c.last.toPlayItem() }, c.last.title) else rememberWorkText(work.source, work.seriesId, work.title, c.last.seriesInfo(work.poster), visible = !blurred)
+    val name = if (work == null) rememberCardText(remember(c.last) { c.last.toPlayItem() }, c.last.title) else rememberSavedText(work, if (work.isFilm) c.last.workInfo() else c.last.seriesInfo(work.poster), blurred)
     val title = name.title
     val line = if (work == null) listOfNotNull(timeLeft(c.last).takeUnless { c.last.finished }, historyMeta(c.last)).joinToString(" · ") else entryLine(work, c.last)
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)

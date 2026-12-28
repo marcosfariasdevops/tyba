@@ -405,7 +405,8 @@ public class MetadataTranslator internal constructor(
         }
         // why: a small model may not keep to a list, and still translates one text
         batch.forEachIndexed { i, w ->
-            if (lock.withLock { w.fields.isEmpty() }) return@forEachIndexed
+            // why: the person may have turned AI or the source off since the batch went out, and what is not asked goes back to idle with the end of the batch
+            if (lock.withLock { w.fields.none(::allowed) }) return@forEachIndexed
             when (val answer = attempt(listOf(w))) {
                 is TranslationAnswer.Translated -> store(w, answer.result.text, answer.result)
                 is TranslationAnswer.Failed -> return fail(batch.drop(i), answer)

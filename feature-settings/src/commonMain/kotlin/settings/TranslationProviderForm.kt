@@ -262,7 +262,7 @@ private fun keyError(state: TranslationProviderState, form: ProviderForm, failed
 
     failed == ProviderProblem.KEY_REJECTED -> if (form.sent().key == null) SettingsRes.string.ai_provider_rejected_none_field else SettingsRes.string.ai_provider_rejected_field
 
-    form.saved?.key?.saved == true && !form.sameHost && form.draft.key?.secret == null -> SettingsRes.string.ai_provider_key_needed
+    form.saved?.key?.saved == true && !form.keyServer && form.draft.key?.secret == null -> SettingsRes.string.ai_provider_key_needed
 
     else -> secretError(state.problem)
 }

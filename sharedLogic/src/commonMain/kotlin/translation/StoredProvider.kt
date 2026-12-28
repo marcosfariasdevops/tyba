@@ -93,7 +93,7 @@ private fun KeyDraft.problem(kept: Boolean, saving: Boolean): DraftProblem? = wh
 }
 
 /** Whether two addresses are one server: the same scheme, host and port. A key given to one is never sent to another. */
-internal fun sameServer(one: String, other: String): Boolean = serverOf(one).let { it != null && it == serverOf(other) }
+public fun sameServer(one: String, other: String): Boolean = serverOf(one).let { it != null && it == serverOf(other) }
 
 private fun serverOf(baseUrl: String): String? {
     val host = providerHost(baseUrl) ?: return null

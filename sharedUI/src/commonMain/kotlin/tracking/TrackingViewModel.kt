@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
@@ -99,6 +100,12 @@ internal data class TrackingUiState(
 
     /** What [gate] does with [work], by the rating known of it, else by its source's. */
     fun visibility(gate: ContentGate, work: TrackedWork): ContentVisibility = gate.visibility(work.source, ratingOf(gate, work), creatorOf(work), stored = true)
+
+    /** What the history of translations keeps of [work], with the rating that [gate] goes by, so its row there is covered as its card is. */
+    fun workInfo(gate: ContentGate, work: TrackedWork): WorkInfo {
+        val film = films[SubKey(work.source, work.seriesId)].takeIf { work.isFilm }
+        return WorkInfo(work.type, work.poster, work.url.ifEmpty { null }, ratingOf(gate, work), creatorId = film?.creatorId, creatorName = film?.creatorName)
+    }
 
     // why: a saved work that was never opened has no rating, and is what its channel is, not what the most adult one beside it is
     private fun ratingOf(gate: ContentGate, work: TrackedWork): ContentRating? {

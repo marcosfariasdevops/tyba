@@ -130,10 +130,10 @@ fun rememberCardText(item: PlayItem, title: String, language: String? = null): C
     return if (translated != null) CardText(translated, translated = true) else CardText(picked ?: title)
 }
 
-/** The [title] of the work [seriesId] of [source], as a card that names a work writes it; [work] is what history keeps of it, and [visible] whether the content gate shows it. */
+/** The [title] of the work [id] of [source], as a card that names a work writes it; [work] is what history keeps of it, and [visible] whether the content gate shows it. A film is an item of its own, not a series, and [kind] says so. */
 @Composable
-fun rememberWorkText(source: String, seriesId: String?, title: String, work: WorkInfo?, visible: Boolean = true): CardText {
-    val key = remember(source, seriesId) { seriesId?.let { FieldKey(source, it, TextVariantKind.SERIES, TranslatedField.TITLE) } }
+fun rememberWorkText(source: String, id: String?, title: String, work: WorkInfo?, visible: Boolean = true, kind: TextVariantKind = TextVariantKind.SERIES): CardText {
+    val key = remember(source, id, kind) { id?.let { FieldKey(source, it, kind, TranslatedField.TITLE) } }
     val translated = rememberShownTitle(key.takeIf { visible }, title, work)
     return CardText(translated ?: title, translated != null)
 }

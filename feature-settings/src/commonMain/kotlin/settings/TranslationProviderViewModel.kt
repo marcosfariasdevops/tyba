@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.providerHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.sameServer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,16 +35,30 @@ data class ProviderForm(val draft: ProviderDraft, val saved: SavedProvider? = nu
     val host: String? get() = providerHost(draft.baseUrl.trim())
     val allowed: Boolean get() = host != null && host == allowedHost
 
-    /** Whether the address is still of the host the provider was saved with, to which alone its key goes. */
+    /** Whether the address is still of the host the provider was saved with, to which alone its permission goes. */
     val sameHost: Boolean get() = saved != null && host == providerHost(saved.baseUrl)
 
+    /** Whether the address is still of the server the provider was saved with, its port included, to which alone its key goes. */
+    val keyServer: Boolean get() = saved != null && sameServer(saved.baseUrl, draft.baseUrl.trim())
+
     /** Whether the form keeps the saved key, which shows masked. */
-    val keepsKey: Boolean get() = sameHost && saved?.key?.saved == true && draft.key != null && draft.key?.secret == null
+    val keepsKey: Boolean get() = keyServer && saved?.key?.saved == true && draft.key != null && draft.key?.secret == null
 
     /** Whether each field has something, so the form can be saved; whether it is right is for the save to say. */
     val filled: Boolean get() {
         val key = sent().key
         return draft.name.isNotBlank() && draft.baseUrl.isNotBlank() && draft.model.isNotBlank() && (key == null || (key.alias.isNotBlank() && (keepsKey || !key.secret.isNullOrBlank())))
+    }
+
+    /** This form after the permission of its provider changed on another page, as [all] has it now. */
+    fun following(all: List<SavedProvider>): ProviderForm {
+        val before = saved ?: return this
+        val now = all.firstOrNull { it.id == before.id } ?: return this
+        if (now.allowedAtMillis == before.allowedAtMillis) return this
+        val old = providerHost(before.baseUrl)
+        // why: what the person answered for another host they typed stays
+        val permitted = if (allowedHost == null || allowedHost == old) old.takeIf { now.allowedAtMillis != null } else allowedHost
+        return copy(saved = before.copy(allowedAtMillis = now.allowedAtMillis), allowedHost = permitted)
     }
 
     /** The draft without the spaces around what was typed, and with no key when none was given. */
@@ -159,7 +174,7 @@ class TranslationProviderViewModel(private val providers: TranslationProviders) 
     private var testing: Job? = null
 
     init {
-        viewModelScope.launch { providers.saved.collect { saved -> mutableState.update { it.copy(saved = saved, loaded = true) } } }
+        viewModelScope.launch { providers.saved.collect { saved -> mutableState.update { it.copy(saved = saved, loaded = true, form = it.form?.following(saved)) } } }
     }
 
     override fun add(external: Boolean) = open(ProviderForm(ProviderDraft(external = external)))
