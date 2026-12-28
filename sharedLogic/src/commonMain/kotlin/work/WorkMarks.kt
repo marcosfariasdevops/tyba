@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.work
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryMark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -11,7 +12,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** What history holds of the entries of a work of several sources (ADR 0030), to find what one of them has of an entry of another. */
 internal class WorkMarks(marks: List<HistoryMark>, private val places: Map<EntryKey, EntryPlace>, private val video: Boolean) {
-    private val byNumber = marks.groupBy { numberOf(EntryKey(it.source, it.itemId), it.entry) }
+    private val byNumber = marks.groupByTo(HashMap()) { numberOf(it) }
+
+    private fun numberOf(mark: HistoryMark) = numberOf(EntryKey(mark.source, mark.itemId), mark.entry)
 
     private fun numberOf(key: EntryKey, entry: EntryRef): Double? = places[key].let { if (it != null) it.number else entry.number }
 
@@ -26,16 +29,75 @@ internal class WorkMarks(marks: List<HistoryMark>, private val places: Map<Entry
         return near.filter { it.itemId in row?.items?.get(it.source).orEmpty() && (it.source != source || it.entry.seriesId != entry.seriesId) }
     }
 
+    /** History holds [mark] now, which it did not before. */
+    fun add(mark: HistoryMark) {
+        numberOf(mark)?.let { byNumber.getOrPut(it, ::mutableListOf) += mark }
+    }
+
+    /** History holds [mark] no more. */
+    fun remove(mark: HistoryMark) {
+        numberOf(mark)?.let { byNumber[it]?.remove(mark) }
+    }
+
     /** Whether another source of the work has the entry finished. */
     fun finished(source: String, itemId: String, entry: EntryRef): Boolean = of(source, itemId, entry).any { it.finished }
 }
 
-/** The [WorkMarks] of the work that the series [seriesId] of [source] is of; null for a work of one source. */
-internal suspend fun workMarks(db: TybaDatabase, source: String, seriesId: String): WorkMarks? {
+/** A work of several sources as the database has it: the series it is of, what history holds of them, and that as [marks]. */
+private class WorkRead(val series: List<WorkKey>, val rows: List<HistoryMark>, val marks: WorkMarks)
+
+private suspend fun readWork(db: TybaDatabase, source: String, seriesId: String): WorkRead? {
     val home = db.workSources().homeOf(source, seriesId) ?: return null
-    if (db.workSources().linksOf(home.source, home.seriesId).size < 2) return null
-    val marks = db.history().marksOfWork(home.source, home.seriesId)
-    return WorkMarks(marks, placesOf(db, home), video = !db.workSources().isRead(home.source, home.seriesId))
+    val links = db.workSources().linksOf(home.source, home.seriesId)
+    if (links.size < 2) return null
+    val rows = db.history().marksOfWork(home.source, home.seriesId)
+    return WorkRead(links.map { WorkKey(it.source, it.seriesId) }, rows, WorkMarks(rows, placesOf(db, home), video = !db.workSources().isRead(home.source, home.seriesId)))
+}
+
+/** The [WorkMarks] of the work that the series [seriesId] of [source] is of; null for a work of one source. */
+internal suspend fun workMarks(db: TybaDatabase, source: String, seriesId: String): WorkMarks? = readWork(db, source, seriesId)?.marks
+
+/**
+ * The history writes of one transaction over many entries, which reads the [WorkMarks] of each work only once: they follow what is written here, so an
+ * entry finds what the entries before it changed. Every history write of the transaction goes through it, and it ends with the transaction.
+ */
+internal class HistoryWrites(private val db: TybaDatabase) {
+    private val works = HashMap<WorkKey, WorkMarks?>()
+
+    // why: a write can give a row another number or series, and the mark it had is then found by its key alone
+    private val held = HashMap<EntryKey, HistoryMark>()
+
+    /** [workMarks] as they are after the writes so far. */
+    suspend fun marksOf(source: String, seriesId: String): WorkMarks? {
+        val key = WorkKey(source, seriesId)
+        if (key !in works) {
+            val read = readWork(db, source, seriesId)
+            works[key] = read?.marks
+            read?.series?.forEach { works[it] = read.marks }
+            read?.rows?.associateByTo(held) { EntryKey(it.source, it.itemId) }
+        }
+        return works[key]
+    }
+
+    suspend fun upsert(row: HistoryEntry) {
+        db.history().upsert(row)
+        forget(row.source, row.itemId)
+        val entry = row.entry ?: return
+        val work = works[WorkKey(row.source, entry.seriesId)] ?: return
+        val mark = HistoryMark(row.source, row.itemId, entry, row.title, row.finished)
+        held[EntryKey(row.source, row.itemId)] = mark
+        work.add(mark)
+    }
+
+    suspend fun delete(source: String, itemId: String) {
+        db.history().delete(source, itemId)
+        forget(source, itemId)
+    }
+
+    private fun forget(source: String, itemId: String) {
+        val mark = held.remove(EntryKey(source, itemId)) ?: return
+        works[WorkKey(source, mark.entry.seriesId)]?.remove(mark)
+    }
 }
 
 /** Whether two series are sources of one work. */
