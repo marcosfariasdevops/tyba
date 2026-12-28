@@ -109,7 +109,7 @@ internal fun seriesWork(work: SeriesWork, installed: InstalledSources, page: Ser
 private val WorkKey.id: String get() = "$source\n$seriesId"
 
 @Composable
-private fun InstalledSources.nameOf(source: String): String = sourceLabel(source, installed.orEmpty())
+internal fun InstalledSources.nameOf(source: String): String = sourceLabel(source, installed.orEmpty())
 
 @Composable
 private fun SourceMark(source: WorkKey, installed: InstalledSources) = ExtensionIcon(installed.nameOf(source.source), installed.extensionIcons[source.source])

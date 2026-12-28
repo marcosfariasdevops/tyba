@@ -130,7 +130,13 @@ internal class RoomTrackingRepository(
     override fun works(): Flow<List<TrackedWork>> = db.tracked().observe()
 
     override fun savedWorks(): Flow<SavedWorks> = combine(combine(works(), db.workSources().observeLinks(), ::Pair), savedSeries(), historyRatings(), db.history().observeLastOpened(), db.history().observeUnsavedListening()) { (rows, links), series, seen, opened, listening ->
-        val works = rows.map { w -> series[SubKey(w.source, w.seriesId)]?.totalEntries()?.let { w.copy(total = it) } ?: w }
+        val sources = links.groupBy({ SubKey(it.homeSource, it.homeSeriesId) }, { SubKey(it.source, it.seriesId) }).filterValues { it.size > 1 }
+        val works = rows.map { w ->
+            val home = SubKey(w.source, w.seriesId)
+            // why: the progress counts the entries of every source, so the work is as long as the source that lists the most
+            val totals = sources[home].orEmpty().filter { it != home }.mapNotNull { series[it]?.totalEntries() }
+            w.copy(total = (totals + listOfNotNull(series[home]?.totalEntries() ?: w.total)).maxOrNull())
+        }
         val homes = works.associateBy { SubKey(it.source, it.seriesId) }
         SavedWorks(
             works,
@@ -138,6 +144,7 @@ internal class RoomTrackingRepository(
             continueItems(works, opened, listening),
             opened.associate { SubKey(it.workSource, it.workSeriesId) to it.entry },
             homes + links.mapNotNull { l -> homes[SubKey(l.homeSource, l.homeSeriesId)]?.let { SubKey(l.source, l.seriesId) to it } },
+            sources.mapValues { it.value.size },
         )
     }.flowOn(defaultDispatcher)
 

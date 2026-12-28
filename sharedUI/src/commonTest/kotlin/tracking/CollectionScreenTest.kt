@@ -51,6 +51,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -123,6 +126,16 @@ class CollectionScreenTest : UiTest() {
         onNode(card("Beta")).assertExists()
         onNode(card("Gamma")).assertExists()
         onNodeWithTag("continue-row").assertDoesNotExist()
+    }
+
+    @Test fun aWorkOfSeveralSourcesIsOneCardThatSaysHowMany() = runComposeUiTest(1300, 900) {
+        val graph = library()
+        fun info(id: String, name: String) = WorkSourceInfo(WorkKey("x", id), name, "https://x.test/$id", null, ContentType.VIDEO)
+        runBlocking { graph.get<WorkSourceRepository>().join(info("a", "Alpha"), info("b", "Beta")) }
+        open(graph)
+        onNode(card("Alpha") and hasStateDescription("Watching, Not started, 2 sources")).assertExists()
+        onNode(card("Beta")).assertDoesNotExist()
+        onNode(card("Gamma") and hasStateDescription("Planned, Not started")).assertExists()
     }
 
     @Test fun everyCardSaysWhetherItsWorkIsBeingSeenOrFinished() = runComposeUiTest(1300, 900) {
