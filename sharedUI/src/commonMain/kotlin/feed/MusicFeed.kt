@@ -46,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FeedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
@@ -63,7 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardTitle
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
@@ -73,6 +74,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_new_release
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_new_tracks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_see_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_see_all_named
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -289,10 +292,12 @@ internal fun MusicCard(item: ItemRow, ui: MediaItemUi, onClick: () -> Unit) {
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
     val candidates = rememberThumbnailCandidates(ui.item)
-    val shown = rememberCardTitle(ui.item, item.title)
+    val text = rememberCardText(ui.item, item.title)
+    val shown = text.title
+    val byAi = stringResource(CoreRes.string.ai_text_done).takeIf { text.translated }
     val title = if (blurred) shown.masked() else shown
     val artist = item.creatorName?.let { if (blurred) it.masked() else it }
-    val label = listOfNotNull(title, artist).joinToString(", ")
+    val label = listOfNotNull(title, artist, byAi).joinToString(", ")
     Column(
         Modifier.width(COVER + Spacing.sm * 2).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(Spacing.sm)
             .semantics(mergeDescendants = true) { contentDescription = label }.testTag("music-card"),
@@ -300,7 +305,7 @@ internal fun MusicCard(item: ItemRow, ui: MediaItemUi, onClick: () -> Unit) {
         Thumbnail(candidates, ContentType.MUSIC, Modifier.width(COVER).testTag("music-card-thumb"), durationSeconds = item.durationSeconds, watched = ui.status.watched, shape = MaterialTheme.shapes.medium, aspect = CardShape.SQUARE.aspect, itemSource = item.source, decorative = true, pinned = ui.pinnedThumbnail, blurred = blurred, typeBadge = false)
         Text(title, Modifier.padding(top = Spacing.xs).sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (artist != null) {
-            Text(artist, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            AiMarked(text.translated) { Text(artist, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }

@@ -66,7 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playingMasked
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPlayingNames
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_loading
@@ -89,10 +89,10 @@ import kotlin.math.roundToInt
 fun BoxScope.ReaderPlayer(player: PlayerUi, tuckPref: PrefState<ReaderPlayerTuck>, chrome: Boolean) {
     val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value ?: return
     val tuck = tuckPref.value
-    val branded = rememberBranded(np.item)
+    val named = rememberPlayingNames(np)
     val masked = playingMasked(np)
-    val cover = Cover(branded.thumbnail, np.item.source, masked)
-    val label = stringResource(ReaderRes.string.reader_player_toolbar, if (masked) stringResource(CoreRes.string.sfw_blurred) else listOfNotNull(branded.title, creatorLine(np.item)).joinToString(" · "))
+    val cover = Cover(named.thumbnail, np.item.source, masked)
+    val label = stringResource(ReaderRes.string.reader_player_toolbar, if (masked) stringResource(CoreRes.string.sfw_blurred) else listOfNotNull(named.title, creatorLine(named)).joinToString(" · "))
     val lift = if (chrome) bottomBarSpace() + Spacing.sm else CHIP_CLEARANCE
     val align = if (tuck == ReaderPlayerTuck.START) Alignment.BottomStart else Alignment.BottomEnd
     Box(Modifier.matchParentSize().windowInsetsPadding(WindowInsets.systemBars)) {

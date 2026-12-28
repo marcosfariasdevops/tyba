@@ -80,6 +80,7 @@ public class DarwinNetworkEngine internal constructor(private val network: AppNe
                 createClientPlugin("TybaRoute") {
                     on(Send) { request ->
                         val url = request.url.build()
+                        if (route == Route.LOCAL_ONLY && !localDestination(url.host)) throw IOException("Not a local destination")
                         val start = gate.failures.now()
                         gate.literals.during(url.host) {
                             try {
@@ -98,6 +99,10 @@ public class DarwinNetworkEngine internal constructor(private val network: AppNe
     /** Waits for [route] as the other platforms do, then returns the proxy a request must take; null when it may go straight. */
     private suspend fun proxyFor(route: Route, publicOnlyDns: Boolean, gate: Gate): ConnectionProxy? {
         if (route == Route.APP) network.ensureTunnel() else network.awaitStored()
+        if (route == Route.LOCAL_ONLY) {
+            if (network.addressHidden || publicOnlyDns) throw IOException("Local route unavailable")
+            return null
+        }
         val settings = network.settings
         val routed = publicOnlyDns || settings.proxy != null || settings.doh != DohProvider.OFF || (route == Route.APP && settings.tunnel != null)
         return if (routed) gate.proxy.current() else null

@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
@@ -34,6 +35,12 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The pages a section opens in place of its category's page (docs/ui.md), besides the sections that are pages of their own. */
 object InPlace {
+    /** Artificial intelligence's own pages: this prefix, then the page's name. */
+    const val AI = "translation-"
+
+    /** After an [AI] page's name when a search hit on one of its rows opened it, so Back returns to the results. */
+    const val AI_HIT = "-hit"
+
     /** History › Per source: the list; `history:<source>` is one source's page. */
     const val HISTORY_SOURCES = "history"
 
@@ -71,12 +78,26 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
         if (target != null) open.value = null
         onDispose {}
     }
+    val nav = LocalShell.current.nav
+    val translation = nav.translationFocus
+    // why: a link to the provider opens its page over the section's own
+    DisposableEffect(translation) {
+        if (translation != null && section == SettingsSection.AI) {
+            open.value = InPlace.AI + AiPage.PROVIDER.name
+            nav.translationFocus = null
+        }
+        onDispose {}
+    }
     KeepCategoryPlace(section, shownPage?.name ?: open.value)
+    // why: a page that opens its own pages in place keeps its own place under them
+    KeepCategoryPlace(section, open.value.takeIf { shownPage != null })
     CompositionLocalProvider(LocalOpenPage provides open) {
         val back = { open.value = null }
         val page = open.value
         when {
-            shownPage != null -> SubPage(stringResource(shownPage.title), { if (!focus.toResults()) onSection(category.sections.first()) }) { SectionContent(model, shownPage, shownPage, slots) }
+            page != null && page.startsWith(InPlace.AI) -> TranslationPage(model, page, back)
+
+            shownPage != null -> SubPage(stringResource(shownPage.title), { if (!focus.toResults()) onSection(category.sections.first()) }) { SectionContent(model, shownPage, shownPage, slots, onSection) }
 
             page == null -> {
                 val tiles: @Composable () -> Unit = { PageTiles(model, category, onSection) }
@@ -209,7 +230,9 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
 
         SettingsSection.READING -> ReadingLanguagesSection(model, shown)
 
-        SettingsSection.TITLES -> TitlesLanguageSection(model, shown)
+        SettingsSection.TITLES -> TitlesLanguageSection(model, shown, onSection)
+
+        SettingsSection.AI -> AiSection(model)
 
         SettingsSection.DISTRACTIONS -> DistractionsSettings(model, shown)
 

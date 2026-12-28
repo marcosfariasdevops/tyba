@@ -10,6 +10,16 @@ public enum class Route {
 
     /** The proxy and the resolver, never the tunnel: only for adding a provider and its first server list (ADR 0009). */
     OUTSIDE_TUNNEL,
+
+    /** Only literal LAN or loopback destinations. Never selects a proxy or tunnel, including during a route change. */
+    LOCAL_ONLY,
+}
+
+internal fun localDestination(host: String): Boolean {
+    if (host == "localhost") return true
+    if (!isIpLiteral(host)) return false
+    val address = resolveLiteral(host.removeSurrounding("[", "]"))
+    return address.isLoopback || address.isSiteLocal
 }
 
 /**

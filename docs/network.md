@@ -24,7 +24,10 @@ flowchart TD
     C["Callers: AppNetwork.httpClient(route, publicOnlyDns)<br/>Coil, extension runtime, chat<br/>Media3 via AppNetwork.okHttp(relay)"] --> E["AppNetwork / OkHttpNetworkEngine<br/>settings read at each new connection"]
     E --> A{"Stored settings applied?<br/>awaitStored, waits for startAppNetwork"}
     A -- "could not be read" --> X0["IOException<br/>no direct fallback"]
-    A -- yes --> T{"Tunnel on and Route.APP?<br/>NetworkSettings.tunnel"}
+    A -- yes --> L{"Route.LOCAL_ONLY?"}
+    L -- "yes, proxy or tunnel active, or nonlocal host" --> X0
+    L -- "yes, local destination and no proxy or tunnel" --> LD["Direct local connection, never select a proxy"]
+    L -- no --> T{"Tunnel on and Route.APP?<br/>NetworkSettings.tunnel"}
     T -- yes --> U{"Tunnel up?<br/>ensureTunnel, waits up to 20 s"}
     U -- no --> X1["TunnelDownException<br/>no direct fallback<br/>typed through the extension runtime"]
     U -- yes --> S["wireproxy local SOCKS5<br/>name unresolved, resolved inside the tunnel"]
@@ -375,3 +378,5 @@ flowchart TD
 
 - [0009: One app network for the proxy, DNS-over-HTTPS and tunnel](adr/0009-one-app-network.md)
 - [0023: Secret settings are sealed at rest with a key from the platform's secret store](adr/0023-secrets-sealed-at-rest.md)
+
+AI translation generations have a local history separate from the cache. Each event snapshots the work (its type, cover, address, age rating, creator and place in its series), field, language pair, provider, actual model and credential alias and version, without credential material. Cache entries point to their original event; replacing a cached result leaves earlier events intact. Deleting an event removes its cache entries, and clearing history removes all of them. A third table counts the requests of each day by provider and model. None of the three participates in sync or backup.

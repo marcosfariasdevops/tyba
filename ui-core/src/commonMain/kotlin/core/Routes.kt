@@ -76,6 +76,12 @@ data object TelegramChannelsRoute : PlaceRoute {
     override val root: PlaceRoot get() = SettingsRoute
 }
 
+/** The history of translations by AI, on the translation [entry] when it is given. */
+@Serializable
+data class TranslationHistoryRoute(val entry: String? = null) : PlaceRoute {
+    override val root: PlaceRoot get() = SettingsRoute
+}
+
 /** Every top-level place in the nav's order; the Feed's back stack lies under whichever place shows. */
 val places: List<PlaceRoot> = listOf(FeedRoute, LibraryRoute, BrowseRoute, SettingsRoute)
 

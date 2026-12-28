@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
@@ -34,7 +35,8 @@ public enum class HighlightKind { SERIES, COMICS, MUSIC, PODCASTS, BOOKS, AUDIOB
  * One highlighted subscription in a group: [newItems] recent pending Inbox entries, the newest from [newestMillis], drawn with [cover] (its newest pending
  * thumbnail, else its avatar; its avatar first in Series, whose tiles are portrait covers) and [avatar] (its subscription avatar, distinct from the cover so a channel shows it);
  * [paused] whether it stopped posting for more than three of its gaps. When [blurred] (every one of those entries is blurred by the content gate) there is no
- * cover at all, not even the avatar, and the name is drawn masked, as the Comics card does.
+ * cover at all, not even the avatar, and the name is drawn masked, as the Comics card does. [workType] is the type of the series that was followed, whose [name] is a
+ * title; null for a channel. [rating] is the lowest age rating of those entries, the one that decides [blurred]; null is what its source counts as.
  */
 public data class HighlightEntry(
     val key: SubKey,
@@ -45,6 +47,8 @@ public data class HighlightEntry(
     val blurred: Boolean = false,
     val paused: Boolean = false,
     val avatar: String? = null,
+    val workType: ContentType? = null,
+    val rating: ContentRating? = null,
 )
 
 /** The highlighted subscriptions of one [kind]. */
@@ -65,6 +69,7 @@ public data class HighlightedWork(
     val blurred: Boolean = false,
     val newestUploadMillis: Long = newestMillis,
     val series: Boolean = false,
+    val rating: ContentRating? = null,
 )
 
 /** The media family this kind of highlight shows. */
@@ -118,17 +123,19 @@ private fun HighlightedWork.entry(nowMillis: Long): HighlightEntry {
         blurred = blurred,
         paused = isPaused(subscription.uploadGapMillis, newestUploadMillis, nowMillis),
         avatar = if (blurred) null else subscription.avatar,
+        workType = dominantType.takeIf { subscription.kind == SubscriptionKind.SERIES },
+        rating = rating,
     )
 }
 
 /** What a subscription's recent pending entries of a series, or its other ones, add up to: see [HighlightedWork]. */
-internal data class PendingSummary(val dominantType: ContentType, val newItems: Int, val newestMillis: Long, val cover: String?, val blurred: Boolean, val series: Boolean = false)
+internal data class PendingSummary(val dominantType: ContentType, val newItems: Int, val newestMillis: Long, val cover: String?, val blurred: Boolean, val series: Boolean = false, val rating: ContentRating? = null)
 
 /**
  * Each follow's pending entries from [events] under [gate], those of a series ([isSeriesMedia], [kindOf] being the kind of the follow) apart from the
  * others: an entry the gate hides is dropped, so it neither counts nor lends its thumbnail; a blurred one counts but does not lend it. A summary holds
- * the count, the type with most of them (the newest breaks a tie), the newest one's time, the thumbnail of the newest entry shown unblurred, and
- * whether every entry is blurred.
+ * the count, the type with most of them (the newest breaks a tie), the newest one's time, the thumbnail of the newest entry shown unblurred,
+ * whether every entry is blurred, and the lowest rating of them, which is what that goes by.
  */
 internal fun pendingOf(events: List<InboxEvent>, gate: ContentGate, kindOf: (SubKey) -> SubscriptionKind? = { null }): Map<SubKey, List<PendingSummary>> = gate.visible(events)
     .groupBy { it.follow }
@@ -144,6 +151,7 @@ internal fun pendingOf(events: List<InboxEvent>, gate: ContentGate, kindOf: (Sub
                 cover = shown.maxByOrNull { it.eventAtMillis }?.thumbnail,
                 blurred = shown.isEmpty(),
                 series = series,
+                rating = entries.map { it.contentRating ?: gate.creatorRating(it.source, follow.creatorId) }.minBy { gate.effective(follow.source, it, stored = true) },
             )
         }
     }
@@ -246,6 +254,7 @@ internal class RoomFeedHighlights(
                                     summary.blurred,
                                     newestUploadMillis = uploadedAt[sub.key] ?: summary.newestMillis,
                                     series = summary.series,
+                                    rating = summary.rating,
                                 )
                             }
                         },

@@ -39,6 +39,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.sourceAiPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
@@ -75,6 +77,8 @@ internal data class ExtensionPageUi(
     val devices: List<RelayDevice> = emptyList(),
     val movedTo: String? = null,
     val titlesOwn: String = "",
+    /** What AI does with the source's text ([sourceAiPref]); null while AI is off. */
+    val ai: String? = null,
     val comments: CommentSurfaces = CommentSurfaces(),
     val settings: Map<String, String?> = emptyMap(),
     val secrets: Set<String> = emptySet(),
@@ -163,7 +167,7 @@ internal class ExtensionsViewModel(
 
     private class Stored(val rate: RateLimit, val relay: RelayRoute, val titlesOwn: String, val settings: Map<String, String?>, val secrets: Set<String>)
 
-    private class Live(val comments: CommentSurfaces, val devices: List<RelayDevice>, val moved: String?, val webView: WebViewSessionSummary)
+    private class Live(val comments: CommentSurfaces, val devices: List<RelayDevice>, val moved: String?, val webView: WebViewSessionSummary, val ai: String?)
 
     private inline fun <reified T> List<Flow<T>>.together(): Flow<List<T>> = if (isEmpty()) flowOf(emptyList()) else combine(this) { it.toList() }
 
@@ -180,10 +184,11 @@ internal class ExtensionsViewModel(
             devices.onStart { emit(emptyList()) },
             relay.moved,
             extensions.observeWebViewSession(id).onStart { emit(WebViewSessionSummary()) },
-        ) { c, d, m, w -> Live(c, d, m[id], w) }
+            combine(prefs.prefState(AiEnabledPref), prefs.prefState(sourceAiPref(id))) { on, own -> own.takeIf { on } },
+        ) { c, d, m, w, ai -> Live(c, d, m[id], w, ai) }
         val available = device.webView?.available == true
         return combine(stored, live, refusedSecrets) { s, l, refused ->
-            ExtensionPageUi(s.rate, s.relay, l.devices, l.moved, s.titlesOwn, l.comments, s.settings, s.secrets, refused, prefs.secretStore, l.webView, available)
+            ExtensionPageUi(s.rate, s.relay, l.devices, l.moved, s.titlesOwn, l.ai, l.comments, s.settings, s.secrets, refused, prefs.secretStore, l.webView, available)
         }
     }
 
@@ -229,6 +234,11 @@ internal class ExtensionsViewModel(
     /** Sets the titles language of [id]'s source. */
     fun setTitlesLanguage(id: String, language: String) {
         viewModelScope.launch { prefs.set(sourceTitlesLanguagePref(id), language) }
+    }
+
+    /** Sets what AI does with the text of [id]'s source. */
+    fun setAi(id: String, value: String) {
+        viewModelScope.launch { prefs.set(sourceAiPref(id), value) }
     }
 
     /** Turns [id]'s comments on or off. */

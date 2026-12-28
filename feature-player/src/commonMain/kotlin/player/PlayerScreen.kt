@@ -934,7 +934,7 @@ private fun Controls(
                 onSpeed = controller::setSpeed,
                 options = optionGroups,
                 chapters = if (lists && chapters.isNotEmpty()) ({ m -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, es.positionMillis, es.durationMillis, onSeek = seek, m) }) else null,
-                queue = { m -> QueuePanel(queue, LocalPlayerActions.current.menu, m, playing = n.item) },
+                queue = { m -> QueuePanel(queue, LocalPlayerActions.current.menu, m, playing = n) },
             )
             val pickers = @Composable { HudPickers(c, es.selectedSubtitle, drawerTab, apart = narrow, onToggleDrawer) }
             val listOpen = if (lists) drawerTab?.isList == true else panelOpen

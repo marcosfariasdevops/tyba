@@ -292,6 +292,17 @@ class HighlightsTest {
         assertFalse(pendingOf(listOf(event("c", "1", ContentType.COMIC, 5)), ContentGate()).only("c").blurred)
     }
 
+    // the card shows as soon as one of its entries does, so the lowest rating is the one it goes by
+    @Test fun aWorkGoesByTheRatingOfItsMildestEntry() {
+        val adult = listOf(event("a", "1", ContentType.COMIC, 90, rating = ContentRating.PORNOGRAPHIC), event("a", "2", ContentType.COMIC, 10, rating = ContentRating.EROTICA))
+        assertEquals(ContentRating.EROTICA, pendingOf(adult, ContentGate()).only("a").rating)
+        assertEquals(ContentRating.SAFE, pendingOf(adult + event("a", "3", ContentType.COMIC, 5, rating = ContentRating.SAFE), ContentGate()).only("a").rating)
+        // no rating is the source's, which is an adult one here
+        assertEquals(ContentRating.SUGGESTIVE, pendingOf(listOf(event("a", "1", ContentType.COMIC, 9), event("a", "2", ContentType.COMIC, 8, rating = ContentRating.SUGGESTIVE)), ContentGate(storedAdultSources = setOf("s"))).only("a").rating)
+        val group = highlightGroups(listOf(work("a", ContentType.COMIC).copy(rating = ContentRating.EROTICA)), nowMillis = 0).single()
+        assertEquals(ContentRating.EROTICA, group.entries.single().rating)
+    }
+
     @Test fun aBlurredWorkGivesNoCoverNotEvenItsAvatarAndKeepsTheFlagForItsName() {
         val blurredWork = HighlightedWork(sub("a", SubscriptionKind.SERIES, avatar = "avatar"), ContentType.COMIC, 2, 5, cover = null, blurred = true)
         val shownWork = HighlightedWork(sub("b", SubscriptionKind.SERIES, avatar = "avatar-b"), ContentType.COMIC, 1, 4, cover = null)
@@ -341,7 +352,7 @@ class HighlightsTest {
         assertEquals(listOf(HighlightKind.COMICS, HighlightKind.VIDEOS), groups.map { it.kind })
         assertEquals(
             // why: the test clock (1 000 000 ms) is well within three gaps of any upload here, so nothing is paused; c2 is newer but above the default age limit, so it is neither counted (1 item) nor the cover (c1.png)
-            listOf(HighlightEntry(SubKey("s", "series"), "series", "c1.png", 1, 300)),
+            listOf(HighlightEntry(SubKey("s", "series"), "series", "c1.png", 1, 300, workType = ContentType.COMIC)),
             groups[0].entries,
         )
         // why: the newest pending entry is w1 once w2 is acknowledged, so the cover is its thumbnail and its avatar stays distinct

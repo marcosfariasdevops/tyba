@@ -10,6 +10,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 
+/** The page of the translations by AI that Settings shows next: the providers'. */
+sealed interface TranslationFocus {
+    data object Provider : TranslationFocus
+}
+
 /** Which group or auto-category [GroupsScreen] should open focused on. */
 sealed interface GroupsFocus {
     data class UserGroup(val groupId: Long) : GroupsFocus
@@ -35,6 +40,9 @@ class Navigator(
 
     /** The section that the Library shows next, whatever it was left on; the Library takes it. */
     var libraryFocus by mutableStateOf<LibrarySection?>(null)
+
+    /** The page of the translations that Settings opens next; Settings takes it. */
+    var translationFocus by mutableStateOf<TranslationFocus?>(null)
 
     private val reselectedRoots = MutableSharedFlow<PlaceRoot>(extraBufferCapacity = 1)
 
@@ -76,12 +84,22 @@ class Navigator(
         moved()
     }
 
-    /** Opens Settings on [section]: its category's page, landed on the section's header (docs/ui.md). */
+    /** Opens Settings on [section]: its category's page, landed on the section's header (docs/ui.md). A page left open over Settings closes, as it would cover the section. */
     fun openSettings(section: SettingsSection) {
         settingsSection = section
         stack.switchTo(SettingsRoute)
+        stack.popToRoot()
         moved()
     }
+
+    /** Opens Settings on what [focus] names, over what is playing or being read. */
+    fun openTranslation(focus: TranslationFocus) = collapsing {
+        translationFocus = focus
+        openSettings(SettingsSection.AI)
+    }
+
+    /** Opens the history of translations, on the translation [entry] when it is given; Back returns to the page that led to it. */
+    fun openTranslationHistory(entry: String? = null) = open(TranslationHistoryRoute(entry), singleTop = true)
 
     /** The Settings entry of the bar or rail: opens Settings where it was left, or goes back from a page opened over it. */
     fun selectSettings() {

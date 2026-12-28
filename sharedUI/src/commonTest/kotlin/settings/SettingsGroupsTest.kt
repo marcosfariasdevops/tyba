@@ -12,10 +12,10 @@ import kotlin.test.assertTrue
 
 /** docs/ui.md: the categories by intent, every row in exactly one of them, and each platform drawing and searching only its own rows. */
 class SettingsGroupsTest : UiTest() {
-    @Test fun theCategoriesAreTheThirteenIntentsGroupByGroup() = assertEquals(
+    @Test fun theCategoriesAreTheFourteenIntentsGroupByGroup() = assertEquals(
         listOf(
             CategoryGroup.APP to listOf(SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK, SettingsCategory.READING),
-            CategoryGroup.CONTENT to listOf(SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.NOTIFICATIONS, SettingsCategory.SOURCES, SettingsCategory.INTEGRATIONS),
+            CategoryGroup.CONTENT to listOf(SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.NOTIFICATIONS, SettingsCategory.SOURCES, SettingsCategory.INTEGRATIONS, SettingsCategory.AI),
             CategoryGroup.DATA to listOf(SettingsCategory.DOWNLOADS, SettingsCategory.DEVICES, SettingsCategory.NETWORK),
             CategoryGroup.SAFETY to listOf(SettingsCategory.PRIVACY, SettingsCategory.ABOUT),
         ),
@@ -34,6 +34,7 @@ class SettingsGroupsTest : UiTest() {
             SettingsCategory.NOTIFICATIONS to listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD),
             SettingsCategory.SOURCES to listOf(SettingsSection.SEARCH_KEYS, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL),
             SettingsCategory.INTEGRATIONS to listOf(SettingsSection.TRACKERS, SettingsSection.TELEGRAM, SettingsSection.SPONSORBLOCK, SettingsSection.DEARROW, SettingsSection.RYD, SettingsSection.ANISKIP),
+            SettingsCategory.AI to listOf(SettingsSection.AI),
             SettingsCategory.DOWNLOADS to listOf(SettingsSection.ARCHIVE, SettingsSection.MANUAL, SettingsSection.CHAPTERS, SettingsSection.LOCATION, SettingsSection.IMAGES, SettingsSection.METERED, SettingsSection.TORRENTS),
             SettingsCategory.DEVICES to listOf(SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION, SettingsSection.BACKUP, SettingsSection.TRANSFER),
             SettingsCategory.NETWORK to listOf(SettingsSection.NETWORK, SettingsSection.WIREGUARD),
@@ -54,9 +55,9 @@ class SettingsGroupsTest : UiTest() {
     )
 
     // why: the tile of a page that is one of another section's rows would show twice if it also stood at the end of the category
-    @Test fun thePagesOfAppearanceOpenFromTheRowsOfItsSections() = assertEquals(listOf(SettingsSection.SCREEN_LAYOUTS, SettingsSection.SHORTCUTS), SettingsSection.entries.filter { it.page?.amongRows == true })
+    @Test fun thePagesAmongRowsOpenFromTheRowsOfAnotherSection() = assertEquals(listOf(SettingsSection.SCREEN_LAYOUTS, SettingsSection.SHORTCUTS), SettingsSection.entries.filter { it.page?.amongRows == true })
 
-    @Test fun aSectionThatIsItsWholeCategoryIsNotNamedAgain() = assertEquals(listOf(SettingsSection.NETWORK, SettingsSection.ABOUT), SettingsSection.entries.filter { !it.named })
+    @Test fun aSectionThatIsItsWholeCategoryIsNotNamedAgain() = assertEquals(listOf(SettingsSection.AI, SettingsSection.NETWORK, SettingsSection.ABOUT), SettingsSection.entries.filter { !it.named })
 
     @Test fun everySettingSitsInExactlyOneCategory() = Setting.all.forEach { s ->
         assertEquals(1, SettingsCategory.entries.count { s.section in it.sections }, s.id)
