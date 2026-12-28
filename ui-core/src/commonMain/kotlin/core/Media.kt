@@ -107,6 +107,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -370,7 +371,9 @@ fun Thumbnail(
     val broken = candidates.isNotEmpty() && (attempt.exhausted || attempt.autoStopped)
     val onError: (Throwable?) -> Unit = { attempt = attempt.failed(classify(it)) }
     Box(modifier.then(if (height == null) Modifier.aspectRatio(aspect) else Modifier.height(height)).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
-        Box(Modifier.fillMaxSize().then(if (decorative) Modifier.clearAndSetSemantics {} else Modifier).sfwBlur(blurred, 24.dp)) {
+        Box(Modifier.fillMaxSize().then(if (decorative) Modifier.clearAndSetSemantics {} else Modifier)) {
+            // why: the marks on the artwork tell of it too, so a blurred one draws none of them; a screen reader still finds them where the thumbnail is not decorative
+            val undrawn = if (blurred) Modifier.drawWithContent {} else Modifier
             val fallback = when {
                 type == ContentType.PODCAST -> Icons.Default.Mic
                 type == ContentType.MUSIC -> Icons.Default.MusicNote
@@ -381,18 +384,19 @@ fun Thumbnail(
                 else -> Icons.Default.PlayArrow
             }
             // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place
-            if (candidates.isEmpty()) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+            if (candidates.isEmpty() && !blurred) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
             val artAlpha = if (watched) 0.4f else 1f
             // why: a pinned variant is the user's own choice, so it wins over the source's image and never waits on a fetch
             if (pinned != null) {
-                AsyncImage(keptImageModel(context, pinned), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha)
+                val art = keptImageModel(context, pinned)
+                if (blurred) MaskedArt(art, artAlpha) else AsyncImage(art, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha)
             }
             val squareArt = type.squareArt
             // why: a square frame holds square art whole, so a podcast cover fills it; only a wider frame puts it beside a waveform
             val squareFrame = abs(aspect - 1f) < 0.01f
             // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art; full-bleed art needs none
             val artFills = type != ContentType.PODCAST || squareFrame
-            if (pinned == null && url != null && !broken && squareArt && !artFills) {
+            if (pinned == null && url != null && !broken && squareArt && !artFills && !blurred) {
                 key(url, loadKey) {
                     // why: a blur hides the detail, so the art is decoded at a thumbnail size and blurred once there, not on every frame (#486)
                     AsyncImage(
@@ -408,13 +412,14 @@ fun Thumbnail(
             if (pinned == null && url != null && !broken) {
                 key(url, loadKey) {
                     when {
+                        blurred -> MaskedArt(ImageRequest.Builder(context).data(url).extensionSource(itemSource, url).build(), artAlpha, { onLoaded(url) }, onError)
                         type == ContentType.PODCAST && !squareFrame -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), source = itemSource)
                         else -> AsyncImage(sourceImageModel(context, url, itemSource), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onSuccess = { onLoaded(url) }, onError = { onError(it.result.throwable) })
                     }
                 }
             }
             if (source != null || watched || membersOnly) {
-                Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(undrawn.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     if (source != null) {
                         ExtensionIcon(source.name, source.icon, 20.dp, label = true)
                         source.alsoOn.forEach { ExtensionIcon(it.name, it.icon, 14.dp, label = true, description = stringResource(CoreRes.string.match_also_on, it.name)) }
@@ -425,7 +430,7 @@ fun Thumbnail(
             }
             val live = type == ContentType.LIVE
             if (downloaded || live || durationSeconds != null) {
-                Row(Modifier.align(Alignment.TopEnd).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(undrawn.align(Alignment.TopEnd).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     if (downloaded) BadgeBox { BadgeIcon(Icons.Default.DownloadDone, stringResource(CoreRes.string.dlmenu_badge)) }
                     if (live) {
                         BadgeBox(color = MaterialTheme.colorScheme.errorContainer) { BadgeText(stringResource(CoreRes.string.media_live), MaterialTheme.colorScheme.onErrorContainer) }
@@ -439,9 +444,9 @@ fun Thumbnail(
                 squareArt && typeBadge -> stringResource(typeLabel(type))
                 else -> null
             }
-            if (family != null) Badge(Alignment.BottomStart) { BadgeText(family) }
+            if (family != null) Box(undrawn.align(Alignment.BottomStart).padding(6.dp)) { BadgeBox { BadgeText(family) } }
         }
-        // why: the scrim is dense enough to cover the art where Compose draws no blur (Android before 12), and the badge stays sharp above it
+        // why: the scrim is over the blurred art and over its place while it loads, and the badge stays sharp above it
         if (blurred) {
             Box(Modifier.matchParentSize().background(sfwScrim()))
             Box(Modifier.align(Alignment.Center)) { BadgeBox { Text(SFW_BADGE, style = MaterialTheme.typography.labelLarge, color = OnScrim) } }
@@ -461,6 +466,10 @@ fun Thumbnail(
         }
     }
 }
+
+/** Artwork as SFW mode's blur leaves it: the blurred copy that [art]'s request ends with ([masked]), and nothing until it is there, so no frame has the picture itself. */
+@Composable
+private fun MaskedArt(art: ImageRequest, alpha: Float, onLoaded: () -> Unit = {}, onError: (Throwable?) -> Unit = {}) = AsyncImage(art.masked(), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = alpha, onSuccess = { onLoaded() }, onError = { onError(it.result.throwable) })
 
 /** The badge over SFW mode's blur; the age mark is the same in every language. */
 const val SFW_BADGE = "18+"
