@@ -67,7 +67,7 @@ abstract class FetchArchive : DefaultTask() {
                 objects.fileTree().from(unpacked)
             }
 
-            archive.name.endsWith(".zip") || archive.name.endsWith(".jar") -> archives.zipTree(archive)
+            archive.extension in setOf("zip", "jar", "nupkg") -> archives.zipTree(archive)
 
             else -> archives.tarTree(archives.gzip(archive))
         }

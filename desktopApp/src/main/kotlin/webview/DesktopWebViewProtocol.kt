@@ -54,7 +54,12 @@ internal data class HelperResult(
     // why: WebView2 is driven without its cookie manager, so it reports the page's document.cookie and cookieJarRead = false
     val pageCookie: String? = null,
     val cookieJarRead: Boolean = true,
+    // why: what the engine wrote to its error output, for the diagnostics only: it can name pages, so it stays out of error
+    val detail: String? = null,
 )
+
+/** A failed result with [output], what the engine wrote to its error output. */
+internal fun HelperResult.withDetail(output: String): HelperResult = if (ok) this else copy(detail = output)
 
 internal val helperJson: Json = Json { ignoreUnknownKeys = true }
 
@@ -109,14 +114,25 @@ internal fun csharpStringLiteral(value: String): String = buildString {
 internal fun helperProcessCommand(
     javaBin: String = defaultJavaBinary(),
     classpath: String = System.getProperty("java.class.path").orEmpty(),
-): List<String> = listOf(
+    webView2Loader: String? = System.getProperty(WEBVIEW2_LOADER),
+): List<String> = listOfNotNull(
     javaBin,
     "--enable-native-access=ALL-UNNAMED",
     "-Xmx256m",
+    webView2Loader?.let { "-D$WEBVIEW2_LOADER=$it" },
     "-cp",
     classpath,
     "io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewHelperKt",
 )
+
+private val ADDRESS = Regex("""\b[a-z][a-z0-9+.-]*://\S+""", RegexOption.IGNORE_CASE)
+private val LINE_ENDS = Regex("""\s*[\r\n]+\s*""")
+
+/** One line about a failed load for the diagnostics the person can copy: [error] and the engine's own [output], without addresses or the proxy's login. */
+internal fun webViewFailure(command: HelperCommand, error: String?, output: String?): String = listOfNotNull(error, output?.trim()?.takeIf { it.isNotEmpty() }).joinToString(": ")
+    .let { if (command.proxyPassword.isEmpty()) it else it.replace(command.proxyPassword, "<login>") }
+    .replace(ADDRESS, "<address>")
+    .replace(LINE_ENDS, " | ")
 
 /**
  * Removes the JVM options the Linux launcher (`packaging/flatpak/tyba.sh`) hands the app through the environment: with them the helper would

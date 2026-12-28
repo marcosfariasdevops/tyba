@@ -7,22 +7,25 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
  * Starts the WebView helper of a desktop package with the Java inside it, the way the app does (helperProcessCommand in
- * DesktopWebViewProtocol.kt), and has it open a page: java scripts/package/WebViewSmoke.java &lt;package folder&gt; [page].
- * Fails when the helper gives no answer; with "page" also when the system's web engine did not show the page.
+ * DesktopWebViewProtocol.kt), and has it open a page: java scripts/package/WebViewSmoke.java &lt;package folder&gt;.
+ * Fails when the helper gives no answer or the system's web engine did not show the page through a proxy that asks for a login.
  */
 public class WebViewSmoke {
     private static final String TEXT = "opened by the packaged helper";
+    private static final String LOGIN = Base64.getEncoder().encodeToString("smoke:smoke".getBytes());
     private static final int SECONDS = 60;
 
     public static void main(String[] args) throws Exception {
         Path root = Path.of(args[0]).toAbsolutePath();
-        boolean pageNeeded = args.length > 1 && args[1].equals("page");
         boolean windows = System.getProperty("os.name").startsWith("Windows");
         // why: the runtime's folder differs on each system, and the file all three keep is the module image
         Path runtime = find(root, "modules").getParent().getParent();
@@ -37,8 +40,10 @@ public class WebViewSmoke {
         Path work = Files.createTempDirectory("tyba-webview");
         try (ServerSocket proxy = new ServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
             Thread.ofPlatform().daemon().start(() -> serve(proxy));
-            ProcessBuilder builder = new ProcessBuilder(java.toString(), "--enable-native-access=ALL-UNNAMED", "-Xmx256m", "-cp", jars,
-                "io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewHelperKt");
+            List<String> line = new ArrayList<>(List.of(java.toString(), "--enable-native-access=ALL-UNNAMED", "-Xmx256m"));
+            if (windows) line.add("-Dtyba.webview2=" + find(root, "WebView2Loader.dll"));
+            line.addAll(List.of("-cp", jars, "io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewHelperKt"));
+            ProcessBuilder builder = new ProcessBuilder(line);
             builder.redirectError(ProcessBuilder.Redirect.INHERIT);
             builder.environment().remove("JAVA_TOOL_OPTIONS");
             builder.environment().put("TYBA_WV_WORKER_CACHE", work.toString());
@@ -54,7 +59,7 @@ public class WebViewSmoke {
             if (answer == null || !answer.startsWith("{\"ok\":")) fail("the helper gave no answer: " + answer);
             boolean shown = answer.startsWith("{\"ok\":true") && answer.contains(TEXT);
             System.out.println("the packaged helper answered, page shown: " + shown + (shown ? "" : ", answer: " + answer));
-            if (pageNeeded && !shown) fail("the page did not open");
+            if (!shown) fail("the page did not open");
         }
         System.exit(0);
     }
@@ -79,7 +84,7 @@ public class WebViewSmoke {
         }
     }
 
-    /** The app's WebView proxy in small: every request gets the page, also one inside a CONNECT tunnel. */
+    /** The app's WebView proxy in small: every request with its login gets the page, also one inside a CONNECT tunnel. */
     private static void serve(ServerSocket proxy) {
         while (true) {
             try {
@@ -95,9 +100,18 @@ public class WebViewSmoke {
         try (client) {
             BufferedReader in = new BufferedReader(new InputStreamReader(client.getInputStream()));
             String request;
+            boolean login = false;
             while ((request = in.readLine()) != null) {
                 String header = in.readLine();
-                while (header != null && !header.isEmpty()) header = in.readLine();
+                while (header != null && !header.isEmpty()) {
+                    if (header.equalsIgnoreCase("Proxy-Authorization: Basic " + LOGIN)) login = true;
+                    header = in.readLine();
+                }
+                if (!login) {
+                    client.getOutputStream().write(("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"smoke\"\r\n"
+                        + "Content-Length: 0\r\n\r\n").getBytes());
+                    continue;
+                }
                 String page = "<!doctype html><title>smoke</title><p>" + TEXT + "</p>";
                 client.getOutputStream().write((request.startsWith("CONNECT ")
                     ? "HTTP/1.1 200 Connection established\r\n\r\n"

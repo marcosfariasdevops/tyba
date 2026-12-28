@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
+import java.time.Duration
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -18,6 +20,10 @@ import java.util.concurrent.TimeoutException
 /** Owns a helper process and the browser processes it starts. */
 internal class WebViewProcess private constructor(val process: Process, private val job: WindowsWebViewJob?) : AutoCloseable {
     private var closed = false
+    private val errors = ErrorTail(process.errorStream)
+
+    /** The end of what the process and its children wrote to their error output. */
+    fun errorOutput(): String = errors.read(if (process.isAlive) 0 else ERROR_WAIT_MILLIS)
 
     override fun close() {
         if (closed) return
@@ -34,8 +40,10 @@ internal class WebViewProcess private constructor(val process: Process, private 
     }
 
     companion object {
+        private const val ERROR_WAIT_MILLIS = 500L
+
         fun start(builder: ProcessBuilder): WebViewProcess {
-            val process = builder.redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            val process = builder.redirectError(ProcessBuilder.Redirect.PIPE).start()
             var started = false
             try {
                 val job = if (DesktopOs.current() == DesktopOs.WINDOWS) WindowsWebViewJob.attach(process) else null
@@ -70,6 +78,39 @@ internal class WebViewProcess private constructor(val process: Process, private 
     }
 }
 
+/** Reads [stream] to its end, so its writer never waits on a full pipe, and keeps the last [MAX_CHARS] characters. */
+private class ErrorTail(private val stream: InputStream) {
+    private val tail = StringBuilder()
+    private val reader = Thread.startVirtualThread(::drain)
+
+    fun read(waitMillis: Long): String {
+        if (waitMillis > 0) reader.join(Duration.ofMillis(waitMillis))
+        return synchronized(tail) { tail.toString() }
+    }
+
+    private fun drain() {
+        try {
+            stream.reader(Charsets.UTF_8).use { source ->
+                val chunk = CharArray(MAX_CHARS)
+                while (true) {
+                    val count = source.read(chunk)
+                    if (count < 0) return
+                    synchronized(tail) {
+                        tail.appendRange(chunk, 0, count)
+                        if (tail.length > MAX_CHARS) tail.delete(0, tail.length - MAX_CHARS)
+                    }
+                }
+            }
+        } catch (_: IOException) {
+            // why: stopping the process closes its pipes, which ends the reading
+        }
+    }
+
+    private companion object {
+        const val MAX_CHARS = 2_000
+    }
+}
+
 internal fun runCaptured(builder: ProcessBuilder, stdin: String, timeoutMillis: Long?): CapturedRun = WebViewProcess.start(builder).use { child ->
     val process = child.process
     val deadline = timeoutMillis?.let { System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(it) }
@@ -82,7 +123,7 @@ internal fun runCaptured(builder: ProcessBuilder, stdin: String, timeoutMillis: 
         if (deadline == null) {
             process.waitFor()
         } else if (!process.waitFor(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) {
-            return@use CapturedRun(null, "")
+            return@use CapturedRun(null, "", child.errorOutput())
         }
         // Give the closing WebView2 controller time to flush its profile before ending the job.
         if (process.exitValue() == 0) child.awaitBrowserExit()
@@ -90,9 +131,9 @@ internal fun runCaptured(builder: ProcessBuilder, stdin: String, timeoutMillis: 
         child.close()
         val wait = deadline?.let { (it - System.nanoTime()).coerceAtLeast(TimeUnit.SECONDS.toNanos(2)) }
             ?: TimeUnit.SECONDS.toNanos(2)
-        CapturedRun(process.exitValue(), output.get(wait, TimeUnit.NANOSECONDS))
+        CapturedRun(process.exitValue(), output.get(wait, TimeUnit.NANOSECONDS), child.errorOutput())
     } catch (_: TimeoutException) {
-        CapturedRun(null, "")
+        CapturedRun(null, "", child.errorOutput())
     } catch (_: ExecutionException) {
         throw IOException("WebView subprocess I/O failed")
     } finally {
@@ -100,7 +141,7 @@ internal fun runCaptured(builder: ProcessBuilder, stdin: String, timeoutMillis: 
     }
 }
 
-internal data class CapturedRun(val exitCode: Int?, val stdout: String) {
+internal data class CapturedRun(val exitCode: Int?, val stdout: String, val stderr: String = "") {
     val timedOut: Boolean get() = exitCode == null
 }
 

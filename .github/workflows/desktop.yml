@@ -194,7 +194,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends xvfb xauth x11-utils libgl1 libegl1 libwebkitgtk-6.0-4 >/dev/null
           sh scripts/package/appimage-smoke.sh dist/*.AppImage
       # why: #1624, an extension's WebView starts with the java inside the package, so this looks into the installer itself. It fails when
-      # the helper does not answer; whether the runner's own web engine showed the page is only printed
+      # the helper does not answer or the runner's own web engine does not show the page
       - name: webview-smoke
         if: ${{ runner.os != 'Linux' }}
         env:

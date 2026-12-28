@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.webview
 
-import com.sun.jna.NativeLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_PENDING
@@ -13,6 +12,7 @@ import java.io.File
 import java.net.URI
 
 internal const val WEBVIEW2_WORKER_CACHE = "TYBA_WV_WORKER_CACHE"
+internal const val WEBVIEW2_LOADER = "tyba.webview2"
 
 internal object WebView2Driver {
     private const val PROCESS_GRACE_MILLIS = 5_000L
@@ -26,18 +26,11 @@ internal object WebView2Driver {
 
     fun isAvailable(): Boolean {
         if (DesktopOs.current() != DesktopOs.WINDOWS) return false
-        return findWebView2Loader() != null || hasEdgeWebView2Runtime()
+        return webView2Loader() != null && hasEdgeWebView2Runtime()
     }
 
-    private fun findWebView2Loader(): String? {
-        val candidates = listOf("WebView2Loader.dll", "WebView2Loader")
-        return candidates.firstOrNull { name ->
-            runCatching {
-                NativeLibrary.getInstance(name)
-                true
-            }.getOrDefault(false)
-        }
-    }
+    /** The `WebView2Loader.dll` of the package, which the launcher names (`desktopApp/build.gradle.kts`). */
+    private fun webView2Loader(): File? = System.getProperty(WEBVIEW2_LOADER)?.let(::File)?.takeIf { it.isAbsolute && it.isFile }
 
     private fun hasEdgeWebView2Runtime(): Boolean {
         val localAppData = System.getenv("LOCALAPPDATA").orEmpty()
@@ -54,14 +47,16 @@ internal object WebView2Driver {
     @Serializable
     internal data class RequestData(
         val command: HelperCommand,
+        val loader: String,
         val browserArgs: String,
         val pollScript: String,
         val extractScript: String,
         val hookScript: String,
     )
 
-    internal fun requestData(command: HelperCommand): RequestData = RequestData(
+    internal fun requestData(command: HelperCommand, loader: String): RequestData = RequestData(
         command,
+        loader,
         webView2BrowserArgs(command.proxyHost, command.proxyPort),
         command.waitForSelector?.let(::selectorPollScript).orEmpty(),
         extractPageScript(command.script, webViewScriptStateKey()),
@@ -98,13 +93,46 @@ internal object WebView2Driver {
             using System.Windows.Forms;
 
             public static class TybaWebView2Host {
+                [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+                private static extern IntPtr LoadLibraryW(string path);
+
+                // The loader comes from the package by its full path; DllImport then finds the module already loaded under this name.
                 [DllImport("WebView2Loader.dll", CharSet = CharSet.Unicode)]
                 public static extern int CreateCoreWebView2EnvironmentWithOptions(
                     string browserExecutableFolder,
                     string userDataFolder,
-                    [MarshalAs(UnmanagedType.IUnknown)] object environmentOptions,
-                    [MarshalAs(UnmanagedType.IUnknown)] object environmentCreatedHandler
+                    [MarshalAs(UnmanagedType.Interface)] ICoreWebView2EnvironmentOptions environmentOptions,
+                    [MarshalAs(UnmanagedType.Interface)] ICoreWebView2EnvironmentCompletedHandler environmentCreatedHandler
                 );
+
+                [ComImport, Guid("2fde08a8-1e9a-4766-8c05-95a9ceb9d1c5"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                public interface ICoreWebView2EnvironmentOptions {
+                    void get_AdditionalBrowserArguments([MarshalAs(UnmanagedType.LPWStr)] out string value);
+                    void put_AdditionalBrowserArguments([MarshalAs(UnmanagedType.LPWStr)] string value);
+                    void get_Language([MarshalAs(UnmanagedType.LPWStr)] out string value);
+                    void put_Language([MarshalAs(UnmanagedType.LPWStr)] string value);
+                    void get_TargetCompatibleBrowserVersion([MarshalAs(UnmanagedType.LPWStr)] out string value);
+                    void put_TargetCompatibleBrowserVersion([MarshalAs(UnmanagedType.LPWStr)] string value);
+                    void get_AllowSingleSignOnUsingOSPrimaryAccount([MarshalAs(UnmanagedType.Bool)] out bool allow);
+                    void put_AllowSingleSignOnUsingOSPrimaryAccount([MarshalAs(UnmanagedType.Bool)] bool allow);
+                }
+
+                // The proxy goes in here: an elevated process gets no arguments from WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS and
+                // would open the page past the proxy.
+                public sealed class Options : ICoreWebView2EnvironmentOptions {
+                    // The first runtime with ICoreWebView2_10, which signs in to the proxy.
+                    private const string OLDEST_RUNTIME = "100.0.1185.36";
+                    private readonly string _arguments;
+                    public Options(string arguments) { _arguments = arguments; }
+                    public void get_AdditionalBrowserArguments(out string value) { value = _arguments; }
+                    public void put_AdditionalBrowserArguments(string value) { }
+                    public void get_Language(out string value) { value = null; }
+                    public void put_Language(string value) { }
+                    public void get_TargetCompatibleBrowserVersion(out string value) { value = OLDEST_RUNTIME; }
+                    public void put_TargetCompatibleBrowserVersion(string value) { }
+                    public void get_AllowSingleSignOnUsingOSPrimaryAccount(out bool allow) { allow = false; }
+                    public void put_AllowSingleSignOnUsingOSPrimaryAccount(bool allow) { }
+                }
 
                 [ComImport, Guid("4e8a3389-c9d8-4bd2-b6b5-124fee6cc14d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
                 public interface ICoreWebView2EnvironmentCompletedHandler {
@@ -118,12 +146,15 @@ internal object WebView2Driver {
 
                 [ComImport, Guid("b96d755e-0319-4e92-a296-23436f46a1fc"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
                 public interface ICoreWebView2Environment {
-                    void CreateCoreWebView2Controller(IntPtr parentWindow, [MarshalAs(UnmanagedType.IUnknown)] object handler);
+                    void CreateCoreWebView2Controller(IntPtr parentWindow, [MarshalAs(UnmanagedType.Interface)] ICoreWebView2ControllerCompletedHandler handler);
                     void _env1(); void _env2(); void _env3(); void _env4();
                 }
 
+                // A ComImport interface does not carry its base interface's methods into its own table, so each later version
+                // reserves the slots of all the versions before it and is reached with a cast.
                 [ComImport, Guid("41f3632b-5ef4-404f-ad82-2d606c5a9a21"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-                public interface ICoreWebView2Environment2 : ICoreWebView2Environment {
+                public interface ICoreWebView2Environment2 {
+                    void _base1(); void _base2(); void _base3(); void _base4(); void _base5();
                     [PreserveSig]
                     int CreateWebResourceRequest(
                         [MarshalAs(UnmanagedType.LPWStr)] string uri,
@@ -146,7 +177,9 @@ internal object WebView2Driver {
 
                 [ComImport, Guid("e86cac0e-5523-465c-b536-8fb9fc8c8c60"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
                 public interface ICoreWebView2HttpRequestHeaders {
-                    void _h1(); void _h2(); void _h3(); void _h4(); void _h5();
+                    void _h1(); void _h2(); void _h3();
+                    [PreserveSig] int SetHeader([MarshalAs(UnmanagedType.LPWStr)] string name, [MarshalAs(UnmanagedType.LPWStr)] string value);
+                    void _h5();
                     [PreserveSig] int get_Iterator([MarshalAs(UnmanagedType.Interface)] out ICoreWebView2HttpHeadersCollectionIterator iterator);
                 }
 
@@ -170,8 +203,8 @@ internal object WebView2Driver {
 
                 [ComImport, Guid("4d00c0d1-9434-4eb6-8078-8697a560334f"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
                 public interface ICoreWebView2Controller {
-                    [PreserveSig] int get_IsVisible(out bool isVisible);
-                    [PreserveSig] int put_IsVisible(bool isVisible);
+                    [PreserveSig] int get_IsVisible([MarshalAs(UnmanagedType.Bool)] out bool isVisible);
+                    [PreserveSig] int put_IsVisible([MarshalAs(UnmanagedType.Bool)] bool isVisible);
                     [PreserveSig] int get_Bounds(out RECT bounds);
                     [PreserveSig] int put_Bounds(RECT bounds);
                     void _c1(); void _c2(); void _c3(); void _c4(); void _c5(); void _c6(); void _c7(); void _c8();
@@ -186,25 +219,25 @@ internal object WebView2Driver {
                     [PreserveSig] int get_Source([MarshalAs(UnmanagedType.LPWStr)] out string uri);
                     void Navigate([MarshalAs(UnmanagedType.LPWStr)] string uri);
                     void NavigateToString([MarshalAs(UnmanagedType.LPWStr)] string htmlContent);
-                    void add_NavigationStarting([MarshalAs(UnmanagedType.IUnknown)] object eventHandler, out long token);
+                    void add_NavigationStarting([MarshalAs(UnmanagedType.Interface)] ICoreWebView2NavigationStartingEventHandler eventHandler, out long token);
                     void remove_NavigationStarting(long token);
                     void _w1(); void _w2(); void _w3(); void _w4(); void _w5(); void _w6();
-                    void add_NavigationCompleted([MarshalAs(UnmanagedType.IUnknown)] object eventHandler, out long token);
+                    void add_NavigationCompleted([MarshalAs(UnmanagedType.Interface)] ICoreWebView2NavigationCompletedEventHandler eventHandler, out long token);
                     void remove_NavigationCompleted(long token);
                     void _w7(); void _w8(); void _w9(); void _w10(); void _w11(); void _w12(); void _w13(); void _w14(); void _w15(); void _w16();
                     void AddScriptToExecuteOnDocumentCreated([MarshalAs(UnmanagedType.LPWStr)] string javaScript, [MarshalAs(UnmanagedType.IUnknown)] object handler);
                     void RemoveScriptToExecuteOnDocumentCreated([MarshalAs(UnmanagedType.LPWStr)] string id);
-                    void ExecuteScript([MarshalAs(UnmanagedType.LPWStr)] string javaScript, [MarshalAs(UnmanagedType.IUnknown)] object handler);
+                    void ExecuteScript([MarshalAs(UnmanagedType.LPWStr)] string javaScript, [MarshalAs(UnmanagedType.Interface)] ICoreWebView2ExecuteScriptCompletedHandler handler);
                     void _w17();
                     [PreserveSig] int Reload();
                     void PostWebMessageAsJson([MarshalAs(UnmanagedType.LPWStr)] string webMessageAsJson);
                     void PostWebMessageAsString([MarshalAs(UnmanagedType.LPWStr)] string webMessageAsString);
                     void _w18(); void _w19();
                     void _w20(); void _w21(); void _w22(); void _w23(); void _w24(); void _w25(); void _w26(); void _w27();
-                    void add_NewWindowRequested([MarshalAs(UnmanagedType.IUnknown)] object eventHandler, out long token);
+                    void add_NewWindowRequested([MarshalAs(UnmanagedType.Interface)] ICoreWebView2NewWindowRequestedEventHandler eventHandler, out long token);
                     void remove_NewWindowRequested(long token);
                     void _w28(); void _w29(); void _w30(); void _w31(); void _w32(); void _w33(); void _w34(); void _w35(); void _w36();
-                    void add_WebResourceRequested([MarshalAs(UnmanagedType.IUnknown)] object eventHandler, out long token);
+                    void add_WebResourceRequested([MarshalAs(UnmanagedType.Interface)] ICoreWebView2WebResourceRequestedEventHandler eventHandler, out long token);
                     void remove_WebResourceRequested(long token);
                     [PreserveSig] int AddWebResourceRequestedFilter([MarshalAs(UnmanagedType.LPWStr)] string uri, int resourceContext);
                     [PreserveSig] int RemoveWebResourceRequestedFilter([MarshalAs(UnmanagedType.LPWStr)] string uri, int resourceContext);
@@ -212,32 +245,55 @@ internal object WebView2Driver {
                 }
 
                 [ComImport, Guid("9e8f0cf8-e670-4b5e-b2bc-73e061e3184c"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-                public interface ICoreWebView2_2 : ICoreWebView2 {
-                    void add_WebResourceResponseReceived([MarshalAs(UnmanagedType.IUnknown)] object eventHandler, out long token);
-                    void remove_WebResourceResponseReceived(long token);
+                public interface ICoreWebView2_2 {
+                    void _base1(); void _base2(); void _base3(); void _base4(); void _base5(); void _base6(); void _base7(); void _base8();
+                    void _base9(); void _base10(); void _base11(); void _base12(); void _base13(); void _base14(); void _base15(); void _base16();
+                    void _base17(); void _base18(); void _base19(); void _base20(); void _base21(); void _base22(); void _base23(); void _base24();
+                    void _base25(); void _base26(); void _base27(); void _base28(); void _base29(); void _base30(); void _base31(); void _base32();
+                    void _base33(); void _base34(); void _base35(); void _base36(); void _base37(); void _base38(); void _base39(); void _base40();
+                    void _base41(); void _base42(); void _base43(); void _base44(); void _base45(); void _base46(); void _base47(); void _base48();
+                    void _base49(); void _base50(); void _base51(); void _base52(); void _base53(); void _base54(); void _base55(); void _base56();
+                    void _base57(); void _base58();
+                    void _addWebResourceResponseReceived();
+                    void _removeWebResourceResponseReceived();
                     [PreserveSig] int NavigateWithWebResourceRequest([MarshalAs(UnmanagedType.Interface)] ICoreWebView2WebResourceRequest request);
-                    void add_DOMContentLoaded([MarshalAs(UnmanagedType.IUnknown)] object eventHandler, out long token);
-                    void remove_DOMContentLoaded(long token);
+                    void _addDOMContentLoaded();
+                    void _removeDOMContentLoaded();
                     [PreserveSig] int get_CookieManager([MarshalAs(UnmanagedType.IUnknown)] out object cookieManager);
                     [PreserveSig] int get_Environment([MarshalAs(UnmanagedType.IUnknown)] out object environment);
                 }
 
                 [ComImport, Guid("b1690564-6f5a-4983-8e48-31d1143fecdb"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-                public interface ICoreWebView2_10 : ICoreWebView2_2 {
-                    void _q1(); void _q2(); void _q3(); void _q4(); void _q5(); void _q6(); void _q7(); void _q8(); void _q9(); void _q10();
-                    void _q11(); void _q12(); void _q13(); void _q14(); void _q15(); void _q16(); void _q17(); void _q18(); void _q19(); void _q20();
-                    void _q21(); void _q22(); void _q23(); void _q24(); void _q25(); void _q26(); void _q27(); void _q28(); void _q29();
-                    void add_BasicAuthenticationRequested([MarshalAs(UnmanagedType.IUnknown)] object eventHandler, out long token);
+                public interface ICoreWebView2_10 {
+                    void _base1(); void _base2(); void _base3(); void _base4(); void _base5(); void _base6(); void _base7(); void _base8();
+                    void _base9(); void _base10(); void _base11(); void _base12(); void _base13(); void _base14(); void _base15(); void _base16();
+                    void _base17(); void _base18(); void _base19(); void _base20(); void _base21(); void _base22(); void _base23(); void _base24();
+                    void _base25(); void _base26(); void _base27(); void _base28(); void _base29(); void _base30(); void _base31(); void _base32();
+                    void _base33(); void _base34(); void _base35(); void _base36(); void _base37(); void _base38(); void _base39(); void _base40();
+                    void _base41(); void _base42(); void _base43(); void _base44(); void _base45(); void _base46(); void _base47(); void _base48();
+                    void _base49(); void _base50(); void _base51(); void _base52(); void _base53(); void _base54(); void _base55(); void _base56();
+                    void _base57(); void _base58(); void _base59(); void _base60(); void _base61(); void _base62(); void _base63(); void _base64();
+                    void _base65(); void _base66(); void _base67(); void _base68(); void _base69(); void _base70(); void _base71(); void _base72();
+                    void _base73(); void _base74(); void _base75(); void _base76(); void _base77(); void _base78(); void _base79(); void _base80();
+                    void _base81(); void _base82(); void _base83(); void _base84(); void _base85(); void _base86(); void _base87(); void _base88();
+                    void _base89(); void _base90(); void _base91(); void _base92(); void _base93(); void _base94();
+                    void add_BasicAuthenticationRequested([MarshalAs(UnmanagedType.Interface)] ICoreWebView2BasicAuthenticationRequestedEventHandler eventHandler, out long token);
                 }
 
                 [ComImport, Guid("5b495469-e119-438a-9b18-7604f25f2e49"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
                 public interface ICoreWebView2NavigationStartingEventArgs {
                     [PreserveSig] int get_Uri([MarshalAs(UnmanagedType.LPWStr)] out string uri);
-                    [PreserveSig] int get_IsUserInitiated(out bool isUserInitiated);
-                    [PreserveSig] int get_IsRedirected(out bool isRedirected);
+                    [PreserveSig] int get_IsUserInitiated([MarshalAs(UnmanagedType.Bool)] out bool isUserInitiated);
+                    [PreserveSig] int get_IsRedirected([MarshalAs(UnmanagedType.Bool)] out bool isRedirected);
                     [PreserveSig] int get_RequestHeaders([MarshalAs(UnmanagedType.IUnknown)] out object headers);
-                    [PreserveSig] int get_Cancel(out bool cancel);
-                    [PreserveSig] int put_Cancel(bool cancel);
+                    [PreserveSig] int get_Cancel([MarshalAs(UnmanagedType.Bool)] out bool cancel);
+                    [PreserveSig] int put_Cancel([MarshalAs(UnmanagedType.Bool)] bool cancel);
+                }
+
+                [ComImport, Guid("30d68b7d-20d9-4752-a9ca-ec8448fbb5c1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                public interface ICoreWebView2NavigationCompletedEventArgs {
+                    [PreserveSig] int get_IsSuccess([MarshalAs(UnmanagedType.Bool)] out bool isSuccess);
+                    [PreserveSig] int get_WebErrorStatus(out int webErrorStatus);
                 }
 
                 [ComImport, Guid("34acb11c-fc37-4418-9132-f9c21d1eafb9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -245,7 +301,7 @@ internal object WebView2Driver {
                     [PreserveSig] int get_Uri([MarshalAs(UnmanagedType.LPWStr)] out string uri);
                     [PreserveSig] int put_NewWindow([MarshalAs(UnmanagedType.IUnknown)] object newWindow);
                     [PreserveSig] int get_NewWindow([MarshalAs(UnmanagedType.IUnknown)] out object newWindow);
-                    [PreserveSig] int put_Handled(bool handled);
+                    [PreserveSig] int put_Handled([MarshalAs(UnmanagedType.Bool)] bool handled);
                 }
 
                 [ComImport, Guid("ef05516f-d897-4f9e-b672-d8e2307a3fb0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -253,8 +309,8 @@ internal object WebView2Driver {
                     [PreserveSig] int get_Uri([MarshalAs(UnmanagedType.LPWStr)] out string uri);
                     [PreserveSig] int get_Challenge([MarshalAs(UnmanagedType.LPWStr)] out string challenge);
                     [PreserveSig] int get_Response([MarshalAs(UnmanagedType.Interface)] out ICoreWebView2BasicAuthenticationResponse response);
-                    [PreserveSig] int get_Cancel(out bool cancel);
-                    [PreserveSig] int put_Cancel(bool cancel);
+                    [PreserveSig] int get_Cancel([MarshalAs(UnmanagedType.Bool)] out bool cancel);
+                    [PreserveSig] int put_Cancel([MarshalAs(UnmanagedType.Bool)] bool cancel);
                 }
 
                 [ComImport, Guid("07023f7d-2d77-4d67-9040-6e7d428c6a40"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -272,7 +328,7 @@ internal object WebView2Driver {
 
                 [ComImport, Guid("d33a35bf-1c49-4f98-93ab-006e0533fe1c"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
                 public interface ICoreWebView2NavigationCompletedEventHandler {
-                    void Invoke([MarshalAs(UnmanagedType.Interface)] ICoreWebView2 sender, [MarshalAs(UnmanagedType.IUnknown)] object args);
+                    void Invoke([MarshalAs(UnmanagedType.Interface)] ICoreWebView2 sender, [MarshalAs(UnmanagedType.Interface)] ICoreWebView2NavigationCompletedEventArgs args);
                 }
 
                 [ComImport, Guid("d4c185fe-c81c-4989-97af-2d3fa7ab5651"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -306,6 +362,9 @@ internal object WebView2Driver {
                     private const int MAX_INTERCEPT_HEADER_NAME = 128;
                     private const int MAX_INTERCEPT_HEADER_VALUE = 4096;
                     private const int MAX_PATTERN_REGEX = 256;
+                    private const int OPERATION_CANCELED = 14;
+                    private const int LOGIN_REQUIRED = 17;
+                    private const int PROXY_LOGIN_REQUIRED = 18;
                     private readonly Form _form;
                     private readonly string _url;
                     private readonly string _proxyHost;
@@ -327,6 +386,8 @@ internal object WebView2Driver {
                     private ICoreWebView2Controller _ctrl;
                     private ICoreWebView2 _wv;
                     private int _evalStage = 0;
+                    private bool _proxyAsked = false;
+                    private bool _settled = false;
                     public bool Ok = false;
                     public bool Cancelled = false;
                     public string Error = null;
@@ -441,8 +502,33 @@ internal object WebView2Driver {
                         return result;
                     }
 
+                    // The request the browser sends again after the proxy's login has lost the headers of the first one.
+                    private void KeepInitialHeaders(ICoreWebView2WebResourceRequestedEventArgs args) {
+                        if (_settled || string.IsNullOrEmpty(_headers)) return;
+                        ICoreWebView2WebResourceRequest request = null;
+                        ICoreWebView2HttpRequestHeaders headers = null;
+                        try {
+                            if (args.get_Request(out request) < 0 || request == null) return;
+                            string raw;
+                            Uri asked;
+                            if (request.get_Uri(out raw) < 0 || !Uri.TryCreate(raw, UriKind.Absolute, out asked)) return;
+                            if (asked.GetLeftPart(UriPartial.Query) != new Uri(_url).GetLeftPart(UriPartial.Query)) return;
+                            if (request.get_Headers(out headers) < 0 || headers == null) return;
+                            foreach (var line in _headers.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)) {
+                                int colon = line.IndexOf(':');
+                                if (colon > 0) headers.SetHeader(line.Substring(0, colon), line.Substring(colon + 1).Trim());
+                            }
+                        } catch (Exception e) {
+                            Console.Error.WriteLine(e);
+                        } finally {
+                            if (headers != null) Marshal.ReleaseComObject(headers);
+                        }
+                    }
+
                     public void Invoke(ICoreWebView2 sender, ICoreWebView2WebResourceRequestedEventArgs args) {
-                        if (_intercept.Length == 0 || args == null) return;
+                        if (args == null) return;
+                        KeepInitialHeaders(args);
+                        if (_intercept.Length == 0) return;
                         lock (_interceptLock) {
                             if (_intercepted.Count >= MAX_INTERCEPTED || _interceptedChars >= MAX_NATIVE_CAPTURE_CHARS) return;
                         }
@@ -474,20 +560,37 @@ internal object WebView2Driver {
                         }
                     }
 
-                    public void Start(string storageDir) {
-                        int hr = CreateCoreWebView2EnvironmentWithOptions(null, storageDir, null, this);
-                        if (hr < 0) { Error = "WebView2 CreateEnvironment failed: 0x" + hr.ToString("X8"); _form.Close(); }
+                    // An exception in an event would leave the window open until the timeout, so it ends the run with its reason.
+                    public void Fail(string error) {
+                        if (Error == null) Error = error;
+                        _form.Close();
+                    }
+
+                    private void Guard(Action action) {
+                        try { action(); } catch (Exception e) { Console.Error.WriteLine(e); Fail("WebView2 failed: " + e.GetType().Name); }
+                    }
+
+                    public void Start(string loader, string arguments, string storageDir) { Guard(() => CreateEnvironment(loader, arguments, storageDir)); }
+
+                    private void CreateEnvironment(string loader, string arguments, string storageDir) {
+                        if (LoadLibraryW(loader) == IntPtr.Zero) { Fail("WebView2Loader.dll did not load: error " + Marshal.GetLastWin32Error()); return; }
+                        int hr = CreateCoreWebView2EnvironmentWithOptions(null, storageDir, new Options(arguments), this);
+                        if (hr < 0) { Fail("WebView2 CreateEnvironment failed: 0x" + hr.ToString("X8")); }
                     }
 
                     public void Invoke(int errorCode, ICoreWebView2Environment env) {
-                        if (errorCode != 0 || env == null) { Error = "WebView2 environment error: 0x" + errorCode.ToString("X8"); _form.Close(); return; }
+                        if (errorCode != 0 || env == null) { Fail("WebView2 environment error: 0x" + errorCode.ToString("X8")); return; }
                         _env = env;
-                        env.CreateCoreWebView2Controller(_form.Handle, this);
+                        Guard(() => env.CreateCoreWebView2Controller(_form.Handle, this));
                     }
 
                     public void Invoke(int errorCode, ICoreWebView2Controller ctrl) {
-                        if (errorCode != 0 || ctrl == null) { Error = "WebView2 controller error: 0x" + errorCode.ToString("X8"); _form.Close(); return; }
+                        if (errorCode != 0 || ctrl == null) { Fail("WebView2 controller error: 0x" + errorCode.ToString("X8")); return; }
                         _ctrl = ctrl;
+                        Guard(OpenPage);
+                    }
+
+                    private void OpenPage() {
                         _ctrl.get_CoreWebView2(out _wv);
                         var b = new RECT { left = 0, top = _headless ? 0 : 40, right = _form.ClientSize.Width, bottom = _form.ClientSize.Height };
                         _ctrl.put_Bounds(b);
@@ -498,8 +601,9 @@ internal object WebView2Driver {
                         _wv.add_NavigationCompleted(this, out t);
                         _wv.add_NewWindowRequested(this, out t);
                         var wv10 = _wv as ICoreWebView2_10;
-                        if (wv10 != null) wv10.add_BasicAuthenticationRequested(this, out t);
-                        if (_intercept.Length > 0) {
+                        if (wv10 == null) { Fail("WebView2 runtime cannot sign in to the app's proxy"); return; }
+                        wv10.add_BasicAuthenticationRequested(this, out t);
+                        if (_intercept.Length > 0 || !string.IsNullOrEmpty(_headers)) {
                             try {
                                 int filterResult = _wv.AddWebResourceRequestedFilter("*", 0);
                                 if (filterResult >= 0) _wv.add_WebResourceRequested(this, out t);
@@ -511,12 +615,12 @@ internal object WebView2Driver {
                         if (!string.IsNullOrEmpty(_headers)) {
                             var env2 = _env as ICoreWebView2Environment2;
                             var wv2 = _wv as ICoreWebView2_2;
-                            if (env2 == null || wv2 == null) { Error = "WebView2 runtime cannot send initial request headers"; _form.Close(); return; }
+                            if (env2 == null || wv2 == null) { Fail("WebView2 runtime cannot send initial request headers"); return; }
                             ICoreWebView2WebResourceRequest request;
                             int hr = env2.CreateWebResourceRequest(_url, "GET", IntPtr.Zero, _headers, out request);
-                            if (hr < 0 || request == null) { Error = "WebView2 CreateWebResourceRequest failed: 0x" + hr.ToString("X8"); _form.Close(); return; }
+                            if (hr < 0 || request == null) { Fail("WebView2 CreateWebResourceRequest failed: 0x" + hr.ToString("X8")); return; }
                             int nav = wv2.NavigateWithWebResourceRequest(request);
-                            if (nav < 0) { Error = "WebView2 NavigateWithWebResourceRequest failed: 0x" + nav.ToString("X8"); _form.Close(); return; }
+                            if (nav < 0) { Fail("WebView2 NavigateWithWebResourceRequest failed: 0x" + nav.ToString("X8")); return; }
                         } else {
                             _wv.Navigate(_url);
                         }
@@ -544,8 +648,18 @@ internal object WebView2Driver {
                         }
                     }
 
-                    public void Invoke(ICoreWebView2 sender, object args) {
+                    public void Invoke(ICoreWebView2 sender, ICoreWebView2NavigationCompletedEventArgs args) {
                         if (!_headless) return;
+                        bool loaded;
+                        int status;
+                        args.get_IsSuccess(out loaded);
+                        args.get_WebErrorStatus(out status);
+                        if (!loaded && status == OPERATION_CANCELED) return;
+                        // The proxy asks for its login on the first request, and the browser then sends the page's request again.
+                        if (!loaded && status == PROXY_LOGIN_REQUIRED && !_proxyAsked) { _proxyAsked = true; return; }
+                        _settled = true;
+                        // A page that came with an HTTP error has status 0, or 17 for a 401, and is read like any other.
+                        if (!loaded && status != 0 && status != LOGIN_REQUIRED) { Fail("WebView2 did not load the page: web error " + status); return; }
                         if (!string.IsNullOrEmpty(_pollScript)) {
                             _evalStage = 1;
                             _wv.ExecuteScript(_pollScript, this);
@@ -600,7 +714,8 @@ internal object WebView2Driver {
             if (-not ('TybaWebView2Host' -as [type])) {
                 Add-Type -Path ${'$'}assembly
             }
-            ${'$'}env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = [string]${'$'}request['browserArgs']
+            # The user's own overrides must not take the page off the proxy.
+            Remove-Item Env:WEBVIEW2_* -ErrorAction SilentlyContinue
             ${'$'}form = New-Object System.Windows.Forms.Form
             ${'$'}form.Text = [string]${'$'}cmd['title']
             ${'$'}form.Size = New-Object System.Drawing.Size(1024, 720)
@@ -625,9 +740,9 @@ internal object WebView2Driver {
                 ${'$'}done.Height = 36
                 ${'$'}done.Add_Click({ ${'$'}runner.FinishInteractive() })
                 ${'$'}form.Controls.Add(${'$'}done)
-                ${'$'}form.Add_FormClosing({ if (-not ${'$'}runner.Ok) { ${'$'}runner.Cancelled = ${'$'}true } })
+                ${'$'}form.Add_FormClosing({ if (-not ${'$'}runner.Ok -and -not ${'$'}runner.Error) { ${'$'}runner.Cancelled = ${'$'}true } })
             }
-            ${'$'}form.Add_Shown({ ${'$'}runner.Start([string]${'$'}cmd['storageDir']) })
+            ${'$'}form.Add_Shown({ ${'$'}runner.Start([string]${'$'}request['loader'], [string]${'$'}request['browserArgs'], [string]${'$'}cmd['storageDir']) })
             try {
                 [System.Windows.Forms.Application]::Run(${'$'}form)
             } finally {
@@ -652,6 +767,7 @@ internal object WebView2Driver {
         if (DesktopOs.current() != DesktopOs.WINDOWS) {
             return HelperResult(ok = false, error = "WebView2Driver runs on Windows only")
         }
+        val loader = webView2Loader() ?: return HelperResult(ok = false, error = "WebView2Loader.dll is missing from the app folder")
         if (!isAvailable()) {
             return HelperResult(ok = false, error = "Microsoft Edge WebView2 Runtime is not installed on this Windows system")
         }
@@ -670,12 +786,12 @@ internal object WebView2Driver {
             "-File",
             script.absolutePath,
         )
-        val stdin = helperJson.encodeToString(RequestData.serializer(), requestData(command)) + "\n"
+        val stdin = helperJson.encodeToString(RequestData.serializer(), requestData(command, loader.absolutePath)) + "\n"
         val run = runCaptured(builder, stdin, command.timeoutMillis?.plus(PROCESS_GRACE_MILLIS))
         return when {
-            run.timedOut -> HelperResult(ok = false, error = "WebView2 timed out after ${command.timeoutMillis}ms")
-            run.exitCode != 0 || run.stdout.isEmpty() -> HelperResult(ok = false, error = "WebView2 exited with code ${run.exitCode}")
-            else -> decodeResult(run.stdout)
+            run.timedOut -> HelperResult(ok = false, error = "WebView2 timed out after ${command.timeoutMillis}ms", detail = run.stderr)
+            run.exitCode != 0 || run.stdout.isEmpty() -> HelperResult(ok = false, error = "WebView2 exited with code ${run.exitCode}", detail = run.stderr)
+            else -> decodeResult(run.stdout).withDetail(run.stderr)
         }
     }
 
