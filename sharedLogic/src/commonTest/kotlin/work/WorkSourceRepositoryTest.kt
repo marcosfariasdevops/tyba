@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -77,6 +78,18 @@ class WorkSourceRepositoryTest {
         assertFalse(works.addSource(a, info("b", ContentType.BOOK)))
         assertEquals(emptyMap(), homes())
         assertNull(lib.saved(b))
+    }
+
+    @Test fun aFilmIsNeverASourceOfAWork() = runTest {
+        val series = info("a", ContentType.VIDEO)
+        val film = info("b", ContentType.VIDEO).run { copy(key = key.copy(seriesId = filmId("v"))) }
+        lib.db.tracked().insertAll(listOf(saved(series), saved(film)))
+        assertFalse(works.join(series, film))
+        assertFalse(works.join(film, series))
+        assertFalse(works.addSource(series, film))
+        assertFalse(works.addSource(film, series))
+        assertEquals(emptyMap(), homes())
+        assertEquals(listOf(saved(series), saved(film)), lib.db.tracked().list().sortedBy { it.source })
     }
 
     @Test fun joiningTwoWorksMovesEverySource() = runTest {

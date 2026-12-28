@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.DismissedLinksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.FlowPreview
@@ -63,6 +64,17 @@ class WorkSuggestionsTest {
     @Test fun twoTitlesOfOneSourceAreTwoWorks() = runTest {
         lib.db.tracked().insertAll(listOf("x", "y").map { TrackedWork("a", it, ContentType.COMIC, "Harbor Lights", addedAtMillis = 1, updatedAtMillis = 1) })
         assertEquals(emptyList(), pairs())
+    }
+
+    @Test fun aFilmIsNeitherSuggestedNorRelated() = runTest {
+        // why: a film is a video as an episode of a series is, so only what it is keeps it out
+        lib.db.tracked().insertAll(listOf("a", "c").map { TrackedWork(it, filmId("v"), ContentType.VIDEO, "Harbor Lights", addedAtMillis = 1, updatedAtMillis = 1) })
+        save("b", "Harbor Lights", ContentType.VIDEO)
+        save("d", "Harbor Lights")
+        assertEquals(emptyList(), pairs())
+        assertEquals(emptyList(), works.suggestions(info("b", "Harbor Lights", ContentType.VIDEO)).first())
+        assertEquals(listOf("b"), works.related(info("d", "Harbor Lights")).first().map { it.home.source }, "the series alone")
+        assertNull(works.work(WorkKey("a", filmId("v"))).first())
     }
 
     @Test fun oneTrackerIdIsEnough() = runTest {
