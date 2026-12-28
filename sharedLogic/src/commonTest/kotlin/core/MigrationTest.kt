@@ -871,9 +871,18 @@ class MigrationTest {
             execSQL("INSERT INTO tracked (source, seriesId, type, title, url, status, progress, repeats, notes, addedAtMillis, updatedAtMillis, tags) VALUES ('m', 's', 'COMIC', 'T', 'u', 'CURRENT', 3, 0, 'n', 1, 2, 'x')")
             execSQL("INSERT INTO custom_volumes (source, seriesId, id, title, position, itemIds, updatedAtMillis) VALUES ('m', 's', 'v', 'Vol', 0, '[]', 1)")
             execSQL("INSERT INTO series_grouping (source, seriesId, blockSize, overSource, updatedAtMillis) VALUES ('m', 's', 20, 1, 1)")
+            execSQL("INSERT INTO pending_progress (source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis) VALUES ('m', 's', '/1', 1.0, 'Ch 1', 1, 0, 1)")
+            execSQL("INSERT INTO media_links (id, name, createdAtMillis) VALUES (7, 'L', 0)")
+            for (s in listOf("m", "n")) {
+                execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('$s', 's', 'S', 1)")
+                execSQL("INSERT INTO feed_items (source, itemId, type, title, url, creatorId, creatorName, fetchedAtMillis) VALUES ('$s', '$s-1', 'COMIC', 'Ch 1', 'u', 's', 'S', 1)")
+                execSQL("INSERT INTO feed_matches (source, itemId, linkId, groupKey, preferred, preferredSource, preferredItemId) VALUES ('$s', '$s-1', 7, '7:m', ${if (s == "m") 1 else 0}, 'm', 'm-1')")
+            }
         }
         val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
+            assertEquals(listOf<Any?>(1.0, null), db.pendingProgress().list().single().let { listOf(it.number, it.section) })
+            assertEquals(setOf("m" to true, "n" to false), db.matches().list().filter { it.linkId == 7L && it.groupKey == "7:m" }.map { it.source to it.preferred }.toSet())
             val work = db.tracked().list().single()
             assertEquals(listOf<Any>("T", 3, "n", "x"), listOf(work.title, work.progress, work.notes, work.tags))
             assertEquals(listOf("Vol"), db.customVolumes().listAll().map { it.title })

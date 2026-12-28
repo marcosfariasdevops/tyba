@@ -68,7 +68,7 @@ class PendingProgressTest {
     }
 
     private fun item(id: String, number: Double?, url: String = "https://site.test/chapter/$id/") = Item(id, ContentType.COMIC, "Ch $id", url, entry = number?.let { EntryRef("sr", "Show", "s1", 1, it) })
-    private fun pending(link: String, number: Double? = null, finished: Boolean = true, page: Int = 0, seriesId: String = "sr") = PendingProgress(SRC, seriesId, link, number, "t", finished, page, 5)
+    private fun pending(link: String, number: Double? = null, finished: Boolean = true, page: Int = 0, seriesId: String = "sr", section: Int? = null) = PendingProgress(SRC, seriesId, link, number, "t", finished, page, 5, section)
     private fun work(progress: Int = 0, status: TrackStatus = TrackStatus.PAUSED, seriesId: String = "sr") = TrackedWork(SRC, seriesId, ContentType.COMIC, "Show", status = status, progress = progress, addedAtMillis = 1, updatedAtMillis = 1)
     private fun record(seriesId: String, updated: Long = 10, status: Int = 1) = TrackerRecord(SRC, seriesId, "mal", "99", 7, "Show", "https://mal/99", status, 8.5, 12.0, 30, "2020-01-02", "2021-03-04", updated)
 
@@ -81,6 +81,16 @@ class PendingProgressTest {
         val byLink = matchPending(listOf(pending("/chapter/a2"), pending("/gone", number = 2.0)), items)
         assertEquals(listOf(items[1]), byLink.map { it.second })
         assertEquals("/chapter/a2", byLink.single().first.chapterUrl)
+    }
+
+    @Test fun aMarkOfASectionFindsItsEntryThereOnly() {
+        val season = listOf(Item("e3", ContentType.VIDEO, "Ep 3", "u", entry = EntryRef("sr", "Show", "s1", 1, 3.0)))
+        assertTrue(matchPending(listOf(pending("work|a|x", number = 3.0, section = 2)), season, seasons = true).isEmpty())
+        assertEquals("e3", matchPending(listOf(pending("work|a|x", number = 3.0, section = 1)), season, seasons = true).single().second.id)
+        assertEquals("e3", matchPending(listOf(pending("/gone", number = 3.0)), season, seasons = true).single().second.id, "an imported mark with no season is of the first")
+        val volume = listOf(item("c3", 3.0))
+        assertEquals("c3", matchPending(listOf(pending("work|a|x", number = 3.0)), volume).single().second.id)
+        assertTrue(matchPending(listOf(pending("work|a|x", number = 3.0, section = 2)), volume).isEmpty())
     }
 
     @Test fun openingASectionAppliesWhatItNames() = runBlocking<Unit> {
@@ -152,7 +162,7 @@ class PendingProgressTest {
 
     @Test fun backupCarriesThemInTitles() = runTest {
         val src = testGraph()
-        src.db.pendingProgress().insertAll(listOf(pending("/a", number = 1.5), pending("/b", finished = false, page = 3)))
+        src.db.pendingProgress().insertAll(listOf(pending("/a", number = 1.5), pending("/b", finished = false, page = 3, section = 2)))
         src.db.trackerRecords().upsertAll(listOf(record("sr")))
         val dst = testGraph()
         dst.backup.restore(src.backup.export())

@@ -106,7 +106,7 @@ flowchart TD
   - "Follow new chapters" (on by default) subscribes every imported work without loading it;
   - the backup's extension repos are offered unticked and added through the normal repo check, only if they are Tyba repos.
 - Import merges: a work already tracked keeps its row, gains the mapped tags, and takes a score and dates only where it has none.
-- No chapter list loads at import. Read chapters, and unread ones with a page, go to `pending_progress` keyed by work and chapter link, and are matched to history whenever the work's chapters load (by link, or by number when exactly one entry has it). Library shows Mihon's read count from the start, and applying pending rows never moves a work's status.
+- No chapter list loads at import. Read chapters, and unread ones with a page, go to `pending_progress` keyed by work and chapter link, and are matched to history whenever the work's chapters load (by link, or by section and number when exactly one entry has them; a mark with no season is of the first). Library shows Mihon's read count from the start, and applying pending rows never moves a work's status.
 - Tracker links become `external_ids` rows (`mal`, `anilist`, `mangaupdates`) and the record is kept in `tracker_records`. Nothing is sent to a tracker. Mihon's reading history dates are not imported.
 - An extension without `resolveUrl` cannot take imported works.
 

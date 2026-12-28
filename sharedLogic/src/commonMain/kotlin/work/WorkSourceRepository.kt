@@ -5,10 +5,11 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlacedEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.coverRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import kotlinx.coroutines.flow.Flow
 
@@ -42,8 +43,8 @@ public interface WorkSourceRepository {
      * Takes [source] out of the work of [home]; nothing happens when it is not of that work or is its only source. When it is the home, what is
      * saved of the work moves to the next source: status, score, dates, notes, tags and progress, grouping and own volumes, cover, tracker records and
      * tracker ids. The chapters moved by hand into an own volume keep the ids of [source], which the next source does not know. History, imported
-     * progress waiting for its chapters, and the follow stay with [source]. The chapters of a comic or a book finished on [source] alone stay
-     * finished in the work, as marks that wait for the chapters of the home it is left with.
+     * progress waiting for its chapters, and the follow stay with [source]; the work goes on being followed, on another source when [source] was the only
+     * one followed. The entries finished on [source] alone stay finished in the work, as marks that wait for the entries of the home it is left with.
      */
     public suspend fun removeSource(home: WorkKey, source: WorkKey)
 
@@ -60,6 +61,7 @@ public interface WorkSourceRepository {
 /** [WorkSourceRepository] over the Room tables of [db]. */
 internal class RoomWorkSourceRepository(
     private val db: TybaDatabase,
+    private val copies: Copies,
     /** [io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : WorkSourceRepository {
@@ -69,13 +71,13 @@ internal class RoomWorkSourceRepository(
 
     override suspend fun join(into: WorkSourceInfo, other: WorkSourceInfo): Boolean {
         if (into.type != other.type) return false
-        write { attach(into, other) }
+        write(setOf(into.key, other.key)) { attach(into, other) }
         return true
     }
 
     override suspend fun addSource(home: WorkSourceInfo, source: WorkSourceInfo): Boolean {
         if (home.type != source.type) return false
-        write {
+        write(setOf(home.key, source.key)) {
             val old = dao.list(source.key.source, source.key.seriesId)
             if (old.any { it.key == home.key }) return@write
             if (old.size > 1) detach(old, source.key)
@@ -84,26 +86,28 @@ internal class RoomWorkSourceRepository(
         return true
     }
 
-    override suspend fun removeSource(home: WorkKey, source: WorkKey): Unit = write {
+    override suspend fun removeSource(home: WorkKey, source: WorkKey): Unit = write(setOf(home, source)) {
         val sources = dao.list(home.source, home.seriesId)
         if (sources.size > 1 && sources.any { it.key == source }) detach(sources, source)
     }
 
-    override suspend fun reorder(home: WorkKey, order: List<WorkKey>): Unit = write {
+    override suspend fun reorder(home: WorkKey, order: List<WorkKey>): Unit = write(setOf(home)) {
         val now = clock()
         val sorted = dao.list(home.source, home.seriesId).sortedBy { s -> order.indexOf(s.key).let { if (it < 0) Int.MAX_VALUE else it } }
         dao.upsertAll(sorted.mapIndexed { i, s -> if (s.position == i) s else s.copy(position = i, updatedAtMillis = now) })
     }
 
-    override suspend fun placeEntry(entry: EntryKey, seriesId: String, place: EntryPlace): Unit = write {
+    override suspend fun placeEntry(entry: EntryKey, seriesId: String, place: EntryPlace): Unit = write(setOf(WorkKey(entry.source, seriesId))) {
         db.entryPlaces().upsertAll(listOf(PlacedEntry(entry.source, entry.itemId, seriesId, place.section, place.number, clock())))
         recount(WorkKey(entry.source, seriesId))
     }
 
-    override suspend fun clearPlace(entry: EntryKey): Unit = write {
-        val placed = db.entryPlaces().among(entry.source, listOf(entry.itemId))
-        db.entryPlaces().delete(entry.source, entry.itemId)
-        placed.forEach { recount(WorkKey(it.source, it.seriesId)) }
+    override suspend fun clearPlace(entry: EntryKey) {
+        val placed = db.entryPlaces().among(entry.source, listOf(entry.itemId)).map { WorkKey(it.source, it.seriesId) }.toSet()
+        write(placed) {
+            db.entryPlaces().delete(entry.source, entry.itemId)
+            placed.forEach { recount(it) }
+        }
     }
 
     /** Counts the work of [source] again, down too, after its entries match otherwise; a work with one source has nothing to match. */
@@ -116,11 +120,20 @@ internal class RoomWorkSourceRepository(
     }
 
     // why: flat first, since a pull that was cut short can leave a home that is not here, and every write below reads its work through the home
-    private suspend fun write(block: suspend () -> Unit): Unit = db.useWriterConnection { tx ->
+
+    /** Runs [block] on the works of [touched], then matches their entries again in the Feed and the Inbox. */
+    private suspend fun write(touched: Set<WorkKey>, block: suspend () -> Unit): Unit = db.useWriterConnection { tx ->
         tx.immediateTransaction {
             flattenWorks(db)
+            val before = sourcesOfWorks(touched)
             block()
+            copies.worksChanged(before + sourcesOfWorks(touched))
         }
+    }
+
+    private suspend fun sourcesOfWorks(works: Set<WorkKey>): Set<SubKey> = works.flatMapTo(HashSet()) { work ->
+        val home = dao.homeKey(work.source, work.seriesId)
+        dao.linksOf(home.source, home.seriesId).map { SubKey(it.source, it.seriesId) } + SubKey(work.source, work.seriesId)
     }
 
     private suspend fun attach(into: WorkSourceInfo, other: WorkSourceInfo) {
@@ -147,7 +160,8 @@ internal class RoomWorkSourceRepository(
         val home = sources.first().home
         val now = clock()
         val next = if (home == source) left.first() else left.first { it.key == home }
-        if (next.type.readable) handOnMarks(db, home, source, next.key, now)
+        keepFollowed(db, source, listOf(next) + (left - next), now)
+        handOnMarks(db, home, source, next.key, now)
         if (home == source) {
             dao.upsertAll(left.map { it.withHome(next.key, now) })
             moveSaved(source, next, now)
@@ -171,6 +185,8 @@ internal class RoomWorkSourceRepository(
         }
         moveGroups(from, to, now)
         db.customCovers().image(source, seriesId)?.let {
+            // why: the frame of a torrent's video is no choice of the person, and stays with the torrent
+            if (isFrame(db, source, seriesId, it)) return@let
             db.customCovers().upsert(CustomCover(to.source, to.seriesId, it, now))
             db.customCovers().delete(source, seriesId)
         }

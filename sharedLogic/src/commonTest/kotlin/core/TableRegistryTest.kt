@@ -149,7 +149,7 @@ class TableRegistryTest {
         assertTrue(entry("external_ids").backup is BackupRole.Mapped)
         assertTrue("linked_creators" !in schema && "linked_members" !in schema)
         assertEquals(setOf("linkId", "source", "kind", "refId"), schema.getValue("media_link_members").pk.toSet())
-        assertEquals(setOf("linkId", "source", "itemId"), schema.getValue("feed_matches").pk.toSet())
+        assertEquals(setOf("groupKey", "source", "itemId"), schema.getValue("feed_matches").pk.toSet())
     }
 
     @Test fun recentAndInboxTablesAreRegistered() {
