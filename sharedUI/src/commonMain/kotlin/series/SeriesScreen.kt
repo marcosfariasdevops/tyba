@@ -438,7 +438,7 @@ internal fun SeriesScreen(
         val gate = LocalContentGate.current
         val lists = remember(state.library, gate) { state.library?.lists(gate) }
         val row = tracked ?: series?.let(viewModel::newWork)
-        if (lists != null && row != null) AddToListDialog(lists, tracked?.tagList.orEmpty().toSet(), { list, on -> viewModel.setInList(row, list, on) }, { viewModel.addToNewList(row, it) }) { viewModel.hide(SeriesDialog.LISTS) }
+        if (lists != null && row != null) AddToListDialog(lists, tracked?.tagList.orEmpty().toSet(), { list, on -> viewModel.setInList(row, list, on) }, { viewModel.addToNewList(row, it) }, viewModel::closeLists)
     }
     if (state.shows(SeriesDialog.REMOVE_TRACKING)) {
         ConfirmDialog(

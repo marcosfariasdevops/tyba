@@ -78,6 +78,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -213,6 +214,7 @@ internal class SeriesViewModel(
     private val refreshing = MutableStateFlow(false)
     private val openDialogs = handle.getMutableStateFlow(DIALOGS, emptyList<String>())
     private val linking = handle.getMutableStateFlow<String?>(LINKING, null)
+    private var listWrite: Job? = null
 
     // why: the open work loads again on each reload, and the old text stays until the new arrives (docs/library.md)
     // why: the stored header draws the page while the source is asked (docs/library.md); only the first load, so that a reload keeps what shows, its error too
@@ -504,13 +506,30 @@ internal class SeriesViewModel(
     }
 
     /** Puts [row] in the user's list [list] or takes it out; a work not in the library yet is saved there as [row]. */
-    fun setInList(row: TrackedWork, list: String, inList: Boolean) {
-        viewModelScope.launch { tracking.setInList(row, list, inList) }
-    }
+    fun setInList(row: TrackedWork, list: String, inList: Boolean) = writeList(row, inList) { list }
 
     /** Makes the list [name], unless it is there, and puts [row] in it, as [setInList] does. */
-    fun addToNewList(row: TrackedWork, name: String) {
-        viewModelScope.launch { tracking.setInList(row, tracking.createList(name), true) }
+    fun addToNewList(row: TrackedWork, name: String) = writeList(row, inList = true) { tracking.createList(name) }
+
+    /** Writes in the order asked, noting a work that the lists dialog saved, which [closeLists] asks about. */
+    private fun writeList(row: TrackedWork, inList: Boolean, list: suspend () -> String) {
+        val before = listWrite
+        listWrite = viewModelScope.launch {
+            before?.join()
+            val added = inList && !isSaved()
+            tracking.setInList(row, list(), inList)
+            if (added) handle[ASK_AFTER_LISTS] = true
+        }
+    }
+
+    /** Closes the lists dialog, then asks once whether a work it saved is one the library has already. */
+    fun closeLists() {
+        hide(SeriesDialog.LISTS)
+        viewModelScope.launch {
+            // why: the dialog can be closed before its last tick is stored
+            listWrite?.join()
+            if (handle.remove<Boolean>(ASK_AFTER_LISTS) == true) askIfSame()
+        }
     }
 
     /** Takes the work out of the library; it stays followed when it was. */
@@ -593,6 +612,7 @@ internal class SeriesViewModel(
     private companion object {
         const val DIALOGS = "dialogs"
         const val LINKING = "trackerLinking"
+        const val ASK_AFTER_LISTS = "askAfterLists"
 
         // why: the page keeps loading through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
