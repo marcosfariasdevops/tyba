@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
@@ -31,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.GuestPermissions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Participant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.QueueSuggestion
@@ -339,14 +341,36 @@ class ItemActionsTest {
         assertEquals(off() + ItemAction.SaveToPlaylist, a.offeredNow(item(), player()))
     }
 
+    @Test fun onlyTheMenuOfAFilmNotInTheLibraryOffersToAddIt() {
+        val out = ItemState(inLibrary = false)
+        assertTrue(ItemAction.AddToLibrary in itemActions(item(), menu, out))
+        assertFalse(ItemAction.AddToLibrary in itemActions(item(), menu, ItemState(inLibrary = true)))
+        assertFalse(ItemAction.AddToLibrary in itemActions(item(), menu, ItemState()), "not known yet")
+        assertFalse(ItemAction.AddToLibrary in itemActions(item(), player(), out))
+        val episode = item().copy(entry = EntryRef("s", "Show"))
+        for (other in listOf(episode, item(ContentType.LIVE), item(ContentType.MUSIC), item(ContentType.COMIC), item().copy(source = TORRENT_SOURCE), item().copy(kind = ItemKind.SERIES))) {
+            assertFalse(ItemAction.AddToLibrary in itemActions(other, menu, out), "$other")
+        }
+    }
+
+    @Test fun addingAFilmSavesItAndEndsTheOffer() = runTest {
+        val lib = testGraph()
+        val a = actions(lib)
+        assertTrue(ItemAction.AddToLibrary in a.offered(item(), menu).first())
+        assertEquals(ItemFeedback.AddedToLibrary, a.perform(item(), ItemAction.AddToLibrary))
+        assertNotNull(lib.db.tracked().get("s", filmId("i")))
+        assertFalse(ItemAction.AddToLibrary in a.offered(item(), menu).first())
+        assertFalse(ItemAction.AddToLibrary in a.offeredNow(item(), menu))
+    }
+
     @Test fun stateFollowsLibrary() = runTest {
         val lib = testGraph()
         actions(lib).state(item(), ItemContext.Menu(channel = false)).test {
-            assertEquals(ItemState(), awaitItem())
+            assertEquals(ItemState(inLibrary = false), awaitItem())
             lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, item())
-            assertEquals(ItemState(setOf(BuiltinPlaylist.LIKED)), awaitItem())
+            assertEquals(ItemState(setOf(BuiltinPlaylist.LIKED), inLibrary = false), awaitItem())
             lib.db.downloads().upsert(row(DownloadStatus.QUEUED))
-            assertEquals(ItemState(setOf(BuiltinPlaylist.LIKED), row(DownloadStatus.QUEUED)), awaitItem())
+            assertEquals(ItemState(setOf(BuiltinPlaylist.LIKED), row(DownloadStatus.QUEUED), inLibrary = false), awaitItem())
             ensureAllEventsConsumed()
         }
     }

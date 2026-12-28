@@ -25,7 +25,8 @@ final class FFmpegRemuxer: Remuxer {
         let found: tyba_found = { context, index, type, height, bitrate in
             Context.of(context).found(index: index, type: String(cString: type!), height: height, bitrate: bitrate)
         }
-        return run(watch) { context, error, size in tyba_streams(url, proxy, found, Self.proceed, context, error, size) }
+        let member: tyba_member = { context, program, index in Context.of(context).inProgram(program: program, index: index) }
+        return run(watch) { context, error, size in tyba_streams(url, proxy, found, member, Self.proceed, context, error, size) }
     }
 
     func save(url: String, proxy: String, indexes: [KotlinInt], out: String, watch: any RemuxWatch) -> String? {

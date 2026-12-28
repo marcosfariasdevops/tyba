@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
@@ -168,6 +169,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -178,6 +180,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.autoload_busy
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.browse_load_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_added
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_badge
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
@@ -188,6 +191,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_open_in_browser
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_play_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_playing_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.film_added
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hidden_notice
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_mark_unwatched
@@ -240,7 +244,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -261,7 +264,7 @@ fun relativeTime(millis: Long, now: Long = Clock.System.now().toEpochMillisecond
         days < 1 -> stringResource(CoreRes.string.time_hours, hours)
         days < 7 -> stringResource(CoreRes.string.time_days, days)
         days < 56 -> stringResource(CoreRes.string.time_weeks, days / 7)
-        else -> localizedDate(localDateOf(millis, TimeZone.currentSystemDefault()), TextLength.MEDIUM)
+        else -> localizedDate(localDateOf(millis, systemTimeZone()), TextLength.MEDIUM)
     }
 }
 
@@ -496,6 +499,8 @@ private suspend fun Notices.tell(f: ItemFeedback, blurred: Boolean, perform: sus
     when (f) {
         is ItemFeedback.Saved -> show(getString(CoreRes.string.playlists_saved, getString(builtinName(f.playlist))))
 
+        ItemFeedback.AddedToLibrary -> show(getString(CoreRes.string.film_added))
+
         ItemFeedback.DownloadAdded -> show(getString(CoreRes.string.dlmenu_added))
 
         is ItemFeedback.ChannelHidden -> show(getString(CoreRes.string.hidden_channels_hidden_notice, if (blurred) f.name.masked() else f.name))
@@ -578,6 +583,8 @@ fun offerLook(a: ItemOffer, type: ContentType = ContentType.VIDEO): Pair<StringR
     }
 
     ItemOffer.SaveToPlaylist -> CoreRes.string.playlists_save_to to Icons.Default.BookmarkAdd
+
+    ItemOffer.AddToLibrary -> CoreRes.string.detail_save to Icons.Default.LibraryAdd
 
     // why: a chapter is read and a song is played, not watched
     is ItemOffer.Watched -> when {
@@ -817,7 +824,7 @@ fun MediaCard(
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
                     // why: a compact card, or a narrow one of a justified row, has no room beside its title for a picture
-                    if (creatorAvatar != null && creatorName != null && !compact && cell?.roomy != false) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source)
+                    if (creatorAvatar != null && creatorName != null && !compact && cell?.roomy != false) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source, blurred = blurred)
                     Column(Modifier.weight(1f)) {
                         TitleRow(displayTitle)
                         if (line != null) {
@@ -837,7 +844,7 @@ fun MediaCard(
         }
         PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, copies = copies) }
     }
-    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
+    channelsDialog?.let { ChannelListScreen(it, blurred, onDismiss = { channelsDialog = null }) }
 }
 
 /** How far a card is: the [fraction] of its bar, and what is [left] of a timed item begun. */
@@ -1010,7 +1017,7 @@ fun MediaRow(
                 // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
                 val creatorName = item.creatorName
                 val avatarShown = creatorAvatar != null && creatorName != null
-                if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs), source = item.source)
+                if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs), source = item.source, blurred = blurred)
                 Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
                     Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (line != null) {
@@ -1040,11 +1047,11 @@ fun MediaRow(
         }
         PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, menuSection, copies = copies) }
     }
-    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
+    channelsDialog?.let { ChannelListScreen(it, blurred, onDismiss = { channelsDialog = null }) }
 }
 
 @Composable
-private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, size, source = source) } } }
+private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null, blurred: Boolean = false) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(if (blurred) name.masked() else name, avatar.url.takeUnless { blurred }, size, source = source) } } }
 
 /** The columns of a grid [width] wide and what follows from them. A list's rows stop growing at `Sizes.listMax` and stay centred, unless it [fills] the width. */
 class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false, val fills: Boolean = false) {

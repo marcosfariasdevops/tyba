@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -77,7 +78,7 @@ class WorkGroupsTest {
         assertIs<WorkBucket.Single<Row>>(utc[2])
 
         // why: the same instants are two entries on the previous local day in a zone west of UTC
-        val west = TimeZone.of("America/Sao_Paulo")
+        val west = TimeZoneContext.System.get("America/Sao_Paulo")
         val local = group(listOf(Row(WorkKey("s", "b"), day + 3 * 3_600_000L, name = "a"), Row(WorkKey("s", "b"), day, name = "b")), FeedFlow.MEDIUM, west)
         assertEquals(2, local.size)
         assertIs<WorkBucket.Single<Row>>(local[0])

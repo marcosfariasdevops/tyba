@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.FoldedTitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.linkPairKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 
 /** One source of a [Work], with what is known of it here. */
 public data class WorkMember(val key: WorkKey, val name: String, val url: String, val poster: String?)
@@ -73,8 +74,11 @@ internal class WorkPool(
     /** The work that [key] is a source of; null when the app has nothing of it. */
     fun find(key: WorkKey): Work? = works.firstOrNull { it.has(key) }
 
-    /** The works that look like another, each pair once, with their types still to compare. */
-    fun alike(): List<Alike> = traits.flatMapIndexed { i, a -> traits.subList(i + 1, traits.size).mapNotNull { b -> alike(a, b) } }
+    /** The works that look like another, each pair once, with their types still to compare. [kept]: those the user keeps apart, else the others. */
+    fun alike(kept: Boolean = false): List<Alike> {
+        if (kept && separate.isEmpty()) return emptyList()
+        return traits.flatMapIndexed { i, a -> traits.subList(i + 1, traits.size).mapNotNull { b -> alike(a, b, kept) } }
+    }
 
     /** The works that look like the one [key] is a source of, which comes first in each pair. */
     fun alike(key: WorkKey): List<Alike> {
@@ -82,7 +86,7 @@ internal class WorkPool(
         return own.flatMap { a -> others.mapNotNull { b -> alike(a, b) } }
     }
 
-    private fun alike(a: Traits, b: Traits): Alike? = a.evidence(b).takeIf { it.isNotEmpty() && !apart(a.work, b.work) }?.let { Alike(a.work, b.work, it) }
+    private fun alike(a: Traits, b: Traits, kept: Boolean = false): Alike? = a.evidence(b).takeIf { it.isNotEmpty() && apart(a.work, b.work) == kept }?.let { Alike(a.work, b.work, it) }
 
     // why: by every source of the two, so the answer holds when one of them is taken out or another is added
     private fun apart(a: Work, b: Work): Boolean = separate.isNotEmpty() && separateKeys(a, b).any { it in separate }
@@ -98,8 +102,9 @@ internal val WorkKey.member: MemberKey get() = MemberKey(source, SubscriptionKin
 /** How "keep separate" is remembered: each source of [a] with each one of [b]. */
 internal fun separateKeys(a: Work, b: Work): List<String> = a.sources.flatMap { x -> b.sources.map { y -> linkPairKey(SubKey(x.key.source, x.key.seriesId), SubKey(y.key.source, y.key.seriesId)) } }
 
-/** The works of what is saved ([tracked]), followed ([follows]), [joined] and in the media [links], each once. */
-internal fun worksOf(tracked: List<TrackedWork>, follows: List<Subscription>, joined: List<WorkSource>, links: MediaLinks): List<Work> {
+/** The works of what is saved ([rowsOfLists]), followed ([follows]), [joined] and in the media [links], each once. A saved film is none of them: it is one video, which no series is the same as. */
+internal fun worksOf(rowsOfLists: List<TrackedWork>, follows: List<Subscription>, joined: List<WorkSource>, links: MediaLinks): List<Work> {
+    val tracked = rowsOfLists.filterNot { it.isFilm }
     val homes = joined.associate { WorkKey(it.source, it.seriesId) to WorkKey(it.homeSource, it.homeSeriesId) }
     val rows = tracked.associateBy { WorkKey(it.source, it.seriesId) }
     val followed = follows.filter { it.kind == SubscriptionKind.SERIES }.map { WorkMember(WorkKey(it.source, it.creatorId), it.name, it.url.orEmpty(), it.avatar) }

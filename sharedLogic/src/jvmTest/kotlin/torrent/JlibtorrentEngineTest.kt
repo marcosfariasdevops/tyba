@@ -196,8 +196,11 @@ class JlibtorrentEngineTest {
     // why: libtorrent does not say that the last few KB of a write found no room, and refuses who sent them as if they had sent them damaged
     @Test fun aSmallFileThatFilledTheDiskGoesOnOnceThereIsRoom() = Swarm(1_000).use(::goesOnAfterAFullDisk)
 
-    private fun goesOnAfterAFullDisk(swarm: Swarm) {
-        val full = Paths.get("/dev/full")
+    // why: what a full disk lost without a word makes the file too short to check a piece that libtorrent takes for written, and it kept that piece at every new try
+    @Test fun aTorrentWhosePiecesWereLostUnsaidGoesOnOnceThereIsRoom() = goesOnAfterAFullDisk(swarm, "/dev/null")
+
+    private fun goesOnAfterAFullDisk(swarm: Swarm, disk: String = "/dev/full") {
+        val full = Paths.get(disk)
         assumeTrue(Files.exists(full))
         val place = folder.resolve("data/${swarm.id}/${swarm.contents.keys.first()}")
         session(TorrentRoute.Direct, JlibtorrentEngine { if (Files.isSymbolicLink(place)) 0 else it.usableSpace }) { engine ->

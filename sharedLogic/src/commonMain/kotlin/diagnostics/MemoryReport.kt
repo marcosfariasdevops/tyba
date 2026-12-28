@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
@@ -49,7 +50,7 @@ public fun memoryReport(
     entries: List<HistoryEntry>,
     environment: Map<String, String>,
     now: Instant,
-    zone: TimeZone = TimeZone.currentSystemDefault(),
+    zone: TimeZone = systemTimeZone(),
     timelineMinutes: Int = 90,
 ): String = buildString {
     fun t(i: Instant, f: DateTimeFormat<LocalDateTime>) = i.toLocalDateTime(zone).format(f)

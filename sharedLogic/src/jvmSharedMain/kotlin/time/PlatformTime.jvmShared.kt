@@ -12,9 +12,11 @@ import kotlinx.datetime.number
 import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toJavaLocalTime
 import kotlinx.datetime.toJavaZoneId
+import kotlinx.datetime.toKotlinTimeZone
 import java.text.Normalizer
 import java.text.NumberFormat
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -97,3 +99,6 @@ private fun parseLenient(raw: String, zones: Map<String, String>): Long? {
         ?: runCatching { JavaLocalDate.parse(body, lenientDate).atStartOfDay().toInstant(offset).toEpochMilli() }.getOrNull()
         ?: runCatching { JavaLocalDate.parse(body).atStartOfDay().toInstant(offset).toEpochMilli() }.getOrNull()
 }
+
+// why: ZoneId.systemDefault() knows the three-letter ids java.util.TimeZone can hold; kotlinx-datetime 0.9 passes the id to ZoneId.of
+public actual fun systemTimeZone(): TimeZone = ZoneId.systemDefault().toKotlinTimeZone()

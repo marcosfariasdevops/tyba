@@ -217,10 +217,10 @@ class TitleLanguagesUseCase(
     fun state(key: TitleLanguageKey): StateFlow<TitleLanguageState> = stateFlow(key)
 
     /**
-     * Picks [language] for [key] and loads its text into [state], keeping the old text while a variant loads or when the language has
-     * none. A null answer sets [TitleLanguageState.failure] to [language] and restores the pick before it, leaving the text unchanged; with no pick
-     * left it drops the loaded text, so the page shows the item's own. A
-     * pick whose text is not loaded yet (a card's [pickTitle]) loads it.
+     * Picks [language] for [key] and loads its text into [state], keeping the old text while a variant loads or when the
+     * language has none. A null answer sets [TitleLanguageState.failure] to [language] and restores the pick before it,
+     * leaving the text unchanged; with no pick left it drops the loaded text, so the page shows the item's own. A pick
+     * whose text is not loaded yet (a card's [pickTitle]) loads it.
      */
     suspend fun select(key: TitleLanguageKey, language: String) {
         val flow = stateFlow(key)
@@ -295,7 +295,8 @@ class TitleLanguagesUseCase(
 
     /**
      * What a card's menu offers (ADR 0026): Show original when the cached original variant differs from the shown title, Show translation
-     * when the session pick is the original. Reads the item's cached variants once; Show original only when the original language is known.
+     * when the session pick is the original. Reads the item's cached variants once; Show original only when the original language is known,
+     * which a card learns from [choices] alone, so only after the item's detail opened in the session.
      */
     suspend fun cardMenu(item: PlayItem): CardTitleMenu? {
         val fetch = cachedVariants ?: return null

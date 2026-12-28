@@ -164,6 +164,9 @@ baselineProfile {
     saveInSrc = true
 }
 
+// why: #1096, AndroidRoomTest and the other Robolectric tests get the framework jar from Gradle, not from Maven Central mid-run
+robolectricOffline()
+
 val hostSqliteNatives = configurations.dependencyScope("hostSqliteNatives")
 val hostSqlite = configurations.resolvable("hostSqlite") {
     extendsFrom(hostSqliteNatives)

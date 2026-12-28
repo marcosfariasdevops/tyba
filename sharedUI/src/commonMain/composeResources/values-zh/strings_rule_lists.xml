@@ -1,0 +1,8 @@
+<resources>
+    <string name="rule_score_least">%1$s 分及以上</string>
+    <string name="rule_score_chip">评分 %1$s 分及以上</string>
+    <string name="rule_finished_chip">%1$s 完成</string>
+    <string name="rule_added_chip">%1$s 添加</string>
+    <string name="rule_this_month">本月</string>
+    <string name="rule_this_month_chip">本月添加</string>
+</resources>

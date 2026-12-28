@@ -77,8 +77,8 @@ public interface SyncDao {
     @Query("SELECT COALESCE(MAX(seq), 0) FROM sync_log")
     public suspend fun lastSeq(): Long
 
-    /** Entries past [after] that [skipDevice] did not write; distrusted entries (timestamp 0, ADR 0007) are never sent. */
-    @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice AND ts > 0 ORDER BY seq LIMIT :limit")
+    /** Entries past [after] that [skipDevice] did not write; distrusted entries (timestamp 0, ADR 0007) and rows set aside (docs/sync.md) are never sent. */
+    @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice AND ts > 0 AND tbl NOT LIKE 'aside:%' ORDER BY seq LIMIT :limit")
     public suspend fun after(after: Long, skipDevice: String, limit: Int): List<SyncLogEntry>
 
     // why: the plus keeps tbl off the (tbl, pk) index, which makes SQLite read and sort every entry of the tables for each page; the walk by seq reads the page
@@ -105,6 +105,10 @@ public interface SyncDao {
     /** Live entries that await the user's review (timestamp -1, docs/library.md), oldest first. */
     @Query("SELECT * FROM sync_log WHERE deleted = 0 AND ts = -1 ORDER BY seq")
     public fun observeReview(): Flow<List<SyncLogEntry>>
+
+    /** Whether a row of [tbl] with a key from [from] to before [to] is kept here unsent, as distrusted (timestamp 0) or awaiting review (-1). */
+    @Query("SELECT EXISTS(SELECT 1 FROM sync_log WHERE tbl = :tbl AND pk >= :from AND pk < :to AND deleted = 0 AND ts <= 0)")
+    public suspend fun holdsBack(tbl: String, from: String, to: String): Boolean
 
     @Query("SELECT * FROM sync_log WHERE tbl = :tbl AND pk = :pk")
     public suspend fun entry(tbl: String, pk: String): SyncLogEntry?

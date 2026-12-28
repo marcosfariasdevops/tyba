@@ -78,6 +78,7 @@ kotlin {
 }
 
 optInExperimentalCoroutinesApiInTests()
+robolectricOffline()
 
 // why: the Compose plugin wires the resources of the Android target only as assets (the variant and its device test), never onto the host test
 // classpath, while the host run reads them with the JVM resources library from the classpath. The plugin's own asset copy of the Android main

@@ -55,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.family
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
@@ -85,7 +86,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
@@ -93,6 +93,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownPreviews
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.watchTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.bytes
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.ArtistCard
@@ -176,7 +178,7 @@ private fun itemCount(family: FeedKind, count: Int): String = pluralStringResour
 private const val PLAY_MAX = 200
 
 /** What the parts of a page draw with: the state and what a tap does. */
-private class MediaPageBody(val family: FeedKind, val state: MediaPageUiState, val collection: TrackingUiState, val onStatus: (TrackedWork, TrackStatus) -> Unit, val menu: ItemMenuEvents, val onPick: (MediaPart) -> Unit, val width: Dp, val onPlay: (PlayItem) -> Unit, val onPlaylist: (Long) -> Unit) {
+private class MediaPageBody(val family: FeedKind, val state: MediaPageUiState, val collection: TrackingUiState, val onStatus: (TrackedWork, TrackStatus) -> Unit, val onLists: (TrackedWork) -> Unit, val menu: ItemMenuEvents, val onPick: (MediaPart) -> Unit, val width: Dp, val onPlay: (PlayItem) -> Unit, val onPlaylist: (Long) -> Unit) {
     val shown: KeptMedia get() = state.shown
 
     /** The saved works of the type, its albums, as the search and the order leave them. */
@@ -205,7 +207,7 @@ private fun playlistsKey(family: FeedKind) = "media-playlists-$family"
 
 /**
  * The page of [family] in Library (docs/ui.md): chips for its parts, and under All its quick cards and a shelf for each part. [stored] has the saved works, its
- * albums, whose status goes to [onStatus]; a playlist opens over the page. An item plays through [onPlay], and [onSfwOff] turns off the mode that hides every work.
+ * albums, whose status goes to [onStatus] and whose lists [onLists] picks; a playlist opens over the page. An item plays through [onPlay], and [onSfwOff] turns off the mode that hides every work.
  */
 @Composable
 internal fun MediaPageScreen(
@@ -213,6 +215,7 @@ internal fun MediaPageScreen(
     title: String,
     stored: TrackingUiState,
     onStatus: (TrackedWork, TrackStatus) -> Unit,
+    onLists: (TrackedWork) -> Unit,
     onSfwOff: () -> Unit,
     width: Dp,
     onBack: (() -> Unit)?,
@@ -225,10 +228,12 @@ internal fun MediaPageScreen(
     val open by playlists.uiState.collectAsStateWithLifecycle()
     if (open.open != null || open.smart != null) return PlaylistsScreen(onPlay, width, SectionBar(title, onBack), playlistsKey(family))
     val gate = LocalContentGate.current
-    val collection = remember(stored, gate) { stored.shown(gate) }
+    // why: an album here is a work with entries, and a film has none
+    val works = remember(stored) { stored.copy(rows = stored.rows?.filterNot { it.isFilm }) }
+    val collection = remember(works, gate) { works.shown(gate) }
     val body = remember(state, collection, width, gate) {
-        val shown = state.shown.copy(creators = state.shown.creators.filter { gate.visibility(it.source, null, it.creatorId) != ContentVisibility.HIDE })
-        MediaPageBody(family, state.copy(shown = shown), collection, onStatus, viewModel.menu, viewModel::pick, width, onPlay, playlists::open)
+        val shown = state.shown.copy(creators = state.shown.creators.filter { gate.visibility(it) != ContentVisibility.HIDE })
+        MediaPageBody(family, state.copy(shown = shown), collection, onStatus, onLists, viewModel.menu, viewModel::pick, width, onPlay, playlists::open)
     }
     val kept = state.kept
     val nothing = kept != null && collection.rows != null && kept.isEmpty && collection.rows.none { it.family == family }
@@ -250,7 +255,7 @@ internal fun MediaPageScreen(
         Box(Modifier.fillMaxSize().barScroll(scroll)) {
             when {
                 kept == null || collection.rows == null -> Unit
-                nothing -> NothingKept(body, stored.hiddenBy(gate, CollectionList(family = family)), onSfwOff, viewModel::browse)
+                nothing -> NothingKept(body, works.hiddenBy(gate, CollectionList(family = family)), onSfwOff, viewModel::browse)
                 else -> MediaPartContent(body) { viewModel.search("") }
             }
         }
@@ -460,11 +465,14 @@ private fun AlbumCard(body: MediaPageBody, work: TrackedWork, modifier: Modifier
     Box(modifier) {
         TrackedCard(
             work,
+            work.type,
             collection.reading[SubKey(work.source, work.seriesId)],
             collection.scaleOf(work.type),
             collection.covers[work.source to work.seriesId],
             collection.visibility(gate, work) == ContentVisibility.BLUR,
+            { body.onLists(work) },
             CardShape.SQUARE,
+            collection.sources[SubKey(work.source, work.seriesId)] ?: 1,
         ) { body.onStatus(work, it) }
     }
 }
@@ -472,16 +480,14 @@ private fun AlbumCard(body: MediaPageBody, work: TrackedWork, modifier: Modifier
 @Composable
 private fun CreatorCard(creator: Subscription) {
     val nav = LocalShell.current.nav
-    val blurred = LocalContentGate.current.visibility(creator.source, null, creator.creatorId) == ContentVisibility.BLUR
+    val blurred = LocalContentGate.current.visibility(creator) == ContentVisibility.BLUR
     ArtistCard(creator.name, creator.avatar, creator.source, blurred, Modifier.testTag("media-creator")) { nav.openSubscription(creator) }
 }
 
 @Composable
 private fun PlaylistCover(playlist: PlaylistSummary, body: MediaPageBody, modifier: Modifier = Modifier) {
-    val gate = LocalContentGate.current
-    // why: the card is not masked for one of its items, so a cover the gate blurs on its row is left out here
-    val previews = playlist.previews.filter { gate.visibility(it) == ContentVisibility.SHOW }
-    CoverCard(playlistLabel(playlist.playlist), pluralStringResource(Res.plurals.bookmarks_items, playlist.count, playlist.count), { body.onPlaylist(playlist.playlist.id) }, modifier) { art ->
+    val previews = playlist.shownPreviews()
+    CoverCard(playlist.shownLabel(), pluralStringResource(Res.plurals.bookmarks_items, playlist.count, playlist.count), { body.onPlaylist(playlist.playlist.id) }, modifier) { art ->
         Mosaic(previews.map { it.thumbnail }, Icons.AutoMirrored.Filled.PlaylistPlay, art, previews.map { it.source })
     }
 }

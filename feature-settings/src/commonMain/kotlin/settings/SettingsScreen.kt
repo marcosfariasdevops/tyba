@@ -52,7 +52,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InnerPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LandingAnnouncement
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalInnerPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -65,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SideListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
@@ -199,10 +199,10 @@ fun SettingsScreen(
                 list = { pane ->
                     Column(Modifier.fillMaxSize().barScroll(scroll)) {
                         AppBar(title, onBack, search = searchSpec, scroll = scroll, container = if (pane.twoPane) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface) {
-                            // why: the bar leaves its actions half the margin; with none the field ends as far from the edge as it starts
-                            Spacer(Modifier.width(Spacing.sm))
+                            // why: the bar leaves its actions half the margin; the field ends as far from the edge as it starts, and beside a page where the cards under it do with a mouse
+                            Spacer(Modifier.width(if (pane.twoPane) Spacing.md else Spacing.sm))
                         }
-                        CategoryList(category.takeIf { pane.twoPane }, listScroll, if (pane.twoPane) maxOf(Spacing.sm, pane.handleReach) else Spacing.lg) { c ->
+                        CategoryList(category.takeIf { pane.twoPane }, listScroll, if (pane.twoPane) maxOf(Sizes.listGutter, pane.handleReach) else Spacing.lg) { c ->
                             if (c != category || !pane.twoPane) onSection(c.sections.first())
                         }
                     }
@@ -285,12 +285,12 @@ private fun CategoryList(picked: SettingsCategory?, scroll: ScrollState, end: Dp
                 SettingsCategory.entries.filter { it.group == group }.forEach { c ->
                     val title = stringResource(c.title)
                     val hint = stringResource(c.hint)
-                    if (picked == null) SectionButton(title, c.icon, { onPick(c) }, hint) else SectionItem(title, c.icon, c == picked, { onPick(c) }, hint)
+                    if (picked == null) SectionButton(title, c.icon, { onPick(c) }, supporting = hint) else SectionItem(title, c.icon, c == picked, { onPick(c) }, supporting = hint)
                 }
             }
         }
     }
-    ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+    SideListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
 }
 
 private val CategoryGroup.tone: SectionTone

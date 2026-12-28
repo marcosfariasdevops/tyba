@@ -18,12 +18,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -54,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.playlistArt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -68,7 +72,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /** The tab of Recent, the first one; a member's tab is its key. */
 const val RECENT_TAB = "recent"
@@ -242,8 +249,10 @@ class MediaLinkViewModel(
     }
 
     // why: a refresh keeps the series shown until the new one arrives
-    private fun seriesOf(k: MemberKey): Flow<MemberContent> = reload.flatMapLatest {
+    private fun seriesOf(k: MemberKey): Flow<MemberContent> = reload.withIndex().flatMapLatest { (load, _) ->
         flow {
+            // why: the stored header draws the tab while the source is asked, as on the series page
+            if (load == 0) series.cachedInfo(k.source, k.refId)?.let { emit(MemberContent(k, series = it)) }
             val info = series.info(k.source, k.refId)
             // why: a load that failed with nothing stored says nothing of the rating, so the one known before it stays
             ratings.update { it + (k to (info.series.contentRating ?: it[k].takeIf { info.error != null })) }
@@ -291,14 +300,26 @@ class MediaLinkViewModel(
         refreshing.value = true
         viewModelScope.launch {
             try {
-                runCatchingExceptions {
-                    members.forEach { feed.refreshSubscription(it.source, it.creatorId) }
-                }.onFailure { e ->
-                    // why: a member that fails to refresh shows on its own tab, so the failure is only logged here
-                    println("(tyba.medialink) refresh failed: ${e.errorText()}")
-                }
+                refreshMembers(members)
             } finally {
                 refreshing.value = false
+            }
+        }
+    }
+
+    // why: one source's channels one after another, and the RSS feeds of one host too, so neither gets more calls at once than one by one
+    private suspend fun refreshMembers(members: List<Subscription>) = coroutineScope {
+        val slots = Semaphore(MEMBERS_AT_ONCE)
+        members.groupBy { it.source to if (it.source == RSS_SOURCE) feedHost(it.creatorId) else "" }.values.forEach { inTurn ->
+            launch {
+                for (member in inTurn) {
+                    slots.withPermit {
+                        runCatchingExceptions { feed.refreshSubscription(member.source, member.creatorId) }.onFailure { e ->
+                            // why: a member that fails to refresh shows on its own tab, so the failure is only logged here
+                            println("(tyba.medialink) refresh failed: ${e.errorText()}")
+                        }
+                    }
+                }
             }
         }
     }
@@ -372,5 +393,8 @@ class MediaLinkViewModel(
 
         // why: the page keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
+
+        // why: a round starts with this many feeds at once, and no more large ones are ever in memory (FEEDS_LEAST, LARGE_AT_ONCE)
+        const val MEMBERS_AT_ONCE = 4
     }
 }

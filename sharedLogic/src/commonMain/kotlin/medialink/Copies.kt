@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.rekeyInbox
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.copiesInWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.inOneWork
@@ -74,7 +75,7 @@ private fun followedMembers(members: List<MediaLinkMember>, kinds: Map<SubKey, S
 
 /**
  * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
- * number) gets only a finished mark, as a row at position 0 when it has none, and [recount] is told its work. An episode on another source of the
+ * number) gets only a finished mark, as a row at position 0 when it has none, and [recount] is told its work, or the film a finished video copy may be. An episode on another source of the
  * same work (ADR 0030) is one video, so it gets the position too. What was begun there is finished with it, whether the feed has it or not. The history
  * repository and [Copies] both run it.
  */
@@ -85,6 +86,8 @@ internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, db: TybaDatabas
         val ref = c.entry
         if (ref == null || (own != null && entry.type == ContentType.VIDEO && c.type == ContentType.VIDEO && inOneWork(db, WorkKey(entry.source, own.seriesId), WorkKey(c.source, ref.seriesId)))) {
             history.upsert(entry.forCopy(c))
+            // why: a video copy may be a film of the library
+            if (entry.finished) recount(c.source, filmId(c.itemId))
             continue
         }
         if (!entry.finished) continue

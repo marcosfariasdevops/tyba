@@ -26,7 +26,7 @@ sequenceDiagram
         UI->>PC: retry() runs the same start with push = false
     else resolved
         Lib-->>PC: ResolvedMedia
-        PC->>HR: resumePosition(item)
+        PC->>HR: resumePosition(item), resumePartPosition for a part, neither with a startMillis
         PC->>Eng: load(MediaSource) then play()
         opt streams came first and the item plays alone
             Lib-->>PC: ResolvedMedia.later: the detail, put on NowPlaying without a load
@@ -152,7 +152,7 @@ Live items sync by distance behind each device's live edge instead of an absolut
 ## Audio page
 
 - What only sounds has a page of its own (`AudioPlayer.kt` in `feature-player`): a podcast or an audiobook whose source gives no picture, music whose streams are all audio, and anything playing audio only. `showsAudioPage` decides it. While an item loads, and while a podcast's adaptive stream has not told its pictures, the player stays on the page it has; one that has just opened takes a podcast or an audiobook for sound. *Play video* in the page's menu turns audio only off and brings the video page.
-- A square cover lies over a backdrop of its colour, the one the detail pages use ([UI](ui.md#detail-pages)), blurred and without the colour when the content gate blurs the item. It takes the height the controls leave it; a window under 440dp of page height has it beside them.
+- A square cover lies over a backdrop of its colour, the one the detail pages use ([UI](ui.md#detail-pages)), blurred and without the colour when the content gate blurs the item or cover colours are off (Settings > Appearance). It takes the height the controls leave it; a window under 440dp of page height has it beside them.
 - Under it are the title, the creator (a link to their page), the part of a book or an album, the seek bar with chapters, segments, bookmarks and the A-B loop, and the times. A press on the time left swaps it with the length and *Ends at*, which leaves when it has no room.
 - The transport is Shuffle, back 10 s, Play, forward 10 s and the sleep timer. Music has Previous and Next in place of the skips; speech has them in the menu. Shuffle puts what is up next in another, random order once, with Undo, which a second shuffle replaces. A live item has no skips, and a `Live` chip in place of the time left.
 - The tools are chips: speed, Repeat (music), Skip silence, Bookmark, Volume from 600dp (with an icon while muted), and the sleep timer and the A-B loop while they are on. The menu has the item's own actions (after a failed download also Download, which tries it again as it was, and the other format where the item has a picture), Watch together and *Playback options*, a menu or a sheet: volume, volume boost, audio language, comments, A-B loop, Normalize volume, Repeat and Stats.
@@ -230,8 +230,16 @@ iOS plays with libmpv inside the app: the static LGPL libraries of MPVKit, which
 - The [colour correction](ui.md#color-correction) for media is an mpv shader (`correctionShader`, one file per matrix in the temporary folder), since a Compose filter would hide the native view. Subtitles are drawn over it, uncorrected.
 - Picture: `VideoScreen` draws with OpenGL ES through mpv's render API, on its own queue, into one `PictureView` that moves between the places that show the player. VideoToolbox decodes, 10-bit video as 8-bit; dav1d and FFmpeg decode the rest.
 - A screenshot is mpv's frame as pixels (`screenshot-raw`), since FFmpeg there has no image encoder; the app makes the PNG and adds it to Photos, with leave to add alone (`PhotoScreenshots`). HDR is saved as decoded, with no tone mapping.
-- Background: with no window open, the picture stops before the app leaves the screen (`BackgroundVideo` turns `vid` off, as iOS ends an app that draws there) and the sound goes on. A call or unplugged headphones pause; the lock screen shows the title, the position and the controls (`PlaybackSession`).
+- Background: with no window open, the picture stops before the app leaves the screen (`BackgroundVideo` turns `vid` off, as iOS ends an app that draws there) and the sound goes on. A call or unplugged headphones pause; the lock screen shows the title ([unless it is masked](#what-plays-under-the-content-gate)), the position and the controls (`PlaybackSession`).
 - `scripts/ios/proof.sh` plays a clip on the simulator in `.github/workflows/ios.yml`, from a file and over HTTPS, saves a screenshot, takes frames for the seek bar, compares the colours of a clip with and without the correction, and checks that a sound with 30 s of silence ends sooner than that silence is long, with both filters on, and that a server with an unsigned certificate is refused.
+
+## What plays, under the content gate
+
+- What the [content gate](ui.md) blurs or hides is not named where it plays on outside the open player. `ContentGate.mayName(NowPlaying)` (`sharedLogic/src/commonMain/kotlin/player/PlayingGate.kt`) decides, by the stricter of the item's rating and its detail's. Both styles mask: a sound that plays must stay in reach of pause and close, so Hide takes nothing away here.
+- Mini player, floating player and the reader's player bar: the title and creator line are dots under a blur, a screen reader hears "Adult content, blurred", and an opaque cover with a crossed eye stands over the video or in place of the artwork (`PlayingMask.kt` in `ui-core`). The controls work as ever.
+- Media session, media notification and lock screen: the app's name as the title, with no creator and no artwork. On Android `Media3Engine.follow` changes the metadata of the loaded item without loading it again, and sets every text to empty, since Media3 would else fill it from the tags inside the file; until the gate is known nothing is named. On iOS `PlaybackSession` does it.
+- The notification of Android's Read aloud says only "Read aloud".
+- The open player, with its chapters and transcript, the readers and picture-in-picture keep showing what the person opened.
 
 ## Readers
 

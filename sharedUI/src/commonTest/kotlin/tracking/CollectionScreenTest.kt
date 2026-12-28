@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortMonthName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
@@ -51,6 +52,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -68,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.Month
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -125,11 +130,32 @@ class CollectionScreenTest : UiTest() {
         onNodeWithTag("continue-row").assertDoesNotExist()
     }
 
+    @Test fun aWorkOfSeveralSourcesIsOneCardThatSaysHowMany() = runComposeUiTest(1300, 900) {
+        val graph = library()
+        fun info(id: String, name: String) = WorkSourceInfo(WorkKey("x", id), name, "https://x.test/$id", null, ContentType.VIDEO)
+        runBlocking { graph.get<WorkSourceRepository>().join(info("a", "Alpha"), info("b", "Beta")) }
+        open(graph)
+        onNode(card("Alpha") and hasStateDescription("In progress, Not started, 2 sources")).assertExists()
+        onNode(card("Beta")).assertDoesNotExist()
+        onNode(card("Gamma") and hasStateDescription("Planned")).assertExists()
+    }
+
     @Test fun everyCardSaysWhetherItsWorkIsBeingSeenOrFinished() = runComposeUiTest(1300, 900) {
         open(library())
-        onNode(hasTestTag("cover-status") and hasText("Watching"), useUnmergedTree = true).assertExists()
-        onNode(hasTestTag("cover-status") and hasText("Finished"), useUnmergedTree = true).assertExists()
-        onNode(hasTestTag("cover-status") and hasText("Planned"), useUnmergedTree = true).assertExists()
+        onNode(hasTestTag("cover-status") and hasContentDescription("In progress"), useUnmergedTree = true).assertExists()
+        onNode(hasTestTag("cover-status") and hasContentDescription("Completed"), useUnmergedTree = true).assertExists()
+        onNode(hasTestTag("cover-status") and hasContentDescription("Planned"), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun aCardsLineSaysWhatItsCoverDoesNot() = runComposeUiTest(1300, 900) {
+        val graph = library()
+        runBlocking {
+            graph.db.tracked().upsert(work("d", "Delta", TrackStatus.COMPLETED).copy(progress = 24, total = 24, finishedOn = "2026-03-14"))
+            graph.db.tracked().upsert(work("e", "Epsilon", TrackStatus.PAUSED).copy(progress = 2, total = 9))
+        }
+        open(graph)
+        onNode(card("Delta") and hasStateDescription("Completed, 24 episodes · ${shortMonthName(Month.MARCH)} 2026")).assertExists()
+        onNode(card("Epsilon") and hasStateDescription("On hold · 2 of 9")).assertExists()
     }
 
     @Test fun eachStatusChipCountsItsWorks() = runComposeUiTest(1300, 900) {
@@ -344,7 +370,7 @@ class CollectionScreenTest : UiTest() {
                 Box(Modifier.width(0.dp).height(400.dp)) {
                     WorkGrid(rememberLazyGridState()) {
                         item { ContinueRow(listOf(item), emptyMap(), { false }, null, 16.dp) {} }
-                        item { TrackedCard(checkNotNull(item.work), null, ScoreScale.STARS_5, null, blurred = false) {} }
+                        item { TrackedCard(checkNotNull(item.work), null, null, ScoreScale.STARS_5, null, blurred = false, onLists = {}) {} }
                     }
                 }
             }
@@ -390,8 +416,8 @@ class CollectionScreenTest : UiTest() {
 
     @Test fun aCardSaysHowFarItsWorkIs() = runComposeUiTest(390, 844) {
         open(library(), wide = false)
-        onNode(card("Gamma") and hasStateDescription("Planned, Not started")).assertExists()
-        onNode(card("Beta") and hasStateDescription("Finished")).assertExists()
+        onNode(card("Gamma") and hasStateDescription("Planned")).assertExists()
+        onNode(card("Beta") and hasStateDescription("Completed")).assertExists()
     }
 
     @Test fun aWorkOfOneEntrySetAsideStillSaysHowFarItIs() = runComposeUiTest(390, 844) {
@@ -401,10 +427,17 @@ class CollectionScreenTest : UiTest() {
             graph.tracking.save(work("left", "Left", TrackStatus.DROPPED).copy(total = 1))
         }
         open(graph, wide = false)
-        waitUntilAtLeastOneExists(card("Held") and hasStateDescription("On hold, 42%"), 10_000)
-        waitUntilAtLeastOneExists(card("Left") and hasStateDescription("Dropped, 42%"), 10_000)
+        waitUntilAtLeastOneExists(card("Held") and hasStateDescription("On hold · 42%"), 10_000)
+        waitUntilAtLeastOneExists(card("Left") and hasStateDescription("Dropped · 42%"), 10_000)
         // why: how far it is does not make it something to continue
         onNodeWithTag("continue-row").assertDoesNotExist()
+    }
+
+    @Test fun aSeenWorkOfOneEntrySetAsideNamesItsListAlone() = runComposeUiTest(1300, 900) {
+        val graph = library()
+        runBlocking { graph.db.tracked().upsert(work("seen", "Seen", TrackStatus.PLANNED).copy(progress = 1, total = 1)) }
+        open(graph)
+        onNode(card("Seen") and hasStateDescription("Planned")).assertExists()
     }
 
     @Test fun aPhoneSortsFromItsBar() = runComposeUiTest(390, 844) {
@@ -483,7 +516,7 @@ class CollectionScreenTest : UiTest() {
         onNode(card("Alpha")).assertExists()
     }
 
-    @Test fun deletingATagCountsItsWorksOnlyWhenNoneIsHidden() = runComposeUiTest(400, 900) {
+    @Test fun deletingAListCountsItsWorksOnlyWhenNoneIsHidden() = runComposeUiTest(400, 900) {
         val tagged = library(listOf(opened("a", finished = false).copy(contentRating = ContentRating.EROTICA)))
         runBlocking { tagged.tracking.save(work("d", "Delta", TrackStatus.CURRENT, tags = arrayOf("Cozy"))) }
         var gate by mutableStateOf(ContentGate(max = ContentRating.PORNOGRAPHIC))
@@ -494,10 +527,10 @@ class CollectionScreenTest : UiTest() {
         }
         waitUntilAtLeastOneExists(card("Alpha"), 10_000)
         onNodeWithTag("collection-more").performClick()
-        onNode(hasText("Delete tag")).performClick()
+        onNode(hasText("Delete list")).performClick()
         waitUntilAtLeastOneExists(hasText("2 works", substring = true), 10_000)
         gate = ContentGate(max = ContentRating.SUGGESTIVE)
-        waitUntilAtLeastOneExists(hasText("every work that has it", substring = true), 10_000)
+        waitUntilAtLeastOneExists(hasText("Every work leaves it", substring = true), 10_000)
         onNode(hasText("1 work", substring = true)).assertDoesNotExist()
     }
 

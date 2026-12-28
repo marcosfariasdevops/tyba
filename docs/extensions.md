@@ -207,6 +207,8 @@ flowchart TD
     I -->|"yes"| L["Grant kept"]
 ```
 
+`compareRepos` has already left out the manual `local:` repo, a URL that is not in its normalized form, a key that does not decode and the official URL under another key.
+
 ## Official repo
 
 - `tyba-official-extensions` is pre-added with its URL and key (no trust step); nothing is installed by default. The user can remove it and re-add it in Settings > Sources & extensions. A leak of its key needs an app release with a new key.

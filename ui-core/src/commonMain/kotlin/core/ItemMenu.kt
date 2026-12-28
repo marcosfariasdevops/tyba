@@ -207,7 +207,7 @@ fun ItemMenu(
     SideEffect(dialog) { onDialogChange(dialog) }
     if (saving) SaveToPlaylistScreen(item) { saving = false }
     if (variantsOpen) ThumbnailVariantsScreen(item, onDismiss = { variantsOpen = false })
-    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
+    channelsDialog?.let { ChannelListScreen(it, masked, onDismiss = { channelsDialog = null }) }
 }
 
 /** What the lines of an item's menu do; [dismiss] closes it first. */

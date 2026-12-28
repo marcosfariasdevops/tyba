@@ -30,4 +30,10 @@
     <string name="work_add_no_sources">Nenhuma destas fontes tem busca.</string>
     <string name="work_add_failed">Não foi possível buscar em %1$s.</string>
     <string name="work_add_match">Adicionar %1$s</string>
+    <string name="work_same_title">É a mesma obra?</string>
+    <string name="work_same_help">Juntas, elas compartilham o progresso e a nota.</string>
+    <string name="work_same_saved">Na sua biblioteca</string>
+    <string name="work_same_adding">Adicionando agora</string>
+    <string name="work_same_keep">Manter separadas</string>
+    <string name="work_same_join">Juntar</string>
 </resources>

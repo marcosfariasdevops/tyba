@@ -9,6 +9,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.atTime
 import kotlinx.datetime.isoDayNumber
@@ -125,3 +126,5 @@ private fun parseLenient(raw: String, zones: Map<String, String>): Long? {
 }
 
 private operator fun <T> List<T>.component6(): T = get(5)
+
+public actual fun systemTimeZone(): TimeZone = TimeZoneContext.System.currentTimeZone()

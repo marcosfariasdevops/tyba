@@ -18,6 +18,9 @@ import { access } from "./screens/access.mjs";
 import { sections } from "./screens/sections.mjs";
 import { player } from "./screens/player.mjs";
 import { sources } from "./screens/sources.mjs";
+import { suggestions } from "./screens/suggestions.mjs";
+import { status } from "./screens/status.mjs";
+import { lists } from "./screens/lists.mjs";
 
 process.chdir(fileURLToPath(new URL(".", import.meta.url)));
 const pages = [
@@ -33,6 +36,9 @@ const pages = [
   ["Sections", sections],
   ["New player", player],
   ["One work, several sources", sources],
+  ["Same-work suggestions", suggestions],
+  ["Status", status],
+  ["Lists", lists],
 ];
 const tokens = JSON.parse(fs.readFileSync("tokens.json"));
 const colors = Object.fromEntries(Object.entries(tokens["color/dark"].color).map(([k, t]) => [k, t.$value.toUpperCase()]));

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import androidx.room.Room
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
@@ -101,6 +102,18 @@ class SyncReviewTest {
         assertTrue(sent.any { it.table == "playlists" && it.pk == "[$mine]" && it.deleted })
         assertTrue(sent.any { it.table == "playlist_items" && it.deleted })
         assertTrue(d.store.review().first().isEmpty())
+    }
+
+    @Test fun aRowSaysWhatTheContentGateJudgesItBy() = runTest {
+        val d = reviewing()
+        val mine = d.library.playlistRepository.createPlaylist("Mine")
+        d.library.playlistRepository.addToPlaylist(mine, PlayItem("yt", "v1", ContentType.VIDEO, "V1", "https://x/v1", contentRating = ContentRating.EROTICA))
+        d.longOff()
+        d.selection.exchange("peer").caughtUp(Selection.ALL.tables)
+
+        val rows = d.store.review().first().associateBy { it.key.table }
+        assertEquals("yt" to ContentRating.EROTICA, rows.getValue("playlist_items").let { it.source to it.rating })
+        assertNull(rows.getValue("playlists").source)
     }
 
     @Test fun aPeersTombstoneArrivingLaterRemovesTheRow() = runTest {

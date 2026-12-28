@@ -8,7 +8,6 @@
     <string name="browse_sources">Fontes</string>
     <string name="browse_sources_all">Todas as fontes</string>
     <string name="browse_sources_pinned">Fixadas</string>
-    <string name="browse_sources_by_name">De A a Z</string>
     <string name="browse_source_pin">Fixar fonte</string>
     <string name="browse_source_unpin">Desafixar fonte</string>
     <string name="browse_source_no_sections">Esta fonte não tem seções para explorar. Use a busca.</string>

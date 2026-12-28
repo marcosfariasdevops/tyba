@@ -12,9 +12,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.DismissedLinksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -61,6 +64,17 @@ class WorkSuggestionsTest {
     @Test fun twoTitlesOfOneSourceAreTwoWorks() = runTest {
         lib.db.tracked().insertAll(listOf("x", "y").map { TrackedWork("a", it, ContentType.COMIC, "Harbor Lights", addedAtMillis = 1, updatedAtMillis = 1) })
         assertEquals(emptyList(), pairs())
+    }
+
+    @Test fun aFilmIsNeitherSuggestedNorRelated() = runTest {
+        // why: a film is a video as an episode of a series is, so only what it is keeps it out
+        lib.db.tracked().insertAll(listOf("a", "c").map { TrackedWork(it, filmId("v"), ContentType.VIDEO, "Harbor Lights", addedAtMillis = 1, updatedAtMillis = 1) })
+        save("b", "Harbor Lights", ContentType.VIDEO)
+        save("d", "Harbor Lights")
+        assertEquals(emptyList(), pairs())
+        assertEquals(emptyList(), works.suggestions(info("b", "Harbor Lights", ContentType.VIDEO)).first())
+        assertEquals(listOf("b"), works.related(info("d", "Harbor Lights")).first().map { it.home.source }, "the series alone")
+        assertNull(works.work(WorkKey("a", filmId("v"))).first())
     }
 
     @Test fun oneTrackerIdIsEnough() = runTest {
@@ -150,6 +164,38 @@ class WorkSuggestionsTest {
         val found = works.suggestions().first().single()
         lib.prefs.set(DismissedLinksPref, separateKeys(found.into, found.other).toSet())
         assertEquals(emptyList(), pairs())
+    }
+
+    @Test fun worksKeptApartAreListedAndCanBeSuggestedAgain() = runTest {
+        for (source in listOf("a", "b")) save(source, "Harbor Lights")
+        assertEquals(emptyList(), works.keptSeparate().first())
+        works.keepSeparate(works.suggestions().first())
+        val kept = works.keptSeparate().first()
+        assertEquals(listOf("a" to "b"), kept.map { it.into.home.source to it.other.home.source })
+        works.suggestAgain(kept)
+        assertEquals(listOf("a" to "b"), pairs())
+        assertEquals(emptyList(), works.keptSeparate().first())
+    }
+
+    @Test fun aDismissedLinkSuggestionCanBeSuggestedAgain() = runTest {
+        for (source in listOf("a", "b")) save(source, "Harbor Lights")
+        val found = works.suggestions().first().single()
+        lib.prefs.set(DismissedLinksPref, separateKeys(found.into, found.other).toSet() + "other")
+        works.suggestAgain(works.keptSeparate().first())
+        assertEquals(listOf("a" to "b"), pairs())
+        assertEquals(setOf("other"), lib.prefs.prefValue(DismissedLinksPref))
+    }
+
+    @OptIn(FlowPreview::class)
+    @Test
+    fun progressOfAWorkAnswersNoNewSuggestions() = runTest {
+        for (source in listOf("a", "b")) save(source, "Harbor Lights")
+        val answers = works.suggestions().produceIn(backgroundScope)
+        assertEquals(1, answers.receive().size)
+        val row = assertNotNull(lib.db.tracked().get("a", "s"))
+        lib.db.tracked().upsert(row.copy(progress = 3, updatedAtMillis = 2))
+        save("c", "Harbor Lights")
+        assertEquals(3, answers.receive().size)
     }
 
     @Test fun keepingApartIsBackedUp() = runTest {

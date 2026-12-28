@@ -19,16 +19,26 @@ private val LOCAL_INPUT = listOf("-protocol_whitelist", "file")
 /** ffmpeg args that join [video] and [audio] (local files only) into [out] (Matroska, stream copy). */
 internal fun muxArgs(video: String, audio: String, out: String): List<String> = listOf("-hide_banner", "-nostdin", "-y") + LOCAL_INPUT + listOf("-i", video) + LOCAL_INPUT + listOf("-i", audio) + listOf("-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-f", "matroska", out)
 
-/** ffprobe args (network inputs only) listing the streams of [url] as `[STREAM]` blocks of key=value lines, and its format in a `[FORMAT]` block. */
-internal fun probeArgs(url: String): List<String> = listOf("-v", "error") + NETWORK_INPUT + listOf("-show_entries", "stream=index,codec_type,height,bit_rate:format=format_name", "-of", "default", "-i", url)
+/** ffprobe args (network inputs only) listing the streams of [url] as `[STREAM]` blocks of key=value lines, its programs with the indexes of their streams in `[PROGRAM]` blocks, and its format in a `[FORMAT]` block. */
+internal fun probeArgs(url: String): List<String> = listOf("-v", "error") + NETWORK_INPUT + listOf("-show_entries", "stream=index,codec_type,height,bit_rate:program=program_id:program_stream=index:format=format_name", "-of", "default", "-i", url)
 
 /** Parses ffprobe's default writer output ("[STREAM]", "index=0", "codec_type=video", "height=1080", "bit_rate=N/A", "[/STREAM]"). */
 internal fun parseProbe(output: String): List<ManifestStream> {
     val out = mutableListOf<ManifestStream>()
+    val programs = mutableMapOf<Int, MutableSet<Int>>()
     val kv = mutableMapOf<String, String>()
     var inStream = false
+    var inProgram = false
+    var program: Int? = null
     for (line in output.lineSequence().map { it.trim() }) {
         when {
+            line == "[PROGRAM]" -> {
+                inProgram = true
+                program = null
+            }
+
+            line == "[/PROGRAM]" -> inProgram = false
+
             line == "[STREAM]" -> {
                 kv.clear()
                 inStream = true
@@ -37,15 +47,23 @@ internal fun parseProbe(output: String): List<ManifestStream> {
             line == "[/STREAM]" -> {
                 if (inStream) {
                     val index = kv["index"]?.toIntOrNull()
-                    if (index != null) out += ManifestStream(index, kv["codec_type"] ?: "", kv["height"]?.toIntOrNull(), kv["bit_rate"]?.toLongOrNull())
+                    // why: a program lists its streams by index alone, and each stream comes again after the programs
+                    if (inProgram) {
+                        val id = program
+                        if (index != null && id != null) programs.getOrPut(index) { mutableSetOf() } += id
+                    } else if (index != null) {
+                        out += ManifestStream(index, kv["codec_type"] ?: "", kv["height"]?.toIntOrNull(), kv["bit_rate"]?.toLongOrNull())
+                    }
                 }
                 inStream = false
             }
 
             inStream && '=' in line -> kv[line.substringBefore('=')] = line.substringAfter('=')
+
+            inProgram && line.startsWith("program_id=") -> program = line.substringAfter('=').toIntOrNull()
         }
     }
-    return out
+    return out.map { it.copy(programs = programs[it.index].orEmpty()) }
 }
 
 /** Whether ffprobe's [output] names a DASH manifest. */

@@ -24,6 +24,7 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.LocalCoverColours
 
 // why: content sits on `surface`; the chrome (app bar, rail, bottom bar) is `surfaceContainer`, and `background` is the darker well behind both
 val TybaDark = darkColorScheme(
@@ -212,6 +213,7 @@ object Sizes {
     val playerColumnMax = 1000.dp // the details and comments under the video
     val postColumn = 440.dp // minimum width of a column of community posts
     val formMax = 720.dp // settings and forms
+    val listGutter = Spacing.lg // the free end margin of a side list, where its scrollbar stands
     val settingsNav = 360.dp // the category list pane of two-pane Settings, wide enough for its search bar and a line on what a category holds
     val sideNav = 320.dp // a desktop screen's side list (Library sections)
     val textMax = 420.dp
@@ -268,7 +270,7 @@ fun themeColors(palette: ThemePalette, mode: ThemeMode, system: SystemTheme): Co
 fun seedScheme(seed: Color, dark: Boolean): ColorScheme = dynamicColorScheme(seedColor = seed, isDark = dark, isAmoled = false, style = PaletteStyle.TonalSpot)
 
 @Composable
-fun TybaTheme(accessibility: Accessibility = Accessibility(), colors: ColorScheme = TybaDark, content: @Composable () -> Unit) = CompositionLocalProvider(LocalAccessibility provides accessibility) {
+fun TybaTheme(accessibility: Accessibility = Accessibility(), colors: ColorScheme = TybaDark, coverColours: Boolean = true, content: @Composable () -> Unit) = CompositionLocalProvider(LocalAccessibility provides accessibility, LocalCoverColours provides coverColours) {
     val corrected = remember(colors, accessibility.correction, accessibility.correctionIntensity) {
         accessibility.matrix?.let(colors::corrected) ?: colors
     }

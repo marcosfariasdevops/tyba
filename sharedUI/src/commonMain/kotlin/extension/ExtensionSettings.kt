@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,6 +119,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_installed_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_no_repos
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_repos_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_order_title
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -127,6 +132,38 @@ internal data class Available(val repoUrl: String, val entry: IndexEntry)
 
 internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List<String>> = previews.filter { it.key != KeyCheck.Mismatch }.flatMap { p -> p.index.extensions.map { Available(p.url, it) } } to
     previews.filter { it.key == KeyCheck.Mismatch }.map { it.url }
+
+// why: a small cap, so a long list of repos does not open a connection and hold an index for each of them at once
+private const val REPOS_AT_ONCE = 4
+
+/**
+ * Asks each repo of [urls] for its index, [REPOS_AT_ONCE] at a time, and returns what answered in the order of [urls]. After each answer [onAnswer]
+ * gets the previews so far in the order they came, so a list made of them only grows at its end, and the error of the last repo of [urls] that
+ * failed. Call it on one thread, as the screen does.
+ */
+internal suspend fun previewRepos(urls: List<String>, preview: suspend (String) -> RepoPreview, onAnswer: (List<RepoPreview>, String?) -> Unit): List<RepoPreview> {
+    val previews = arrayOfNulls<RepoPreview>(urls.size)
+    val arrived = mutableListOf<RepoPreview>()
+    val errors = arrayOfNulls<String>(urls.size)
+    val slots = Semaphore(REPOS_AT_ONCE)
+    coroutineScope {
+        urls.forEachIndexed { i, url ->
+            launch {
+                slots.withPermit {
+                    runCatchingExceptions { preview(url) }.fold(
+                        {
+                            previews[i] = it
+                            arrived += it
+                        },
+                        { errors[i] = it.errorText() },
+                    )
+                }
+                onAnswer(arrived.toList(), errors.lastOrNull { it != null })
+            }
+        }
+    }
+    return previews.filterNotNull()
+}
 
 internal fun visibleOffers(offers: List<Available>, adultShown: Boolean): List<Available> = if (adultShown) offers else offers.filterNot { it.entry.audience == Audience.ADULT }
 
@@ -152,7 +189,9 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     val installed = installedList.orEmpty()
     val grants = state.grants
     val r = rememberActionRunner()
+    // why: [offered] waits for every repo, since an update is picked by the repos' order; Add extension lists [arrived], which only grows at its end
     var offered by remember { mutableStateOf<List<Available>?>(null) }
+    var arrived by remember { mutableStateOf<List<Available>>(emptyList()) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var mismatched by remember { mutableStateOf<List<String>>(emptyList()) }
     var approval by remember { mutableStateOf<Triple<String, IndexEntry, Set<String>>?>(null) }
@@ -181,20 +220,17 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
 
     LaunchedEffect(repos, reload) {
         offered = null
+        arrived = emptyList()
         mismatched = emptyList()
         r.error = null
         loadError = null
-        val previews = repos.mapNotNull { repo ->
-            runCatchingExceptions {
-                viewModel.previewRepo(repo.url)
-            }.getOrElse { e ->
-                loadError = e.errorText()
-                null
-            }
+        val inOrder = previewRepos(repos.map { it.url }, viewModel::previewRepo) { previews, error ->
+            val (offers, bad) = offersFrom(previews)
+            arrived = offers
+            mismatched = bad
+            loadError = error
         }
-        val (offers, bad) = offersFrom(previews)
-        offered = offers
-        mismatched = bad
+        offered = offersFrom(inOrder).first
     }
 
     // why: the hit's page is there only once the stored page follows it and the installed extensions are read
@@ -230,12 +266,18 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
 
     val loaded = offered != null || repos.isEmpty()
     val updates = installed.count { updateFor(it, offered) != null }
-    val status: @Composable () -> Unit = {
-        if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+    val actionError: @Composable () -> Unit = {
         r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+    }
+    val loadNotes: @Composable () -> Unit = {
         // why: the whole text of a failed fetch runs to many lines, so the row names the failure and keeps the text for Details
         if (r.error == null) loadError?.let { ErrorNote(it, stringResource(Res.string.ext_repo_unreachable), { reload++ }, "ext-repo-error") }
         mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", color = MaterialTheme.colorScheme.error) }
+    }
+    val status: @Composable () -> Unit = {
+        if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+        actionError()
+        loadNotes()
     }
 
     if (open != null) {
@@ -336,12 +378,15 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
             ExtPage.ADD -> SubPage(stringResource(CoreRes.string.ext_add_title), leave) {
                 Section(SettingsSection.AVAILABLE, null) {
                     val gate = LocalContentGate.current
-                    val available = remember(offered, installed, gate) {
-                        visibleOffers(offered.orEmpty(), adultSourcesShown(gate.max, gate.sfwMode)).filter { a -> installed.none { it.id == a.entry.id } }
+                    val available = remember(arrived, installed, gate) {
+                        visibleOffers(arrived, adultSourcesShown(gate.max, gate.sfwMode)).filter { a -> installed.none { it.id == a.entry.id } }
                     }
-                    status()
-                    available.forEach { a -> AvailableRow(a, r.busy) { doInstall(a.repoUrl, a.entry, emptySet()) } }
+                    // why: what a late answer brings goes below the rows, so none of them moves under the finger
+                    if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+                    actionError()
+                    available.forEach { a -> key(a.repoUrl, a.entry.id) { AvailableRow(a, r.busy) { doInstall(a.repoUrl, a.entry, emptySet()) } } }
                     if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+                    loadNotes()
                     if (loaded && available.isEmpty()) {
                         SettingNote(
                             stringResource(

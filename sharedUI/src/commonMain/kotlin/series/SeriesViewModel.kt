@@ -73,10 +73,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.BookFileImport
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.importBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingUiState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -84,6 +86,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -92,11 +95,12 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The dialogs and sheets of the series page that stay open across process death (a volume dialog holds a shelf's own objects, so it stays in the page). */
-internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER, SOURCES, ADD_SOURCE }
+internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER, SOURCES, ADD_SOURCE, SAME_WORK, LISTS }
 
 /**
  * The page's settings (docs/ui.md): its [density], the installed extensions ([sources]), the tracked type's score [scale], the work's language pick
@@ -133,7 +137,7 @@ internal data class SeriesUiState(
     val info: SeriesInfo? = null,
     val subscription: Subscription? = null,
     val tracked: TrackedWork? = null,
-    val allTracked: List<TrackedWork> = emptyList(),
+    val listNames: List<String> = emptyList(),
     val continuing: SeriesContinue? = null,
     val browsesTags: Boolean = false,
     val customCover: KeptImage? = null,
@@ -150,6 +154,10 @@ internal data class SeriesUiState(
     val torrent: TorrentPage? = null,
     /** The sources of the series' work and their entries. */
     val work: SeriesWork = SeriesWork(),
+    /** The saved work that the page asks about: is it the same one? */
+    val same: SameWork? = null,
+    /** The saved works and the user's lists of them, for the dialog that picks this one's; null while it is closed. */
+    val library: TrackingUiState? = null,
 ) {
     /** The series is followed (a subscription of its kind). */
     val followed: Boolean get() = subscription?.kind == SubscriptionKind.SERIES
@@ -206,9 +214,16 @@ internal class SeriesViewModel(
     private val refreshing = MutableStateFlow(false)
     private val openDialogs = handle.getMutableStateFlow(DIALOGS, emptyList<String>())
     private val linking = handle.getMutableStateFlow<String?>(LINKING, null)
+    private var listWrite: Job? = null
 
     // why: the open work loads again on each reload, and the old text stays until the new arrives (docs/library.md)
-    private val info: Flow<SeriesInfo?> = reloads.flatMapLatest { flow<SeriesInfo?> { emit(seriesRepository.info(source, seriesId)) } }.onStart { emit(null) }
+    // why: the stored header draws the page while the source is asked (docs/library.md); only the first load, so that a reload keeps what shows, its error too
+    private val info: Flow<SeriesInfo?> = reloads.withIndex().flatMapLatest { (load, _) ->
+        flow<SeriesInfo?> {
+            if (load == 0) seriesRepository.cachedInfo(source, seriesId)?.let { emit(it) }
+            emit(seriesRepository.info(source, seriesId))
+        }
+    }.onStart { emit(null) }
         // why: the page and the work's sources read one load
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
 
@@ -222,9 +237,9 @@ internal class SeriesViewModel(
         info,
         subscriptions.of(source, seriesId).onStart<Subscription?> { emit(null) },
         tracking.work(source, seriesId).onStart<TrackedWork?> { emit(null) },
-        tracking.works().onStart { emit(emptyList()) },
+        tracking.listNames().onStart { emit(emptyList()) },
         work.continuing.onStart<SeriesContinue?> { emit(null) },
-    ) { i, s, t, all, c -> Data(i, s, t, all, c) }
+    ) { i, s, t, lists, c -> Data(i, s, t, lists, c) }
         // why: the page, the score scale and the language pick read one load, so a load asks the source once
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
 
@@ -268,9 +283,20 @@ internal class SeriesViewModel(
 
     private val torrent: Flow<TorrentPage?> = if (isTorrent) combine(flowOf(torrentLayer.available), torrents.torrent(seriesId), prefs.pref(TorrentsOnPref), torrentLayer.access, torrents.kept(seriesId), ::TorrentPage) else flowOf(null)
 
+    // why: read only while it is asked, and from the works as they are, so a pair that was answered elsewhere asks nothing
+    private val same: Flow<SameWork?> = openDialogs.map { SeriesDialog.SAME_WORK.name in it }.distinctUntilChanged().flatMapLatest { open ->
+        if (open) combine(work.same, tracking.savedWorks()) { found, saved -> found?.let { work.question(it, saved.ratings) } } else flowOf(null)
+    }
+
+    private val library: Flow<TrackingUiState?> = openDialogs.map { SeriesDialog.LISTS.name in it }.distinctUntilChanged().flatMapLatest { open ->
+        if (open) combine(tracking.savedWorks(), tracking.listMarks()) { saved, marks -> TrackingUiState(saved.works, ratings = saved.ratings, marks = marks, films = saved.films) } else flowOf(null)
+    }
+
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
-        SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
+        SeriesUiState(d.info, d.subscription, d.tracked, d.listNames, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
     }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }
+        .combine(same.onStart { emit(null) }) { state, asked -> state.copy(same = asked) }
+        .combine(library.onStart { emit(null) }) { state, saved -> state.copy(library = saved) }
         .combine(work.state) { state, work -> state.copy(work = work, refreshing = state.refreshing || work.refreshing) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
 
     // why: one for each creator, so that a reading and its failure are still there when the page is opened again after its flows stopped
@@ -443,7 +469,23 @@ internal class SeriesViewModel(
 
     /** Follows [series] into the groups [groupIds] and the new groups [names]; it does not save it in the library. */
     suspend fun follow(series: Series, groupIds: Set<Long>, names: List<String>) {
-        seriesRepository.followSeries(source, series, groupIds, names)
+        seriesRepository.followSeries(source, series, groupIds, names, awaitFetch = false)
+        // why: a saved work was asked about when it was saved
+        viewModelScope.launch { if (!isSaved()) askIfSame() }
+    }
+
+    private suspend fun isSaved() = tracking.work(source, seriesId).first() != null
+
+    /** Asks whether what was just saved or followed is a work the library has already (ADR 0030). It is kept first, so leaving the question loses nothing. */
+    private suspend fun askIfSame() {
+        if (work.same.first() != null) show(SeriesDialog.SAME_WORK)
+    }
+
+    /** The answer to [same]: one work ([join]), or two that are never asked about again. */
+    fun answer(same: SameWork, join: Boolean) {
+        hide(SeriesDialog.SAME_WORK)
+        // why: an answer holds even when the page is left at once
+        background.launch { if (join) work.join(same.suggestion) else work.keepSeparate(same.suggestion) }
     }
 
     /** Stops following; a work saved in the library stays there. */
@@ -456,7 +498,38 @@ internal class SeriesViewModel(
 
     /** Saves the work in the library as [row]. It follows nothing: that is [follow]'s. */
     fun save(row: TrackedWork) {
-        viewModelScope.launch { tracking.save(row) }
+        viewModelScope.launch {
+            val added = !isSaved()
+            tracking.save(row)
+            if (added) askIfSame()
+        }
+    }
+
+    /** Puts [row] in the user's list [list] or takes it out; a work not in the library yet is saved there as [row]. */
+    fun setInList(row: TrackedWork, list: String, inList: Boolean) = writeList(row, inList) { list }
+
+    /** Makes the list [name], unless it is there, and puts [row] in it, as [setInList] does. */
+    fun addToNewList(row: TrackedWork, name: String) = writeList(row, inList = true) { tracking.createList(name) }
+
+    /** Writes in the order asked, noting a work that the lists dialog saved, which [closeLists] asks about. */
+    private fun writeList(row: TrackedWork, inList: Boolean, list: suspend () -> String) {
+        val before = listWrite
+        listWrite = viewModelScope.launch {
+            before?.join()
+            val added = inList && !isSaved()
+            tracking.setInList(row, list(), inList)
+            if (added) handle[ASK_AFTER_LISTS] = true
+        }
+    }
+
+    /** Closes the lists dialog, then asks once whether a work it saved is one the library has already. */
+    fun closeLists() {
+        hide(SeriesDialog.LISTS)
+        viewModelScope.launch {
+            // why: the dialog can be closed before its last tick is stored
+            listWrite?.join()
+            if (handle.remove<Boolean>(ASK_AFTER_LISTS) == true) askIfSame()
+        }
     }
 
     /** Takes the work out of the library; it stays followed when it was. */
@@ -530,7 +603,7 @@ internal class SeriesViewModel(
     /** The volume dialogs' changes. */
     val volumeEvents: VolumeEvents = VolumeEvents(::addVolume, ::updateVolume, ::moveToVolume, ::group, ::replaceVolumes, ::restoreVolumes)
 
-    private data class Data(val info: SeriesInfo?, val subscription: Subscription?, val tracked: TrackedWork?, val allTracked: List<TrackedWork>, val continuing: SeriesContinue?)
+    private data class Data(val info: SeriesInfo?, val subscription: Subscription?, val tracked: TrackedWork?, val listNames: List<String>, val continuing: SeriesContinue?)
 
     private data class Extras(val browsesTags: Boolean, val customCover: KeptImage?, val hasCopy: Boolean, val reload: Int, val refreshing: Boolean, val rating: ContentRating? = null)
 
@@ -539,6 +612,7 @@ internal class SeriesViewModel(
     private companion object {
         const val DIALOGS = "dialogs"
         const val LINKING = "trackerLinking"
+        const val ASK_AFTER_LISTS = "askAfterLists"
 
         // why: the page keeps loading through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L

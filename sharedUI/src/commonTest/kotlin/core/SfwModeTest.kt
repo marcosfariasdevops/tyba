@@ -14,15 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -36,7 +30,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
-import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -113,29 +106,17 @@ class SfwModeTest : UiTest() {
     private fun ComposeUiTest.openLibraryMenu() = onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("library-list-pane"))).performClick()
 
     @Test
-    fun theOverflowTurnsSfwModeOnAndTheEyeComesIntoTheBar() = runComposeUiTest(1300, 900) {
+    fun librarysOwnBarHasNeitherTheEyeNorAnSfwEntry() = runComposeUiTest(1300, 900) {
         val graph = testGraph()
-        runBlocking { graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA) }
-        setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
-        openLibraryMenu()
-        waitUntilAtLeastOneExists(hasTestTag("sfw-item"), 5_000)
-        onNodeWithTag("sfw-item").assertIsOff().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { graph.prefs.prefValue(SfwModePref) } }
-        waitUntilAtLeastOneExists(hasTestTag("sfw-toggle"), 5_000)
-        waitUntilDoesNotExist(hasTestTag("sfw-item"), 5_000)
-        openLibraryMenu()
-        waitUntilAtLeastOneExists(hasTestTag("sfw-item"), 5_000)
-        onNodeWithTag("sfw-item").assertIsOn()
-    }
-
-    @Test
-    fun theOverflowOffersNoSfwModeWhileTheLimitIsSuggestive() = runComposeUiTest(1300, 900) {
-        val graph = testGraph()
-        runBlocking { graph.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE) }
+        runBlocking {
+            graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+            graph.prefs.set(SfwModePref, true)
+        }
         setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
         openLibraryMenu()
         waitUntilAtLeastOneExists(hasText("Open a book file"), 5_000)
         onNodeWithTag("sfw-item").assertDoesNotExist()
+        onNode(hasTestTag("sfw-toggle") and hasAnyAncestor(hasTestTag("library-list-pane"))).assertDoesNotExist()
     }
 
     @Test
