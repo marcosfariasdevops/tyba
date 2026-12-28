@@ -10,7 +10,6 @@ private val SECRET_KEYS = setOf(
     "device.net.proxy.password",
     "device.sync.identity",
     "device.telegram.key",
-    "device.translation.account",
     "device.telegram.session",
 )
 private val WEBVIEW_COOKIES = Regex("device\\.ext\\.[a-z0-9][a-z0-9.-]{0,63}\\.webview\\.cookies")

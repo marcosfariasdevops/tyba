@@ -16,7 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.translationKeyPref
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,7 +25,7 @@ import kotlin.test.assertTrue
 
 class SecretKeysTest {
     private val secret: Set<String> = (
-        listOf(TunnelServersPref, TunnelProviderPref, ProxyUserPref, ProxyPasswordPref, IdentityPref, extensionSecretPref(SAMPLE_ID, "password"), webViewCookiesPref(SAMPLE_ID), TranslationAccountPref, translationKeyPref("sample-1"), TelegramKeyPref, TelegramSessionPref) +
+        listOf(TunnelServersPref, TunnelProviderPref, ProxyUserPref, ProxyPasswordPref, IdentityPref, extensionSecretPref(SAMPLE_ID, "password"), webViewCookiesPref(SAMPLE_ID), translationKeyPref("sample-1"), TelegramKeyPref, TelegramSessionPref) +
             TrackerService.entries.map(::trackerAccountPref)
         ).map { it.key }.toSet()
 
@@ -57,6 +56,7 @@ class SecretKeysTest {
         assertTrue(isSecretKey("device.translation.key.0f3a-1"))
         assertFalse(isSecretKey("device.translation.health.0f3a-1"))
         assertFalse(isSecretKey("device.translation.providers"))
+        assertFalse(isSecretKey("device.translation.account"))
         assertFalse(isSecretKey("device.ext.some-ext.webview.userAgent"))
         assertFalse(isSecretKey("device.trackers.anilist.pushed"))
         assertFalse(isSecretKey("device.net.proxy"))

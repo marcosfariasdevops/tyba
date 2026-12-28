@@ -156,6 +156,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwSwitch
@@ -170,6 +171,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramAccountRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramChannelsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrackerKeyRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslationHistoryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
@@ -223,9 +225,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.HistoryLinks
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerKeyScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TranslationHistoryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TunnelInfoScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.translationHistoryParameters
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.ShortcutsDialog
@@ -560,6 +565,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         }
                     }
                     val back = navigator::back
+                    // why: held here, so another page can lead to one setting as a search hit does
+                    val settingFocus = remember { SettingFocus() }
                     val view: (MediaViewing) -> Unit = { player.viewing = it }
                     val pages = entryProvider<NavKey> {
                         entry<FeedRoute> {
@@ -592,7 +599,14 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<TelegramAccountRoute> { TelegramScreen(onBack = back, onChooseChannels = navigator::openTelegramChannels) }
                         entry<TelegramChannelsRoute> { TelegramChannelsScreen(onBack = back) }
                         entry<TrackerKeyRoute> { route -> TrackerKeyScreen(route.service, onBack = back) }
-                        entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.setEnteringLink(true) }) } }
+                        entry<TranslationHistoryRoute> { route ->
+                            val links = HistoryLinks(onOpen = player::open) { setting ->
+                                settingFocus.seek(setting)
+                                navigator.openSettings(setting.section)
+                            }
+                            TranslationHistoryScreen(koinViewModel(parameters = translationHistoryParameters(route)), onBack = back, links = links)
+                        }
+                        entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.setEnteringLink(true) }, focus = settingFocus) } }
                     }
                     // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap
                     val shownEntries = rememberShownEntries(navState, pages)
