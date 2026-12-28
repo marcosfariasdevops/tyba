@@ -32,8 +32,8 @@ ktor = "3.6.1"
 # why: #1625, only the iOS target of -Pios uses it (Apache-2.0)
 cryptography = "0.6.0"
 serialization = "1.13.0"
-# why: #718, dates and time zones in commonMain without java.time (Apache-2.0); 0.8.0 uses kotlin.time.Instant and Clock
-datetime = "0.8.0"
+# why: #718, dates and time zones in commonMain without java.time (Apache-2.0); it uses kotlin.time.Instant and Clock
+datetime = "0.9.1"
 ksoup = "0.2.6"
 # why: #616, Markdown books go to HTML through JetBrains' parser (Apache-2.0, Kotlin Multiplatform) and then the same reader as an EPUB chapter; 0.7.18 is the newest release
 markdown = "0.7.18"
@@ -48,6 +48,9 @@ room = "2.8.5"
 sqlite = "2.7.1"
 # why: #767, androidApp's unit tests run Android Room and SQLite on Robolectric's Android framework; 4.18.1 is the newest stable
 robolectric = "4.18.1"
+# why: #1096, the framework jar Robolectric loads for SDK 36, resolved by Gradle so the tests run offline; the version is the one this
+# Robolectric release asks for, so bump both together (offline, a mismatch fails and names the jar it wanted)
+robolectric-android-all = "16-robolectric-13921718-2-i7"
 # why: #767, Robolectric's runner and its @Test are JUnit 4 (Robolectric does not export it); 4.13.2 is the last release of that line
 junit4 = "4.13.2"
 ksp = "2.3.14"
@@ -167,6 +170,7 @@ sqlite-core = { module = "androidx.sqlite:sqlite", version.ref = "sqlite" }
 # why: #767, its host natives (Linux, macOS, Windows) back the Android bundled driver in androidApp's unit tests
 androidx-sqlite-bundled-jvm = { module = "androidx.sqlite:sqlite-bundled-jvm", version.ref = "sqlite" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+robolectric-android-all = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectric-android-all" }
 filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" }
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 media3-exoplayer-dash = { module = "androidx.media3:media3-exoplayer-dash", version.ref = "media3" }

@@ -224,7 +224,7 @@ fun ItemMenu(
     SideEffect(dialog) { onDialogChange(dialog) }
     if (saving) SaveToPlaylistScreen(item) { saving = false }
     if (variantsOpen) ThumbnailVariantsScreen(item, onDismiss = { variantsOpen = false })
-    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
+    channelsDialog?.let { ChannelListScreen(it, masked, onDismiss = { channelsDialog = null }) }
     about?.let { AboutTranslationDialog(it) { about = null } }
 }
 
@@ -268,7 +268,7 @@ internal fun MenuGroup(index: Int, count: Int, content: @Composable ColumnScope.
 private fun MenuHeader(item: PlayItem, creator: String?, blurred: Boolean) {
     val shown = rememberBranded(item)
     val context = LocalPlatformContext.current
-    val title = rememberCardText(item, shown.title).title
+    val title = rememberCardText(item, shown.title, visible = !blurred).title
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Box(Modifier.height(HEADER_ART).aspectRatio(item.cardShape.aspect).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {

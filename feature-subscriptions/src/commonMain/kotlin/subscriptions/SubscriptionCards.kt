@@ -82,6 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InboxMenuItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MemberIcons
@@ -95,6 +96,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.drawn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.onSecondaryClick
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageActionColors
@@ -134,19 +136,21 @@ internal fun SubscriptionEntry(row: SubscriptionRow, state: SubscriptionsUiState
 @Composable
 private fun ChannelEntry(row: SubscriptionRow.Single, status: FollowStatus?, state: SubscriptionsUiState, events: SubscriptionsEvents, modifier: Modifier) {
     val sub = row.subscription
+    // why: a card and what it opens say the name the gate leaves; its actions take the follow itself
+    val shown = LocalContentGate.current.drawn(sub)
     val list = state.density.list
     val nav = LocalShell.current.nav
     val extensions = state.sources.installed.orEmpty()
     FollowCard(
-        name = sub.name,
+        name = shown.name,
         list = list,
         tag = if (list) "channel-row" else "channel-cell",
         onOpen = { nav.openSubscription(sub) },
-        avatar = { ChannelAvatar(sub, if (list) Sizes.avatar else AVATAR) },
+        avatar = { ChannelAvatar(shown, if (list) Sizes.avatar else AVATAR) },
         // why: the source tells apart the same channel followed on two of them; anywhere else it is in the menu
         line = { FollowStatusText(status, sourceLabel(sub.source, extensions).takeIf { sub.name.lowercase() in state.twins }) },
-        bell = { ChannelBell(sub, state.newUploads, state.notifyFor, { events.onNotify(sub, it) }, { events.onShowInInbox(sub, it) }) },
-        menu = { close -> ChannelMenu(sub, state.categoriesOf[sub.key].orEmpty(), extensions, events, close) },
+        bell = { ChannelBell(shown, state.newUploads, state.notifyFor, { events.onNotify(sub, it) }, { events.onShowInInbox(sub, it) }) },
+        menu = { close -> ChannelMenu(sub, shown.name, state.categoriesOf[sub.key].orEmpty(), extensions, events, close) },
         modifier = modifier,
     )
 }
@@ -154,24 +158,25 @@ private fun ChannelEntry(row: SubscriptionRow.Single, status: FollowStatus?, sta
 /** A media link among the follows: what is new in all its channels, and each member's source and type icons, which tell it from a channel. */
 @Composable
 private fun MediaLinkEntry(link: MediaLinkView, status: FollowStatus?, state: SubscriptionsUiState, events: SubscriptionsEvents, modifier: Modifier) {
+    val shown = LocalContentGate.current.drawn(link)
     val list = state.density.list
     val nav = LocalShell.current.nav
     val open = { nav.openMediaLink(MediaLinkRoute(link.id, link.name)) }
     FollowCard(
-        name = link.name,
+        name = shown.name,
         list = list,
         tag = if (list) "link-row" else "link-cell",
         onOpen = open,
-        avatar = { Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar, if (list) Sizes.avatar else AVATAR, source = link.avatarMember?.source) } },
+        avatar = { Box(Modifier.clearAndSetSemantics {}) { Avatar(shown.name, shown.avatar, if (list) Sizes.avatar else AVATAR, source = shown.avatarMember?.source) } },
         line = {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 if (status != null) FollowStatusText(status, null, Modifier.weight(1f, fill = false))
-                Box(Modifier.testTag("link-member-icons")) { MemberIcons(link.members.map { it.key to it.member.type }, state.sources) }
+                Box(Modifier.testTag("link-member-icons")) { MemberIcons(shown.members.map { it.key to it.member.type }, state.sources) }
             }
         },
         bell = null,
         menu = { close ->
-            MenuHeader(link.name)
+            MenuHeader(shown.name)
             OverflowItem(stringResource(CoreRes.string.media_link_open), Icons.Default.Person) {
                 close()
                 open()
@@ -328,13 +333,13 @@ internal fun ChannelBell(sub: Subscription, newUploads: Boolean, notifyFor: Noti
 }
 
 @Composable
-private fun ChannelMenu(sub: Subscription, categories: Set<String>, extensions: List<InstalledExtension>, events: SubscriptionsEvents, close: () -> Unit) {
+private fun ChannelMenu(sub: Subscription, name: String, categories: Set<String>, extensions: List<InstalledExtension>, events: SubscriptionsEvents, close: () -> Unit) {
     val nav = LocalShell.current.nav
     val archives = sub.alwaysArchiveSinceMillis != null
     val source = sourceLabel(sub.source, extensions, stringResource(SubscriptionsRes.string.subs_source_missing, sub.source))
     val series = if (sub.kind == SubscriptionKind.SERIES) stringResource(CoreRes.string.series_badge) else null
     val gap = sub.uploadGapMillis?.let { stringResource(SubscriptionsRes.string.subs_upload_gap, span(it)) }
-    MenuHeader(sub.name, listOfNotNull(series, source, gap).joinToString(" · "), categories.map { categoryLabelOrSourceName(it) }.joinToString(" · "))
+    MenuHeader(name, listOfNotNull(series, source, gap).joinToString(" · "), categories.map { categoryLabelOrSourceName(it) }.joinToString(" · "))
     OverflowItem(stringResource(SubscriptionsRes.string.subs_groups_menu), Icons.AutoMirrored.Outlined.Label) {
         close()
         events.onGroups(listOf(sub.key), null)

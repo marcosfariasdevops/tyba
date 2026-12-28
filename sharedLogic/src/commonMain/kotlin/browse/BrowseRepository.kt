@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SettingsDao
@@ -170,7 +171,7 @@ public class RoomBrowseRepository(
             if (cursor != null) fetch() else sourceCalls.cachedOrFetch(CacheEntry.explorePage(key, section)) { fetch() }
         },
         channels.distractions(),
-        channels.autoload(AutoloadList.EXPLORE),
+        prefs.pref(autoloadPref(AutoloadList.EXPLORE)),
         channels::sourceBusy,
         mediaLinks.sourceOrder(),
         pins.shelves,
@@ -187,7 +188,7 @@ public class RoomBrowseRepository(
         extensionSettingsChanged(),
     )
 
-    override fun searchSession(scope: CoroutineScope): SearchSession = SearchSession(scope, SearchCache(clock), { c, q, s, m, parts -> searchScopedWith(::fetchSearch, c, q, s, m, parts) }, channels.distractions(), channels.autoload(AutoloadList.SEARCH), channels::sourceBusy, ::recordSearch)
+    override fun searchSession(scope: CoroutineScope): SearchSession = SearchSession(scope, SearchCache(clock), { c, q, s, m, parts -> searchScopedWith(::fetchSearch, c, q, s, m, parts) }, channels.distractions(), prefs.pref(autoloadPref(AutoloadList.SEARCH)), channels::sourceBusy, ::recordSearch)
 
     override suspend fun suggestions(source: String, query: String): List<String> {
         val (ext, sid) = parseSourceKey(source)

@@ -6,12 +6,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfVolume
@@ -22,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.byEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -83,6 +87,34 @@ class SeriesBodyTest : UiTest() {
     @Test fun theToolsDecideWhatIsListedAndHow() {
         assertEquals(listOf("c3", "c2", "c1"), body(ContentRating.SAFE, EntryTools(EntryView(order = EntryOrder.NEWEST_FIRST))).listed())
         assertEquals(listOf("c3"), body(ContentRating.SAFE, EntryTools(EntryView("chapter 3"))).listed())
+    }
+
+    @Test fun playWaitsOnlyUntilTheFirstSectionAnswers() {
+        val graph = testGraph()
+        val sections = listOf(Section("s1", "S1", 1), Section("s2", "S2", 2))
+        fun page(section: String) = section to SectionPage(SectionWalk(graph.seriesRepository, "test", EntryRef("sr", "Show", section)))
+
+        fun awaits(vararg answered: String, shelved: Boolean = false, of: List<Section> = sections) = SeriesBody(
+            source = "test",
+            info = null,
+            comic = false,
+            shelved = shelved,
+            sections = of,
+            section = of.lastOrNull(),
+            terms = Terms.of(ContentType.PODCAST),
+            pages = answered.associate(::page),
+            progress = emptyMap(),
+            select = {},
+            more = {},
+            retry = {},
+            items = SeriesItemsUi(ItemStatuses.EMPTY, NoMenu, {}, emptyMap()) { _, _, _ -> },
+        ).awaitsFirst
+
+        assertEquals(true, awaits())
+        assertEquals(true, awaits("s2"), "another section's answer is not what Play starts")
+        assertEquals(false, awaits("s1"))
+        assertEquals(false, awaits(shelved = true), "a shelf has its own first entry")
+        assertEquals(false, awaits(of = emptyList()))
     }
 
     private fun season(n: Int, art: String?, kind: VolumeKind = VolumeKind.SOURCE) = ShelfVolume(

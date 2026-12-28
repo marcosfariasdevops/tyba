@@ -1,10 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.followRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requestHeadersFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readOrThrow
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.request
 import io.ktor.http.HttpHeaders
@@ -19,12 +21,25 @@ import okio.IOException
 import okio.Path
 import okio.Path.Companion.toPath
 import okio.buffer
-import okio.use
 
 /** Sidecar of [part] holding the full size (decimal text) of the file being fetched into it. */
 internal fun totalFile(part: Path): Path = (part.toString() + ".total").toPath()
 
 private const val RESTART = -1L
+
+private const val MAX_RETRY_AFTER_SECONDS = 86_400L
+
+/** The server answered with the error [status], and maybe said how long to wait. */
+internal class HttpStatusException(message: String, val status: Int, val retryAfterMillis: Long?) : IOException(message)
+
+/** The file on this device could not be written, which asking the server again would not mend. */
+internal class LocalFileException(message: String?, cause: Throwable?) : IOException(message, cause)
+
+private inline fun <T> onDisk(block: () -> T): T = try {
+    block()
+} catch (e: IOException) {
+    throw LocalFileException(e.message, e)
+}
 
 /**
  * Downloads [url] into [part], resuming from part's current length with a Range request, but only when it can prove
@@ -64,7 +79,7 @@ public suspend fun fetchTo(
                 reset()
                 return@followRedirects RESTART
             }
-            if (!resp.status.isSuccess()) throw IOException("HTTP ${resp.status.value} for $url")
+            if (!resp.status.isSuccess()) throw refusal(resp, url)
             val append = resp.status == HttpStatusCode.PartialContent
             if (append) {
                 val m = Regex("""bytes (\d+)-\d+/(\d+)""").matchEntire(resp.headers[HttpHeaders.ContentRange]?.trim() ?: "")
@@ -76,22 +91,27 @@ public suspend fun fetchTo(
                 // why: the size of this answer must never stand beside the start of the file that was there before
                 part.deleteQuietly()
                 val len = resp.contentLength()
-                if (len != null) sidecar.writeText(len.toString()) else sidecar.deleteQuietly()
+                if (len != null) onDisk { sidecar.writeText(len.toString()) } else sidecar.deleteQuietly()
             }
             val total = if (append) known else resp.contentLength()
             onAnswer(resp.request.url.toString(), total)
             val channel = resp.bodyAsChannel()
             withContext(ioDispatcher) {
-                part.openSink(append).buffer().use { out ->
+                val out = onDisk { part.openSink(append).buffer() }
+                try {
                     var done = if (append) have else 0L
                     val buf = ByteArray(64 * 1024)
                     while (true) {
                         val n = channel.readOrThrow(buf)
                         if (n < 0) break
-                        out.write(buf, 0, n)
+                        onDisk { out.write(buf, 0, n) }
                         done += n
                         onProgress(done, total)
                     }
+                    onDisk { out.close() }
+                } finally {
+                    // why: what arrived before a failure is written, for the next try to go on with
+                    runCatchingExceptions { out.close() }
                 }
             }
             val have2 = part.size()
@@ -101,4 +121,9 @@ public suspend fun fetchTo(
         if (r != RESTART) return r
     }
     error("unreachable: the second attempt starts from 0")
+}
+
+private fun refusal(resp: HttpResponse, url: String): IOException {
+    val seconds = resp.headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull()?.coerceIn(0, MAX_RETRY_AFTER_SECONDS)
+    return HttpStatusException("HTTP ${resp.status.value} for $url", resp.status.value, seconds?.times(1000))
 }

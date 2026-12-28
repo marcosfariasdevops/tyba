@@ -97,7 +97,7 @@ fun PlaylistMediaRow(ui: MediaItemUi, menu: ItemMenuEvents, layout: GridLayout, 
             }
         }
     }
-    channels?.let { ChannelListScreen(it, onDismiss = { channels = null }) }
+    channels?.let { ChannelListScreen(it, blurred, onDismiss = { channels = null }) }
 }
 
 private val PLAYLIST_GAP = 14.dp

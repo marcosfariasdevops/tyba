@@ -2,6 +2,8 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_palette">Cores</string>
     <string name="appearance_palette_hint">Dinâmico usa as cores do sistema no Android 12+ e no Linux, ou as do Tyba onde não houver</string>
+    <string name="appearance_cover_colours">Cores da capa nas páginas</string>
+    <string name="appearance_cover_colours_hint">Mostra a cor da capa atrás do cabeçalho da página</string>
     <string name="appearance_mode">Modo</string>
     <string name="appearance_layout">Layout</string>
     <string name="appearance_layout_hint">O botão de layout de cada tela altera esta mesma configuração</string>

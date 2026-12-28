@@ -85,6 +85,21 @@ class HelpButtonTest : UiTest() {
 
     @Test fun learnMoreOpensThePageAndClosesTheSheet() = runComposeUiTest { learnMoreCloses(desktop = false) }
 
+    private fun ComposeUiTest.learnMoreShowsDetails(desktop: Boolean) {
+        setContent { TestHost(testGraph(), shell = testShell(expanded = desktop), desktop = desktop) { HelpButton("Title", "Short", details = "The long explanation") } }
+        onNodeWithContentDescription(str(CoreRes.string.help_for, "Title")).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("help-learn-more").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-details").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("The long explanation").assertExists()
+        onNodeWithTag("help-details-close").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-details").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun learnMoreShowsTheLongTextFromTheTooltip() = runComposeUiTest { learnMoreShowsDetails(desktop = true) }
+
+    @Test fun learnMoreShowsTheLongTextFromTheSheet() = runComposeUiTest { learnMoreShowsDetails(desktop = false) }
+
     @Test fun noLearnMoreActionWithoutTheCallback() = runComposeUiTest {
         bare(desktop = true, learn = false, opened = intArrayOf(0))
         onNodeWithTag("help-learn-more").assertDoesNotExist()

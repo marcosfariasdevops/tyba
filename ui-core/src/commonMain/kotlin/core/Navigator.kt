@@ -10,9 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 
-/** What of the translations by AI Settings shows next: one [Entry] of the history, or the provider. */
+/** The page of the translations by AI that Settings shows next: the providers'. */
 sealed interface TranslationFocus {
-    data class Entry(val id: String) : TranslationFocus
     data object Provider : TranslationFocus
 }
 
@@ -85,10 +84,11 @@ class Navigator(
         moved()
     }
 
-    /** Opens Settings on [section]: its category's page, landed on the section's header (docs/ui.md). */
+    /** Opens Settings on [section]: its category's page, landed on the section's header (docs/ui.md). A page left open over Settings closes, as it would cover the section. */
     fun openSettings(section: SettingsSection) {
         settingsSection = section
         stack.switchTo(SettingsRoute)
+        stack.popToRoot()
         moved()
     }
 
@@ -98,9 +98,12 @@ class Navigator(
         openSettings(SettingsSection.AI)
     }
 
-    /** The Settings entry of the bar or rail: opens Settings where it was left. */
+    /** Opens the history of translations, on the translation [entry] when it is given; Back returns to the page that led to it. */
+    fun openTranslationHistory(entry: String? = null) = open(TranslationHistoryRoute(entry), singleTop = true)
+
+    /** The Settings entry of the bar or rail: opens Settings where it was left, or goes back from a page opened over it. */
     fun selectSettings() {
-        if (!inSettings) openSettings(settingsSection?.category)
+        if (inSettings) stack.popToRoot() else openSettings(settingsSection?.category)
     }
 
     /** Shows the Library on its Downloads. */

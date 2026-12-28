@@ -24,7 +24,8 @@
     <string name="rating_erotica">Erótico</string>
     <string name="rating_pornographic">Pornográfico</string>
     <string name="sfw_mode">Modo SFW</string>
-    <string name="sfw_mode_hint">Esconde por um tempo o que tem classificação acima de Sugestivo e as fontes adultas, sem mudar o limite. Também fica em Mais opções nas telas principais. Vale só para este dispositivo.</string>
+    <string name="sfw_mode_hint">Esconde por um tempo o que tem classificação acima de Sugestivo e as fontes adultas, sem mudar o limite. Também fica no topo dos filtros. Vale só para este dispositivo.</string>
+    <string name="sfw_filter_hint">Esconde conteúdo adulto no app todo</string>
     <string name="sfw_style">Com o modo SFW ativo</string>
     <string name="sfw_style_hint">Desfocar mantém o item na lista, com desfoque e um selo 18+. Ocultar tira o item de todas as listas.</string>
     <string name="sfw_turn_off">Desativar o modo SFW</string>
@@ -33,5 +34,9 @@
     <string name="gate_empty_sfw_off">Desativar o modo SFW</string>
     <string name="gate_empty_age">Tudo aqui está acima do seu limite de idade.</string>
     <string name="gate_empty_age_open">Configurações de classificação etária</string>
+    <plurals name="gate_left_out">
+        <item quantity="one">%1$d entrada oculta pelo modo SFW ou pelo limite de idade.</item>
+        <item quantity="other">%1$d entradas ocultas pelo modo SFW ou pelo limite de idade.</item>
+    </plurals>
     <string name="hidden_channels_unhide">Mostrar de novo</string>
 </resources>

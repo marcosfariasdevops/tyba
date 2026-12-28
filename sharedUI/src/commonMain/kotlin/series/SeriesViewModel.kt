@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.BookFileImport
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.importBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingUiState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -90,11 +91,12 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The dialogs and sheets of the series page that stay open across process death (a volume dialog holds a shelf's own objects, so it stays in the page). */
-internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER }
+internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER, LISTS }
 
 /**
  * The page's settings (docs/ui.md): its [density], the installed extensions ([sources]), the tracked type's score [scale], the work's language pick
@@ -131,7 +133,7 @@ internal data class SeriesUiState(
     val info: SeriesInfo? = null,
     val subscription: Subscription? = null,
     val tracked: TrackedWork? = null,
-    val allTracked: List<TrackedWork> = emptyList(),
+    val listNames: List<String> = emptyList(),
     val continuing: SeriesContinue? = null,
     val browsesTags: Boolean = false,
     val customCover: KeptImage? = null,
@@ -146,6 +148,8 @@ internal data class SeriesUiState(
     val items: SeriesItems = SeriesItems(),
     /** What the page of a torrent shows of it; null on any other page. */
     val torrent: TorrentPage? = null,
+    /** The saved works and the user's lists of them, for the dialog that picks this one's; null while it is closed. */
+    val library: TrackingUiState? = null,
 ) {
     /** The series is followed (a subscription of its kind). */
     val followed: Boolean get() = subscription?.kind == SubscriptionKind.SERIES
@@ -201,15 +205,21 @@ internal class SeriesViewModel(
     private val linking = handle.getMutableStateFlow<String?>(LINKING, null)
 
     // why: the open work loads again on each reload, and the old text stays until the new arrives (docs/library.md)
-    private val info: Flow<SeriesInfo?> = reloads.flatMapLatest { flow<SeriesInfo?> { emit(seriesRepository.info(source, seriesId)) } }.onStart { emit(null) }
+    // why: the stored header draws the page while the source is asked (docs/library.md); only the first load, so that a reload keeps what shows, its error too
+    private val info: Flow<SeriesInfo?> = reloads.withIndex().flatMapLatest { (load, _) ->
+        flow<SeriesInfo?> {
+            if (load == 0) seriesRepository.cachedInfo(source, seriesId)?.let { emit(it) }
+            emit(seriesRepository.info(source, seriesId))
+        }
+    }.onStart { emit(null) }
 
     private val data = combine(
         info,
         subscriptions.of(source, seriesId).onStart<Subscription?> { emit(null) },
         tracking.work(source, seriesId).onStart<TrackedWork?> { emit(null) },
-        tracking.works().onStart { emit(emptyList()) },
+        tracking.listNames().onStart { emit(emptyList()) },
         seriesRepository.seriesContinue(source, seriesId).onStart<SeriesContinue?> { emit(null) },
-    ) { i, s, t, all, c -> Data(i, s, t, all, c) }
+    ) { i, s, t, lists, c -> Data(i, s, t, lists, c) }
         // why: the page, the score scale and the language pick read one load, so a load asks the source once
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
 
@@ -256,9 +266,13 @@ internal class SeriesViewModel(
 
     private val torrent: Flow<TorrentPage?> = if (isTorrent) combine(flowOf(torrentLayer.available), torrents.torrent(seriesId), prefs.pref(TorrentsOnPref), torrentLayer.access, torrents.kept(seriesId), ::TorrentPage) else flowOf(null)
 
+    private val library: Flow<TrackingUiState?> = openDialogs.map { SeriesDialog.LISTS.name in it }.distinctUntilChanged().flatMapLatest { open ->
+        if (open) combine(tracking.savedWorks(), tracking.listMarks()) { saved, marks -> TrackingUiState(saved.works, ratings = saved.ratings, marks = marks, films = saved.films) } else flowOf(null)
+    }
+
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
-        SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
-    }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
+        SeriesUiState(d.info, d.subscription, d.tracked, d.listNames, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
+    }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }.combine(library.onStart { emit(null) }) { state, works -> state.copy(library = works) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
 
     // why: one for each creator, so that a reading and its failure are still there when the page is opened again after its flows stopped
     private val channelWorks = mutableMapOf<String, ChannelWorks>()
@@ -415,7 +429,7 @@ internal class SeriesViewModel(
 
     /** Follows [series] into the groups [groupIds] and the new groups [names]; it does not save it in the library. */
     suspend fun follow(series: Series, groupIds: Set<Long>, names: List<String>) {
-        seriesRepository.followSeries(source, series, groupIds, names)
+        seriesRepository.followSeries(source, series, groupIds, names, awaitFetch = false)
     }
 
     /** Stops following; a work saved in the library stays there. */
@@ -429,6 +443,16 @@ internal class SeriesViewModel(
     /** Saves the work in the library as [row]. It follows nothing: that is [follow]'s. */
     fun save(row: TrackedWork) {
         viewModelScope.launch { tracking.save(row) }
+    }
+
+    /** Puts [row] in the user's list [list] or takes it out; a work not in the library yet is saved there as [row]. */
+    fun setInList(row: TrackedWork, list: String, inList: Boolean) {
+        viewModelScope.launch { tracking.setInList(row, list, inList) }
+    }
+
+    /** Makes the list [name], unless it is there, and puts [row] in it, as [setInList] does. */
+    fun addToNewList(row: TrackedWork, name: String) {
+        viewModelScope.launch { tracking.setInList(row, tracking.createList(name), true) }
     }
 
     /** Takes the work out of the library; it stays followed when it was. */
@@ -502,7 +526,7 @@ internal class SeriesViewModel(
     /** The volume dialogs' changes. */
     val volumeEvents: VolumeEvents = VolumeEvents(::addVolume, ::updateVolume, ::moveToVolume, ::group, ::replaceVolumes, ::restoreVolumes)
 
-    private data class Data(val info: SeriesInfo?, val subscription: Subscription?, val tracked: TrackedWork?, val allTracked: List<TrackedWork>, val continuing: SeriesContinue?)
+    private data class Data(val info: SeriesInfo?, val subscription: Subscription?, val tracked: TrackedWork?, val listNames: List<String>, val continuing: SeriesContinue?)
 
     private data class Extras(val browsesTags: Boolean, val customCover: KeptImage?, val hasCopy: Boolean, val reload: Int, val refreshing: Boolean, val rating: ContentRating? = null)
 

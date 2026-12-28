@@ -89,6 +89,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
@@ -115,7 +116,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_open_in_browser
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import kotlinx.coroutines.flow.map
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -159,7 +159,7 @@ internal fun MediaViewerHeader(channel: MediaChannel?, stop: MediaStop?, viewing
 /** "Today, 10:42 · 3 of 8"; the place is that in its album. */
 @Composable
 private fun whenAndWhere(stop: MediaStop): String {
-    val zone = remember { TimeZone.currentSystemDefault() }
+    val zone = remember { systemTimeZone() }
     val day = remember(stop.post) { groupByDay(listOf(stop.post), Clock.System.todayIn(zone), zone) { it.publishedAtMillis }.first().first }
     val time = dayLabel(day) + ", " + clockTime(stop.post.publishedAtMillis)
     return if (stop.count == 1) time else time + " · " + stringResource(SubscriptionsRes.string.viewer_position, stop.position, stop.count)

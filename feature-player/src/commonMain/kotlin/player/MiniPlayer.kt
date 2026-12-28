@@ -20,31 +20,24 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AudioOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingLines
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingPicture
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeekBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_loading
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.miniplayer_close
@@ -60,7 +53,6 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
     val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value ?: return
-    val context = LocalPlatformContext.current
     val st by player.platform.engine.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val loading = stringResource(CoreRes.string.a11y_sr_loading)
@@ -69,18 +61,10 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
             if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), onSeek = {}, compact = true, source = np.item.source)
             Row(Modifier.fillMaxWidth().height(64.dp).clickable(onClickLabel = stringResource(CoreRes.string.shell_open_player), role = Role.Button) { player.expanded = true }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(112.dp).aspectRatio(16f / 9f)) {
-                    // The desktop renderer needs a composed surface to keep drawing video.
-                    if (!np.audioOnly) {
-                        player.platform.VideoSurface(Modifier.matchParentSize())
-                    } else {
-                        AsyncImage(rememberBranded(np.item).thumbnail?.let { sourceImageModel(context, it, np.item.source) }, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
-                    }
+                    PlayingPicture(player, np, Modifier.matchParentSize())
                     if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(4.dp), label = false)
                 }
-                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                    creatorLine(np.item)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
-                }
+                PlayingLines(np, MaterialTheme.typography.bodyMedium, Modifier.weight(1f).padding(horizontal = 8.dp))
                 Tip(stringResource(if (st.playing) CoreRes.string.miniplayer_pause else CoreRes.string.miniplayer_play)) {
                     IconButton({ player.controller.togglePlay() }) {
                         if (st.buffering) {

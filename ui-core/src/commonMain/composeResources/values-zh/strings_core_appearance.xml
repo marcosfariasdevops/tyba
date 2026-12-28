@@ -2,6 +2,8 @@
     <string name="appearance_theme">主题</string>
     <string name="appearance_palette">颜色</string>
     <string name="appearance_palette_hint">动态：在 Android 12+ 和 Linux 上使用系统颜色，没有时使用 Tyba 颜色</string>
+    <string name="appearance_cover_colours">页面的封面颜色</string>
+    <string name="appearance_cover_colours_hint">在页面标题后显示封面颜色</string>
     <string name="appearance_mode">模式</string>
     <string name="appearance_layout">布局</string>
     <string name="appearance_layout_hint">各页面上的布局按钮修改的是同一设置</string>

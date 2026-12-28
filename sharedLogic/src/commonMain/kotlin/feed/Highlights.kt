@@ -34,7 +34,8 @@ public enum class HighlightKind { SERIES, COMICS, MUSIC, PODCASTS, BOOKS, AUDIOB
  * One highlighted subscription in a group: [newItems] recent pending Inbox entries, the newest from [newestMillis], drawn with [cover] (its newest pending
  * thumbnail, else its avatar; its avatar first in Series, whose tiles are portrait covers) and [avatar] (its subscription avatar, distinct from the cover so a channel shows it);
  * [paused] whether it stopped posting for more than three of its gaps. When [blurred] (every one of those entries is blurred by the content gate) there is no
- * cover at all, not even the avatar, and the name is drawn masked, as the Comics card does.
+ * cover at all, not even the avatar, and the name is drawn masked, as the Comics card does. [workType] is the type of the series that was followed, whose [name] is a
+ * title; null for a channel.
  */
 public data class HighlightEntry(
     val key: SubKey,
@@ -45,6 +46,7 @@ public data class HighlightEntry(
     val blurred: Boolean = false,
     val paused: Boolean = false,
     val avatar: String? = null,
+    val workType: ContentType? = null,
 )
 
 /** The highlighted subscriptions of one [kind]. */
@@ -118,6 +120,7 @@ private fun HighlightedWork.entry(nowMillis: Long): HighlightEntry {
         blurred = blurred,
         paused = isPaused(subscription.uploadGapMillis, newestUploadMillis, nowMillis),
         avatar = if (blurred) null else subscription.avatar,
+        workType = dominantType.takeIf { subscription.kind == SubscriptionKind.SERIES },
     )
 }
 

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Silent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
@@ -49,7 +50,7 @@ class SilentSourceTest {
 
     private suspend fun TestGraph.sub(source: String, i: Int): Subscription = assertNotNull(db.subscriptions().get(source, "c$i"))
 
-    private suspend fun TestGraph.stats(source: String): SourceStats = sourceCalls.sourceStats(source).first()
+    private suspend fun TestGraph.stats(source: String): SourceStats = prefs.pref(sourceStatsPref(source)).first()
 
     private suspend fun TestGraph.nextRound(mode: RefreshMode = RefreshMode.ALL): RefreshResult {
         now += 60_000

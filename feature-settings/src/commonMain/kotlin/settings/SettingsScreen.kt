@@ -52,7 +52,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InnerPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LandingAnnouncement
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalInnerPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -65,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SideListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
@@ -92,7 +92,7 @@ private fun CategoryContent(model: SettingsModel, category: SettingsCategory, se
     }
 
     SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.NOTIFICATIONS,
-    SettingsCategory.INTEGRATIONS, SettingsCategory.DOWNLOADS, SettingsCategory.DEVICES, SettingsCategory.NETWORK,
+    SettingsCategory.INTEGRATIONS, SettingsCategory.AI, SettingsCategory.DOWNLOADS, SettingsCategory.DEVICES, SettingsCategory.NETWORK,
     -> SectionsPage(model, category, section, slots, onSection)
 }
 
@@ -183,7 +183,7 @@ fun SettingsScreen(
     // why: on one pane the list leaves the composition while a page shows, so its place is kept here for Back to return to
     val listScroll = rememberScrollState()
 
-    CompositionLocalProvider(LocalTranslationSettings provides { koinViewModel<TranslationSettingsViewModel>() }, LocalSettingFocus provides focus, LocalInnerPage provides inner) {
+    CompositionLocalProvider(LocalTranslationModels provides TranslationModels({ koinViewModel() }, { koinViewModel() }), LocalSettingFocus provides focus, LocalInnerPage provides inner) {
         Box(Modifier.endsWait(focus)) {
             ListDetail(
                 selected = section,
@@ -199,10 +199,10 @@ fun SettingsScreen(
                 list = { pane ->
                     Column(Modifier.fillMaxSize().barScroll(scroll)) {
                         AppBar(title, onBack, search = searchSpec, scroll = scroll, container = if (pane.twoPane) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface) {
-                            // why: the bar leaves its actions half the margin; with none the field ends as far from the edge as it starts
-                            Spacer(Modifier.width(Spacing.sm))
+                            // why: the bar leaves its actions half the margin; the field ends as far from the edge as it starts, and beside a page where the cards under it do with a mouse
+                            Spacer(Modifier.width(if (pane.twoPane) Spacing.md else Spacing.sm))
                         }
-                        CategoryList(category.takeIf { pane.twoPane }, listScroll, if (pane.twoPane) maxOf(Spacing.sm, pane.handleReach) else Spacing.lg) { c ->
+                        CategoryList(category.takeIf { pane.twoPane }, listScroll, if (pane.twoPane) maxOf(Sizes.listGutter, pane.handleReach) else Spacing.lg) { c ->
                             if (c != category || !pane.twoPane) onSection(c.sections.first())
                         }
                     }
@@ -290,7 +290,7 @@ private fun CategoryList(picked: SettingsCategory?, scroll: ScrollState, end: Dp
             }
         }
     }
-    ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+    SideListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
 }
 
 private val CategoryGroup.tone: SectionTone

@@ -112,7 +112,7 @@ flowchart LR
 
 ### EPUB parsing
 
-- Read with `java.util.zip` (random access) and ksoup. EPUB 2 and 3: spine order; table of contents from the navigation document, else the NCX, else the spine; cover from `cover-image`, else the `cover` meta; `page-progression-direction="rtl"` turns paged mode right to left.
+- Read with ksoup over Okio's zip file system (`openZip`), which reads an entry from the file when it is asked for; the central directory's record count is checked before that. EPUB 2 and 3: spine order; table of contents from the navigation document, else the NCX, else the spine; cover from `cover-image`, else the `cover` meta; `page-progression-direction="rtl"` turns paged mode right to left.
 - Refused with a message: DRM (a rights.xml in META-INF, or `encryption.xml` listing anything but IDPF or Adobe font obfuscation), fixed layout (`rendition:layout` `pre-paginated`), a file that is not a zip, with no container, no package or an empty spine, an EPUB over 100 MB, a content document over 16 MB uncompressed, or more than 10,000 archive entries. The EPUB parser and the FB2 parser have fuzz targets.
 
 ### Renderer
@@ -134,7 +134,7 @@ flowchart LR
 
 Open **Read aloud** from the top bar, or its More options, to start at the current sentence, change the speed, or set a sleep timer. The reader highlights the sentence and follows it through the book. Pausing and resuming restarts the current sentence. Choose the end of the current chapter or 15, 30, or 60 minutes for the timer.
 
-Read aloud uses an installed offline Android voice for the book’s language, or the device language when the book has none. It continues with the screen locked and offers play, pause and stop in the media notification. Starting read aloud pauses Tyba’s media player. If another app or Tyba’s player takes over the audio, resume read aloud manually. Closing the book stops playback.
+Read aloud uses an installed offline Android voice for the book’s language, or the device language when the book has none. It continues with the screen locked and offers play, pause and stop in the media notification, which does not name a book that [SFW mode](player.md#what-plays-under-the-content-gate) masks. Starting read aloud pauses Tyba’s media player. If another app or Tyba’s player takes over the audio, resume read aloud manually. Closing the book stops playback.
 
 ### Watch together
 

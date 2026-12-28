@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -45,9 +46,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiTitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderDraft
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationEndpoint
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.sourceAiPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -60,8 +61,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.emptyQueue
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.testSeriesViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.HistoryLinks
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TranslationHistoryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -79,9 +80,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 /** docs/ui.md, text translated by AI: the icon beside a work's name and its menu, and the mark and the menu of a card. */
@@ -116,7 +119,7 @@ globalThis.extension = {
         it.prefs.set(AiEnabledPref, true)
         it.prefs.set(KeptLanguagesPref, "pt")
         it.prefs.set(OtherLanguagesPref, "pt-BR")
-        it.get<TranslationProvider>().configure(TranslationEndpoint("http://127.0.0.1:11434/v1", "m1", name = "Home server"))
+        it.get<TranslationProviders>().save(ProviderDraft(name = "Home server", baseUrl = "http://127.0.0.1:11434/v1", model = "m1"))
         val manifest = """{"id":"c.ext","name":"Harbor","version":"1.0.0","minApi":"2.2.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         it.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test"))
     }
@@ -151,8 +154,20 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(title("Lighthouse PT"), 5_000)
     }
 
+    @Test fun onAWidePageTheIconIsBesideTheTitleOnItsCard() = runComposeUiTest(1440, 900) {
+        showSeries(graph())
+        waitUntilAtLeastOneExists(title("Lighthouse PT"), 10_000)
+        onNode(icon("Translated by AI, change language") and hasAnyAncestor(hasTestTag("detail-header-card"))).assertExists()
+        val name = onNodeWithTag("detail-title").getUnclippedBoundsInRoot()
+        val action = onNodeWithTag("translate-action").getUnclippedBoundsInRoot()
+        assertTrue(action.left >= name.right && action.top < name.bottom && action.bottom > name.top, "title $name, icon $action")
+        pick("English")
+        waitUntilAtLeastOneExists(title("Lighthouse"), 5_000)
+    }
+
     @Test fun aboutSaysWhoTranslatedAndLeadsToTheHistory() = runComposeUiTest(420, 2000) {
-        val shell = testShell()
+        val stack = NavState()
+        val shell = testShell(stack = stack)
         val graph = graph()
         showSeries(graph, shell)
         waitUntilAtLeastOneExists(title("Lighthouse PT"), 10_000)
@@ -160,8 +175,7 @@ globalThis.extension = {
         listOf("Lighthouse", "Original · English", "Lighthouse PT", "AI translation · Portuguese (Brazil)", "Home server", "m1").forEach { onNode(hasText(it) and hasAnyAncestor(hasTestTag("about-translation"))).assertExists() }
         onNodeWithText("See in the history").performClick()
         val entry = graph.db.translationHistory().page(field = "title", limit = 10, offset = 0).first { it.workId == "m" }
-        assertEquals(entry.id, assertIs<TranslationFocus.Entry>(shell.nav.translationFocus).id)
-        assertEquals(SettingsSection.AI, shell.nav.settingsSection)
+        assertEquals(TranslationHistoryRoute(entry.id), stack.top)
     }
 
     @Test fun neverForASourceStopsItAndCanBeAllowedAgain() = runComposeUiTest(420, 2000) {
@@ -310,16 +324,13 @@ globalThis.extension = {
 
     @Test fun aLinkToATranslationOpensItInTheHistory() = runComposeUiTest(390, 1600) {
         val graph = graph()
-        val shell = testShell()
-        val entry = TranslationHistory("t1", "c.ext", "v", "item", "title", "Low water", "Low water", "en", "pt-BR", 1_600_000_000_000, "Home server", "m1", null, null, "Maré baixa")
+        val entry = TranslationHistory("t1", "c.ext", "v", "item", "title", "Low water", "Low water", "en", "pt-BR", 1_600_000_000_000, "Home server", "m1", null, null, "Maré baixa", "p1")
         graph.db.translationHistory().record(entry, "key")
-        shell.nav.openTranslation(TranslationFocus.Entry("t1"))
         setContent {
-            TestHost(graph, shell = shell) { SettingsScreen(shell.nav.settingsSection, { shell.nav.settingsSection = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) }
+            TestHost(graph) { TranslationHistoryScreen(koinViewModel { parametersOf(TranslationHistoryRoute("t1")) }, {}, HistoryLinks({}, {})) }
         }
         waitUntilAtLeastOneExists(hasText("Home server"), 10_000)
         onAllNodes(hasText("Maré baixa")).onFirst().assertExists()
-        assertEquals(null, shell.nav.translationFocus)
     }
 
     @Test fun aPageTheGateHidesSendsNothing() = runComposeUiTest(420, 2000) {

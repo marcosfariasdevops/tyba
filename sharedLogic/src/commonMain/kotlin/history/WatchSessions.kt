@@ -43,6 +43,8 @@ public data class ChannelStats(
     val items: Int,
     val lastWatchedAtMillis: Long,
     val mediaLinkId: Long? = null,
+    /** The content gate blurs one of its sessions, so its [name] is not to be read. */
+    val blurred: Boolean = false,
 ) {
     /** Tells rows apart in a list: "link/<id>" for a media link row, else "<source>/<creatorId>". */
     val key: String get() = mediaLinkId?.let { "link/$it" } ?: "$source/$creatorId"
@@ -59,9 +61,9 @@ public data class WatchStats(
 
 /**
  * [sessions] summed per channel and per day in [zone]. A subscription in media links counts under the oldest of them ([links], by creation
- * time then id), so each session counts once and the shares add up to the whole (ADR 0006).
+ * time then id), so each session counts once and the shares add up to the whole (ADR 0006). A channel with a session [blurred] says so.
  */
-public fun watchStats(sessions: List<WatchSession>, zone: TimeZone, links: MediaLinks = MediaLinks.EMPTY): WatchStats {
+public fun watchStats(sessions: List<WatchSession>, zone: TimeZone, links: MediaLinks = MediaLinks.EMPTY, blurred: (WatchSession) -> Boolean = { false }): WatchStats {
     // why: MediaLinks keeps its links ordered by creation time then id, so the first one a key is in is its oldest
     fun creatorOf(s: WatchSession) = s.creatorId?.let { links.of(SubKey(s.source, it)).firstOrNull() }
     val channels = sessions.groupBy { s -> creatorOf(s)?.id ?: (s.source to s.creatorId) }.map { (_, rows) ->
@@ -75,6 +77,7 @@ public fun watchStats(sessions: List<WatchSession>, zone: TimeZone, links: Media
             rows.distinctBy { it.source to it.itemId }.size,
             rows.maxOf { it.endedAtMillis },
             creator?.id,
+            rows.any(blurred),
         )
     }.sortedWith(compareByDescending<ChannelStats> { it.watchedMillis }.thenByDescending { it.lastWatchedAtMillis })
     val days = sessions.groupBy { localDateOf(it.startedAtMillis, zone) }

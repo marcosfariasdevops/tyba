@@ -62,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
@@ -75,8 +76,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.Volume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
@@ -86,6 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.CoverViewer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageTitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -157,8 +160,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.OtherFiles
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.RemoveTorrentDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentWait
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.AddToListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.lists
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_toc
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
@@ -166,7 +171,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
@@ -214,6 +218,7 @@ internal fun SeriesScreen(
         remember(series) { series?.titleLanguageInput() },
         titleLanguage,
         sourceLabel(route.source, settings.sources.installed.orEmpty()),
+        remember(series) { series?.let { WorkInfo(it.type, it.poster, it.url, it.contentRating, creatorId = it.creator?.id, creatorName = it.creator?.name) } },
         visible = state.visibility(route.source) == ContentVisibility.SHOW,
     )
     // why: who asks for the title of a work wants its list too, where titles are translated on demand
@@ -422,18 +427,24 @@ internal fun SeriesScreen(
     }
     if (state.shows(SeriesDialog.EDIT)) {
         series?.let { s ->
-            val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).toString() }
+            val today = remember { Clock.System.todayIn(systemTimeZone()).toString() }
             LibraryDialog(
                 tracked ?: viewModel.newWork(s),
                 scale = scale,
                 today = today,
-                tags = trackTags(state.allTracked),
+                tags = state.listNames,
                 onSave = viewModel::save,
                 onRemove = if (tracked != null) ({ viewModel.show(SeriesDialog.REMOVE_TRACKING) }) else null,
                 onDismiss = { viewModel.hide(SeriesDialog.EDIT) },
                 masked = blurred,
             )
         }
+    }
+    if (state.shows(SeriesDialog.LISTS)) {
+        val gate = LocalContentGate.current
+        val lists = remember(state.library, gate) { state.library?.lists(gate) }
+        val row = tracked ?: series?.let(viewModel::newWork)
+        if (lists != null && row != null) AddToListDialog(lists, tracked?.tagList.orEmpty().toSet(), { list, on -> viewModel.setInList(row, list, on) }, { viewModel.addToNewList(row, it) }) { viewModel.hide(SeriesDialog.LISTS) }
     }
     if (state.shows(SeriesDialog.REMOVE_TRACKING)) {
         ConfirmDialog(

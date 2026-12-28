@@ -48,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
@@ -99,7 +100,7 @@ fun WorkGroupCard(
     val visibility = rememberVisibility(item)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
-    val name = rememberWorkText(item.source, item.entry?.seriesId, group.title, visible = !blurred)
+    val name = rememberWorkText(item.source, item.entry?.seriesId, group.title, item.seriesInfo(group.poster), visible = !blurred)
     val interaction = remember { MutableInteractionSource() }
     // why: a group stands for its series, so its cover has the series' shape: a poster for videos too, a square for audio
     val artShape = cardShape(group.contentType, ItemKind.SERIES)

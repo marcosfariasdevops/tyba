@@ -24,7 +24,8 @@
     <string name="rating_erotica">色情</string>
     <string name="rating_pornographic">成人露骨</string>
     <string name="sfw_mode">SFW 模式</string>
-    <string name="sfw_mode_hint">暂时隐藏分级高于“暗示”的内容和成人来源，无需更改分级上限。主要界面的“更多选项”中也有此开关。仅对本设备生效。</string>
+    <string name="sfw_mode_hint">暂时隐藏分级高于“暗示”的内容和成人来源，无需更改分级上限。筛选条件顶部也有此开关。仅对本设备生效。</string>
+    <string name="sfw_filter_hint">在整个应用中隐藏成人内容</string>
     <string name="sfw_style">开启 SFW 模式时</string>
     <string name="sfw_style_hint">“模糊”会让条目留在列表中，并加上模糊和 18+ 标记；“隐藏”会把它从所有列表中移除。</string>
     <string name="sfw_turn_off">关闭 SFW 模式</string>
@@ -33,5 +34,8 @@
     <string name="gate_empty_sfw_off">关闭 SFW 模式</string>
     <string name="gate_empty_age">这里的内容全部超出了你的年龄限制。</string>
     <string name="gate_empty_age_open">年龄分级设置</string>
+    <plurals name="gate_left_out">
+        <item quantity="other">SFW 模式或年龄限制隐藏了 %1$d 个条目。</item>
+    </plurals>
     <string name="hidden_channels_unhide">重新显示</string>
 </resources>

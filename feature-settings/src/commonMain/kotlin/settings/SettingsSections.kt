@@ -30,7 +30,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslationFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import org.jetbrains.compose.resources.stringResource
 
@@ -81,12 +80,11 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
     }
     val nav = LocalShell.current.nav
     val translation = nav.translationFocus
-    // why: a link to one translation or to the provider opens that page over the section's own
+    // why: a link to the provider opens its page over the section's own
     DisposableEffect(translation) {
         if (translation != null && section == SettingsSection.AI) {
-            open.value = InPlace.AI + (if (translation is TranslationFocus.Entry) AiPage.HISTORY else AiPage.PROVIDER).name
-            // why: the history takes the entry itself
-            if (translation is TranslationFocus.Provider) nav.translationFocus = null
+            open.value = InPlace.AI + AiPage.PROVIDER.name
+            nav.translationFocus = null
         }
         onDispose {}
     }

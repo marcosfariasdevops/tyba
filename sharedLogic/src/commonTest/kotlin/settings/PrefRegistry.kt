@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.AnimationsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionIntensityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionScopePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CoverColoursPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GesturesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
@@ -231,15 +232,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LegacyScoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingSeededPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmFactsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.listMarkPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.viewMarkPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDailyLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDescriptionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiLengthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiMeteredPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiTitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiUsagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationInUsePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProvidersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.sourceAiPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.translationHealthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.translationKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
@@ -258,7 +266,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.startViewPref
  */
 internal val CoreFamilies: Set<String> = setOf(
     "AiPreferencesKt.sourceAiPref",
-    "AudiobooksKt.remoteSyncPref", "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
+    "AiPreferencesKt.translationHealthPref",
+    "AiPreferencesKt.translationKeyPref",
+    "FilmsKt.filmFactsPref", "ListMarkKt.listMarkPref", "ListMarkKt.viewMarkPref", "AudiobooksKt.remoteSyncPref", "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "ReaderKt.workReaderPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
     "SavedViewRepositoryKt.savedViewPref", "SavedViewRepositoryKt.savedViewOrderPref", "SavedViewRepositoryKt.startViewPref",
     "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SeriesChoicesKt.seriesPref", "SeriesChoicesKt.seriesQualityPref", "SeriesChoicesKt.seriesSubtitlesPref", "SeriesChoicesKt.seriesAudioPref", "SeriesChoicesKt.seriesSpeedPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref", "ContentLanguageKt.sourceTitlesLanguagePref", "TitlesReloadKt.titlesStaleBeforePref", "TitlesReloadKt.titlesSeenLanguagePref",
@@ -267,7 +277,7 @@ internal val CoreFamilies: Set<String> = setOf(
 
 internal val AllPrefs: List<Pref<*>> by lazy {
     listOf(
-        ThemePalettePref, ThemeModePref,
+        ThemePalettePref, ThemeModePref, CoverColoursPref,
         HighContrastPref, AnimationsPref, ColorCorrectionPref, ColorCorrectionIntensityPref, ColorCorrectionScopePref,
         UiLayoutPref, GesturesPref, SystemVolumePref, SystemBrightnessPref,
         MeteredQualityPref, MeteredAudioQualityPref, MeteredImagesOffPref,
@@ -280,7 +290,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         NewUploadsPref, NotifyForPref, BackgroundCheckPref, BackgroundRefreshPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref, BrowseShelvesPref, BrowseSourcePinsPref, BrowseLocalShelvesPref, BrowseLocalSourcePinsPref, BrowseShelfLabelsPref, BrowseTypePref, BrowseChannelsPref, MediaLayoutPref, FeedKindPref, FeedStartPref, AlsoNewPref, FeedTextsComposedPref,
         CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref, HideMembersOnlyPref, HiddenWordsPref, HiddenChannelsPref,
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref, DownloadAheadPref, DeleteReadPref, SaveThumbnailVariantsPref,
-        rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), extensionSecretPref(SAMPLE_ID, "password"), commentsPref(SAMPLE_ID), webViewCookiesPref(SAMPLE_ID), webViewUserAgentPref(SAMPLE_ID),
+        filmFactsPref(SAMPLE_ID, SAMPLE_ID), listMarkPref(SAMPLE_ID), viewMarkPref(SAMPLE_ID), rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), extensionSecretPref(SAMPLE_ID, "password"), commentsPref(SAMPLE_ID), webViewCookiesPref(SAMPLE_ID), webViewUserAgentPref(SAMPLE_ID),
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref, DohTrustedUrlPref, DohActivePref, TunnelOnPref, TunnelServersPref, TunnelCurrentPref,
         TunnelSourcePref, TunnelProviderPref, TunnelRelaysPref, TunnelFilterPref, TunnelFreeOnlyPref, TunnelProviderCurrentPref, TunnelRotateVideoPref,
@@ -289,8 +299,9 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ReaderPlayerTuckPref, ShortcutsPref,
         TorrentsOnPref, TorrentsRoutedOnlyPref, TorrentsWifiOnlyPref, TorrentSpacePref, TorrentRatioPref,
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
-        AiDailyLimitPref, AiLengthPref, AiUsagePref, sourceAiPref(SAMPLE_ID),
-        AiEnabledPref, AiTitlesPref, AiDescriptionsPref, TranslationAccountPref, TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
+        AiDailyLimitPref, AiLengthPref, AiMeteredPref, AiUsagePref, sourceAiPref(SAMPLE_ID),
+        TranslationProvidersPref, TranslationInUsePref, translationKeyPref("sample-1"), translationHealthPref("sample-1"),
+        AiEnabledPref, AiTitlesPref, AiDescriptionsPref, TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
     ) +
         ViewSurface.entries.flatMap { listOf(savedViewPref(it, SAMPLE_ID), savedViewOrderPref(it), startViewPref(it)) } +
         SyncType.entries.map { it.onPref } +

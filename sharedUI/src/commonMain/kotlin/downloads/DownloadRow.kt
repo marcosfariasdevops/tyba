@@ -51,12 +51,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -82,7 +80,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GatedTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenu
@@ -98,14 +98,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.onSecondaryClick
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberWorkText
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_again
@@ -127,7 +125,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_read
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_show
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_open
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -159,7 +156,7 @@ internal fun ItemDownloadRow(e: DownloadEntry, shown: MediaItemUi?, layout: RowL
     val done = e.status == DownloadStatus.DONE
     val who = if (inSeries) e.entry?.let { entryLabel(Terms.of(e.type), it.section, it.number) } else creatorLine(item)
     val play = playAction(e.type.readable) { onPlay(item) }
-    val text = rememberCardText(item, rememberBranded(item).title)
+    val text = rememberCardText(item, rememberBranded(item).title, visible = !blurred)
     RowCard(
         cover = { RowCover(rememberThumbnailCandidates(item), e.type, item.cardShape, e.source, blurred, ui.pinnedThumbnail) },
         title = text.title,
@@ -190,19 +187,6 @@ internal fun rememberVisibility(s: SeriesDownloads): ContentVisibility {
     }
 }
 
-/** A title that reads as dots while it is [blurred]. */
-@Composable
-internal fun GatedTitle(title: String, blurred: Boolean, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = 2) {
-    val label = stringResource(CoreRes.string.sfw_blurred)
-    Text(
-        if (blurred) title.masked() else title,
-        modifier.sfwBlur(blurred).then(if (blurred) Modifier.semantics { contentDescription = label } else Modifier),
-        style = style,
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
 /** The downloads of a series as one row: how many are there, what is still going on, and one button for all of them, which plays the first one left to see once nothing is. */
 @Composable
 private fun SeriesDownloadRow(s: SeriesDownloads, items: Map<String, MediaItemUi>, layout: RowLayout, events: DownloadsEvents, onPlay: (PlayItem) -> Unit, onOpen: (SeriesDownloads) -> Unit, modifier: Modifier) {
@@ -215,7 +199,7 @@ private fun SeriesDownloadRow(s: SeriesDownloads, items: Map<String, MediaItemUi
     val next = remember(s, items) { s.next { items[it.key]?.status?.watched == true } }
     val play = next?.let { e -> playAction(s.type.readable) { onPlay(e.toPlayItem()) } }
     val open = ItemAction(stringResource(CoreRes.string.entries_show, stringResource(Terms.of(s.type).entry.titleRes())), Icons.AutoMirrored.Filled.List) { onOpen(s) }
-    val name = rememberWorkText(s.source, first.entry?.seriesId, s.title, visible = visibility == ContentVisibility.SHOW)
+    val name = rememberWorkText(s.source, first.entry?.seriesId, s.title, item.seriesInfo(s.cover), visible = visibility == ContentVisibility.SHOW)
     RowCard(
         cover = { RowCover(listOfNotNull(s.cover), s.type, cardShape(s.type, ItemKind.SERIES), s.source, visibility == ContentVisibility.BLUR) },
         title = name.title,

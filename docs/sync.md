@@ -48,7 +48,10 @@ A removed device stays out: its `sync_removed` row is synced, so every member dr
 - Triggers are installed when the database opens and reconciled with the rows when stale. A tombstone is logged before the row goes, and a winning parent re-logs its children. History-like tables seed at their own time. Retention deletes are local and leave no tombstone.
 - `feed_items.firstSeenAtMillis` is stable on one device across refreshes, and a peer's later feed row replaces it like any other column. The title, channel and series title of a feed row are stored in Unicode normal form C whatever form the peer sent; composing them is not a change and keeps the row's timestamp.
 - Rows that only the author rule cannot settle wait at timestamp -1, unsent, until reviewed (see [What each device syncs](#what-each-device-syncs)).
-- User groups, user playlists and playlist folders with the same trimmed, case-insensitive name merge into the row with the smaller id, with children moved and unioned. Bookmarks and media links are not merged by name. A peer's deletion of such a row waits for the last page; when a same-named row with a smaller id is here by then, the row merges into it instead, so children the peer never had, because its sync was interrupted, are kept. Any other edit racing a same-name merge goes the way of an edit racing a delete.
+- User groups, user playlists and playlist folders with the same trimmed, case-insensitive name merge into the row with the smaller id, with children moved and unioned. Bookmarks and media links are not merged by name. A peer's deletion of such a row waits for the last page; when a same-named row with a smaller id is here by then, the row merges into it instead, so children the peer never had, because its sync was interrupted, are kept.
+- A merge gives the row that stays the timestamp of the one merged into it, when that is later, and does the same for a child both had. So a deletion made before the merged row was last changed loses on every device, by the ordinary rule: the person who deleted never saw what the list now holds. What it held before the deletion may come back with it. A deletion made later still wins, and one made on a device that has seen the merge is always later. Clocks that disagree decide only between devices that had not heard of each other, as for any edit. The timestamp is not the time of the merge, since each device merges at its own moment. An edit of either row (a rename, a rule) that the merging device had not heard of can lose to the merge.
+- When a peer's deletion of a group, playlist or folder is applied, the tombstones of its children older than the deletion carry the deletion's time, not the time it was applied, so they do not beat a child that a merge elsewhere kept.
+- A row whose parent was deleted here is set aside in the log (`Orphans.kt`): not in its table and not sent. A peer that edits the parent before it hears of the deletion brings the parent back, and the rows set aside come back with it; its log does not send them again. They are dropped with the tombstones after 90 days. A row whose parent was never here is not kept.
 - A switch off past the tombstone lifetime cannot trust the local copy, so the type is re-pulled in full.
 
 How one row change travels from a write on this device to a peer's table.
@@ -67,7 +70,7 @@ flowchart TD
   R -- "no" --> K["Local row kept"]
   R -- "yes" --> A["Apply: write the row, or a tombstone<br/>kept 90 days (TOMBSTONE_MAX_AGE_MILLIS)"]
   A --> N{"Last page of the pull?"}
-  N -- "yes" --> M["mergeSameNamed for groups, playlists, folders:<br/>smaller id wins, children moved and unioned"]
+  N -- "yes" --> M["mergeSameNamed for groups, playlists, folders:<br/>smaller id wins, children moved and unioned,<br/>the later timestamp of the two kept"]
   N -- "no" --> D["Next page"]
 ```
 
@@ -216,6 +219,7 @@ flowchart TD
   X -- "no" --> F2["The failure stands"]
   X -- "yes" --> RR["SourceRelay.reroute:<br/>retry once through that peer"]
   RR --> V2["Through that peer"]
+  V2 -- "the retry succeeds" --> OK
   V2 -- "the retry fails too" --> D2["Direct again: the source is forgotten"]
 ```
 

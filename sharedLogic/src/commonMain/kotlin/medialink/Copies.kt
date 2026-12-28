@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.debounce
@@ -67,13 +68,15 @@ private fun followedMembers(members: List<MediaLinkMember>, kinds: Map<SubKey, S
 
 /**
  * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
- * number) gets only a finished mark, as a row at position 0 when it has none, and [recount] is told its work. The history repository and [Copies] both run it.
+ * number) gets only a finished mark, as a row at position 0 when it has none, and [recount] is told its work, or the film a finished video copy may be. The history repository and [Copies] both run it.
  */
 internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, history: HistoryDao, matches: MatchDao, recount: suspend (source: String, seriesId: String) -> Unit) {
     for (c in matches.copiesOf(entry.source, entry.itemId)) {
         val ref = c.entry
         if (ref == null) {
             history.upsert(entry.forCopy(c))
+            // why: a video copy may be a film of the library
+            if (entry.finished) recount(c.source, filmId(c.itemId))
             continue
         }
         if (!entry.finished) continue

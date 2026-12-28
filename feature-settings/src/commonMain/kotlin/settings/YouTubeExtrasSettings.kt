@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.a11y_sr_color_option
@@ -99,9 +98,6 @@ private fun actionLabel(a: SegmentAction): StringResource = when (a) {
     SegmentAction.IGNORE -> SettingsRes.string.playback_ignore
 }
 
-@Composable
-private fun server(model: SettingsModel, s: IntegrationServer): String = remember(s) { model.integrationServer(s) }.collectAsStateWithLifecycle(s.default).value
-
 /** Integrations & trackers › SponsorBlock, a page of its own. */
 @Composable
 fun SponsorBlockSection(model: SettingsModel, shown: SettingsSection?) {
@@ -110,7 +106,7 @@ fun SponsorBlockSection(model: SettingsModel, shown: SettingsSection?) {
     SettingNote(stringResource(SettingsRes.string.integrations_privacy))
     Section(SettingsSection.SPONSORBLOCK, shown) {
         SwitchRow(Setting.sponsorblockEnable, model.prefs)
-        ServerField(stringResource(SettingsRes.string.integrations_server), server(model, IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default, sponsorBlock.value) {
+        ServerField(stringResource(SettingsRes.string.integrations_server), rememberPref(model.prefs, IntegrationServer.SPONSORBLOCK.pref).value, IntegrationServer.SPONSORBLOCK.default, sponsorBlock.value) {
             model.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
         }
         SettingNote(stringResource(SettingsRes.string.segments_categories_hint))
@@ -129,10 +125,10 @@ fun DeArrowSection(model: SettingsModel, shown: SettingsSection?) {
         SwitchRow(Setting.dearrowTitles, model.prefs, enabled = deArrow.value)
         SwitchRow(Setting.dearrowThumbnails, model.prefs, enabled = deArrow.value)
         SwitchRow(Setting.dearrowRandomFrame, model.prefs, enabled = deArrow.value && deArrowThumbs.value)
-        ServerField(stringResource(SettingsRes.string.integrations_server), server(model, IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow.value) {
+        ServerField(stringResource(SettingsRes.string.integrations_server), rememberPref(model.prefs, IntegrationServer.DEARROW.pref).value, IntegrationServer.DEARROW.default, deArrow.value) {
             model.setIntegrationServer(IntegrationServer.DEARROW, it)
         }
-        ServerField(stringResource(Setting.dearrowThumbnailServer.title), server(model, IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow.value, Modifier.landsOn(Setting.dearrowThumbnailServer)) {
+        ServerField(stringResource(Setting.dearrowThumbnailServer.title), rememberPref(model.prefs, IntegrationServer.DEARROW_THUMBNAILS.pref).value, IntegrationServer.DEARROW_THUMBNAILS.default, deArrow.value, Modifier.landsOn(Setting.dearrowThumbnailServer)) {
             model.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
         }
     }
@@ -146,7 +142,7 @@ fun RydSection(model: SettingsModel, shown: SettingsSection?) {
     Section(SettingsSection.RYD, shown) {
         SwitchRow(Setting.rydEnable, model.prefs)
         SettingNote(stringResource(SettingsRes.string.ryd_privacy))
-        ServerField(stringResource(SettingsRes.string.integrations_server), server(model, IntegrationServer.RYD), IntegrationServer.RYD.default, ryd.value) {
+        ServerField(stringResource(SettingsRes.string.integrations_server), rememberPref(model.prefs, IntegrationServer.RYD.pref).value, IntegrationServer.RYD.default, ryd.value) {
             model.setIntegrationServer(IntegrationServer.RYD, it)
         }
     }

@@ -33,7 +33,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
@@ -43,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hint
@@ -113,10 +117,14 @@ fun HiddenWordsSettings(model: SettingsModel) {
     }
     if (channels.isNotEmpty()) {
         SettingNote(stringResource(CoreRes.string.hidden_channels_title) + ": " + stringResource(CoreRes.string.hidden_channels_hint), Modifier.landsOn(Setting.hiddenChannelsTitle))
-        channels.forEach { c: HiddenChannel ->
-            SettingRow(c.name.ifEmpty { c.creatorId }, c.source) {
+        val gate = LocalContentGate.current
+        val left = channels.map { it to gate.visibility(it.source, null, it.creatorId, stored = true) }.filter { it.second != ContentVisibility.HIDE }
+        left.forEach { (c: HiddenChannel, seen) ->
+            val name = c.name.ifEmpty { c.creatorId }
+            SettingRow(if (seen == ContentVisibility.BLUR) name.masked() else name, c.source) {
                 TextButton({ scope.launch { model.unhide(c.key) } }) { Text(stringResource(CoreRes.string.hidden_channels_unhide)) }
             }
         }
+        LeftOutNote(channels.size - left.size, Modifier.padding(horizontal = TileInset, vertical = Spacing.sm))
     }
 }

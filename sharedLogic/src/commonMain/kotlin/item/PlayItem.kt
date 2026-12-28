@@ -77,11 +77,14 @@ public fun List<CreatorRef>.channelLabel(): String = when (size) {
     else -> "${first().name} +${size - 1}"
 }
 
-/** A channel an item can open, with the source it lives on (docs/library.md): the item's own source or a copy's. */
-public data class ChannelTarget(val source: String, val creator: CreatorRef)
+/**
+ * A channel an item can open, with the source it lives on (docs/library.md): the item's own source or a copy's. [listedBy] is that copy, which the
+ * content gate judges the channel by; null for a channel of the item itself, which goes by the item.
+ */
+public data class ChannelTarget(val source: String, val creator: CreatorRef, val listedBy: ItemRow? = null)
 
 /** Every channel an item credits: its [creators] on [source], then each copy's channel on its own source, deduplicated. */
-public fun channelTargets(source: String, creators: List<CreatorRef>, copies: List<FeedItem> = emptyList()): List<ChannelTarget> = (creators.map { ChannelTarget(source, it) } + copies.map { ChannelTarget(it.source, CreatorRef(it.creatorId, it.creatorName)) })
+public fun channelTargets(source: String, creators: List<CreatorRef>, copies: List<FeedItem> = emptyList()): List<ChannelTarget> = (creators.map { ChannelTarget(source, it) } + copies.map { ChannelTarget(it.source, CreatorRef(it.creatorId, it.creatorName), listedBy = it) })
     .distinctBy { it.source to it.creator.id }
 
 /** [channelTargets] for this item, its single creator as the fallback. */

@@ -45,6 +45,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.workInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardIndicator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
@@ -59,7 +62,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberWorkText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.timeLeft
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyMeta
@@ -108,7 +110,7 @@ internal fun ContinueRow(items: List<ContinueItem>, covers: Map<Pair<String, Str
 @Composable
 private fun ContinueCard(c: ContinueItem, custom: KeptImage?, blurred: Boolean, opening: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val work = c.work
-    val name = if (work == null) rememberCardText(remember(c.last) { c.last.toPlayItem() }, c.last.title) else rememberWorkText(work.source, work.seriesId, work.title, visible = !blurred)
+    val name = if (work == null) rememberCardText(remember(c.last) { c.last.toPlayItem() }, c.last.title) else rememberSavedText(work, if (work.isFilm) c.last.workInfo() else c.last.seriesInfo(work.poster), blurred)
     val title = name.title
     val line = if (work == null) listOfNotNull(timeLeft(c.last).takeUnless { c.last.finished }, historyMeta(c.last)).joinToString(" · ") else entryLine(work, c.last)
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
@@ -171,6 +173,8 @@ private val CARD_WIDTH = 274.dp
 /** The entry of [work] left open with how far it is, or the entry finished [last]. */
 @Composable
 private fun entryLine(work: TrackedWork, last: HistoryEntry): String {
+    // why: a film is its one entry, whose title is over this line already
+    if (work.isFilm) return entryPlace(last).orEmpty()
     val entry = entryLabel(Terms.of(work.type), last.entry?.section, last.entry?.number) ?: last.title
     return if (last.finished) stringResource(Res.string.tracking_continue_after, entry) else listOfNotNull(entry, pageProgress(last) ?: entryPlace(last)).joinToString(" · ")
 }

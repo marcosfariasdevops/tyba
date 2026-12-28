@@ -12,6 +12,9 @@ public interface RemuxWatch {
 
     /** A stream of the manifest: its number, `video`, `audio` or another kind, its height and its bits per second, each 0 when unknown. */
     public fun found(index: Int, type: String, height: Int, bitrate: Long)
+
+    /** After the streams: the stream [index] is in the program [program]. */
+    public fun inProgram(program: Int, index: Int)
 }
 
 /**
@@ -37,6 +40,11 @@ internal class Watching(private val proceed: (Long) -> Boolean) : RemuxWatch {
 
     override fun found(index: Int, type: String, height: Int, bitrate: Long) {
         streams += ManifestStream(index, type, height.takeIf { it > 0 }, bitrate.takeIf { it > 0 })
+    }
+
+    override fun inProgram(program: Int, index: Int) {
+        val at = streams.indexOfFirst { it.index == index }
+        if (at >= 0) streams[at] = streams[at].copy(programs = streams[at].programs + program)
     }
 }
 

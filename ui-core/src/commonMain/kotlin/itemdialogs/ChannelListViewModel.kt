@@ -107,7 +107,7 @@ class ChannelListViewModel(
     }
 
     private suspend fun subscribe(target: ChannelTarget, groupIds: Set<Long>, newGroups: List<String>) {
-        subscriptions.subscribe(target.source, target.creator, groupIds, newGroups)
+        subscriptions.subscribe(target.source, target.creator, groupIds, newGroups, awaitFetch = false)
     }
 
     private fun unsubscribe(target: ChannelTarget) {

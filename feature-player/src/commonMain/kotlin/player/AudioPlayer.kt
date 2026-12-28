@@ -158,6 +158,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.DownloadOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
@@ -198,7 +199,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatRemainingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.playingMasked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
@@ -406,14 +409,16 @@ private fun nextPlay(n: NowPlaying, queue: PlayerQueue): NextPlay? {
     val gate = LocalContentGate.current
     val source = n.item.source
     val related = LocalPlayerActions.current.upNext()
-    fun title(source: String, rating: ContentRating?, creatorId: String?, title: String) = if (gate.visibility(source, rating, creatorId) == ContentVisibility.BLUR) title.masked() else title
     val part = partPosition(n)?.let { n.parts.getOrNull((n.partIndex ?: -1) + 1) }
     val queued = queue.entries.upNext().firstOrNull { gate.visibility(it) != ContentVisibility.HIDE }
     val entry = n.takeIf(::showsEntries)?.let { it.entries.drop((it.entryIndex ?: -1) + 1) }?.firstOrNull { gate.shows(source, it.contentRating, it.creator?.id) }
-    return part?.let { NextPlay(it.title) }
-        ?: queued?.let { NextPlay(if (gate.visibility(it) == ContentVisibility.BLUR) it.title.masked() else it.title, queued = true) }
-        ?: entry?.let { NextPlay(title(source, it.contentRating, it.creator?.id, numberedTitle(it.entry?.number, it.title))) }
-        ?: related.items.takeIf { !related.hidden }?.firstOrNull { gate.shows(source, it.contentRating, it.creator?.id) }?.let { NextPlay(title(source, it.contentRating, it.creator?.id, it.title)) }
+    if (part != null) return NextPlay(part.title)
+    val after = entry ?: related.items.takeIf { !related.hidden }?.firstOrNull { gate.shows(source, it.contentRating, it.creator?.id) }
+    val item = queued?.toPlayItem() ?: after?.toPlayItem(source) ?: return null
+    val title = rememberCardText(item, item.title, after?.textLanguage?.takeIf { queued == null }).title
+    val named = if (queued == null && entry != null) numberedTitle(entry.entry?.number, title) else title
+    val blurred = (if (queued != null) gate.visibility(queued) else gate.visibility(source, item.contentRating, item.creatorId)) == ContentVisibility.BLUR
+    return NextPlay(if (blurred) named.masked() else named, queued = queued != null)
 }
 
 @Composable
@@ -599,6 +604,7 @@ private fun PageMenu(player: PlayerUi, n: NowPlaying, es: EngineState, data: Aud
             if (offersPicture(n)) ItemAction(stringResource(PlayerRes.string.audio_play_video), Icons.Default.Videocam) { controller.setAudioOnly(false) } else null,
             watch?.let { ItemAction(stringResource(CoreRes.string.watch_together), Icons.Default.Group, onClick = it) },
         ),
+        blurred = playingMasked(n),
     )
     if (options) AudioOptions(player, n, es, data, events, sheet = !wide, start = null) { options = false }
 }

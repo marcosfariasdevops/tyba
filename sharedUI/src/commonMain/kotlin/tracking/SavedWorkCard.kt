@@ -27,8 +27,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,19 +60,25 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortMonthName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmItemId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SFW_BADGE
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -84,16 +92,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_finished
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_chapters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_episodes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_heard
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_month
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_not_started
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_tracks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_progress_of
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -148,7 +162,7 @@ internal sealed interface WorkProgress {
         override val fraction: Float? get() = null
     }
 
-    /** No count to show, nothing being finished yet or the counts lagging behind unread entries: the cover's tag alone says where the work is. */
+    /** No count to show, nothing being finished yet or the counts lagging behind unread entries: the status on the cover alone says where the work is. */
     data object None : WorkProgress {
         override val fraction: Float? get() = null
     }
@@ -174,12 +188,43 @@ internal fun TrackedWork.cardProgress(last: HistoryEntry?): WorkProgress {
     }
 }
 
-/** The words of [progress] under the title of [work]. */
+/**
+ * The line under the title of [work], which says what its cover does not: how far a work begun is, how much a completed one holds and when it ended, and
+ * for the rest the word of their list, [label], before how far they got.
+ */
+@Composable
+private fun cardWords(work: TrackedWork, status: TrackStatus, progress: WorkProgress, label: String): String = when (status) {
+    TrackStatus.COMPLETED -> completedWords(work).ifEmpty { label }
+
+    TrackStatus.PLANNED, TrackStatus.PAUSED, TrackStatus.DROPPED ->
+        if (progress == WorkProgress.Finished || (work.progress == 0 && progress !is WorkProgress.Part)) label else "$label · ${progressWords(work, progress)}"
+
+    TrackStatus.CURRENT, TrackStatus.REPEATING -> if (progress == WorkProgress.Finished) label else progressWords(work, progress)
+}
+
+/** "24 episodes · Mar 2026", as much of it as is known; a work of one entry has nothing to count. */
+@Composable
+private fun completedWords(work: TrackedWork): String {
+    val entries = work.total?.takeIf { it > 0 } ?: work.progress
+    val count = if (entries < 2) {
+        null
+    } else {
+        val words = when (work.type) {
+            ContentType.VIDEO, ContentType.LIVE, ContentType.PODCAST -> Res.plurals.tracking_card_episodes
+            ContentType.COMIC, ContentType.BOOK, ContentType.AUDIOBOOK -> Res.plurals.tracking_card_chapters
+            ContentType.MUSIC -> Res.plurals.tracking_card_tracks
+        }
+        pluralStringResource(words, entries, entries)
+    }
+    val date = work.finishedOn?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val month = date?.let { stringResource(Res.string.tracking_card_month, shortMonthName(it.month), it.year.toString()) }
+    return listOfNotNull(count, month).joinToString(" · ")
+}
+
+/** The words of how far [progress] is into [work]. */
 @Composable
 private fun progressWords(work: TrackedWork, progress: WorkProgress): String = when (progress) {
-    WorkProgress.Finished -> stringResource(Res.string.tracking_card_finished)
-
-    WorkProgress.None -> stringResource(Res.string.tracking_card_not_started)
+    WorkProgress.Finished, WorkProgress.None -> stringResource(Res.string.tracking_card_not_started)
 
     is WorkProgress.Entries -> stringResource(Res.string.tracking_progress_of, progress.done, progress.total)
 
@@ -209,26 +254,40 @@ internal fun WorkPoster(w: TrackedWork, custom: KeptImage?, blurred: Boolean, mo
     }
 }
 
+/** The title of [work] as its card writes it. A film goes by the video it is, so it shares its translation with every other place that lists the video. */
+@Composable
+internal fun rememberSavedText(work: TrackedWork, info: WorkInfo, blurred: Boolean): CardText {
+    val item = work.filmItemId
+    return rememberWorkText(work.source, item ?: work.seriesId, work.title, info, visible = !blurred, kind = if (item == null) TextVariantKind.SERIES else TextVariantKind.ITEM)
+}
+
+/** What the card of a film does where a series opens its page: plays it, and opens its library editor. */
+internal class FilmCardEvents(val onPlay: () -> Unit, val onEdit: () -> Unit)
+
 /**
- * A saved work in the grid (docs/ui.md): its cover with the score, a tag naming its list and a progress bar, its title, and how far it is in words. A tap opens the work;
- * the menu, also on a right click, moves it to another list. [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
+ * A saved work in the grid (docs/ui.md): its cover with the score and one signal of its status, its title, and a line with what the cover does not say. A tap opens the work;
+ * the menu, also on a right click, moves it to another status and picks its lists ([onLists]). [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
+ * Its status words are those of a list of [listType], null being a mixed one. A film has no page, so [film] says what its tap and its editor do.
+ * [info] is what the history of translations keeps of the work.
  */
 @Composable
-internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, shape: CardShape = CardShape.PORTRAIT, onStatus: (TrackStatus) -> Unit) {
+internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, onLists: () -> Unit, shape: CardShape = CardShape.PORTRAIT, film: FilmCardEvents? = null, info: WorkInfo = WorkInfo(w.type, w.poster, w.url.ifEmpty { null }), onStatus: (TrackStatus) -> Unit) {
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)
-    val name = rememberWorkText(w.source, w.seriesId, w.title, visible = !blurred)
+    val name = rememberSavedText(w, info, blurred)
     val label = if (blurred) stringResource(CoreRes.string.sfw_blurred) else name.title
     val byAi = stringResource(CoreRes.string.ai_text_done).takeIf { name.translated }
     val progress = w.cardProgress(last)
-    val words = progressWords(w, progress)
-    val state = listOfNotNull(coverStatusLabel(w.coverStatus(progress), w.type), words, byAi).distinct().joinToString()
+    val status = w.coverStatus(progress)
+    val statusLabel = trackStatusLabel(status, listType)
+    val words = cardWords(w, status, progress, statusLabel)
+    val state = listOfNotNull(statusLabel.takeUnless { words.startsWith(it) }, words, byAi).joinToString()
     val interaction = remember { MutableInteractionSource() }
     val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
         TrackStatus.entries.forEach { s ->
             DropdownMenuItem(
-                { Text(trackStatusLabel(s, w.type)) },
+                { Text(trackStatusLabel(s, listType)) },
                 {
                     close()
                     onStatus(s)
@@ -237,11 +296,22 @@ internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale,
                 trailingIcon = { if (s == w.status) Icon(Icons.Default.Check, null) },
             )
         }
+        HorizontalDivider()
+        OverflowItem(stringResource(Res.string.lists_add), AddToListIcon) {
+            close()
+            onLists()
+        }
+        if (film != null) {
+            OverflowItem(stringResource(Res.string.tracking_edit), Icons.Outlined.Edit) {
+                close()
+                film.onEdit()
+            }
+        }
     }
     ContextMenuBox(statuses, Modifier.padding(bottom = Spacing.lg)) { right ->
         // why: the card has no clip, which would cut the menu button's target; its state layer is a node of its own
         Box(
-            right.testTag("tracked-card").clickable(interaction, null) { nav.openSeries(w.route()) }.semantics(mergeDescendants = true) {
+            right.testTag("tracked-card").clickable(interaction, null) { if (film == null) nav.openSeries(w.route()) else film.onPlay() }.semantics(mergeDescendants = true) {
                 contentDescription = label
                 stateDescription = state
             },
@@ -249,12 +319,12 @@ internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale,
             Column {
                 WorkPoster(w, custom, blurred, Modifier.fillMaxWidth(), aspect = shape) {
                     w.score?.let { ScoreBadge(scoreText(it, scale), star = scale != ScoreScale.STARS_5 && scale != ScoreScale.FACES_3, Modifier.align(Alignment.TopEnd)) }
-                    CoverStatus(w, progress)
+                    CoverStatus(w, progress, listType)
                 }
                 Row(Modifier.padding(top = Spacing.sm)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(if (blurred) name.title.masked() else name.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        AiMarked(name.translated) { Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        AiMarked(name.translated) { Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                     // why: the 48dp target is centred 12dp inside the card, so it ends in the gap and never covers the next card
                     Box(Modifier.size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {

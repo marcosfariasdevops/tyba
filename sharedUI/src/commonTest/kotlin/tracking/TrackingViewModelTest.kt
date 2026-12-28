@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
@@ -29,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -79,7 +81,7 @@ class TrackingViewModelTest : UiTest() {
 
     private val calm = FacetValue(FacetKind.WORK_TAG, "Calm")
 
-    private val seriesOnly = mediaFacet(FeedKind.SERIES)
+    private val seriesOnly = familyFacet(FeedKind.SERIES)
 
     private val series = FacetSelection().include(seriesOnly, collectionFacets)
 
@@ -121,6 +123,32 @@ class TrackingViewModelTest : UiTest() {
         assertEquals(listOf("Calm"), vm.uiState.first { it.rows?.singleOrNull()?.tagList == listOf("Calm") }.rows.orEmpty().single().tagList)
         vm.deleteTag("Calm")
         assertTrue(vm.uiState.first { it.rows?.singleOrNull()?.tagList?.isEmpty() == true }.rows.orEmpty().single().tagList.isEmpty())
+    }
+
+    @Test fun aNewListIsInTheStateOnceItIsMadeAndAPinShowsInIt() = runTest {
+        val graph = testGraph()
+        graph.tracking.save(work("a"))
+        val vm = viewModel(graph)
+        assertEquals("Cozy", vm.createList("Cozy"))
+        assertTrue(vm.uiState.value.hasList("Cozy"))
+        vm.pinList("Cozy", true)
+        vm.uiState.first { it.marks["Cozy"]?.pinned == true }
+        vm.addToNewList(work("a"), "Films")
+        vm.setInList(work("a"), "Cozy", true)
+        assertEquals(setOf("Films", "Cozy"), vm.uiState.first { it.rows?.singleOrNull()?.tagList?.size == 2 }.rows.orEmpty().single().tagList.toSet())
+        vm.setInList(work("a"), "Films", false)
+        vm.uiState.first { it.rows?.singleOrNull()?.tagList == listOf("Cozy") }
+        vm.uiState.first { it.hasList("Films") }
+    }
+
+    @Test fun theWorkWhoseListsArePickedIsRestoredFromTheSavedState() = runTest {
+        val graph = testGraph()
+        val handle = SavedStateHandle()
+        val vm = viewModel(graph, handle)
+        vm.pickLists(work("a"))
+        assertEquals(SubKey("s", "a"), viewModel(graph, handle.restored()).uiState.value.listing)
+        vm.pickLists(null)
+        assertNull(vm.uiState.first { it.listing == null }.listing)
     }
 
     @Test fun theFiltersSortStatsPageAndDialogsAreRestoredFromTheSavedState() = runTest {

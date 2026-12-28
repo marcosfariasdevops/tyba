@@ -371,6 +371,7 @@ public class JlibtorrentEngine(
             if (refusedUnheard) {
                 state.peers(state.peers() + state.bannedPeers())
                 state.bannedPeers(emptyList())
+                state.forgetUnfinished()
             }
             state.forget(dropped.flatMap { it.pieces })
             // why: a caller cancelled in between would leave every other holder without the torrent
@@ -382,6 +383,13 @@ public class JlibtorrentEngine(
                 damaged = 0
                 leader?.forget()
             }
+        }
+
+        // why: libtorrent also counts what a full disk lost as written; a piece whose parts all count is then checked against a file without them at every
+        // new try, which stops the torrent again or leaves the piece waiting for ever, so a piece that was not checked yet comes anew
+        private fun AddTorrentParams.forgetUnfinished() {
+            val params = swig()
+            params.set_unfinished_pieces(params.get_unfinished_pieces().apply { clear() })
         }
 
         private fun AddTorrentParams.forget(pieces: List<Int>) {

@@ -23,7 +23,6 @@
     <string name="ai_text_no_answer">%1$s 没有响应</string>
     <string name="ai_text_no_answer_unnamed">提供方没有响应</string>
     <string name="ai_text_limit">已达到每日请求上限</string>
-    <string name="ai_text_too_long">文本超过了每次请求的字符上限</string>
     <string name="ai_text_provider_open">查看提供方</string>
     <string name="ai_text_history_open">在历史记录中查看</string>
     <string name="ai_text_made">生成时间</string>

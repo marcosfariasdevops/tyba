@@ -52,9 +52,11 @@ class DownloadLocationMoveTest : UiTest() {
         setContent { TestHost(graph, shell = testShell(expanded = true)) { DownloadLocationSection(model, SettingsSection.LOCATION) } }
         onNodeWithText("SD card").performClick()
         onNode(hasText("Move") and hasClickAction()).performClick()
+        // why: the move runs on the test background scope, which waitForIdle does not cover
         waitUntil { started.isCompleted }
         onNodeWithText("Moving…").assertExists()
         background.cancel()
+        // why: the cancelled move ends on the test background scope, which then clears the notice
         waitUntil { onAllNodesWithText("Moving…").fetchSemanticsNodes().isEmpty() }
         onAllNodesWithText("Move failed", substring = true).assertCountEquals(0)
         assertTrue(started.isCompleted)

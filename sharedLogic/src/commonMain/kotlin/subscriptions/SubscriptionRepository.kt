@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FirstFetches
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RssFeeds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
@@ -54,9 +55,10 @@ public interface SubscriptionRepository {
 
     /**
      * Creates [newGroups], writes the row (when missing) and ticks [groupIds] plus the new groups as the Groups dialog does
-     * ([GroupRepository.setGroupsOfAll]: an unticked group whose rule matches bans the channel) in one transaction, then starts the uploads fetch. Returns the created group ids.
+     * ([GroupRepository.setGroupsOfAll]: an unticked group whose rule matches bans the channel) in one transaction, then fetches the uploads; with [awaitFetch] false it returns once the row is stored
+     * and the fetch goes on in the app's background scope, its failure kept on the row. Returns the created group ids.
      */
-    public suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String> = emptyList()): List<Long>
+    public suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String> = emptyList(), awaitFetch: Boolean = true): List<Long>
 
     /** Feed items and memberships go with the row through the foreign-key cascade, the channel's cached pages with it; its media link members stay, unfollowed (ADR 0006). */
     public suspend fun remove(source: String, creatorId: String)
@@ -90,6 +92,7 @@ internal class RoomSubscriptionRepository(
     private val feedWrites: FeedWrites,
     private val copies: Copies,
     private val inbox: InboxRecorder,
+    private val firstFetches: FirstFetches,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : SubscriptionRepository {
@@ -103,9 +106,9 @@ internal class RoomSubscriptionRepository(
 
     override fun of(source: String, creatorId: String): Flow<Subscription?> = db.subscriptions().observe().map { subs -> subs.firstOrNull { it.source == source && it.creatorId == creatorId } }.distinctUntilChanged()
 
-    override suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String>): List<Long> {
+    override suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String>, awaitFetch: Boolean): List<Long> {
         val created = groupRepository.addSubscription(Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = clock()), groupIds, newGroups)
-        fetchUploads(source, creator)
+        if (awaitFetch) fetchUploads(source, creator) else firstFetches.start(SubKey(source, creator.id)) { fetchUploads(source, creator) }
         return created
     }
 
@@ -136,6 +139,8 @@ internal class RoomSubscriptionRepository(
     }
 
     override suspend fun remove(source: String, creatorId: String) {
+        // why: before the rows go, so a first fetch under way cannot write any of them back
+        firstFetches.cancel(SubKey(source, creatorId))
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val links = db.mediaLinks().membersFor(source, creatorId).map { it.linkId }.distinct()

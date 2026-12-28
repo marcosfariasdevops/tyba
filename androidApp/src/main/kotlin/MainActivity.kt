@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
@@ -32,6 +33,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.playingTitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
@@ -43,9 +46,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentRequest
 import io.gitlab.marcosfariasdev.tyba.watch.WatchSessionService
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,6 +102,11 @@ class MainActivity : FragmentActivity() {
             val downloads = AndroidDownloads.start(applicationContext, get())
             platform.media3.playController = { ui.controller }
             platform.media3.watchController = { ui.controller.takeIf { watch.session.value != null } }
+            get<CoroutineScope>(AppScope).launch(Dispatchers.Main) {
+                get<MetadataTranslator>().playingTitle(ui.controller.nowPlaying, get<ContentGatekeeper>().contentGate()).collect(platform.media3::showTitle)
+            }
+            // why: docs/ui.md, "SFW toggle", the lock screen and the notifications name only what the gate shows, also when it changes while something plays
+            get<CoroutineScope>(AppScope).launch { get<ContentGatekeeper>().contentGate().combine(ui.controller.nowPlaying, ::Pair).collect { (gate, playing) -> platform.follow(gate, playing) } }
             downloads.watchPlayback(ui.controller, get<CoroutineScope>(AppScope), clock)
             Diagnostics.watchPlayback(ui.controller.nowPlaying, get<CoroutineScope>(AppScope))
         }.also { player = it }

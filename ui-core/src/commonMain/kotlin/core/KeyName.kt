@@ -5,6 +5,13 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.utf16CodePoint
 
+// why: listed key by key, since a Key's code is packed differently on each platform (Android keeps it in the upper 32 bits), so the distance between two codes is not the distance between two letters
+private val CharacterKeys: Map<Key, String> = buildMap {
+    listOf(Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J, Key.K, Key.L, Key.M, Key.N, Key.O, Key.P, Key.Q, Key.R, Key.S, Key.T, Key.U, Key.V, Key.W, Key.X, Key.Y, Key.Z).forEachIndexed { i, key -> put(key, ('a' + i).toString()) }
+    listOf(Key.Zero, Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine).forEachIndexed { i, key -> put(key, i.toString()) }
+    listOf(Key.NumPad0, Key.NumPad1, Key.NumPad2, Key.NumPad3, Key.NumPad4, Key.NumPad5, Key.NumPad6, Key.NumPad7, Key.NumPad8, Key.NumPad9).forEachIndexed { i, key -> put(key, i.toString()) }
+}
+
 fun keyName(e: KeyEvent): String? = when (val k = e.key) {
     Key.Spacebar -> "Space"
 
@@ -64,16 +71,7 @@ fun keyName(e: KeyEvent): String? = when (val k = e.key) {
 
     Key.Equals -> "="
 
-    else -> when (k.keyCode) {
-        in Key.A.keyCode..Key.Z.keyCode -> ('a' + (k.keyCode - Key.A.keyCode).toInt()).toString()
-
-        in Key.Zero.keyCode..Key.Nine.keyCode -> ('0' + (k.keyCode - Key.Zero.keyCode).toInt()).toString()
-
-        in Key.NumPad0.keyCode..Key.NumPad9.keyCode -> ('0' + (k.keyCode - Key.NumPad0.keyCode).toInt()).toString()
-
+    else -> CharacterKeys[k]
         // Layouts where "<" / ">" / "?" are their own keys.
-        Key.Unknown.keyCode -> e.utf16CodePoint.takeIf { it == '<'.code || it == '>'.code || it == '?'.code }?.let { it.toChar().toString() }
-
-        else -> null
-    }
+        ?: e.utf16CodePoint.takeIf { k == Key.Unknown && (it == '<'.code || it == '>'.code || it == '?'.code) }?.let { it.toChar().toString() }
 }

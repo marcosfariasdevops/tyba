@@ -183,6 +183,17 @@ class NavigatorTest {
         assertTrue(nav.highlighted(Destination.Library))
     }
 
+    @Test fun tappingSettingsAgainGoesBackToItsOwnPage() {
+        nav.select(Destination.Library)
+        nav.openSettings()
+        nav.openFailedSubscriptions()
+        nav.openChannel(channel)
+        nav.selectSettings()
+        assertEquals(listOf<NavKey>(SettingsRoute), stack.stack(SettingsRoute))
+        assertTrue(nav.inSettings)
+        assertEquals(Destination.Library, nav.lastDestination)
+    }
+
     @Test fun settingsReopensTheSectionItWasLeftOn() {
         nav.openSettings(SettingsCategory.PLAYBACK)
         assertEquals(SettingsSection.QUALITY, nav.settingsSection)
@@ -202,6 +213,25 @@ class NavigatorTest {
         nav.openTelegram()
         nav.openTelegramChannels()
         assertEquals(listOf<NavKey>(FeedRoute, SettingsRoute, TelegramAccountRoute, TelegramChannelsRoute), stack.shown)
+    }
+
+    @Test fun theHistoryOfTranslationsOpensOverThePageThatLeadsToIt() {
+        nav.openChannel(channel)
+        player.expanded = true
+        nav.openTranslationHistory("t1")
+        nav.openTranslationHistory("t1")
+        assertFalse(player.expanded)
+        assertEquals(listOf<NavKey>(FeedRoute, channel, TranslationHistoryRoute("t1")), stack.shown)
+        nav.back()
+        assertEquals(channel, stack.top)
+    }
+
+    @Test fun aLinkToASectionShowsItOverAPageOfSettings() {
+        nav.openSettings()
+        nav.openTranslationHistory()
+        nav.openSettings(SettingsSection.AI)
+        assertEquals(SettingsRoute, stack.top)
+        assertEquals(SettingsSection.AI, nav.settingsSection)
     }
 
     @Test fun openingAPageCollapsesThePlayerButSelectingADestinationDoesNot() {

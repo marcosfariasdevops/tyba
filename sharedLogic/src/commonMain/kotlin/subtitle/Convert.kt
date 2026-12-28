@@ -53,7 +53,8 @@ private fun stamp(ms: Long): String {
 
 private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
-private val clock = Regex("""^(\d+):(\d{1,2}):(\d{1,2})(?:[.,](\d+))?$""")
+// why: more hour digits than this overflow a Long, and such a time is not one a file means
+private val clock = Regex("""^(\d{1,9}):(\d{1,2}):(\d{1,2})(?:[.,](\d+))?$""")
 
 /** H:MM:SS with an optional fraction of a second (ms in SRT/VTT, cs in ASS: both read as a decimal fraction). */
 private fun clockMs(s: String): Long? {
@@ -143,7 +144,7 @@ private val offset = Regex("""^(\d+(?:\.\d+)?)(ms|h|m|s|f|t)$""")
 private fun ttmlTime(s: String, frameRate: Double, tickRate: Double): Long? {
     val v = s.trim()
     clockMs(v)?.let { return it }
-    val fr = Regex("""^(\d+):(\d{1,2}):(\d{1,2}):(\d+)$""").find(v)
+    val fr = Regex("""^(\d{1,9}):(\d{1,2}):(\d{1,2}):(\d+)$""").find(v)
     if (fr != null) {
         val (h, m, se, f) = fr.destructured
         return ((h.toLong() * 60 + m.toLong()) * 60 + se.toLong()) * 1000 + (f.toDouble() / frameRate * 1000).roundToLong()
@@ -177,8 +178,8 @@ private fun ttmlText(n: Node, sb: StringBuilder, depth: Int = 0) {
 private fun ttml(t: String): List<Cue> {
     val doc = Ksoup.parse(t, parser = Parser.xmlParser())
     val root = doc.children().firstOrNull()
-    val frameRate = root?.attr("ttp:frameRate")?.toDoubleOrNull() ?: 30.0
-    val tickRate = root?.attr("ttp:tickRate")?.toDoubleOrNull() ?: 1.0
+    val frameRate = root?.attr("ttp:frameRate")?.toDoubleOrNull()?.takeIf { it > 0 } ?: 30.0
+    val tickRate = root?.attr("ttp:tickRate")?.toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
     // why: a prefixed document (<tt:p>) is not matched by the "p" selector
     return doc.getAllElements().filter { it.tagName().substringAfter(':').equals("p", true) }.mapNotNull { p ->
         val b = p.attr("begin").takeIf { it.isNotBlank() }?.let { ttmlTime(it, frameRate, tickRate) } ?: return@mapNotNull null

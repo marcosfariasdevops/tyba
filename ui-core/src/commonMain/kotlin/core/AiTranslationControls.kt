@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AI_FOR_SOURCE_DEFAULT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AI_FOR_SOURCE_NEVER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldStatus
@@ -99,7 +100,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_see_why
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_source
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_stopped
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_title_failed
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_too_long
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_translate
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_translation_in
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
@@ -109,7 +109,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_change
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_pick
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -217,7 +216,7 @@ private class PageTranslator(private val fields: List<AiField>, val translator: 
     fun translate(which: List<AiField>) {
         show()
         if (which.any { it.key.field == TranslatedField.TITLE }) onTranslate()
-        which.forEach { translator.translate(it.key, it.title) }
+        which.forEach { translator.translate(it.key, it.title, it.work) }
     }
 
     fun show() = fields.filter { it.state.entry != null }.forEach { translator.showOriginal(it.key, false) }
@@ -359,7 +358,6 @@ private fun failureText(failure: TranslationFailure, translator: MetadataTransla
     LaunchedEffect(translator) { provider = translator.providerName() }
     return when (failure) {
         TranslationFailure.LIMIT -> stringResource(CoreRes.string.ai_text_limit)
-        TranslationFailure.TOO_LONG -> stringResource(CoreRes.string.ai_text_too_long)
         TranslationFailure.NO_ANSWER -> if (provider.isEmpty()) stringResource(CoreRes.string.ai_text_no_answer_unnamed) else stringResource(CoreRes.string.ai_text_no_answer, provider)
     }
 }
@@ -399,7 +397,7 @@ fun AboutTranslationDialog(entry: TranslationHistory, onDismiss: () -> Unit) {
         dismissButton = {
             FilledTonalButton({
                 onDismiss()
-                nav.openTranslation(TranslationFocus.Entry(entry.id))
+                nav.openTranslationHistory(entry.id)
             }) { Text(stringResource(CoreRes.string.ai_text_history_open)) }
         },
         tag = "about-translation",
@@ -408,7 +406,7 @@ fun AboutTranslationDialog(entry: TranslationHistory, onDismiss: () -> Unit) {
             Compared(entry.sourceText, stringResource(CoreRes.string.ai_text_original_in, languageName(entry.sourceLanguage)), translated = false)
             Compared(entry.result, stringResource(CoreRes.string.ai_text_translation_in, languageName(entry.targetLanguage)), translated = true)
             Column(Modifier.padding(top = Spacing.md), Arrangement.spacedBy(Spacing.sm)) {
-                Fact(stringResource(CoreRes.string.ai_text_made), localizedDateTime(Instant.fromEpochMilliseconds(entry.createdAtMillis), TimeZone.currentSystemDefault(), TextLength.MEDIUM, TextLength.SHORT))
+                Fact(stringResource(CoreRes.string.ai_text_made), localizedDateTime(Instant.fromEpochMilliseconds(entry.createdAtMillis), systemTimeZone(), TextLength.MEDIUM, TextLength.SHORT))
                 Fact(stringResource(CoreRes.string.ai_provider), entry.provider)
                 Fact(stringResource(CoreRes.string.ai_text_model), entry.model)
                 listOfNotNull(entry.credentialAlias, entry.credentialVersion).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Fact(stringResource(CoreRes.string.ai_text_key), it) }

@@ -64,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -76,6 +77,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.DragGrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MemberIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ReorderableItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
@@ -86,10 +89,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.visibility
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_order_hint
@@ -147,6 +152,8 @@ private fun SuggestedLinks(
     picker: @Composable (NewMember, NewMember, done: () -> Unit) -> Unit,
 ) {
     val extensions = sources.installed.orEmpty()
+    val gate = LocalContentGate.current
+    val shown = remember(suggestions, gate) { suggestions.filter { gate.visibility(it) != ContentVisibility.HIDE } }
     var accepting by remember { mutableStateOf<LinkSuggestion?>(null) }
     AdaptiveDialog(
         stringResource(SubscriptionsRes.string.match_suggested_title),
@@ -159,10 +166,11 @@ private fun SuggestedLinks(
             Text(stringResource(SubscriptionsRes.string.match_suggested_none), Modifier.padding(top = Spacing.md))
         } else {
             LazyColumn(Modifier.padding(top = Spacing.sm)) {
-                items(suggestions, key = { it.key }) { s ->
+                items(shown, key = { it.key }) { s ->
                     SuggestionRow(s, sources, extensions, onLink = { accepting = s }, onDismiss = { onDismissSuggestion(s) })
                     HorizontalDivider()
                 }
+                if (shown.size < suggestions.size) item(key = "left-out") { LeftOutNote(suggestions.size - shown.size, Modifier.padding(vertical = Spacing.sm)) }
             }
         }
     }
@@ -196,11 +204,13 @@ fun evidenceText(s: LinkSuggestion): String? {
 private fun SuggestionRow(s: LinkSuggestion, sources: InstalledSources, extensions: List<InstalledExtension>, onLink: () -> Unit, onDismiss: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val (ma, mb) = s.members()
+    val gate = LocalContentGate.current
+    val masked = gate.visibility(s) != ContentVisibility.SHOW
     Column(Modifier.testTag("suggestion").fillMaxWidth().padding(vertical = Spacing.sm)) {
         listOf(s.a to ma, s.b to mb).forEach { (sub, m) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 MemberIcons(listOf(m.key to m.type), sources)
-                Text(sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(if (masked) sub.name.masked() else sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text(sourceLabel(sub.source, extensions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
@@ -217,8 +227,9 @@ private fun SuggestionRow(s: LinkSuggestion, sources: InstalledSources, extensio
         }
         if (open) {
             s.matches.forEach { (a, _) ->
+                val title = if (masked || gate.visibility(a) != ContentVisibility.SHOW) a.title.masked() else a.title
                 Text(
-                    listOfNotNull(a.title, a.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · "),
+                    listOfNotNull(title, a.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · "),
                     Modifier.padding(start = Spacing.md, bottom = Spacing.xs),
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
