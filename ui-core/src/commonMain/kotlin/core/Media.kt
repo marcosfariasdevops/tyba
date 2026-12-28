@@ -389,7 +389,7 @@ fun Thumbnail(
             // why: a pinned variant is the user's own choice, so it wins over the source's image and never waits on a fetch
             if (pinned != null) {
                 val art = keptImageModel(context, pinned)
-                if (blurred) MaskedArt(art, artAlpha) else AsyncImage(art, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha)
+                if (blurred) MaskedArt(art, alpha = artAlpha) else AsyncImage(art, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha)
             }
             val squareArt = type.squareArt
             // why: a square frame holds square art whole, so a podcast cover fills it; only a wider frame puts it beside a waveform
@@ -412,7 +412,7 @@ fun Thumbnail(
             if (pinned == null && url != null && !broken) {
                 key(url, loadKey) {
                     when {
-                        blurred -> MaskedArt(ImageRequest.Builder(context).data(url).extensionSource(itemSource, url).build(), artAlpha, { onLoaded(url) }, onError)
+                        blurred -> MaskedArt(ImageRequest.Builder(context).data(url).extensionSource(itemSource, url).build(), alpha = artAlpha, onLoaded = { onLoaded(url) }, onError = onError)
                         type == ContentType.PODCAST && !squareFrame -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), source = itemSource)
                         else -> AsyncImage(sourceImageModel(context, url, itemSource), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onSuccess = { onLoaded(url) }, onError = { onError(it.result.throwable) })
                     }
@@ -447,10 +447,7 @@ fun Thumbnail(
             if (family != null) Box(undrawn.align(Alignment.BottomStart).padding(6.dp)) { BadgeBox { BadgeText(family) } }
         }
         // why: the scrim is over the blurred art and over its place while it loads, and the badge stays sharp above it
-        if (blurred) {
-            Box(Modifier.matchParentSize().background(sfwScrim()))
-            Box(Modifier.align(Alignment.Center)) { BadgeBox { Text(SFW_BADGE, style = MaterialTheme.typography.labelLarge, color = OnScrim) } }
-        }
+        if (blurred) SfwCover()
         // why: a tap ignores the source checks and the limiter; it is the way back from a failed image
         if (broken) {
             Box(Modifier.align(Alignment.Center)) {
@@ -467,9 +464,21 @@ fun Thumbnail(
     }
 }
 
-/** Artwork as SFW mode's blur leaves it: the blurred copy that [art]'s request ends with ([masked]), and nothing until it is there, so no frame has the picture itself. */
+/**
+ * A picture as SFW mode's blur leaves it: the blurred copy that the request of [art], a Coil model, ends with ([masked]), and nothing until it is there, so no frame has the picture itself.
+ * It fills its frame, unless [sized]: the frame then takes its size from the picture, as it does without the mask.
+ */
 @Composable
-private fun MaskedArt(art: ImageRequest, alpha: Float, onLoaded: () -> Unit = {}, onError: (Throwable?) -> Unit = {}) = AsyncImage(art.masked(), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = alpha, onSuccess = { onLoaded() }, onError = { onError(it.result.throwable) })
+fun MaskedArt(art: Any, modifier: Modifier = Modifier.fillMaxSize().mediaCorrection(), description: String? = null, sized: Boolean = false, alpha: Float = 1f, onLoaded: () -> Unit = {}, onError: (Throwable?) -> Unit = {}) {
+    val request = art as? ImageRequest ?: ImageRequest.Builder(LocalPlatformContext.current).data(art).build()
+    AsyncImage(request.masked(sized), description, modifier, contentScale = if (sized) ContentScale.Fit else ContentScale.Crop, alpha = alpha, onSuccess = { onLoaded() }, onError = { onError(it.result.throwable) })
+}
+
+/** What lies over a [MaskedArt], and over its place while it loads: the scrim and the 18+ badge, in the frame's own size. */
+@Composable
+fun BoxScope.SfwCover() = Box(Modifier.matchParentSize().background(sfwScrim()), Alignment.Center) {
+    BadgeBox { Text(SFW_BADGE, style = MaterialTheme.typography.labelLarge, color = OnScrim) }
+}
 
 /** The badge over SFW mode's blur; the age mark is the same in every language. */
 const val SFW_BADGE = "18+"

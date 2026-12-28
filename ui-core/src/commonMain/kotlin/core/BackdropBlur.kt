@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import coil3.Bitmap
+import coil3.Image
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.allowConversionToBitmap
 import coil3.request.transformations
@@ -54,14 +56,31 @@ object SfwMask : Transformation() {
     }
 }
 
+/** [SfwMask] in as many pixels as the picture came in, for a frame that takes its size from the picture. */
+object SizedSfwMask : Transformation() {
+    override val cacheKey: String = "sfw-mask-sized"
+
+    override suspend fun transform(input: Bitmap, size: Size): Bitmap {
+        val width = bitmapWidth(input)
+        val height = bitmapHeight(input)
+        val mask = SfwMask.transform(input, size)
+        val w = bitmapWidth(mask)
+        val h = bitmapHeight(mask)
+        val pixel = bitmapPixels(mask)
+        return bitmapOf(width, height, IntArray(width * height) { pixel(it % width * w / width, it / width * h / height) })
+    }
+}
+
 /**
  * This request for [SfwMask]'s copy of the picture alone: it fails rather than give the picture itself, and the memory cache keeps the two apart.
+ * [sized], the copy has the pixels the picture would have had ([SizedSfwMask]).
  */
-fun ImageRequest.masked(): ImageRequest = newBuilder()
-    .size(MASK_PX, MASK_PX)
-    .scale(Scale.FILL)
-    .transformations(SfwMask)
-    // why: without it Coil gives a picture that is no bitmap as it came, without the mask
+fun ImageRequest.masked(sized: Boolean = false): ImageRequest = newBuilder()
+    .apply { if (sized) transformations(SizedSfwMask) else size(MASK_PX, MASK_PX).scale(Scale.FILL).transformations(SfwMask) }
+    // why: either could be the picture itself, drawn while the copy is made
+    .placeholder(null as Image?)
+    .placeholderMemoryCacheKey(null as MemoryCache.Key?)
+    // why: Coil's default, set because a request that turned it off could give a picture that is no bitmap as it came, without the mask
     .allowConversionToBitmap(true)
     .memoryCacheKey(memoryCacheKey?.plus(MASK_KEY))
     // why: an animation is no bitmap outside Android, so it is masked as its first frame
