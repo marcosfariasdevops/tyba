@@ -216,7 +216,7 @@ internal class SeriesViewModel(
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
 
     /** The sources of the work, and what the page does with them. */
-    val work: SeriesSources = SeriesSources(WorkKey(source, seriesId), works, workSources, seriesRepository, inbox, info.map { it?.series }, reloads, viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), defaultDispatcher)
+    val work: SeriesSources = SeriesSources(WorkKey(source, seriesId), works, workSources, seriesRepository, inbox, info.map { it?.series }, reloads, tracking.savedWorks().map { it.ratings }, viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), defaultDispatcher)
 
     /** The search for another source of the work; it does nothing until something is searched. */
     val sourceSearch: SearchSession by lazy { browse.searchSession(viewModelScope) }

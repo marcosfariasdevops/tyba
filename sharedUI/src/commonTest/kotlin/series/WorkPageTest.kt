@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -20,12 +21,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
@@ -33,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -87,9 +92,18 @@ globalThis.extension = {
         db.history().upsert(HistoryEntry(source, id, ContentType.VIDEO, id, "https://v.test/$id", positionMillis = 750_000, durationMillis = 1_440_000, lastWatchedAtMillis = at, finished = finished, entry = entry))
     }
 
-    private fun ComposeUiTest.show(graph: TestGraph, wide: Boolean = false) = setContent {
+    private fun ComposeUiTest.show(graph: TestGraph, wide: Boolean = false, gate: ContentGate = ContentGate()) = setContent {
         val route = SeriesRoute("my.server", "a")
-        TestHost(graph, shell = testShell(rail = wide, large = wide)) { SeriesScreen(route, { played += it }, onBack = {}, viewModel = remember { testSeriesViewModel(graph, route) }) }
+        TestHost(graph, shell = testShell(rail = wide, large = wide)) {
+            CompositionLocalProvider(LocalContentGate provides gate) { SeriesScreen(route, { played += it }, onBack = {}, viewModel = remember { testSeriesViewModel(graph, route) }) }
+        }
+    }
+
+    /** A comic of the same title saved from a general source, whose history rates it over the age limit, and a book that nothing rates. */
+    private fun relatedOverTheLimit() = runBlocking {
+        db.tracked().upsert(TrackedWork("comics.ext", "c", ContentType.COMIC, "The Tidewatch Tapes", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1))
+        db.tracked().upsert(TrackedWork("books.ext", "b", ContentType.BOOK, "The Tidewatch Tapes", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1))
+        db.history().upsert(HistoryEntry("comics.ext", "c-1", ContentType.COMIC, "c-1", "https://c.test/1", lastWatchedAtMillis = 1, entry = EntryRef("c", "The Tidewatch Tapes"), contentRating = ContentRating.EROTICA))
     }
 
     private fun ComposeUiTest.await(matcher: SemanticsMatcher) = waitUntilAtLeastOneExists(matcher, WAIT)
@@ -160,6 +174,16 @@ globalThis.extension = {
         await(hasTestTag("episode-current") and hasContentDescription("11 min left", substring = true))
         onNode(hasText("Continue · S2 E2, 12:30")).performClick()
         assertEquals("harbor.shows" to "h-s2-2", played.single().run { source to itemId })
+    }
+
+    @Test fun thePageGoesOnFromASourceThatDoesNotAnswer() = runComposeUiTest(420, 2000) {
+        watched("harbor.shows", "h-s2-4", EntryRef("h", "Tidewatch", "s2", 2, 4.0), finished = false, at = 2)
+        watched("my.server", "a-s2-1", EntryRef("a", "The Tidewatch Tapes", "s2", 2, 1.0), finished = true, at = 1)
+        show(joined(broken = true))
+        await(hasTestTag("volume-work:2"))
+        await(hasText("Continue · S2 E4"))
+        onNode(hasText("Continue · S2 E4")).performClick()
+        assertEquals("harbor.shows" to "h-s2-4", played.single().run { source to itemId })
     }
 
     @Test fun pickedEpisodesAreMarkedAtTheirSources() = runComposeUiTest(420, 2000) {
@@ -242,6 +266,19 @@ globalThis.extension = {
         runBlocking { db.tracked().upsert(TrackedWork("comics.ext", "c", ContentType.COMIC, "The Tidewatch Tapes", status = TrackStatus.CURRENT, progress = 4, total = 24, addedAtMillis = 1, updatedAtMillis = 1)) }
         show(joined(), wide = true)
         await(hasTestTag("related-comics.ext") and hasContentDescription("Comic, The Tidewatch Tapes, Reading · 4/24"))
+    }
+
+    @Test fun aRelatedWorkOverTheAgeLimitIsHidden() = runComposeUiTest(1300, 1400) {
+        relatedOverTheLimit()
+        show(joined(), wide = true, gate = ContentGate(max = ContentRating.SUGGESTIVE))
+        await(hasTestTag("related-books.ext"))
+        onNodeWithTag("related-comics.ext").assertDoesNotExist()
+    }
+
+    @Test fun aRelatedWorkThatSfwModeBlursDoesNotSayItsTitle() = runComposeUiTest(1300, 1400) {
+        relatedOverTheLimit()
+        show(joined(), wide = true, gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR))
+        await(hasTestTag("related-comics.ext") and hasContentDescription("Comic, ••• ••••••••• •••••", substring = true))
     }
 
     @Test fun theOpenPageFollowsItsWorkToMoreSourcesAndBack() = runComposeUiTest(420, 2000) {

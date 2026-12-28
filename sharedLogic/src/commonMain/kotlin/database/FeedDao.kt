@@ -478,6 +478,14 @@ public interface FeedDao {
     @Query("SELECT source, itemId, episode FROM feed_items WHERE source = :source AND creatorId = :creatorId AND episode IS NOT NULL")
     public suspend fun entriesOf(source: String, creatorId: String): List<FeedEntry>
 
+    /** The feed items of one subscription that are entries of a series. */
+    @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId AND episode IS NOT NULL")
+    public suspend fun entryItemsOf(source: String, creatorId: String): List<FeedItem>
+
+    /** The feed's entries of every source of a work (ADR 0030). */
+    @Query("SELECT f.source, f.itemId, f.episode FROM work_sources w CROSS JOIN feed_items f ON f.source = w.source AND f.creatorId = w.seriesId WHERE f.episode IS NOT NULL")
+    public fun observeEntriesOfWorks(): Flow<List<FeedEntry>>
+
     /** Like [entriesOf], only the entries numbered [number]. */
     @Query("SELECT source, itemId, episode FROM feed_items WHERE source = :source AND creatorId = :creatorId AND json_extract(episode, '$.number') = :number")
     public suspend fun entriesOfNumber(source: String, creatorId: String, number: Double): List<FeedEntry>

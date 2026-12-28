@@ -84,6 +84,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.ListedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
@@ -110,6 +111,7 @@ public val repositoryModule: Module get() = module {
             sourceCalls = get(),
             scope = get(BackgroundScope),
             defaultDispatcher = get(DefaultDispatcher),
+            listed = get(),
             clock = get(Clock),
         )
     }
@@ -159,7 +161,7 @@ public val repositoryModule: Module get() = module {
     }
     single<QueueRepository> { RoomQueueRepository(get(), get()) }
     single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
-    single<WorkSourceRepository> { RoomWorkSourceRepository(get(), get(Clock)) }
+    single<WorkSourceRepository> { RoomWorkSourceRepository(get(), get(), get(Clock)) }
     single<WorkRepository> { RoomWorkRepository(get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<SavedViewRepository> { StoredSavedViewRepository(get(), get(Clock)) }
     single<StreamRepository> {
@@ -188,13 +190,14 @@ public val repositoryModule: Module get() = module {
     single<ContentGatekeeper> { ContentGatekeeper(get(), get(), inject(), get()) }
     single { WorkLanguages(get(), get()) }
     single { Copies(get(), get(), get()) }
+    single { ListedEntries() }
     single { InboxRecorder(get()) }
     single<InboxRepository> { RoomInboxRepository(get(), get(), get(), get(BackgroundScope), get(DefaultDispatcher), get(Clock)) }
     single { SeriesFeed(get(), get(Clock), get(), get(), get(), get(), get()) }
     single { ComicArchives(get(CacheDir), get(IoDispatcher), get(Clock)) }
-    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
-    single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get(), get()) }
+    single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get(), get(), get()) }
     single { RefreshState() }
     single {
         Refresh(

@@ -27,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.SourceListing
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.Work
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
@@ -157,20 +156,21 @@ private fun sourceLine(listing: SourceListing, terms: Terms): String {
     }
 }
 
-/** The same work in other formats that the content gate lets show, each with where the user is in it, or else its source. */
+/** The same work in other formats that the content gate lets show, by the rating known of it or its creator, each with where the user is in it, or else its source. */
 @Composable
-internal fun detailRelated(related: List<Work>, installed: InstalledSources): List<DetailRelatedWork> {
+internal fun detailRelated(related: List<RelatedWork>, installed: InstalledSources): List<DetailRelatedWork> {
     val nav = LocalShell.current.nav
     val gate = LocalContentGate.current
-    return related.mapNotNull { work ->
+    return related.mapNotNull { (work, rating) ->
         val type = work.type ?: return@mapNotNull null
         val from = work.sources.firstOrNull() ?: return@mapNotNull null
-        val visibility = gate.visibility(from.key.source, null)
+        val visibility = work.sources.maxOf { (key) -> gate.visibility(key.source, rating ?: gate.creatorRating(key.source, key.seriesId), key.seriesId, stored = true) }
         if (visibility == ContentVisibility.HIDE) return@mapNotNull null
         val saved = work.saved
         val line = if (saved == null) installed.nameOf(from.key.source) else listOf(trackStatusLabel(saved.status, type), saved.progressText()).joinToString(" · ")
         val poster = saved?.poster ?: from.poster
-        DetailRelatedWork(if (visibility == ContentVisibility.SHOW) work.title else work.title.masked(), type, poster, from.key.source, line) { nav.openSeries(SeriesRoute(from.key.source, from.key.seriesId, work.title, poster)) }
+        val blurred = visibility != ContentVisibility.SHOW
+        DetailRelatedWork(if (blurred) work.title.masked() else work.title, type, poster, from.key.source, line, blurred) { nav.openSeries(SeriesRoute(from.key.source, from.key.seriesId, work.title, poster)) }
     }
 }
 

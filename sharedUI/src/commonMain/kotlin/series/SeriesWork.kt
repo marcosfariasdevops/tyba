@@ -56,7 +56,7 @@ internal data class SeriesWork(
     val entries: WorkEntries? = null,
     val listing: WorkListing? = null,
     val refreshing: Boolean = false,
-    val related: List<Work> = emptyList(),
+    val related: List<RelatedWork> = emptyList(),
 ) {
     /** The page can list entries: it knows whose they are, and has some of them or all there are. */
     val ready: Boolean get() = sources != null && (!merges || listing != null)
@@ -68,6 +68,9 @@ internal data class SeriesWork(
 /** The [saved] work that looks like the one the page is [adding] to the library, for the user to say whether they are one; [rating] is what is known of the saved one. */
 internal data class SameWork(val suggestion: WorkSuggestion, val saved: Work, val adding: Work, val rating: ContentRating?)
 
+/** A [work] in another format and the age [rating] known of it, which the content gate reads; null when nothing saved tells it. */
+internal data class RelatedWork(val work: Work, val rating: ContentRating?)
+
 /** What of a work's entries is shown while they are read again: the last whole answer, or the most there was before one. */
 private data class Shown(val entries: WorkEntries? = null, val refreshing: Boolean = false) {
     fun with(next: WorkEntries) = if (next.loading && entries != null && (!entries.loading || entries.rows.size > next.rows.size)) copy(refreshing = true) else Shown(next)
@@ -75,7 +78,7 @@ private data class Shown(val entries: WorkEntries? = null, val refreshing: Boole
 
 /**
  * The sources of the work of [key] for its page, and what the page does with them: its entries are read again on each of [reloads], and [series] is what
- * the page's own source says of it. Whatever acts on an entry of the page goes through [play] and [entries], which know which source each is of.
+ * the page's own source says of it. [ratings] are the age ratings known of the saved works. Whatever acts on an entry of the page goes through [play] and [entries], which know which source each is of.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class SeriesSources(
@@ -86,6 +89,7 @@ internal class SeriesSources(
     private val inbox: InboxRepository,
     series: Flow<Series?>,
     reloads: Flow<Int>,
+    ratings: Flow<Map<SubKey, ContentRating>>,
     private val scope: CoroutineScope,
     started: SharingStarted,
     dispatcher: CoroutineDispatcher,
@@ -108,7 +112,11 @@ internal class SeriesSources(
             flowOf(Shown()).onStart { held.value = Shown() }
         }
     }
-    private val related: Flow<List<Work>> = known.map { it?.let(::infoOf) }.distinctUntilChanged().flatMapLatest { info -> info?.let(works::related) ?: flowOf(emptyList()) }
+
+    // why: the ratings come again on each history write, and the same related works must not build the listing again
+    private val related: Flow<List<RelatedWork>> = known.map { it?.let(::infoOf) }.distinctUntilChanged().flatMapLatest { info ->
+        if (info == null) flowOf(emptyList()) else combine(works.related(info), ratings) { all, rated -> all.map { RelatedWork(it, rated[SubKey(it.home.source, it.home.seriesId)]) } }.distinctUntilChanged()
+    }
 
     val state: StateFlow<SeriesWork> = combine(joined, merges, shown, known, related.onStart { emit(emptyList()) }) { all, on, now, s, alike ->
         val entries = now.entries.takeIf { on }
@@ -127,7 +135,7 @@ internal class SeriesSources(
 
     /** What to carry on with, over every source. */
     val continuing: Flow<SeriesContinue?> = listing.flatMapLatest { work ->
-        work?.over(repository)?.seriesContinue(key.source, key.seriesId)?.map { next -> next?.run { work.play(item.itemId)?.let { copy(item = it) } } } ?: repository.seriesContinue(key.source, key.seriesId)
+        work?.over(repository)?.seriesContinue(key.source, key.seriesId)?.map { next -> next?.run { copy(item = work.play(item.itemId) ?: item) } } ?: repository.seriesContinue(key.source, key.seriesId)
     }
 
     /** The entries waiting in the Inbox from any of the sources, by the ids the page lists them under. */
