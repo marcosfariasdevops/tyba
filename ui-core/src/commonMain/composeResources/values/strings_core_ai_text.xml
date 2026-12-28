@@ -30,4 +30,5 @@
     <string name="ai_text_key">Key</string>
     <string name="ai_text_description">Translate description</string>
     <string name="ai_text_description_running">Translating the description</string>
+    <string name="language_unknown">Unknown language</string>
 </resources>
