@@ -100,8 +100,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_progress_of
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
-import kotlinx.datetime.LocalDate
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.work_source_count
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
