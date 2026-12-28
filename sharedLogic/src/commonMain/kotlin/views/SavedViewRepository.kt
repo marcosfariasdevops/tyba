@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.viewMarkPref
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.uuid.Uuid
 
@@ -93,6 +94,7 @@ internal class StoredSavedViewRepository(private val prefs: PrefStore, private v
     override suspend fun delete(surface: ViewSurface, id: String) {
         prefs.set(savedViewPref(surface, id), null)
         prefs.setIf(startViewPref(surface), id, null)
+        prefs.set(viewMarkPref(id), null)
     }
 
     override suspend fun reorder(surface: ViewSurface, ids: List<String>) = prefs.set(savedViewOrderPref(surface), ids.joinToString(ORDER_SEPARATOR))

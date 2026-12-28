@@ -49,6 +49,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilmFactsKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.strictestFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.isSavedViewKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.withViewFacets
@@ -84,11 +86,12 @@ private val PERSONALIZATION_KEYS = listOf(
 )
 
 /**
- * The backup section a setting travels in (ADR 0008): Secrets for the proxy login, the app lock and extension secret settings (ADR 0003), App settings for a synced key,
+ * The backup section a setting travels in (ADR 0008): Secrets for the proxy login, the app lock and extension secret settings (ADR 0003), Titles for what is kept of a film, App settings for any other synced key,
  * Personalization or Network for the device keys listed for them, null for one never backed up. Export and restore ask only this.
  */
 public fun backupSectionOf(key: String): BackupSection? = when {
     key in PROXY_LOGIN_KEYS || key in LOCK_KEYS || key == TelegramKeyPref.key || isExtensionSecretKey(key) -> BackupSection.SECRETS
+    isFilmFactsKey(key) -> BackupSection.TITLES
     PrefScope.of(key) == PrefScope.SYNCED -> BackupSection.SETTINGS
     !key.startsWith(DEVICE_PREFIX) -> null
     key.endsWith(".density") || PERSONALIZATION_KEYS.any { key == it || key.startsWith(if (it.endsWith(".")) it else "$it.") } -> BackupSection.PERSONALIZATION
@@ -160,7 +163,8 @@ internal class TableReading(val table: String, val restore: suspend (BackupStore
 
 /**
  * One table a backup carries (ADR 0008): its [name] in the file's `tables`, its [section], the Room tables it holds ([roomTables]), its export and
- * its restore. [replaceKeepsLocal]: a replace still keeps the local rows (downloads, repos, extensions).
+ * its restore. [replaceKeepsLocal]: a replace still keeps the local rows (downloads, repos, extensions). [replaceAbsent]: what a replace does when
+ * the file has the section and not this table, as one made before it; null leaves the local rows.
  */
 internal sealed class BackupTable(
     val name: String,
@@ -168,6 +172,7 @@ internal sealed class BackupTable(
     val roomTables: Set<String>,
     val rule: MergeRule,
     val replaceKeepsLocal: Boolean,
+    val replaceAbsent: (suspend BackupStores.() -> Unit)? = null,
 ) {
     /** Runs inside the export's one read transaction. */
     abstract suspend fun export(lib: BackupStores, run: ExportRun, out: TableWriter)
@@ -215,9 +220,10 @@ internal class RowsTable<W>(
     roomTables: Set<String>,
     rule: MergeRule,
     replaceKeepsLocal: Boolean = false,
+    replaceAbsent: (suspend BackupStores.() -> Unit)? = null,
     private val export: suspend BackupStores.(ExportRun) -> Flow<List<W>>,
     private val restore: suspend BackupStores.(Flow<List<W>>, Boolean, RestoreRun) -> Unit,
-) : BackupTable(name, section, roomTables, rule, replaceKeepsLocal) {
+) : BackupTable(name, section, roomTables, rule, replaceKeepsLocal, replaceAbsent) {
     override suspend fun export(lib: BackupStores, run: ExportRun, out: TableWriter) = out.rows(wire, lib.export(run))
 
     override suspend fun check(input: TableReader): Any? {
@@ -310,7 +316,7 @@ private suspend fun lastRowId(db: TybaDatabase, table: String, first: Long): Lon
 /**
  * A table of rows matched by [key]: [MergeRule.NEWER] by [time] or [MergeRule.UNION]; replace deletes every local row first, unless
  * [replaceKeepsLocal], when a replace merges. [among] is the local rows that may have the key of one of those given; a table leaves it out when
- * [write] itself keeps a stored row. Of two rows of a file with one key, the rule picks as between the file and this device.
+ * [write] itself keeps a stored row. [replaceEmptiesAbsent]: a replace deletes the local rows of a table the file lacks too. Of two rows of a file with one key, the rule picks as between the file and this device.
  */
 internal fun <E, W, K> rowTable(
     name: String,
@@ -327,7 +333,8 @@ internal fun <E, W, K> rowTable(
     write: suspend BackupStores.(List<E>) -> Unit,
     among: suspend BackupStores.(List<E>) -> List<E> = { emptyList() },
     replaceKeepsLocal: Boolean = false,
-): BackupTable = RowsTable(name, section, wire, setOf(room), rule, replaceKeepsLocal, export = { pages(room, page).map { rows -> rows.map(toWire) } }) { rows, replace, run ->
+    replaceEmptiesAbsent: Boolean = false,
+): BackupTable = RowsTable(name, section, wire, setOf(room), rule, replaceKeepsLocal, deleteAll.takeIf { replaceEmptiesAbsent }, export = { pages(room, page).map { rows -> rows.map(toWire) } }) { rows, replace, run ->
     if (replace && !replaceKeepsLocal) deleteAll()
     rows.collect { chunk ->
         val restored = chunk.map { toEntity(it, run) }.groupingBy(key).reduce { _, kept, e -> if (time != null && time(e) > time(kept)) e else kept }
@@ -361,6 +368,20 @@ internal object BackupTables {
             key = { it.source to it.seriesId }, time = { it.updatedAtMillis }, deleteAll = { db.tracked().deleteAll() }, write = { db.tracked().insertAll(it) },
             among = { rows -> rows.bySource({ it.source }, { it.seriesId }) { source, ids -> db.tracked().among(source, ids) } },
         ),
+        // why: a join left over when Titles is swapped for an older backup would hide one of its titles in another work (ADR 0030)
+        rowTable(
+            "workSources", BackupSection.TITLES, "work_sources", BWorkSource.serializer(), MergeRule.NEWER,
+            page = { first, last -> db.workSources().page(first, last) }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
+            key = { it.source to it.seriesId }, time = { it.updatedAtMillis }, deleteAll = { db.workSources().deleteAll() }, write = { db.workSources().upsertAll(it) },
+            among = { rows -> rows.bySource({ it.source }, { it.seriesId }) { source, ids -> db.workSources().among(source, ids) } }, replaceEmptiesAbsent = true,
+        ),
+        rowTable(
+            "entryPlaces", BackupSection.TITLES, "entry_places", BEntryPlace.serializer(), MergeRule.NEWER,
+            page = { first, last -> db.entryPlaces().page(first, last) }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
+            key = { it.source to it.itemId }, time = { it.updatedAtMillis }, deleteAll = { db.entryPlaces().deleteAll() }, write = { db.entryPlaces().upsertAll(it) },
+            among = { rows -> rows.bySource({ it.source }, { it.itemId }) { source, ids -> db.entryPlaces().among(source, ids) } }, replaceEmptiesAbsent = true,
+        ),
+        films(),
         rowTable(
             "customVolumes", BackupSection.TITLES, "custom_volumes", BCustomVolume.serializer(), MergeRule.NEWER,
             page = { first, last -> db.customVolumes().page(first, last) }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
@@ -745,6 +766,21 @@ private fun settingsTable(name: String, section: BackupSection) = WholeTable(
     if (replace) db.settings().list().filter { backupSectionOf(it.key) == section }.forEach { db.settings().delete(it.key) }
     // why: a backup is untrusted input, so only keys of this section are written, never the app lock or the sync identity
     for ((k, v) in value) if (backupSectionOf(k) == section) db.settings().put(Setting(k, v))
+}
+
+/** What is kept of the films among the tracked works, which their age rating is in: settings, but of the works' section, so a backup of the titles alone has them. */
+private fun films() = WholeTable(
+    "films",
+    BackupSection.TITLES,
+    MapSerializer(String.serializer(), String.serializer()),
+    setOf("settings"),
+    MergeRule.MATCH,
+    export = { exportedSettings(BackupSection.TITLES) },
+) { value, replace, _ ->
+    val there = db.settings().list().filter { isFilmFactsKey(it.key) }.associate { it.key to it.value }
+    if (replace) there.keys.forEach { db.settings().delete(it) }
+    // why: as in settingsTable; and a merge may put back an older rating of a film, which must not show what the newer one hides
+    for ((k, v) in value) if (isFilmFactsKey(k)) db.settings().put(Setting(k, strictestFacts(v, there[k].takeUnless { replace } ?: v)))
 }
 
 // why: a restored group has a new id, so a saved view finds it by name; the file gives the group's name of today, not the one it had when the view was saved

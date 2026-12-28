@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workMarks
 
 // why: the item ids and entry keys go into one query, so a chunk stays well under SQLite's bound-parameter limit
 private const val KEY_CHUNK: Int = 400
@@ -20,8 +21,8 @@ private const val SYNC_EVENT_WINDOW_MILLIS: Long = 30L * 24 * 60 * 60 * 1000
 /** One follow as it was before a store: an absent row is a pending baseline at generation 0, and a follow without feed rows may come from sync. */
 internal class FollowSnapshot(val state: FollowState, val hadFeedRows: Boolean)
 
-/** What the feed and follow tables held before a store, read once for both stamping and recording. */
-internal class InboxStoreSnapshot(val storedFirstSeen: Map<ItemKey, Long>, val follows: Map<SubKey, FollowSnapshot>)
+/** What the feed and follow tables held before a store, read once for stamping, writing and recording. */
+internal class InboxStoreSnapshot(val stored: Map<ItemKey, FeedItem>, val follows: Map<SubKey, FollowSnapshot>)
 
 /**
  * The follow epoch and Inbox recorder (issue #1461, docs/library.md): keeps follow_states in step with subscriptions and records new
@@ -50,10 +51,10 @@ internal class InboxRecorder(private val db: TybaDatabase) {
     /** Reads the feed rows and follow states of one store before its write changes them. */
     suspend fun snapshot(items: List<FeedItem>, checked: Set<SubKey>): InboxStoreSnapshot {
         val unique = items.distinctBy { ItemKey(it.source, it.itemId) }
-        val storedFirstSeen = HashMap<ItemKey, Long>()
+        val stored = HashMap<ItemKey, FeedItem>()
         for ((source, rows) in unique.groupBy { it.source }) {
             for (ids in rows.map { it.itemId }.distinct().chunked(KEY_CHUNK)) {
-                for (row in db.feed().firstSeenIn(source, ids)) storedFirstSeen[ItemKey(row.source, row.itemId)] = row.firstSeenAtMillis
+                for (row in db.feed().rowsIn(source, ids)) stored[ItemKey(row.source, row.itemId)] = row
             }
         }
         val follows = HashMap<SubKey, FollowSnapshot>()
@@ -61,7 +62,7 @@ internal class InboxRecorder(private val db: TybaDatabase) {
             val state = db.followStates().get(key.source, key.creatorId) ?: FollowState(key.source, key.creatorId)
             follows[key] = FollowSnapshot(state, hadFeedRows = db.feed().recent(key.source, key.creatorId, 1).isNotEmpty())
         }
-        return InboxStoreSnapshot(storedFirstSeen, follows)
+        return InboxStoreSnapshot(stored, follows)
     }
 
     /** The first-seen time of a new row of [item]: [at], or the completed baseline when that is earlier and [snapshot] says the follow had no feed rows here, so its state came by sync. */
@@ -89,7 +90,7 @@ internal class InboxRecorder(private val db: TybaDatabase) {
             }
             val copies = currentEvents(db, logical)
             // why: each follow records its own event, so an entry stays in the Inbox while any follow that holds it is shown (#1486)
-            if (copies.any { it.ackAtMillis != null || (it.subSource == state.source && it.subCreatorId == state.creatorId) } || isInHistory(logical)) continue
+            if (copies.any { it.ackAtMillis != null || (it.subSource == state.source && it.subCreatorId == state.creatorId) } || isInHistory(logical) || isInHistoryOfWork(item)) continue
             // why: the first copy to arrive has only its own key until another joins it, and reads count an entry once by its key
             val oldKeys = copies.map { it.entryKey }.distinct() - logical.entryKey
             for (keys in oldKeys.chunked(KEY_CHUNK)) db.inbox().rekey(keys, logical.entryKey)
@@ -109,7 +110,7 @@ internal class InboxRecorder(private val db: TybaDatabase) {
         val baseline = state.baselineAtMillis
         if (!state.baselineComplete || baseline == null) return null
         val item = unique[index]
-        val stored = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)]
+        val stored = snapshot.stored[ItemKey(item.source, item.itemId)]?.firstSeenAtMillis
         val published = item.publishedAtMillis
         if (published == null) return if (stored == null && isOnNewSide(index, unique, snapshot)) InboxDiscovery.UNDATED else null
         // why: acknowledged events go after INBOX_ACK_KEEP_MILLIS, so an older item could be a resolved entry coming back
@@ -123,7 +124,7 @@ internal class InboxRecorder(private val db: TybaDatabase) {
     // item with no known neighbour is ambiguous and records nothing
     private fun isOnNewSide(index: Int, unique: List<FeedItem>, snapshot: InboxStoreSnapshot): Boolean {
         val item = unique[index]
-        val known = unique.withIndex().filter { (_, other) -> other.source == item.source && ItemKey(other.source, other.itemId) in snapshot.storedFirstSeen }
+        val known = unique.withIndex().filter { (_, other) -> other.source == item.source && ItemKey(other.source, other.itemId) in snapshot.stored }
         val entry = item.entry
         val number = entry?.number
         if (entry != null && number != null) {
@@ -141,6 +142,28 @@ internal class InboxRecorder(private val db: TybaDatabase) {
         logical.numbers.any { n ->
             db.history().ofNumber(n.source, n.seriesId, n.number).any { inboxBaseKey(it.source, it.itemId, it.entry) in logical.baseKeys }
         }
+
+    // why: read from history itself, since a source of the work that is not followed has nothing in the feed
+    private suspend fun isInHistoryOfWork(item: FeedItem): Boolean = item.entry?.let { workMarks(db, item.source, it.seriesId)?.of(item.source, item.itemId, it) }.orEmpty().isNotEmpty()
+}
+
+/**
+ * Gives the events of [source]'s series [seriesId] the entry key their copies give now, after the sources of its work or the places of its entries
+ * changed; an event of an entry finished on another source is consumed. An event with no feed row any more keeps its key.
+ */
+internal suspend fun rekeyInbox(db: TybaDatabase, source: String, seriesId: String) {
+    val events = db.inbox().ofSeries(source, seriesId)
+    if (events.isEmpty()) return
+    val work = workMarks(db, source, seriesId)
+    for (event in events) {
+        if (db.feed().get(event.source, event.itemId) == null) continue
+        val key = logicalEntry(db, event.source, event.itemId, event.creatorId, event.entry, db.feed()::entriesOfNumber).entryKey
+        if (key != event.entryKey) db.inbox().setEntryKey(event.source, event.itemId, key)
+        if (event.ackAtMillis != null || event.ackOrigin == InboxAckOrigin.UNDONE) continue
+        val entry = event.entry ?: continue
+        val read = work?.of(event.source, event.itemId, entry).orEmpty().filter { it.finished }.mapNotNull { db.history().get(it.source, it.itemId) }.minOfOrNull { it.lastWatchedAtMillis } ?: continue
+        db.inbox().markAckByIds(event.source, listOf(event.itemId), read, InboxAckOrigin.CONSUMED)
+    }
 }
 
 /** The events of the copies of [logical] in the current generation of their follows; two follows of one source can share only its key. */
@@ -155,7 +178,7 @@ private suspend fun currentEvents(db: TybaDatabase, logical: LogicalEntry): List
 internal suspend fun copiesOf(db: TybaDatabase, event: InboxEvent): List<InboxEvent> {
     val logical = logicalEntry(db, event.source, event.itemId, event.creatorId, event.entry, db.feed()::entriesOfNumber)
     // why: the row's own key can be one its copies no longer give (an undone copy recorded before a rematch), and an undo under it counts too
-    return (currentEvents(db, logical) + db.inbox().currentEventsByEntryKeys(listOf(event.entryKey))).filterNot { inDifferentSections(it.entry, event.entry) }
+    return (currentEvents(db, logical) + db.inbox().currentEventsByEntryKeys(listOf(event.entryKey))).filterNot { ItemKey(it.source, it.itemId) !in logical.items && inDifferentSections(it.entry, event.entry) }
 }
 
 /**

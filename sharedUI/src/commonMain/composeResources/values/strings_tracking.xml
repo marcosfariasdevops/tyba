@@ -35,7 +35,7 @@
     <string name="tracking_repeats">Times again</string>
     <string name="tracking_notes">Notes</string>
     <string name="tracking_remove_title">Remove %1$s from your library?</string>
-    <string name="tracking_remove_body">Its list, score, dates, tags and notes go, with its imported tracker records and any imported progress not applied yet. Following it and its history do not change.</string>
+    <string name="tracking_remove_body">Its status, score, dates, lists and notes go, with its imported tracker records and any imported progress not applied yet. Following it and its history do not change.</string>
     <string name="tracking_stats_works">Works</string>
     <string name="tracking_stats_entries">Episodes and chapters finished</string>
     <string name="tracking_stats_mean">Mean score</string>
@@ -60,25 +60,11 @@
     <string name="tracking_stats_rated">%1$d rated</string>
     <string name="tracking_stats_completed_count">%1$d completed</string>
     <string name="tracking_stats_rated_mean">%1$d rated · mean %2$s</string>
-    <string name="tracking_tags">Tags</string>
-    <string name="tracking_tag_add">Add a tag</string>
-    <string name="tracking_tag_add_hint">Type a new tag or pick one you use</string>
-    <string name="tracking_tag_remove">Remove tag %1$s</string>
-    <string name="tracking_tag_rename">Rename tag</string>
-    <string name="tracking_tag_name">Tag name</string>
-    <string name="tracking_tag_delete">Delete tag</string>
-    <string name="tracking_tag_delete_title">Delete the tag “%1$s”?</string>
-    <plurals name="tracking_tag_delete_body">
-        <item quantity="one">It comes off %1$d work. It stays in your lists.</item>
-        <item quantity="other">It comes off %1$d works. They stay in your lists.</item>
-    </plurals>
-    <string name="tracking_tag_delete_body_uncounted">It is removed from every work that has it; the works stay in your lists.</string>
     <string name="library_media">Media</string>
     <string name="tracking_search">Search %1$s</string>
     <string name="tracking_no_match">No works match</string>
     <string name="tracking_continue">Continue</string>
     <string name="tracking_continue_after">After %1$s</string>
-    <string name="tracking_card_finished">Finished</string>
     <string name="tracking_card_not_started">Not started</string>
     <plurals name="tracking_card_watched">
         <item quantity="one">%1$d watched</item>
@@ -92,6 +78,19 @@
         <item quantity="one">%1$d listened</item>
         <item quantity="other">%1$d listened</item>
     </plurals>
+    <plurals name="tracking_card_episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <plurals name="tracking_card_chapters">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+    <plurals name="tracking_card_tracks">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <string name="tracking_card_month">%1$s %2$s</string>
     <plurals name="tracking_count_works">
         <item quantity="one">%1$d work</item>
         <item quantity="other">%1$d works</item>

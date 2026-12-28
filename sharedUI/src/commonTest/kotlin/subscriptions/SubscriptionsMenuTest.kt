@@ -163,7 +163,7 @@ class SubscriptionsMenuTest : UiTest() {
     @Test fun cardsHoldTheirPlaceUntilTheFollowsAreRead() = runComposeUiTest(1000, 800) {
         val stored = MutableSharedFlow<List<Subscription>>(replay = 1)
         val slow = object : SubscriptionRepository by graph.subscriptions {
-            override fun all() = stored
+            override fun follows() = stored
         }
         setContent { TestHost(graph, shell = testShell()) { SubscriptionsScreen({}, {}, viewModel = remember { testSubscriptionsViewModel(graph, subscriptions = slow) }) } }
         waitUntilAtLeastOneExists(hasTestTag("subs-skeleton"))

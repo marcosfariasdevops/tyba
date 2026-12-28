@@ -7,23 +7,31 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRoute
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okio.FileSystem
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -39,6 +47,36 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+
+/** Runs everything on [threads], but keeps the first turn asked for after [holdTheNext] waiting until [release]. */
+private class TurnsWithALateOne(private val threads: CoroutineDispatcher = Dispatchers.Default) : CoroutineDispatcher() {
+    private val open = MutableStateFlow(0)
+    private val holding = MutableStateFlow(false)
+    private val held = CompletableDeferred<Runnable>()
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        if (holding.compareAndSet(expect = true, update = false)) {
+            held.complete(block)
+            return
+        }
+        open.update { it + 1 }
+        threads.dispatch(context) {
+            block.run()
+            open.update { it - 1 }
+        }
+    }
+
+    /** Waits until nobody has a turn left, so the next one belongs to what happens after this. */
+    suspend fun holdTheNext() {
+        open.first { it == 0 }
+        holding.value = true
+    }
+
+    suspend fun release() {
+        val block = held.await()
+        threads.dispatch(EmptyCoroutineContext, block)
+    }
+}
 
 class TelegramTest {
     private val folder = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-telegram-${Random.nextLong().toULong()}"
@@ -162,6 +200,30 @@ class TelegramTest {
         assertEquals(key, graph.prefs.prefValue(TelegramKeyPref))
     }
 
+    // why: #2048. The state joins flows that each wake up in a turn of their own, and the news that the session was ended elsewhere can come after the news that it is gone
+    @Test fun aSessionEndedFromAnotherDeviceNeverShowsAsAPlainSignOut() = onRealTime {
+        signedIn()
+        val turns = TurnsWithALateOne()
+        val connected = CompletableDeferred<Unit>()
+        val signedOut = CompletableDeferred<TelegramState>()
+        val watching = launch(turns) {
+            telegram.state.collect {
+                if (it is TelegramState.SignedIn) connected.complete(Unit)
+                if (it is TelegramState.SignedOut) signedOut.complete(it)
+            }
+        }
+        connected.await()
+        turns.holdTheNext()
+        server.endSession()
+        try {
+            assertEquals(TelegramState.SignedOut(endedElsewhere = true), signedOut.await())
+        } finally {
+            // why: a turn that never comes would keep the collector, and with it a test that fails, from ending
+            turns.release()
+            watching.cancel()
+        }
+    }
+
     @Test fun aSessionEndedWhileTheAppWasClosedSignsOutAtTheNextUse() = onRealTime {
         signedIn()
         server.sessionOpen = false
@@ -255,6 +317,23 @@ class TelegramTest {
             assertFalse(systemFileSystem().exists(folder))
             assertEquals(TelegramState.SignedOut(endedElsewhere = false), telegram.state.first { it is TelegramState.SignedOut })
         }
+    }
+
+    @Test fun aSignInWhoseAccountIsNeverAnsweredEndsAndLeavesNothing() = onRealTime {
+        val short = telegram(answerWait = 50.milliseconds)
+        short.setKey(key)
+        // why: a scope of its own, since a sign-in that never ends cannot be cancelled either and would keep the test from ending
+        val signIn = CoroutineScope(coroutineContext + Job()).async { short.signIn() }
+        short.state.first { it == TelegramState.SigningIn(TelegramStep.PhoneOrQrCode) }
+        server.answers = false
+        server.openQrCode()
+        assertEquals(TelegramRefusal.NoAnswer, assertFailsWith<TelegramException> { signIn.await() }.refusal)
+        assertEquals(TelegramState.SignedOut(endedElsewhere = false), short.state.first())
+        assertNull(graph.prefs.prefValue(TelegramSessionPref))
+        assertEquals(TelegramStep.Stopped, server.clients.single().step.value)
+        assertFalse(systemFileSystem().exists(folder))
+        assertTrue(short.setKey(null))
+        assertEquals(TelegramState.NeedsKey, short.state.first { it == TelegramState.NeedsKey })
     }
 
     @Test fun aKeyRemovedDuringTheSignInEndsIt() = onRealTime {

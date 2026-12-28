@@ -25,6 +25,9 @@ class ContentGateUseCase(private val prefs: PrefStore, private val gatekeeper: C
     /** The gate: the limit, SFW mode and its style, and the keys of the installed adult and mixed sources. */
     fun gate(): Flow<ContentGate> = gatekeeper.contentGate()
 
+    /** [gate] with the stored ratings the lists of follows go by: the one `App` provides. */
+    fun followGate(): Flow<ContentGate> = gatekeeper.followGate()
+
     /** The quick SFW switch, kept current. */
     fun sfw(): Flow<SfwToggle> = combine(prefs.pref(MaxContentRatingPref), prefs.pref(SfwModePref)) { max, on -> SfwToggle(sfwModeOffered(max), on) }.distinctUntilChanged()
 

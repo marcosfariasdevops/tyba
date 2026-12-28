@@ -163,6 +163,16 @@ public interface InboxDao {
     @Query("UPDATE inbox_events SET entryKey = :entryKey WHERE entryKey IN (:oldKeys)")
     public suspend fun rekey(oldKeys: List<String>, entryKey: String)
 
+    // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name
+
+    /** The events of the entries of [source]'s series [seriesId], pending or acknowledged. */
+    @Query("SELECT * FROM inbox_events WHERE source = :source AND json_extract(episode, '$.seriesId') = :seriesId")
+    public suspend fun ofSeries(source: String, seriesId: String): List<InboxEvent>
+
+    /** Moves one row to [entryKey]. */
+    @Query("UPDATE inbox_events SET entryKey = :entryKey WHERE source = :source AND itemId = :itemId")
+    public suspend fun setEntryKey(source: String, itemId: String, entryKey: String)
+
     /** Deletes the pending events of one follow. */
     @Query("DELETE FROM inbox_events WHERE subSource = :subSource AND subCreatorId = :subCreatorId AND ackAtMillis IS NULL")
     public suspend fun deletePending(subSource: String, subCreatorId: String)

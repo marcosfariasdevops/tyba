@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TRANSCRIPTS_DIR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
@@ -181,8 +182,6 @@ public interface StreamRepository {
     /** Segments for [item] from every [SegmentProvider] (each when on) and every installed extension that declares SEGMENTS and lists item.source in segmentSources.
      *  A failing provider contributes nothing. Result sorted by start, exact duplicates removed. */
     public suspend fun fetchSegments(item: PlayItem): List<Segment>
-
-    public fun integrationServer(s: IntegrationServer): Flow<String>
 
     /** Saves [raw] when it is a valid server URL (blank resets to the default); returns false and saves nothing otherwise. */
     public suspend fun setIntegrationServer(s: IntegrationServer, raw: String): Boolean
@@ -469,7 +468,7 @@ public class RoomStreamRepository(
 
     override suspend fun commentSorts(source: String, sourceId: String?): List<CommentSort> = runCatchingContained { sourceCalls.callSourceOrNull(source, sourceId) { it.commentSorts() }.orEmpty() }.getOrDefault(emptyList())
 
-    override fun commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String, sort: CommentSort?): CommentThreads = CommentThreads(scope, channels.autoload(AutoloadList.COMMENTS), { channels.sourceBusy(source) }) { cursor -> sourceCalls.callSource(source, sourceId) { it.comments(itemId, cursor, sort) } ?: Page(emptyList()) }
+    override fun commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String, sort: CommentSort?): CommentThreads = CommentThreads(scope, prefs.pref(autoloadPref(AutoloadList.COMMENTS)), { channels.sourceBusy(source) }) { cursor -> sourceCalls.callSource(source, sourceId) { it.comments(itemId, cursor, sort) } ?: Page(emptyList()) }
 
     override fun commentSurfaces(source: String, sourceId: String?, live: Boolean): Flow<CommentSurfaces> = flow {
         val comments = hasComments(source, sourceId)
@@ -551,8 +550,6 @@ public class RoomStreamRepository(
         }
     }
 
-    override fun integrationServer(s: IntegrationServer): Flow<String> = prefs.pref(s.pref)
-
     override suspend fun setIntegrationServer(s: IntegrationServer, raw: String): Boolean {
         if (raw.isBlank()) {
             prefs.set(s.pref, s.default)
@@ -567,8 +564,8 @@ public class RoomStreamRepository(
         prefs.pref(IntegrationSwitch.DEARROW.pref),
         prefs.pref(IntegrationSwitch.DEARROW_TITLES.pref),
         prefs.pref(IntegrationSwitch.DEARROW_THUMBNAILS.pref),
-        integrationServer(IntegrationServer.DEARROW),
-        integrationServer(IntegrationServer.DEARROW_THUMBNAILS),
+        prefs.pref(IntegrationServer.DEARROW.pref),
+        prefs.pref(IntegrationServer.DEARROW_THUMBNAILS.pref),
     ) { on, titles, thumbs, server, thumbServer ->
         if (on && (titles || thumbs)) DeArrowConfig(server, thumbServer, titles, thumbs) else null
     }.combine(prefs.pref(IntegrationSwitch.DEARROW_RANDOM_FRAME.pref)) { c, random -> c?.copy(randomFrame = random) }

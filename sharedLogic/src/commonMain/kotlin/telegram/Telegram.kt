@@ -95,13 +95,18 @@ public class Telegram(
     /** Whether this build has Telegram at all; [TelegramState.Unavailable] otherwise. */
     public val available: Boolean get() = host != null
 
-    public val state: Flow<TelegramState> = combine(prefs.pref(TelegramKeyPref), prefs.pref(TelegramSessionPref), signing, endedElsewhere) { key, session, step, ended ->
+    public val state: Flow<TelegramState> = combine(prefs.pref(TelegramKeyPref), prefs.pref(TelegramSessionPref), signing, endedElsewhere) { key, session, step, _ ->
         when {
             host == null -> TelegramState.Unavailable
+
             session != null -> TelegramState.SignedIn(session.account)
+
             step != null -> TelegramState.SigningIn(step)
+
             key == null -> TelegramState.NeedsKey
-            else -> TelegramState.SignedOut(ended)
+
+            // why: read now, since it is set before the session goes, and what it told this flow can come after the news of the session
+            else -> TelegramState.SignedOut(endedElsewhere.value)
         }
     }.distinctUntilChanged()
 
@@ -149,7 +154,8 @@ public class Telegram(
             val last = started.client.step.onEach { signing.value = it }.first { it == TelegramStep.SignedIn || it.isLast }
             if (last.isLast) throw TelegramSignedOutException()
             withContext(NonCancellable) {
-                val account = started.client.account()
+                // why: nothing cancels this wait, and whoever changes the key or signs in again waits for this sign-in to end
+                val account = answered { started.client.account() }
                 lock.withLock {
                     // why: the key was changed or removed meanwhile, and no session may outlive the key it was made with
                     if (run !== started) throw TelegramSignedOutException()

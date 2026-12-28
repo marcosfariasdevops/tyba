@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
@@ -60,12 +61,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_waiting
@@ -104,6 +105,8 @@ internal open class RowItem(
     val actions: List<ItemAction> = emptyList(),
     /** Opens who made it, where the page is not theirs; its menu then offers that too. */
     val openCreator: (() -> Unit)? = null,
+    /** AI translated its title. */
+    val translated: Boolean = false,
 )
 
 /** One entry of the open group as it is drawn, over all its releases: read, watched or downloaded in any of them is so for the entry. */
@@ -125,18 +128,20 @@ private class ShelfEntry(
     onClick: () -> Unit,
     onSelect: (() -> Unit)?,
     menuSection: (@Composable ColumnScope.(() -> Unit) -> Unit)?,
-) : RowItem(play, ui, menu, title, blurred, onClick, new, picked, onSelect, menuSection)
+    translated: Boolean,
+) : RowItem(play, ui, menu, title, blurred, onClick, new, picked, onSelect, menuSection, translated = translated)
 
 /** What the row of [entry] draws and does; null when the content gate hides it. */
 @Composable
 private fun shelfEntry(b: SeriesBody, st: ShelfState, entry: EntryTranslations, open: (PlayItem) -> Unit): ShelfEntry? {
-    val play = entry.shown.toPlayItem(b.source)
+    val play = b.play(entry.shown)
     val row = entryRow(b, st, entry, play)
     val item = row.ui.item
     val visibility = rememberVisibility(item)
     if (visibility == ContentVisibility.HIDE) return null
     val blurred = visibility == ContentVisibility.BLUR
-    val title = rememberCardTitle(item, rememberBranded(item).title)
+    val text = rememberCardText(item, rememberBranded(item).title)
+    val title = text.title
     val shelf = b.shelf
     val selecting = st.selected.isNotEmpty()
     // why: the button goes on from the release read last, so the row tells that one's place, and none once any release is finished
@@ -156,7 +161,8 @@ private fun shelfEntry(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         place,
         onClick = if (shelf != null && selecting) ({ shelf.toggle(entry) }) else ({ open(play) }),
         onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
-        languagesSection(entry, b.source, b.comic, b.items.statuses, open),
+        languagesSection(b, entry, open),
+        text.translated,
     )
 }
 
@@ -170,6 +176,7 @@ internal fun EntrySurface(e: RowItem, title: String, meta: String?, shape: Shape
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val status = listOfNotNull(
+        stringResource(CoreRes.string.ai_text_done).takeIf { e.translated },
         entryStatus(e.play) ?: stringResource(CoreRes.string.series_unavailable).takeIf { e.play.unavailable != null },
         stringResource(CoreRes.string.series_entry_new).takeIf { e.new },
         stringResource(CoreRes.string.dlmenu_waiting).takeIf { e.ui.status.downloading && !e.ui.status.downloaded },
@@ -192,13 +199,14 @@ private fun EntryLines(e: ShelfEntry, meta: String?) {
     // why: an entry with no place is not begun, whatever fraction its history holds
     val fraction = begunFraction(e.seen?.progress?.fraction.takeIf { e.place != null })
     if (meta == null) {
-        ProgressLine(fraction)
+        ProgressLine(fraction, text = if (e.translated) ({ AiMark() }) else null)
     } else {
         ProgressLine(fraction) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 // why: the flags stay by the first line when the text takes two
                 val line = with(LocalDensity.current) { style.lineHeight.toDp() }
                 val tags = e.entry.languages
+                if (e.translated) Box(Modifier.height(line), contentAlignment = Alignment.Center) { AiMark() }
                 if (tags.isNotEmpty()) Box(Modifier.height(line), contentAlignment = Alignment.Center) { if (tags.size > 1) LanguageFlags(tags) else LanguageFlag(tags.single()) }
                 Text(if (e.blurred) meta.masked() else meta, Modifier.clearAndSetSemantics {}.sfwBlur(e.blurred), color = quietTone(), style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -235,7 +243,7 @@ internal fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations,
     val e = shelfEntry(b, st, entry, open) ?: return
     val scheme = MaterialTheme.colorScheme
     val shown = entry.shown
-    val meta = listOfNotNull(e.place, shown.language?.let(::languageName), shown.group, shown.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null }
+    val meta = (listOf(e.place) + shown.releaseWords(b, entry)).filterNotNull().joinToString(" · ").ifEmpty { null }
     // why: while entries are picked the light says which ones are, not which one is being read
     val lit = e.picked ?: e.current
     val read = e.ui.status.watched
@@ -266,6 +274,10 @@ internal fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations,
         }
     }
 }
+
+/** What tells this release, the one its row opens, from the others of [entry]: its source in a work of several, else its language, its group and its date. */
+@Composable
+private fun Item.releaseWords(b: SeriesBody, entry: EntryTranslations): List<String> = b.work?.let { listOfNotNull(it.sourceLine(entry)) } ?: listOfNotNull(language?.let(::languageName), group, publishedAtMillis?.let { relativeTime(it) })
 
 /** What leads a chapter: its number, or a book for one without, checked once read, or the mark of a picked one. */
 @Composable
@@ -318,12 +330,8 @@ private fun episodeWords(b: SeriesBody, st: ShelfState, e: ShelfEntry): EpisodeW
     // why: a group of the app's or the user's may hold episodes of several seasons, whose numbers repeat
     val led = e.leadsWithNumber && (st.open?.volume?.kind == VolumeKind.SOURCE || ref?.section == null)
     val shown = e.entry.shown
-    val rest = listOfNotNull(
-        ref?.takeUnless { led }?.let { entryLabel(b.terms, it.section, it.number) },
-        shown.publishedAtMillis?.let { relativeTime(it) },
-        shown.language?.let(::languageName),
-        shown.group,
-    )
+    val label = ref?.takeUnless { led }?.let { entryLabel(b.terms, it.section, it.number) }
+    val rest = listOfNotNull(label) + if (b.work != null) shown.releaseWords(b, e.entry) else listOfNotNull(shown.publishedAtMillis?.let { relativeTime(it) }, shown.language?.let(::languageName), shown.group)
     val line = { new: String? -> (listOfNotNull(e.place, new) + rest).joinToString(" · ").ifEmpty { null } }
     return EpisodeWords(if (led) e.led else e.title, line(null), line(stringResource(CoreRes.string.series_entry_new).takeIf { e.new }))
 }
@@ -432,11 +440,12 @@ fun SongRow(ui: MediaItemUi, menu: ItemMenuEvents, inset: Dp, wide: Boolean, lik
     val visibility = rememberVisibility(item)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
-    val title = rememberCardTitle(item, rememberBranded(item).title)
+    val text = rememberCardText(item, rememberBranded(item).title)
+    val title = text.title
     val targets = remember(item) { item.channelTargets(emptyList()) }
     var channels by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openCreator = rememberItemChannelAction(item, targets) { channels = it }
-    val e = RowItem(item, ui, menu, if (blurred) title.masked() else title, blurred, onClick, openCreator = openCreator)
+    val e = RowItem(item, ui, menu, if (blurred) title.masked() else title, blurred, onClick, openCreator = openCreator, translated = text.translated)
     val scheme = MaterialTheme.colorScheme
     val length = item.durationSeconds?.takeIf { it > 0 }?.let { formatTime(it * 1000) }
     val line = listOfNotNull(item.creatorName, length.takeUnless { wide }).joinToString(" · ").ifEmpty { null }
@@ -459,14 +468,16 @@ fun SongRow(ui: MediaItemUi, menu: ItemMenuEvents, inset: Dp, wide: Boolean, lik
                 Column(Modifier.weight(1f).padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
                     EntryTitle(e, e.title, if (current) litAccent() else LocalContentColor.current)
                     if (line != null) {
-                        Text(
-                            if (blurred) line.masked() else line,
-                            Modifier.channelClick(item, openCreator).sfwBlur(blurred),
-                            color = quietTone(),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        AiMarked(text.translated) {
+                            Text(
+                                if (blurred) line.masked() else line,
+                                Modifier.channelClick(item, openCreator).sfwBlur(blurred),
+                                color = quietTone(),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
                 if (ui.status.downloaded) SongMark(Icons.Default.DownloadDone)
@@ -479,7 +490,7 @@ fun SongRow(ui: MediaItemUi, menu: ItemMenuEvents, inset: Dp, wide: Boolean, lik
             }
         }
     }
-    channels?.let { ChannelListScreen(it, onDismiss = { channels = null }) }
+    channels?.let { ChannelListScreen(it, blurred, onDismiss = { channels = null }) }
 }
 
 // why: the row says the state itself, so the mark has no name of its own to say twice

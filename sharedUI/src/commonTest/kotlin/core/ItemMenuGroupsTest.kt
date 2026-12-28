@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.DownloadOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction.AddToLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction.Builtin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction.Download
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction.HideChannel
@@ -52,6 +53,11 @@ class ItemMenuGroupsTest {
         itemMenuGroups(ContentType.VIDEO, played, MenuExtras(thumbnail = true)),
     )
 
+    @Test fun aFilmIsAddedToTheLibraryBesideThePlaylists() = assertEquals(
+        listOf(MenuLine.Downloads(download, sound)) + offers(watched, SaveToPlaylist, AddToLibrary) + MenuLine.Rate(listOf(like, dislike)),
+        itemMenuGroups(ContentType.VIDEO, played + AddToLibrary, MenuExtras())[1],
+    )
+
     @Test fun musicIsLikedInOneStep() = assertEquals(
         listOf(
             offers(PlayNext, queue, later),
@@ -88,13 +94,13 @@ class ItemMenuGroupsTest {
     )
 
     @Test fun titlesTheCreatorAndTheBrowserEndTheMenu() = assertEquals(
-        listOf(MenuLine.ShowOriginal, MenuLine.ShowTranslation, MenuLine.Thumbnail, MenuLine.Creator) + offers(HideChannel, OpenInBrowser),
-        itemMenuGroups(ContentType.VIDEO, played + HideChannel, MenuExtras(original = true, translation = true, thumbnail = true, creator = true)).last(),
+        listOf(MenuLine.ShowOriginal, MenuLine.ShowTranslation, MenuLine.AboutTranslation, MenuLine.Thumbnail, MenuLine.Creator) + offers(HideChannel, OpenInBrowser),
+        itemMenuGroups(ContentType.VIDEO, played + HideChannel, MenuExtras(original = true, translation = true, thumbnail = true, creator = true, about = true)).last(),
     )
 
     /** An action the menu is offered is never left out, whatever the type. */
     @Test fun everyOfferHasOnePlaceInEveryType() {
-        val all = played + HideChannel + WatchQueue(direct = true)
+        val all = played + AddToLibrary + HideChannel + WatchQueue(direct = true)
         for (type in ContentType.entries) {
             val groups = itemMenuGroups(type, all, MenuExtras(own = 1, versions = true, original = true, translation = true, thumbnail = true, creator = true))
             val placed = groups.flatten().flatMap { line ->

@@ -54,11 +54,12 @@ fun PlaylistMediaRow(ui: MediaItemUi, menu: ItemMenuEvents, layout: GridLayout, 
     val visibility = rememberVisibility(item)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
-    val title = rememberCardTitle(item, rememberBranded(item).title)
+    val text = rememberCardText(item, rememberBranded(item).title)
+    val title = text.title
     val targets = remember(item) { item.channelTargets(emptyList()) }
     var channels by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openCreator = rememberItemChannelAction(item, targets) { channels = it }
-    val e = RowItem(item, ui, menu, if (blurred) title.masked() else title, blurred, onClick, actions = actions, openCreator = openCreator)
+    val e = RowItem(item, ui, menu, if (blurred) title.masked() else title, blurred, onClick, actions = actions, openCreator = openCreator, translated = text.translated)
     val scheme = MaterialTheme.colorScheme
     val fraction = begunFraction(ui.status.progress, ui.status.watched)
     val left = remainingMillis(item.type, item.durationSeconds, fraction)?.let { timeLeftText(it) }
@@ -85,7 +86,7 @@ fun PlaylistMediaRow(ui: MediaItemUi, menu: ItemMenuEvents, layout: GridLayout, 
                         ProgressLine(fraction)
                     } else {
                         ProgressLine(fraction) {
-                            Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openCreator).sfwBlur(blurred), color = quietTone(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            AiMarked(text.translated) { Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openCreator).sfwBlur(blurred), color = quietTone(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
                 }
@@ -96,7 +97,7 @@ fun PlaylistMediaRow(ui: MediaItemUi, menu: ItemMenuEvents, layout: GridLayout, 
             }
         }
     }
-    channels?.let { ChannelListScreen(it, onDismiss = { channels = null }) }
+    channels?.let { ChannelListScreen(it, blurred, onDismiss = { channels = null }) }
 }
 
 private val PLAYLIST_GAP = 14.dp

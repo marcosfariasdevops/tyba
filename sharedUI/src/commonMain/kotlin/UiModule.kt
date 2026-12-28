@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslationHistoryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.coreUiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.downloadsModule
@@ -52,6 +53,7 @@ import kotlin.reflect.KClass
 // why: one list for the three verify() checks, so the routes stay internal to sharedUI
 val uiParameterTypes: List<KClass<*>> = listOf(
     SavedStateHandle::class, ChannelRoute::class, SeriesRoute::class, MediaLinkRoute::class, RemotePlaylistRoute::class, TagRoute::class, JointMediaRoute::class,
+    TranslationHistoryRoute::class,
     SmartEditorStart::class, PlayItem::class, ReaderOpen::class, ChannelListOpening::class, FeedKind::class, TrackerService::class,
 )
 

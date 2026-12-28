@@ -99,8 +99,6 @@ interface SettingsModel {
 
     fun installedExtensions(): Flow<List<InstalledExtension>>
 
-    fun integrationServer(s: IntegrationServer): Flow<String>
-
     suspend fun setIntegrationServer(s: IntegrationServer, raw: String): Boolean
 
     suspend fun clearSearchHistory()

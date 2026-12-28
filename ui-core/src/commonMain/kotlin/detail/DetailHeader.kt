@@ -80,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.RoundAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleWithAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
@@ -153,8 +154,8 @@ internal const val LARGE_TEXT = 1.5f
 
 /**
  * A detail page's header (docs/ui.md): the art, the whole title, what identifies it, the primary action, the other actions and the user's
- * progress, in a header [width] wide whose text starts at [inset]. A page's header of a creator with a banner is a [CreatorHeader]. The art is beside the rest, or above it in a [DetailHeaderPlace.PANE] and for large
- * text on a phone. [DetailPage] draws it; a surface that is not a page (the player's details) can draw it alone.
+ * progress, in a header [width] wide whose text starts at [inset]. A page's header of a creator with a banner is a [CreatorHeader]. The art is beside the rest, or above it for large
+ * text on a phone or in a [DetailHeaderPlace.PANE]. [DetailPage] draws it; a surface that is not a page (the player's details) can draw it alone.
  *
  * It reads the content gate itself: hidden, it draws nothing; blurred, it keeps the media family, a masked title and the actions, without the
  * creator, source, counts, entry labels, messages or notice, and offers [onSfwOff].
@@ -188,7 +189,8 @@ fun DetailHeader(
     if (creator != null) return CreatorHeader(model, creator, width, inset, pane = place == DetailHeaderPlace.PANE, blurred, search, onArt, modifier, end)
     // why: docs/ui.md, the header can sit in a pane, so its own width decides
     val wide = paneSizeClass(width).atLeastMedium
-    val stacked = place == DetailHeaderPlace.PANE || (!wide && LocalDensity.current.fontScale >= LARGE_TEXT)
+    // why: the pane puts the art beside the names, and only text too large for that stacks them
+    val stacked = (place == DetailHeaderPlace.PANE || !wide) && LocalDensity.current.fontScale >= LARGE_TEXT
     val progress = model.progress.takeUnless { blurred }
     Column(
         modifier.fillMaxWidth().padding(start = inset, top = Spacing.xs, end = inset, bottom = Spacing.sm).testTag("detail-header"),
@@ -197,13 +199,14 @@ fun DetailHeader(
     ) {
         // why: on a phone the year and the source are in About, so the names stay as high as the cover
         val brief = place == DetailHeaderPlace.COLUMN && !wide && model.about != null
+        val sources = model.sources.takeUnless { blurred || place == DetailHeaderPlace.PANE }
         when {
-            stacked -> StackedHeader(model, blurred, more = place != DetailHeaderPlace.COLUMN, onArt)
+            stacked -> StackedHeader(model, blurred, more = place != DetailHeaderPlace.COLUMN, sources, onArt)
 
-            wide -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xl)) {
+            wide && place != DetailHeaderPlace.PANE -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xl)) {
                 identity.art?.let { DetailArtwork(it, identity, ArtSize.LARGE, blurred, onArt) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    DetailNames(identity, blurred, brief)
+                    DetailNames(identity, blurred, brief, sources = sources)
                     progress?.let { DetailProgressSummary(it, ActionsWidth) }
                     Spacer(Modifier)
                     model.actions.primary?.let { DetailPrimaryAction(it, blurred, ActionsWidth) }
@@ -216,45 +219,55 @@ fun DetailHeader(
                     val art = identity.art
                     if (art != null) DetailArtwork(art, identity, ArtSize.SMALL, blurred, onArt)
                     Column(Modifier.weight(1f).heightIn(min = art?.height(ArtSize.SMALL) ?: 0.dp), Arrangement.SpaceBetween) {
-                        DetailNames(identity, blurred, brief)
+                        DetailNames(identity, blurred, brief, sources = sources)
                         progress?.let { DetailProgressSummary(it, Modifier.padding(top = Spacing.sm)) }
                     }
                 }
                 model.actions.primary?.let { DetailPrimaryAction(it, blurred) }
-                DetailActionRow(model.actions, more = place != DetailHeaderPlace.COLUMN)
+                if (place == DetailHeaderPlace.PANE) PaneActions(model.actions) else DetailActionRow(model.actions, more = place != DetailHeaderPlace.COLUMN)
             }
         }
         end()
     }
 }
 
-/** What the buttons and the progress fill of a pane or a wide page, across which they would be bars; on a phone they fill it all. */
+/** What the buttons and the progress fill of a wide page or a stacked header, across which they would be bars; elsewhere they fill it all. */
 internal val ActionsWidth = Modifier.widthIn(max = Sizes.textMax).fillMaxWidth()
 
-/** The art over the names and both over the buttons; the actions without a label share a line with the progress. */
+/** The labelled buttons and the icons on one line where there are few, else the icons on a line of their own, so none is left over alone. */
 @Composable
-private fun StackedHeader(model: DetailModel, blurred: Boolean, more: Boolean, onArt: (url: String) -> Unit) {
+private fun PaneActions(actions: DetailActions) {
+    val bell = actions.bell
+    val icons = (if (bell == null) 0 else 1) + actions.moreIcons
+    if (actions.labels + icons <= ONE_LINE) return DetailActionRow(actions, Modifier.fillMaxWidth())
+    LabelledActions(actions, Modifier.fillMaxWidth())
+    if (icons > 0) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            bell?.button?.invoke()
+            DetailMoreActions(actions, round = true)
+        }
+    }
+}
+
+/** The art over the names and both over the buttons, for text too large to sit beside the art. */
+@Composable
+private fun StackedHeader(model: DetailModel, blurred: Boolean, more: Boolean, sources: DetailSources?, onArt: (url: String) -> Unit) {
     val identity = model.identity
     identity.art?.let { DetailArtwork(it, identity, ArtSize.LARGE, blurred, onArt) }
-    DetailNames(identity, blurred, brief = false, Modifier.padding(vertical = Spacing.sm), centred = true)
+    DetailNames(identity, blurred, brief = false, Modifier.padding(vertical = Spacing.sm), centred = true, sources = sources)
     model.actions.primary?.let { DetailPrimaryAction(it, blurred, ActionsWidth) }
     val bell = model.actions.bell
     val buttons = model.actions.labels + (if (bell == null) 0 else 1) + (if (more) model.actions.moreIcons else 0)
     val icons = buttons - model.actions.labels
-    val progress = model.progress.takeUnless { blurred }
-    // why: a book's heading and large text need the whole line
-    val shares = icons > 0 && progress != null && progress.location == null && LocalDensity.current.fontScale < LARGE_TEXT
-    // why: with no progress to share it, a line for one or two icons looks left over
-    val oneLine = !shares && buttons <= ONE_LINE
+    val oneLine = buttons <= ONE_LINE
     if (oneLine) DetailActionRow(model.actions, ActionsWidth, more) else LabelledActions(model.actions, ActionsWidth)
     if (icons > 0 && !oneLine) {
         Row(ActionsWidth, Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) {
             bell?.button?.invoke()
             if (more) DetailMoreActions(model.actions, round = true)
-            if (shares) DetailProgressSummary(progress, Modifier.weight(1f).padding(start = Spacing.sm), Alignment.End)
         }
     }
-    if (progress != null && !shares) DetailProgressSummary(progress, ActionsWidth)
+    model.progress.takeUnless { blurred }?.let { DetailProgressSummary(it, ActionsWidth) }
 }
 
 /** The art beside a phone's names, or the large one of a pane and a wide page; the widths of each shape, whose heights follow. */
@@ -312,7 +325,7 @@ private fun DetailArtwork(art: DetailArt, identity: DetailIdentity, size: ArtSiz
 /** The names a header has room for; About lists every one. */
 private const val HEADER_CREATORS = 3
 
-/** The title, up to [HEADER_CREATORS] creators, then in one [line] what it is; [brief] leaves the year and the source to About. */
+/** The title, up to [HEADER_CREATORS] creators, then in one [line] what it is; [brief] leaves the year and the source to About, and [sources] have a button under it instead. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DetailNames(
@@ -321,6 +334,7 @@ internal fun DetailNames(
     brief: Boolean,
     modifier: Modifier = Modifier,
     centred: Boolean = false,
+    sources: DetailSources? = null,
     title: TextStyle = MaterialTheme.typography.headlineSmall,
     line: TextStyle = if (centred) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
 ) = Column(
@@ -331,12 +345,15 @@ internal fun DetailNames(
     val creatorStyle = MaterialTheme.typography.labelLarge
     // why: a creator's touch target reaches over the texts above and below, which are no targets of their own, by all but a gap of the room its text leaves
     val overhang = ((Sizes.touchTarget - with(LocalDensity.current) { creatorStyle.lineHeight.toDp() }) / 2 - Spacing.xs).coerceAtLeast(0.dp)
-    Text(
-        if (blurred) identity.title.masked() else identity.title,
-        Modifier.semantics { heading() }.testTag("detail-title"),
-        style = title.copy(fontWeight = FontWeight.SemiBold),
-        textAlign = align,
-    )
+    // why: only a phone's page is brief, and its names go to the margin
+    TitleWithAction(title, identity.titleAction.takeUnless { blurred }, edge = brief) { m ->
+        Text(
+            if (blurred) identity.title.masked() else identity.title,
+            m.semantics { heading() }.testTag("detail-title"),
+            style = title.copy(fontWeight = FontWeight.SemiBold),
+            textAlign = align,
+        )
+    }
     val creators = if (blurred) emptyList() else identity.creators.take(HEADER_CREATORS)
     if (creators.isNotEmpty()) {
         FlowRow(
@@ -362,7 +379,7 @@ internal fun DetailNames(
         identity.year?.toString().takeUnless { blurred || brief },
         identity.status.takeUnless { blurred }?.let { stringResource(it.label) },
         identity.summary.takeUnless { blurred },
-        identity.sourceName.takeUnless { blurred || brief },
+        identity.sourceName.takeUnless { blurred || brief || sources != null },
     )
     if (facts.isNotEmpty()) {
         Text(
@@ -372,6 +389,7 @@ internal fun DetailNames(
             textAlign = align,
         )
     }
+    sources?.let { DetailSourcesChip(it) }
 }
 
 /** Takes [by] less room above and below than it is drawn and touched in. */
@@ -382,7 +400,7 @@ private fun Modifier.tightened(by: Dp) = layout { measurable, constraints ->
 }
 
 @Composable
-private fun ButtonContent(icon: ImageVector, label: String) {
+internal fun ButtonContent(icon: ImageVector, label: String) {
     Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
     Text(label, textAlign = TextAlign.Center)

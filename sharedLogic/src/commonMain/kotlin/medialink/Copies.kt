@@ -6,22 +6,30 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedMatch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MatchDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSourceLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.rekeyInbox
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.copiesInWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.inOneWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.rematchWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workMarks
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.debounce
@@ -67,13 +75,19 @@ private fun followedMembers(members: List<MediaLinkMember>, kinds: Map<SubKey, S
 
 /**
  * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
- * number) gets only a finished mark, as a row at position 0 when it has none, and [recount] is told its work. The history repository and [Copies] both run it.
+ * number) gets only a finished mark, as a row at position 0 when it has none, and [recount] is told its work, or the film a finished video copy may be. An episode on another source of the
+ * same work (ADR 0030) is one video, so it gets the position too. What was begun there is finished with it, whether the feed has it or not. The history
+ * repository and [Copies] both run it.
  */
-internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, history: HistoryDao, matches: MatchDao, recount: suspend (source: String, seriesId: String) -> Unit) {
-    for (c in matches.copiesOf(entry.source, entry.itemId)) {
+internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, db: TybaDatabase, recount: suspend (source: String, seriesId: String) -> Unit) {
+    val history = db.history()
+    val own = entry.entry
+    for (c in db.matches().copiesOf(entry.source, entry.itemId)) {
         val ref = c.entry
-        if (ref == null) {
+        if (ref == null || (own != null && entry.type == ContentType.VIDEO && c.type == ContentType.VIDEO && inOneWork(db, WorkKey(entry.source, own.seriesId), WorkKey(c.source, ref.seriesId)))) {
             history.upsert(entry.forCopy(c))
+            // why: a video copy may be a film of the library
+            if (entry.finished) recount(c.source, filmId(c.itemId))
             continue
         }
         if (!entry.finished) continue
@@ -81,6 +95,10 @@ internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, history: Histor
         if (row?.finished == true) continue
         history.upsert(row?.copy(finished = true) ?: entry.forCopy(c).copy(positionMillis = 0, finished = true))
         recount(c.source, ref.seriesId)
+    }
+    if (own == null || !entry.finished) return
+    for (begun in workMarks(db, entry.source, own.seriesId)?.of(entry.source, entry.itemId, own).orEmpty().filter { !it.finished }) {
+        history.get(begun.source, begun.itemId)?.let { history.upsert(it.copy(finished = true)) }
     }
 }
 
@@ -102,7 +120,7 @@ internal class Copies(
     suspend fun rematchAfterSync(tables: Set<String>) {
         if (rebuiltAfterSync.load() && tables.none { it in MATCH_INPUTS }) return
         runCatchingContained {
-            rematchAll()
+            rebuild(worksToo = tables.any { it in WORK_INPUTS })
         }.onFailure { e ->
             CrashReports.error("matches", e)
             // why: stale groups only show a copy twice until the next feed write rebuilds them; the rows come from a peer through sync (a content type from a newer app that Room's reader throws for), and a failure here that left would end the session before its cursor moves, so that peer's changes would never arrive
@@ -111,33 +129,64 @@ internal class Copies(
         rebuiltAfterSync.store(true)
     }
 
-    /** Rebuilds the groups of every media link from scratch; a change to links, the source order or a sync batch calls it. */
-    suspend fun rematchAll() {
+    /** Rebuilds the groups of every work and media link from scratch; a change to links, the source order or a sync batch calls it. */
+    suspend fun rematchAll(): Unit = rebuild(worksToo = false)
+
+    /** Rebuilds every group after a restore that brought works, and keys the Inbox events of their sources again. */
+    suspend fun rematchRestored() {
+        // why: the backup is restored already, and stale groups only show a copy twice until the next feed write rebuilds them
+        runCatchingContained { rebuild(worksToo = true) }.onFailure { CrashReports.error("matches", it) }
+    }
+
+    /** [worksToo]: the works or the places of their entries may have changed, so the Inbox events of their sources get the keys their copies give now. */
+    private suspend fun rebuild(worksToo: Boolean) {
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 db.matches().deleteAll()
+                for ((home, sources) in db.workSources().links().groupBy { WorkKey(it.homeSource, it.homeSeriesId) }) rematchWork(db, home, preferredFirst(sources))
                 rematchMediaLinks(db.mediaLinks().list().map { it.id })
+                if (worksToo) rekeyWorks(db.workSources().links().map { SubKey(it.source, it.seriesId) })
             }
         }
     }
 
-    /** Rebuilds the groups of the media links [items] belong to through a member; runs inside the caller's transaction. */
+    /** Rebuilds the groups of the works and media links that [items] belong to; runs inside the caller's transaction. */
     suspend fun rematchFor(items: List<FeedItem>) {
-        if (items.isEmpty()) return
-        val linksOf = db.mediaLinks().listMembers().groupBy({ it.key.subKey }, { it.linkId })
-        if (linksOf.isEmpty()) return
-        rematchMediaLinks(items.flatMap { linksOf[SubKey(it.source, it.creatorId)].orEmpty() }.distinct())
+        if (items.isNotEmpty()) rematchFollows(items.mapTo(HashSet()) { SubKey(it.source, it.creatorId) })
     }
+
+    /** Rebuilds the groups of the works that [keys] are sources of, and of the media links with one of them or of their works' other sources; runs inside the caller's transaction. */
+    suspend fun rematchFollows(keys: Set<SubKey>) {
+        val works = db.workSources().links().groupBy { WorkKey(it.homeSource, it.homeSeriesId) }.filterValues { sources -> sources.any { SubKey(it.source, it.seriesId) in keys } }
+        for ((home, sources) in works) rematchWork(db, home, preferredFirst(sources))
+        // why: a copy that steps aside in its work is not matched in a media link, so the two never hide each other's shown one
+        val touched = keys + works.values.flatten().map { SubKey(it.source, it.seriesId) }
+        rematchMediaLinks(db.mediaLinks().listMembers().filter { it.key.subKey in touched }.map { it.linkId })
+    }
+
+    /** After the works of [keys] changed, some of which can be in none any more: rebuilds the groups and keys the Inbox events again; runs inside the caller's transaction. */
+    suspend fun worksChanged(keys: Set<SubKey>) {
+        for (key in keys) db.matches().deleteInWork(key.source, key.creatorId)
+        rematchFollows(keys)
+        rekeyWorks(keys)
+    }
+
+    private suspend fun rekeyWorks(keys: Collection<SubKey>) {
+        for (key in keys) rekeyInbox(db, key.source, key.creatorId)
+    }
+
+    private fun preferredFirst(sources: List<WorkSourceLink>) = sources.sortedWith(compareBy({ it.position }, { it.source }, { it.seriesId }))
 
     /** Rebuilds the groups of media links [ids] from their followed members' feed items ([copyGroups]); runs inside the caller's transaction. */
     suspend fun rematchMediaLinks(ids: Collection<Long>) {
         if (ids.isEmpty()) return
         val order = sourceOrderNow()
         val kinds = subscriptionKinds()
+        val aside = db.matches().asideInWorks().toSet()
         for (id in ids.distinct()) {
             db.matches().deleteFor(id)
             val link = db.mediaLinks().get(id) ?: continue
-            val bySub = db.mediaLinks().followedUploads(id).groupBy { SubKey(it.source, it.creatorId) }
+            val bySub = db.mediaLinks().followedUploads(id).filter { ItemKey(it.source, it.itemId) !in aside }.groupBy { SubKey(it.source, it.creatorId) }
             val members = followedMembers(db.mediaLinks().members(id), kinds).map { MemberItems(it.key, it.type, bySub[it.key.subKey].orEmpty()) }
             val rows = copyGroups(members).flatMap { g ->
                 val shown = preferredCopy(g, order, link.preferredSource)
@@ -155,13 +204,30 @@ internal class Copies(
      * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
      * number) gets only a finished mark, as a row at position 0 when it has none.
      */
-    suspend fun shareWithCopies(entry: HistoryEntry): Unit = shareHistoryWithCopies(entry, db.history(), db.matches(), tracking::recountTracked)
+    suspend fun shareWithCopies(entry: HistoryEntry): Unit = shareHistoryWithCopies(entry, db, tracking::recountTracked)
 
     /**
      * Of [fresh] news, the first copies: an item that [copyGroups] matches with an item the feed already has (or an earlier kept one of [fresh])
-     * from another followed member of one of its media links is not news (ADR 0006).
+     * from another followed member of one of its media links is not news (ADR 0006), and neither is an entry that another source of its work has in the
+     * feed or was finished on (ADR 0030).
      */
-    suspend fun onlyFirstCopies(fresh: List<FeedItem>): List<FeedItem> {
+    suspend fun onlyFirstCopies(fresh: List<FeedItem>): List<FeedItem> = firstOfLinks(firstOfWorks(fresh))
+
+    private suspend fun firstOfWorks(fresh: List<FeedItem>): List<FeedItem> {
+        val kept = mutableListOf<FeedItem>()
+        for (item in fresh) {
+            val entry = item.entry
+            val old = entry != null && (
+                copiesInWork(db, item.source, item.itemId, entry) { source, creatorId, number ->
+                    db.feed().entriesOfNumber(source, creatorId, number) + kept.filter { it.source == source && it.creatorId == creatorId && it.entry?.number == number }.map { FeedEntry(it.source, it.itemId, it.entry) }
+                }.isNotEmpty() || workMarks(db, item.source, entry.seriesId)?.finished(item.source, item.itemId, entry) == true
+                )
+            if (!old) kept += item
+        }
+        return kept
+    }
+
+    private suspend fun firstOfLinks(fresh: List<FeedItem>): List<FeedItem> {
         if (fresh.isEmpty()) return fresh
         val all = db.mediaLinks().listMembers()
         val linksOf = all.groupBy({ it.key.subKey }, { it.linkId })

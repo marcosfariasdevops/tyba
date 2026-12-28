@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copied
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
@@ -406,7 +407,7 @@ public class SyncService(
         runCatching { server?.close() }
         server = null
         _boundPort.value = null
-        val connected = sessions.values.toList()
+        val connected = sessions.values.copied()
         // why: a cancellation does not end a blocking read, and a peer that is dialed, greets or pairs may keep one waiting for minutes
         closeSockets(except = connected.map { it.socket })
         coroutineScope { connected.forEach { launch { byeThenClose(it) } } }

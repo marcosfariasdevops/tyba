@@ -1,0 +1,50 @@
+<resources>
+    <string name="lists_new">新建列表</string>
+    <string name="lists_name">列表名称</string>
+    <string name="lists_none">还没有列表。新建一个，然后从作品的菜单中添加作品。</string>
+    <string name="lists_no_match">没有匹配的列表</string>
+    <string name="lists_empty">此列表中还没有作品。请从作品菜单中选择“添加到列表”。</string>
+    <string name="lists_pinned">已置顶</string>
+    <string name="lists_others">其他</string>
+    <string name="lists_pin">置顶列表</string>
+    <string name="lists_unpin">取消置顶列表</string>
+    <string name="lists_sort_changed">最近更改</string>
+    <string name="lists_sort_name">名称</string>
+    <string name="lists_sort_size">作品数量</string>
+    <string name="lists_add">添加到列表</string>
+    <string name="lists_add_none">你还没有列表。</string>
+    <string name="lists_rename">重命名列表</string>
+    <string name="lists_delete">删除列表</string>
+    <string name="lists_delete_title">删除列表“%1$s”？</string>
+    <plurals name="lists_delete_body">
+        <item quantity="other">%1$d 部作品将从中移除，但仍保留在你的媒体库中。</item>
+    </plurals>
+    <string name="lists_delete_body_uncounted">所有作品将从中移除，但仍保留在你的媒体库中。</string>
+    <string name="lists_field_hint">输入新列表或选择已有列表</string>
+    <string name="lists_field_remove">从列表 %1$s 中移除</string>
+    <string name="lists_by_hand">手动</string>
+    <string name="lists_by_rules">按规则</string>
+    <string name="lists_count_by_hand">%1$s · 手动</string>
+    <string name="lists_count_by_rules">%1$s · 按规则</string>
+    <string name="lists_blocked">无法在此显示</string>
+    <string name="lists_ready">现成列表</string>
+    <string name="lists_top_rated">高分作品</string>
+    <string name="lists_save">保存列表</string>
+    <string name="lists_pick_by_hand">手动挑选</string>
+    <string name="lists_rules_match">符合以下所有条件的作品</string>
+    <string name="lists_rule_tags">你的标签</string>
+    <string name="lists_rule_any">任意</string>
+    <plurals name="lists_matches">
+        <item quantity="other">匹配 %1$d 部作品</item>
+    </plurals>
+    <string name="lists_rules_summary">按规则：%1$s · %2$s</string>
+    <string name="lists_rules_any_value">字段有多个值时，符合其中任一值的作品即可入选。</string>
+    <string name="lists_describe">改为向 AI 描述</string>
+    <string name="lists_describe_label">描述这个列表</string>
+    <string name="lists_describe_example">我今年看完的爱情片</string>
+    <string name="lists_describe_sent">只有这句话和列表可用的规则会发送到 %1$s，绝不发送你的作品标题或标签。</string>
+    <string name="lists_describe_ask">填写规则</string>
+    <string name="lists_describe_by_hand">手动选择规则</string>
+    <string name="lists_describe_none">没有符合这句话的规则。请换个说法。</string>
+    <string name="lists_describe_left">以下内容没有对应的规则或值，已略去：%1$s</string>
+</resources>

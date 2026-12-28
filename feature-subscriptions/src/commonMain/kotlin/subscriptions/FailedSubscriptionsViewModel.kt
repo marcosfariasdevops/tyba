@@ -54,14 +54,14 @@ class FailedSubscriptionsViewModel(
         }
     }
 
-    /** Asks to unsubscribe from [sub]; null closes the question. */
+    /** Asks to unsubscribe from [sub], the failing source alone; null closes the question. */
     fun askUnsubscribe(sub: Subscription?) {
         unsubFor.value = sub?.key?.toString()
     }
 
     fun unsubscribe(sub: Subscription) {
         askUnsubscribe(null)
-        viewModelScope.launch { subscriptions.remove(sub.source, sub.creatorId) }
+        viewModelScope.launch { subscriptions.removeSource(sub.source, sub.creatorId) }
     }
 
     private companion object {

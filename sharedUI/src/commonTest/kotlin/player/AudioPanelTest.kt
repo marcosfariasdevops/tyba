@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.UpNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
@@ -41,13 +43,13 @@ class AudioPanelTest : UiTest() {
 
     private fun comments(mode: CommentsMode) = CommentsUi(true, false, mode, ChatState(), null)
 
-    private fun ComposeUiTest.page(n: NowPlaying = playing, related: List<Item> = emptyList(), gate: ContentGate = ContentGate(), comments: CommentsUi = CommentsUi(false, false, CommentsMode.OFF, null, null)) {
+    private fun ComposeUiTest.page(n: NowPlaying = playing, related: List<Item> = emptyList(), gate: ContentGate = ContentGate(), comments: CommentsUi = CommentsUi(false, false, CommentsMode.OFF, null, null), queue: PlayerQueue = emptyQueue()) {
         val graph = testGraph()
         val data = AudioPanelData(comments, PlayerBookmarks(emptyList(), {}, { _, _ -> }, {}), PartsDone(emptyMap(), emptyMap()) { _, _, _ -> }, PlayerChannel(emptyList()))
         setContent {
             PlayerTestHost(graph, desktop = true) { player ->
                 CompositionLocalProvider(LocalContentGate provides gate) {
-                    PlayerActionsTestHost(graph, UpNext(related, false)) { AudioPlayer(player, n, EngineState(), emptyQueue(), AudioPlayerEvents({}, onCommentsMode = { modes += it }), data = data) }
+                    PlayerActionsTestHost(graph, UpNext(related, false)) { AudioPlayer(player, n, EngineState(), queue, AudioPlayerEvents({}, onCommentsMode = { modes += it }), data = data) }
                 }
             }
         }
@@ -84,6 +86,47 @@ class AudioPanelTest : UiTest() {
         page(playing.copy(entries = listOf(plain.copy(id = "v", title = "Now"), explicit, plain)), gate = hidden)
         onNodeWithText("Explicit talk", substring = true).assertDoesNotExist()
         peek("Plain talk")
+    }
+
+    private val queued = PlayerQueue(listOf(QueueEntry(1, 0, "t.ext", "x", ContentType.PODCAST, "Explicit talk", "https://h/x", creatorId = "c", creatorName = "Secret Caster", contentRating = ContentRating.EROTICA)), {}, {}, {}, { _, _ -> }, {}, { _, _ -> })
+
+    private fun ComposeUiTest.assertNamed(text: String, named: Boolean) {
+        val found = onAllNodes(hasText(text, substring = true) or hasContentDescription(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+        assertEquals(named, found.isNotEmpty(), text)
+    }
+
+    @Test fun aBlurredQueueRowNamesNeitherItsTitleNorItsCreator() = runComposeUiTest(1280, 800) {
+        page(gate = blurred, queue = queued)
+        onNodeWithContentDescription("Adult content, blurred", substring = true).assertExists()
+        assertNamed("Explicit talk", false)
+        assertNamed("Secret Caster", false)
+    }
+
+    @Test fun aHiddenItemHasNoQueueRow() = runComposeUiTest(1280, 800) {
+        page(gate = hidden, queue = queued)
+        onNodeWithTag("queue-cover", useUnmergedTree = true).assertDoesNotExist()
+        assertNamed("Explicit talk", false)
+    }
+
+    @Test fun aBlurredRelatedRowIsNotNamed() = runComposeUiTest(1280, 800) {
+        page(related = listOf(explicit), gate = blurred)
+        onNodeWithTag("audio-tab-up_next").assertIsSelected()
+        assertNamed("Explicit talk", false)
+    }
+
+    @Test fun aHiddenRelatedItemHasNoRow() = runComposeUiTest(1280, 800) {
+        page(related = listOf(explicit, plain), gate = hidden)
+        assertNamed("Explicit talk", false)
+        assertNamed("Plain talk", true)
+    }
+
+    @Test fun withSfwModeOffTheListsNameTheirItems() = runComposeUiTest(1280, 800) {
+        page(related = listOf(explicit), queue = queued)
+        assertNamed("Explicit talk", true)
+        assertNamed("Secret Caster", true)
+        onNodeWithTag("audio-tab-up_next").performClick()
+        waitForIdle()
+        assertNamed("Explicit talk", true)
     }
 
     @Test fun commentsOverTheVideoAreInThePanel() = runComposeUiTest(1280, 800) {

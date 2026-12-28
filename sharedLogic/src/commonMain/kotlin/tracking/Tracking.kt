@@ -125,6 +125,9 @@ internal fun nextTracked(row: TrackedWork?, fresh: TrackedWork, progress: Int, f
     return if (r == row) row else r.copy(updatedAtMillis = now)
 }
 
+/** The year of the finish date; null with none, or one that is no date. */
+public val TrackedWork.finishedYear: Int? get() = finishedOn?.let { LocalDate.Formats.ISO.parseOrNull(it) }?.year
+
 /** What Statistics shows of the lists (docs/library.md). [scores]: how many works have each score, by tens (10..100). [completedByYear]: works finished per year. */
 public data class TrackingStats(
     val byStatus: Map<TrackStatus, Int>,
@@ -141,7 +144,7 @@ public fun trackingStats(rows: List<TrackedWork>): TrackingStats {
         entries = rows.sumOf { it.progress },
         meanScore = if (scored.isEmpty()) null else scored.average(),
         scores = scored.groupingBy { ((it + 9) / 10 * 10).coerceIn(10, 100) }.eachCount(),
-        completedByYear = rows.mapNotNull { w -> w.finishedOn?.takeIf { w.status == TrackStatus.COMPLETED }?.let { runCatching { LocalDate.parse(it).year }.getOrNull() } }
+        completedByYear = rows.mapNotNull { w -> w.finishedYear.takeIf { w.status == TrackStatus.COMPLETED } }
             .groupingBy { it }.eachCount().toList().sortedBy { it.first }.toMap(),
     )
 }

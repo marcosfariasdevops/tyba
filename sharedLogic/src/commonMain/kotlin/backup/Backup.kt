@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlacedEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
@@ -37,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.categoryGroupId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.derivedPlaylistId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.newRowId
@@ -46,9 +48,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.format
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toInstant
@@ -219,6 +223,7 @@ public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wro
     val finished: Boolean = false,
     val page: Int = 0,
     val addedAtMillis: Long,
+    val section: Int? = null,
 )
 
 @Serializable internal data class BTrackerRecord(
@@ -261,6 +266,33 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
 )
 internal fun SeriesGrouping.toWire() = BSeriesGrouping(source, seriesId, blockSize, overSource, updatedAtMillis)
 internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, blockSize, overSource, updatedAtMillis)
+
+@Serializable internal data class BWorkSource(
+    val source: String,
+    val seriesId: String,
+    val homeSource: String,
+    val homeSeriesId: String,
+    val position: Int = 0,
+    val name: String,
+    val url: String = "",
+    val poster: String? = null,
+    val type: ContentType,
+    val updatedAtMillis: Long = 0,
+    val homeAtMillis: Long = 0,
+)
+internal fun WorkSource.toWire() = BWorkSource(source, seriesId, homeSource, homeSeriesId, position, name, url, poster, type, updatedAtMillis, homeAtMillis)
+internal fun BWorkSource.toEntity() = WorkSource(source, seriesId, homeSource, homeSeriesId, position, name, url, poster, type, updatedAtMillis, homeAtMillis)
+
+@Serializable internal data class BEntryPlace(
+    val source: String,
+    val itemId: String,
+    val seriesId: String,
+    val section: Int? = null,
+    val number: Double? = null,
+    val updatedAtMillis: Long = 0,
+)
+internal fun PlacedEntry.toWire() = BEntryPlace(source, itemId, seriesId, section, number, updatedAtMillis)
+internal fun BEntryPlace.toEntity() = PlacedEntry(source, itemId, seriesId, section, number, updatedAtMillis)
 
 @Serializable internal data class BTracked(
     val source: String,
@@ -485,8 +517,8 @@ internal fun BBookmark.toEntity() = Bookmark(
     durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
 )
 
-internal fun PendingProgress.toWire() = BPending(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis)
-internal fun BPending.toEntity() = PendingProgress(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis)
+internal fun PendingProgress.toWire() = BPending(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis, section)
+internal fun BPending.toEntity() = PendingProgress(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis, section)
 internal fun TrackerRecord.toWire() = BTrackerRecord(source, seriesId, service, remoteId, libraryId, title, url, status, score, chaptersRead, totalChapters, startedOn, finishedOn, updatedAtMillis)
 internal fun BTrackerRecord.toEntity() = TrackerRecord(source, seriesId, service, remoteId, libraryId, title, url, status, score, chaptersRead, totalChapters, startedOn, finishedOn, updatedAtMillis)
 
@@ -601,9 +633,9 @@ public fun backupFileName(nowMillis: Long): String = "tyba-backup-${Instant.from
 private val autoBackupName = Regex("""tyba-backup-(\d{4}-\d{2}-\d{2}-\d{4})(Z?)\.json\.gz""")
 
 /** The files of [names] that [backupFileName] could have written and are older than the newest [keep]. */
-internal fun backupsToPrune(names: List<String>, keep: Int, zone: TimeZone = TimeZone.currentSystemDefault()): List<String> = // why: old names are local time and new ones UTC, so each is read as an instant before the newest are picked
+internal fun backupsToPrune(names: List<String>, keep: Int, zone: TimeZone = systemTimeZone()): List<String> = // why: old names are local time and new ones UTC, so each is read as an instant before the newest are picked
     names.mapNotNull { name ->
         val m = autoBackupName.matchEntire(name) ?: return@mapNotNull null
         val stamp = LocalDateTime.parse(m.groupValues[1], fileStamp)
-        name to (if (m.groupValues[2] == "Z") stamp.toInstant(TimeZone.UTC) else stamp.toInstant(zone))
+        name to (if (m.groupValues[2] == "Z") stamp.toInstant(TimeZone.UTC) else stamp.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE))
     }.sortedWith(compareByDescending<Pair<String, Instant>> { it.second }.thenByDescending { it.first }).drop(keep).map { it.first }

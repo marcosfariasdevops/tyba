@@ -61,6 +61,10 @@ class DetailModel(
     val about: DetailAbout? = null,
     /** What only this surface has under its actions: a source's error with its recovery, a media link's members. Not drawn while the content gate blurs the page. */
     val notice: (@Composable () -> Unit)? = null,
+    /** The sources of a work that has several; null for every other object. */
+    val sources: DetailSources? = null,
+    /** The same work in other formats. */
+    val related: List<DetailRelatedWork> = emptyList(),
 )
 
 /**
@@ -93,6 +97,8 @@ class DetailIdentity(
     val originalTitle: String? = null,
     /** What the page is or counts, in words, where the fields above cannot say it ("1.2M subscribers", "Media link"). Left out, as a count is, while the content gate blurs the page. */
     val summary: String? = null,
+    /** The control of the language [title] is in, a button beside it. Not drawn while the content gate blurs the page. */
+    val titleAction: (@Composable () -> Unit)? = null,
 )
 
 /** Whether the publisher still adds to a work; not the user's own status, which is [DetailSave.status]. */

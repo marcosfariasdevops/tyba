@@ -32,8 +32,18 @@ internal const val RECENT_CLAUSE = " AND (($DATED) OR (f.firstSeenAtMillis >= :r
 /** How [FeedDao] matches a subscription against the `members` keys of a group: source and creator id joined by char 31. */
 internal fun SubKey.feedKey(): String = "$source${Char(31)}$creatorId"
 
-// why: the words of a search are looked for in these texts together, as TextSearch does in Kotlin
-private const val ROW_TEXTS = "(f.title || char(10) || f.creatorName || char(10) || COALESCE(json_extract(f.episode, '$.seriesTitle'), ''))"
+private const val SERIES_TITLE = "COALESCE(json_extract(f.episode, '$.seriesTitle'), '')"
+
+// why: a GLOB with a class per letter is slow over every row (#2129), and a text of ASCII alone, as many characters as bytes, is matched the same by
+// instr over its lower case, for a word of ASCII alone (`w.value`, else null). A text with a NUL has more bytes than characters too, so GLOB reads it
+// why: not octet_length, which the SQLite that Room verifies queries with at build time does not have
+private const val TITLE_HAS = "CASE WHEN w.value IS NOT NULL AND length(CAST(f.title AS BLOB)) = length(f.title) THEN instr(lower(f.title), w.value) > 0 ELSE f.title GLOB w.key END"
+private const val CREATOR_HAS = "CASE WHEN w.value IS NOT NULL AND length(CAST(f.creatorName AS BLOB)) = length(f.creatorName) THEN instr(lower(f.creatorName), w.value) > 0 ELSE f.creatorName GLOB w.key END"
+private const val SERIES_HAS = "CASE WHEN w.value IS NOT NULL AND length(CAST($SERIES_TITLE AS BLOB)) = length($SERIES_TITLE) THEN instr(lower($SERIES_TITLE), w.value) > 0 ELSE $SERIES_TITLE GLOB w.key END"
+
+// why: a word is looked for in each text by itself, as TextSearch does in Kotlin. A text after a NUL is not searched, as when the three were joined
+private const val WORD_FOUND = "($TITLE_HAS) OR (($CREATOR_HAS) AND instr(f.title, char(0)) = 0) " +
+    "OR (($SERIES_HAS) AND instr(f.title, char(0)) = 0 AND instr(f.creatorName, char(0)) = 0)"
 
 // why: a flag per set, because an empty set means "any" and not "none"; a group's members come computed in Kotlin (rule, adds and bans,
 // docs/library.md), already with their linked subscriptions (docs/library.md)
@@ -55,7 +65,7 @@ private const val FEED_PICKS =
         "AND (:anyExcludedSource OR f.source NOT IN (:excludedSources)) " +
         "AND (:anyFrequency OR (SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId) IN (:frequencies)) " +
         "AND (:anyExcludedFrequency OR COALESCE((SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId), '') NOT IN (:excludedFrequencies)) " +
-        "AND (:anyText OR NOT EXISTS (SELECT 1 FROM json_each(:text) w WHERE $ROW_TEXTS NOT GLOB w.value))"
+        "AND (:anyText OR NOT EXISTS (SELECT 1 FROM json_each(:text) w WHERE NOT ($WORD_FOUND)))"
 
 /** What the switches of Distractions and Hide finished leave of the rows `f`. */
 private const val FEED_RULES = " AND (:showShorts OR f.short = 0) AND (:showLives OR f.type != 'LIVE') AND (:showMembersOnly OR f.membersOnly = 0) " +
@@ -137,9 +147,6 @@ public data class PublishedAt(val source: String, val creatorId: String, val pub
 /** A follow (source and creator id) with at least one feed row on this device. */
 public data class FeedSubscription(val source: String, val creatorId: String)
 
-/** One stored feed row's discovery time, kept when an upsert rewrites the row. */
-public data class FeedFirstSeen(val source: String, val itemId: String, val firstSeenAtMillis: Long)
-
 /** One feed row that is an entry of a series, without its display fields. */
 public data class FeedEntry(val source: String, val itemId: String, @ColumnInfo(name = "episode") val entry: EntryRef?)
 
@@ -152,7 +159,7 @@ public interface FeedDao {
     public fun observe(): Flow<List<FeedItem>>
 
     /**
-     * The newest [limit] items that pass the group, the filter's types and sources, and [text] (a JSON array of GLOB patterns,
+     * The newest [limit] items that pass the group, the filter's types and sources, and [text] (the words as `TextSearch.globs` gives them,
      * each found in the title, channel or series title); [members], [memberCreators] and [excludedGroupMembers] are JSON arrays too. See `FeedReads` for the arguments.
      */
     @Query(FEED_WHERE + NEWEST_FIRST)
@@ -462,6 +469,18 @@ public interface FeedDao {
     @Query("UPDATE feed_items SET fetchedAtMillis = :now WHERE source = :source AND creatorId = :creatorId AND fetchedAtMillis = :was")
     public suspend fun setFetchedAt(source: String, creatorId: String, was: Long, now: Long)
 
+    /** When any row of one subscription was last fetched, null without rows. */
+    @Query("SELECT MAX(fetchedAtMillis) FROM feed_items WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun newestFetchedAt(source: String, creatorId: String): Long?
+
+    /** The items of one subscription that were last fetched exactly at [at]. */
+    @Query("SELECT itemId FROM feed_items WHERE source = :source AND creatorId = :creatorId AND fetchedAtMillis = :at")
+    public suspend fun idsFetchedAt(source: String, creatorId: String, at: Long): List<String>
+
+    /** Counts the items [ids] as last fetched at [at]. */
+    @Query("UPDATE feed_items SET fetchedAtMillis = :at WHERE source = :source AND itemId IN (:ids)")
+    public suspend fun setFetchedAt(source: String, ids: List<String>, at: Long)
+
     @Query("SELECT * FROM feed_items WHERE source = :source AND itemId = :itemId")
     public suspend fun get(source: String, itemId: String): FeedItem?
 
@@ -469,12 +488,20 @@ public interface FeedDao {
     @Query("SELECT source, itemId, episode FROM feed_items WHERE source = :source AND creatorId = :creatorId AND episode IS NOT NULL")
     public suspend fun entriesOf(source: String, creatorId: String): List<FeedEntry>
 
+    /** The feed items of one subscription that are entries of a series. */
+    @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId AND episode IS NOT NULL")
+    public suspend fun entryItemsOf(source: String, creatorId: String): List<FeedItem>
+
+    /** The feed's entries of every source of a work (ADR 0030). */
+    @Query("SELECT f.source, f.itemId, f.episode FROM work_sources w CROSS JOIN feed_items f ON f.source = w.source AND f.creatorId = w.seriesId WHERE f.episode IS NOT NULL")
+    public fun observeEntriesOfWorks(): Flow<List<FeedEntry>>
+
     /** Like [entriesOf], only the entries numbered [number]. */
     @Query("SELECT source, itemId, episode FROM feed_items WHERE source = :source AND creatorId = :creatorId AND json_extract(episode, '$.number') = :number")
     public suspend fun entriesOfNumber(source: String, creatorId: String, number: Double): List<FeedEntry>
 
-    @Query("SELECT source, itemId, firstSeenAtMillis FROM feed_items WHERE source = :source AND itemId IN (:ids)")
-    public suspend fun firstSeenIn(source: String, ids: List<String>): List<FeedFirstSeen>
+    @Query("SELECT * FROM feed_items WHERE source = :source AND itemId IN (:ids)")
+    public suspend fun rowsIn(source: String, ids: List<String>): List<FeedItem>
 
     @Query("SELECT itemId FROM feed_items WHERE source = :source AND itemId IN (:ids)")
     public suspend fun known(source: String, ids: List<String>): List<String>

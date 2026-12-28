@@ -71,6 +71,7 @@ The zones overlay draws each region over a scrim with its action in words (previ
 - Format is read from the first 64 bytes, not the URL (`ui-core/src/commonMain/kotlin/core/ImageFormats.kt`). A format the platform cannot decode shows "This image format is not supported here" with no Retry.
 - Coil 3 loads images through the proxy and DNS-over-HTTPS, with the chapter's headers and, for an extension source, missing allowlisted WebView session `Cookie` / `User-Agent` headers for each allowed URL and redirect hop. Paged modes use `HorizontalPager` with zoomimage; vertical mode is the app's own code.
 - **Animated GIF and WebP** play on both platforms. Desktop decodes every frame through Skiko's `Codec` into an `AnimatedSkiaImage` (delays of 0 or 10 ms show for 100 ms; an off-screen animation stops; three frames held, about 40 MB for 1500x2200); Android uses `coil-gif`'s `AnimatedImageDecoder`. A half of a split wide page and a slice of a tall strip show their first frame.
+- **A strip cut in slices** is decoded whole, and one decode serves several slices (`OneStripDecode` in `ui-core`): it also cuts those other requests wait for by then, and the next three (the three before when reading back) as far as the memory cache holds them. A slice that scrolls away stops the decode only if no other waits for it. A strip has one decode at a time, except after a failure, when each slice that waited tries by itself; the decoded strip is never cached. With a memory cache too small for one slice, each slice decodes by itself.
 - **AVIF and JPEG XL** decode on the desktop in pure Java (javif `org.glavo:avif`, jxlatte pinned to a commit through a JitPack repository limited to it), one decode at a time (a JPEG XL page needs 160-256 MB of heap against the 768 MB cap), about 0.6-0.9 s a page, hidden by preloading. 10 and 12 bit AVIF keep the top 8 bits; animated AVIF shows its first frame; animated JPEG XL does not decode. On Android, AVIF decodes from Android 12 and JPEG XL is unsupported.
 
 ### Pages with reconstruction metadata
@@ -111,7 +112,7 @@ flowchart LR
 
 ### EPUB parsing
 
-- Read with `java.util.zip` (random access) and ksoup. EPUB 2 and 3: spine order; table of contents from the navigation document, else the NCX, else the spine; cover from `cover-image`, else the `cover` meta; `page-progression-direction="rtl"` turns paged mode right to left.
+- Read with ksoup over Okio's zip file system (`openZip`), which reads an entry from the file when it is asked for; the central directory's record count is checked before that. EPUB 2 and 3: spine order; table of contents from the navigation document, else the NCX, else the spine; cover from `cover-image`, else the `cover` meta; `page-progression-direction="rtl"` turns paged mode right to left.
 - Refused with a message: DRM (a rights.xml in META-INF, or `encryption.xml` listing anything but IDPF or Adobe font obfuscation), fixed layout (`rendition:layout` `pre-paginated`), a file that is not a zip, with no container, no package or an empty spine, an EPUB over 100 MB, a content document over 16 MB uncompressed, or more than 10,000 archive entries. The EPUB parser and the FB2 parser have fuzz targets.
 
 ### Renderer
@@ -133,7 +134,7 @@ flowchart LR
 
 Open **Read aloud** from the top bar, or its More options, to start at the current sentence, change the speed, or set a sleep timer. The reader highlights the sentence and follows it through the book. Pausing and resuming restarts the current sentence. Choose the end of the current chapter or 15, 30, or 60 minutes for the timer.
 
-Read aloud uses an installed offline Android voice for the book’s language, or the device language when the book has none. It continues with the screen locked and offers play, pause and stop in the media notification. Starting read aloud pauses Tyba’s media player. If another app or Tyba’s player takes over the audio, resume read aloud manually. Closing the book stops playback.
+Read aloud uses an installed offline Android voice for the book’s language, or the device language when the book has none. It continues with the screen locked and offers play, pause and stop in the media notification, which does not name a book that [SFW mode](player.md#what-plays-under-the-content-gate) masks. Starting read aloud pauses Tyba’s media player. If another app or Tyba’s player takes over the audio, resume read aloud manually. Closing the book stops playback.
 
 ### Watch together
 

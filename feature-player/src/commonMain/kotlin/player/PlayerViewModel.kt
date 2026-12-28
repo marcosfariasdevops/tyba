@@ -139,7 +139,7 @@ class PlayerViewModel(
     private val mediaLinks: MediaLinkRepository,
     private val itemActions: ItemActions,
     linkTrust: LinkTrustUseCase,
-    private val autoload: AutoloadUseCase,
+    private val upNextUseCase: UpNextUseCase,
     titleLanguagesUseCase: TitleLanguagesUseCase,
     channels: ChannelRepository,
     private val covers: TorrentCovers,
@@ -241,7 +241,7 @@ class PlayerViewModel(
 
     // why: until the hidden channels and words are applied, up next is the detail's related items, as the panel showed them
     private val upNext: Flow<UpNext> = playing.map { n -> n?.detail to n?.item?.source }.distinctUntilChanged().flatMapLatest { (detail, source) ->
-        if (source == null) flowOf(UpNext(emptyList(), false)) else autoload.upNext(detail, source).onStart { emit(UpNext(detail?.related.orEmpty(), false)) }
+        if (source == null) flowOf(UpNext(emptyList(), false)) else upNextUseCase.upNext(detail, source).onStart { emit(UpNext(detail?.related.orEmpty(), false)) }
     }
 
     private val extras = combine(targets.onStart { emit(emptyList()) }, upNext) { t, u -> t to u }
@@ -337,7 +337,7 @@ class PlayerViewModel(
 
     /** Subscribes to [target] in the ticked groups [groupIds] and the new groups [newGroups]. */
     suspend fun subscribe(target: ChannelTarget, groupIds: Set<Long>, newGroups: List<String>) {
-        subscriptions.subscribe(target.source, target.creator, groupIds, newGroups)
+        subscriptions.subscribe(target.source, target.creator, groupIds, newGroups, awaitFetch = false)
     }
 
     fun unsubscribe(target: ChannelTarget) {

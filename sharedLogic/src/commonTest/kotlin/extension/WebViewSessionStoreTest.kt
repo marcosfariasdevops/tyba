@@ -1,0 +1,40 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+
+class WebViewSessionStoreTest {
+    private val cookies = listOf(WebViewCookie("cf_clearance", "cookie-value", "example.org", secure = true))
+
+    private fun store(graph: TestGraph) = DbWebViewSessionStore("a.ext", emptyList(), null, graph.db.settings(), graph.prefs, graph.storeWrites)
+
+    @Test fun cookiesAreSealedAtRest() = runTest {
+        val graph = testGraph(secretVault = FakeSecretVault())
+
+        store(graph).replace(cookies, "Agent/1.0")
+        graph.storeWrites.await()
+
+        assertFalse("cookie-value" in graph.db.settings().get(webViewCookiesPref("a.ext").key).orEmpty())
+        assertEquals(cookies, graph.prefs.prefValue(webViewCookiesPref("a.ext")))
+    }
+
+    @Test fun aFailedCookieSealStillWritesTheUserAgent() = runTest {
+        val vault = FakeSecretVault()
+        val graph = testGraph(secretVault = vault)
+        vault.available = false
+
+        store(graph).replace(cookies, "Agent/1.0")
+        graph.storeWrites.await()
+
+        assertNull(graph.db.settings().get(webViewCookiesPref("a.ext").key))
+        assertEquals("Agent/1.0", graph.prefs.prefValue(webViewUserAgentPref("a.ext")))
+    }
+}

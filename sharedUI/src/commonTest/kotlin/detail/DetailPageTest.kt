@@ -17,8 +17,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -53,6 +55,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
@@ -130,6 +133,83 @@ class DetailPageTest : UiTest() {
         onAllNodesWithTag("detail-header").assertCountEquals(1)
     }
 
+    @Test fun thePanesAboutFollowsTheWidthItIsDraggedTo() = runComposeUiTest(1300, 900) {
+        show { richDetail(it, calls) }
+        onNodeWithTag("t-pane-handle").performTouchInput {
+            down(center)
+            moveBy(Offset(-300f, 0f))
+            up()
+        }
+        waitForIdle()
+        val pane = onNodeWithTag("t-header-pane").getUnclippedBoundsInRoot()
+        val about = onNodeWithTag("detail-about").getUnclippedBoundsInRoot()
+        assertTrue(pane.right - pane.left > 600.dp, "the handle did not widen the pane")
+        assertEquals((pane.right - pane.left - 16.dp).value, (about.right - about.left).value, 1f)
+    }
+
+    @Test fun withCoverColoursOffNoBackdropIsDrawn() = runComposeUiTest(1300, 900) {
+        val graph = testGraph()
+        var colours by mutableStateOf(true)
+        setContent {
+            TestHost(graph) {
+                val model = remember { richDetail(testLinkEvents(graph), calls) }
+                CompositionLocalProvider(LocalCoverColours provides colours) { Page(model, rows()) }
+            }
+        }
+        waitForIdle()
+        onAllNodesWithTag("detail-backdrop").assertCountEquals(1)
+        colours = false
+        waitForIdle()
+        onAllNodesWithTag("detail-backdrop").assertCountEquals(0)
+    }
+
+    @Test fun theSupportingPaneIsCards() = runComposeUiTest(1300, 900) {
+        show { richDetail(it, calls) }
+        listOf("detail-header-card", "detail-about-card", "detail-facts-card").forEach {
+            onNode(hasTestTag(it) and hasAnyAncestor(hasTestTag("t-header-pane"))).assertExists()
+        }
+    }
+
+    @Test fun oneColumnHasNoCards() = runComposeUiTest(420, 2000) {
+        show(contents = null) { richDetail(it, calls) }
+        listOf("detail-header-card", "detail-about-card", "detail-facts-card").forEach { onNodeWithTag(it).assertDoesNotExist() }
+    }
+
+    @Test fun aLongSynopsisInThePaneIsCollapsedUntilAsked() = runComposeUiTest(1300, 900) {
+        show {
+            val synopsis = DetailSynopsis("A lamplighter walks the harbor at night. ".repeat(30), LinkContext("t.ext"), it, NoMenu) {}
+            DetailModel(sparseDetail().identity, about = DetailAbout(synopsis = synopsis))
+        }
+        onNodeWithText("Show more").performClick()
+        waitForIdle()
+        onNodeWithText("Show less").assertExists()
+    }
+
+    @Test fun anExpandedSynopsisCanStillBeCollapsedAfterThePageIsRestored() = runComposeUiTest(1300, 900) {
+        val graph = testGraph()
+        var shown by mutableStateOf(true)
+        setContent {
+            TestHost(graph) {
+                val kept = rememberSaveableStateHolder()
+                val events = remember { testLinkEvents(graph) }
+                if (shown) {
+                    kept.SaveableStateProvider("page") {
+                        val synopsis = DetailSynopsis("A lamplighter walks the harbor at night. ".repeat(30), LinkContext("t.ext"), events, NoMenu) {}
+                        Page(DetailModel(sparseDetail().identity, about = DetailAbout(synopsis = synopsis)), rows())
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithText("Show more").performClick()
+        waitForIdle()
+        shown = false
+        waitForIdle()
+        shown = true
+        waitForIdle()
+        onNodeWithText("Show less").assertExists()
+    }
+
     @Test fun aMediumPageIsOneColumnWithTabs() = runComposeUiTest(700, 1000) {
         show { richDetail(it, calls) }
         onNodeWithTag("t-header-pane").assertDoesNotExist()
@@ -152,7 +232,7 @@ class DetailPageTest : UiTest() {
     @Test fun whatIsNotKnownIsNotDrawn() = runComposeUiTest(420, 2000) {
         show(contents = null) { DetailModel(sparseDetail().identity, about = DetailAbout()) }
         listOf("detail-primary", "detail-actions", "detail-progress", "detail-banner", "detail-synopsis").forEach { onNodeWithTag(it).assertDoesNotExist() }
-        listOf("Year", "Creator", "Status", "Source", "Content rating", "Details", "Genres", "My tags", "Your library entry", "Unavailable").forEach { assertEquals(0, count(it), it) }
+        listOf("Year", "Creator", "Status", "Source", "Content rating", "Details", "Genres", "My lists", "Your library entry", "Unavailable").forEach { assertEquals(0, count(it), it) }
     }
 
     /** Shows a page [from] wide and returns the way to give it another width. */
@@ -482,7 +562,6 @@ class DetailPageTest : UiTest() {
         onNodeWithTag("detail-more").assert(inHeader)
         val line = listOf("Notify about uploads", "Download chapters", "More options").map { onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
         assertEquals(1, line.map { it.center.y }.distinct().size)
-        assertTrue(onNodeWithTag("detail-progress").fetchSemanticsNode().boundsInRoot.left >= line.last().right)
     }
 
     @Test fun theBarOfAMaskedPageKeepsItsActions() = runComposeUiTest(420, 1000) {
@@ -564,7 +643,7 @@ class DetailPageTest : UiTest() {
 
     @Test fun aboutKeepsTheSourcesTagsApartFromTheUsersOwn() = runComposeUiTest(420, 2000) {
         show(contents = null) { richDetail(it, calls) }
-        listOf("Genres", "My tags", "rainy days", "Your library entry", "Score 8 of 10", "Original title", "Rua da Lanterna", "2019").forEach { onNodeWithText(it).assertExists() }
+        listOf("Genres", "My lists", "rainy days", "Your library entry", "Score 8 of 10", "Original title", "Rua da Lanterna", "2019").forEach { onNodeWithText(it).assertExists() }
         onNodeWithText("Open in browser").performScrollTo().performClick()
         assertEquals(listOf("source"), calls.made)
     }

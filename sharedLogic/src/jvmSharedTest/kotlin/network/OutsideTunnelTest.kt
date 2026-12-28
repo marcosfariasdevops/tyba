@@ -46,6 +46,26 @@ class OutsideTunnelTest {
         origin.close()
     }
 
+    @Test fun localOnlyNeverSwitchesToAProxyDuringDispatch() {
+        val heads = mutableListOf<String>()
+        server(heads).use { proxy ->
+            server().use { origin ->
+                val client = network.okHttpEngine.client(Route.LOCAL_ONLY)
+                val url = "http://127.0.0.1:${origin.localPort}/"
+                assertEquals("ok", get(client, url))
+                val switching = client.newBuilder().addInterceptor { chain ->
+                    network.apply(NetworkSettings(proxy = ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort)))
+                    chain.proceed(chain.request())
+                }.build()
+                assertEquals("ok", get(switching, url))
+                assertTrue(heads.isEmpty())
+                assertFailsWith<IOException> { get(client, url) }
+                network.apply(NetworkSettings(tunnel = TunnelRoute(null)))
+                assertFailsWith<IOException> { get(client, url) }
+            }
+        }
+    }
+
     @Test fun `the proxy applies outside the tunnel`() {
         val heads = mutableListOf<String>()
         val proxy = server(heads)

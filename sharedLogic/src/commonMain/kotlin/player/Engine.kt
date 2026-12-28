@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
@@ -31,6 +32,8 @@ public data class MediaSource(
     val title: String,
     val artist: String? = null,
     val artworkUrl: String? = null,
+    /** What plays, with the rating the content gate judges it by before a media session names it; null: it is not known, so it is not named. */
+    val item: PlayItem? = null,
     /** The paired device's loopback proxy this source loads through (ADR 0007); null: the app's network. */
     val relay: RelayProxy? = null,
     /**

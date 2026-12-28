@@ -40,7 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistItem
@@ -57,7 +56,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
@@ -68,12 +66,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.nameMasked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownPreviews
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.watchTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAbout
@@ -195,13 +195,12 @@ internal fun LibraryPlaylistPage(summary: PlaylistSummary, state: PlaylistsUiSta
 private fun playlistIdentity(summary: PlaylistSummary, sources: InstalledSources, length: Long?): DetailIdentity {
     val playlist = summary.playlist
     val nav = LocalShell.current.nav
-    val gate = LocalContentGate.current
-    // why: the page is not masked for one of its items, so a cover the gate blurs or hides on its row is left out here
-    val previews = summary.previews.filter { gate.visibility(it) == ContentVisibility.SHOW }
+    val previews = summary.shownPreviews()
     val remote = playlist.remoteSource
-    val creatorId = playlist.remoteCreatorId
+    // why: a masked name with its channel beside it would still say whose playlist it is
+    val creatorId = playlist.remoteCreatorId.takeUnless { summary.nameMasked() }
     return DetailIdentity(
-        playlistLabel(playlist),
+        summary.shownLabel(),
         source = null,
         art = DetailArt.Collage(previews.map { it.thumbnail }, previews.map { it.source }, playlistIcon(playlist.builtin)),
         sourceName = when {
@@ -231,7 +230,7 @@ private fun playlistAbout(summary: PlaylistSummary, length: Long?, updated: Long
     return DetailAbout(
         facts = listOf(
             // why: "Your playlist" in the header is no name to list as who made it; a fact without a value is not drawn
-            DetailFact(DetailFactKind.CREATOR, playlist.remoteCreatorName.orEmpty()),
+            DetailFact(DetailFactKind.CREATOR, playlist.remoteCreatorName.takeUnless { summary.nameMasked() }.orEmpty()),
             DetailFact(DetailFactKind.ITEMS, summary.count.toString()),
             DetailFact(DetailFactKind.DURATION, length?.let { watchTime(it) }.orEmpty()),
             DetailFact(DetailFactKind.UPDATED, updated?.let { relativeTime(it) }.orEmpty()),

@@ -5,10 +5,12 @@ import androidx.room.execSQL
 import androidx.room.immediateTransaction
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncLogEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
@@ -18,6 +20,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.forgetFeedCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.flattenWorks
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -60,6 +65,20 @@ public data class Applied(
 internal fun newer(ch: Change, local: SyncLogEntry): Boolean = ch.ts > local.ts || (ch.ts == local.ts && ch.device > local.device)
 
 private const val FOLLOW_STATES = "follow_states"
+private const val WORK_SOURCES = "work_sources"
+
+/** The home that the series [seriesId] of [source] came to at [atMillis] (ADR 0030). */
+private class LaterHome(val source: String, val seriesId: String, val homeSource: String, val homeSeriesId: String, val atMillis: Long)
+
+// why: the times differ between devices that read the same feed, and the next full read keeps the ones stored
+private val FEED_TIMES = setOf("fetchedAtMillis", "firstSeenAtMillis")
+
+/** The RSS feed whose row a peer changed [from] (null: it was not here) [to] something else than other times, null for any other change. */
+private fun changedFeed(from: String?, to: String): String? {
+    if (from == to) return null
+    val row = parseRow(to)?.takeIf { it.stringValue("source") == RSS_SOURCE } ?: return null
+    return if (from?.let(::parseRow)?.minus(FEED_TIMES) == row.minus(FEED_TIMES)) null else row.stringValue("creatorId")
+}
 
 private fun JsonObject.flag(name: String): Boolean = this[name]?.jsonPrimitive?.contentOrNull.let { it == "1" || it == "true" }
 
@@ -92,13 +111,19 @@ private val rowParser = Json { ignoreUnknownKeys = true }
 public class SyncStore(private val db: TybaDatabase, private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() }) {
     private val dao get() = db.sync()
 
+    /**
+     * The tables of the types turned back on, from before their entries get new numbers ([renumber], [distrust]) until the type is turned off again.
+     * A session that leaves them out, begun before the switch was stored, sends no further change: a later number would take the peer's cursor past them.
+     */
+    internal val returning: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
+
     public suspend fun enabled(): Boolean = dao.state() != null
 
     public suspend fun deviceId(): String? = dao.state()?.device
 
     /**
      * Turns sync on for [deviceId] (idempotent), makes sure every synced table has current triggers and every row a log entry,
-     * and merges same-named groups, playlists and folders already in the database (ADR 0007).
+     * and merges same-named groups, playlists and folders already in the database (ADR 0007) and works joined in a row ([flattenWorks]).
      */
     public suspend fun start(deviceId: String) {
         db.useWriterConnection { tx ->
@@ -110,7 +135,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     check(s.device == deviceId) { "This database already syncs as ${s.device}" }
                 }
                 installSync(syncSql())
-                mergeSameNamed(this)
+                mergeSameNamed(this, ::columns)
+                flattenWorks(db)
             }
         }
     }
@@ -121,7 +147,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     }
 
     private suspend fun syncCounter(c: PooledConnection) {
-        c.execSQL("UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) WHERE id = 0")
+        c.execSQL(COUNT_SEQ)
     }
 
     private val columnCache = concurrentMap<String, Columns>()
@@ -137,6 +163,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         check(all.isNotEmpty()) { "No table $table" }
         Columns(all, pk.sortedBy { it.first }.map { it.second }.ifEmpty { listOf("rowid") })
     }.also { columnCache[table] = it }
+
+    private val orphans = Orphans(::columns)
 
     public suspend fun lastSeq(): Long = dao.lastSeq()
 
@@ -169,7 +197,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         if (tables.isEmpty()) return parents
         db.useReaderConnection { c ->
             for ((table, rows) in tables) {
-                val keys = parentKeys(c, table)
+                val keys = orphans.parentKeys(c, table)
                 if (keys.isEmpty()) continue
                 val list = rows.joinToString(",", "[", "]") { it.value.row.orEmpty() }
                 for (key in keys) {
@@ -297,7 +325,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     /** The rows that await the user's review (docs/library.md), by type, oldest entry first; empty when none. */
     public fun review(): kotlinx.coroutines.flow.Flow<List<ReviewRow>> = dao.observeReview().map { entries ->
-        entries.mapNotNull { e -> typeOfTable[e.tbl]?.let { ReviewRow(it, RowKey(e.tbl, e.pk), e.device, label(e.row) ?: e.pk) } }
+        entries.mapNotNull { e -> typeOfTable[e.tbl]?.let { reviewRow(it, e) } }
     }
 
     /**
@@ -354,8 +382,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
      * are two exceptions, while the local log entry is not distrusted (timestamp 0, which loses as for other tables). In
      * `follow_states` a peer row wins on higher generation, then a completed baseline, then a later baseline. In `inbox_events` an
      * acknowledgement wins over a pending row and the earlier acknowledgement over the later; an undo follows the later write.
-     * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), and rows left without their
-     * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
+     * In `work_sources` the row that wins still takes the later home of the two (ADR 0030), so a new order does not undo a removal.
+     * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), works joined on both sides get one
+     * home ([flattenWorks]), and rows left without their
+     * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions;
+     * those whose parent was deleted here come back with it when a later change does ([Orphans]).
      * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
      * next page, and nothing is merged, since a merge could delete a parent that a later page's children need. A deletion of a group,
      * playlist or folder waits there too: when a same-named row takes its place here, the merge moves the children the peer never had.
@@ -372,6 +403,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             var newest = self.clock
             val written = mutableMapOf<Pair<String, String>, Change>()
             val waiting = mutableListOf<Change>()
+            val homes = mutableListOf<LaterHome>()
             val known = changes.filter { Tables.applyRank(it.table) != null }
             val ordered = known
                 .groupBy { it.table to it.pk }.values.map { same -> same.maxWith(compareBy<Change>({ it.ts }, { it.device })) }
@@ -396,6 +428,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     skipped++
                     continue
                 }
+                val home = if (ch.table == WORK_SOURCES) laterHome(ch, local) else null
                 val inbox = if (ch.table == "inbox_events" && local != null && local.ts > 0) inboxChangeDecision(ch, local) else null
                 val follow = if (ch.table == FOLLOW_STATES && !ch.deleted && (local == null || local.ts > 0)) {
                     currentRow(this, ch.table, cols, pk)?.let { current ->
@@ -410,6 +443,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 }
                 if (local != null && !newer(ch, local) && inbox != true && (follow == null || follow <= 0)) {
                     skipped++
+                    home?.let { homes += it }
                     // why: the peer deleted a row this device edited later; the cascade's child tombstones that follow would empty it, so its children are logged anew to win over them
                     if (ch.deleted && !local.deleted) relogChildren(this, ch.table, pk)
                     continue
@@ -437,10 +471,12 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     }
                 }
                 val row = if (ch.deleted) {
+                    val older = if (mergeable != null) childrenOlderThan(this, ch.table, mergeable, ch.ts, ::columns) else emptyMap()
                     usePrepared("DELETE FROM ${quoted(ch.table)} WHERE ${pkMatch(cols, prefix = "")}") { st ->
                         st.bindText(1, pk)
                         st.step()
                     }
+                    deletedAt(this, older, ch.ts)
                     null
                 } else {
                     val present = runCatching { rowParser.parseToJsonElement(ch.row ?: "{}").jsonObject.keys }.getOrNull()
@@ -461,8 +497,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                         rejected++
                         continue
                     }
+                    if (ch.table == FEED_ITEMS) changedFeed(local?.row, stored)?.let { forgetFeedCheck(db.textVariants(), it) }
                     stored
                 }
+                home?.let { homes += it }
                 execSQL(NEXT_SEQ)
                 usePrepared(
                     "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES (?1, ?2, ?3, ?4, ?5, (SELECT lastSeq FROM sync_state WHERE id = 0), ?6) " +
@@ -481,18 +519,44 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 applied++
             }
             // why: with the triggers off, so an orphan is dropped quietly instead of logging a newer tombstone that would travel back to the peer
-            val removed = removeOrphans(this, written.filterValues { !it.deleted }.keys)
+            val removed = orphans.remove(this, written.filterValues { !it.deleted }.keys, setAside = last)
             val orphansRemoved = if (last) removed.size else 0
-            val orphans = if (last) emptyList() else removed.mapNotNull { written[it] }
-            applied -= orphans.size
+            val early = if (last) emptyList() else removed.mapNotNull { written[it] }
+            applied -= early.size
+            // why: only now is every parent of the batch here, and a merge below then finds the children it has to move
+            if (last) {
+                for ((table, row) in orphans.restore(this)) if (table == FEED_ITEMS) changedFeed(null, row)?.let { forgetFeedCheck(db.textVariants(), it) }
+            }
             usePrepared("UPDATE sync_state SET applying = 0, clock = MAX(clock, ?1) WHERE id = 0") { st ->
                 st.bindLong(1, newest)
                 st.step()
             }
+            // why: with the triggers on, since a row that takes its home from one side and the rest from the other is new to both
+            for (h in homes) db.workSources().setLaterHome(h.source, h.seriesId, h.homeSource, h.homeSeriesId, h.atMillis)
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
-            if (last) mergeSameNamed(this)
-            Applied(applied, skipped, rejected, orphansRemoved, clockAhead, orphans + waiting)
+            if (last) {
+                mergeSameNamed(this, ::columns)
+                flattenWorks(db)
+            }
+            Applied(applied, skipped, rejected, orphansRemoved, clockAhead, early + waiting)
         }
+    }
+
+    /** The later home of the two rows of a source, whichever row wins; null when one is deleted, the local one is distrusted or the homes are as old. */
+    private fun laterHome(ch: Change, local: SyncLogEntry?): LaterHome? {
+        if (ch.deleted || local == null || local.deleted || local.ts <= 0) return null
+        val rows = listOfNotNull(ch.row, local.row).mapNotNull { row -> parseRow(row)?.let(::homeIn) }
+        return if (rows.size == 2 && rows[0].atMillis != rows[1].atMillis) rows.maxBy { it.atMillis } else null
+    }
+
+    private fun homeIn(row: JsonObject): LaterHome? {
+        return LaterHome(
+            row.stringValue("source") ?: return null,
+            row.stringValue("seriesId") ?: return null,
+            row.stringValue("homeSource") ?: return null,
+            row.stringValue("homeSeriesId") ?: return null,
+            row.longValue("homeAtMillis") ?: return null,
+        )
     }
 
     private suspend fun olderInboxGeneration(c: PooledConnection, row: String?): Boolean {
@@ -578,42 +642,6 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         st.step()
         st.getText(0)
     }
-
-    // why: every FK cascades, so a delete leaves no orphan and only a row the batch wrote can lack its parent; checking those rows by key costs a page, not a scan of each table
-    private suspend fun removeOrphans(c: PooledConnection, written: Collection<Pair<String, String>>): List<Pair<String, String>> {
-        val orphans = written.filter { (table, pk) -> orphaned(c, table, pk) }
-        for ((table, pk) in orphans) {
-            c.usePrepared("DELETE FROM ${quoted(table)} WHERE ${pkMatch(columns(c, table), prefix = "")}") { st ->
-                st.bindText(1, pk)
-                st.step()
-            }
-            c.usePrepared("DELETE FROM sync_log WHERE tbl = ?1 AND pk = ?2") { st ->
-                st.bindText(1, table)
-                st.bindText(2, pk)
-                st.step()
-            }
-        }
-        return orphans
-    }
-
-    /** Whether the row of [table] keyed [pk] points at a parent that is not there; a key with a null column points at nothing, as SQLite reads it. */
-    private suspend fun orphaned(c: PooledConnection, table: String, pk: String): Boolean = parentKeys(c, table).any { key ->
-        val notNull = key.from.joinToString("") { " AND C.${quoted(it)} IS NOT NULL" }
-        val match = key.from.zip(key.to).joinToString(" AND ") { (from, to) -> "P.${quoted(to)} = C.${quoted(from)}" }
-        c.usePrepared("SELECT 1 FROM ${quoted(table)} C WHERE ${pkMatch(columns(c, table), prefix = "C.")}$notNull AND NOT EXISTS (SELECT 1 FROM ${quoted(key.parent)} P WHERE $match)") { st ->
-            st.bindText(1, pk)
-            st.step()
-        }
-    }
-
-    private val parentKeyCache = concurrentMap<String, List<ParentKey>>()
-
-    private suspend fun parentKeys(c: PooledConnection, table: String): List<ParentKey> = parentKeyCache[table] ?: c.usePrepared(
-        "SELECT id, \"table\", \"from\", \"to\" FROM pragma_foreign_key_list(?1) ORDER BY id, seq",
-    ) { st ->
-        st.bindText(1, table)
-        buildList { while (st.step()) add(Triple(st.getLong(0), st.getText(1), st.getText(2) to st.getText(3))) }
-    }.groupBy { it.first }.values.map { cols -> ParentKey(cols.first().second, cols.map { it.third.first }, cols.map { it.third.second }) }.also { parentKeyCache[table] = it }
 
     /** Rows a paired device may not decide for this one: device settings, a repo key other than the pinned one, an extension its pinned repo did not sign. */
     private suspend fun accepts(c: PooledConnection, ch: Change, pk: String): Boolean {
@@ -702,9 +730,6 @@ private fun JsonObject.longValue(name: String): Long? = stringValue(name)?.toLon
 
 private fun JsonObject.intValue(name: String): Int? = stringValue(name)?.toIntOrNull()
 
-/** A foreign key: [from] columns of the child that must match [to] columns of [parent]. */
-private class ParentKey(val parent: String, val from: List<String>, val to: List<String>)
-
 /** A distrusted live entry (ADR 0007); [prefix] is the log's alias with its dot, or empty. */
 private fun distrusted(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts = 0"
 
@@ -723,18 +748,33 @@ public data class RowKey(val table: String, val pk: String)
 /**
  * A row this device could not tell was deleted elsewhere after its [type] was off past the tombstone lifetime (docs/library.md): kept here and not
  * sent until the user restores or deletes it. [device] wrote it last (this device's id, or a third device's); [label] names it for the list.
+ * A row about something of a [source] says so for the content gate, with the [rating] it stores and the channel or series it is of ([refId]); one a person made, such as a group, has none.
  */
-public data class ReviewRow(val type: SyncType, val key: RowKey, val device: String, val label: String)
+public data class ReviewRow(val type: SyncType, val key: RowKey, val device: String, val label: String, val source: String? = null, val rating: ContentRating? = null, val refId: String? = null)
 
 private val typeOfTable: Map<String, SyncType> = Tables.byType.flatMap { (type, tables) -> tables.map { it to type } }.toMap()
 
 private val labelKeys = listOf("title", "name", "creatorName", "url", "key", "itemId", "id")
 
-/** A readable name for a logged row: its first non-blank title-like column; null when it has none. */
-private fun label(row: String?): String? {
-    val o = row?.let { runCatching { rowParser.parseToJsonElement(it).jsonObject }.getOrNull() } ?: return null
-    return labelKeys.firstNotNullOfOrNull { k -> (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } }
+private val refKeys = listOf("creatorId", "seriesId", "refId")
+
+/** [entry] for the list, named by its first non-blank title-like column, else by its key. */
+private fun reviewRow(type: SyncType, entry: SyncLogEntry): ReviewRow {
+    val row = entry.row?.let { runCatching { rowParser.parseToJsonElement(it).jsonObject }.getOrNull() }
+    fun text(column: String) = (row?.get(column) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    return ReviewRow(
+        type,
+        RowKey(entry.tbl, entry.pk),
+        entry.device,
+        labelKeys.firstNotNullOfOrNull(::text) ?: entry.pk,
+        text("source") ?: text("remoteSource"),
+        text("contentRating")?.let(::storedRating),
+        refKeys.firstNotNullOfOrNull(::text),
+    )
 }
+
+// why: a rating this app does not know counts as the strictest, as wherever one is read
+private fun storedRating(name: String): ContentRating = ContentRating.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: ContentRating.PORNOGRAPHIC
 
 // why: a peer's timestamp raises this device's clock for good, so one far in the future would make every later local edit lose
 internal const val MAX_FUTURE_MILLIS: Long = 24L * 60 * 60 * 1000

@@ -4,6 +4,7 @@ import androidx.room.execSQL
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import androidx.sqlite.execSQL
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BackupRole
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
@@ -26,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlacedEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
@@ -39,9 +41,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.FilmFacts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmFactsPref
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
@@ -63,6 +68,8 @@ import kotlin.test.assertTrue
 
 private val REPO_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
 
+private fun workSource(id: String, home: String, position: Int = 0, at: Long = 5) = WorkSource("rss", id, "rss", home, position, "N$id", "http://$id", "http://p", ContentType.COMIC, at, homeAtMillis = at + 1)
+
 /** Fills every table a backup carries but the extensions and the secrets, with rows whose keys hold [tag], so two tags never collide. */
 internal suspend fun TestGraph.seedEveryTable(tag: String) {
     val a = Subscription("rss", "c1$tag", "Sub1$tag", addedAtMillis = 1)
@@ -76,6 +83,8 @@ internal suspend fun TestGraph.seedEveryTable(tag: String) {
     db.tracked().insertAll(listOf(TrackedWork("rss", "s$tag", ContentType.COMIC, "T$tag", addedAtMillis = 1, updatedAtMillis = 5)))
     db.customVolumes().upsertAll(listOf(CustomVolume("rss", "s$tag", "v$tag", "V$tag", 0, updatedAtMillis = 5)))
     db.seriesGrouping().upsertAll(listOf(SeriesGrouping("rss", "s$tag", 15, true, 5)))
+    db.workSources().upsertAll(listOf(workSource("s$tag", "s$tag"), workSource("t$tag", "s$tag", position = 1)))
+    db.entryPlaces().upsertAll(listOf(PlacedEntry("rss", "e$tag", "s$tag", 1, 2.5, 5), PlacedEntry("rss", "apart$tag", "s$tag", null, null, 5)))
     db.pendingProgress().insertAll(listOf(PendingProgress("rss", "s$tag", "/c/1", 1.5, "C1", true, 3, 81)))
     db.trackerRecords().upsertAll(listOf(TrackerRecord("rss", "s$tag", "anilist", "r$tag", 5, "T", "http://t", 2, 7.5, 12.0, 30, "2020-01-02", "2021-03-04", 82)))
     db.history().upsert(HistoryEntry("rss", "h$tag", ContentType.VIDEO, "H", "http://h", "hc", "hn", "ht", 21, 22, 23, true, "p", 2, 3, "episodes", "dev", "Desk"))
@@ -101,6 +110,7 @@ internal suspend fun TestGraph.seedEveryTable(tag: String) {
     db.queue().insert(QueueEntry(position = 0, source = "rss", itemId = "q$tag", type = ContentType.VIDEO, title = "Q", url = "http://q"))
     db.extensions().insertRepos(listOf(Repo("https://repo-$tag/index.json", REPO_KEY, addedAtMillis = 77)))
     db.settings().put(Setting("s.$tag", "1"))
+    prefs.set(filmFactsPref("rss", tag), FilmFacts(ContentRating.SAFE))
     db.settings().put(Setting("device.theme.k$tag", "1"))
     db.settings().put(Setting("device.relay.$tag", "1"))
 }
@@ -115,8 +125,11 @@ private val rows: Map<String, suspend TestGraph.() -> Set<Any>> = mapOf(
     "groups" to { db.groups().list().map { it.copy(id = 0, position = 0) }.toSet() },
     "externalIds" to { db.externalIds().list().map { it.copy(updatedAtMillis = 0) }.toSet() },
     "tracked" to { db.tracked().list().toSet() },
+    "films" to { db.settings().list().filter { backupSectionOf(it.key) == BackupSection.TITLES }.toSet() },
     "customVolumes" to { db.customVolumes().listAll().toSet() },
     "seriesGrouping" to { db.seriesGrouping().listAll().toSet() },
+    "workSources" to { db.workSources().listAll().map { it.copy(homeAtMillis = 0) }.toSet() },
+    "entryPlaces" to { db.entryPlaces().listAll().toSet() },
     "pendingProgress" to { db.pendingProgress().list().toSet() },
     "trackerRecords" to { db.trackerRecords().list().toSet() },
     "history" to { db.history().list().toSet() },
@@ -138,6 +151,9 @@ private val coveredElsewhere = mapOf(
     "extensions" to "reinstalling needs a repo on the network: RestoreTrustTest",
     "secrets" to "needs a password: EncryptedBackupTest",
 )
+
+/** Tables a replace empties when the file is from before them: a join left over would hide a title of the backup in another work (ADR 0030). */
+private val emptiedWhenAbsent = setOf("workSources", "entryPlaces")
 
 private suspend fun TestGraph.rawRows(sql: String): Set<List<String?>> = db.useReaderConnection { c ->
     c.usePrepared(sql) { st ->
@@ -206,7 +222,8 @@ class BackupTablesTest {
             val without = decoded.copy(tables = decoded.tables - name)
             dst.backup.restore(without.encode(), mode)
             val project = cases().getValue(name)
-            assertEquals(bLibrary.project(project), dst.project(project))
+            val expected = if (mode == RestoreMode.REPLACE && name in emptiedWhenAbsent) emptySet() else bLibrary.project(project)
+            assertEquals(expected, dst.project(project))
         }
         assertTrue(failures.isEmpty(), failures.joinToString("\n"))
     }
@@ -270,6 +287,24 @@ class BackupTablesTest {
         assertEquals(mapOf("a" to 15, "b" to 20), dst.db.seriesGrouping().listAll().associate { it.seriesId to it.blockSize })
         dst.backup.restore(bytes, RestoreMode.REPLACE)
         assertEquals(mapOf("a" to 10, "b" to 20), dst.db.seriesGrouping().listAll().associate { it.seriesId to it.blockSize })
+    }
+
+    @Test fun workSourcesMergeByTheNewerUpdateAndEndFlat() = runTest {
+        val src = testGraph()
+        src.db.workSources().upsertAll(listOf(workSource("x", "x"), workSource("y", "x", 1, at = 5), workSource("w", "w"), workSource("z", "w", 1, at = 20)))
+        val dst = testGraph()
+        dst.db.workSources().upsertAll(listOf(workSource("y", "y", at = 10), workSource("x", "y", 1, at = 10), workSource("z", "z", at = 10), workSource("q", "z", 1)))
+        val bytes = src.backup.export()
+        dst.backup.restore(bytes, RestoreMode.MERGE)
+        assertEquals(mapOf("x" to "y", "y" to "y", "z" to "w", "w" to "w", "q" to "w"), dst.db.workSources().listAll().associate { it.seriesId to it.homeSeriesId })
+        assertEquals(21, dst.db.workSources().get("rss", "z")?.homeAtMillis, "a merge keeps the time of the backup")
+        val latest = 5_000_000L
+        dst.db.workSources().upsertAll(listOf(workSource("late", "late", at = latest - 1)))
+        dst.backup.restore(bytes, RestoreMode.REPLACE)
+        val replaced = dst.db.workSources().listAll()
+        assertEquals(src.db.workSources().listAll().map { it.copy(homeAtMillis = 0) }.toSet(), replaced.map { it.copy(homeAtMillis = 0) }.toSet())
+        assertEquals(1, replaced.map { it.homeAtMillis }.toSet().size, "a replace gives every home one time")
+        assertTrue(replaced.first().homeAtMillis > latest, "later than the homes it replaces")
     }
 
     private suspend fun TestGraph.link(name: String, vararg refs: String, at: Long = 0): Long {

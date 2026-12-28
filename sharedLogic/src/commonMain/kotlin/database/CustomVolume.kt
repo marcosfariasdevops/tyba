@@ -21,10 +21,14 @@ public data class CustomVolume(
     val updatedAtMillis: Long = 0,
 )
 
+/** The `refId` its cover has in `custom_covers`, under [CustomVolume.source]. */
+public val CustomVolume.coverRef: String get() = "$seriesId#volume:$id"
+
 @Dao
 public interface CustomVolumeDao {
-    @Query("SELECT * FROM custom_volumes WHERE source = :source AND seriesId = :seriesId ORDER BY position")
-    public fun observe(source: String, seriesId: String): Flow<List<CustomVolume>>
+    /** The volumes of the work that the series is a source of. */
+    @Query("SELECT * FROM custom_volumes WHERE source = $HOME_SOURCE AND seriesId = $HOME_SERIES ORDER BY position")
+    public fun observeWork(source: String, seriesId: String): Flow<List<CustomVolume>>
 
     @Query("SELECT * FROM custom_volumes WHERE source = :source AND seriesId = :seriesId ORDER BY position")
     public suspend fun list(source: String, seriesId: String): List<CustomVolume>

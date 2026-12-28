@@ -64,6 +64,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.rated
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ratingOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
@@ -169,7 +171,8 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
             }
         }
         val entries = loaded
-        val current = nowPlaying?.item
+        // why: the page of what plays may be rated stricter than its row, as the mini player knows
+        val current = nowPlaying?.rated()
         when {
             entries == null -> MediaGrid(layout) { loadingSkeletons(layout, delayed = true) }
 
@@ -188,18 +191,19 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
                 fun LazyGridScope.queueRows(l: GridLayout, rows: List<QueueEntry>, dim: Boolean) {
                     items(rows, key = { it.id }) { e ->
                         val i = indexOf.getValue(e.id)
-                        val row = rowOf.getValue(e.id)
-                        val item = row.ui.item
+                        val ui = rowOf.getValue(e.id).ui
+                        val rating = nowPlaying.ratingOf(e)
+                        val shown = remember(ui, rating) { MediaItemUi(ui.item.copy(contentRating = rating), ui.status, ui.queued, ui.pinnedThumbnail) }
                         val move: (Int) -> Unit = { by -> viewModel.move(e.id, i + by) }
                         Box(Modifier.reorderShift(reorder, e.id)) {
                             SwipeToRemove({ removeWithUndo(notices, scope, removed, undo, { viewModel.removeEntry(e.id) }, { viewModel.restore(e, i) }) }) {
                                 MediaRow(
-                                    row.ui,
+                                    shown,
                                     viewModel.menu,
                                     {
                                         scope.launch {
                                             viewModel.playFromQueue(e.id)
-                                            onPlay(item)
+                                            onPlay(ui.item)
                                         }
                                     },
                                     Modifier.itemMotion(this@items).moveKeys(i > 0, i < entries.lastIndex, move).then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),

@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
@@ -89,7 +90,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
@@ -230,7 +230,6 @@ internal data class FeedUiState(
     /** Each channel's auto-categories, read only while an auto-category chip is open. */
     val categoriesOf: Map<SubKey, Set<String>> = emptyMap(),
     val density: FeedDensity = LayoutScreen.FEED.default,
-    val sfw: SfwToggle = SfwToggle(),
     val matches: MatchIndex = MatchIndex.EMPTY,
     val statuses: ItemStatuses = ItemStatuses.EMPTY,
     val sources: InstalledSources = InstalledSources(),
@@ -549,7 +548,7 @@ internal class FeedViewModel(
 
     private val comicsDensity = layout.density(LayoutScreen.FEED_COMICS)
 
-    private val zone = TimeZone.currentSystemDefault()
+    private val zone = systemTimeZone()
 
     private val inspectPart = combine(inspecting, categories, itemTypes, frequenciesOf) { i, cats, types, freqs -> InspectPart(i, cats, types, freqs) }
 
@@ -589,12 +588,11 @@ internal class FeedViewModel(
 
     private val shownBase = combine(
         combine(density, artwork.observe()) { d, art -> d to art },
-        gate.sfw(),
         mediaLinks.matchIndex(),
         status.statuses(),
         installedSources.sources(),
-    ) { da, sfw, matches, statuses, sources ->
-        ShownPart(da.first, sfw, matches, statuses, sources, da.second, currentRecent())
+    ) { da, matches, statuses, sources ->
+        ShownPart(da.first, matches, statuses, sources, da.second, currentRecent())
     }
 
     private val shownPart = combine(shownBase, recent) { shown, recent -> shown.copy(recent = recent) }
@@ -626,7 +624,6 @@ internal class FeedViewModel(
             grouped = s.grouped,
             categoriesOf = v.categoriesOf,
             density = shown.density,
-            sfw = shown.sfw,
             matches = shown.matches,
             statuses = shown.statuses,
             sources = shown.sources,
@@ -921,6 +918,11 @@ internal class FeedViewModel(
         selectMode(FeedMode.INBOX)
     }
 
+    /** Turns SFW mode off, the way out of a feed it emptied. */
+    fun turnSfwOff() {
+        viewModelScope.launch { prefs.set(SfwModePref, false) }
+    }
+
     /** Lifts every filter pick of the current mode, keeping global policy, mode, query, layout and Hide finished; the Inbox leaves a view's channel, which only Recent reads. */
     fun clearFilters() {
         if (mode.value == FeedMode.INBOX) {
@@ -1026,11 +1028,6 @@ internal class FeedViewModel(
     fun openShelf(target: MusicShelf?) {
         shelf.value = target
         handle[SHELF] = target?.name
-    }
-
-    /** Turns SFW mode on or off, from the top bar's switch or the gate's empty state. */
-    fun setSfw(on: Boolean) {
-        viewModelScope.launch { prefs.set(SfwModePref, on) }
     }
 
     /** Why the gate emptied the stored rows of [list], live; null when it did not (the empty state says which setting to change). */
@@ -1308,7 +1305,7 @@ internal class FeedViewModel(
     /** The highlight groups, whether they may show ([alsoNew]), the scope one of them opened in the Inbox and how many groups hold [older] entries. */
     private class InboxPart(val groups: List<HighlightGroup>, val alsoNew: Boolean, val scope: HighlightScope?, val older: Int)
 
-    private data class ShownPart(val density: FeedDensity, val sfw: SfwToggle, val matches: MatchIndex, val statuses: ItemStatuses, val sources: InstalledSources, val art: WorkArt, val recent: RecentFeedState)
+    private data class ShownPart(val density: FeedDensity, val matches: MatchIndex, val statuses: ItemStatuses, val sources: InstalledSources, val art: WorkArt, val recent: RecentFeedState)
 
     /** Hide finished: the preference every view starts from and this view's own [pick] over it. */
     private class Hiding(val pref: Boolean, val pick: Boolean?) {

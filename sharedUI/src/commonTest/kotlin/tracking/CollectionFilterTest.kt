@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -47,7 +48,7 @@ class CollectionFilterTest {
     @Test fun valuesOfOneFacetAddUpAndFacetsNarrowEachOther() {
         assertEquals(listOf("show", "seen", "comic", "untagged"), ids(status(TrackStatus.CURRENT), status(TrackStatus.COMPLETED)))
         assertEquals(listOf("show", "comic"), ids(status(TrackStatus.CURRENT), tag("Cozy")))
-        assertEquals(listOf("comic"), ids(mediaFacet(FeedKind.COMICS), mediaFacet(FeedKind.BOOKS)))
+        assertEquals(listOf("comic"), ids(familyFacet(FeedKind.COMICS), familyFacet(FeedKind.BOOKS)))
         assertEquals(listOf("comic"), ids(source("y")))
     }
 
@@ -58,7 +59,7 @@ class CollectionFilterTest {
     }
 
     @Test fun picksThatFitNoWorkLeaveNothing() {
-        assertEquals(emptyList(), ids(status(TrackStatus.COMPLETED), mediaFacet(FeedKind.COMICS)))
+        assertEquals(emptyList(), ids(status(TrackStatus.COMPLETED), familyFacet(FeedKind.COMICS)))
         assertEquals(emptyList(), ids(tag("gone")))
     }
 
@@ -71,7 +72,7 @@ class CollectionFilterTest {
     }
 
     @Test fun anotherListKeepsNothing() {
-        val filter = CollectionFilter(CollectionList(), picks(listOf(mediaFacet(FeedKind.COMICS), tag("Cozy"))), "word")
+        val filter = CollectionFilter(CollectionList(), picks(listOf(familyFacet(FeedKind.COMICS), tag("Cozy"))), "word")
         assertEquals(filter, filter.over(CollectionList()))
         val cozy = CollectionList(tag = "Cozy")
         assertEquals(CollectionFilter(cozy), filter.over(cozy))
@@ -92,9 +93,15 @@ class CollectionFilterTest {
         assertEquals(listOf("a", "show"), ids(picks(listOf(status(TrackStatus.CURRENT)))))
         assertEquals(listOf("b"), ids(picks(listOf(tag("Cozy")))))
         assertEquals(listOf("a", "show"), ids(picks(exclude = listOf(tag("Cozy")))))
-        assertEquals(listOf("show"), ids(picks(listOf(mediaFacet(FeedKind.PODCASTS)))))
+        assertEquals(listOf("show"), ids(picks(listOf(familyFacet(FeedKind.PODCASTS)))))
         assertEquals(listOf("a", "b"), ids(picks(exclude = listOf(source("y")))))
         assertEquals(emptyList(), ids(CollectionFilter(query = "a")))
+    }
+
+    @Test fun aListByRulesOffersTheStatusesItHoldsAlone() {
+        val rules = CollectionList(rules = "RULES:1")
+        assertEquals(mapOf(FacetKind.STATUS to listOf(TrackStatus.CURRENT.name)), offers(rules, listOf(work("only"))))
+        assertEquals(emptyMap(), offers(rules, emptyList()))
     }
 
     private fun offers(list: CollectionList = CollectionList(), works: List<TrackedWork> = rows, vararg picks: FacetSelection) = collectionOffers(list, works.collection(CollectionFilter(list)), picks.toList()).mapValues { (_, values) -> values.map { it.id } }

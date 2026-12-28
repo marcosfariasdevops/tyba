@@ -25,6 +25,9 @@ sealed interface MenuLine {
 
     data object ShowTranslation : MenuLine
 
+    /** Who translated the title and when. */
+    data object AboutTranslation : MenuLine
+
     data object Thumbnail : MenuLine
 
     /** Who made the item, or the series of an entry. */
@@ -39,6 +42,7 @@ data class MenuExtras(
     val translation: Boolean = false,
     val thumbnail: Boolean = false,
     val creator: Boolean = false,
+    val about: Boolean = false,
 )
 
 /**
@@ -59,11 +63,11 @@ fun itemMenuGroups(type: ContentType, offered: List<ItemOffer>, extras: MenuExtr
     val audio = downloads.singleOrNull { it.audioOnly }
     val download = if (video != null && audio != null) listOf(MenuLine.Downloads(video, audio)) else offers { it is ItemOffer.Download }
     val watched = offers { it is ItemOffer.Watched }
-    val save = offers { it is ItemOffer.SaveToPlaylist }
+    val save = offers { it is ItemOffer.SaveToPlaylist } + offers { it is ItemOffer.AddToLibrary }
     // why: a song is liked often, so its votes stay a step closer than a video's
     val rate = if (votes.size > 1 && type != ContentType.MUSIC) listOf(MenuLine.Rate(votes)) else votes.map { MenuLine.Offer(it) }
     val versions = extra(MenuLine.Versions, extras.versions)
-    val leads = extra(MenuLine.ShowOriginal, extras.original) + extra(MenuLine.ShowTranslation, extras.translation) +
+    val leads = extra(MenuLine.ShowOriginal, extras.original) + extra(MenuLine.ShowTranslation, extras.translation) + extra(MenuLine.AboutTranslation, extras.about) +
         extra(MenuLine.Thumbnail, extras.thumbnail && (type == ContentType.VIDEO || type == ContentType.LIVE)) +
         extra(MenuLine.Creator, extras.creator) + offers { it is ItemOffer.HideChannel } + offers { it is ItemOffer.OpenInBrowser }
     val media = when {

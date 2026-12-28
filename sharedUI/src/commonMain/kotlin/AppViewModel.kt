@@ -105,8 +105,8 @@ internal class AppViewModel(
      * The content gate every drawn item goes through (docs/library.md), kept current.
      * why: it starts from the stored limit, SFW mode and style, so the first frame already hides and blurs; the installed sources follow
      */
-    val gate: StateFlow<ContentGate> = gates.gate()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), contentGateOf(prefs.prefState(MaxContentRatingPref).value, prefs.prefState(SfwModePref).value, prefs.prefState(SfwStylePref).value, emptyList()))
+    val gate: StateFlow<ContentGate> = gates.followGate()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), contentGateOf(prefs.prefState(MaxContentRatingPref).value, prefs.prefState(SfwModePref).value, prefs.prefState(SfwStylePref).value, emptyList()).copy(followRatings = null))
 
     /** The folder automatic backups go to, the one the settings chose. */
     fun backupFolder(): AutoBackupFolder = autoBackupFolder(prefs)
@@ -119,7 +119,7 @@ internal class AppViewModel(
         { source -> prefs.thumbnailQualityNow(source, images.device.metered.value) },
     )
 
-    /** Turns safe-for-work mode on or off (the shortcut). */
+    /** Turns safe-for-work mode on or off (the shortcut and the filters' switch and chip). */
     fun setSfwMode(on: Boolean) {
         viewModelScope.launch { prefs.set(SfwModePref, on) }
     }

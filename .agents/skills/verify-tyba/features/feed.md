@@ -11,7 +11,7 @@ The Feed is the home screen: uploads from every subscription, narrowed by its me
 - `feed-source-filter`: the source chips (test tag `feed-filter-source-<source>`) can only be shown, so they rest while the switch is on Hide; the editor stays open while you pick several.
 - `feed-view`: in Recent, the panel's Layout heading has Auto, Grid and List (`feed-layout-auto`, `feed-layout-grid`, `feed-layout-list`), staged like the filters.
 - `feed-also-new`: from expanded, the Also new pane (test tag `feed-highlights-pane`) with a card per work, its close button (`feed-highlights-close`) and the entry of `More options` that brings it back (`feed-also-new-switch`); below expanded, the same cards in a row (`feed-highlights`).
-- `feed-overflow`: `More options` opens the bar's menu with Refresh (desktop), Refresh all, SFW mode (above the Suggestive limit) and Show Also new.
+- `feed-overflow`: `More options` opens the bar's menu with Refresh (desktop), Refresh all and Show Also new.
 - `feed-item-menu`: a card's `More` menu.
 
 ## How to get to it (user POV)

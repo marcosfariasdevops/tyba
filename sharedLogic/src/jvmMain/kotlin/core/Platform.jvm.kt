@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TdlTelegramClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramHost
+import kotlinx.coroutines.CoroutineDispatcher
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import org.koin.core.module.Module
@@ -78,7 +79,10 @@ public val desktopDatabaseModule: Module get() = module {
 public fun desktopSyncHost(appVersion: suspend () -> String? = { null }): SyncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)
 
 /** The desktop's Telegram client (ADR 0029), with its files in [dataDir]. */
-public fun desktopTelegramHost(dataDir: File, appVersion: suspend () -> String): TelegramHost = TelegramHost(TdlTelegramClient.Factory { it.toFile().usableSpace }, File(dataDir, "telegram").toOkioPath()) { TelegramDevice(hostName(), desktopPlatform(), appVersion()) }
+public fun desktopTelegramHost(dataDir: File, dispatcher: CoroutineDispatcher, ioDispatcher: CoroutineDispatcher, appVersion: suspend () -> String): TelegramHost {
+    val clients = TdlTelegramClient.Factory(dispatcher, ioDispatcher) { it.toFile().usableSpace }
+    return TelegramHost(clients, File(dataDir, "telegram").toOkioPath()) { TelegramDevice(hostName(), desktopPlatform(), appVersion()) }
+}
 
 /** The desktop's WireGuard client over wireproxy (ADR 0009), which looks its server up through [network]'s resolver. */
 public fun desktopTunnel(network: AppNetwork): Tunnel = WireproxyTunnel(

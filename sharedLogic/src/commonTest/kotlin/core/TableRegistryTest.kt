@@ -149,7 +149,7 @@ class TableRegistryTest {
         assertTrue(entry("external_ids").backup is BackupRole.Mapped)
         assertTrue("linked_creators" !in schema && "linked_members" !in schema)
         assertEquals(setOf("linkId", "source", "kind", "refId"), schema.getValue("media_link_members").pk.toSet())
-        assertEquals(setOf("linkId", "source", "itemId"), schema.getValue("feed_matches").pk.toSet())
+        assertEquals(setOf("groupKey", "source", "itemId"), schema.getValue("feed_matches").pk.toSet())
     }
 
     @Test fun recentAndInboxTablesAreRegistered() {
@@ -166,5 +166,18 @@ class TableRegistryTest {
         assertTrue(inbox.backup is BackupRole.Mapped)
         assertEquals(listOf("source", "creatorId"), schema.getValue("follow_states").pk)
         assertEquals(listOf("source", "itemId"), schema.getValue("inbox_events").pk)
+    }
+
+    @Test fun workTablesTravelLikeTrackedWorks() {
+        for (name in listOf("work_sources", "entry_places")) {
+            val table = Tables.all.single { it.name == name }
+            val sync = table.sync as? SyncRole.Synced ?: fail("$name syncs with the history")
+            assertEquals(SyncType.HISTORY, sync.type)
+            assertEquals("R.updatedAtMillis", sync.seedTime)
+            assertTrue(table.backup is BackupRole.Mapped)
+            assertTrue(schema.getValue(name).foreignKeys.isEmpty(), "$name has no parent: a row may come before the work it names")
+        }
+        assertEquals(listOf("source", "seriesId"), schema.getValue("work_sources").pk)
+        assertEquals(listOf("source", "itemId"), schema.getValue("entry_places").pk)
     }
 }

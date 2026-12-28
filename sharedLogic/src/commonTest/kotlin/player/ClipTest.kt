@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
@@ -35,7 +36,7 @@ private const val LONG = 600_000L
 class ClipTest {
     private val threads = TestThreads()
 
-    // why: the app's player runs on one thread, the main one
+    // why: the app's player runs on one thread, the main one. On several, what one of its collectors worked out before a clip can reach the engine after it (#2105)
     private val main = TestThreads(threads = 1)
 
     @AfterTest
@@ -63,12 +64,12 @@ class ClipTest {
         suspend fun kept(id: String) = graph.db.history().get(RSS_SOURCE, id)
     }
 
-    private fun player(on: TestThreads = threads, block: suspend Fixture.() -> Unit) = runTest {
+    private fun player(block: suspend Fixture.() -> Unit) = runTest {
         val graph = testGraph()
         val engine = FakeEngine()
-        val scope = CoroutineScope(on.dispatcher + Job())
+        val scope = CoroutineScope(main.dispatcher + Job())
         try {
-            on.run { Fixture(graph, engine, PlayerController(graph, engine, scope)).block() }
+            main.run { Fixture(graph, engine, PlayerController(graph, engine, scope)).block() }
         } finally {
             scope.cancel()
         }
@@ -169,14 +170,29 @@ class ClipTest {
         assertTrue(engine.state.value.playing)
     }
 
-    // why: on several threads the clip can be open before the close comes, and is then rightly seen
-    @Test fun oneClosedBeforeItIsOpenNeverPlays() = player(main) {
+    @Test fun oneClosedBeforeItIsOpenNeverPlays() = player {
         controller.clip(video("a"))
         controller.closeClip()
         neverPlays()
     }
 
-    @Test fun oneClosedWhileItOpensNeverPlays() = player(main) {
+    @Test fun oneClosedWhileItOpensNeverPlays() = player {
+        whileItOpens { controller.closeClip() }
+        neverPlays()
+    }
+
+    @Test fun oneClosedWhileItOpensStaysClosedWhenNextLeadsNowhere() = player {
+        whileItOpens {
+            controller.closeClip()
+            // why: undispatched, it cancels the close before that has run, as a press in the same instant does; its end is waited for with the block's
+            launch(start = CoroutineStart.UNDISPATCHED) { controller.next() }
+        }
+        assertEquals(emptyList(), engine.loaded)
+        assertNull(controller.nowPlaying.value)
+    }
+
+    /** Runs [act] while a clip is in the middle of its load, and lets the load go on after it. */
+    private suspend fun Fixture.whileItOpens(act: CoroutineScope.() -> Unit) {
         coroutineScope {
             // why: with the database held, the clip stays in its load until it is closed
             val held = CompletableDeferred<Unit>()
@@ -192,10 +208,9 @@ class ClipTest {
             held.await()
             controller.clip(video("a"))
             withTimeout(10_000) { controller.nowPlaying.first { it?.loading == true } }
-            controller.closeClip()
+            act()
             release.complete(Unit)
         }
-        neverPlays()
     }
 
     private suspend fun Fixture.neverPlays() {

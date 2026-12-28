@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.window.core.layout.WindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
@@ -40,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
@@ -71,7 +74,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiAssistant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
@@ -79,6 +89,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
@@ -86,7 +97,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalMetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSfwSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTitleLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
@@ -99,6 +112,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
@@ -276,10 +291,19 @@ internal class TestWindowMode : WindowMode {
  * another thread, such as an extension call on its runtime's dispatcher, resumes on Main when it ends, so it would run inside the next test.
  */
 // why: bounded, so a coroutine that ignores cancellation fails this test instead of hanging the whole jvmTest run
-internal fun joinViewModels(viewModels: List<ViewModel>): Unit = runBlocking { withTimeout(5_000) { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } } }
+// why: a failed join throws before the caller's resetMain, so Main is reset here and the failure stays in one test
+internal fun joinViewModels(viewModels: List<ViewModel>) {
+    var joined = false
+    try {
+        runBlocking { withTimeout(5_000) { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } } }
+        joined = true
+    } finally {
+        if (!joined) Dispatchers.resetMain()
+    }
+}
 
 /** The item actions over [graph], as Koin builds them (docs/ui.md). */
-internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads, graph.watchTogether)
+internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads, graph.tracking, graph.watchTogether)
 
 /** A menu that offers nothing, for a test of a card or row's own look and semantics. */
 internal val NoMenu = ItemMenuEvents({ _, _ -> flowOf(emptyList()) }, { _, _ -> emptyList() }, { _, _ -> null }, { _, _ -> })
@@ -320,6 +344,8 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<Telegram> { graph.get() }
     single<GroupRepository> { graph.groups }
     single<MediaLinkRepository> { graph.mediaLinkRepository }
+    single<WorkRepository> { graph.get() }
+    single<WorkSourceRepository> { graph.get() }
     single<SavedViewRepository> { graph.get() }
     single<BookmarkRepository> { graph.bookmarkRepository }
     single<SeriesRepository> { graph.seriesRepository }
@@ -339,6 +365,12 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.sourceRelay }
     single { graph.sourceCalls }
     single { graph.db.textVariants() }
+    single { graph.db }
+    single<TranslationProviders> { graph.get() }
+    single<TranslationHistories> { graph.get() }
+    single<TranslationUsage> { graph.get() }
+    single<AiAssistant> { graph.get() }
+    single<MetadataTranslator> { graph.get() }
     single { graph.watchTogether }
     single { graph.workReader }
     single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
@@ -423,6 +455,10 @@ internal fun TestHost(
     val koin = remember(graph, ui) { koinApplication { modules(testAppModule(graph, ui)) } }
     DisposableEffect(koin) { onDispose { koin.close() } }
     val titleLanguages = remember(koin) { koin.koin.get<TitleLanguagesUseCase>() }
+    val translator = remember(koin) { koin.koin.get<MetadataTranslator>() }
+    val translates by translator.available.collectAsStateWithLifecycle(false)
+    val sfwToggle = remember(koin) { koin.koin.get<ContentGateUseCase>().sfw() }
+    val sfw by sfwToggle.collectAsState(SfwToggle())
     KoinIsolatedContext(koin) {
         CompositionLocalProvider(
             LocalNotices provides Notices(SnackbarHostState(), rememberCoroutineScope()),
@@ -430,6 +466,8 @@ internal fun TestHost(
             LocalShell provides shell,
             LocalGridMargin provides shell.window.windowMargin,
             LocalTitleLanguages provides titleLanguages,
+            LocalMetadataTranslator provides translator.takeIf { translates },
+            LocalSfwSwitch provides SfwSwitch(sfw) { on -> runBlocking { graph.prefs.set(SfwModePref, on) } },
         ) { Surface { content() } }
     }
 }
@@ -512,7 +550,8 @@ private class ScreenTestMain(private val delegate: CoroutineDispatcher) : Corout
     override fun dispatch(context: CoroutineContext, block: Runnable) = delegate.dispatch(context, block)
 
     // why: bounded, like joinViewModels, so a coroutine that ignores cancellation fails this test instead of hanging the whole run
-    fun end() = runBlocking { withTimeout(5_000) { jobs.toList().forEach { it.cancelAndJoin() } } }
+    // why: iterated as it is, since a copy with toList throws when the last job ends by itself in that moment
+    fun end() = runBlocking { withTimeout(5_000) { jobs.forEach { it.cancelAndJoin() } } }
 }
 
 /** A fresh temporary directory for a test's files. */

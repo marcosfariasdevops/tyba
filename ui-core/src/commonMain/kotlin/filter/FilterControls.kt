@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -230,7 +231,7 @@ val FeedKind.label: StringResource
 
 /** A single-select chip, with a check while it is [on]. */
 @Composable
-internal fun ChoiceChip(label: String, on: Boolean, tag: String, count: Int? = null, onClick: () -> Unit) {
+internal fun ChoiceChip(label: String, on: Boolean, tag: String, count: Int? = null, icon: ImageVector? = null, onClick: () -> Unit) {
     FilterChip(
         on,
         onClick,
@@ -241,11 +242,7 @@ internal fun ChoiceChip(label: String, on: Boolean, tag: String, count: Int? = n
             }
         },
         Modifier.testTag(tag),
-        leadingIcon = if (on) {
-            { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
-        } else {
-            null
-        },
+        leadingIcon = (icon ?: Icons.Default.Check.takeIf { on })?.let { { Icon(it, null, Modifier.size(FilterChipDefaults.IconSize)) } },
     )
 }
 

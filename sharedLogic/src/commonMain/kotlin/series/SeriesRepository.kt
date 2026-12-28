@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
@@ -29,11 +30,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chaptersAhead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FirstFetches
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -56,11 +59,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.entries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.work
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberSeriesIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.EntryKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.EntryPlace
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.ListedEntries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.entryOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.followsOfWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.observeWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.placesOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workMarks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlin.uuid.Uuid
@@ -74,6 +89,12 @@ public interface SeriesRepository {
     /** The series' header, from the cache while fresh (docs/network.md), else from the source and stored. A failed call never throws: see [SeriesInfo.error]. */
     public suspend fun info(source: String, seriesId: String): SeriesInfo
 
+    /**
+     * The series' header as last stored, however old, for a page to draw while [info] loads; null when none is, and in SFW mode when it has no
+     * rating, so that the page stays masked until the source answers.
+     */
+    public suspend fun cachedInfo(source: String, seriesId: String): SeriesInfo?
+
     /** The rating of the series' cached header, however old, for the content gate to go by while [info] loads; null when it has none or was never loaded. */
     public suspend fun storedRating(source: String, seriesId: String): ContentRating?
 
@@ -83,11 +104,12 @@ public interface SeriesRepository {
     /** One page of a section's entries in order; with [cursor] null the result replaces the cached first page. */
     public suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String? = null, series: Series? = null): Page<Item>
 
-    /** Follows [series] as a SERIES subscription, ticks [groupIds] and [newGroups] like subscribe does, and stores its latest section's first page in the feed at once. Returns the created group ids. */
-    public suspend fun followSeries(source: String, series: Series, groupIds: Set<Long>, newGroups: List<String> = emptyList()): List<Long>
+    /** Follows [series] as a SERIES subscription, ticks [groupIds] and [newGroups] like subscribe does, and stores its latest section's first page in the feed at once; [awaitFetch] as in subscribe. Returns the created group ids. */
+    public suspend fun followSeries(source: String, series: Series, groupIds: Set<Long>, newGroups: List<String> = emptyList(), awaitFetch: Boolean = true): List<Long>
 
     /**
-     * The entry to carry on with, from the last watched entry of the series in history: that one while unfinished, else the one after it
+     * The entry to carry on with, from the entry of the work last watched on any of its sources (ADR 0030): that one while unfinished, else the one after it
+     * as this source lists them. What this source does not list, or a chapter begun on another, whose page is known there only, is the other source's own
      * ([nextEntry], across pages and sections), a few pages away at most ([SeriesContinue.known]). Null when nothing of the series was watched, when the last watched
      * was the very last entry or is no longer listed, or when the source fails: the page then offers to play the first entry. Emits again when the series' history changes.
      */
@@ -102,10 +124,10 @@ public interface SeriesRepository {
     /** Drops the pages of [seriesId] kept from the last walks, so what a person's refresh is for (docs/library.md) is seen on every one of them. */
     public suspend fun forgetPages(source: String, seriesId: String)
 
-    /** [SectionReads] of each section of series [seriesId] on [source] that has history, by section id; read from history alone, so no section has to be fetched. */
+    /** [SectionReads] of each section of series [seriesId] on [source] that has history on any source of its work, by section id; read from history alone, so no section has to be fetched. */
     public fun sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>>
 
-    /** Watched and progress of [itemIds] of [source], by item id; an item never played is absent. */
+    /** Watched and progress of [itemIds] of [source], by item id, with what the other sources of its work have of the entries listed (ADR 0030); an item never played is absent. */
     public fun progress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>>
 
     /** Whether [source] lists works by tag (API 1.30.0), so a series' tags can open them. */
@@ -164,7 +186,7 @@ public interface SeriesRepository {
     /** Whether the pages of a chapter may be saved, shared or copied: not where who published it forbids that a copy stays. A source that cannot say now says yes. */
     public suspend fun mayKeepPages(source: String, itemId: String): Boolean
 
-    /** The user's volumes of a series, by position. */
+    /** The user's volumes of the work that the series is a source of (ADR 0030), by position; a change through any source is one to the work. */
     public fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>>
 
     /** Adds a volume at the end; [itemIds] are moved here (removed from the series' other volumes). Returns it, with a new unique id. */
@@ -187,7 +209,7 @@ public interface SeriesRepository {
     /** Every chapter of [series]: each section in order, walked to its end ([SectionWalk.toEnd]). Source errors propagate. */
     public suspend fun allChapters(source: String, series: Series): List<Item>
 
-    /** The work's own grouping; null when it follows the global setting. */
+    /** The own grouping of the work that the series is a source of; null when it follows the global setting. */
     public fun grouping(source: String, seriesId: String): Flow<SeriesGrouping?>
 
     /** Sets how the work groups its entries; [blockSize] is coerced into [GroupSizeRange]. */
@@ -260,6 +282,8 @@ internal class RoomSeriesRepository(
     private val streams: StreamRepository,
     private val comics: ComicArchives,
     private val torrents: AddedTorrents,
+    private val listed: ListedEntries,
+    private val firstFetches: FirstFetches,
 ) : SeriesRepository {
     private val continues = ContinueLookups(clock)
     private val keptPages = KeptPages(clock) { prefs.prefValue(ReusePagesPref).minutes * 60_000 }
@@ -282,17 +306,34 @@ internal class RoomSeriesRepository(
         }
     }
 
+    override suspend fun cachedInfo(source: String, seriesId: String): SeriesInfo? = sourceCalls.read(CacheEntry.series(source, seriesId))?.value
+        ?.takeIf { it.contentRating != null || !prefs.prefValue(SfwModePref) }
+        ?.let { SeriesInfo(source, it, db.subscriptions().get(source, seriesId)?.kind == SubscriptionKind.SERIES) }
+
     override suspend fun storedRating(source: String, seriesId: String): ContentRating? = sourceCalls.read(CacheEntry.series(source, seriesId))?.value?.contentRating
 
     override suspend fun cachedSectionEntries(source: String, seriesId: String, sectionId: String, series: Series?): Page<Item>? {
-        if (onDevice(source)) return deviceEntries(source, seriesId, sectionId)
+        if (onDevice(source)) return deviceEntries(source, seriesId, sectionId).also { remember(WorkKey(source, seriesId), sectionId, it.items) }
         val page = sourceCalls.read(CacheEntry.section(source, seriesId, sectionId))?.value ?: return null
         val work = series ?: sourceCalls.read(CacheEntry.series(source, seriesId))?.value
+        remember(WorkKey(source, seriesId), sectionId, page.items)
         val rated = page.withCachedSeriesRating(work?.contentRating, prefs.prefValue(MaxContentRatingPref))
         return rated.copy(items = rated.items.inLanguageOrder(languageOrder(source, seriesId, work?.languages)))
     }
 
-    override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> = if (onDevice(source)) deviceEntries(source, seriesId, sectionId) else fetchPage(askOf(source, seriesId, sectionId, series), cursor)
+    override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> = if (onDevice(source)) {
+        deviceEntries(source, seriesId, sectionId).also { remember(WorkKey(source, seriesId), sectionId, it.items) }
+    } else {
+        fetchPage(askOf(source, seriesId, sectionId, series), cursor)
+    }
+
+    /** Keeps which entries [items] of a section are, so what another source of the work has of them is found. */
+    private suspend fun remember(series: WorkKey, sectionId: String, items: List<Item>) {
+        val sections = sourceCalls.read(CacheEntry.series(series.source, series.seriesId))?.value?.sections.orEmpty()
+        val section = sections.firstOrNull { it.id == sectionId }?.number
+        val entries = items.mapNotNull { item -> item.entry?.let { item.id to it.copy(seriesId = series.seriesId, section = it.section ?: section) } }
+        listed.put(series, entries.toMap())
+    }
 
     private suspend fun askOf(source: String, seriesId: String, sectionId: String, series: Series?): SectionAsk {
         val work = series ?: sourceCalls.read(CacheEntry.series(source, seriesId))?.value
@@ -311,6 +352,7 @@ internal class RoomSeriesRepository(
     private suspend fun fetchPage(ask: SectionAsk, cursor: String?): Page<Item> {
         val page = sourceCalls.callSource(ask.source) { it.section(ask.seriesId, ask.sectionId, cursor, ask.languages, seriesRating = ask.seriesRating) }
         if (cursor == null) sourceCalls.write(CacheEntry.section(ask.source, ask.seriesId, ask.sectionId), page)
+        remember(WorkKey(ask.source, ask.seriesId), ask.sectionId, page.items)
         seriesFeed.applyPendingSafely(ask.source, ask.seriesId, EntryRef(ask.seriesId, db.tracked().get(ask.source, ask.seriesId)?.title.orEmpty(), ask.sectionId), page.items)
         return page.copy(items = page.items.inLanguageOrder(ask.order)).also { keptPages.put(ask, cursor, it) }
     }
@@ -390,15 +432,21 @@ internal class RoomSeriesRepository(
 
     private suspend fun localEntries(hash: String): Page<Item> = Page(if (localBooks.hasCopy(hash)) listOf(localBooks.entry(hash)) else emptyList())
 
-    override suspend fun followSeries(source: String, series: Series, groupIds: Set<Long>, newGroups: List<String>): List<Long> {
+    override suspend fun followSeries(source: String, series: Series, groupIds: Set<Long>, newGroups: List<String>, awaitFetch: Boolean): List<Long> {
         require(canFollow(source)) { "a book on this device or a torrent cannot be followed" }
         val row = Subscription(
             source, series.id, series.title, url = series.url, avatar = series.poster, addedAtMillis = clock(),
             description = series.description.orEmpty(), tags = tagsText(series.genres), kind = SubscriptionKind.SERIES,
-        )
+        ).let { row -> followsOfWork(db, source, series.id).firstOrNull()?.let { row.copy(notify = it.notify, showInInbox = it.showInInbox, alwaysArchiveSinceMillis = it.alwaysArchiveSinceMillis?.let { clock() }) } ?: row }
         val created = groups.addSubscription(row, groupIds, newGroups)
         val sub = db.subscriptions().get(source, series.id) ?: return created
         rememberSeriesIds(db, clock, source, series)
+        if (awaitFetch) fetchEntries(sub, series) else firstFetches.start(sub.key) { fetchEntries(sub, series) }
+        return created
+    }
+
+    private suspend fun fetchEntries(sub: Subscription, series: Series) {
+        val source = sub.source
         val now = clock()
         val error = runCatchingExceptions {
             sourceCalls.callSource(source) { rt -> feedWrites.store(seriesFeed.items(rt, sub, now, series), at = now, checked = setOf(sub.key)) }
@@ -408,23 +456,22 @@ internal class RoomSeriesRepository(
             e.takeUnless(::lacksSetUp)?.errorText()
         }
         db.subscriptions().setRefreshed(source, series.id, now, error)
-        return created
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun seriesContinue(source: String, seriesId: String): Flow<SeriesContinue?> = db.history().observeLastOfSeries(source, seriesId)
-        .distinctUntilChanged { a, b -> a?.itemId == b?.itemId && a?.finished == b?.finished }
-        .mapLatest { last -> last?.let { continues.after(it) { continueAfter(it) } } }
+    override fun seriesContinue(source: String, seriesId: String): Flow<SeriesContinue?> = db.history().observeLastOfWork(source, seriesId)
+        .distinctUntilChanged { a, b -> a?.source == b?.source && a?.itemId == b?.itemId && a?.finished == b?.finished }
+        .mapLatest { last -> last?.let { WorkKey(source, seriesId).let { page -> continues.after(page, it) { continueAfter(page, it) } } } }
 
-    private suspend fun continueAfter(last: HistoryEntry): SeriesContinue? {
-        if (!last.finished) return SeriesContinue(last.toPlayItem(), resume = true)
-        val requests = if (continues.stoppedLately(last)) 0 else UNASKED_PAGES
+    private suspend fun continueAfter(page: WorkKey, last: HistoryEntry): SeriesContinue? {
+        if (!last.finished && last.isOf(page)) return SeriesContinue(last.toPlayItem(), resume = true)
+        val requests = if (continues.stoppedLately(page, last)) 0 else UNASKED_PAGES
         val next = runCatchingExceptions {
-            entryAfter(last, Walked(this, requests))
+            goingOn(page, last) { Walked(this, requests) }
         }.getOrElse { e ->
             if (e is WalkUnfinishedException) {
                 // why: a lookup that could ask for nothing got no further, and counting it as a stop would hold back the next one for as long as the page is opened again
-                if (requests > 0) continues.stopped(last)
+                if (requests > 0) continues.stopped(page, last)
                 // why: what follows is not known, which is not the end
                 return SeriesContinue(last.toPlayItem(), resume = true, known = false)
             }
@@ -434,27 +481,66 @@ internal class RoomSeriesRepository(
         return next?.let { SeriesContinue(it, resume = true) }
     }
 
-    private suspend fun entryAfter(last: HistoryEntry, walked: Walked): PlayItem? {
-        val ref = last.entry ?: return null
+    private fun HistoryEntry.isOf(series: WorkKey) = source == series.source && entry?.seriesId == series.seriesId
+
+    /** What the page of the series [page] goes on with after [last], which any source of the work can have: that entry while unfinished, else the next one. [walk] starts a lookup. */
+    private suspend fun goingOn(page: WorkKey, last: HistoryEntry, walk: () -> Walked): PlayItem? {
+        // why: the page of a chapter is known on its own source only, while an episode goes on from the same time on any
+        if (!last.finished && (last.isOf(page) || last.type != ContentType.VIDEO)) return last.toPlayItem()
+        val walked = walk()
+        // why: a source that fails, or does not list the entry, leaves the one it was opened on to go by
+        val here = if (last.isOf(page)) null else runCatchingExceptions { sameEntry(walked, page, last) }.getOrElse { if (it is WalkUnfinishedException) throw it else null }
+        if (!last.finished) return here?.toPlayItem(page.source) ?: last.toPlayItem()
+        val ref = here?.entry
+        return (if (ref != null) entryAfter(walked, page.source, ref, here.id, last.type) else null)
+            ?: last.entry?.let { entryAfter(if (last.isOf(page)) walked else walk(), last.source, it, last.itemId, last.type) }
+    }
+
+    private suspend fun entryAfter(walked: Walked, source: String, ref: EntryRef, itemId: String, type: ContentType): PlayItem? {
         // why: only a chapter opens in the reader, whose rules pass some over; an episode is stepped to in the player, which has none
-        val visit = if (last.type.readable) readerVisit(last.source, ref.seriesId) else ChapterVisit(languageOrder(last.source, ref.seriesId))
-        return nextEntry(walked, last.source, ref, last.itemId, visit, WALK_TO_END_MAX_PAGES)?.toPlayItem(last.source)
+        val visit = if (type.readable) readerVisit(source, ref.seriesId) else ChapterVisit(languageOrder(source, ref.seriesId))
+        return nextEntry(walked, source, ref, itemId, visit, WALK_TO_END_MAX_PAGES)?.toPlayItem(source)
+    }
+
+    /** The entry that the series [page] lists for [row], of another source of its work; null when it has none. */
+    private suspend fun sameEntry(walked: Walked, page: WorkKey, row: HistoryEntry): Item? {
+        val places = placesOf(db, homeOf(page.source, page.seriesId))
+        val place = places[EntryKey(row.source, row.itemId)] ?: EntryPlace(row.entry?.section, row.entry?.number)
+        if (place.number == null) return null
+        val video = !row.type.readable
+        val series = walked.info(page.source, page.seriesId).series
+        val at = place.section ?: if (video) 1 else null
+        val sections = series.sections.filter { series.sections.size == 1 || at == null || it.number == null || it.number == at }
+        return sections.firstNotNullOfOrNull { section ->
+            SectionWalk(walked, page.source, EntryRef(page.seriesId, series.title, section.id, section.number), series = series).find { item ->
+                val own = places[EntryKey(page.source, item.id)] ?: EntryPlace(item.entry?.section ?: section.number, item.entry?.number)
+                val season = own.section ?: if (video) 1 else null
+                own.number == place.number && (season == at || (!video && (season == null || at == null)))
+            }
+        }
     }
 
     override suspend fun entryToContinue(source: String, seriesId: String): PlayItem? {
-        val last = db.history().observeLastOfSeries(source, seriesId).first() ?: return null
-        return if (last.finished) entryAfter(last, Walked(this)) else last.toPlayItem()
+        val last = db.history().observeLastOfWork(source, seriesId).first() ?: return null
+        return goingOn(WorkKey(source, seriesId), last) { Walked(this) }
     }
 
     override suspend fun forgetPages(source: String, seriesId: String): Unit = keptPages.forget(source, seriesId)
 
-    override fun sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>> = db.history().observeOfSeries(source, seriesId).map { rows ->
-        rows.mapNotNull { r -> r.entry?.sectionId?.let { it to r } }.groupBy({ it.first }, { it.second })
-            // why: an entry read in two languages is one finished entry (ADR 0019)
-            .mapValues { (_, l) -> SectionReads(l.filter { it.finished }.distinctBy { it.entry?.number ?: it.itemId }.size, l.any { !it.finished }) }
-    }
+    override fun sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>> = observeWork(db, WorkKey(source, seriesId)).map { it.sectionReads(sourceCalls.read(CacheEntry.series(source, seriesId))?.value?.sections.orEmpty()) }.distinctUntilChanged()
 
-    override fun progress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>> = db.history().observeOf(source, itemIds).map { rows -> rows.associateBy { it.itemId } }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun progress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>> {
+        val own = db.history().observeOf(source, itemIds).map { rows -> rows.associateBy { it.itemId } }
+        val entries = listed.series.map { all -> itemIds.mapNotNull { id -> all.entryOf(source, id)?.let { id to it } }.toMap() }.distinctUntilChanged()
+        return entries.flatMapLatest { known ->
+            val works = known.values.map { it.seriesId }.distinct()
+            if (works.isEmpty()) return@flatMapLatest own
+            combine(own, combine(works.map { observeWork(db, WorkKey(source, it)) }) { works.zip(it).toMap() }) { rows, histories ->
+                rows + known.mapNotNull { (id, entry) -> histories.getValue(entry.seriesId).reading(id, entry, rows[id])?.let { id to it } }
+            }
+        }.distinctUntilChanged()
+    }
 
     override suspend fun browsesTags(source: String): Boolean = sourceCalls.callSourceOrNull(source) { it.hasTagged() } ?: false
 
@@ -496,11 +582,13 @@ internal class RoomSeriesRepository(
 
     private suspend fun nextUnread(walked: Walked, source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?, further: Boolean): Item? {
         val passed = mutableSetOf(currentId)
+        val work = workMarks(db, source, ref.seriesId)
         var at = currentId
         var from = ref
         while (true) {
             val next = nextEntry(walked, source, from, at, visit, pagesOf(further)) ?: return null
-            if (db.history().get(source, next.id)?.finished != true) return next
+            val read = db.history().get(source, next.id)?.finished == true || next.entry?.let { work?.finished(source, next.id, it) } == true
+            if (!read) return next
             // why: a source that lists an entry in two sections would be walked round for ever
             if (!passed.add(next.id)) return null
             if (!further && passed.size > SKIP_READ_NEAR_STEPS) throw WalkUnfinishedException()
@@ -541,18 +629,21 @@ internal class RoomSeriesRepository(
 
     override suspend fun mayKeepPages(source: String, itemId: String): Boolean = runCatchingExceptions { sourceCalls.file(source, itemId)?.mayBeKept }.getOrNull() != false
 
-    override fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>> = db.customVolumes().observe(source, seriesId)
+    private suspend fun homeOf(source: String, seriesId: String): WorkKey = db.workSources().homeKey(source, seriesId)
+
+    override fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>> = db.customVolumes().observeWork(source, seriesId)
 
     override suspend fun addCustomVolume(source: String, seriesId: String, title: String, fromNumber: Double?, toNumber: Double?, itemIds: List<String>): CustomVolume {
         val dao = db.customVolumes()
         // why: the read decides the writes (the next position, who loses the moved chapters); two calls at once must not read the same state
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val all = dao.list(source, seriesId)
+                val home = homeOf(source, seriesId)
+                val all = dao.list(home.source, home.seriesId)
                 val now = clock()
                 val moving = itemIds.toSet()
                 all.filter { v -> v.itemIds.any { it in moving } }.forEach { dao.upsert(it.copy(itemIds = it.itemIds.filter { id -> id !in moving }, updatedAtMillis = now)) }
-                val made = CustomVolume(source, seriesId, Uuid.random().toString(), title, (all.maxOfOrNull { it.position } ?: -1) + 1, fromNumber, toNumber, itemIds.distinct(), now)
+                val made = CustomVolume(home.source, home.seriesId, Uuid.random().toString(), title, (all.maxOfOrNull { it.position } ?: -1) + 1, fromNumber, toNumber, itemIds.distinct(), now)
                 dao.upsert(made)
                 made
             }
@@ -567,7 +658,8 @@ internal class RoomSeriesRepository(
         val now = clock()
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                for (v in dao.list(source, seriesId)) {
+                val home = homeOf(source, seriesId)
+                for (v in dao.list(home.source, home.seriesId)) {
                     val next = if (v.id == volumeId) (v.itemIds + itemIds).distinct() else v.itemIds.filter { it !in moving }
                     if (next != v.itemIds) dao.upsert(v.copy(itemIds = next, updatedAtMillis = now))
                 }
@@ -575,9 +667,9 @@ internal class RoomSeriesRepository(
         }
     }
 
-    override suspend fun deleteCustomVolume(source: String, seriesId: String, id: String): Unit = db.customVolumes().delete(source, seriesId, id)
+    override suspend fun deleteCustomVolume(source: String, seriesId: String, id: String): Unit = homeOf(source, seriesId).let { db.customVolumes().delete(it.source, it.seriesId, id) }
 
-    override suspend fun clearCustomVolumes(source: String, seriesId: String): Unit = db.customVolumes().deleteSeries(source, seriesId)
+    override suspend fun clearCustomVolumes(source: String, seriesId: String): Unit = homeOf(source, seriesId).let { db.customVolumes().deleteSeries(it.source, it.seriesId) }
 
     // why: one transaction, so a page left half way cannot lose the volumes without storing what takes their place
     override suspend fun replaceCustomVolumes(source: String, seriesId: String, blockSize: Int?, overSource: Boolean): Unit = db.useWriterConnection { tx ->
@@ -591,13 +683,14 @@ internal class RoomSeriesRepository(
         SectionWalk(this, source, EntryRef(series.id, series.title, s.id, s.number), series = series).toEnd().items
     }
 
-    override fun grouping(source: String, seriesId: String): Flow<SeriesGrouping?> = db.seriesGrouping().observe(source, seriesId)
+    override fun grouping(source: String, seriesId: String): Flow<SeriesGrouping?> = db.seriesGrouping().observeWork(source, seriesId)
 
     override suspend fun setGrouping(source: String, seriesId: String, blockSize: Int, overSource: Boolean) {
-        db.seriesGrouping().upsert(SeriesGrouping(source, seriesId, blockSize.coerceIn(GroupSizeRange), overSource, clock()))
+        val home = homeOf(source, seriesId)
+        db.seriesGrouping().upsert(SeriesGrouping(home.source, home.seriesId, blockSize.coerceIn(GroupSizeRange), overSource, clock()))
     }
 
-    override suspend fun clearGrouping(source: String, seriesId: String): Unit = db.seriesGrouping().delete(source, seriesId)
+    override suspend fun clearGrouping(source: String, seriesId: String): Unit = homeOf(source, seriesId).let { db.seriesGrouping().delete(it.source, it.seriesId) }
 
     override suspend fun workLanguages(source: String, seriesId: String, seriesLanguages: List<String>?): List<String>? = languagesOfWork.of(source, seriesId, seriesLanguages)
 
@@ -616,7 +709,7 @@ internal class RoomSeriesRepository(
         chosenVolume,
         cached = { ref -> cachedSectionEntries(source, ref.seriesId, checkNotNull(ref.sectionId))?.let { SectionWalk(this, source, ref, it.items, it.nextCursor) } },
         progressOf = { progress(source, it) },
-        shelfOf = { s, series, volume -> shelf(s, source, series, volume, selectable) },
+        shelfOf = { s, entries, series, volume -> SeriesShelf(s, entries, prefs, source, series, volume, selectable) },
     )
 
     override fun shelf(scope: CoroutineScope, source: String, series: Series, chosen: String?, selectable: Boolean): SeriesShelf = SeriesShelf(scope, this, prefs, source, series, chosen, selectable)

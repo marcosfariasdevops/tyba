@@ -70,7 +70,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.eventAtMillis
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMark
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
@@ -92,7 +98,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberWorkText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_counts
@@ -256,7 +264,15 @@ private fun CardMenu(group: InboxGroup, entries: List<InboxEvent>?, today: Local
 @Composable
 private fun CardHeader(group: InboxGroup, count: Int, entries: List<InboxEvent>?, room: Dp, follow: Subscription?, art: WorkArt, page: PageOpener, events: InboxEvents, waiting: Boolean) {
     val blurred = group.visibility != ContentVisibility.SHOW
+    val key = group.key
     val type = group.mainType
+    val name = if (key is InboxGroupKey.Series) {
+        val poster = art.poster(key.work.source, key.work.seriesId)
+        val work = entries?.let { all -> (all.firstOrNull { it.contentRating != null } ?: all.firstOrNull())?.seriesInfo(poster) } ?: WorkInfo(type, poster)
+        rememberWorkText(key.work.source, key.work.seriesId, group.title, work, visible = !blurred)
+    } else {
+        CardText(group.title)
+    }
     val cover = coverShape(group.key, type)
     val height = if (cover == CardShape.PORTRAIT) PORTRAIT_HEIGHT else SQUARE_SIZE
     Row(
@@ -268,14 +284,17 @@ private fun CardHeader(group: InboxGroup, count: Int, entries: List<InboxEvent>?
         Column(Modifier.weight(1f).heightIn(min = height), verticalArrangement = Arrangement.SpaceBetween) {
             // why: the menu button lies over the end of these lines
             Column(Modifier.padding(end = Spacing.xxl, bottom = Spacing.xs)) {
-                GatedTitle(group.title, blurred, MaterialTheme.typography.titleMedium)
+                GatedTitle(name.title, blurred, MaterialTheme.typography.titleMedium)
                 val families = FeedKind.entries.filter { it in group.families }.map { stringResource(it.itemLabel) }.joinToString(", ")
-                Text(
-                    stringResource(Res.string.feed_highlight_counts, families, pluralStringResource(Res.plurals.feed_highlight_new, count, count)),
-                    Modifier.padding(top = 2.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Box(Modifier.padding(top = 2.dp)) {
+                    AiMarked(name.translated, spoken = true) {
+                        Text(
+                            stringResource(Res.string.feed_highlight_counts, families, pluralStringResource(Res.plurals.feed_highlight_new, count, count)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
             val first = entries?.firstOrNull()
             if (first != null) {
@@ -390,7 +409,9 @@ private fun EntryRow(event: InboxEvent, sections: Boolean, today: LocalDate, zon
         Modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT).clickable(role = Role.Button) { events.onOpen(event) }.padding(start = Spacing.lg, end = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GatedTitle(entryName(event, sections), isBlurred(event), MaterialTheme.typography.titleSmall, Modifier.weight(1f))
+        val name = rememberCardText(remember(event) { event.toPlayItem() }, event.title)
+        if (name.translated) AiMark(Modifier.padding(end = Spacing.xs), spoken = true)
+        GatedTitle(entryName(event, name.title, sections), isBlurred(event), MaterialTheme.typography.titleSmall, Modifier.weight(1f))
         Text(
             rememberDateLabel(event.eventAtMillis, today, zone),
             Modifier.padding(start = Spacing.md, end = Spacing.xs),
@@ -411,13 +432,13 @@ private fun EntryRow(event: InboxEvent, sections: Boolean, today: LocalDate, zon
     }
 }
 
-/** An entry's title, after its place in the work where the title leaves the number out or the card lists several [sections]. */
+/** An entry's [title], after its place in the work where the title leaves the number out or the card lists several [sections]. */
 @Composable
-private fun entryName(event: InboxEvent, sections: Boolean): String {
+private fun entryName(event: InboxEvent, title: String, sections: Boolean): String {
     val number = event.entry?.number
-    if (number == null || (!sections && namesNumber(event.title, entryNumberText(number)))) return event.title
+    if (number == null || (!sections && namesNumber(event.title, entryNumberText(number)))) return title
     val place = entryLabel(Terms.of(event.type), event.entry?.section?.takeIf { sections }, number)
-    return listOfNotNull(place, event.title.ifBlank { null }).joinToString(" · ")
+    return listOfNotNull(place, title.ifBlank { null }).joinToString(" · ")
 }
 
 /** Whether [title] holds [number] as a number of its own: "Episode 1" names 1, "Episode 12" and "Part 1.5" do not. */

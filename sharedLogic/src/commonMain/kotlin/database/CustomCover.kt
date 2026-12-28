@@ -20,8 +20,9 @@ public class CustomCover(
 
 @Dao
 public interface CustomCoverDao {
-    @Query("SELECT source, refId AS id, updatedAtMillis FROM custom_covers WHERE source = :source AND refId = :refId")
-    public fun observe(source: String, refId: String): Flow<ImageStamp?>
+    /** The cover of the work that [seriesId] is a source of, or of what else has that id. */
+    @Query("SELECT source, refId AS id, updatedAtMillis FROM custom_covers WHERE source = $HOME_SOURCE AND refId = $HOME_SERIES")
+    public fun observeWork(source: String, seriesId: String): Flow<ImageStamp?>
 
     @Query("SELECT source, refId AS id, updatedAtMillis FROM custom_covers")
     public fun observeAll(): Flow<List<ImageStamp>>

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.VideoLibrary
@@ -88,6 +89,7 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
@@ -101,6 +103,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ThumbnailVariantsScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_about
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_artist
@@ -121,7 +124,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
-private val MENU_WIDTH = 280.dp
+internal val MENU_WIDTH = 280.dp
 private val HEADER_ART = 48.dp
 
 /** The text size from which an item's trailing words go under its label, where both no longer fit one line. */
@@ -168,7 +171,14 @@ fun ItemMenu(
     LaunchedEffect(expanded, titleLanguages, item, picked, pickedTitle) {
         cardTitles = if (expanded && titleLanguages != null) titleLanguages.cardMenu(item) else null
     }
+    val translator = LocalMetadataTranslator.current
+    val field = remember(item.source, item.itemId, item.kind) { titleKey(item) }
+    var about by remember(item.source, item.itemId) { mutableStateOf<TranslationHistory?>(null) }
     if (expanded) {
+        // why: a page that shows its originals does so for its whole list, so its items have no switch of their own
+        val byAi = remember(translator, field) { translator?.state(field) ?: flowOf(null) }.collectAsStateWithLifecycle(translator?.stateNow(field)).value.takeUnless { LocalPageTitles.current.original || masked }
+        val aiShown = byAi?.shown != null
+        val aiHidden = byAi?.entry != null && byAi.original
         // why: read only while the menu is open; every card holds two closed menus, which ran the item's queries per card while scrolling (#434)
         val offered by remember(menu, item, context) { menu.offered(item, context) }.collectAsStateWithLifecycle(remember(menu, item, context) { menu.offeredNow(item, context) })
         val titles = cardTitles
@@ -177,19 +187,26 @@ fun ItemMenu(
             own = extra,
             versions = menuSection,
             showOriginal = {
-                if (titleLanguages != null && titles?.originalLanguage != null) titleLanguages.pickTitle(itemKey, titles.originalLanguage, titles.originalTitle)
+                if (aiShown) {
+                    translator?.showOriginal(field, true)
+                } else if (titleLanguages != null && titles?.originalLanguage != null) {
+                    titleLanguages.pickTitle(itemKey, titles.originalLanguage, titles.originalTitle)
+                }
             },
             showTranslation = {
-                if (titleLanguages != null && titles != null) {
+                if (aiHidden) {
+                    translator?.showOriginal(field, false)
+                } else if (titleLanguages != null && titles != null) {
                     if (titles.translationLanguage != null) titleLanguages.pickTitle(itemKey, titles.translationLanguage, titles.translationTitle) else titleLanguages.pickTitle(itemKey, null, null)
                 }
             },
             thumbnail = { variantsOpen = true },
             creator = { channel?.invoke() },
+            about = { about = byAi?.entry },
             dismiss = onDismiss,
         )
         // why: the dialog of thumbnails shows the pictures that the blur covers
-        val extras = MenuExtras(extra.size, menuSection != null, titles?.showOriginal == true, titles?.showTranslation == true, thumbnail = !masked, creator = channel != null)
+        val extras = MenuExtras(extra.size, menuSection != null, aiShown || (!aiHidden && titles?.showOriginal == true), aiHidden || (!aiShown && titles?.showTranslation == true), thumbnail = !masked, creator = channel != null, about = aiShown)
         val groups = itemMenuGroups(item.type, offered, extras)
         val creator = remember(targets, item.creatorName) { targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.ifEmpty { null } }
         // why: a menu is a window of its own, whose input mode does not say how it was opened
@@ -202,12 +219,13 @@ fun ItemMenu(
             DropdownMenuPopup(true, onDismiss) { MenuColumn(opener, onDismiss, Modifier.width(MENU_WIDTH)) { ItemMenuBody(item, creator, masked, groups, actions) } }
         }
     }
-    val dialog = saving || variantsOpen || channelsDialog != null
+    val dialog = saving || variantsOpen || about != null || channelsDialog != null
     val onDialogChange by rememberUpdatedState(onDialog)
     SideEffect(dialog) { onDialogChange(dialog) }
     if (saving) SaveToPlaylistScreen(item) { saving = false }
     if (variantsOpen) ThumbnailVariantsScreen(item, onDismiss = { variantsOpen = false })
-    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
+    channelsDialog?.let { ChannelListScreen(it, masked, onDismiss = { channelsDialog = null }) }
+    about?.let { AboutTranslationDialog(it) { about = null } }
 }
 
 /** What the lines of an item's menu do; [dismiss] closes it first. */
@@ -219,6 +237,7 @@ private class MenuActions(
     val showTranslation: () -> Unit,
     val thumbnail: () -> Unit,
     val creator: () -> Unit,
+    val about: () -> Unit,
     val dismiss: () -> Unit,
 ) {
     fun run(action: () -> Unit) {
@@ -237,7 +256,7 @@ private fun ItemMenuBody(item: PlayItem, creator: String?, blurred: Boolean, gro
 }
 
 @Composable
-private fun MenuGroup(index: Int, count: Int, content: @Composable ColumnScope.() -> Unit) = DropdownMenuGroup(
+internal fun MenuGroup(index: Int, count: Int, content: @Composable ColumnScope.() -> Unit) = DropdownMenuGroup(
     MenuDefaults.groupShape(index, count),
     // why: a sheet has the colour of a menu's group, which would leave its groups without an edge
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -249,7 +268,7 @@ private fun MenuGroup(index: Int, count: Int, content: @Composable ColumnScope.(
 private fun MenuHeader(item: PlayItem, creator: String?, blurred: Boolean) {
     val shown = rememberBranded(item)
     val context = LocalPlatformContext.current
-    val title = rememberCardTitle(item, shown.title)
+    val title = rememberCardText(item, shown.title, visible = !blurred).title
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Box(Modifier.height(HEADER_ART).aspectRatio(item.cardShape.aspect).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
@@ -323,6 +342,8 @@ private fun ColumnScope.MenuLineItem(line: MenuLine, item: PlayItem, shape: Shap
         MenuLine.ShowOriginal -> MenuItem(stringResource(CoreRes.string.title_language_show_original), Icons.Default.Translate, shape) { actions.run(actions.showOriginal) }
 
         MenuLine.ShowTranslation -> MenuItem(stringResource(CoreRes.string.title_language_show_translation), Icons.Default.Translate, shape) { actions.run(actions.showTranslation) }
+
+        MenuLine.AboutTranslation -> MenuItem(stringResource(CoreRes.string.ai_text_about), Icons.Outlined.Info, shape) { actions.run(actions.about) }
 
         MenuLine.Thumbnail -> MenuItem(stringResource(CoreRes.string.item_menu_thumbnail), Icons.Outlined.Image, shape) { actions.run(actions.thumbnail) }
 
@@ -440,7 +461,7 @@ internal fun Submenu(label: String, icon: ImageVector, shape: Shape, modifier: M
  */
 // why: M3's popup of groups and its sheet leave the keys to their content
 @Composable
-private fun MenuColumn(opener: InputModeManager, onClose: () -> Unit, modifier: Modifier = Modifier, back: Key? = null, padding: PaddingValues = PaddingValues(), content: @Composable ColumnScope.() -> Unit) {
+internal fun MenuColumn(opener: InputModeManager, onClose: () -> Unit, modifier: Modifier = Modifier, back: Key? = null, padding: PaddingValues = PaddingValues(), content: @Composable ColumnScope.() -> Unit) {
     val focus = LocalFocusManager.current
     val input = LocalInputModeManager.current
     val menu = remember { FocusRequester() }

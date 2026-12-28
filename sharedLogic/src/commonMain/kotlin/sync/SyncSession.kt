@@ -336,6 +336,11 @@ internal class SyncSession(
             val ahead = HashSet<RowKey>()
             while (true) {
                 val page = store.after(after, peerId, pageSize, tables)
+                // why: asked once the page is read, so one that goes out was read before any entry got its new number and is numbered before them all
+                if (page.isNotEmpty() && !mine.containsAll(store.returning.value)) {
+                    store.returning.first { mine.containsAll(it) }
+                    continue
+                }
                 if (page.isEmpty()) {
                     if (open) channel.send(Message.Changes(emptyList(), more = false, upTo = after))
                     break

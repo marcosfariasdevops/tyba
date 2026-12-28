@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
@@ -168,16 +169,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_media_live
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_media_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_media_thumbnail_retry
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.autoload_busy
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.browse_load_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_added
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_badge
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
@@ -188,6 +193,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_open_in_browser
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_play_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_playing_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.film_added
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hidden_notice
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_mark_unwatched
@@ -240,7 +246,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -261,7 +266,7 @@ fun relativeTime(millis: Long, now: Long = Clock.System.now().toEpochMillisecond
         days < 1 -> stringResource(CoreRes.string.time_hours, hours)
         days < 7 -> stringResource(CoreRes.string.time_days, days)
         days < 56 -> stringResource(CoreRes.string.time_weeks, days / 7)
-        else -> localizedDate(localDateOf(millis, TimeZone.currentSystemDefault()), TextLength.MEDIUM)
+        else -> localizedDate(localDateOf(millis, systemTimeZone()), TextLength.MEDIUM)
     }
 }
 
@@ -496,6 +501,8 @@ private suspend fun Notices.tell(f: ItemFeedback, blurred: Boolean, perform: sus
     when (f) {
         is ItemFeedback.Saved -> show(getString(CoreRes.string.playlists_saved, getString(builtinName(f.playlist))))
 
+        ItemFeedback.AddedToLibrary -> show(getString(CoreRes.string.film_added))
+
         ItemFeedback.DownloadAdded -> show(getString(CoreRes.string.dlmenu_added))
 
         is ItemFeedback.ChannelHidden -> show(getString(CoreRes.string.hidden_channels_hidden_notice, if (blurred) f.name.masked() else f.name))
@@ -578,6 +585,8 @@ fun offerLook(a: ItemOffer, type: ContentType = ContentType.VIDEO): Pair<StringR
     }
 
     ItemOffer.SaveToPlaylist -> CoreRes.string.playlists_save_to to Icons.Default.BookmarkAdd
+
+    ItemOffer.AddToLibrary -> CoreRes.string.detail_save to Icons.Default.LibraryAdd
 
     // why: a chapter is read and a song is played, not watched
     is ItemOffer.Watched -> when {
@@ -766,12 +775,18 @@ fun MediaCard(
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
     val shown = rememberBranded(item)
-    val displayTitle = title ?: rememberCardTitle(item, shown.title)
+    val workId = item.entry?.seriesId
+    val text = if (title == null) rememberCardText(item, shown.title) else rememberWorkText(item.source, workId, title, item.seriesInfo(), visible = !blurred)
+    val displayTitle = text.title
+    // why: the card beside its cover is titled by the work, and says the entry in its facts
+    val work = item.entry?.seriesTitle?.takeIf { beside != null }?.let { rememberWorkText(item.source, workId, it, item.seriesInfo(), visible = !blurred) } ?: text
+    val byAi = stringResource(CoreRes.string.ai_text_done).takeIf { work.translated }
     val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val far = howFar(ui, progress, indeterminate)
-    val line = far.lead(meta)
+    // why: a translated title is marked at the start of its line, also of one with nothing else to say
+    val line = far.lead(meta) ?: "".takeIf { work.translated }
     // why: a transfer's bar goes with the words about it, a watch's with the line under the title
     val barOnStatus = status != null && (line == null || progress != null || indeterminate)
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
@@ -788,7 +803,7 @@ fun MediaCard(
             }
         }
     }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line, status ?: badge, watched, downloaded, menuState, tap != null, openChannel)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line?.ifEmpty { null }, listOfNotNull(byAi, status ?: badge).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel)) {
         if (beside != null) {
             BoxWithConstraints(Modifier.padding(Spacing.sm)) {
                 // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
@@ -797,10 +812,10 @@ fun MediaCard(
                 Row(Modifier.height(h)) {
                     Thumbnail(candidates, item.type, Modifier.height(h).width(h * CardShape.PORTRAIT.aspect).testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, typeBadge = typeBadge, aspect = CardShape.PORTRAIT.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-                        TitleRow(item.entry?.seriesTitle ?: displayTitle)
+                        TitleRow(work.title)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                             beside.forEachIndexed { i, fact ->
-                                ProgressLine(far.fraction.takeIf { i == 0 }) { CardFactLine(fact.icon, if (blurred) fact.text.masked() else fact.text, small, Modifier.clearAndSetSemantics {}.sfwBlur(blurred)) }
+                                ProgressLine(far.fraction.takeIf { i == 0 }) { AiMarked(work.translated && i == 0) { CardFactLine(fact.icon, if (blurred) fact.text.masked() else fact.text, small, Modifier.clearAndSetSemantics {}.sfwBlur(blurred)) } }
                             }
                             targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.takeIf { it.isNotEmpty() }?.let {
                                 CardFactLine(Icons.Outlined.Person, if (blurred) it.masked() else it, small, Modifier.channelClick(item, openChannel).sfwBlur(blurred))
@@ -817,12 +832,14 @@ fun MediaCard(
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
                     // why: a compact card, or a narrow one of a justified row, has no room beside its title for a picture
-                    if (creatorAvatar != null && creatorName != null && !compact && cell?.roomy != false) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source)
+                    if (creatorAvatar != null && creatorName != null && !compact && cell?.roomy != false) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source, blurred = blurred)
                     Column(Modifier.weight(1f)) {
                         TitleRow(displayTitle)
                         if (line != null) {
                             ProgressLine(far.fraction.takeUnless { barOnStatus }, Modifier.padding(top = 2.dp), far.indeterminate && !barOnStatus) {
-                                Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                AiMarked(work.translated) {
+                                    Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                         if (status != null) {
@@ -837,7 +854,7 @@ fun MediaCard(
         }
         PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, copies = copies) }
     }
-    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
+    channelsDialog?.let { ChannelListScreen(it, blurred, onDismiss = { channelsDialog = null }) }
 }
 
 /** How far a card is: the [fraction] of its bar, and what is [left] of a timed item begun. */
@@ -942,12 +959,23 @@ fun MediaRow(
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     val tap = onClick
     val shown = rememberBranded(item)
-    val displayTitle = rememberCardTitle(item, shown.title)
+    val text = rememberCardText(item, shown.title)
+    val displayTitle = text.title
+    val byAi = stringResource(CoreRes.string.ai_text_done).takeIf { text.translated }
+    val lead: (@Composable () -> Unit)? = if (text.translated) {
+        {
+            AiMark()
+            metaLeading?.invoke()
+        }
+    } else {
+        metaLeading
+    }
     val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val far = howFar(ui, progress, indeterminate)
-    val line = far.lead(meta)
+    // why: as on a card, the mark needs a line
+    val line = far.lead(meta) ?: "".takeIf { text.translated }
     val barOnStatus = status != null && (line == null || progress != null || indeterminate)
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
@@ -955,7 +983,7 @@ fun MediaRow(
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line, listOfNotNull(status ?: badge, note).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
+    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line?.ifEmpty { null }, listOfNotNull(byAi, status ?: badge, note).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
             Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
@@ -978,7 +1006,7 @@ fun MediaRow(
                             Column {
                                 if (line != null) {
                                     ProgressLine(far.fraction.takeUnless { barOnStatus }, indeterminate = far.indeterminate && !barOnStatus) {
-                                        MetaLine(metaLeading) { Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                        MetaLine(lead) { Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                     }
                                 }
                                 if (status != null) {
@@ -1010,12 +1038,12 @@ fun MediaRow(
                 // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
                 val creatorName = item.creatorName
                 val avatarShown = creatorAvatar != null && creatorName != null
-                if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs), source = item.source)
+                if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs), source = item.source, blurred = blurred)
                 Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
                     Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (line != null) {
                         ProgressLine(far.fraction.takeUnless { barOnStatus }, Modifier.padding(top = Spacing.xs), far.indeterminate && !barOnStatus) {
-                            MetaLine(metaLeading) {
+                            MetaLine(lead) {
                                 Text(
                                     if (blurred) line.masked() else line,
                                     Modifier.channelClick(item, openChannel).sfwBlur(blurred),
@@ -1040,11 +1068,11 @@ fun MediaRow(
         }
         PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, menuSection, copies = copies) }
     }
-    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
+    channelsDialog?.let { ChannelListScreen(it, blurred, onDismiss = { channelsDialog = null }) }
 }
 
 @Composable
-private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, size, source = source) } } }
+private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null, blurred: Boolean = false) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(if (blurred) name.masked() else name, avatar.url.takeUnless { blurred }, size, source = source) } } }
 
 /** The columns of a grid [width] wide and what follows from them. A list's rows stop growing at `Sizes.listMax` and stay centred, unless it [fills] the width. */
 class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false, val fills: Boolean = false) {

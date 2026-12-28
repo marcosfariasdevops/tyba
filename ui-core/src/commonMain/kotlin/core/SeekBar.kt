@@ -45,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -67,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.heatCurve
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_seek_state
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.seekbar_description
@@ -80,8 +82,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_recap
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_selfpromo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_sponsor
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.offsetAt
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -190,7 +190,7 @@ fun formatEndsAt(
     durationMillis: Long?,
     speed: Float,
     nowWallClockMillis: Long = Clock.System.now().toEpochMilliseconds(),
-    offsetMillis: Int = TimeZone.currentSystemDefault().offsetAt(Instant.fromEpochMilliseconds(nowWallClockMillis)).totalSeconds * 1000,
+    offsetMillis: Int = systemTimeZone().offsetAt(Instant.fromEpochMilliseconds(nowWallClockMillis)).totalSeconds * 1000,
 ): String? {
     if (durationMillis == null || durationMillis <= 0L) return null
     val remainingMediaMs = (durationMillis - positionMillis).coerceAtLeast(0L)
@@ -352,9 +352,9 @@ fun SeekBar(
             }
     }
 
-    Box(modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp).then(gestures)) {
+    // why: the width the cards and the label are placed by comes from layout, not from the draw pass, which a host test does not run
+    Box(modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp).onSizeChanged { widthPx = it.width }.then(gestures)) {
         Canvas(Modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp)) {
-            widthPx = size.width.toInt()
             val w = size.width
             val hover = dragFraction ?: hoverFraction
             val spans = if (enabled) chapterSpans(chapters.map { frac((it.startSeconds * 1000).toLong()) }) else listOf(0f to 1f)

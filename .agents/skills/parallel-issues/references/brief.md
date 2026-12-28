@@ -21,6 +21,6 @@ Steps:
 4. Push once (<push command>). Where the pull request has an unfinished state that keeps CI off, leave it unfinished: the coordinator runs the review first. Otherwise mark it ready now (<title edit removing WIP: / undraft command>).
 5. Stop and report: pull request number, commits, the ready-check output (last lines), any decision you made that the issue did not settle, anything left undone, and harness problems as `AGENTS.md` "Harness problems" defines them. Do not wait for CI; you will be resumed if it fails. Start no full run, recording or preview yourself: name the need in the report.
 
-When resumed with review findings: apply every one, nits included, rerun the ready check, push once, mark the pull request ready (<title edit removing WIP: / undraft command>), report.
+When resumed with review findings: apply every blocking one, and nits only along with them or another push that happens anyway, rerun the ready check, push once, mark the pull request ready (<title edit removing WIP: / undraft command>), report.
 When resumed with a CI failure: if the base was fixed since, merge it in first; reproduce only the failing test or check locally if the rules allow, fix, rerun the ready check, push once, report.
 ```

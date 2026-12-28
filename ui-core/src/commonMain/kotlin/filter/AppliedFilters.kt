@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSfwSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
@@ -40,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_excluded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_hidden
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_remove
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_remove_exclusion
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_mode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_changed
 import org.jetbrains.compose.resources.stringResource
 
@@ -54,12 +56,14 @@ class AppliedFilter<out T>(val choice: T, val id: String, val name: String, val 
 /**
  * What narrows a list as removable chips (docs/ui.md): nothing while [filters] is empty, else one Material 3 [InputChip] per choice in a horizontally scrolling
  * row, followed by a Clear filters button. [view] is the saved view the list shows, for a list whose view is named nowhere else: it comes first, and removing it
- * goes back to the default. [tag] names the list in the test tags.
+ * goes back to the default. While SFW mode is on, its chip leads the row and turns it off; Clear filters leaves it. [tag] names the list in the test tags.
  */
 @Composable
 fun <T> AppliedFilters(filters: List<AppliedFilter<T>>, tag: String, onRemove: (T) -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier, view: SavedViewsPicker? = null) {
     val active = view?.views?.active
-    if (filters.isEmpty() && active == null) return
+    val sfw = LocalSfwSwitch.current
+    val sfwOn = sfw.toggle.offered && sfw.toggle.on
+    if (filters.isEmpty() && active == null && !sfwOn) return
     val state = rememberLazyListState()
     val clearLabel = stringResource(CoreRes.string.filter_clear)
     HorizontalScrollFrame(state, modifier.testTag("$tag-active-filters")) {
@@ -70,6 +74,11 @@ fun <T> AppliedFilters(filters: List<AppliedFilter<T>>, tag: String, onRemove: (
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (sfwOn) {
+                item(key = "sfw") {
+                    AppliedFilterChip(AppliedFilter(Unit, "sfw", stringResource(CoreRes.string.sfw_mode), excluded = false), tag) { sfw.set(false) }
+                }
+            }
             if (view != null && active != null) {
                 item(key = "view") {
                     val name = if (view.views.changed) stringResource(CoreRes.string.views_changed, active.name) else active.name

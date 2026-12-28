@@ -19,7 +19,7 @@ internal fun pickedType(types: List<ContentType>, stored: ContentType?): Content
 internal enum class SourceTrouble { SETUP, FAILED }
 
 /** One source as Browse's list and search show it. */
-internal data class SourceRow(val key: String, val name: String, val trouble: SourceTrouble? = null)
+internal data class SourceRow(val key: String, val name: String, val trouble: SourceTrouble? = null, val types: Set<ContentType> = emptySet())
 
 /** Browse's list of sources: the [pinned] ones in the user's order and the [others] by name. */
 internal data class SourceRows(val pinned: List<SourceRow>, val others: List<SourceRow>) {
@@ -30,7 +30,7 @@ internal data class SourceRows(val pinned: List<SourceRow>, val others: List<Sou
 /** The [sources] to list, called by [names], whatever type is picked. A source that has neither feeds nor a search has no page, so it is left out. */
 internal fun sourceRows(sources: List<BrowseSource>, state: CatalogState, names: Map<String, String>, pins: List<String>): SourceRows {
     val catalog = state.sources.associateBy { it.key }
-    val rows = sources.filter { it.hasPage }.map { SourceRow(it.key, names[it.key] ?: it.name, catalog[it.key]?.trouble) }.sortedBy { it.name.lowercase() }
+    val rows = sources.filter { it.hasPage }.map { SourceRow(it.key, names[it.key] ?: it.name, catalog[it.key]?.trouble, it.types) }.sortedBy { it.name.lowercase() }
     val byKey = rows.associateBy { it.key }
     return SourceRows(pins.mapNotNull(byKey::get), rows.filter { it.key !in pins })
 }

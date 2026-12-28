@@ -1,0 +1,8 @@
+<resources>
+    <string name="rule_score_least">%1$s ou mais</string>
+    <string name="rule_score_chip">Nota %1$s ou mais</string>
+    <string name="rule_finished_chip">Concluído em %1$s</string>
+    <string name="rule_added_chip">Adicionado em %1$s</string>
+    <string name="rule_this_month">Este mês</string>
+    <string name="rule_this_month_chip">Adicionado este mês</string>
+</resources>

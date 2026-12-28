@@ -55,6 +55,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.notifies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.uploadWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workFollows
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -81,8 +83,8 @@ import kotlin.concurrent.Volatile
 /** [skipped]: subscriptions smart updates left for a later round. [leftToPeer]: another device holds the feed lease or the group refreshed recently, so this round did not run. */
 public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int, val skipped: Int = 0, val leftToPeer: Boolean = false)
 
-// why: a refresh rewrites fetchedAtMillis of items still in a channel's upload list, so only items that fell out of every refresh for 90 days go; history, playlists and downloads are other tables.
-internal const val FEED_KEEP_MILLIS: Long = 90L * 24 * 60 * 60 * 1000
+// why: a refresh keeps fetchedAtMillis of items still in a channel's upload list under ROWS_AGE_MILLIS old, so only items that fell out of every refresh for 90 days go; history, playlists and downloads are other tables.
+internal const val FEED_KEEP_MILLIS: Long = 90 * DAY_MILLIS + ROWS_AGE_MILLIS
 
 public data class RefreshProgress(val done: Int, val total: Int)
 
@@ -112,16 +114,20 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
     private suspend fun write(rows: List<RefreshRow>) {
         val channels = notifying ?: notifyingChannels().also { notifying = it }
         val kept = rows.flatMap { it.items }
-        val fresh = if (channels.isEmpty()) emptyList() else refresh.copies.onlyFirstCopies(newUploadsAmong(kept, channels))
-        refresh.feedWrites.store(
-            kept,
-            at = roundAt,
-            checked = rows.filter { it.error == null }.mapTo(HashSet()) { it.sub },
-        ) {
-            for (r in rows) {
-                refresh.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
-                r.alongside?.invoke()
+        // why: one refresh at a time looks for what is new and stores it, or two that end at once would each announce their copy of one upload
+        val fresh = refresh.writing.withLock {
+            val fresh = if (channels.isEmpty()) emptyList() else refresh.copies.onlyFirstCopies(newUploadsAmong(kept, channels))
+            refresh.feedWrites.store(
+                kept,
+                at = roundAt,
+                checked = rows.filter { it.error == null }.mapTo(HashSet()) { it.sub },
+            ) {
+                for (r in rows) {
+                    refresh.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
+                    r.alongside?.invoke()
+                }
             }
+            fresh
         }
         announce(fresh)
     }
@@ -148,7 +154,11 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
         if (refresh.device.onNewUploads == null || !refresh.prefs.prefValue(NewUploadsPref)) return emptySet()
         val global = refresh.prefs.prefValue(NotifyForPref)
         val tiers = if (global == NotifyFor.OFTEN) watchTiers(refresh.db.history().list(), refresh.clock()) else emptyMap()
-        return refresh.db.subscriptions().list().filter { it.lastRefreshMillis != null && notifies(global, it.notify, tiers[it.key]?.tier) }.map { it.key }.toSet()
+        val subscriptions = refresh.db.subscriptions().list()
+        // why: a work is followed once, so its first followed source says when it notifies, and what was watched on any of them counts
+        val leading = workFollows(subscriptions, refresh.db.workSources().links())
+        val best = subscriptions.groupBy { (leading[it.key] ?: it).key }.mapValues { (_, sources) -> sources.mapNotNull { tiers[it.key]?.tier }.minByOrNull { it.ordinal } }
+        return subscriptions.filter { it.lastRefreshMillis != null && (leading[it.key] ?: it).let { lead -> notifies(global, lead.notify, best[lead.key]) } }.map { it.key }.toSet()
     }
 
     /** Hands [items] to the platform; a failure to post never fails the refresh. */
@@ -157,7 +167,7 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
         val gate = refresh.gatekeeper.contentGateNow()
         val items = all.filter(gate::mayName)
         if (items.isEmpty()) return
-        val works = uploadWorks(items)
+        val works = uploadWorks(items, refresh.db.workSources().links().associate { WorkKey(it.source, it.seriesId) to WorkKey(it.homeSource, it.homeSeriesId) })
         runCatchingContained {
             refresh.device.onNewUploads?.invoke(works)
         }.onFailure { e ->
@@ -185,6 +195,7 @@ internal class Refresh(
     val inbox: InboxRepository,
     val groups: GroupRepository,
     val seriesFeed: SeriesFeed,
+    private val firstFetches: FirstFetches,
     refreshState: RefreshState,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     val scope: CoroutineScope,
@@ -199,6 +210,9 @@ internal class Refresh(
     val feed: FeedRepository by feed
     val mediaLinkRepository: MediaLinkRepository by mediaLinks
     private val lock = Mutex()
+
+    /** Held while a refresh, a round's or one subscription's, looks for new uploads and stores them. */
+    val writing = Mutex()
     private val uploads = Uploads(this)
     private val retries = concurrentMap<String, Job>()
     private val failureMap = MutableStateFlow<Map<SubKey, Throwable>>(emptyMap())
@@ -300,7 +314,7 @@ internal class Refresh(
                     }
                     val all = db.subscriptions().list()
                     retainFailures(all.filter { it.lastError != null }.mapTo(HashSet()) { it.key })
-                    val plan = planRound(all, channelSignals(), clock(), mode, prefs.prefValue(SmartUpdatesPref))
+                    val plan = planRound(all.filterNot { firstFetches.isRunning(it.key) }, channelSignals(), clock(), mode, prefs.prefValue(SmartUpdatesPref))
                     val sources = plan.due.map { it.source }.distinct()
                     val heavy = sources.filter { networkPolicy.isHeavyLoad(it) }.toSet()
                     val stats = sources.associateWith { prefs.prefValue(sourceStatsPref(it)) }

@@ -91,7 +91,7 @@ class FeedComicsTest : UiTest() {
         runBlocking { lib.tracking.save(TrackedWork("rss", "w1", ContentType.COMIC, "Work one", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1)) }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("cover-status", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        onNode(hasTestTag("cover-status") and hasText("Reading"), useUnmergedTree = true).assertExists()
+        onNode(hasTestTag("cover-status") and hasContentDescription("Reading"), useUnmergedTree = true).assertExists()
     }
 
     @Test fun aWorkWithUnreadChaptersIsNeverTaggedFinishedByItsCounts() = runComposeUiTest(1300, 900) {
@@ -100,7 +100,7 @@ class FeedComicsTest : UiTest() {
         runBlocking { lib.db.tracked().upsert(TrackedWork("rss", "w1", ContentType.COMIC, "Work one", status = TrackStatus.CURRENT, progress = 1, total = 1, addedAtMillis = 1, updatedAtMillis = 1)) }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("cover-status", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        onNode(hasTestTag("cover-status") and hasText("Reading"), useUnmergedTree = true).assertExists()
+        onNode(hasTestTag("cover-status") and hasContentDescription("Reading"), useUnmergedTree = true).assertExists()
         onAllNodesWithTag("card-progress", useUnmergedTree = true).assertCountEquals(0)
     }
 

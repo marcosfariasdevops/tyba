@@ -25,6 +25,7 @@ Each record states a decision that holds now, and why. When a decision changes, 
 | [0019](0019-every-work-is-a-shelf.md) | Every work with entries is a shelf, grouped by presets or per work | Accepted |
 | [0020](0020-watch-together-sessions.md) | Watch together sessions are ephemeral, outside the sync group, and carry no content | Accepted |
 | [0021](0021-diagrams-are-mermaid.md) | Diagrams are Mermaid blocks in the topic docs | Accepted |
+| [0022](0022-dependency-verification.md) | Gradle verifies every dependency against checksums in the tree | Accepted |
 | [0023](0023-secrets-sealed-at-rest.md) | Secret settings are sealed at rest with a key from the platform's secret store | Accepted |
 | [0024](0024-milestone-integration-branches.md) | A milestone's work merges through its own integration branch under a light gate | Accepted |
 | [0025](0025-settings-are-room-rows.md) | Settings are rows of the Room database, not a DataStore file | Accepted |
@@ -32,3 +33,4 @@ Each record states a decision that holds now, and why. When a decision changes, 
 | [0027](0027-outside-tools-behind-adapters.md) | Outside tools and services sit behind an interface of our own | Accepted |
 | [0028](0028-torrents-opt-in.md) | Torrents are an opt-in way to play, behind a layer of our own | Accepted |
 | [0029](0029-telegram-channels-built-in.md) | Telegram channels are a built-in, read-only source with the person's own API key | Accepted |
+| [0030](0030-a-work-holds-several-sources.md) | A work holds several sources | Accepted |

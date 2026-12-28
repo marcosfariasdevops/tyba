@@ -12,11 +12,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -25,7 +27,6 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
@@ -135,7 +136,7 @@ class MihonImportTest {
         assertEquals(listOf("Favourites", "Reading"), alpha.tagList)
         assertEquals(TrackStatus.CURRENT, alpha.status)
         assertEquals(80, alpha.score)
-        assertEquals(trackerDate(1_700_000_000_000, TimeZone.currentSystemDefault()), alpha.startedOn)
+        assertEquals(trackerDate(1_700_000_000_000, systemTimeZone()), alpha.startedOn)
         assertEquals(2, alpha.progress)
         val pending = l.db.pendingProgress().forWork("ms.ext", "alpha").associateBy { it.chapterUrl }
         assertEquals(setOf("/chapter/a1", "/chapter/a2", "/chapter/a3"), pending.keys)
@@ -193,6 +194,31 @@ class MihonImportTest {
         assertEquals(1, r.added)
         assertNull(l.db.tracked().get("ms.ext", "nan")!!.score)
         assertEquals(0.0, l.db.trackerRecords().forWork("ms.ext", "nan").single().score)
+    }
+
+    @Test fun importingASourceOfAWorkGoesIntoTheWork() = runTest {
+        val l = graph()
+        val p = l.preview()
+        l.db.tracked().upsert(TrackedWork("home", "h", ContentType.COMIC, "Home", status = TrackStatus.PAUSED, addedAtMillis = 1, updatedAtMillis = 1))
+        l.db.workSources().upsertAll(listOf("home" to "h", "ms.ext" to "alpha").mapIndexed { i, (s, id) -> WorkSource(s, id, "home", "h", i, s, "", null, ContentType.COMIC, 1) })
+        val r = l.backup.importMihon(p, l.mapping(p))
+        assertEquals(1 to 1, r.added to r.merged)
+        assertNull(l.db.tracked().get("ms.ext", "alpha"))
+        val row = assertNotNull(l.db.tracked().get("home", "h"))
+        assertEquals(listOf<Any?>("Home", TrackStatus.PAUSED, 80, 2), listOf(row.title, row.status, row.score, row.progress))
+        assertEquals("1234", l.db.externalIds().get("tracked|home|h", "mal")?.id)
+        assertEquals("mal", l.db.trackerRecords().forWork("home", "h").single().service)
+        assertEquals(3, l.db.pendingProgress().forWork("ms.ext", "alpha").size, "the marks wait for the chapters of their own source")
+    }
+
+    @Test fun aRecordOfAnotherTitleThanTheWorksLinkIsNotImported() = runTest {
+        val l = graph()
+        val p = l.preview()
+        l.db.workSources().upsertAll(listOf("home" to "h", "ms.ext" to "alpha").mapIndexed { i, (s, id) -> WorkSource(s, id, "home", "h", i, s, "", null, ContentType.COMIC, 1) })
+        l.db.externalIds().put(ExternalId("tracked|home|h", "mal", "999", ExternalIdOrigin.USER, true, 1))
+        l.backup.importMihon(p, l.mapping(p))
+        assertEquals("999", l.db.externalIds().get("tracked|home|h", "mal")?.id)
+        assertTrue(l.db.trackerRecords().forWork("home", "h").isEmpty())
     }
 
     @Test fun importIsAMerge() = runTest {

@@ -9,12 +9,15 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.artifacts.component.ModuleComponentSelector
 import org.gradle.api.attributes.java.TargetJvmEnvironment
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.Sync
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.named
+import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension
@@ -182,6 +185,35 @@ fun Project.androidHostTestOnJvmVariants(libraries: Set<String>) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Runs the module's Robolectric tests (the Android host tests of a library, the unit tests of the app) offline, on the Android framework jar
+ * Gradle resolves, so it sits in the Gradle cache that CI restores instead of being downloaded into ~/.m2 while a test runs (#1096).
+ */
+fun Project.robolectricOffline() {
+    val scope = configurations.dependencyScope("robolectricAndroidAll")
+    val jar = configurations.resolvable("robolectricAndroidAllJar") {
+        extendsFrom(scope.get())
+        isTransitive = false
+    }
+    dependencies.add(scope.name, extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("robolectric-android-all").get())
+    // why: robolectric.dependency.dir takes a directory that holds the jar under its Maven file name
+    val sync = tasks.register<Sync>("syncRobolectricAndroidAll") {
+        description = "Copies Robolectric's Android framework jar where the tests read it."
+        from(jar)
+        into(layout.buildDirectory.dir("robolectric"))
+    }
+    val dir = layout.buildDirectory.dir("robolectric")
+    tasks.withType<Test>().matching { it.name == "testAndroidHostTest" || it.name.endsWith("UnitTest") }.configureEach {
+        inputs.files(sync).withPropertyName("robolectricAndroidAll").withPathSensitivity(PathSensitivity.NAME_ONLY)
+        // why: an argument provider, so the machine's path is no part of the task's cache key
+        jvmArgumentProviders.add(
+            CommandLineArgumentProvider {
+                listOf("-Drobolectric.offline=true", "-Drobolectric.dependency.dir=${dir.get().asFile.absolutePath}")
+            },
+        )
     }
 }
 
