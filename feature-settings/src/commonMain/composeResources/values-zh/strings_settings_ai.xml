@@ -78,7 +78,7 @@
     <string name="ai_panel_network">你的网络。不会向外发送</string>
     <string name="ai_panel_allowed">于 %1$s 允许</string>
     <string name="ai_panel_idle">%1$s。当前未使用</string>
-    <string name="ai_panel_sent">仅发送待翻译的文本及其语言。历史记录只保存在此设备上，不会同步，也不包含在备份中。</string>
+    <string name="ai_panel_sent">仅发送待翻译的文本及其语言。描述列表时，仅发送你写的那句话。历史记录只保存在此设备上，不会同步，也不包含在备份中。</string>
     <string name="ai_panel_device">在此设备上</string>
     <string name="ai_panel_text">保存的文本</string>
     <string name="ai_panel_text_hint">%1$s，避免重复翻译</string>

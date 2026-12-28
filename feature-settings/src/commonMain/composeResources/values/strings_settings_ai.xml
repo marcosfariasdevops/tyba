@@ -83,7 +83,7 @@
     <string name="ai_panel_network">Your network. Nothing goes outside</string>
     <string name="ai_panel_allowed">Allowed on %1$s</string>
     <string name="ai_panel_idle">%1$s. Not in use now</string>
-    <string name="ai_panel_sent">Only the text to translate and its languages are sent. The history is on this device alone: it is not synced and not in backups.</string>
+    <string name="ai_panel_sent">Only the text to translate and its languages are sent. When you describe a list, only your sentence is. The history is on this device alone: it is not synced and not in backups.</string>
     <string name="ai_panel_device">On this device</string>
     <string name="ai_panel_text">Saved text</string>
     <string name="ai_panel_text_hint">%1$s, so nothing is translated twice</string>

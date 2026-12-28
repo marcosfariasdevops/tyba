@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiAnswer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -49,12 +51,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.library_media
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_by_rules
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_describe
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_describe_left
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_matches
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_pick_by_hand
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_rule_any
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_rule_tags
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_rules_any_value
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_rules_match
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
@@ -72,15 +77,20 @@ private val MatchCoverWidth = 48.dp
 
 private val PicksSaver = listSaver<FacetSelection, String>({ it.toLines() }) { facetSelectionOf(it) }
 
+/** Who a new list can be described to: the [provider] of AI by name, and how to [ask] it for the rules of a sentence. */
+internal class ListDescriber(val provider: String, val ask: suspend (sentence: String, facts: CollectionFacts) -> AiAnswer)
+
 /**
- * Names a new list and says what fills it (docs/ui.md): the user, or the rules picked here over the works of [collection], whose matches it counts and shows.
- * [onCreate] takes the name and the rules, null for a list made by hand.
+ * Names a new list and says what fills it (docs/ui.md): the user, or the rules picked here over the works of [collection], whose matches it counts and shows. With a [describer] the user can
+ * describe the list instead, which picks the rules. [onCreate] takes the name and the rules, null for a list made by hand.
  */
 @Composable
-internal fun NewListDialog(collection: TrackingUiState, onCreate: (String, FacetSelection?) -> Unit, onDismiss: () -> Unit) {
+internal fun NewListDialog(collection: TrackingUiState, describer: ListDescriber?, onCreate: (String, FacetSelection?) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var byRules by rememberSaveable { mutableStateOf(false) }
     var picks by rememberSaveable(stateSaver = PicksSaver) { mutableStateOf(FacetSelection()) }
+    var describing by rememberSaveable { mutableStateOf(false) }
+    val asker = describer.takeIf { byRules && describing }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.lists_new)) },
@@ -91,18 +101,37 @@ internal fun NewListDialog(collection: TrackingUiState, onCreate: (String, Facet
                     SegmentedButton(!byRules, { byRules = false }, SegmentedButtonDefaults.itemShape(0, 2), Modifier.testTag("new-list-hand")) { Text(stringResource(Res.string.lists_pick_by_hand), maxLines = 1) }
                     SegmentedButton(byRules, { byRules = true }, SegmentedButtonDefaults.itemShape(1, 2), Modifier.testTag("new-list-rules")) { Text(stringResource(Res.string.lists_by_rules), maxLines = 1) }
                 }
-                if (byRules) Rules(collection, picks) { picks = it }
+                if (byRules) RulesEditor(collection, picks, { picks = it }, describer, describing) { describing = it }
             }
         },
         confirmButton = {
-            // why: a list with no rule would be All works under another name
+            // why: a list with no rule would be All works under another name, and the rules are not in sight while the user describes others
             ConfirmButton(stringResource(CoreRes.string.playlists_create), Icons.Default.Add, {
                 onDismiss()
                 onCreate(name.trim(), picks.takeIf { byRules })
-            }, enabled = name.isNotBlank() && (!byRules || picks.activeCount > 0))
+            }, enabled = name.isNotBlank() && asker == null && (!byRules || picks.activeCount > 0))
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
+}
+
+/** The rules of a new list as fields, or the sentence for the [describer] while the user is [describing] it. */
+@Composable
+private fun RulesEditor(collection: TrackingUiState, picks: FacetSelection, onPick: (FacetSelection) -> Unit, describer: ListDescriber?, describing: Boolean, onDescribe: (Boolean) -> Unit) {
+    var sentence by rememberSaveable { mutableStateOf("") }
+    var left by rememberSaveable { mutableStateOf("") }
+    if (describer != null && describing) {
+        ListDescription(describer, collection, sentence, { sentence = it }, { onDescribe(false) }) { rules ->
+            onPick(rules.picks)
+            left = rules.left.joinToString()
+            onDescribe(false)
+        }
+        return
+    }
+    Rules(collection, picks, onPick)
+    if (describer == null) return
+    if (left.isNotEmpty()) Text(stringResource(Res.string.lists_describe_left, left), style = MaterialTheme.typography.bodyMedium)
+    ConfirmButton(stringResource(Res.string.lists_describe), Icons.Outlined.AutoAwesome, { onDescribe(true) }, Modifier.testTag("list-describe"))
 }
 
 /** A field per facet with what the works offer for it, over the works that fit all the [picks]. */
@@ -113,6 +142,7 @@ private fun Rules(collection: TrackingUiState, picks: FacetSelection, onPick: (F
     val offers = remember(works, picks, collection.facts) { collectionOffers(CollectionList(), works, listOf(picks), collection.facts) }
     val matches = remember(works, picks, collection.facts) { works.collection(CollectionFilter(facets = picks, facts = collection.facts)) }
     CollectionHeading(stringResource(Res.string.lists_rules_match))
+    if (picks.included.values.any { it.size > 1 }) Text(stringResource(Res.string.lists_rules_any_value), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     // why: half of a phone's dialog is too narrow for what a field holds
     newListFacets.chunked(if (LocalShell.current.rail) 2 else 1).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

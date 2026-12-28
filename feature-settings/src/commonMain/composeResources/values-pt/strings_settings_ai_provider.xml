@@ -55,7 +55,7 @@
     <string name="ai_provider_model_test_first">Teste a conexão para ver os modelos do provedor.</string>
     <string name="ai_provider_send">Enviar texto para %1$s</string>
     <string name="ai_provider_send_unnamed">Enviar texto para este serviço</string>
-    <string name="ai_provider_send_hint">Só títulos e descrições</string>
+    <string name="ai_provider_send_hint">Títulos, descrições e as listas que você descrever</string>
     <string name="ai_provider_test">Testar conexão</string>
     <string name="ai_provider_test_short">Testar</string>
     <string name="ai_provider_save">Salvar</string>
@@ -104,7 +104,7 @@
     <string name="ai_provider_store_check">Verificar de novo</string>
     <string name="ai_provider_consent_title">Enviar texto para %1$s?</string>
     <string name="ai_provider_consent_text">Para traduzir um título, o Tyba o envia a este serviço, que tem as próprias regras sobre o que guarda.</string>
-    <string name="ai_provider_consent_sent">Enviado: o título ou a descrição, e os dois idiomas</string>
+    <string name="ai_provider_consent_sent">Enviado: o título ou a descrição, e os dois idiomas. Para uma lista que você descrever, a sua frase</string>
     <string name="ai_provider_consent_never">Nunca enviado: sua biblioteca, seu histórico, suas contas</string>
     <string name="ai_provider_consent_no">Agora não</string>
     <string name="ai_provider_consent_yes">Permitir</string>

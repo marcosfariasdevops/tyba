@@ -38,4 +38,13 @@
         <item quantity="other">匹配 %1$d 部作品</item>
     </plurals>
     <string name="lists_rules_summary">按规则：%1$s · %2$s</string>
+    <string name="lists_rules_any_value">字段有多个值时，符合其中任一值的作品即可入选。</string>
+    <string name="lists_describe">改为向 AI 描述</string>
+    <string name="lists_describe_label">描述这个列表</string>
+    <string name="lists_describe_example">我今年看完的爱情片</string>
+    <string name="lists_describe_sent">只有这句话和列表可用的规则会发送到 %1$s，绝不发送你的作品标题或标签。</string>
+    <string name="lists_describe_ask">填写规则</string>
+    <string name="lists_describe_by_hand">手动选择规则</string>
+    <string name="lists_describe_none">没有符合这句话的规则。请换个说法。</string>
+    <string name="lists_describe_left">以下内容没有对应的规则或值，已略去：%1$s</string>
 </resources>
