@@ -164,7 +164,7 @@ internal fun ComicWorkCard(work: ComicWork, saved: TrackedWork?, onOpen: () -> U
                     decorative = true,
                     blurred = blurred,
                 )
-                if (saved != null) CoverStatus(saved, saved.cardProgress(null).unlessUnread(work.unread))
+                if (saved != null) CoverStatus(saved, saved.cardProgress(null).unlessUnread(work.unread), ContentType.COMIC)
                 if (work.unread > 0) {
                     val count = pluralStringResource(Res.plurals.comics_new_chapters, work.unread, work.unread)
                     BadgeBox(Modifier.align(Alignment.TopEnd).padding(Spacing.sm).testTag("comic-unread-$tag"), MaterialTheme.colorScheme.primary) {

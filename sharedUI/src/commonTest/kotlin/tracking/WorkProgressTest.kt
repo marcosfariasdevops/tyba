@@ -67,11 +67,14 @@ class WorkProgressTest {
         assertEquals(TrackStatus.CURRENT, behind.coverStatus(behind.cardProgress(null)))
     }
 
-    @Test fun theBarIsFullOnAFinishedWorkAndAbsentWithNothingDone() {
-        assertEquals(1f, coverFraction(TrackStatus.COMPLETED, WorkProgress.Entries(3, 12)))
+    @Test fun onlyAWorkBegunAndNotSetAsideDrawsABar() {
         assertEquals(0.25f, coverFraction(TrackStatus.CURRENT, WorkProgress.Entries(3, 12)))
-        assertNull(coverFraction(TrackStatus.PLANNED, WorkProgress.None))
+        assertEquals(0.42f, coverFraction(TrackStatus.REPEATING, WorkProgress.Part(0.42f)))
         assertNull(coverFraction(TrackStatus.CURRENT, WorkProgress.Count(11)))
+        // why: these say where they are with an icon, and one cover carries one signal
+        listOf(TrackStatus.COMPLETED, TrackStatus.PLANNED, TrackStatus.PAUSED, TrackStatus.DROPPED).forEach {
+            assertNull(coverFraction(it, WorkProgress.Entries(3, 12)))
+        }
     }
 
     @Test fun countsDoNotFinishAWorkThatStillHasUnreadEntries() {

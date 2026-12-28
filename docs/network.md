@@ -189,14 +189,14 @@ stateDiagram-v2
     [*] --> Unavailable
     state "Off with no server or the tunnel off" as Off
     state "Unavailable with no WireGuard client in this build" as Unavailable
-    state "Connecting while wireproxy starts with a random SOCKS5 login" as Connecting
+    state "Connecting while the stored settings apply and wireproxy starts with a random SOCKS5 login" as Connecting
     state "Up with SOCKS5 port on 127.0.0.1" as Up
     state "Failed with a message shown in Settings" as Failed
     Off --> Connecting : tunnel on and a server chosen
     Off --> Failed : provider filter matches no server, also from Unavailable or Up or Connecting
     Connecting --> Up : readyz answers 200 after a ping through the tunnel
     Connecting --> Connecting : no answer in 15 s from a Windscribe server, so its next port
-    Connecting --> Failed : no endpoint address or process exits or the config is refused or 15 s pass, on every port for Windscribe
+    Connecting --> Failed : the stored settings cannot be read or no endpoint address or process exits or the config is refused or 15 s pass, on every port for Windscribe
     Up --> Connecting : server switch and in-flight requests fail
     Failed --> Connecting : another server or settings change, or on iOS the app runs again after a pause
     Connecting --> Off : tunnel turned off

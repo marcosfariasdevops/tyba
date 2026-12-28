@@ -134,7 +134,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     check(s.device == deviceId) { "This database already syncs as ${s.device}" }
                 }
                 installSync(syncSql())
-                mergeSameNamed(this)
+                mergeSameNamed(this, ::columns)
                 flattenWorks(db)
             }
         }
@@ -146,7 +146,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     }
 
     private suspend fun syncCounter(c: PooledConnection) {
-        c.execSQL("UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) WHERE id = 0")
+        c.execSQL(COUNT_SEQ)
     }
 
     private val columnCache = concurrentMap<String, Columns>()
@@ -162,6 +162,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         check(all.isNotEmpty()) { "No table $table" }
         Columns(all, pk.sortedBy { it.first }.map { it.second }.ifEmpty { listOf("rowid") })
     }.also { columnCache[table] = it }
+
+    private val orphans = Orphans(::columns)
 
     public suspend fun lastSeq(): Long = dao.lastSeq()
 
@@ -194,7 +196,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         if (tables.isEmpty()) return parents
         db.useReaderConnection { c ->
             for ((table, rows) in tables) {
-                val keys = parentKeys(c, table)
+                val keys = orphans.parentKeys(c, table)
                 if (keys.isEmpty()) continue
                 val list = rows.joinToString(",", "[", "]") { it.value.row.orEmpty() }
                 for (key in keys) {
@@ -382,7 +384,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
      * In `work_sources` the row that wins still takes the later home of the two (ADR 0030), so a new order does not undo a removal.
      * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), works joined on both sides get one
      * home ([flattenWorks]), and rows left without their
-     * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
+     * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions;
+     * those whose parent was deleted here come back with it when a later change does ([Orphans]).
      * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
      * next page, and nothing is merged, since a merge could delete a parent that a later page's children need. A deletion of a group,
      * playlist or folder waits there too: when a same-named row takes its place here, the merge moves the children the peer never had.
@@ -467,10 +470,12 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     }
                 }
                 val row = if (ch.deleted) {
+                    val older = if (mergeable != null) childrenOlderThan(this, ch.table, mergeable, ch.ts, ::columns) else emptyMap()
                     usePrepared("DELETE FROM ${quoted(ch.table)} WHERE ${pkMatch(cols, prefix = "")}") { st ->
                         st.bindText(1, pk)
                         st.step()
                     }
+                    deletedAt(this, older, ch.ts)
                     null
                 } else {
                     val present = runCatching { rowParser.parseToJsonElement(ch.row ?: "{}").jsonObject.keys }.getOrNull()
@@ -513,10 +518,14 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 applied++
             }
             // why: with the triggers off, so an orphan is dropped quietly instead of logging a newer tombstone that would travel back to the peer
-            val removed = removeOrphans(this, written.filterValues { !it.deleted }.keys)
+            val removed = orphans.remove(this, written.filterValues { !it.deleted }.keys, setAside = last)
             val orphansRemoved = if (last) removed.size else 0
-            val orphans = if (last) emptyList() else removed.mapNotNull { written[it] }
-            applied -= orphans.size
+            val early = if (last) emptyList() else removed.mapNotNull { written[it] }
+            applied -= early.size
+            // why: only now is every parent of the batch here, and a merge below then finds the children it has to move
+            if (last) {
+                for ((table, row) in orphans.restore(this)) if (table == FEED_ITEMS) changedFeed(null, row)?.let { forgetFeedCheck(db.textVariants(), it) }
+            }
             usePrepared("UPDATE sync_state SET applying = 0, clock = MAX(clock, ?1) WHERE id = 0") { st ->
                 st.bindLong(1, newest)
                 st.step()
@@ -525,10 +534,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             for (h in homes) db.workSources().setLaterHome(h.source, h.seriesId, h.homeSource, h.homeSeriesId, h.atMillis)
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
             if (last) {
-                mergeSameNamed(this)
+                mergeSameNamed(this, ::columns)
                 flattenWorks(db)
             }
-            Applied(applied, skipped, rejected, orphansRemoved, clockAhead, orphans + waiting)
+            Applied(applied, skipped, rejected, orphansRemoved, clockAhead, early + waiting)
         }
     }
 
@@ -633,42 +642,6 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         st.getText(0)
     }
 
-    // why: every FK cascades, so a delete leaves no orphan and only a row the batch wrote can lack its parent; checking those rows by key costs a page, not a scan of each table
-    private suspend fun removeOrphans(c: PooledConnection, written: Collection<Pair<String, String>>): List<Pair<String, String>> {
-        val orphans = written.filter { (table, pk) -> orphaned(c, table, pk) }
-        for ((table, pk) in orphans) {
-            c.usePrepared("DELETE FROM ${quoted(table)} WHERE ${pkMatch(columns(c, table), prefix = "")}") { st ->
-                st.bindText(1, pk)
-                st.step()
-            }
-            c.usePrepared("DELETE FROM sync_log WHERE tbl = ?1 AND pk = ?2") { st ->
-                st.bindText(1, table)
-                st.bindText(2, pk)
-                st.step()
-            }
-        }
-        return orphans
-    }
-
-    /** Whether the row of [table] keyed [pk] points at a parent that is not there; a key with a null column points at nothing, as SQLite reads it. */
-    private suspend fun orphaned(c: PooledConnection, table: String, pk: String): Boolean = parentKeys(c, table).any { key ->
-        val notNull = key.from.joinToString("") { " AND C.${quoted(it)} IS NOT NULL" }
-        val match = key.from.zip(key.to).joinToString(" AND ") { (from, to) -> "P.${quoted(to)} = C.${quoted(from)}" }
-        c.usePrepared("SELECT 1 FROM ${quoted(table)} C WHERE ${pkMatch(columns(c, table), prefix = "C.")}$notNull AND NOT EXISTS (SELECT 1 FROM ${quoted(key.parent)} P WHERE $match)") { st ->
-            st.bindText(1, pk)
-            st.step()
-        }
-    }
-
-    private val parentKeyCache = concurrentMap<String, List<ParentKey>>()
-
-    private suspend fun parentKeys(c: PooledConnection, table: String): List<ParentKey> = parentKeyCache[table] ?: c.usePrepared(
-        "SELECT id, \"table\", \"from\", \"to\" FROM pragma_foreign_key_list(?1) ORDER BY id, seq",
-    ) { st ->
-        st.bindText(1, table)
-        buildList { while (st.step()) add(Triple(st.getLong(0), st.getText(1), st.getText(2) to st.getText(3))) }
-    }.groupBy { it.first }.values.map { cols -> ParentKey(cols.first().second, cols.map { it.third.first }, cols.map { it.third.second }) }.also { parentKeyCache[table] = it }
-
     /** Rows a paired device may not decide for this one: device settings, a repo key other than the pinned one, an extension its pinned repo did not sign. */
     private suspend fun accepts(c: PooledConnection, ch: Change, pk: String): Boolean {
         val key = Json.parseToJsonElement(pk).jsonArray
@@ -755,9 +728,6 @@ private fun JsonObject.stringValue(name: String): String? = this[name]?.let { ru
 private fun JsonObject.longValue(name: String): Long? = stringValue(name)?.toLongOrNull()
 
 private fun JsonObject.intValue(name: String): Int? = stringValue(name)?.toIntOrNull()
-
-/** A foreign key: [from] columns of the child that must match [to] columns of [parent]. */
-private class ParentKey(val parent: String, val from: List<String>, val to: List<String>)
 
 /** A distrusted live entry (ADR 0007); [prefix] is the log's alias with its dot, or empty. */
 private fun distrusted(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts = 0"

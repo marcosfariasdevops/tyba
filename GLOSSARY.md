@@ -5,7 +5,7 @@ A media app that plays and organizes content from extension sources.
 ## Language
 
 **Tracked work**:
-A series or comic in the user's tracking lists, with its status, score, progress, rewatch count and start and finish dates. Separate from following it.
+A series, comic or film in the user's tracking lists, with its status, score, progress, rewatch count and start and finish dates. Separate from following it.
 _Avoid_: shelf item, list entry
 
 **Work**:
@@ -15,6 +15,10 @@ _Avoid_: title, merged series, media link (which joins what is not one work)
 **Home source**:
 The source whose key names a work: what is saved of the work is kept under it. Removing it hands that to the next source. Not the preferred source, which plays the entries.
 _Avoid_: main source, primary source
+
+**Film**:
+A video of no series that the user saved to the library; its only entry is itself, and it has no page.
+_Avoid_: movie, standalone video
 
 **Tracking tag**:
 A name the user puts on tracked works, such as "Best adaptations"; a work can have many, and each opens as a view in Library. Exists while a work has it (docs/backup.md).

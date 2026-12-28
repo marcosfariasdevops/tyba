@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -15,12 +16,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -152,6 +156,21 @@ class MediaLinkViewModelTest : UiTest() {
         val member = vm.items.first { it.member?.series != null }.member
         assertEquals(MemberKey("s.ext", SubscriptionKind.SERIES, "saga"), member?.key)
         assertNull(member?.channel)
+    }
+
+    @Test fun aSeriesTabDrawsTheStoredHeaderWhileTheSourceIsAsked() = runTest {
+        val saga = Subscription("s.ext", "saga", "Saga", kind = SubscriptionKind.SERIES)
+        db.subscriptions().insertIgnore(listOf(alpha, saga))
+        // why: written long ago, so the source is asked again, which never answers here
+        db.channelCache().put(ChannelCacheEntry("s.ext", "saga", "series", """{"id":"saga","title":"Stored","url":"https://s.test/saga","type":"comic"}""", 0))
+        val waiting = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun info(source: String, seriesId: String): SeriesInfo = awaitCancellation()
+        }
+        val vm = testMediaLinkViewModel(graph, MediaLinkRoute(graph.mediaLinkRepository.newMediaLink(alpha.asMember(), saga.asMember())), series = waiting)
+        made += vm
+        backgroundScope.launch { vm.uiState.collect {} }
+        vm.selectTab("s.ext/SERIES/saga")
+        assertEquals("Stored", vm.items.first { it.member?.series != null }.member?.series?.series?.title)
     }
 
     @Test fun aRefreshFetchesAnUnfollowedMemberThatFailedAgain() = runTest {

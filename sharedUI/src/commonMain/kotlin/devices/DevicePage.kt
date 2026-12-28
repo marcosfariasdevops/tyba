@@ -57,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
@@ -108,7 +109,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.devices_check
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.devices_section_paired
 import kotlinx.coroutines.delay
-import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 
 /** A device the tray or another screen asks Settings › Devices, sync & backup to open the page of; the page takes it and clears it. */
@@ -227,7 +227,7 @@ private fun appLine(app: String?, protocol: Int?): String? {
     return if (protocol == SYNC_PROTOCOL) line else stringResource(Res.string.devices_app_other_protocol, line, SYNC_PROTOCOL.toString())
 }
 
-private fun dateText(millis: Long): String = localizedDate(localDateOf(millis, TimeZone.currentSystemDefault()), TextLength.MEDIUM)
+private fun dateText(millis: Long): String = localizedDate(localDateOf(millis, systemTimeZone()), TextLength.MEDIUM)
 
 private val AddressSource.short
     get() = when (this) {

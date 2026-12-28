@@ -32,8 +32,18 @@ internal const val RECENT_CLAUSE = " AND (($DATED) OR (f.firstSeenAtMillis >= :r
 /** How [FeedDao] matches a subscription against the `members` keys of a group: source and creator id joined by char 31. */
 internal fun SubKey.feedKey(): String = "$source${Char(31)}$creatorId"
 
-// why: the words of a search are looked for in these texts together, as TextSearch does in Kotlin
-private const val ROW_TEXTS = "(f.title || char(10) || f.creatorName || char(10) || COALESCE(json_extract(f.episode, '$.seriesTitle'), ''))"
+private const val SERIES_TITLE = "COALESCE(json_extract(f.episode, '$.seriesTitle'), '')"
+
+// why: a GLOB with a class per letter is slow over every row (#2129), and a text of ASCII alone, as many characters as bytes, is matched the same by
+// instr over its lower case, for a word of ASCII alone (`w.value`, else null). A text with a NUL has more bytes than characters too, so GLOB reads it
+// why: not octet_length, which the SQLite that Room verifies queries with at build time does not have
+private const val TITLE_HAS = "CASE WHEN w.value IS NOT NULL AND length(CAST(f.title AS BLOB)) = length(f.title) THEN instr(lower(f.title), w.value) > 0 ELSE f.title GLOB w.key END"
+private const val CREATOR_HAS = "CASE WHEN w.value IS NOT NULL AND length(CAST(f.creatorName AS BLOB)) = length(f.creatorName) THEN instr(lower(f.creatorName), w.value) > 0 ELSE f.creatorName GLOB w.key END"
+private const val SERIES_HAS = "CASE WHEN w.value IS NOT NULL AND length(CAST($SERIES_TITLE AS BLOB)) = length($SERIES_TITLE) THEN instr(lower($SERIES_TITLE), w.value) > 0 ELSE $SERIES_TITLE GLOB w.key END"
+
+// why: a word is looked for in each text by itself, as TextSearch does in Kotlin. A text after a NUL is not searched, as when the three were joined
+private const val WORD_FOUND = "($TITLE_HAS) OR (($CREATOR_HAS) AND instr(f.title, char(0)) = 0) " +
+    "OR (($SERIES_HAS) AND instr(f.title, char(0)) = 0 AND instr(f.creatorName, char(0)) = 0)"
 
 // why: a flag per set, because an empty set means "any" and not "none"; a group's members come computed in Kotlin (rule, adds and bans,
 // docs/library.md), already with their linked subscriptions (docs/library.md)
@@ -55,7 +65,7 @@ private const val FEED_PICKS =
         "AND (:anyExcludedSource OR f.source NOT IN (:excludedSources)) " +
         "AND (:anyFrequency OR (SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId) IN (:frequencies)) " +
         "AND (:anyExcludedFrequency OR COALESCE((SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId), '') NOT IN (:excludedFrequencies)) " +
-        "AND (:anyText OR NOT EXISTS (SELECT 1 FROM json_each(:text) w WHERE $ROW_TEXTS NOT GLOB w.value))"
+        "AND (:anyText OR NOT EXISTS (SELECT 1 FROM json_each(:text) w WHERE NOT ($WORD_FOUND)))"
 
 /** What the switches of Distractions and Hide finished leave of the rows `f`. */
 private const val FEED_RULES = " AND (:showShorts OR f.short = 0) AND (:showLives OR f.type != 'LIVE') AND (:showMembersOnly OR f.membersOnly = 0) " +
@@ -149,7 +159,7 @@ public interface FeedDao {
     public fun observe(): Flow<List<FeedItem>>
 
     /**
-     * The newest [limit] items that pass the group, the filter's types and sources, and [text] (a JSON array of GLOB patterns,
+     * The newest [limit] items that pass the group, the filter's types and sources, and [text] (the words as `TextSearch.globs` gives them,
      * each found in the title, channel or series title); [members], [memberCreators] and [excludedGroupMembers] are JSON arrays too. See `FeedReads` for the arguments.
      */
     @Query(FEED_WHERE + NEWEST_FIRST)

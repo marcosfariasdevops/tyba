@@ -8,7 +8,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 
 | Section | Holds |
 |---|---|
-| Titles | subscriptions, follow states, groups (members, bans, exclusions, media links), media links, external ids, tracked works with their tags, the sources of each work and its entries placed by hand, pending progress and tracker records |
+| Titles | subscriptions, follow states, groups (members, bans, exclusions, media links), media links, external ids, tracked works with their tags, the sources of each work and its entries placed by hand, what is kept of films (a merge keeps the stricter rating), pending progress and tracker records |
 | History and progress | history, part progress, watch sessions, inbox events, downloads (rows only; one without its file is MISSING) |
 | Playlists and bookmarks | playlists, folders, smart exclusions, bookmarks, book highlights and their notes, the queue |
 | Extensions | repos, installed extensions (id, repo, version, approved domains; never code), domain grants |
@@ -19,7 +19,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 
 - Never backed up: the sync group, peers and identity, the feed and channel caches, item categories and feed matches, download folders, the auto-backup folder, search history and per-device counters.
 - A subscription carries `uploadGapMillis`, `family`, `description` and `tags`. Restore keeps the local value of a field the backup lacks; the last refresh and its error never travel. It also carries its notification choice and `showInInbox` ("Show in Inbox"); a backup without `showInInbox` counts as on, and a merge keeps the local choice.
-- A tracked work's personal tags are a column on the work. They travel with it in the Titles section and in sync.
+- The user's lists a tracked work is in are a column on the work (`tracked.tags`). They travel with it in the Titles section and in sync; a list's pin, and a list with no work in it, are settings and travel with those.
 - An import, an export, a backup and a restore started in Settings go on after their page is left, and tell their result or failure in a notice; a Mihon import runs in its dialog's own ViewModel instead. They run on the app's background scope (`SettingsModel.outliving`), so only the end of the app's process stops one half way.
 
 ## In code
@@ -100,7 +100,7 @@ flowchart TD
 ## Importing a Mihon backup
 - The app reads a Mihon `.tachibk` file (gzip protobuf) with its own reader; unknown fields are skipped and a file over 64 MiB unpacked (less where memory is small: an eighth of the heap) is refused.
 - A mapping step comes before anything is written:
-  - each Mihon category goes to a personal tag, a tracking status or nowhere. A work's status is its first mapped category, else its tracker record's status, else In progress when it has read chapters, else Planned;
+  - each Mihon category goes to one of the user's lists (a tag), a tracking status or nowhere. A work's status is its first mapped category, else its tracker record's status, else In progress when it has read chapters, else Planned;
   - sources map by address. With the user's consent at each import ("Fetch source lists"), each Mihon repo's index maps source ids to base URLs. The index is data only. A source's host goes to the installed extension whose manifest domains hold it, then by name, then the user picks or skips. Works of a skipped source are listed as not imported;
   - a work's series id comes from the extension's `resolveUrl` on the work's link; a work the extension does not claim is not imported;
   - "Follow new chapters" (on by default) subscribes every imported work without loading it;
@@ -148,6 +148,7 @@ flowchart TD
 
 | Data | Synced | In a backup |
 |---|---|---|
+| What is kept of saved films (`library.film:*`) | yes, `SyncType.SETTINGS` | Titles |
 | Synced settings (no `device.` prefix), saved views included (`view.*`, with each group's current name) | yes, `SyncType.SETTINGS` | App settings |
 | Personalization (`device.theme.*`, `device.ui.*`, `device.language`...) | no | Personalization |
 | Proxy address `device.net.proxy`, relay picks `device.relay.*` | no | Network |

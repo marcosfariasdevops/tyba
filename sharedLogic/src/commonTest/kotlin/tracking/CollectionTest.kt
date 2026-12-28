@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CACHE_KEEP_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.pruneCaches
@@ -13,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
@@ -195,6 +198,19 @@ class CollectionTest {
     }
 
     // why: a saved work nobody follows is not refreshed, and without its cached series the content gate would no longer know its rating
+    @Test fun aWorksGenresAreItsSeriesOrElseItsTagsAndTheDayIsTheClocks() = runBlocking<Unit> {
+        val noon = 1_798_372_800_000L
+        val graph = testGraph(now = noon)
+        graph.seed(listOf(work("both"), work("tagged"), work("bare"), work("unknown")), emptyList())
+        fun series(id: String, genres: List<String> = emptyList(), tags: List<Tag> = emptyList()) = Series(id, id, "u", genres = genres, tags = tags)
+        graph.sourceCalls.write(CacheEntry.series("x", "both"), series("both", listOf("Romance", "Drama"), listOf(Tag("1", "Beach"))))
+        graph.sourceCalls.write(CacheEntry.series("x", "tagged"), series("tagged", tags = listOf(Tag("1", "Beach"))))
+        graph.sourceCalls.write(CacheEntry.series("x", "bare"), series("bare"))
+        val saved = graph.tracking.savedWorks().first()
+        assertEquals(mapOf(SubKey("x", "both") to listOf("Romance", "Drama"), SubKey("x", "tagged") to listOf("Beach")), saved.genres)
+        assertEquals(localDateOf(noon, systemTimeZone()), saved.today)
+    }
+
     @Test fun aSavedWorkKeepsItsCachedSeriesWhenItIsUnfollowedOrOld() = runBlocking<Unit> {
         var now = 1L
         val graph = testGraph(clock = { now })

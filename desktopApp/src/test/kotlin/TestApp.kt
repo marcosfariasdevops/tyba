@@ -14,7 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
@@ -27,7 +26,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
@@ -85,6 +83,8 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single<ArtworkRepository> { graph.artwork }
             single<LocalBookRepository> { graph.localBooks }
             single<QueueRepository> { graph.queueRepository }
+            single<io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram> { graph.get() }
+            single<io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry> { graph.get() }
             single { graph.prefs }
             single { graph.http }
             single { graph.networkPreferences }
@@ -110,13 +110,13 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single { player.downloads }
             single { graph.startup }
             single { graph.get<Torrents>() }
-            single { graph.get<Telegram>() }
             single { graph.get<AddedTorrents>() }
             single { graph.get<TorrentDownloads>() }
             single { graph.get<TorrentCovers>() }
             single { graph.linkResolver }
             single { graph.titles }
-            single { graph.get<BuiltInSourceRegistry>() }
+            single<io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry> { graph.get() }
+            single<io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram> { graph.get() }
         },
     )
 }

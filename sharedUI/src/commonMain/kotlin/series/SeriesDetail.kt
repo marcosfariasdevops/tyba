@@ -77,6 +77,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.visibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.bytes
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_pick
@@ -85,6 +86,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_unnamed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_to
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_to
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_source_add_menu
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.AddToListIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackStatusLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -349,6 +351,7 @@ private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, i
     // why: the dialog starts from the groups the source sets, and a size chosen without knowing them may be one they override
     val groupsKnown = body.shelfState?.groupsKnown == true
     return listOfNotNull(
+        DetailAction(stringResource(Res.string.lists_add), AddToListIcon, state.info?.series != null || state.tracked != null) { events.show(SeriesDialog.LISTS) },
         events.moreLanguages?.let { DetailAction(stringResource(CoreRes.string.title_language_more), Icons.Default.Translate, onClick = it) },
         if (isLocal && state.hasCopy) DetailAction(stringResource(Res.string.local_remove), Icons.Default.Delete, loaded) { events.show(SeriesDialog.REMOVE_COPY) } else null,
         if (isLocal && state.hasCopy) body.first?.let { markBook(it, body, events.mark) } else null,

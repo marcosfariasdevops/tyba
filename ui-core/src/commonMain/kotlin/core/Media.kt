@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
@@ -168,6 +169,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -178,6 +180,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.autoload_busy
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.browse_load_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_added
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_badge
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
@@ -188,6 +191,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_open_in_browser
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_play_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_playing_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.film_added
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hidden_notice
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_mark_unwatched
@@ -240,7 +244,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -261,7 +264,7 @@ fun relativeTime(millis: Long, now: Long = Clock.System.now().toEpochMillisecond
         days < 1 -> stringResource(CoreRes.string.time_hours, hours)
         days < 7 -> stringResource(CoreRes.string.time_days, days)
         days < 56 -> stringResource(CoreRes.string.time_weeks, days / 7)
-        else -> localizedDate(localDateOf(millis, TimeZone.currentSystemDefault()), TextLength.MEDIUM)
+        else -> localizedDate(localDateOf(millis, systemTimeZone()), TextLength.MEDIUM)
     }
 }
 
@@ -496,6 +499,8 @@ private suspend fun Notices.tell(f: ItemFeedback, blurred: Boolean, perform: sus
     when (f) {
         is ItemFeedback.Saved -> show(getString(CoreRes.string.playlists_saved, getString(builtinName(f.playlist))))
 
+        ItemFeedback.AddedToLibrary -> show(getString(CoreRes.string.film_added))
+
         ItemFeedback.DownloadAdded -> show(getString(CoreRes.string.dlmenu_added))
 
         is ItemFeedback.ChannelHidden -> show(getString(CoreRes.string.hidden_channels_hidden_notice, if (blurred) f.name.masked() else f.name))
@@ -578,6 +583,8 @@ fun offerLook(a: ItemOffer, type: ContentType = ContentType.VIDEO): Pair<StringR
     }
 
     ItemOffer.SaveToPlaylist -> CoreRes.string.playlists_save_to to Icons.Default.BookmarkAdd
+
+    ItemOffer.AddToLibrary -> CoreRes.string.detail_save to Icons.Default.LibraryAdd
 
     // why: a chapter is read and a song is played, not watched
     is ItemOffer.Watched -> when {

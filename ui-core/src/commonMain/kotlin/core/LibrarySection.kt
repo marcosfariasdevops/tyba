@@ -7,6 +7,7 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.History
@@ -31,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_series
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_videos
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.library_all_works
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.library_my_lists
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_telegram
@@ -59,11 +61,14 @@ enum class LibrarySection(val label: StringResource, val icon: ImageVector, val 
     /** The channels chosen in Telegram and what is kept from them (docs/telegram.md); it stands with the types of media, where this version has Telegram. */
     TELEGRAM(CoreRes.string.settings_section_telegram, Icons.AutoMirrored.Outlined.Send),
 
-    /** One tag of the collection, or the works in progress as a start choice; which one shows is the screen's own state. */
+    /** The works in progress, which Library offers as a start choice alone. */
     TRACKING(CoreRes.string.tracking_current, Icons.Outlined.PlayArrow),
 
     /** The works that look like one, to join or keep separate (docs/library.md). */
     SUGGESTIONS(CoreRes.string.suggestions_title, Icons.Outlined.Link),
+
+    /** The user's own lists of works, or one of them; which one shows is the screen's own state. */
+    LISTS(CoreRes.string.library_my_lists, Icons.Outlined.FavoriteBorder),
     HISTORY(CoreRes.string.history_title, Icons.Outlined.History),
     QUEUE(CoreRes.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
     BOOKMARKS(CoreRes.string.bookmarks_title, Icons.Outlined.Flag),

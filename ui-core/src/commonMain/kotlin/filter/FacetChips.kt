@@ -99,10 +99,10 @@ private fun RowScope.TapButton(on: Boolean, label: String, icon: ImageVector?, s
 /** The facet [title] of the editor over its values as [chips], with what it means behind a [help] button. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FacetGroup(title: String, modifier: Modifier = Modifier, help: String? = null, chips: @Composable () -> Unit) = Column(modifier.fillMaxWidth().padding(top = Spacing.sm)) {
+fun FacetGroup(title: String, modifier: Modifier = Modifier, help: String? = null, details: String? = null, chips: @Composable () -> Unit) = Column(modifier.fillMaxWidth().padding(top = Spacing.sm)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        if (help != null) HelpButton(title, help, Modifier.padding(start = Spacing.xs))
+        if (help != null) HelpButton(title, help, Modifier.padding(start = Spacing.xs), details = details)
     }
     // why: a chip's 48 dp target is taller than the chip, so the rows need no gap of their own and no target covers another
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { chips() }

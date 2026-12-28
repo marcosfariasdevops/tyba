@@ -6,9 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramState
@@ -17,7 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,16 +25,17 @@ import kotlinx.coroutines.launch
 
 /**
  * What Library's two panes keep (docs/ui.md): [picked] is the section chosen since the app started (null shows the start section), [onSection] is whether the
- * detail pane is showing on a one-pane window (false is the list), and [tag] is the tag whose list [LibrarySection.TRACKING] shows, or null for the works in progress.
- * [start] is the section Library opens on and [sfw] the quick SFW switch of its bar.
+ * detail pane is showing on a one-pane window (false is the list), [tag] is the list made by hand that [LibrarySection.LISTS] shows, and [rules] the id of the one its rules
+ * fill; with neither it shows the page of them all.
+ * [start] is the section Library opens on.
  */
 @Immutable
 internal data class LibraryUiState(
     val picked: LibrarySection? = null,
     val onSection: Boolean = false,
     val tag: String? = null,
+    val rules: String? = null,
     val start: LibrarySection = StartSectionPref.default,
-    val sfw: SfwToggle = SfwToggle(),
 )
 
 /**
@@ -61,16 +58,15 @@ internal class LibraryViewModel(
     // why: null until the user goes to a section or back to the list, so the start section says which of the two a phone opens on
     private val onSection = handle.getMutableStateFlow<Boolean?>(ON_SECTION, null)
     private val tag = handle.getMutableStateFlow<String?>(TAG, null)
+    private val rules = handle.getMutableStateFlow<String?>(RULES, null)
 
-    // why: prefState holds the stored values from the first frame, so Library opens on its start section with its SFW switch in one layout, with no empty bar first (#433)
+    // why: prefState holds the stored values from the first frame, so Library opens on its start section in one layout, with no empty bar first (#433)
     private val startState = prefs.prefState(StartSectionPref)
-    private val maxRating = prefs.prefState(MaxContentRatingPref)
-    private val sfwMode = prefs.prefState(SfwModePref)
 
-    private val nav = combine(picked, onSection, tag, ::Triple)
+    private val nav = combine(picked, onSection, tag, rules, ::Nav)
 
-    val uiState: StateFlow<LibraryUiState> = combine(nav, startState, gate.sfw()) { (picked, on, tag), start, sfw ->
-        LibraryUiState(sectionOf(picked), on ?: opensOnSection(start), tag, start, sfw)
+    val uiState: StateFlow<LibraryUiState> = combine(nav, startState) { (picked, on, tag, rules), start ->
+        LibraryUiState(sectionOf(picked), on ?: opensOnSection(start), tag, rules, start)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
@@ -78,8 +74,8 @@ internal class LibraryViewModel(
             sectionOf(picked.value),
             onSection.value ?: opensOnSection(startState.value),
             tag.value,
+            rules.value,
             startState.value,
-            SfwToggle(sfwModeOffered(maxRating.value), sfwMode.value),
         ),
     )
 
@@ -90,8 +86,13 @@ internal class LibraryViewModel(
     val counts: StateFlow<LibraryCounts> = combine(media.counts(), torrents, telegram.state, telegram.picks) { kept, torrents, state, picks -> LibraryCounts(kept, torrents.takeIf { engine.available }, picks.size.takeIf { state != TelegramState.Unavailable }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), LibraryCounts(torrents = 0.takeIf { engine.available }))
 
-    /** Shows [section]'s page. */
+    /** Shows [section]'s page; My lists opens on all of them, whichever was open in it. */
     fun select(section: LibrarySection) {
+        if (section == LibrarySection.LISTS) setTag(null)
+        show(section)
+    }
+
+    private fun show(section: LibrarySection) {
         picked.value = section.name
         onSection.value = true
     }
@@ -101,30 +102,35 @@ internal class LibraryViewModel(
         onSection.value = false
     }
 
-    /** Opens the list of [tag]. */
+    /** Opens the user's list [tag]. */
     fun pickTag(tag: String) {
-        this.tag.value = tag
-        select(LibrarySection.TRACKING)
+        setTag(tag)
+        show(LibrarySection.LISTS)
     }
 
-    /** Follows the tag of the open list to its new name [tag], or to every work once the tag is gone (null). */
+    /** Opens the list by rules or ready-made one [id]. */
+    fun pickRules(id: String) {
+        tag.value = null
+        rules.value = id
+        show(LibrarySection.LISTS)
+    }
+
+    /** Follows the open list to its new name [tag], or goes back to all of them (null), as when it is gone. */
     fun setTag(tag: String?) {
         this.tag.value = tag
-        if (tag == null) picked.value = LibrarySection.WORKS.name
-    }
-
-    /** Turns SFW mode [on] or off from the bar's switch. */
-    fun setSfw(on: Boolean) {
-        viewModelScope.launch { prefs.set(SfwModePref, on) }
+        rules.value = null
     }
 
     /** Imports the book file [bytes] (named [fileName]) into the local books and says how it went. */
     suspend fun importBook(bytes: ByteArray, fileName: String?): BookFileImport = importBookFile(books, bytes, fileName)
 
+    private data class Nav(val picked: String?, val onSection: Boolean?, val tag: String?, val rules: String?)
+
     private companion object {
         const val PICKED = "picked"
         const val ON_SECTION = "onSection"
         const val TAG = "tag"
+        const val RULES = "rules"
 
         // why: the state keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L

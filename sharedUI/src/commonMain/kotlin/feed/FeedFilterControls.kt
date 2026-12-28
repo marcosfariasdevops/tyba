@@ -45,8 +45,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_help_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_here_hides
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_here_shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_same
@@ -156,7 +158,7 @@ private fun HideFinishedRow(narrowing: FeedNarrowing) {
         Column(Modifier.weight(1f).padding(end = Spacing.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
-                HelpButton(label, stringResource(Res.string.feed_hide_watched_help), Modifier.padding(start = Spacing.xs))
+                HelpButton(label, stringResource(Res.string.feed_hide_watched_help), Modifier.padding(start = Spacing.xs), details = stringResource(Res.string.feed_hide_watched_help_more))
             }
             Text(stringResource(narrowing.hideFinishedSource), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -200,7 +202,7 @@ internal fun FeedFilterPanel(
         }
     }
     if (frequencies.isNotEmpty()) {
-        FacetGroup(stringResource(CoreRes.string.feed_frequency), help = stringResource(Res.string.feed_frequency_help)) {
+        FacetGroup(stringResource(CoreRes.string.feed_frequency), help = stringResource(Res.string.feed_frequency_help), details = stringResource(Res.string.feed_frequency_help_more)) {
             frequencies.forEach { f -> chip(stringResource(f.label), ScopeTag.Frequency(f), "frequency-${f.name}", ChipInspect.Frequency(f)) }
         }
     }

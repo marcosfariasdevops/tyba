@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -32,7 +33,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlin.concurrent.atomics.AtomicLong
@@ -60,9 +61,9 @@ class FeedRefreshTest : UiTest() {
 
     @AfterTest fun closeThreads() = threads.close()
 
-    private val zone = TimeZone.currentSystemDefault()
+    private val zone = systemTimeZone()
 
-    private fun at(day: LocalDate, hour: Int, minute: Int) = LocalDateTime(day.year, day.month, day.day, hour, minute).toInstant(zone).toEpochMilliseconds()
+    private fun at(day: LocalDate, hour: Int, minute: Int) = LocalDateTime(day.year, day.month, day.day, hour, minute).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
     @Test fun aRoundStartedFromTheFeedFinishesAfterTheFeedIsLeft() = runComposeUiTest {
         runBlocking { db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/bad", "Bad"))) }

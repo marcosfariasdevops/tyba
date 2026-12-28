@@ -56,6 +56,14 @@ class ApiV39Test {
         }
     }
 
+    @Test fun aWebViewBackendWithoutProxiesIsReportedAsAWiringBug() = runTest {
+        val code = """globalThis.extension = { async search() { await webview.load({ url: "https://example.org/" }); return { items: [] }; } };"""
+        ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = FakeWebViewBackend()).use { rt ->
+            val e = assertFails { rt.search("q") }
+            assertTrue("no WebView proxies" in e.message.orEmpty(), e.message)
+        }
+    }
+
     @Test fun headlessLoadCapturesHtmlScriptInterceptedAndCapsTimeout() = runTest {
         val fake = FakeWebViewBackend(
             onLoadHeadless = { _, _, req, _, _ ->

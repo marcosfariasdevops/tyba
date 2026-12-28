@@ -136,14 +136,24 @@ public class SeriesSections internal constructor(
     public fun show(series: Series?, work: WorkListing? = null) {
         if (series == null) return
         val shelved = series.type.shelved
+        val before = mutable.value.series
+        // why: entries are asked for with the header's languages and rating, so a header that changes them (the stored one, then the source's) asks again
+        if (before != null && (before.languages != series.languages || before.contentRating != series.contentRating)) {
+            generation++
+            inFlight.values.toList().forEach { it.cancel() }
+            inFlight.clear()
+        }
         publish { it.copy(series = series, shelved = shelved, sections = series.sections) }
         if (shelved) {
-            if (mutable.value.shelf == null || series != shelfSeries || work != shelfWork) startShelf(series, work)
+            if (mutable.value.shelf == null || series.readByShelf() != shelfSeries?.readByShelf() || work != shelfWork) startShelf(series, work)
         } else {
             dropShelf()
             fetchShown()
         }
     }
+
+    // why: a new shelf drops the selection and asks again, which a new description or poster is no reason for
+    private fun Series.readByShelf(): List<Any?> = listOf(id, title, type, sections, languages, contentRating)
 
     // why: the shelf's collectors end with the shelf, not only with the page, so a changed series does not leave the old one running
     private fun startShelf(series: Series, work: WorkListing?) {

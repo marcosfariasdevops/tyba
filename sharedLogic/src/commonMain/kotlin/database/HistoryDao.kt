@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RESUME_MIN_LENGTH_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RESUME_MIN_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.SeenDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.FILM_PREFIX
 import kotlinx.coroutines.flow.Flow
 
 /** What a card's [io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus] reads of a history row. */
@@ -136,6 +137,12 @@ public interface HistoryDao {
             "WHERE h.episode IS NOT NULL AND h.contentRating IS NOT NULL",
     )
     public fun observeSavedRatings(): Flow<List<WorkRating>>
+
+    // why: the id of a film's row holds the item's own, which finds the history row by its key
+
+    /** The rows of the films saved in the library (docs/library.md). */
+    @Query("SELECT h.* FROM tracked t JOIN history h ON h.source = t.source AND h.itemId = substr(t.seriesId, length('$FILM_PREFIX') + 1) WHERE t.seriesId LIKE '$FILM_PREFIX%'")
+    public fun observeSavedFilms(): Flow<List<HistoryEntry>>
 
     /** The row [deviceId] wrote last: what this device opened most recently, never a row sync brought from another one. */
     @Query("SELECT * FROM history WHERE deviceId = :deviceId ORDER BY lastWatchedAtMillis DESC LIMIT 1")

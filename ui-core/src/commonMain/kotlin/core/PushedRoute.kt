@@ -15,5 +15,5 @@ class PushedKind<T : PushedRoute>(val type: KClass<T>, val name: String, val ser
 /** [name] is what diagnostics record for the page: the route's name, never its ids. */
 private inline fun <reified T : PushedRoute> kind(name: String) = PushedKind(T::class, name, serializer<T>())
 
-/** The one list of pushed routes: a new [PushedRoute] needs an entry here, and `PushedRoutesTest` fails until it has one. */
+/** The one list of pushed routes: a new [PushedRoute] needs an entry here and one in the list `PushedRoutesTest` compares it with. */
 val pushedKinds: List<PushedKind<*>> = listOf(kind<ChannelRoute>("channel"), kind<SeriesRoute>("series"), kind<MediaLinkRoute>("mediaLink"), kind<RemotePlaylistRoute>("remotePlaylist"), kind<TagRoute>("tag"), kind<BrowseSourceRoute>("browseSource"), kind<BrowseSectionRoute>("browseSection"), kind<BrowseResultsRoute>("browseResults"), kind<JointMediaRoute>("jointMedia"))
