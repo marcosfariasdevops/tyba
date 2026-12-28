@@ -68,4 +68,4 @@ public class FakeMpv : MpvPort {
     }
 }
 
-private const val ADD_SUBTITLE = "sub-add "
+private const val ADD_SUBTITLE = "async sub-add "

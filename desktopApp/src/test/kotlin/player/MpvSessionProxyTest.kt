@@ -99,7 +99,7 @@ class MpvSessionProxyTest {
         val (path, proxy) = loads.single()
         mpv.props += mapOf("path" to path, "track-list/count" to "1", "track-list/0/id" to "1", "track-list/0/type" to "sub")
         engine.poll()
-        val sent = mpv.commands.single { it.startsWith("sub-add") }.substringAfter('"').substringBefore('"')
+        val sent = mpv.commands.single { it.startsWith("async sub-add") }.substringAfter('"').substringBefore('"')
         assertTrue(sent.startsWith("$proxy/r/"), sent)
         mpv.props["track-list/0/external-filename"] = sent
         engine.poll()

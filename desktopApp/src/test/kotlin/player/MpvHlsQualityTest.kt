@@ -88,8 +88,8 @@ class MpvHlsQualityTest {
         assertEquals(2, mpv.loads.size)
     }
 
-    @Test fun captionsAddedLateWaitForTheFileAndOpenWithItAfterANewCap() {
-        val add = "sub-add \"/c/t.vtt\" auto"
+    @Test fun captionsAddedLateWaitForTheFileAndAreAddedAgainAfterANewCap() {
+        val add = "async sub-add \"/c/t.vtt\" auto"
         engine.load(MediaSource(url, StreamKind.HLS, maxHeight = 1080, title = "v"))
         engine.addSubtitles(Subtitle("/c/t.vtt", "und", "Transcript", format = "vtt"), emptyList())
         engine.poll()
@@ -102,7 +102,7 @@ class MpvHlsQualityTest {
         engine.setMaxHeight(720)
         mpv.playing(42.0, 720)
         engine.poll()
-        assertEquals(listOf("change-list sub-files clr \"\"", "change-list sub-files append \"/c/t.vtt\""), mpv.commands)
+        assertEquals(listOf(add), mpv.commands.filter { "sub-" in it })
     }
 
     @Test fun aStreamThatIsNotHlsKeepsTheDefault() {
