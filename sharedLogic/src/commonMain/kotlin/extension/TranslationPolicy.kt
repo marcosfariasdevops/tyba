@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+/** The language of a text whose source says none (BCP 47); the model is left to find it. */
+public const val UNKNOWN_LANGUAGE: String = "und"
+
 /** One title or description, with the variants the source can supply for that field. */
 internal data class TranslationField(
     val text: String,
@@ -18,7 +21,13 @@ internal data class TranslationPolicy(val enabled: Boolean, val target: String, 
         val preferred = kept + target
         if (isReadKnown(field.language, preferred)) return null
         if (!field.original.isNullOrBlank() && isReadKnown(field.originalLanguage, preferred)) return null
-        return candidate(field.original, field.originalLanguage) ?: candidate(field.text, field.language)
+        return candidate(field.original, field.originalLanguage) ?: candidate(field.text, field.language) ?: unstated(field)
+    }
+
+    private fun unstated(field: TranslationField): TranslationInput? {
+        if (!field.language.isNullOrBlank() && field.language != UNKNOWN_LANGUAGE) return null
+        if (field.text.isBlank()) return null
+        return TranslationInput(field.original?.takeIf { it.isNotBlank() } ?: field.text, UNKNOWN_LANGUAGE, target)
     }
 
     private fun isReadKnown(tag: String?, kept: List<String>): Boolean = tag?.isKnownLanguage() == true && isRead(tag, kept)

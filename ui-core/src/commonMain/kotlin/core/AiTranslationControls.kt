@@ -61,6 +61,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UNKNOWN_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
@@ -104,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_translate
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_translation_in
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.language_unknown
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_change
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
@@ -166,7 +168,7 @@ private fun TranslateButton(texts: AiTexts, languages: TitleLanguageUi, onClick:
     val running = fields.any { it.state.status == FieldStatus.RUNNING }
     val failed = fields.filter { it.state.failure != null }
     val busy = running || languages.loading
-    val language = languages.current ?: fields.firstOrNull()?.state?.language?.takeIf { languages.sent == null }
+    val language = languages.current ?: statedLanguage(fields)?.takeIf { languages.sent == null }
     val label = when {
         running -> stringResource(CoreRes.string.ai_text_running_change)
         failed.isNotEmpty() -> stringResource(CoreRes.string.ai_text_see_why, stringResource(headline(failed, fields)))
@@ -201,6 +203,13 @@ private fun TranslateButton(texts: AiTexts, languages: TitleLanguageUi, onClick:
         }
     }
 }
+
+/** The name of the language a translation was made from, which the source may not have said. */
+@Composable
+fun sourceLanguageName(tag: String): String = if (tag == UNKNOWN_LANGUAGE) stringResource(CoreRes.string.language_unknown) else languageName(tag)
+
+/** The language the source gave for the page's text, or null when it said none. */
+private fun statedLanguage(fields: List<AiField>): String? = fields.firstOrNull()?.state?.language?.takeIf { it != UNKNOWN_LANGUAGE }
 
 /** Says which of a page's [fields] are not translated: those that [failed]. */
 private fun headline(failed: List<AiField>, fields: List<AiField>): StringResource = when {
@@ -286,7 +295,7 @@ private fun ColumnScope.TranslateMenuLine(line: TranslateLine, shape: Shape, onD
 @Composable
 private fun languageLines(fields: List<AiField>, languages: TitleLanguageUi, ai: PageTranslator?, onMore: () -> Unit): List<TranslateLine> {
     val byAi = fields.any { it.shown != null }
-    val given = fields.firstOrNull()?.state?.language
+    val given = statedLanguage(fields)
     val original = languages.original ?: given
     val listed = languages.listed.ifEmpty { listOfNotNull(given) }
     val shown = languages.shown ?: given.takeIf { languages.current == null && languages.sent == null }?.let(listed::find)
@@ -302,6 +311,10 @@ private fun languageLines(fields: List<AiField>, languages: TitleLanguageUi, ai:
                     back()
                 },
             )
+        }
+        // why: a source that names no language has none to list, and the way back from the translation is still wanted
+        if (languages.sent == null && listed.isEmpty() && fields.any { it.state.entry != null }) {
+            add(TranslateLine(stringResource(CoreRes.string.ai_text_original), null, !byAi) { ai?.leave() })
         }
         listed.forEach { tag ->
             val origin = if (sameLanguage(tag, original)) CoreRes.string.ai_text_original else CoreRes.string.ai_text_source
@@ -403,7 +416,7 @@ fun AboutTranslationDialog(entry: TranslationHistory, onDismiss: () -> Unit) {
         tag = "about-translation",
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(2.dp)) {
-            Compared(entry.sourceText, stringResource(CoreRes.string.ai_text_original_in, languageName(entry.sourceLanguage)), translated = false)
+            Compared(entry.sourceText, stringResource(CoreRes.string.ai_text_original_in, sourceLanguageName(entry.sourceLanguage)), translated = false)
             Compared(entry.result, stringResource(CoreRes.string.ai_text_translation_in, languageName(entry.targetLanguage)), translated = true)
             Column(Modifier.padding(top = Spacing.md), Arrangement.spacedBy(Spacing.sm)) {
                 Fact(stringResource(CoreRes.string.ai_text_made), localizedDateTime(Instant.fromEpochMilliseconds(entry.createdAtMillis), systemTimeZone(), TextLength.MEDIUM, TextLength.SHORT))
