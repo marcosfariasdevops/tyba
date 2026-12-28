@@ -17,6 +17,11 @@ class MpvRulesTest {
     /** The items of `[a,b]` after [name] in an mpv key-value list. */
     private fun listed(options: String, name: String) = options.substringAfter("$name=[").substringBefore(']').split(',')
 
+    // why: OpenGL ES on iOS holds the second chroma channel in alpha, which mpv's separable chroma scalers read as the first (#2255)
+    @Test fun chromaOfOpenGlEsIsScaledWhereItsPlanesAreRead() {
+        assertEquals("bilinear", openGlEsOptions()["cscale"])
+    }
+
     @Test fun httpsAndFilesOfThisDevicePlay() {
         for (url in listOf("https://h/v.mp4", "HTTPS://h/v.mp4", "/var/v.mp4", "file:/var/v.mp4", "file:///var/v.mp4")) assertNull(routedRefusal(source(url)), url)
         assertNull(routedRefusal(source("https://h/v").copy(audioUrl = "https://h/a", subtitles = listOf(Subtitle(url = "/cache/s.vtt", language = "en", label = "s")))))
