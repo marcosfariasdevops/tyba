@@ -36,6 +36,7 @@ internal const val TICK = "UPDATE sync_state SET clock = MAX(clock + 1, $NOW_MIL
 
 // why: the counter only grows, and the log's own maximum guards a database that predates it, so a pruned top entry's number is never given again
 internal const val NEXT_SEQ = "UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) + 1 WHERE id = 0;"
+internal const val COUNT_SEQ = "UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) WHERE id = 0;"
 internal const val SEQ_BASE = "(SELECT MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) FROM sync_state WHERE id = 0)"
 
 /**

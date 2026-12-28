@@ -337,7 +337,7 @@ int tyba_join(const char *video, const char *audio, const char *out, tyba_procee
     return answer(result, step, error, error_size);
 }
 
-int tyba_streams(const char *url, const char *proxy, tyba_found found, tyba_proceed proceed, void *context, char *error, size_t error_size) {
+int tyba_streams(const char *url, const char *proxy, tyba_found found, tyba_member member, tyba_proceed proceed, void *context, char *error, size_t error_size) {
     Work work = {.proceed = proceed, .context = context};
     Input input = {0};
     int result = open_manifest(&input, url, proxy, &work);
@@ -346,6 +346,10 @@ int tyba_streams(const char *url, const char *proxy, tyba_found found, tyba_proc
             const AVCodecParameters *stream = input.format->streams[i]->codecpar;
             const char *type = av_get_media_type_string(stream->codec_type);
             found(context, (int)i, type ? type : "", stream->height, stream->bit_rate);
+        }
+        for (unsigned p = 0; p < input.format->nb_programs; p++) {
+            const AVProgram *program = input.format->programs[p];
+            for (unsigned i = 0; i < program->nb_stream_indexes; i++) member(context, program->id, (int)program->stream_index[i]);
         }
     }
     close_input(&input);

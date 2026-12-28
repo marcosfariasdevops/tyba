@@ -42,12 +42,15 @@ internal class BookSpeechNotification(private val service: BookSpeechService) {
         })
     }
 
-    fun build(request: SpeechRequest, starting: Boolean, paused: Boolean): Notification {
+    /** Not [named], the notification and its media session say only that a book is read aloud, not which. */
+    fun build(request: SpeechRequest, named: Boolean, starting: Boolean, paused: Boolean): Notification {
+        val aloud = service.getString(R.string.book_speech_title)
+        val title = if (named) request.title else aloud
         val playPause = if (paused) SPEECH_RESUME else SPEECH_PAUSE
         val playPauseLabel = if (paused) R.string.book_speech_play else R.string.book_speech_pause
         val playPauseIcon = if (paused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause
         val stopLabel = service.getString(R.string.book_speech_stop)
-        session.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, request.title).build())
+        session.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title).build())
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP)
@@ -58,8 +61,8 @@ internal class BookSpeechNotification(private val service: BookSpeechService) {
         session.isActive = true
         return Notification.Builder(service, SPEECH_CHANNEL)
             .setSmallIcon(R.drawable.ic_book_speech)
-            .setContentTitle(request.title)
-            .setContentText(service.getString(R.string.book_speech_title))
+            .setContentTitle(title)
+            .setContentText(aloud.takeIf { named })
             .setContentIntent(open)
             .setDeleteIntent(command(request, SPEECH_STOP))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
@@ -87,8 +90,8 @@ internal class BookSpeechNotification(private val service: BookSpeechService) {
         PendingIntent.FLAG_IMMUTABLE,
     )
 
-    fun update(request: SpeechRequest, paused: Boolean) {
-        manager.notify(BOOK_SPEECH_NOTIFICATION_ID, build(request, starting = false, paused = paused))
+    fun update(request: SpeechRequest, named: Boolean, paused: Boolean, starting: Boolean = false) {
+        manager.notify(BOOK_SPEECH_NOTIFICATION_ID, build(request, named, starting, paused))
     }
 
     fun clear() {

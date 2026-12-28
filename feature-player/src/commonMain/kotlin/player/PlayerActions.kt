@@ -79,6 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.playingMasked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -274,7 +275,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
         }
         Box {
             RoundAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { more = true })
-            ItemMenu(more, { more = false }, n.item, host.menu, extra = listOfNotNull(otherFormat, watchAction), creatorLink = false)
+            ItemMenu(more, { more = false }, n.item, host.menu, extra = listOfNotNull(otherFormat, watchAction), creatorLink = false, blurred = playingMasked(n))
         }
     }
 }

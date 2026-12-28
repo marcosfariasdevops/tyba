@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.SavepointCounter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -17,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
@@ -52,11 +54,13 @@ private const val PLAYLIST_BUNDLE = """globalThis.extension = {
     return m ? { id: m[1], title: "Remote " + m[1], url } : null;
   },
   async playlist(pid, cursor) {
-    const ids = (store.get("ids") ?? "a,b,c").split(",");
+    if (store.get("down")) throw new Error("source is down");
+    const ids = (store.get("ids") ?? "a,b,c").split(",").filter(Boolean);
     const creators = JSON.parse(store.get("cr") ?? "{}");
+    const extra = JSON.parse(store.get("x") ?? "{}");
     const half = Math.ceil(ids.length / 2);
     const page = cursor ? ids.slice(half) : ids.slice(0, half);
-    return { items: page.map((id) => ({ id, type: "video", title: id.toUpperCase(), url: "https://e/" + id, creator: creators[id] })), nextCursor: cursor || ids.length <= half ? undefined : "p2" };
+    return { items: page.map((id) => ({ id, type: "video", title: id.toUpperCase(), url: "https://e/" + id, creator: creators[id], ...extra[id] })), nextCursor: cursor || ids.length <= half ? undefined : "p2" };
   } };"""
 
 private const val OLD_BUNDLE = """globalThis.extension = { async search(q) { return { items: [] }; } };"""
@@ -202,6 +206,174 @@ class SyncedPlaylistsTest {
         assertEquals(listOf("D", "B"), lib.titles(id))
         assertEquals(addedB, lib.playlistRepository.playlistEntries(id).first().first { it.itemId == "b" }.addedAtMillis)
         assertEquals(now, lib.db.playlists().get(id)!!.syncedAtMillis)
+    }
+
+    private suspend fun TestGraph.setExtra(json: String) = db.extensions().putStore(StoredValue("p.ext", "x", json))
+
+    private suspend fun TestGraph.import(): Long = playlistRepository.addSyncedPlaylist("p.ext", playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
+
+    /** The log entries of playlist items written after [seq], which is what peers are sent. */
+    private suspend fun SyncStore.itemsAfter(seq: Long) = after(seq, "peer", 1_000).filter { it.table == "playlist_items" }
+
+    private suspend fun TestGraph.shownSyncedAt(id: Long) = playlistRepository.playlists().first().first { it.playlist.id == id }.playlist.syncedAtMillis
+
+    private val everyField = """{"b":{"creator":{"id":"U1","name":"One"},"thumbnail":"https://e/b.jpg","thumbnails":[{"url":"https://e/b.jpg","width":320}],
+        "durationSeconds":61,"contentRating":"safe","kind":"series","entry":{"seriesId":"s","seriesTitle":"S","number":2.5}}}"""
+
+    @Test fun aSyncThatFindsNothingNewWritesNoItemAndSendsNone() = runTest {
+        val lib = graph()
+        val store = SyncStore(lib.db) { now }.also { it.start("me") }
+        lib.setExtra(everyField)
+        val id = lib.import()
+        val stored = lib.db.playlists().entries(id)
+        val seq = store.lastSeq()
+        now += SYNC_EVERY_MILLIS
+
+        lib.playlistRepository.syncPlaylist(id)
+
+        assertEquals(emptyList(), store.itemsAfter(seq))
+        assertEquals(stored, lib.db.playlists().entries(id))
+        // why: nothing at all is logged, or the playlist's row would beat a peer's deletion of it; the time is this device's own
+        assertEquals(seq, store.lastSeq())
+        assertEquals(now, lib.shownSyncedAt(id))
+        lib.setRemote("z")
+        lib.playlistRepository.syncDuePlaylists()
+        assertEquals(listOf("A", "B", "C"), lib.titles(id))
+    }
+
+    @Test fun anyChangeAtTheSourceIsStored() = runTest {
+        val lib = graph()
+        val id = lib.import()
+        suspend fun synced(): List<PlaylistEntry> {
+            now += SYNC_EVERY_MILLIS
+            lib.playlistRepository.syncPlaylist(id)
+            return lib.db.playlists().entries(id)
+        }
+        var before = lib.db.playlists().entries(id)
+        // why: a thumbnail address that rotates, a new one behind the same path, a size, a title, a length and an entry number are all updates
+        val changes = listOf(
+            """{"a":{"thumbnail":"https://e/a.jpg?sig=1"}}""",
+            """{"a":{"thumbnail":"https://e/a.jpg?sig=2"}}""",
+            """{"a":{"thumbnail":"https://e/a.jpg?sig=2","thumbnails":[{"url":"https://e/a-s.jpg","width":320}]}}""",
+            """{"a":{"title":"New"}}""",
+            """{"a":{"title":"New","durationSeconds":9}}""",
+            """{"a":{"title":"New","durationSeconds":9,"entry":{"seriesId":"s","seriesTitle":"S","number":1}}}""",
+        )
+        for (change in changes) {
+            lib.setExtra(change)
+            val after = synced()
+            assertTrue(after != before, change)
+            assertEquals(before.map { it.addedAtMillis }, after.map { it.addedAtMillis }, change)
+            before = after
+        }
+        for (ids in listOf("b,a,c", "b,a", "b,a,d")) {
+            lib.setRemote(ids)
+            assertEquals(ids.split(","), synced().map { it.itemId })
+        }
+    }
+
+    // why: a type turned back on after the tombstone lifetime holds rows back unsent, and writing them again from the source is what settles them
+    @Test fun aSyncSettlesItemsThatAreHeldBackFromPeers() = runTest {
+        val lib = graph()
+        val store = SyncStore(lib.db) { now }.also { it.start("me") }
+        val id = lib.import()
+        for (hold in listOf<suspend () -> Unit>({ store.distrust(setOf("playlist_items")) }, {
+            store.distrust(setOf("playlist_items"))
+            store.settleDistrusted(setOf("playlist_items"), "peer")
+        })) {
+            hold()
+            val seq = store.lastSeq()
+            assertEquals(emptyList(), store.itemsAfter(0))
+            now += SYNC_EVERY_MILLIS
+
+            lib.playlistRepository.syncPlaylist(id)
+
+            assertEquals(3, store.itemsAfter(seq).count { !it.deleted })
+        }
+    }
+
+    /** This device runs [act] after a peer deleted the playlist and before the two exchange; either may pull first. Returns both, converged. */
+    private suspend fun peerDeletesBefore(peerPullsFirst: Boolean, act: suspend TestGraph.(Long) -> Unit): Pair<Long, List<TestGraph>> {
+        val tables = setOf("playlists", "playlist_items")
+        val here = graph()
+        val peer = graph()
+        val mine = SyncStore(here.db).also { it.start("here") }
+        val theirs = SyncStore(peer.db).also { it.start("peer") }
+        val id = here.import()
+        theirs.apply(mine.after(0, "peer", tables = tables))
+        val sentToPeer = mine.lastSeq()
+        val sentHere = theirs.lastSeq()
+        peer.playlistRepository.deletePlaylist(id)
+        now += SYNC_EVERY_MILLIS
+        here.act(id)
+
+        suspend fun peerPulls() = theirs.apply(mine.after(sentToPeer, "peer", tables = tables))
+        suspend fun herePulls() = mine.apply(theirs.after(sentHere, "here", tables = tables))
+        if (peerPullsFirst) {
+            peerPulls()
+            herePulls()
+        } else {
+            herePulls()
+            peerPulls()
+        }
+        return id to listOf(here, peer)
+    }
+
+    // why: the peer deleted the playlist, and this device syncs it with its source before the two exchange
+    @Test fun aPeersDeletionWinsOverASyncThatFoundNothingNewInEitherPullOrder() = runTest {
+        for (peerPullsFirst in listOf(true, false)) {
+            val (id, both) = peerDeletesBefore(peerPullsFirst) { playlistRepository.syncPlaylist(it) }
+            for (lib in both) {
+                assertNull(lib.db.playlists().get(id), "peer pulls first: $peerPullsFirst")
+                assertEquals(emptyList(), lib.db.playlists().entries(id), "peer pulls first: $peerPullsFirst")
+            }
+        }
+    }
+
+    // why: saving it again with another channel name changes the playlist's row, which beats the deletion, so its items must too
+    @Test fun aSaveThatChangesTheRowKeepsItsItemsAgainstAPeersDeletion() = runTest {
+        for (peerPullsFirst in listOf(true, false)) {
+            val (id, both) = peerDeletesBefore(peerPullsFirst) {
+                playlistRepository.addSyncedPlaylist("p.ext", playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second.copy(creator = chan))
+            }
+            for (lib in both) assertEquals(listOf("a", "b", "c"), lib.db.playlists().entries(id).map { it.itemId }, "peer pulls first: $peerPullsFirst")
+        }
+    }
+
+    @Test fun anEarlierCheckDoesNotStandForARowWrittenSince() = runTest {
+        val lib = graph()
+        val id = lib.import()
+        now += SYNC_EVERY_MILLIS
+        lib.playlistRepository.syncPlaylist(id)
+        assertEquals(now, lib.shownSyncedAt(id))
+        // why: a peer's write or a restore brings the row with its own time
+        lib.db.playlists().setSynced(id, 5)
+        assertEquals(5, lib.shownSyncedAt(id))
+
+        lib.db.playlists().setSynced(id, now - SYNC_EVERY_MILLIS)
+        lib.playlistRepository.syncPlaylist(id)
+        lib.playlistRepository.deletePlaylist(id)
+        lib.db.extensions().putStore(StoredValue("p.ext", "down", "1"))
+        assertFailsWith<Exception> { lib.import() }
+        assertNull(lib.shownSyncedAt(id))
+        lib.db.extensions().putStore(StoredValue("p.ext", "down", ""))
+        lib.playlistRepository.syncDuePlaylists()
+        assertEquals(listOf("A", "B", "C"), lib.titles(id))
+    }
+
+    @Test fun anEmptyPlaylistIsMarkedSyncedAndSettledWhenItsRowIsHeldBack() = runTest {
+        val lib = graph()
+        val store = SyncStore(lib.db) { now }.also { it.start("me") }
+        lib.setRemote("")
+        val id = lib.import()
+        assertEquals(now, lib.db.playlists().get(id)!!.syncedAtMillis)
+        store.distrust(setOf("playlists"))
+        val seq = store.lastSeq()
+        now += SYNC_EVERY_MILLIS
+
+        lib.playlistRepository.syncPlaylist(id)
+
+        assertEquals(listOf("playlists"), store.after(seq, "peer", 1_000).map { it.table })
     }
 
     @Test fun cloneIsAnEditableCopy() = runTest {

@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,11 +60,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
@@ -72,8 +76,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.Volume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
@@ -83,8 +88,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.CoverViewer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageTitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PageTitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SelectionActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
@@ -93,14 +101,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfWords
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorksNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.incomplete
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.keptImageModel
@@ -110,19 +116,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberAiTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCoverPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSeriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguageChipState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.seriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleLanguageInput
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.wideNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailContents
@@ -152,8 +160,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.OtherFiles
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.RemoveTorrentDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentWait
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.AddToListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.lists
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_toc
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
@@ -161,7 +171,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
@@ -202,7 +211,18 @@ internal fun SeriesScreen(
     val kept = keptLanguagesFor(keptStored, Locale.current.toLanguageTag())
     val series = info?.series
     val titleLanguage = rememberTitleLanguage(viewModel.titleLanguages, route.source, series, kept)
-    val chipState = rememberTitleLanguageChipState()
+    val texts = rememberAiTexts(
+        route.source,
+        route.seriesId,
+        TextVariantKind.SERIES,
+        remember(series) { series?.titleLanguageInput() },
+        titleLanguage,
+        sourceLabel(route.source, settings.sources.installed.orEmpty()),
+        remember(series) { series?.let { WorkInfo(it.type, it.poster, it.url, it.contentRating, creatorId = it.creator?.id, creatorName = it.creator?.name) } },
+        visible = state.visibility(route.source) == ContentVisibility.SHOW,
+    )
+    // why: who asks for the title of a work wants its list too, where titles are translated on demand
+    var asked by rememberSaveable(route) { mutableStateOf(false) }
     val scale = settings.scale
     val items = SeriesItemsUi(state.items.statuses, viewModel.menu, viewModel::sfwOff, state.items.covers, viewModel::setOwnCover)
     val body = rememberSeriesBody(viewModel.sections, items, route.source, route.seriesId, info, state.reload, tracked?.type, selectable = true, pending = state.items.pending, continuing = state.continuing?.item?.itemId) { viewModel.settled() }
@@ -262,9 +282,7 @@ internal fun SeriesScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        // why: docs/ui.md, the page can be a detail pane, so its bar follows the page's own size class: below medium the chip's More languages button is in the overflow
-        val chipMoreInline = paneSizeClass(width).atLeastMedium
-        // why: the bar is over the contents alone where the page has its header beside them, so it holds their tools
+        // why: docs/ui.md, the page can be a detail pane, so its bar follows the page's own size class: the bar is over the contents alone where the page has its header beside them, so it holds their tools
         val beside = paneSizeClass(width).atLeastExpanded
         val page = rememberDetailPageState()
         val scroll = rememberBarScroll(BarKind.Small)
@@ -273,13 +291,13 @@ internal fun SeriesScreen(
             state,
             body,
             titleLanguage,
+            SeriesTexts(texts) { asked = true },
             SeriesDetailEvents(
                 play = onPlay,
                 carryOn = carryOn.takeUnless { carryingOn.busy },
                 show = viewModel::show,
                 volume = { volumeDialog = it },
                 pickCover = pickCover,
-                moreLanguages = { chipState.pickerOpen = true }.takeIf { titleLanguage.visible && titleLanguage.moreLanguages.isNotEmpty() && !chipMoreInline },
                 notify = viewModel::setNotify,
                 inInbox = viewModel::setShowInInbox,
                 linkTracker = viewModel::linkTracker,
@@ -345,41 +363,40 @@ internal fun SeriesScreen(
             sections = sections,
             loading = body.loadingEntries && !filesUnknown,
         )
-        DetailPage(
-            detail,
-            "series",
-            viewModel::sfwOff,
-            bar = { bar ->
-                Column {
-                    if (shelfState != null && shelfState.selected.isNotEmpty()) {
-                        ChapterSelectionBar(body.words, shelfState.selectedEntries, { body.shelf?.clearSelection() }, select)
-                    } else {
-                        AppBar(bar.title, onBack = onBack, scroll = scroll, container = bar.container) {
-                            if (titleLanguage.visible) {
-                                TitleLanguageChip(titleLanguage, Modifier.padding(start = Spacing.sm), chipState, showMoreButton = chipMoreInline)
+        CompositionLocalProvider(LocalPageTitles provides PageTitles(original = texts.title?.state?.original == true, asked = asked)) {
+            DetailPage(
+                detail,
+                "series",
+                viewModel::sfwOff,
+                bar = { bar ->
+                    Column {
+                        if (shelfState != null && shelfState.selected.isNotEmpty()) {
+                            ChapterSelectionBar(body.words, shelfState.selectedEntries, { body.shelf?.clearSelection() }, select)
+                        } else {
+                            AppBar(bar.title, onBack = onBack, scroll = scroll, container = bar.container) {
+                                series?.takeIf { it.languages.size >= 2 }?.let { s ->
+                                    WorkLanguagesAction(s, settings.workLanguages, settings.readingLanguages) { tags -> viewModel.pickLanguages(s, tags) }
+                                }
+                                if (!body.shelved && !body.audio) ViewAction(LayoutScreen.SERIES, settings.density, width, viewModel::setDensity)
+                                if (bar.beside && !isBook) ShelfTools(body, volumeActions, bar.rating) { scope.launch { page.contentsGrid.animateScrollToItem(0) } }
+                                bar.actions()
                             }
-                            series?.takeIf { it.languages.size >= 2 }?.let { s ->
-                                WorkLanguagesAction(s, settings.workLanguages, settings.readingLanguages) { tags -> viewModel.pickLanguages(s, tags) }
-                            }
-                            if (!body.shelved && !body.audio) ViewAction(LayoutScreen.SERIES, settings.density, width, viewModel::setDensity)
-                            if (bar.beside && !isBook) ShelfTools(body, volumeActions, bar.rating) { scope.launch { page.contentsGrid.animateScrollToItem(0) } }
-                            bar.actions()
                         }
+                        LoadingBar(refreshing)
                     }
-                    LoadingBar(refreshing)
-                }
-            },
-            barScroll = scroll,
-            state = page,
-            contents = contents,
-            refreshing = refreshing,
-            onRefresh = viewModel::refresh,
-        )
+                },
+                barScroll = scroll,
+                state = page,
+                contents = contents,
+                refreshing = refreshing,
+                onRefresh = viewModel::refresh,
+            )
+        }
     }
 
     VolumeDialogs(viewModel.volumeEvents, body, volumeDialog) { volumeDialog = it }
     val blurred = state.blurred(route.source)
-    val name = (series?.title ?: route.title.orEmpty()).let { if (blurred) it.masked() else it }
+    val name = (texts.title?.shown ?: series?.title ?: route.title.orEmpty()).let { if (blurred) it.masked() else it }
     if (state.shows(SeriesDialog.COVER) && !blurred) {
         CoverViewer(
             cover,
@@ -410,18 +427,24 @@ internal fun SeriesScreen(
     }
     if (state.shows(SeriesDialog.EDIT)) {
         series?.let { s ->
-            val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).toString() }
+            val today = remember { Clock.System.todayIn(systemTimeZone()).toString() }
             LibraryDialog(
                 tracked ?: viewModel.newWork(s),
                 scale = scale,
                 today = today,
-                tags = trackTags(state.allTracked),
+                tags = state.listNames,
                 onSave = viewModel::save,
                 onRemove = if (tracked != null) ({ viewModel.show(SeriesDialog.REMOVE_TRACKING) }) else null,
                 onDismiss = { viewModel.hide(SeriesDialog.EDIT) },
                 masked = blurred,
             )
         }
+    }
+    if (state.shows(SeriesDialog.LISTS)) {
+        val gate = LocalContentGate.current
+        val lists = remember(state.library, gate) { state.library?.lists(gate) }
+        val row = tracked ?: series?.let(viewModel::newWork)
+        if (lists != null && row != null) AddToListDialog(lists, tracked?.tagList.orEmpty().toSet(), { list, on -> viewModel.setInList(row, list, on) }, { viewModel.addToNewList(row, it) }) { viewModel.hide(SeriesDialog.LISTS) }
     }
     if (state.shows(SeriesDialog.REMOVE_TRACKING)) {
         ConfirmDialog(

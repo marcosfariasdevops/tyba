@@ -43,9 +43,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.gitlab.marcosfariasdev.tyba.book.AndroidBookReadAloud
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.screenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderOrientation
@@ -80,6 +82,12 @@ class AndroidPlayerPlatform internal constructor(
     override val engine = media3
     internal val speech by lazy { AndroidBookReadAloud(context) }
     override val bookReadAloud: BookReadAloud get() = speech
+
+    /** Keeps what the app says outside itself (the media session, the lock screen, the read-aloud notification) to what [gate] lets it name; [playing] is what the player has on. */
+    internal fun follow(gate: ContentGate, playing: NowPlaying?) {
+        media3.follow(gate, playing)
+        speech.follow(gate)
+    }
 
     private val androidWindow = AndroidWindowMode()
     override val windowMode: WindowMode = androidWindow

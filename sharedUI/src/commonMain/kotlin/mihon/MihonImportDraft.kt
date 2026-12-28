@@ -16,7 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.defaultCategoryTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
 import org.jetbrains.compose.resources.StringResource
 
-/** What the Mihon mapping screen edits (docs/backup.md), before anything is written. [extensions]: what a source can go to; [tags]: the tags in use. */
+/** What the Mihon mapping screen edits (docs/backup.md), before anything is written. [extensions]: what a source can go to; [tags]: the names of the user's lists. */
 internal class MihonImportDraft(val preview: MihonPreview, val extensions: List<ImportExtension>, val tags: List<String>) {
     /** The fetched source lists, null until the user agreed to fetch them. */
     var hosts: SourceHosts? by mutableStateOf(null)

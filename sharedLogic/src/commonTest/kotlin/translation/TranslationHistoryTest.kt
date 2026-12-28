@@ -16,8 +16,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TranslationHistoryTest {
-    @Test fun historyAndCacheAreLocalAndExcludedFromBackup() {
-        for (name in listOf("translation_history", "translation_cache")) {
+    @Test fun historyCacheAndUsageAreLocalAndExcludedFromBackup() {
+        for (name in listOf("translation_history", "translation_cache", "translation_usage")) {
             val table = Tables.all.single { it.name == name }
             assertTrue(table.backup is BackupRole.Left)
             assertTrue(table.sync is SyncRole.Local)
@@ -28,7 +28,7 @@ class TranslationHistoryTest {
         val db = Room.databaseBuilder<TybaDatabase>(tempFile("translation", ".db", exists = false).toString()).tyba()
         try {
             val dao = db.translationHistory()
-            val first = TranslationHistory("one", "source", "work", "series", "title", "Original", "Source text", "ja", "en", 100, "provider", "model", "alias", "version", "Translated")
+            val first = TranslationHistory("one", "source", "work", "series", "title", "Original", "Source text", "ja", "en", 100, "provider", "model", "alias", "version", "Translated", "p1")
             val second = first.copy(id = "two", createdAtMillis = 101, model = "new model", credentialAlias = null, credentialVersion = null, result = "Again")
             assertFailsWith<IllegalArgumentException> { first.copy(credentialVersion = null) }
             assertFailsWith<IllegalArgumentException> { first.copy(credentialAlias = null) }
@@ -43,7 +43,7 @@ class TranslationHistoryTest {
             dao.record(second, "cache-key")
             assertEquals(second, dao.cached("cache-key"))
             assertEquals(listOf(second, first), dao.page(limit = 10, offset = 0))
-            assertEquals(listOf(first), dao.page(provider = "provider", field = "title", sourceLanguage = "ja", limit = 1, offset = 1))
+            assertEquals(listOf(first), dao.page(providerId = "p1", field = "title", limit = 1, offset = 1))
             assertEquals(listOf(second), dao.page(model = "new model", afterMillis = 101, beforeMillis = 101, title = "Original", limit = 10, offset = 0))
             assertEquals(listOf(first), dao.page(credentialAlias = "alias", limit = 10, offset = 0))
             assertEquals(emptyList(), dao.page(title = "missing", limit = 10, offset = 0))

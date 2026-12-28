@@ -116,9 +116,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.nameMasked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownPreviews
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete
@@ -153,6 +158,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_count
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_create
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_new
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -242,12 +248,14 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
 
     // why: the dialog PlaylistsUiState.dialog names, over either page
     val close = { viewModel.showDialog(null) }
+    val masked = summaries.orEmpty().filter { it.nameMasked() }.mapTo(HashSet()) { it.playlist.id }
     when (val dialog = state.dialog) {
         null -> Unit
 
         is PlaylistDialog.Clone -> PlaylistNameDialog(
             stringResource(Res.string.playlists_clone),
-            stringResource(Res.string.playlists_clone_name, playlistLabel(dialog.playlist)),
+            // why: the copy takes the name in the field, which dots would become
+            if (dialog.playlist.id in masked) "" else stringResource(Res.string.playlists_clone_name, playlistLabel(dialog.playlist)),
             stringResource(CoreRes.string.playlists_create),
             Icons.Default.Add,
             { name -> viewModel.clone(dialog.playlist, name) },
@@ -284,6 +292,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
 
         is PlaylistDialog.PickFolders -> FoldersDialog(
             dialog.playlist,
+            dialog.playlist.id in masked,
             state.folders,
             { f, on -> viewModel.setInFolder(f, dialog.playlist, on) },
             { name -> viewModel.createFolderFor(dialog.playlist, name) },
@@ -318,7 +327,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         )
 
         is PlaylistDialog.Delete -> ConfirmDialog(
-            title = stringResource(Res.string.playlists_delete_title, dialog.playlist.name),
+            title = stringResource(Res.string.playlists_delete_title, if (dialog.playlist.id in masked) dialog.playlist.name.masked() else dialog.playlist.name),
             text = stringResource(Res.string.playlists_delete_body),
             confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
@@ -347,30 +356,32 @@ internal fun PlaylistGrid(state: LazyGridState, columns: Int, content: LazyGridS
 @Composable
 private fun PlaylistCard(s: PlaylistSummary, sources: InstalledSources, onClick: () -> Unit, menu: PlaylistMenuActions) = ContextMenuBox({ PlaylistMenuItems(s.playlist, menu, it) }) { right ->
     CollectionCard(
-        playlistLabel(s.playlist),
+        s.shownLabel(),
         playlistLine(s),
         playlistDescription(s),
         onClick,
         right.testTag("playlist-card"),
         art = { PlaylistArt(s, sources, it) },
         trailing = { PlaylistMenu(s.playlist, menu, it) },
+        blurred = s.nameMasked(),
     )
 }
 
 @Composable
 private fun PlaylistRow(s: PlaylistSummary, sources: InstalledSources, onClick: () -> Unit, menu: PlaylistMenuActions) = ContextMenuBox({ PlaylistMenuItems(s.playlist, menu, it) }) { right ->
     CollectionRow(
-        playlistLabel(s.playlist),
+        s.shownLabel(),
         playlistLine(s),
         playlistDescription(s),
         onClick,
         right.testTag("playlist-row"),
         art = { PlaylistArt(s, sources, it) },
         trailing = { PlaylistMenu(s.playlist, menu, it) },
+        blurred = s.nameMasked(),
     )
 }
 
-/** A card of the playlists grid: [art] at 16:9, a title, one line and an optional [trailing] button; [description] is what a screen reader says. */
+/** A card of the playlists grid: [art] at 16:9, a title, one line and an optional [trailing] button; [description] is what a screen reader says. [blurred] blurs the title, which the caller has masked. */
 @Composable
 internal fun CollectionCard(
     title: String,
@@ -380,6 +391,7 @@ internal fun CollectionCard(
     modifier: Modifier = Modifier,
     art: @Composable (Modifier) -> Unit,
     trailing: (@Composable (Modifier) -> Unit)? = null,
+    blurred: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Column(
@@ -389,7 +401,7 @@ internal fun CollectionCard(
         art(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.large))
         Row(Modifier.padding(top = Spacing.sm)) {
             Column(Modifier.weight(1f).clearAndSetSemantics {}) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card, as in MediaCard
@@ -444,11 +456,12 @@ internal fun CollectionRow(
     modifier: Modifier = Modifier,
     art: @Composable (Modifier) -> Unit,
     trailing: (@Composable (Modifier) -> Unit)? = null,
+    blurred: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClick = onClick).collectionSemantics(description)) {
         ListItem(
-            headlineContent = { Text(title, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            headlineContent = { Text(title, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
             supportingContent = { Text(line, Modifier.clearAndSetSemantics {}, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingContent = { art(Modifier.width(Sizes.rowThumbnail).clearAndSetSemantics {}.aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.medium)) },
@@ -465,11 +478,11 @@ private fun Modifier.collectionSemantics(description: String): Modifier = semant
 }
 
 @Composable
-private fun playlistDescription(s: PlaylistSummary): String = "${playlistLabel(s.playlist)}, ${stringResource(CoreRes.string.playlists_count, s.count)}"
+private fun playlistDescription(s: PlaylistSummary): String = "${if (s.nameMasked()) stringResource(CoreRes.string.sfw_blurred) else playlistLabel(s.playlist)}, ${stringResource(CoreRes.string.playlists_count, s.count)}"
 
 @Composable
 private fun playlistLine(s: PlaylistSummary): String {
-    val creators = s.previews.mapNotNull { it.creatorName }.distinct()
+    val creators = s.shownPreviews().mapNotNull { it.creatorName }.distinct()
     val line = if (creators.isEmpty()) stringResource(CoreRes.string.playlists_count, s.count) else creators.joinToString(" · ")
     return when {
         s.playlist.synced -> stringResource(Res.string.playlists_synced) + " · " + line
@@ -542,11 +555,11 @@ private fun FolderChips(folders: List<FolderSummary>, picked: FolderSummary?, on
 
 /** Ticks the folders [p] is in; a new folder typed at the bottom is created with [p] in it. */
 @Composable
-private fun FoldersDialog(p: Playlist, folders: List<FolderSummary>, onToggle: (Long, Boolean) -> Unit, onCreate: (String) -> Unit, onDismiss: () -> Unit) {
+private fun FoldersDialog(p: Playlist, masked: Boolean, folders: List<FolderSummary>, onToggle: (Long, Boolean) -> Unit, onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.folders_pick_title, playlistLabel(p))) },
+        title = { Text(stringResource(Res.string.folders_pick_title, playlistLabel(p).let { if (masked) it.masked() else it })) },
         text = {
             Column {
                 if (folders.isEmpty()) Text(stringResource(Res.string.folders_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -592,9 +605,7 @@ internal fun playlistIcon(b: BuiltinPlaylist?): ImageVector = when (b) {
 }
 
 @Composable
-private fun PlaylistMosaic(s: PlaylistSummary) = Mosaic(
-    s.previews.map { it.thumbnail },
-    playlistIcon(s.playlist.builtin),
-    Modifier.fillMaxSize(),
-    s.previews.map { it.source },
-)
+private fun PlaylistMosaic(s: PlaylistSummary) {
+    val previews = s.shownPreviews()
+    Mosaic(previews.map { it.thumbnail }, playlistIcon(s.playlist.builtin), Modifier.fillMaxSize(), previews.map { it.source })
+}

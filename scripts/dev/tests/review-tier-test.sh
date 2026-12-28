@@ -276,6 +276,7 @@ pr_view "$c2" "[$(review_json me standard "$c1")]"
 gh_rule 0 'pr edit 9 *' "true"
 out=$(sh "$tier" --pr 9 2> /dev/null) || true
 expect "an unreadable path keeps the round at the tier" has "$out" "review=standard"
+expect "an unreadable path names no commit" ! has "$out" "since="
 # A force push: the reviewed commit exists, but is no longer on the branch
 new_repo
 git checkout -q -b feat/9-x

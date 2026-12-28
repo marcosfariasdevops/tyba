@@ -143,7 +143,7 @@ export function makeKit(penpot, colors, theme = "dark") {
     if (p) H.put(p, g, x, y);
     return g;
   };
-  H.chip = (row, label, st, trail) => {
+  H.chip = (row, label, st, trail, lead) => {
     const c = penpot.createBoard();
     c.name = "chip/" + label;
     c.resize(80, 32);
@@ -164,11 +164,12 @@ export function makeKit(penpot, colors, theme = "dark") {
     f.dir = "row";
     f.alignItems = "center";
     f.columnGap = 6;
-    f.leftPadding = st && !trail ? 8 : 12;
+    f.leftPadding = lead || (st && !trail) ? 8 : 12;
     f.rightPadding = trail ? 8 : 12;
     f.horizontalSizing = "auto";
     f.verticalSizing = "fix";
-    if (st && !trail) c.appendChild(H.icon(null, st === "in" ? "check" : "eye", 0, 0, 18, col[1]));
+    if (lead) c.appendChild(H.icon(null, lead, 0, 0, 18, col[1]));
+    else if (st && !trail) c.appendChild(H.icon(null, st === "in" ? "check" : "eye", 0, 0, 18, col[1]));
     c.appendChild(H.text(null, label, 0, 0, 14, 500, col[1], { lh: 20, strike: st === "out" && !trail }));
     if (trail) c.appendChild(H.icon(null, trail, 0, 0, 18, col[1]));
     row.appendChild(c);

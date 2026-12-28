@@ -44,8 +44,9 @@ private const val CHILD_EXIT_WAIT_MILLIS = 2_000L
 
 /**
  * A [Tunnel] that runs the `wireproxy` binary (ADR 0009). [binary] finds it, [workDir] holds the config file on Windows while it starts, and [resolve]
- * looks up the server's endpoint name, because the binary has no resolver configuration on Android. [logFile] is where each run's
- * output goes ([WireproxyOutputLog]); null keeps none. [readyTimeoutMillis] is how long a start waits for the health check.
+ * looks up the server's endpoint name, because the binary has no resolver configuration on Android. [logFile] is where the output
+ * goes ([WireproxyOutputLog]), of the last run and the runs with no answer just before it; null keeps none. [readyTimeoutMillis] is how
+ * long a start waits for the health check.
  */
 public class WireproxyTunnel(
     private val binary: () -> File?,
@@ -60,6 +61,9 @@ public class WireproxyTunnel(
     @Volatile private var process: Process? = null
 
     @Volatile private var port: Int? = null
+
+    // why: a server with no answer is tried again on its other ports, each a run of its own, and the log has to tell what each port did
+    private var unanswered = false
 
     override val available: Boolean get() = binary()?.canExecute() == true
 
@@ -112,9 +116,12 @@ public class WireproxyTunnel(
             }
             process = proc
             hook
+            val continued = unanswered
+            unanswered = false
             val tail = ArrayDeque<String>()
             val reader = thread(isDaemon = true, name = "wireproxy-output") {
-                WireproxyOutputLog(logFile()).use { log ->
+                WireproxyOutputLog(logFile(), continued = continued).use { log ->
+                    log.line("Server port ${server.peer.endpointPort}")
                     try {
                         proc.inputStream.bufferedReader().forEachLine { line ->
                             synchronized(tail) {
@@ -135,7 +142,10 @@ public class WireproxyTunnel(
                     runInterruptible { reader.join(OUTPUT_DRAIN_MILLIS) }
                     throw TunnelDownException(synchronized(tail) { tail.lastOrNull() } ?: "wireproxy stopped")
                 }
-                if (System.nanoTime() > deadline) throw TunnelNoAnswerException("No answer from ${server.name} on port ${server.peer.endpointPort}")
+                if (System.nanoTime() > deadline) {
+                    unanswered = true
+                    throw TunnelNoAnswerException("No answer from ${server.name} on port ${server.peer.endpointPort}")
+                }
                 delay(READY_POLL_MILLIS)
             }
             port = socksPort

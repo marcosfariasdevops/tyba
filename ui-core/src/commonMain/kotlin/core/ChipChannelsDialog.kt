@@ -47,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HeldType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
@@ -168,6 +169,8 @@ fun ChipChannelsDialog(
             }.sortedBy { it.name.lowercase() }
         }
     }
+    val gate = LocalContentGate.current
+    val left = remember(channels, gate) { channels.filter { gate.visibility(it) != ContentVisibility.HIDE } }
     val multiSource = remember(all) { all != null && all.subscriptions.map { it.source }.distinct().size > 1 }
     val installed = all?.extensions.orEmpty()
     val title = titleOverride ?: when (target) {
@@ -227,15 +230,16 @@ fun ChipChannelsDialog(
             )
         } else {
             LazyColumn {
-                items(channels, key = { "${it.source}/${it.creatorId}" }) { sub ->
+                items(left, key = { "${it.source}/${it.creatorId}" }) { sub ->
+                    val shown = gate.drawn(sub)
                     ListItem(
-                        headlineContent = { Text(sub.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        headlineContent = { Text(shown.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = if (!multiSource) {
                             null
                         } else {
                             { Text(sourceLabel(sub.source, installed), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         },
-                        leadingContent = { Avatar(sub.name, sub.avatar, Sizes.avatar, source = sub.source) },
+                        leadingContent = { Avatar(shown.name, shown.avatar, Sizes.avatar, source = sub.source) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClickLabel = openLabel, role = Role.Button) {
                             onDismiss()
@@ -243,6 +247,7 @@ fun ChipChannelsDialog(
                         },
                     )
                 }
+                if (left.size < channels.size) item(key = "left-out") { LeftOutNote(channels.size - left.size, Modifier.padding(vertical = Spacing.sm)) }
             }
         }
     }

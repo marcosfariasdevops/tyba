@@ -1,13 +1,18 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
@@ -143,6 +148,29 @@ class TunnelControlProviderTest {
         assertEquals(TunnelState.Up("ca-2"), lib.tunnelControl.state.value)
         assertEquals(listOf(1194, 1194), tunnel.configs.map { it.peer.endpointPort })
         assertEquals(1194, lib.prefs.prefValue(TunnelWindscribePortPref))
+    }
+
+    // why: the store's rows stop before the account changes, so the start is not cancelled and reaches the write that the change must stop
+    @Test fun `a port that answers for an account replaced meanwhile is not kept`() = runBlocking {
+        val lib = TestGraph(testDatabase())
+        val rows = CoroutineScope(SupervisorJob() + lib.ioDispatcher)
+        val prefs = PrefStore(lib.db, rows)
+        val fake = FakeTunnel().apply { noAnswerPorts = setOf(443) }
+        val replacing = object : Tunnel by fake {
+            override suspend fun start(server: WireGuardConfig): TunnelRoute = fake.start(server).also {
+                rows.coroutineContext.job.cancelAndJoin()
+                prefs.set(TunnelProviderPref, account.copy(addresses = listOf("10.0.0.3/32"), port = 443))
+            }
+        }
+        val control = TunnelControl(prefs, lib.http, lib.scope, lib.clock, replacing, lib.network)
+        prefs.set(TunnelProviderPref, account.copy(port = 443))
+        prefs.set(TunnelRelaysPref, relays)
+        prefs.set(TunnelSourcePref, TunnelSource.PROVIDER)
+        prefs.set(TunnelOnPref, true)
+        control.start()
+        control.reach { it == TunnelState.Up("ca-1") }
+        assertEquals(listOf(443, 80), fake.configs.map { it.peer.endpointPort })
+        assertEquals(0, prefs.prefValue(TunnelWindscribePortPref))
     }
 
     @Test fun `a port that answered at once leaves the remembered port alone`() = runBlocking {

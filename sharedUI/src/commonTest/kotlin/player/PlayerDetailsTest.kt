@@ -83,7 +83,7 @@ class PlayerDetailsTest : UiTest() {
     @Composable
     private fun Details(graph: TestGraph, ui: (CommentThreads?) -> CommentsUi, fetch: (suspend (String?) -> Page<Comment>)?, now: NowPlaying, onComments: (() -> Unit)?) {
         val scope = rememberCoroutineScope()
-        val threads = fetch?.let { f -> remember { CommentThreads(scope, graph.channels.autoload(AutoloadList.COMMENTS), fetch = f) } }
+        val threads = fetch?.let { f -> remember { CommentThreads(scope, graph.prefs.pref(autoloadPref(AutoloadList.COMMENTS)), fetch = f) } }
         val page = rememberScrollState()
         val actions = remember { testItemActions(graph) }
         val host = PlayerActionsHost({}, { 0L }, { WatchControls.None }, scope, LocalNotices.current, remember { actions.menuEvents() }, remember { testLinkEvents(graph) }, actions::player)

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
@@ -313,6 +314,30 @@ class SeriesSectionsTest {
             assertEquals(2, shelfScopes.size)
             assertFalse(shelfScopes[0].isActive)
             assertTrue(shelfScopes[1].isActive)
+        }
+    }
+
+    @Test
+    fun aHeaderThatDiffersOnlyInItsTextKeepsTheShelf() {
+        Rig().run {
+            val comic = show.copy(type = ContentType.COMIC)
+            holder.show(comic)
+            holder.show(comic.copy(description = "New", ongoing = true))
+            assertEquals(1, shelfScopes.size)
+            assertTrue(shelfScopes[0].isActive)
+        }
+    }
+
+    @Test
+    fun aHeaderWithAnotherRatingAsksTheOpenSectionAgain() {
+        Rig().run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            holder.show(show.copy(description = "New"))
+            assertEquals(1, loadsOf("s1"))
+            holder.show(show.copy(contentRating = ContentRating.EROTICA))
+            until { it.pages["s1"]?.generation == 1 }
+            assertEquals(2, loadsOf("s1"))
         }
     }
 

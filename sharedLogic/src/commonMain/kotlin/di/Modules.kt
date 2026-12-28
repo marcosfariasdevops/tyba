@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedReads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedShares
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FirstFetches
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.Refresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RoomFeedHighlights
@@ -82,7 +83,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ChatTranslationEngine
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationHistories
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationProviders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationSender
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
@@ -96,7 +105,12 @@ import org.koin.dsl.module
 // why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
 // (`testGraph`) each build one that is never closed, so a shared module handed one test's repositories to the next
 public val repositoryModule: Module get() = module {
-    single { TranslationProvider(get(), ChatTranslationEngine(get(MediaHttpClient), get(LocalTranslationClient), get())) }
+    single<TranslationEngine> { ChatTranslationEngine(get(MediaHttpClient), get(LocalTranslationClient), get()) }
+    single { TranslationSender(get(), get(), get(), get(Clock)) }
+    single<TranslationProviders> { StoredTranslationProviders(get(), get(), get(), get(), get(Clock)) }
+    single<TranslationHistories> { StoredTranslationHistories(get(), get()) }
+    single<TranslationUsage> { StoredTranslationUsage(get(), get(), get(Clock)) }
+    single { MetadataTranslator(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<HistoryRepository> {
         RoomHistoryRepository(
             db = get(),
@@ -189,7 +203,8 @@ public val repositoryModule: Module get() = module {
     single<InboxRepository> { RoomInboxRepository(get(), get(), get(), get(BackgroundScope), get(DefaultDispatcher), get(Clock)) }
     single { SeriesFeed(get(), get(Clock), get(), get(), get(), get(), get()) }
     single { ComicArchives(get(CacheDir), get(IoDispatcher), get(Clock)) }
-    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single { FirstFetches(get(BackgroundScope)) }
+    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get(), get()) }
     single { RefreshState() }
@@ -209,6 +224,7 @@ public val repositoryModule: Module get() = module {
             inbox = get(),
             groups = get(),
             seriesFeed = get(),
+            firstFetches = get(),
             refreshState = get(),
             scope = get(BackgroundScope),
             clock = get(Clock),
@@ -226,7 +242,7 @@ public val repositoryModule: Module get() = module {
     single<FeedRepository> { RoomFeedRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<FeedShares> { RoomFeedShares(get(), get()) }
     single<FeedHighlights> { RoomFeedHighlights(get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
-    single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<PlaylistRepository> { RoomPlaylistRepository(get(), get(), get(), get(), get(), get(Clock)) }
     single { LinkResolver(get(), get(), get(BackgroundScope), get(DefaultDispatcher)) }
 }
@@ -252,6 +268,7 @@ public val downloadModule: Module get() = module {
             host = get(),
             scope = get(BackgroundScope),
             http = get(MediaHttpClient),
+            network = get(),
         )
     }
 }

@@ -6,6 +6,7 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 
 - The built-in downloader fetches the streams an extension resolved. Separate audio and video streams are muxed with ffmpeg on desktop, with the FFmpeg libraries of its player on iOS (`iosApp/Tyba/Remux.c`; both write Matroska, which takes any codec) and with the Media3 MP4 muxer on Android.
 - A stream that is only an HLS or DASH manifest downloads on desktop and iOS; on Android such an item is "Download unavailable".
+- A manifest download saves the best video under the asked height (among equals, the one with the best audio in its ffprobe program) and one audio: the best of all when more than one variant names it, else the best that only the video's program has, else the best in that program, else the best of all. So audio muxed into another variant, which would fetch all of that variant, is left.
 - An optional desktop setting may use a yt-dlp the user installed. Tyba never bundles it.
 - Files live in app storage, movable to an SD card or the desktop Videos folder. There is no re-encoding.
 - Each archived item costs a second fetch of the stream.
@@ -13,7 +14,7 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 - A file a stopped row still points at (an SD card put back) goes only once its replacement is there, also when the downloads move to another folder.
 - A file of a torrent goes through the same queue ([torrents](torrents.md#downloading-to-keep)): `DownloadManager` hands it to `TorrentDownloads` instead of resolving streams.
 - Downloads are not synced (rows are backed up, files are not).
-- Progress is written to the row up to twice a second per download, and per page of a chapter, so what is read while the app or its Android worker runs asks for no finished row: `DownloadManager.activeCount()` for the badge on Library, `running()` for Android's notification, `row()` for the actions of one item. `downloads()` returns every row with its stored details, for the screens that list them.
+- Progress is written to the row up to twice a second per download, and per page of a chapter, so what is read while the app or its Android worker runs asks for no finished row: `DownloadManager.activeCount()` for the badge on Library, `running()` for Android's notification, `row()` for the actions of one item. `downloads()` returns every row with its stored details, for the screens that list them. Android's progress notification shows on the lock screen, so it names a single running download only where the content gate shows it, and counts no download the gate hides.
 - A relayed source downloads through the relay peer: `SourceRelay.proxyFor(source)` hands the fetch its HTTP client, and what fetches a manifest for ffmpeg (the desktop's `DownloadBridge`, `BridgedManifests` on iOS) takes the same route from `RelayContext`.
 - On the desktop, ffprobe and ffmpeg fetch a manifest download only through a `DownloadBridge`, a loopback proxy that lives as long as the download ([Network](network.md#one-network-for-the-app)): it opens each address over `AppNetwork.okHttp(relay)` with the item's headers, resolved per address when they are `ExtensionRequestHeaders`, and ffmpeg has no headers in its arguments and no other way out. ffmpeg skips a segment it cannot get and still ends well, so the bridge tries a 408, 429 or 5xx answer or a failed connection up to three times, and a playlist, key or segment that then did not arrive whole while ffmpeg was saving fails the attempt, which the queue retries as any other. It waits for as long as `Retry-After` says, up to 45 s after it first asked, and gives up when that is longer. A server that failed for three addresses in a row is asked once for each further one until it answers. When a server sends the whole file for a byte range, which ffmpeg does not take, the bridge cuts the range out; past 256 MiB thrown away in one download, or 60 s for one range, it counts as a loss. Cancellation, failure or completion closes the bridge and cancels its calls.
 - `Arrivals` tells what a manifest download lost, for both platforms, from the requests FFmpeg makes. What did not arrive is no loss when FFmpeg does not need it:
@@ -47,6 +48,8 @@ flowchart TD
     S --> U{"DownloadChoice"}
     U -->|"Unavailable: error unavailable"| F["FAILED"]
     O -->|"nothing to fetch, or book rejected"| F
+    R -->|"any other error: attempts left,<br/>again after a delay"| Q
+    R -->|"any other error: attempts used up"| F
     U -->|"Single, Separate, Manifest"| P1["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
     O --> P2["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
     P1 --> FE["ArtifactFetcher.fetch<br/>keeps ExtensionRequestHeaders wrapper<br/>RelayContext for the DownloadBridge of ffmpeg"]
@@ -109,6 +112,7 @@ flowchart TD
 - A chapter is an ordinary `downloads` row (`type = COMIC`) whose `path` is a directory of page files with `pages.json`. Pages are fetched into `<fileBase>.chapter.part/`, renamed when complete; `pagesDone` and `pageCount` track progress.
 - A comic that its source gives as one file (CBZ, [reader](reader.md#comic-model)) is saved like any such file and then unpacked into the same directory, so it reads, moves and is deleted as any chapter. A refused one fails at once.
 - A directory is deleted or moved only under a managed location, never at a location root, and only when it holds `pages.json`.
+- An extension's pages are fetched four at once, shared by all its chapters in the queue. A page that fails while others were asked beside it (not with 404 or 410, and not a file that cannot be written) is asked once more, alone, after every earlier request has ended; from then on the source gets one page at a time until the app closes. A 429 or 503 does this too, and pauses the source for `Retry-After` in seconds (1 s when it names none, at most 30 s; a longer one fails the attempt at once). One page at a time from the start: a built-in or relayed source, one with a fixed rate limit, and every source while the WireGuard tunnel is on. After a page fails for good none starts, those on their way are kept, and the error is that of the first of them in page order.
 - The reader reads local pages first, so chapters work offline.
 - Signed page URLs can expire: a resumed row may fail, and a changed page list restarts the chapter.
 - Chapters are picked by hand on the series page (Unread, Read or All; first 5, 10, 20 or all) or by volume.

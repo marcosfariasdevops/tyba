@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionScop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CoverColoursPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
@@ -38,8 +39,9 @@ class AppearanceTest {
         lib.prefs.set(ThemePalettePref, ThemePalette.TYBA)
         lib.prefs.set(ThemeModePref, ThemeMode.DARK)
         lib.prefs.set(UiLayoutPref, UiLayout.TABLET)
+        lib.prefs.set(CoverColoursPref, false)
         assertEquals(
-            Appearance(true, Animations.OFF, CorrectionType.DEUTERANOPIA, CorrectionIntensity.STRONG, CorrectionScope.WHOLE_APP, ThemePalette.TYBA, ThemeMode.DARK, UiLayout.TABLET),
+            Appearance(true, Animations.OFF, CorrectionType.DEUTERANOPIA, CorrectionIntensity.STRONG, CorrectionScope.WHOLE_APP, ThemePalette.TYBA, ThemeMode.DARK, UiLayout.TABLET, coverColours = false),
             lib.prefs.appearance().first(),
         )
         lib.prefs.set(ThemeModePref, ThemeMode.LIGHT)

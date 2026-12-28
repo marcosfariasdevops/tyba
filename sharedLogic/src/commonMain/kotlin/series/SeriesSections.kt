@@ -40,6 +40,13 @@ public class SectionPage(
     internal val continuationFailed: Boolean = false,
 ) {
     public val items: List<PlayItem> = walk.items.map { it.toPlayItem(walk.source) }.distinctBy { it.itemId }
+
+    /** When each loaded entry was published, by id. */
+    public val publishedAt: Map<String, Long?> by lazy { walk.items.associate { it.id to it.publishedAtMillis } }
+
+    /** The pictures the entries have, each once. */
+    public val thumbnails: Set<String> by lazy { items.mapNotNullTo(HashSet()) { it.thumbnail } }
+
     public val next: String? get() = walk.cursor.takeIf { error == null }
 
     /** Pages are left, also after the last one asked for failed, which stops [next]; [SeriesSections.rest] goes on from here. */
@@ -121,14 +128,24 @@ public class SeriesSections internal constructor(
     public fun show(series: Series?) {
         if (series == null) return
         val shelved = series.type.shelved
+        val before = mutable.value.series
+        // why: entries are asked for with the header's languages and rating, so a header that changes them (the stored one, then the source's) asks again
+        if (before != null && (before.languages != series.languages || before.contentRating != series.contentRating)) {
+            generation++
+            inFlight.values.toList().forEach { it.cancel() }
+            inFlight.clear()
+        }
         publish { it.copy(series = series, shelved = shelved, sections = series.sections) }
         if (shelved) {
-            if (mutable.value.shelf == null || series != shelfSeries) startShelf(series)
+            if (mutable.value.shelf == null || series.readByShelf() != shelfSeries?.readByShelf()) startShelf(series)
         } else {
             dropShelf()
             fetchShown()
         }
     }
+
+    // why: a new shelf drops the selection and asks again, which a new description or poster is no reason for
+    private fun Series.readByShelf(): List<Any?> = listOf(id, title, type, sections, languages, contentRating)
 
     // why: the shelf's collectors end with the shelf, not only with the page, so a changed series does not leave the old one running
     private fun startShelf(series: Series) {

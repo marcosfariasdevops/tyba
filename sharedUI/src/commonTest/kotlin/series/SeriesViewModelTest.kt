@@ -301,7 +301,19 @@ class SeriesViewModelTest : UiTest() {
         }
         val state = viewModel(graph = graph, series = waiting).uiState.first { it.storedRating != null }
         assertEquals(ContentRating.EROTICA, state.storedRating)
-        assertNull(state.info)
+    }
+
+    @Test fun theStoredHeaderDrawsThePageWhileTheSourceIsAsked() = runTest {
+        val graph = testGraph()
+        // why: written long ago, so the source is asked again, which never answers here
+        graph.db.channelCache().put(ChannelCacheEntry(route.source, route.seriesId, "series", """{"id":"m","title":"Stored","url":"https://s.test/m","type":"comic","contentRating":"erotica"}""", 0))
+        val waiting = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun info(source: String, seriesId: String): SeriesInfo = awaitCancellation()
+        }
+        val info = viewModel(graph = graph, series = waiting).uiState.first { it.info != null }.info
+        assertEquals("Stored", info?.series?.title)
+        assertEquals(ContentRating.EROTICA, info?.series?.contentRating)
+        assertNull(info?.error)
     }
 
     @Test fun theChannelsReadingIsStillThereOnReturnToThePage() = runTest {

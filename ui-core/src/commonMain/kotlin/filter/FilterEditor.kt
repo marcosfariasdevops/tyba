@@ -56,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwSwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -136,7 +137,7 @@ fun FilterEditorPane(
 }
 
 /**
- * What both editors hold: the title with the close button, the switch that says what a tap does, the scrolling [content] and the staged buttons over the
+ * What both editors hold: the title with the close button, the SFW mode switch, the switch that says what a tap does, the scrolling [content] and the staged buttons over the
  * [bottom] margin. Only a window with little height scrolls the title and the switch away with the content. [fill] takes the whole height, with a scrollbar.
  * [intro] is what a list sets besides its filters: it comes first, the title names both, and the filters start under a heading of their own.
  */
@@ -167,6 +168,7 @@ private fun EditorBody(
     ) {
         val header: @Composable () -> Unit = {
             EditorTitle(tag, stringResource(if (intro == null) CoreRes.string.filter_title else CoreRes.string.filter_view_title), stringResource(if (intro == null) CoreRes.string.filter_close else CoreRes.string.filter_view_close), onCancel)
+            SfwSwitchRow(Modifier.padding(start = EditorMargin, top = Spacing.sm, end = EditorMargin))
             if (intro == null) FilterTapSwitch(tap, tag, onTap, Modifier.padding(start = EditorMargin, top = Spacing.sm, end = EditorMargin))
         }
         if (pinned) header()

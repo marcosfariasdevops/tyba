@@ -116,6 +116,19 @@ class PeerRecordsTest {
         assertTrue(peer().relays)
     }
 
+    // why: a member that dials this device while this device's own dial round ends without an answer is connected all the same (#2125)
+    @Test fun aDialRoundThatFailsLeavesAConnectionThePeerOpenedMeanwhile() = runBlocking<Unit> {
+        member()
+        records.connected("p", dialed = false, address = null, inboundHost = "10.0.0.9", hello = null)
+        records.caughtUp("p")
+        records.unreachable("p")
+        assertEquals(PeerStatus(true, "10.0.0.9", caughtUp = true), records.status.value["p"])
+
+        records.disconnected("p", current = true)
+        records.unreachable("p")
+        assertEquals(PeerStatus(false, "10.0.0.9", caughtUp = true, unreachable = true), records.status.value["p"])
+    }
+
     @Test fun forgettingAPeerClearsEverythingStoredAndLive() = runBlocking<Unit> {
         member()
         records.connected("p", true, "a:1", null, Message.Hello("Phone", DB_VERSION, app = "1"))

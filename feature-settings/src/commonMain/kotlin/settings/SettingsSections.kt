@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
@@ -75,6 +76,16 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
     val target = focus.target
     DisposableEffect(target) {
         if (target != null) open.value = null
+        onDispose {}
+    }
+    val nav = LocalShell.current.nav
+    val translation = nav.translationFocus
+    // why: a link to the provider opens its page over the section's own
+    DisposableEffect(translation) {
+        if (translation != null && section == SettingsSection.AI) {
+            open.value = InPlace.AI + AiPage.PROVIDER.name
+            nav.translationFocus = null
+        }
         onDispose {}
     }
     KeepCategoryPlace(section, shownPage?.name ?: open.value)

@@ -4,6 +4,7 @@ import androidx.room.execSQL
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import androidx.sqlite.execSQL
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BackupRole
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
@@ -42,6 +43,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.FilmFacts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmFactsPref
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
@@ -101,6 +104,7 @@ internal suspend fun TestGraph.seedEveryTable(tag: String) {
     db.queue().insert(QueueEntry(position = 0, source = "rss", itemId = "q$tag", type = ContentType.VIDEO, title = "Q", url = "http://q"))
     db.extensions().insertRepos(listOf(Repo("https://repo-$tag/index.json", REPO_KEY, addedAtMillis = 77)))
     db.settings().put(Setting("s.$tag", "1"))
+    prefs.set(filmFactsPref("rss", tag), FilmFacts(ContentRating.SAFE))
     db.settings().put(Setting("device.theme.k$tag", "1"))
     db.settings().put(Setting("device.relay.$tag", "1"))
 }
@@ -115,6 +119,7 @@ private val rows: Map<String, suspend TestGraph.() -> Set<Any>> = mapOf(
     "groups" to { db.groups().list().map { it.copy(id = 0, position = 0) }.toSet() },
     "externalIds" to { db.externalIds().list().map { it.copy(updatedAtMillis = 0) }.toSet() },
     "tracked" to { db.tracked().list().toSet() },
+    "films" to { db.settings().list().filter { backupSectionOf(it.key) == BackupSection.TITLES }.toSet() },
     "customVolumes" to { db.customVolumes().listAll().toSet() },
     "seriesGrouping" to { db.seriesGrouping().listAll().toSet() },
     "pendingProgress" to { db.pendingProgress().list().toSet() },

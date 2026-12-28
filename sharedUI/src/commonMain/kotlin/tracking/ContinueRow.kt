@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -44,6 +45,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.workInfo
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardIndicator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -55,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryPlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.timeLeft
@@ -104,7 +110,8 @@ internal fun ContinueRow(items: List<ContinueItem>, covers: Map<Pair<String, Str
 @Composable
 private fun ContinueCard(c: ContinueItem, custom: KeptImage?, blurred: Boolean, opening: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val work = c.work
-    val title = work?.title ?: c.last.title
+    val name = if (work == null) rememberCardText(remember(c.last) { c.last.toPlayItem() }, c.last.title) else rememberSavedText(work, if (work.isFilm) c.last.workInfo() else c.last.seriesInfo(work.poster), blurred)
+    val title = name.title
     val line = if (work == null) listOfNotNull(timeLeft(c.last).takeUnless { c.last.finished }, historyMeta(c.last)).joinToString(" · ") else entryLine(work, c.last)
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     Card(
@@ -127,14 +134,16 @@ private fun ContinueCard(c: ContinueItem, custom: KeptImage?, blurred: Boolean, 
             }
             Column(Modifier.weight(1f).padding(start = Spacing.lg, end = Spacing.md), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(if (blurred) title.masked() else title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (blurred) line.masked() else line,
-                    Modifier.sfwBlur(blurred),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                AiMarked(name.translated, spoken = true) {
+                    Text(
+                        if (blurred) line.masked() else line,
+                        Modifier.sfwBlur(blurred),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 // why: beside the button a bar would leave the text no room; while the entry is looked up the bar is the one that waits
                 val fraction = begunFraction(c.last.progress.fraction, c.last.finished)
                 if (opening || fraction != null) {
@@ -164,6 +173,8 @@ private val CARD_WIDTH = 274.dp
 /** The entry of [work] left open with how far it is, or the entry finished [last]. */
 @Composable
 private fun entryLine(work: TrackedWork, last: HistoryEntry): String {
+    // why: a film is its one entry, whose title is over this line already
+    if (work.isFilm) return entryPlace(last).orEmpty()
     val entry = entryLabel(Terms.of(work.type), last.entry?.section, last.entry?.number) ?: last.title
     return if (last.finished) stringResource(Res.string.tracking_continue_after, entry) else listOfNotNull(entry, pageProgress(last) ?: entryPlace(last)).joinToString(" · ")
 }

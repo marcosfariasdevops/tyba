@@ -1,9 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
@@ -19,14 +25,28 @@ import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,6 +116,12 @@ internal fun BrowseSearchBar(
     val first = places.rows(session.query.trim(), leave)
     val rows = first + (offered.history + offered.sources).map { { submit(it) } }
     val expand: () -> Unit = { coroutines.launch { state.animateToExpanded() } }
+    val opening = rememberOpening(expanded, expand)
+    // why: the bar and the open view are two text fields, so the text and its cursor live in one state, or typing that opens the view would go on at the start
+    val text = rememberQueryState({ session.query }) {
+        if (!expanded && it.isNotEmpty()) expand()
+        onQuery(it)
+    }
     // why: opening offers past searches and suggestions for the text; closing without a search puts the field back to the results on screen
     DisposableEffect(expanded) {
         if (expanded) {
@@ -108,8 +134,7 @@ internal fun BrowseSearchBar(
     }
     val inputField: @Composable () -> Unit = {
         SearchBarDefaults.InputField(
-            query = session.query,
-            onQueryChange = onQuery,
+            state = text,
             // why: the keyboard's search key does what Enter does
             onSearch = {
                 val row = rows.getOrNull(session.highlighted)
@@ -120,11 +145,15 @@ internal fun BrowseSearchBar(
                 }
             },
             expanded = expanded,
-            onExpandedChange = { if (it) expand() else collapse() },
-            modifier = Modifier.onPreviewKeyEvent { e ->
+            // why: Material asks to open on any focus, also one the system hands to the page's first field, so only [opening] and typing do
+            onExpandedChange = { if (!it) collapse() },
+            interactionSource = opening.interactions,
+            modifier = opening.modifier(expanded).onPreviewKeyEvent { e ->
                 val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
                 if (escape) collapse()
-                escape || session.offerKey(e, rows.size) { rows[it]() }
+                val down = e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown && !expanded
+                if (down) expand()
+                escape || down || session.offerKey(e, rows.size) { rows[it]() }
             },
             placeholder = { SearchHint(hint) },
             leadingIcon = {
@@ -155,6 +184,82 @@ internal fun BrowseSearchBar(
         ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
     } else {
         DockedSearchView(state, inputField, panel)
+    }
+}
+
+/**
+ * The field's text as Material keeps it: what the user types goes to [onTyped], and [query] is written into it only where the app changed it
+ * on its own, or made something else of the typed text. Its own echo is never written back, which would undo a key typed since.
+ */
+@Composable
+private fun rememberQueryState(query: () -> String, onTyped: (String) -> Unit): TextFieldState {
+    val state = remember { TextFieldState(query()) }
+    val read by rememberUpdatedState(query)
+    val typed by rememberUpdatedState(onTyped)
+    LaunchedEffect(state) {
+        // why: the query both sides last agreed on; only a value other than it is news
+        var known = state.text.toString()
+        launch {
+            snapshotFlow { read() }.collect {
+                if (it != known) {
+                    known = it
+                    state.setTextAndPlaceCursorAtEnd(it)
+                }
+            }
+        }
+        snapshotFlow { state.text.toString() }.collect { text ->
+            if (text == known) return@collect
+            typed(text)
+            known = read()
+            if (known != text && state.text.toString() == text) state.setTextAndPlaceCursorAtEnd(known)
+        }
+    }
+    return state
+}
+
+/** How a press opens the search: the field's [interactions] and the [modifier] that keeps it from taking a focus nobody asked for. */
+private class Opening(val interactions: MutableInteractionSource, val modifier: (expanded: Boolean) -> Modifier)
+
+/**
+ * In touch mode the field takes focus, and with it the keyboard, only once it is pressed or the search is [expanded]; a press and release,
+ * or a screen reader's click, opens the search with [expand]. From a keyboard it stays focusable, so Tab reaches it.
+ */
+@Composable
+private fun rememberOpening(expanded: Boolean, expand: () -> Unit): Opening {
+    val interactions = remember { MutableInteractionSource() }
+    var pressed by remember { mutableStateOf(false) }
+    val open by rememberUpdatedState(expand)
+    val touch = LocalInputModeManager.current.inputMode == InputMode.Touch
+    LaunchedEffect(interactions) {
+        interactions.interactions.collect {
+            if (it is PressInteraction.Release) open()
+            // why: a press that became a scroll asked for nothing
+            if (it is PressInteraction.Cancel) pressed = false
+        }
+    }
+    SideEffect(expanded) { if (expanded) pressed = false }
+    return Opening(interactions) { openNow ->
+        // why: a screen reader's click opens the closed bar; in the open view it stays the field's own
+        val click = if (openNow) {
+            Modifier
+        } else {
+            Modifier.semantics {
+                onClick {
+                    open()
+                    true
+                }
+            }
+        }
+        Modifier
+            .pointerInput(Unit) {
+                // why: the initial pass, so the field may take focus by the time it sees the same press
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    pressed = true
+                }
+            }
+            .focusProperties { canFocus = !touch || openNow || pressed }
+            .then(click)
     }
 }
 

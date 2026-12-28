@@ -10,6 +10,8 @@ import { proposals } from "./screens/proposals.mjs";
 import { access } from "./screens/access.mjs";
 import { sections } from "./screens/sections.mjs";
 import { player } from "./screens/player.mjs";
+import { status } from "./screens/status.mjs";
+import { lists } from "./screens/lists.mjs";
 import { aiSettings } from "./screens/ai-settings.mjs";
 import { aiHistory } from "./screens/ai-history.mjs";
 import { aiContent } from "./screens/ai-content.mjs";
@@ -27,6 +29,8 @@ export const pages = [
   ["Access to media", access],
   ["Sections", sections],
   ["New player", player],
+  ["Status", status],
+  ["Lists", lists],
   ["AI settings", aiSettings],
   ["AI translation history", aiHistory],
   ["AI translation in content", aiContent],

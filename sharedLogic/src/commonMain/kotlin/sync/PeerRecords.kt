@@ -217,9 +217,13 @@ internal class PeerRecords(
         _status.update { m -> m[peer]?.let { m + (peer to it.copy(connected = false, received = 0, toReceive = 0)) } ?: m }
     }
 
-    /** No address of [peer] answered in the last dial round. */
+    /** No address of [peer] answered in the last dial round; ignored while [peer] is connected. */
     fun unreachable(peer: String) {
-        _status.update { it + (peer to (it[peer] ?: PeerStatus(false)).copy(connected = false, unreachable = true)) }
+        _status.update { s ->
+            val cur = s[peer] ?: PeerStatus(false)
+            // why: the peer may dial this device while the round runs, and nothing would show that connection again before it ends (#2125)
+            if (cur.connected) s else s + (peer to cur.copy(unreachable = true))
+        }
     }
 
     /** Sync stopped: nobody is connected. */

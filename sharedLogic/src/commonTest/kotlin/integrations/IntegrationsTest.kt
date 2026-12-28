@@ -37,12 +37,12 @@ class IntegrationsTest {
 
     @Test fun servers() = runBlocking {
         val lib = testGraph()
-        assertEquals("https://sponsor.ajay.app", lib.streams.integrationServer(IntegrationServer.SPONSORBLOCK).first())
+        assertEquals("https://sponsor.ajay.app", lib.prefs.pref(IntegrationServer.SPONSORBLOCK.pref).first())
         assertFalse(lib.streams.setIntegrationServer(IntegrationServer.SPONSORBLOCK, "not a url"))
         assertTrue(lib.streams.setIntegrationServer(IntegrationServer.SPONSORBLOCK, " https://sb.test/ "))
-        assertEquals("https://sb.test", lib.streams.integrationServer(IntegrationServer.SPONSORBLOCK).first())
+        assertEquals("https://sb.test", lib.prefs.pref(IntegrationServer.SPONSORBLOCK.pref).first())
         assertTrue(lib.streams.setIntegrationServer(IntegrationServer.SPONSORBLOCK, ""))
-        assertEquals("https://sponsor.ajay.app", lib.streams.integrationServer(IntegrationServer.SPONSORBLOCK).first())
+        assertEquals("https://sponsor.ajay.app", lib.prefs.pref(IntegrationServer.SPONSORBLOCK.pref).first())
     }
 
     @Test fun sponsorBlockParse() {
@@ -194,7 +194,7 @@ class IntegrationsTest {
                 },
             ),
         )
-        assertEquals("https://returnyoutubedislikeapi.com", lib.streams.integrationServer(IntegrationServer.RYD).first())
+        assertEquals("https://returnyoutubedislikeapi.com", lib.prefs.pref(IntegrationServer.RYD.pref).first())
         lib.prefs.set(IntegrationSwitch.RYD.pref, true)
         assertTrue(lib.streams.setIntegrationServer(IntegrationServer.RYD, "https://ryd.test/"))
         lib.streams.dislikeVotes(item)

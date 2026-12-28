@@ -14,7 +14,7 @@
     <string name="detail_progress_finished">Finished: %1$s</string>
     <string name="detail_status_ongoing">Ongoing</string>
     <string name="detail_status_complete">Complete</string>
-    <string name="detail_my_tags">My tags</string>
+    <string name="detail_my_tags">My lists</string>
     <string name="detail_library_entry">Your library entry</string>
     <string name="detail_about_work">About %1$s</string>
     <string name="detail_fact_original_title">Original title</string>

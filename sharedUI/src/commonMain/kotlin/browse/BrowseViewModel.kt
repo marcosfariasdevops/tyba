@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -123,7 +123,7 @@ internal class BrowseViewModel(
     val catalog = browse.catalog(viewModelScope)
 
     /** The scroll of the list of sources beside the pages, which leaves the screen while a page that is not Browse's shows. */
-    val sourcesList = LazyListState()
+    val sourcesList = LazyGridState()
 
     private val type = prefs.prefState(BrowseTypePref)
     private val pins = browse.shelfPins()
@@ -253,7 +253,7 @@ internal class BrowseViewModel(
 
     /** Subscribes to [creator] of [source], into the [ticked] groups and the [pending] new ones. */
     suspend fun subscribe(source: String, creator: CreatorRef, ticked: Set<Long>, pending: List<String>) {
-        subscriptions.subscribe(source, creator, ticked, pending)
+        subscriptions.subscribe(source, creator, ticked, pending, awaitFetch = false)
     }
 
     private companion object {

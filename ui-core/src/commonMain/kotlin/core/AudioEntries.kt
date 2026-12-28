@@ -67,8 +67,8 @@ import org.jetbrains.compose.resources.stringResource
 private val AUDIO_HEIGHT = 72.dp
 private val MARK = 16.dp
 
-/** Whether [entries] have pictures of their own: one cover repeated on every row, or the work's [poster], tells nothing apart. */
-internal fun ownArt(entries: List<PlayItem>, poster: String?): Boolean = (entries.mapNotNull { it.thumbnail }.toSet() - setOfNotNull(poster)).size > 1
+/** Whether entries with these [thumbnails] have pictures of their own: one cover repeated on every row, or the work's [poster], tells nothing apart. */
+internal fun ownArt(thumbnails: Set<String>, poster: String?): Boolean = thumbnails.size - (if (poster in thumbnails) 1 else 0) > 1
 
 /** There is a list to search and order: more than one entry, or one the tools have already narrowed. */
 internal val SeriesBody.hasListTools: Boolean get() = searchable && ((page?.items?.size ?: 0) > 1 || tools.open || tools.view.changes)
@@ -104,11 +104,10 @@ internal fun LazyGridScope.audioTools(b: SeriesBody, layout: GridLayout, barTool
 
 /** The loaded entries of [page] as rows, one column at every width: tracks, episodes or the parts of a book (docs/ui.md). */
 internal fun LazyGridScope.audioEntries(b: SeriesBody, page: SectionPage, layout: GridLayout, open: (PlayItem) -> Unit) {
-    val published = page.walk.items.associate { it.id to it.publishedAtMillis }
-    val art = ownArt(page.items, b.info?.series?.poster)
+    val art = ownArt(page.thumbnails, b.info?.series?.poster)
     val entries = b.listed
     if (entries.isEmpty()) return item(key = "no-match", span = { GridItemSpan(maxLineSpan) }) { NoEntryMatches(b.tools) }
-    items(entries, key = { it.itemId }, span = { GridItemSpan(maxLineSpan) }, contentType = { "entry" }) { AudioEntryRow(b, page, it, published[it.itemId], art, layout, open) }
+    items(entries, key = { it.itemId }, span = { GridItemSpan(maxLineSpan) }, contentType = { "entry" }) { AudioEntryRow(b, page, it, page.publishedAt[it.itemId], art, layout, open) }
 }
 
 /** How long an entry is, in minutes; a track, and what is shorter than a minute, to the second. */
@@ -129,8 +128,9 @@ private fun AudioEntryRow(b: SeriesBody, page: SectionPage, play: PlayItem, publ
     val visibility = rememberVisibility(item)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
-    val title = rememberCardTitle(item, rememberBranded(item).title)
-    val e = RowItem(play, ui, b.items.menu, if (blurred) title.masked() else title, blurred, { open(play) }, new = play.itemId in b.pending)
+    val text = rememberCardText(item, rememberBranded(item).title)
+    val title = text.title
+    val e = RowItem(play, ui, b.items.menu, if (blurred) title.masked() else title, blurred, { open(play) }, new = play.itemId in b.pending, translated = text.translated)
     val playing = LocalPlayingNow.current
     val held = playing.holds(play)
     val heard = ui.status.watched || b.progress[play.itemId]?.finished == true
@@ -166,6 +166,7 @@ private fun AudioEntryRow(b: SeriesBody, page: SectionPage, play: PlayItem, publ
                     )
                     ProgressLine(begunFraction(seen?.progress?.fraction.takeIf { left != null })) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            if (text.translated) AiMark()
                             if (heard) Mark(Icons.Default.Check)
                             // why: a phone's row has no room for the download, whose button is in the menu, but still says that it is there
                             if (!layout.wide) downloadMark(e)?.let { Mark(it) }

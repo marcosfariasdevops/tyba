@@ -74,6 +74,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
@@ -86,7 +87,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MemberIcons
@@ -95,10 +98,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dialogFits
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.drawn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.nameOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.visibility
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
@@ -114,9 +120,12 @@ fun ChannelRoute.asMember(): NewMember = NewMember(MemberKey(source, Subscriptio
 
 /** [this] Browse result as a member: a series card is its series, anything else its channel; null for an item with neither. */
 fun SourcedItem.asMember(): NewMember? = when {
-    item.kind == ItemKind.SERIES -> NewMember(MemberKey(source, SubscriptionKind.SERIES, item.id), item.title, item.thumbnail, item.url, item.type)
-    else -> item.creator?.let { NewMember(MemberKey(source, SubscriptionKind.CHANNEL, it.id), it.name, it.avatar) }
+    item.kind == ItemKind.SERIES -> NewMember(MemberKey(source, SubscriptionKind.SERIES, item.id), item.title, item.thumbnail, item.url, item.type, item.contentRating)
+    else -> item.creator?.let { NewMember(MemberKey(source, SubscriptionKind.CHANNEL, it.id), it.name, it.avatar, rating = item.contentRating) }
 }
+
+/** These results as members, one per channel or series, which counts as the strictest of its results. */
+private fun List<SourcedItem>.members(): List<NewMember> = mapNotNull { it.asMember() }.groupBy { it.key }.values.map { same -> same.first().copy(rating = same.mapNotNull { it.rating }.maxOrNull()) }
 
 /** What [AddToMediaLinkPicker] lists for [member] (and, from a suggestion, [other]): the media links it can join, filtered by [query]. */
 class LinkChoice(val link: MediaLinkView, val adds: NewMember?)
@@ -219,11 +228,12 @@ fun AddMemberScreen(link: MediaLinkView, wide: Boolean = dialogFits(), onDismiss
 /** The Add member dialog over [state], storing through [events]; [newSearch] as [AddToMediaLinkPicker]'s. */
 @Composable
 fun AddMemberPicker(state: LinkPickerState, newSearch: (CoroutineScope) -> SearchSession, events: LinkPickerEvents, link: MediaLinkView, wide: Boolean, onDismiss: () -> Unit) {
+    val name = LocalContentGate.current.drawn(link).name
     AdaptiveDialog(onDismiss, wide, tag = "media-link-picker") { modifier ->
         val scope = rememberCoroutineScope()
         var error by remember { mutableStateOf<String?>(null) }
         Column(modifier) {
-            NewLinkStep(state, newSearch, events, stringResource(SubscriptionsRes.string.media_link_add_member_title, link.name), link.name, link.keys.toSet(), error, null) { m ->
+            NewLinkStep(state, newSearch, events, stringResource(SubscriptionsRes.string.media_link_add_member_title, name), link.name, name != link.name, link.keys.toSet(), error, null) { m ->
                 scope.launch {
                     try {
                         events.addTo(link.id, m)
@@ -244,6 +254,7 @@ fun AddMemberPicker(state: LinkPickerState, newSearch: (CoroutineScope) -> Searc
 private fun PickerSteps(state: LinkPickerState, newSearch: (CoroutineScope) -> SearchSession, events: LinkPickerEvents, member: NewMember, other: NewMember?, onLinked: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val shell = LocalShell.current
+    val name = LocalContentGate.current.nameOf(member)
     var creating by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val create: (NewMember, NewMember) -> Unit = { a, b ->
@@ -271,7 +282,7 @@ private fun PickerSteps(state: LinkPickerState, newSearch: (CoroutineScope) -> S
     }
     Column(modifier) {
         if (creating) {
-            NewLinkStep(state, newSearch, events, stringResource(SubscriptionsRes.string.media_link_new_title, member.name), member.name, setOf(member.key), error, { creating = false }) { create(member, it) }
+            NewLinkStep(state, newSearch, events, stringResource(SubscriptionsRes.string.media_link_new_title, name), member.name, name != member.name, setOf(member.key), error, { creating = false }) { create(member, it) }
         } else {
             LinkStep(state, member, other, error, onNew = { if (other == null) creating = true else create(member, other) }, onAdd = add)
         }
@@ -284,10 +295,12 @@ private fun PickerSteps(state: LinkPickerState, newSearch: (CoroutineScope) -> S
 @Composable
 private fun ColumnScope.LinkStep(state: LinkPickerState, member: NewMember, other: NewMember?, error: String?, onNew: () -> Unit, onAdd: (Long, NewMember) -> Unit) {
     val links = state.links
+    val gate = LocalContentGate.current
     var query by remember { mutableStateOf("") }
     val choices = links?.let { linkChoices(it.links, member, other, query) }
+    val shown = remember(choices, gate) { choices.orEmpty().filter { gate.visibility(it.link) != ContentVisibility.HIDE } }
     Text(
-        if (other == null) stringResource(SubscriptionsRes.string.media_link_picker_title, member.name) else stringResource(CoreRes.string.media_link_menu),
+        if (other == null) stringResource(SubscriptionsRes.string.media_link_picker_title, gate.nameOf(member)) else stringResource(CoreRes.string.media_link_menu),
         Modifier.semantics { heading() },
         style = MaterialTheme.typography.titleLarge,
     )
@@ -302,26 +315,27 @@ private fun ColumnScope.LinkStep(state: LinkPickerState, member: NewMember, othe
     LazyColumn(Modifier.testTag("link-picker").weight(1f, fill = false).padding(top = Spacing.sm)) {
         item(key = "new") {
             PickRow(
-                if (other == null) stringResource(SubscriptionsRes.string.media_link_new) else stringResource(SubscriptionsRes.string.media_link_new_with, member.name, other.name),
+                if (other == null) stringResource(SubscriptionsRes.string.media_link_new) else stringResource(SubscriptionsRes.string.media_link_new_with, gate.nameOf(member), gate.nameOf(other)),
                 null,
                 Modifier.testTag("link-picker-new"),
                 leading = { Icon(Icons.Default.Add, null, Modifier.size(Sizes.avatar), tint = MaterialTheme.colorScheme.primary) },
                 onClick = onNew,
             )
         }
-        val shown = choices.orEmpty()
         items(shown, key = { it.link.id }) { c ->
             val adds = c.adds
+            val link = gate.drawn(c.link)
             PickRow(
-                if (other == null || adds == null) c.link.name else stringResource(SubscriptionsRes.string.media_link_add_other, adds.name, c.link.name),
+                if (other == null || adds == null) link.name else stringResource(SubscriptionsRes.string.media_link_add_other, gate.nameOf(adds), link.name),
                 if (adds == null) stringResource(SubscriptionsRes.string.media_link_already_in) else null,
                 Modifier.testTag("link-picker-link"),
-                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.link.name, c.link.avatar, source = c.link.avatarMember?.source) } },
-                icons = { MemberIcons(c.link.members.map { it.key to it.member.type }, state.sources, 14.dp) },
+                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar, source = link.avatarMember?.source) } },
+                icons = { MemberIcons(link.members.map { it.key to it.member.type }, state.sources, 14.dp) },
                 enabled = adds != null,
             ) { if (adds != null) onAdd(c.link.id, adds) }
         }
-        if (choices != null && shown.isEmpty() && other == null) {
+        if (choices != null && shown.size < choices.size) item(key = "left-out") { LeftOutNote(choices.size - shown.size, Modifier.padding(vertical = Spacing.sm)) }
+        if (choices != null && choices.isEmpty() && other == null) {
             item(key = "none") {
                 Note(if (query.isBlank()) stringResource(SubscriptionsRes.string.media_link_none) else stringResource(SubscriptionsRes.string.media_link_none_match, query.trim()))
             }
@@ -336,13 +350,16 @@ private fun ColumnScope.NewLinkStep(
     events: LinkPickerEvents,
     title: String,
     prefill: String,
+    masked: Boolean,
     exclude: Set<MemberKey>,
     error: String?,
     onBack: (() -> Unit)?,
     onPick: (NewMember) -> Unit,
 ) {
     val subs = state.subscriptions
-    var query by remember { mutableStateOf(prefill) }
+    val gate = LocalContentGate.current
+    // why: the field would say the name the gate masks; the sources are searched for it all the same
+    var query by remember { mutableStateOf(if (masked) "" else prefill) }
     val ss = rememberSearchSources(state.sources, state.keys)
     val keys = ss.sources.map { it.key }
     val scope = rememberCoroutineScope()
@@ -376,34 +393,40 @@ private fun ColumnScope.NewLinkStep(
     LoadingBar(st.loading)
     val q = query.trim()
     val mine = subs.orEmpty().filter { it.memberKey !in exclude && (q.isEmpty() || it.name.contains(q, ignoreCase = true)) }.sortedBy { it.name.lowercase() }
+    val mineShown = remember(mine, gate) { mine.filter { gate.visibility(it) != ContentVisibility.HIDE } }
     val followed = subs.orEmpty().map { it.memberKey }.toSet()
-    val found = st.results.orEmpty().mapNotNull { it.asMember() }.filter { it.key !in exclude && it.key !in followed }.distinctBy { it.key }
+    val found = st.results.orEmpty().members().filter { it.key !in exclude && it.key !in followed }
+    val foundShown = remember(found, gate) { found.filter { gate.visibility(it.key, it.rating) != ContentVisibility.HIDE } }
+    val leftOut = mine.size - mineShown.size + found.size - foundShown.size
     LazyColumn(Modifier.testTag("link-picker-others").weight(1f, fill = false).padding(top = Spacing.sm)) {
-        if (mine.isNotEmpty()) item(key = "subs") { SectionHeader(stringResource(SubscriptionsRes.string.media_link_subscriptions), inset = 0.dp) }
-        items(mine, key = { "sub/" + it.source + "/" + it.creatorId }) { s ->
+        if (mineShown.isNotEmpty()) item(key = "subs") { SectionHeader(stringResource(SubscriptionsRes.string.media_link_subscriptions), inset = 0.dp) }
+        items(mineShown, key = { "sub/" + it.source + "/" + it.creatorId }) { s ->
             val m = s.asMember()
+            val shown = gate.drawn(s)
             // why: a subscription has no stored content type; a series takes the type of its feed items, as when it is added
             val type by produceState(m.type, m.key) { value = events.typed(m).type }
             PickRow(
-                s.name,
+                shown.name,
                 null,
                 Modifier.testTag("link-picker-sub"),
-                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(s.name, s.avatar, source = s.source) } },
+                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(shown.name, shown.avatar, source = s.source) } },
                 icons = { MemberIcons(listOf(m.key to type), state.sources, 14.dp) },
             ) { onPick(m) }
         }
         item(key = "found") { SectionHeader(stringResource(SubscriptionsRes.string.media_link_found), inset = 0.dp) }
         st.error?.let { e -> item(key = "found-error") { Text(stringResource(SubscriptionsRes.string.browse_failed, e), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
-        items(found, key = { "found/" + it.key.source + "/" + it.key.kind + "/" + it.key.refId }) { m ->
+        items(foundShown, key = { "found/" + it.key.source + "/" + it.key.kind + "/" + it.key.refId }) { m ->
+            val name = gate.nameOf(m)
             PickRow(
-                m.name,
+                name,
                 null,
                 Modifier.testTag("link-picker-found"),
-                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar, source = m.key.source) } },
+                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(name, m.avatar.takeIf { name == m.name }, source = m.key.source) } },
                 icons = { MemberIcons(listOf(m.key to m.type), state.sources, 14.dp) },
             ) { onPick(m) }
         }
         if (found.isEmpty() && !st.loading && st.error == null && st.results != null) item(key = "found-none") { Note(stringResource(SubscriptionsRes.string.media_link_found_none)) }
+        if (leftOut > 0) item(key = "left-out") { LeftOutNote(leftOut, Modifier.padding(vertical = Spacing.sm)) }
     }
 }
 

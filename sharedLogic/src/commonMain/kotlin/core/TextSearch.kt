@@ -1,8 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * One search over stored items (docs/library.md), with one meaning in Recent, the Inbox and the collection: every word of [text] is found in at
@@ -26,11 +25,13 @@ public class TextSearch(text: String) {
 
     // why: SQLite's LIKE folds the case of ASCII only and no diacritics, so each letter becomes a class of its forms, which GLOB matches one by one
 
-    /** The words as a JSON array of SQLite GLOB patterns, for a query that must find each of them. */
-    internal fun globs(): String = Json.encodeToString(
-        ListSerializer(String.serializer()),
-        words.map { word -> word.map(::globOf).joinToString(separator = "", prefix = "*", postfix = "*") },
-    )
+    /**
+     * The words for a query that must find each of them, as a JSON object: each word's SQLite GLOB pattern, to the word itself when it is ASCII alone,
+     * which `instr` then finds in the lower case of a text of ASCII alone, else to null.
+     */
+    internal fun globs(): String = JsonObject(
+        words.associate { word -> word.map(::globOf).joinToString(separator = "", prefix = "*", postfix = "*") to JsonPrimitive(word.takeIf(::isPlain)) },
+    ).toString()
 }
 
 /** How long a list waits after a letter is typed before it searches, so a word typed at once is one search. */
@@ -75,3 +76,7 @@ private fun globOf(c: Char): String {
 }
 
 private const val GLOB_WILDCARDS = "*?["
+
+private fun isPlain(word: String): Boolean = word.all { it.code in 1..MAX_ASCII }
+
+private const val MAX_ASCII = 127

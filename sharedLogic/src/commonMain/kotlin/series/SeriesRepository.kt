@@ -29,11 +29,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chaptersAhead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FirstFetches
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -74,6 +76,12 @@ public interface SeriesRepository {
     /** The series' header, from the cache while fresh (docs/network.md), else from the source and stored. A failed call never throws: see [SeriesInfo.error]. */
     public suspend fun info(source: String, seriesId: String): SeriesInfo
 
+    /**
+     * The series' header as last stored, however old, for a page to draw while [info] loads; null when none is, and in SFW mode when it has no
+     * rating, so that the page stays masked until the source answers.
+     */
+    public suspend fun cachedInfo(source: String, seriesId: String): SeriesInfo?
+
     /** The rating of the series' cached header, however old, for the content gate to go by while [info] loads; null when it has none or was never loaded. */
     public suspend fun storedRating(source: String, seriesId: String): ContentRating?
 
@@ -83,8 +91,8 @@ public interface SeriesRepository {
     /** One page of a section's entries in order; with [cursor] null the result replaces the cached first page. */
     public suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String? = null, series: Series? = null): Page<Item>
 
-    /** Follows [series] as a SERIES subscription, ticks [groupIds] and [newGroups] like subscribe does, and stores its latest section's first page in the feed at once. Returns the created group ids. */
-    public suspend fun followSeries(source: String, series: Series, groupIds: Set<Long>, newGroups: List<String> = emptyList()): List<Long>
+    /** Follows [series] as a SERIES subscription, ticks [groupIds] and [newGroups] like subscribe does, and stores its latest section's first page in the feed at once; [awaitFetch] as in subscribe. Returns the created group ids. */
+    public suspend fun followSeries(source: String, series: Series, groupIds: Set<Long>, newGroups: List<String> = emptyList(), awaitFetch: Boolean = true): List<Long>
 
     /**
      * The entry to carry on with, from the last watched entry of the series in history: that one while unfinished, else the one after it
@@ -260,6 +268,7 @@ internal class RoomSeriesRepository(
     private val streams: StreamRepository,
     private val comics: ComicArchives,
     private val torrents: AddedTorrents,
+    private val firstFetches: FirstFetches,
 ) : SeriesRepository {
     private val continues = ContinueLookups(clock)
     private val keptPages = KeptPages(clock) { prefs.prefValue(ReusePagesPref).minutes * 60_000 }
@@ -281,6 +290,10 @@ internal class RoomSeriesRepository(
             SeriesInfo(source, cached?.value ?: sub?.toSeries() ?: Series(seriesId, seriesId, ""), sub != null, e.errorText(), e)
         }
     }
+
+    override suspend fun cachedInfo(source: String, seriesId: String): SeriesInfo? = sourceCalls.read(CacheEntry.series(source, seriesId))?.value
+        ?.takeIf { it.contentRating != null || !prefs.prefValue(SfwModePref) }
+        ?.let { SeriesInfo(source, it, db.subscriptions().get(source, seriesId)?.kind == SubscriptionKind.SERIES) }
 
     override suspend fun storedRating(source: String, seriesId: String): ContentRating? = sourceCalls.read(CacheEntry.series(source, seriesId))?.value?.contentRating
 
@@ -390,7 +403,7 @@ internal class RoomSeriesRepository(
 
     private suspend fun localEntries(hash: String): Page<Item> = Page(if (localBooks.hasCopy(hash)) listOf(localBooks.entry(hash)) else emptyList())
 
-    override suspend fun followSeries(source: String, series: Series, groupIds: Set<Long>, newGroups: List<String>): List<Long> {
+    override suspend fun followSeries(source: String, series: Series, groupIds: Set<Long>, newGroups: List<String>, awaitFetch: Boolean): List<Long> {
         require(canFollow(source)) { "a book on this device or a torrent cannot be followed" }
         val row = Subscription(
             source, series.id, series.title, url = series.url, avatar = series.poster, addedAtMillis = clock(),
@@ -399,6 +412,12 @@ internal class RoomSeriesRepository(
         val created = groups.addSubscription(row, groupIds, newGroups)
         val sub = db.subscriptions().get(source, series.id) ?: return created
         rememberSeriesIds(db, clock, source, series)
+        if (awaitFetch) fetchEntries(sub, series) else firstFetches.start(sub.key) { fetchEntries(sub, series) }
+        return created
+    }
+
+    private suspend fun fetchEntries(sub: Subscription, series: Series) {
+        val source = sub.source
         val now = clock()
         val error = runCatchingExceptions {
             sourceCalls.callSource(source) { rt -> feedWrites.store(seriesFeed.items(rt, sub, now, series), at = now, checked = setOf(sub.key)) }
@@ -408,7 +427,6 @@ internal class RoomSeriesRepository(
             e.takeUnless(::lacksSetUp)?.errorText()
         }
         db.subscriptions().setRefreshed(source, series.id, now, error)
-        return created
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

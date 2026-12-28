@@ -5,7 +5,6 @@ import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.declaration.KoClassDeclaration
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 import com.lemonappdev.konsist.api.declaration.KoFunctionDeclaration
-import com.lemonappdev.konsist.api.ext.list.withTopLevel
 import com.lemonappdev.konsist.api.provider.KoNameProvider
 import com.lemonappdev.konsist.api.provider.modifier.KoVisibilityModifierProvider
 import kotlin.test.Test
@@ -27,32 +26,57 @@ class ArchitectureTest {
     private fun KoFunctionDeclaration.where() = "${containingFile.name}: $name"
 
     /**
-     * A function on `PrefStore` whose whole body is `pref(XPref)`, `prefValue(XPref)` or `set(XPref, itsOwnParameter)`,
-     * with or without `prefs.`, adds a name to learn and no behaviour: callers use `pref`, `set` or `rememberPref` on the public Pref instead.
+     * A function whose whole body is `pref`, `prefValue`, `prefState` or `set` on a public Pref, with or without `prefs.`, adds a name to learn and no
+     * behaviour: callers use `pref`, `set` or `rememberPref` on the Pref instead. Caught: a Pref built from the function's parameters (`screen.pref`,
+     * `rateLimitPref(id)`) in any function, and a fixed Pref in a function on `PrefStore`.
      * Allowed: a setter of a fixed value (it names a domain action, like `declineArchiveOffer`), and a function over
      * an internal Pref (it is the only way in from outside core).
      */
     @Test fun noFunctionOnlyForwardsToAPublicPref() {
-        val sources = sharedLogic.files.filter { "/src/commonMain/" in it.path }
-        val hidden = sources.flatMap { it.properties() }
+        val sources = project.files.filter { f -> mainSets.any { f.path.contains(it) } }
+        val hiddenProperties = sources.flatMap { it.properties() }
             .filter { p -> p.hasInternalModifier || p.hasPrivateModifier }
             .filter { it.type?.name?.startsWith("Pref<") == true }
             .map { it.name }
-            .toSet()
-        val forward = Regex("""^=\s*(?:prefs\.)?(?:prefValue|pref|set)\((\w+)(?:,\s*(\w+))?\)$""")
-        val found = sources.flatMap { it.functions(includeNested = false) }
-            .withTopLevel()
-            .filter { it.receiverType?.name == "PrefStore" && it.hasExpressionBody }
-            .filter { f ->
-                val body = f.text.substringAfter(")", "").substringAfter("=", "").let { "=" + it.trim() }
-                val m = forward.matchEntire(body.lines().joinToString(" ") { it.trim() }) ?: return@filter false
-                val (pref, arg) = m.destructured
-                val params = f.parameters.map { it.name }
-                (arg.isEmpty() || arg in params) && pref !in hidden
-            }
+        val hiddenFunctions = sources.flatMap { it.functions() }
+            .filter { f -> f.hasInternalModifier || f.hasPrivateModifier }
+            .filter { it.returnType?.name?.startsWith("Pref<") == true }
+            .map { it.name }
+        val hidden = (hiddenProperties + hiddenFunctions).toSet()
+        val found = sources.flatMap { it.functions() }
+            .filter { forwardsToAPref(it, hidden) }
             .map { it.where() }
         assertNone("use pref/set/rememberPref on the Pref instead of these pass-throughs", found)
     }
+
+    private fun forwardsToAPref(f: KoFunctionDeclaration, hidden: Set<String>): Boolean {
+        val m = prefForward.matchEntire(bodyOf(f.text)) ?: return false
+        val (pref, value) = m.destructured
+        val name = pref.substringBefore("(").substringAfterLast(".")
+        if (!name.endsWith("pref", ignoreCase = true) || name in hidden) return false
+        val params = f.parameters.map { it.name }
+        if (value.isNotEmpty() && value !in params) return false
+        return f.receiverType?.name == "PrefStore" || identifier.findAll(pref).any { it.value in params }
+    }
+
+    // why: the body is what follows the parameter list's closing parenthesis and the return type, as `= x`, `{ x }` or `{ return x }`
+    private fun bodyOf(function: String): String {
+        var depth = 0
+        var end = function.indexOf('(', function.indexOf("fun "))
+        while (end in function.indices) {
+            if (function[end] == '(') depth++
+            if (function[end] == ')' && --depth == 0) break
+            end++
+        }
+        val rest = function.substring(end + 1)
+        val start = rest.indexOfFirst { it == '=' || it == '{' }
+        if (start < 0) return ""
+        val body = rest.substring(start + 1).trim().let { if (rest[start] == '{') it.removeSuffix("}") else it }
+        return body.lines().joinToString(" ") { it.trim() }.trim().removePrefix("return ")
+    }
+
+    private val identifier = Regex("""\w+""")
+    private val prefForward = Regex("""(?:\w+\.)?(?:prefValue|prefState|pref|set)\(((?:\w+\.)*\w+(?:\([\w., ]*\))?)(?:,\s*(\w+))?\)""")
 
     // why: a link from an extension, a peer or a backup must reach the system only through openWeb (ADR 0004); tests override openUri in fakes
     @Test fun onlyOpenWebOpensAUri() {
@@ -300,7 +324,8 @@ class ArchitectureTest {
         fun String?.inCore() = this != null && corePackages.any { this == it || startsWith("$it.") }
         val files = project.files.filter { f -> mainSets.any { it in f.path } && "/testing/src/" !in f.path }
         val coreFiles = files.filter { it.packagee?.name.inCore() }
-        assertTrue(coreFiles.count { "/src/commonMain/" in it.path } > 10, "found only ${coreFiles.size} core files: is the source path right?")
+        val commonCore = coreFiles.count { "/src/commonMain/" in it.path }
+        assertTrue(commonCore > 10, "found only $commonCore commonMain core files: is the source path right?")
         val feature = Regex("""^${Regex.escape(base)}\.shared(?:logic|ui)\.(\w+)""")
         fun KoFileDeclaration.feature() = feature.find(packagee?.name.orEmpty())?.groupValues?.get(1) ?: "app"
 
@@ -347,9 +372,8 @@ class ArchitectureTest {
         } while (grew)
 
         // why: `Platform.android.kt` and `Platform.jvm.kt` are each app's own platform wiring (androidSyncHost, desktopSyncHost), used by that app and by no feature
-        val appWiring = setOf("Module", "Platform")
         val single = units.filter { u ->
-            u.none { f -> appWiring.any { f.name.endsWith(it) || f.name.substringBefore('.') == it } } && offers.getValue(u).isNotEmpty() && consumers.getValue(u).size < 2
+            u.none { f -> f.name.endsWith("Module") || f.name.substringBefore('.') == "Platform" } && offers.getValue(u).isNotEmpty() && consumers.getValue(u).size < 2
         }.map { u -> "${u.first().packagee?.name}.${u.first().name} (used by ${consumers.getValue(u).ifEmpty { setOf("nothing") }.joinToString()})" }
         assertNone("move the file to the one feature package that uses it, or delete it", single)
         val viewModels = coreFiles.flatMap { f -> f.classes().filter { it.hasParentWithName("ViewModel", indirectParents = true) }.map { "${f.name}: ${it.name}" } }
@@ -509,7 +533,8 @@ class ArchitectureTest {
     // dependencies is an interface in commonMain whose implementation the platform's Koin module binds, with a fake in :testing (ADR 0002).
     // Room's KMP setup makes TybaDatabaseConstructor the one expected type. The rule rejects the three forms it can tell from a declaration:
     // an expect type, an expect fun that reads the Koin graph through a Scope, and the factory form, an expect fun that returns a service,
-    // which is an interface a class in :testing fakes; a hash, a zip reader or a map an expect fun returns is a value, not a service
+    // which is an interface a class in :testing fakes; a hash, a zip reader or a map an expect fun returns is a value, not a service.
+    // A new service written as an expect fun before its fake exists slips past the third form
     @Test fun noExpectTypeAndNoExpectFunIsAService() {
         val expectFunctions = project.functions().filter { it.hasExpectModifier }
         assertTrue(expectFunctions.size > 50, "found only ${expectFunctions.size} expect functions: is the project root right?")

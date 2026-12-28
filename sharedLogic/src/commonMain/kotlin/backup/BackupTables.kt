@@ -49,6 +49,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilmFactsKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.strictestFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.isSavedViewKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.withViewFacets
@@ -84,11 +86,12 @@ private val PERSONALIZATION_KEYS = listOf(
 )
 
 /**
- * The backup section a setting travels in (ADR 0008): Secrets for the proxy login, the app lock and extension secret settings (ADR 0003), App settings for a synced key,
+ * The backup section a setting travels in (ADR 0008): Secrets for the proxy login, the app lock and extension secret settings (ADR 0003), Titles for what is kept of a film, App settings for any other synced key,
  * Personalization or Network for the device keys listed for them, null for one never backed up. Export and restore ask only this.
  */
 public fun backupSectionOf(key: String): BackupSection? = when {
     key in PROXY_LOGIN_KEYS || key in LOCK_KEYS || key == TelegramKeyPref.key || isExtensionSecretKey(key) -> BackupSection.SECRETS
+    isFilmFactsKey(key) -> BackupSection.TITLES
     PrefScope.of(key) == PrefScope.SYNCED -> BackupSection.SETTINGS
     !key.startsWith(DEVICE_PREFIX) -> null
     key.endsWith(".density") || PERSONALIZATION_KEYS.any { key == it || key.startsWith(if (it.endsWith(".")) it else "$it.") } -> BackupSection.PERSONALIZATION
@@ -361,6 +364,7 @@ internal object BackupTables {
             key = { it.source to it.seriesId }, time = { it.updatedAtMillis }, deleteAll = { db.tracked().deleteAll() }, write = { db.tracked().insertAll(it) },
             among = { rows -> rows.bySource({ it.source }, { it.seriesId }) { source, ids -> db.tracked().among(source, ids) } },
         ),
+        films(),
         rowTable(
             "customVolumes", BackupSection.TITLES, "custom_volumes", BCustomVolume.serializer(), MergeRule.NEWER,
             page = { first, last -> db.customVolumes().page(first, last) }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
@@ -745,6 +749,21 @@ private fun settingsTable(name: String, section: BackupSection) = WholeTable(
     if (replace) db.settings().list().filter { backupSectionOf(it.key) == section }.forEach { db.settings().delete(it.key) }
     // why: a backup is untrusted input, so only keys of this section are written, never the app lock or the sync identity
     for ((k, v) in value) if (backupSectionOf(k) == section) db.settings().put(Setting(k, v))
+}
+
+/** What is kept of the films among the tracked works, which their age rating is in: settings, but of the works' section, so a backup of the titles alone has them. */
+private fun films() = WholeTable(
+    "films",
+    BackupSection.TITLES,
+    MapSerializer(String.serializer(), String.serializer()),
+    setOf("settings"),
+    MergeRule.MATCH,
+    export = { exportedSettings(BackupSection.TITLES) },
+) { value, replace, _ ->
+    val there = db.settings().list().filter { isFilmFactsKey(it.key) }.associate { it.key to it.value }
+    if (replace) there.keys.forEach { db.settings().delete(it) }
+    // why: as in settingsTable; and a merge may put back an older rating of a film, which must not show what the newer one hides
+    for ((k, v) in value) if (isFilmFactsKey(k)) db.settings().put(Setting(k, strictestFacts(v, there[k].takeUnless { replace } ?: v)))
 }
 
 // why: a restored group has a new id, so a saved view finds it by name; the file gives the group's name of today, not the one it had when the view was saved

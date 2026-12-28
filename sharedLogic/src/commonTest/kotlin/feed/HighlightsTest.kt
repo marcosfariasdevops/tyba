@@ -341,7 +341,7 @@ class HighlightsTest {
         assertEquals(listOf(HighlightKind.COMICS, HighlightKind.VIDEOS), groups.map { it.kind })
         assertEquals(
             // why: the test clock (1 000 000 ms) is well within three gaps of any upload here, so nothing is paused; c2 is newer but above the default age limit, so it is neither counted (1 item) nor the cover (c1.png)
-            listOf(HighlightEntry(SubKey("s", "series"), "series", "c1.png", 1, 300)),
+            listOf(HighlightEntry(SubKey("s", "series"), "series", "c1.png", 1, 300, workType = ContentType.COMIC)),
             groups[0].entries,
         )
         // why: the newest pending entry is w1 once w2 is acknowledged, so the cover is its thumbnail and its avatar stays distinct

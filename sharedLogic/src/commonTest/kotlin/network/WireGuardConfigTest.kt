@@ -100,6 +100,13 @@ class WireGuardConfigTest {
         assertFalse("CheckAlive" in split.wireproxyConfig("203.0.113.5", 4000, "tyba", "pw"))
     }
 
+    // why: wireproxy pings for as long as it runs, by default every 5 s, and refuses an interval without an address to ping
+    @Test fun `the ping goes out every 10 seconds and has no interval in a config without one`() {
+        assertTrue("CheckAliveInterval = 10\n" in parseWireGuardConfig("x", file()).wireproxyConfig("203.0.113.5", 4000, "tyba", "pw").substringBefore("[Peer]"))
+        val split = parseWireGuardConfig("x", file(peer = "PublicKey = $key\nEndpoint = vpn.example.com:51820\nAllowedIPs = 10.2.0.0/24"))
+        assertFalse("CheckAliveInterval" in split.wireproxyConfig("203.0.113.5", 4000, "tyba", "pw"))
+    }
+
     @Test fun `names resolve to IPv4 first`() {
         val text = parseWireGuardConfig("x", file()).wireproxyConfig("203.0.113.5", 4000, "tyba", "pw")
         assertTrue("[Resolve]\nResolveStrategy = ipv4\n" in text)

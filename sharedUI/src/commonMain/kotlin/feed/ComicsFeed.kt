@@ -52,6 +52,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
@@ -71,6 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberWorkText
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_all_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_plain
@@ -147,12 +150,14 @@ internal fun ComicWorkCard(work: ComicWork, saved: TrackedWork?, onOpen: () -> U
     val visibility = LocalContentGate.current.visibility(chapter)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
+    val name = rememberWorkText(work.key.source, work.newest.entry?.seriesId ?: work.key.creatorId, work.name, work.newest.seriesInfo(work.cover), visible = !blurred)
+    val title = if (blurred) name.title.masked() else name.title
     val shape = MaterialTheme.shapes.largeIncreased
     val interaction = remember { MutableInteractionSource() }
     val tag = "${work.key.source}/${work.key.creatorId}"
     Column(modifier.testTag("comic-work-$tag").clip(shape).contrastOutline(shape).background(hoverTone(interaction)).padding(Spacing.sm)) {
         Column(
-            Modifier.clip(MaterialTheme.shapes.medium).clickable(interaction, LocalIndication.current, onClickLabel = stringResource(Res.string.comics_work_open, if (blurred) work.name.masked() else work.name), role = Role.Button, onClick = onOpen),
+            Modifier.clip(MaterialTheme.shapes.medium).clickable(interaction, LocalIndication.current, onClickLabel = stringResource(Res.string.comics_work_open, title), role = Role.Button, onClick = onOpen),
         ) {
             Box {
                 Thumbnail(
@@ -164,7 +169,7 @@ internal fun ComicWorkCard(work: ComicWork, saved: TrackedWork?, onOpen: () -> U
                     decorative = true,
                     blurred = blurred,
                 )
-                if (saved != null) CoverStatus(saved, saved.cardProgress(null).unlessUnread(work.unread))
+                if (saved != null) CoverStatus(saved, saved.cardProgress(null).unlessUnread(work.unread), ContentType.COMIC)
                 if (work.unread > 0) {
                     val count = pluralStringResource(Res.plurals.comics_new_chapters, work.unread, work.unread)
                     BadgeBox(Modifier.align(Alignment.TopEnd).padding(Spacing.sm).testTag("comic-unread-$tag"), MaterialTheme.colorScheme.primary) {
@@ -173,14 +178,11 @@ internal fun ComicWorkCard(work: ComicWork, saved: TrackedWork?, onOpen: () -> U
                 }
             }
             // why: a title that fits one line still reserves two, so cards in a row end at the same height and their Continue buttons line up (#1164)
-            Text(
-                if (blurred) work.name.masked() else work.name,
-                Modifier.padding(top = Spacing.sm),
-                style = MaterialTheme.typography.titleSmall,
-                minLines = 2,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(Modifier.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                // why: the card has no line of facts to hold the mark, so it stands before the title, on its first line
+                if (name.translated) AiMark(Modifier.padding(top = 3.dp), spoken = true)
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
         val next = work.next
         if (next == null) AllRead(Modifier.testTag("comic-read-$tag")) else ContinueButton(next, blurred) { onContinue(next) }

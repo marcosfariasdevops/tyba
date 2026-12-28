@@ -126,9 +126,6 @@ public interface ChannelRepository {
     /** Whether "Hide this channel" is offered: not subscribed (unsubscribing is the tool there) and not hidden already. */
     public fun canHide(source: String, creatorId: String): Flow<Boolean>
 
-    /** Whether [list] loads its next page by itself ([autoloadPref]). */
-    public fun autoload(list: AutoloadList): Flow<Boolean>
-
     /** [source] (an extension id or a source key) is refusing or pacing calls (its rate limit backed off), so lists stop loading from it by themselves. */
     public fun sourceBusy(source: String): Boolean
 }
@@ -216,14 +213,14 @@ internal class RoomChannelRepository(
         { sourceCalls.read(CacheEntry.channelTab(source, creatorId, it)) },
         { t, c -> tab(source, creatorId, t, c) },
         distractions(),
-        autoload(AutoloadList.CHANNEL),
+        prefs.pref(autoloadPref(AutoloadList.CHANNEL)),
         { sourceBusy(source) },
     )
 
     override fun media(scope: CoroutineScope, source: String, creatorId: String): ChannelMedia = ChannelMedia(
         scope,
         { filter, oldestFirst, cursor -> sourceCalls.media(source)?.page(creatorId, filter, oldestFirst, cursor) ?: MediaPage(emptyList(), null) },
-        autoload(AutoloadList.CHANNEL),
+        prefs.pref(autoloadPref(AutoloadList.CHANNEL)),
         { sourceBusy(source) },
     )
 
@@ -241,7 +238,7 @@ internal class RoomChannelRepository(
     override fun mediaOfAll(scope: CoroutineScope, source: String, filter: MediaFilter): ChannelMedia {
         val of = sourceCalls.media(source)
         val joint = JointMedia({ of?.creators?.first()?.map { it.id }.orEmpty() }) { id, f, oldestFirst, cursor -> of?.page(id, f, oldestFirst, cursor) ?: MediaPage(emptyList(), null) }
-        return ChannelMedia(scope, joint::page, autoload(AutoloadList.CHANNEL), { sourceBusy(source) }, filter)
+        return ChannelMedia(scope, joint::page, prefs.pref(autoloadPref(AutoloadList.CHANNEL)), { sourceBusy(source) }, filter)
     }
 
     override fun distractions(): Flow<Distractions> = combine(
@@ -272,8 +269,6 @@ internal class RoomChannelRepository(
 
     override fun canHide(source: String, creatorId: String): Flow<Boolean> = combine(db.subscriptions().observe().map { subs -> subs.any { it.source == source && it.creatorId == creatorId } }.distinctUntilChanged(), prefs.pref(HiddenChannelsPref)) { subscribed, hidden -> !subscribed && hidden.none { it.key == SubKey(source, creatorId) } }
         .distinctUntilChanged()
-
-    override fun autoload(list: AutoloadList): Flow<Boolean> = prefs.pref(autoloadPref(list))
 
     override fun sourceBusy(source: String): Boolean {
         val ext = parseSourceKey(source).first
