@@ -153,7 +153,9 @@ class DesktopWebViewTest {
         assertEquals("http://tyba:proxy-secret@127.0.0.1:9999", WebKitGtkDriver.webKitProxyUri(cmd))
         assertEquals(listOf("webkitgtk-6.0", "webkit2gtk-4.1"), WebKitGtkDriver.webKitLibraryCandidates().map { it.webkit })
 
-        assertEquals("--proxy-server=http://127.0.0.1:9999 --proxy-bypass-list=<-loopback>", WebView2Driver.webView2BrowserArgs("127.0.0.1", 9999))
+        val windowsArgs = "--proxy-server=http://127.0.0.1:9999 --proxy-bypass-list=<-loopback> " +
+            "--force-webrtc-ip-handling-policy=disable_non_proxied_udp --webrtc-ip-handling-policy=disable_non_proxied_udp"
+        assertEquals(windowsArgs, WebView2Driver.webView2BrowserArgs("127.0.0.1", 9999))
         assertTrue(WebView2Driver.isWindowsLoopbackAuth("http://127.0.0.1:9999", "127.0.0.1", 9999))
         assertFalse(WebView2Driver.isWindowsLoopbackAuth("https://example.org:9999", "127.0.0.1", 9999))
         assertFalse(WebView2Driver.isWindowsLoopbackAuth(null, "127.0.0.1", 9999))
@@ -186,7 +188,7 @@ class DesktopWebViewTest {
         }
         assertEquals(windowsCommand, winData.command)
         assertEquals("C:\\Tyba\\WebView2Loader.dll", winData.loader)
-        assertEquals("--proxy-server=http://127.0.0.1:9999 --proxy-bypass-list=<-loopback>", winData.browserArgs)
+        assertEquals(windowsArgs, winData.browserArgs)
         assertTrue("#ready" in winData.pollScript)
         assertTrue("1+1" in winData.extractScript)
         assertTrue("XMLHttpRequest" in winData.hookScript && "setRequestHeader" in winData.hookScript && "response.clone" in winData.hookScript)
@@ -209,6 +211,7 @@ class DesktopWebViewTest {
         assertTrue("ObjC.bindFunction('nw_proxy_config_create_http_connect'" in macScript)
         assertFalse(Regex("(decisionHandler|completionHandler):'").containsMatchIn(macScript), "JXA refuses a delegate method that takes a block")
         assertTrue("addContentRuleList" in macScript && "ignore-previous-rules" in macScript)
+        assertEquals(listOf("/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny lsopen)", "/usr/bin/osascript"), WkWebViewDriver.hostCommand().take(4))
         assertTrue("PeerConnectionEnabled" in macScript && "AVFoundationEnabled" in macScript)
         assertTrue("allHTTPHeaderFields" in macScript)
         assertTrue("cmd.headers" in macScript)
@@ -238,8 +241,7 @@ class DesktopWebViewTest {
         val err = assertFailsWith<ExtensionRejected> { errRunner.run(cmd, 5_000L) }
         assertEquals("WebView helper exited before replying", err.message)
         val note = noted.single()
-        assertTrue(note.startsWith("WebView helper exited before replying: ") && note.endsWith(" | boom at <address> <login>"), note.takeLast(100))
-        assertTrue(note.length < 2_100, "${note.length}")
+        assertEquals("WebView helper exited before replying: boom at <address> <login>", note)
 
         val failedRunner = ProcessDesktopWebViewRunner(
             commandLine = { listOf("sh", "-c", "IFS= read -r line || exit 1; printf '%s\\n' '{\"ok\":false,\"error\":\"no page\",\"detail\":\"engine said\"}'") },
@@ -264,6 +266,22 @@ class DesktopWebViewTest {
             },
         )
         assertEquals(300_000, bigRunner.run(cmd, 5_000L).html.length)
+    }
+
+    @Test fun webViewFailureTakesPrivatePartsOutBeforeItCuts() {
+        val cmd = helperLoad().copy(proxyPassword = "proxy-secret")
+        val home = "C:\\Users\\Ana Lima"
+        assertEquals(
+            "no page: <home>\\AppData\\W.ps1 | <home>/x <home>/y <home>\\z <login>",
+            webViewFailure(cmd, "no page", "c:\\users\\ana lima\\AppData\\W.ps1\r\n/Users/ana/x /home/ana/y C:\\Users\\ANALIM~1\\z proxy-secret\n", home),
+        )
+        for (secret in listOf("proxy-secret", "https://example.org/a?k=1", home)) {
+            for (kept in 1_970..2_000) {
+                val note = webViewFailure(cmd, null, secret + " " + "x".repeat(kept), home)
+                assertTrue(note.length <= 2_000, "${note.length}")
+                assertTrue(listOf("secret", "example", "k=1", "Ana", "Lima").none { it in note }, note.take(60))
+            }
+        }
     }
 
     @Test fun processRunnerReusesWorkerWithFreshRequestFields() = withHelperWorker { runner ->
