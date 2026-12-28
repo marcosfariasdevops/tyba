@@ -235,11 +235,11 @@ iOS plays with libmpv inside the app: the static LGPL libraries of MPVKit, which
 
 ## What plays, under the content gate
 
-- What the [content gate](ui.md) blurs or hides is not named where it plays on outside the open player, nor in the open player's item menu and in its row of the queue and of the episodes. `ContentGate.mayName(NowPlaying)` (`sharedLogic/src/commonMain/kotlin/player/PlayingGate.kt`) decides, by the stricter of the item's rating and its detail's. Both styles mask: a sound that plays must stay in reach of pause and close, so Hide takes nothing away here.
+- What the [content gate](ui.md) blurs or hides is not named where it plays on outside the open player, nor in the open player's item menu and in its row of a queue and of the episodes. `ContentGate.mayName(NowPlaying)` (`sharedLogic/src/commonMain/kotlin/player/PlayingGate.kt`) decides, by the stricter of the item's rating and its detail's. Both styles mask: a sound that plays must stay in reach of pause and close, so Hide takes nothing away here.
 - Mini player, floating player and the reader's player bar: the title and creator line are dots under a blur, a screen reader hears "Adult content, blurred", and an opaque cover with a crossed eye stands over the video or in place of the artwork (`PlayingMask.kt` in `ui-core`). The controls work as ever.
 - Media session, media notification and lock screen: the app's name as the title, with no creator and no artwork. On Android `Media3Engine.follow` changes the metadata of the loaded item without loading it again, and sets every text to empty, since Media3 would else fill it from the tags inside the file; until the gate is known nothing is named. On iOS `PlaybackSession` does it.
 - The notification of Android's Read aloud says only "Read aloud".
-- The open player, with its parts, chapters and transcript, the readers and picture-in-picture keep showing what the person opened. Its item menu, its lists and what it has AI translate ask the gate: the row of the item in the queue is blurred or left out as any other there, and its row of the episodes is masked under both styles.
+- The open player, with its parts, chapters and transcript, the readers and picture-in-picture keep showing what the person opened. Its item menu, its lists and what it has AI translate ask the gate: the row of the item in a queue (the player's, Library's or a watch session's) is blurred or left out as any other there. Under Episodes every row the gate blurs or hides is masked and none is left out, the others by their own rating.
 
 ## Readers
 

@@ -693,7 +693,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                             }
                         }
                         WatchNavigation(player, watchSession, notices, hasBookCopy)
-                        WatchTogetherUi(watchUi, watchSession)
+                        WatchTogetherUi(watchUi, watchSession, nowPlaying)
                     }
                 }
             }

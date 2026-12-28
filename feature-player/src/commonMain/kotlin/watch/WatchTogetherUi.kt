@@ -97,6 +97,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_unavailable
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_unreachable
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_waiting_for_host
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_wrong_host
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.JoinRequest
@@ -181,7 +182,7 @@ fun WatchNotices(ui: WatchTogetherViewModel, notices: Notices) {
 }
 
 @Composable
-fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?) {
+fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?, playing: NowPlaying?) {
     val active by ui.watch.active.collectAsStateWithLifecycle()
     val state by ui.uiState.collectAsStateWithLifecycle()
     val host = (active as? ActiveWatch.Hosting)?.host
@@ -227,7 +228,7 @@ fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?) {
                 )
             }
             if (session != null && state.queueOpen) {
-                WatchQueueSheet(session, onDismiss = ui::closeQueue) { command ->
+                WatchQueueSheet(session, playing, onDismiss = ui::closeQueue) { command ->
                     ui.command(session, command)
                 }
             }

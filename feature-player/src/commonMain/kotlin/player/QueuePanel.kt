@@ -42,7 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.rated
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ratingOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DragGrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
@@ -109,7 +109,6 @@ fun QueuePanel(
     covers: CoverRows? = null,
 ) {
     val entries = queue.entries
-    val rated = remember(playing?.item, playing?.detail) { playing?.rated() }
     val notices = LocalNotices.current
     val removed = stringResource(CoreRes.string.queue_removed)
     val undo = stringResource(CoreRes.string.player_undo)
@@ -129,9 +128,9 @@ fun QueuePanel(
             LazyColumn(Modifier.weight(1f, fill = false), listState) {
                 itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                     val move: (Int) -> Unit = { by -> queue.onMove(e.id, i + by) }
-                    val now = rated?.takeIf { e.current && e.itemId == it.itemId && e.source == it.source }
-                    val isNow = now != null
-                    val item = remember(e, now?.contentRating) { e.toPlayItem().let { row -> row.copy(contentRating = listOfNotNull(row.contentRating, now?.contentRating).maxOrNull()) } }
+                    val isNow = e.current && playing != null && e.itemId == playing.item.itemId && e.source == playing.item.source
+                    val rating = playing.ratingOf(e)
+                    val item = remember(e, rating) { e.toPlayItem().copy(contentRating = rating) }
                     val rowModifier = Modifier.itemMotion(this@itemsIndexed).moveKeys(i > 0, i < entries.lastIndex, move).then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier)
                     val remove = listOf(ItemAction(stringResource(CoreRes.string.queue_remove), Icons.Default.Close) { queue.onRemove(e.id) })
                     val moves = moveActions(i > 0, i < entries.lastIndex, move)
