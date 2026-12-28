@@ -382,7 +382,7 @@ internal class RoomPlaylistRepository(
                 // why: a change rewrites every row, but "added" should stay when the user first saw the item
                 val stored = db.playlists().entries(id)
                 val addedAt = stored.associate { (it.source to it.itemId) to it.addedAtMillis }
-                val entries = items.distinctBy { it.id }.mapIndexed { i, item -> item.toPlayItem(source).toEntry(id, i, addedAt[source to item.id] ?: now) }
+                val entries = items.distinctBy { it.id }.mapIndexed { i, item -> item.toPlayItem(source).toPlaylistEntry(id, i, addedAt[source to item.id] ?: now) }
                 // why: rewritten rows are all logged and sent to every peer again (#2142), so the same list is left alone once it has a time,
                 // unless a row is held back from them after its type was long off (ADR 0007), which writing it again settles. The json_array key
                 // of the playlist is "[id]" and those of its items start "[id,"
