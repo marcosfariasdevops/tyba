@@ -268,6 +268,17 @@ class DesktopWebViewTest {
         assertEquals(300_000, bigRunner.run(cmd, 5_000L).html.length)
     }
 
+    // The reply pipe ends before the process does, so the error output is not all there yet
+    @Test fun processRunnerKeepsStderrWrittenAfterTheHelperClosedItsReplyPipe() = runTest(timeout = 10.seconds) {
+        val noted = mutableListOf<String>()
+        val runner = ProcessDesktopWebViewRunner(
+            commandLine = { listOf("sh", "-c", "IFS= read -r line || exit 1; exec >&-; sleep 0.2; printf 'boom\\n' >&2; exit 2") },
+            onFailure = noted::add,
+        )
+        assertFailsWith<ExtensionRejected> { runner.run(helperLoad(), 5_000L) }
+        assertEquals("WebView helper exited before replying: boom", noted.single())
+    }
+
     @Test fun webViewFailureTakesPrivatePartsOutBeforeItCuts() {
         val cmd = helperLoad().copy(proxyPassword = "proxy-secret")
         val home = "C:\\Users\\Ana Lima"
