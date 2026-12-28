@@ -523,8 +523,8 @@ jobs:
         env:
           TASKS: ${{ needs.checks.outputs.compile }}
           SIDE: ${{ matrix.side }}
-          # why: compile-ui runs the other half of :sharedUI:jvmTest (#2249)
-          UI_TEST_SHARD: '0'
+          # why: ui-tests runs the other half of :sharedUI:jvmTest (#2249)
+          UI_TEST_SHARD: '1'
         # why: each JVM test compilation names its module's JVM test task (jvmTest in a KMP module, test in a JVM one); Android host
         # tests and coverage stay on the milestone's pull request into dev (#1450)
         run: |
@@ -555,7 +555,8 @@ jobs:
 
   # why: :sharedUI:jvmTest was most of compile-jvm's time, so half of it runs here (#2249). A job of its own, not a side of compile, so it
   # saves cache entries of its own: a shard's result is in no other job's
-  compile-ui:
+  # why: its name must not start with "compile-", which is the prefix compile's caches are restored and deleted by
+  ui-tests:
     needs: checks
     if: ${{ startsWith(inputs.base-ref || github.base_ref, 'milestone/') && contains(needs.checks.outputs.compile, ':sharedUI:compileTestKotlinJvm') }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
@@ -589,14 +590,14 @@ jobs:
           fi
       - name: test
         env:
-          UI_TEST_SHARD: '1'
+          UI_TEST_SHARD: '0'
         run: ./gradlew --init-script scripts/ci/ui-shard.init.gradle.kts --continue :sharedUI:jvmTest
       # why: a failed test leaves its report in the build directories, which the log does not show
       - name: reports
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports-compile-ui
+          name: reports-ui-tests
           path: |
             */build/reports
           if-no-files-found: ignore
@@ -724,7 +725,7 @@ jobs:
   # why: the one check branch protection requires; a job skipped because the change does not affect it, or because the light gate
   # replaces it, counts as passed, and one skipped with work to do does not (scripts/ci/gate.sh)
   check:
-    needs: [checks, configure, static, tests, android-tests, goldens, lint, compile, compile-ui, ios]
+    needs: [checks, configure, static, tests, android-tests, goldens, lint, compile, ui-tests, ios]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
