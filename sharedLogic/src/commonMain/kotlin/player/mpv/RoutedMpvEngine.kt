@@ -102,6 +102,10 @@ public class RoutedMpvEngine(
         /** The ones that mpv has yet to be told of for the file it opens. */
         var unsent = source.subtitles
 
+        /** The tracks that were in use when the file was opened again, until they are there to be picked. */
+        var keptSubtitle: MpvTrack? = null
+        var keptAudio: String? = null
+
         val rewindable get() = source.live && source.kind == StreamKind.HLS && source.audioUrl == null
         val elapsedMillis get() = anchor.elapsedNow().inWholeMilliseconds
 
@@ -177,6 +181,8 @@ public class RoutedMpvEngine(
             port.set("user-agent", ua.orEmpty())
             port.command("change-list http-header-fields clr \"\"")
             others.forEach { port.command("change-list http-header-fields append ${quoted(it)}") }
+            // why: a server the app runs may take long to send a byte of a file that is still arriving
+            port.set("network-timeout", if (source.servedBy == null) "$NETWORK_TIMEOUT_SECONDS" else "$SERVED_TIMEOUT_SECONDS")
             port.set("alang", source.audioLanguage.orEmpty())
             port.set("sid", "no")
             port.set("vid", if (source.audioOnly) "no" else "auto")
@@ -234,9 +240,35 @@ public class RoutedMpvEngine(
         l.pendingMillis = target
         // why: a file opened again has none of the subtitles added to it before
         l.unsent = l.subtitles
+        keepTracks(l)
         _state.update { it.copy(started = false, buffering = true, positionMillis = target) }
         prepare()
         open(l, path)
+    }
+
+    // why: the added subtitles are not there when the file opens, so mpv picks its tracks anew and would not find the ones in use
+    private fun keepTracks(l: Loaded) {
+        val tracks = parseTracks(port::get)
+        val sid = port.get("sid")
+        l.keptSubtitle = tracks.firstOrNull { it.type == "sub" && it.id == sid } ?: l.keptSubtitle
+        l.keptAudio = port.get("aid")?.takeIf { aid -> tracks.any { it.type == "audio" && it.id == aid } } ?: l.keptAudio
+        port.set("sid", "no")
+    }
+
+    private fun pickKeptTracks(l: Loaded, tracks: List<MpvTrack>) {
+        l.keptSubtitle?.let { kept ->
+            val found = tracks.firstOrNull { it.type == "sub" && it.externalFilename == kept.externalFilename && (kept.externalFilename != null || it.id == kept.id) }
+            if (found != null) {
+                port.set("sid", found.id)
+                l.keptSubtitle = null
+            }
+        }
+        l.keptAudio?.let { kept ->
+            if (tracks.any { it.type == "audio" && it.id == kept }) {
+                port.set("aid", kept)
+                l.keptAudio = null
+            }
+        }
     }
 
     private fun reopenLive(l: Loaded, back: Int, target: Long) = restart(l, target) {
@@ -293,6 +325,7 @@ public class RoutedMpvEngine(
             l.unsent.forEach { port.command("async sub-add ${quoted(playable(it.url))} auto") }
             l.unsent = emptyList()
         }
+        pickKeptTracks(l, tracks)
         val eof = port.get("eof-reached") == "yes"
         _state.value = stateOf(l, tracks, eof)
         // why: a live stream has no end, so EOF means the connection dropped; reopen once per load instead of freezing
@@ -371,7 +404,9 @@ public class RoutedMpvEngine(
     // why: mpv titles an external subtitle after its URL's file name ("timedtext?v=…"), so only the source's label counts
     private fun subtitleOf(track: MpvTrack, subtitles: List<Subtitle>): Track {
         val given = track.externalFilename?.let { name -> subtitles.firstOrNull { playable(it.url) == name } }
-        return Track(track.id, if (track.externalFilename == null) track.title else given?.label, track.lang ?: given?.language)
+        // why: mpv also takes an added file's language from its name, "WEB" in Show.S01E08.WEB.vtt
+        if (track.externalFilename == null) return Track(track.id, track.title, track.lang)
+        return Track(track.id, given?.label, given?.language ?: track.lang)
     }
 
     private fun statsOf(source: MediaSource) = PlaybackStats(
@@ -531,9 +566,15 @@ public class RoutedMpvEngine(
         reopenInPlace(l)
     }
 
-    override fun selectAudio(trackId: String): Unit = port.set("aid", trackId)
+    override fun selectAudio(trackId: String): Unit = lock.withLock {
+        loaded?.keptAudio = null
+        port.set("aid", trackId)
+    }
 
-    override fun selectSubtitle(trackId: String?): Unit = port.set("sid", trackId ?: "no")
+    override fun selectSubtitle(trackId: String?): Unit = lock.withLock {
+        loaded?.keptSubtitle = null
+        port.set("sid", trackId ?: "no")
+    }
 
     override fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>): Unit = lock.withLock {
         val l = loaded ?: return@withLock
@@ -562,6 +603,7 @@ private val POLL = 250.milliseconds
 private const val DEFAULT_LIVE_BACK = 3
 private const val NO_PROXY = "The player could not open its connection to the app's network"
 private const val DUMP_SECONDS = 0.1
+private const val SERVED_TIMEOUT_SECONDS = 60
 private const val LIVE_EDGE_MILLIS = 10_000L
 
 // why: mpv handles loadfile on its own thread and is idle for a moment after the call

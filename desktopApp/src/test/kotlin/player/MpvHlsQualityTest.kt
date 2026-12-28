@@ -110,7 +110,9 @@ class MpvHlsQualityTest {
     @Test fun theCaptionsAndAudioInUseSurviveANewCap() {
         engine.load(MediaSource(url, StreamKind.HLS, maxHeight = 1080, subtitles = listOf(Subtitle("/c/a.vtt", "en", "A")), title = "v"))
         fun showsSubtitle(id: String) {
-            mpv.props["track-list/count"] = "2"
+            mpv.props["track-list/count"] = "3"
+            mpv.props["track-list/2/id"] = "2"
+            mpv.props["track-list/2/type"] = "audio"
             mpv.props["track-list/1/id"] = id
             mpv.props["track-list/1/type"] = "sub"
             mpv.props["track-list/1/external-filename"] = "/c/a.vtt"

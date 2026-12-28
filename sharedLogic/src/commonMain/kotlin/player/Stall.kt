@@ -20,7 +20,7 @@ private data class Wait(val playId: String, val position: Long, val buffered: Lo
  * arriving from peers or a channel, which can take minutes without a byte.
  */
 private fun waitOf(np: NowPlaying?, es: EngineState): Wait? {
-    if (np == null || np.loading || np.error != null || !es.loaded || es.ended || !np.starves(es)) return null
+    if (np == null || np.loading || np.error != null || !es.loaded || es.ended || !es.buffering || !np.starves(es)) return null
     if (np.arriving != null || np.item.source == TORRENT_SOURCE || np.item.source == TELEGRAM_SOURCE) return null
     return Wait(np.playId, es.positionMillis, es.bufferedMillis, es.started)
 }

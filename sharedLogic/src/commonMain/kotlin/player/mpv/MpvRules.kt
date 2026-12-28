@@ -22,7 +22,7 @@ private const val FORMATS = "aac,ac3,aiff,amr,ape,asf,ass,av1,avi,caf,dash,eac3,
 // why: port 9 answers nobody, so an address that mpv opens before a load named its proxy fails instead of going out directly
 private const val NO_PROXY_YET = "http://127.0.0.1:9"
 private const val PREVIEW_WIDTH = 256
-private const val NETWORK_TIMEOUT_SECONDS = 20
+internal const val NETWORK_TIMEOUT_SECONDS = 20
 
 /** The options a libmpv that lives in the app starts with: every connection waits for the proxy of a load. The platform adds its video and audio outputs. */
 public fun mpvOptions(): Map<String, String> = mapOf(

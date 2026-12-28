@@ -4,11 +4,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeFileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
-import io.gitlab.marcosfariasdev.tyba.testing.FakeFileServer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
@@ -178,7 +178,11 @@ class RoutedMpvEngineTest {
         val route = FakeMpvRoute()
         val e = engine(route)
         e.load(file().copy(subtitles = listOf(Subtitle("/c/a.vtt", "en", "A"), Subtitle("/c/b.vtt", "pt", "B"))))
-        mpv.playing(1.0)
+        fun opened() {
+            mpv.playing(1.0)
+            mpv.track(1, "2", "audio")
+        }
+        opened()
         e.poll()
         e.poll()
         e.selectAudio("2")
@@ -187,7 +191,7 @@ class RoutedMpvEngineTest {
         route.proxy = "http://tyba:two@127.0.0.1:2"
         e.poll()
         assertEquals("no", mpv.props["sid"])
-        mpv.playing(1.0)
+        opened()
         repeat(3) { e.poll() }
         assertEquals("2", e.state.value.selectedAudio)
         assertEquals("B", e.state.value.subtitleTracks.single { it.id == e.state.value.selectedSubtitle }.label)

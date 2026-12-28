@@ -1068,6 +1068,7 @@ public class PlayerController internal constructor(
     public fun selectSubtitle(trackId: String?) {
         engine.selectSubtitle(trackId)
         val s = session ?: return
+        s.autoPicked = null
         val tracks = engine.state.value.subtitleTracks
         val track = tracks.firstOrNull { it.id == trackId }
         val language = track?.language.orEmpty()
@@ -1282,7 +1283,12 @@ public class PlayerController internal constructor(
         }
         val segmentActions = if (watch == null || (watch.isHost && sameItem(np.item, watch.state.value?.item))) actions else emptyMap()
         val t = s.tick(es, clock(), np.live, np.segments, segmentActions)
-        if (t.pickCaptions) (subtitleTrack(es) ?: unnamedTrack(es))?.let { engine.selectSubtitle(it.id) }
+        if (t.pickCaptions) {
+            (subtitleTrack(es) ?: unnamedTrack(es))?.let {
+                engine.selectSubtitle(it.id)
+                s.autoPicked = it.id
+            }
+        }
         if (t.recordProgress) record(np, es.positionMillis, es.durationMillis, force = !es.playing)
         if (t.saveWatch) saveSession(np, s)
         when (val d = t.skip) {
@@ -1303,6 +1309,8 @@ public class PlayerController internal constructor(
         val np = _nowPlaying.value?.takeIf { !it.loading && it.error == null } ?: return
         val es = engine.state.value
         if (es.started) record(np, es.positionMillis, es.durationMillis)
+        // why: the save suspends, and another item may have been opened meanwhile
+        if (_nowPlaying.value?.let { it.playId == np.playId && !it.loading } != true) return
         stopped(np, es, "The stream stopped answering")
         engine.stop()
     }
