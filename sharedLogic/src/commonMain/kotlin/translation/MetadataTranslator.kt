@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
@@ -34,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -112,13 +114,15 @@ public data class FieldTranslation(
 /**
  * Translates the titles on screen and the descriptions a person asks for (docs/library.md). Screens [watch] a field while they show it and draw
  * [state]; what is missing in the person's language is read from the saved translations, or else asked from the provider in batches. Nothing is
- * asked while AI is off, without a provider, or for Telegram's content.
+ * asked while AI is off, without a provider that is [ready][SavedProvider.ready], or for Telegram's content. A text over the length limit, and any on a
+ * metered connection unless [AiMeteredPref] says otherwise, waits for the person to ask.
  */
 public class MetadataTranslator internal constructor(
     private val prefs: PrefStore,
-    private val provider: TranslationProvider,
+    private val sender: TranslationSender,
     private val history: TranslationHistoryDao,
     private val calls: SourceCalls,
+    private val device: DeviceState,
     private val scope: CoroutineScope,
     private val clock: () -> Long,
 ) {
@@ -151,17 +155,19 @@ public class MetadataTranslator internal constructor(
         val done = CompletableDeferred<Unit>()
     }
 
-    /** Automatic requests wait after the provider failed, unless the person set another [account]. */
-    private class Pause(val untilMillis: Long, val account: String)
+    /** Automatic requests wait after the provider failed, unless the person changed it, uses another one, or tried it with success ([restart]). */
+    private class Pause(val untilMillis: Long, val provider: StoredProvider?, val restart: Int)
 
-    private enum class Mode { OFF, MANUAL, AUTO }
+    /** [SAVED] shows what is saved, and neither asks nor offers to. */
+    private enum class Mode { OFF, SAVED, MANUAL, AUTO }
 
-    private data class Rules(val policy: TranslationPolicy, val titles: Mode, val descriptions: Mode, val sourceOff: Boolean, val account: String) {
+    /** [longest] is the most characters of a text that is translated on its own; [restart] is here so that what waited is looked at anew. */
+    private data class Rules(val policy: TranslationPolicy, val titles: Mode, val descriptions: Mode, val sourceOff: Boolean, val longest: Int, val provider: StoredProvider?, val restart: Int) {
         fun of(field: TranslatedField): Mode = if (field == TranslatedField.TITLE) titles else descriptions
     }
 
-    /** Whether any field can be translated: AI is on and has a provider. */
-    public val available: Flow<Boolean> = prefs.prefRows.filterNotNull().map { it.read(AiEnabledPref) && it.read(TranslationAccountPref).isNotEmpty() }.distinctUntilChanged()
+    /** Whether any field can be translated: AI is on and has a provider that may be asked. */
+    public val available: Flow<Boolean> = prefs.prefRows.filterNotNull().map { it.read(AiEnabledPref) && it.translationProviderInUse()?.ready == true }.distinctUntilChanged()
 
     public fun state(key: FieldKey): Flow<FieldTranslation?> = fields.map { it[key] }.distinctUntilChanged()
 
@@ -185,10 +191,9 @@ public class MetadataTranslator internal constructor(
         val extension = parseSourceKey(key.source).first
         lock.withLock { hold(key) }
         try {
-            prefs.prefRows.filterNotNull().map { it.rules(extension) }.distinctUntilChanged().collectLatest { rules ->
-                val mode = rules.of(key.field)
-                val text = if (rules.policy.enabled && mode != Mode.OFF) read() else null
-                if (text == null) put(key, null) else resolve(key, text, rules, auto = mode == Mode.AUTO || asked)
+            combine(prefs.prefRows.filterNotNull(), device.metered, sender.restarts) { rows, metered, restart -> rows.rules(extension, metered, restart) }.distinctUntilChanged().collectLatest { rules ->
+                val text = if (rules.policy.enabled && rules.of(key.field) != Mode.OFF) read() else null
+                if (text == null) put(key, null) else resolve(key, text, rules, asked)
             }
         } finally {
             withContext(NonCancellable) { lock.withLock { release(key) } }
@@ -218,7 +223,7 @@ public class MetadataTranslator internal constructor(
         }
     }
 
-    private suspend fun resolve(key: FieldKey, text: FieldText, rules: Rules, auto: Boolean) {
+    private suspend fun resolve(key: FieldKey, text: FieldText, rules: Rules, asked: Boolean) {
         val input = rules.policy.input(TranslationField(text.text, text.language, text.original, text.originalLanguage, text.availableLanguages))
         if (input == null) {
             // why: the store of what sources sent is pruned, and a saved translation still knows the language of its text
@@ -236,12 +241,18 @@ public class MetadataTranslator internal constructor(
             put(key, done(saved))
             return
         }
+        val mode = rules.of(key.field)
+        if (mode == Mode.SAVED && !asked) {
+            put(key, null)
+            return
+        }
+        val auto = asked || (mode == Mode.AUTO && input.text.length <= rules.longest)
         val before = fields.value[key]?.takeIf { it.text == input.text && it.language == input.source && it.target == input.target }
         val joined = lock.withLock { pending(Ask(key.field, input)) != null }
         when {
-            !joined && (!auto || lock.withLock { key in declined }) -> put(key, if (before?.status == FieldStatus.FAILED) before else idle)
+            !joined && (!auto || lock.withLock { key in declined }) -> put(key, if (before?.status == FieldStatus.FAILED && !lock.withLock { leftBehind(before, rules.provider) }) before else idle)
 
-            !joined && lock.withLock { paused(rules.account) } -> put(key, idle.copy(status = FieldStatus.FAILED, failure = TranslationFailure.NO_ANSWER))
+            !joined && lock.withLock { paused(rules.provider) } -> put(key, idle.copy(status = FieldStatus.FAILED, failure = TranslationFailure.NO_ANSWER))
 
             else -> {
                 put(key, if (joined) idle.copy(status = FieldStatus.RUNNING) else idle)
@@ -323,8 +334,8 @@ public class MetadataTranslator internal constructor(
         return prefs.prefValue(pref).also { prefs.set(pref, value) }
     }
 
-    /** The provider's name for people, or its address while it has none. */
-    public suspend fun providerName(): String = provider.configuration()?.endpoint?.label.orEmpty()
+    /** The name of the provider in use, or nothing while there is none. */
+    public suspend fun providerName(): String = prefs.translationProviderInUse()?.name.orEmpty()
 
     private suspend fun work() {
         while (true) {
@@ -347,21 +358,21 @@ public class MetadataTranslator internal constructor(
             job.join()
             lock.withLock {
                 request = null
-                // why: a request that was cancelled or broke leaves nobody waiting
-                batch.filterNot { it.done.isCompleted }.forEach { finish(it) { now -> now.idle() } }
+                // why: a request that was cancelled or broke leaves nobody waiting, but for what waits for another provider
+                batch.filter { !it.done.isCompleted && running[it.ask] === it }.forEach { finish(it) { now -> now.idle() } }
             }
         }
     }
 
     /** What goes in one request: a description alone, or titles of one language pair up to the longest request. */
-    private suspend fun next(): List<Wanted> {
+    private fun next(): List<Wanted> {
         // why: the person may have turned AI off, for a field or for a source, since they pressed Translate
         waiting.values.filter { w -> w.fields.none(::allowed) }.forEach { w ->
             waiting.remove(w.ask)
             finish(w) { it.idle() }
         }
         // why: automatic texts that waited while a request failed wait out the pause too, instead of each batch failing on its own
-        if (paused(prefs.prefRows.value?.read(TranslationAccountPref).orEmpty())) {
+        if (paused(prefs.prefRows.value?.translationProviderInUse())) {
             waiting.values.filterNot { it.pressed }.forEach { w ->
                 waiting.remove(w.ask)
                 finish(w) { it.failed(TranslationFailure.NO_ANSWER) }
@@ -369,7 +380,7 @@ public class MetadataTranslator internal constructor(
         }
         val first = waiting.values.firstOrNull() ?: return emptyList()
         if (first.owner.field != TranslatedField.TITLE) return listOf(first)
-        val longest = runCatchingExceptions { provider.longestRequest() }.getOrDefault(0)
+        val longest = prefs.prefRows.value?.longest() ?: 0
         val batch = ArrayList<Wanted>()
         for (w in waiting.values) {
             if (batch.size == BATCH) break
@@ -379,12 +390,12 @@ public class MetadataTranslator internal constructor(
         return batch
     }
 
-    private fun allowed(key: FieldKey): Boolean = prefs.prefRows.value?.rules(parseSourceKey(key.source).first)?.let { it.policy.enabled && !it.sourceOff && it.of(key.field) != Mode.OFF } == true
+    private fun allowed(key: FieldKey): Boolean = prefs.prefRows.value?.rules(parseSourceKey(key.source).first, device.metered.value, sender.restarts.value)?.let { it.policy.enabled && !it.sourceOff && it.of(key.field) != Mode.OFF } == true
 
     private suspend fun ask(batch: List<Wanted>) {
         if (batch.size > 1) {
             when (val answer = attempt(batch)) {
-                is TranslationAnswer.Failed -> return fail(batch, answer.reason)
+                is TranslationAnswer.Failed -> return fail(batch, answer)
 
                 is TranslationAnswer.Translated -> {
                     val texts = textsOf(answer.result.text, batch.size)
@@ -397,11 +408,7 @@ public class MetadataTranslator internal constructor(
             if (lock.withLock { w.fields.isEmpty() }) return@forEachIndexed
             when (val answer = attempt(listOf(w))) {
                 is TranslationAnswer.Translated -> store(w, answer.result.text, answer.result)
-
-                is TranslationAnswer.Failed -> {
-                    fail(listOf(w), answer.reason)
-                    if (answer.reason != TranslationFailure.TOO_LONG) return fail(batch.drop(i + 1), answer.reason)
-                }
+                is TranslationAnswer.Failed -> return fail(batch.drop(i), answer)
             }
         }
     }
@@ -409,55 +416,111 @@ public class MetadataTranslator internal constructor(
     private suspend fun attempt(batch: List<Wanted>): TranslationAnswer {
         val input = batch.first().input
         val text = if (batch.size == 1) input.text else Json.encodeToString(batch.map { it.input.text })
-        return provider.attempt(TranslationRequest(text, input.source, input.target, list = batch.size > 1))
+        return sender.attempt(TranslationRequest(text, input.source, input.target, list = batch.size > 1))
     }
 
     private suspend fun store(wanted: Wanted, text: String, result: TranslationResult) {
         val owner = wanted.owner
-        val clean = if (owner.field == TranslatedField.TITLE) text.trim().replace(whitespace, " ") else text.trim()
-        val entry = TranslationHistory(
-            id = Uuid.random().toString(),
-            source = owner.source,
-            workId = owner.workId,
-            workKind = owner.kind.stored,
-            field = owner.field.id,
-            titleReference = wanted.title,
-            sourceText = wanted.input.text,
-            sourceLanguage = wanted.input.source,
-            targetLanguage = wanted.input.target,
-            createdAtMillis = clock(),
-            provider = result.provider.endpoint.label,
-            model = result.model,
-            credentialAlias = result.provider.alias,
-            credentialVersion = result.provider.credentialVersion,
-            result = clean,
-            providerId = result.provider.id,
-            workType = wanted.work?.type,
-            workCover = wanted.work?.cover,
-            workUrl = wanted.work?.url,
-            contentRating = wanted.work?.rating,
-            entry = wanted.work?.entry,
-            creatorId = wanted.work?.creatorId,
-            creatorName = wanted.work?.creatorName,
+        val entry = result.sign(
+            TranslationHistory(
+                id = Uuid.random().toString(),
+                source = owner.source,
+                workId = owner.workId,
+                workKind = owner.kind.stored,
+                field = owner.field.id,
+                titleReference = wanted.title,
+                sourceText = wanted.input.text,
+                sourceLanguage = wanted.input.source,
+                targetLanguage = wanted.input.target,
+                createdAtMillis = clock(),
+                provider = "",
+                model = "",
+                credentialAlias = null,
+                credentialVersion = null,
+                result = clean(owner.field, text),
+                providerId = "",
+                workType = wanted.work?.type,
+                workCover = wanted.work?.cover,
+                workUrl = wanted.work?.url,
+                contentRating = wanted.work?.rating,
+                entry = wanted.work?.entry,
+                creatorId = wanted.work?.creatorId,
+                creatorName = wanted.work?.creatorName,
+            ),
         )
         // why: what the person stopped waiting for is neither shown nor kept
         if (lock.withLock { wanted.fields.isEmpty() }) return
-        val kept = clean.isNotEmpty() && runCatchingExceptions { history.record(entry, cacheKey(owner.field, wanted.input.text, wanted.input.target)) }.isSuccess
-        if (!kept) return fail(listOf(wanted), TranslationFailure.NO_ANSWER)
+        if (!keep(owner.field, entry)) return fail(listOf(wanted), TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, result.provider))
         lock.withLock {
             pause = null
             finish(wanted) { done(entry) }
         }
     }
 
-    private suspend fun fail(batch: List<Wanted>, reason: TranslationFailure) {
-        if (batch.isEmpty()) return
-        val account = prefs.prefValue(TranslationAccountPref)
-        lock.withLock {
-            if (reason == TranslationFailure.NO_ANSWER) pause = Pause(clock() + PAUSE_MILLIS, account)
-            batch.forEach { w -> finish(w) { it.failed(reason) } }
+    private suspend fun keep(field: TranslatedField, entry: TranslationHistory): Boolean = entry.result.isNotEmpty() && runCatchingExceptions { history.record(entry, cacheKey(field, entry.sourceText, entry.targetLanguage)) }.isSuccess
+
+    /** [TranslationHistories.translateAgain] for [entry]. */
+    internal suspend fun translateAgain(entry: TranslationHistory): Retranslation {
+        val field = TranslatedField.entries.firstOrNull { it.id == entry.field }
+        val refused = !prefs.prefValue(AiEnabledPref) || !translatable(entry.source) || prefs.prefValue(sourceAiPref(parseSourceKey(entry.source).first)) == AI_FOR_SOURCE_NEVER
+        if (field == null || refused) return Retranslation.Failed(TranslationFailure.NO_ANSWER)
+        return when (val answer = sender.attempt(TranslationRequest(entry.sourceText, entry.sourceLanguage, entry.targetLanguage))) {
+            is TranslationAnswer.Failed -> Retranslation.Failed(answer.reason)
+
+            is TranslationAnswer.Translated -> {
+                val again = answer.result.sign(entry.copy(id = Uuid.random().toString(), createdAtMillis = clock(), result = clean(field, answer.result.text)))
+                if (!keep(field, again)) return Retranslation.Failed(TranslationFailure.NO_ANSWER)
+                lock.withLock { pause = null }
+                show(field, again)
+                Retranslation.Done(again.id)
+            }
         }
     }
+
+    /** Puts [entry] wherever its text is on screen. */
+    private fun show(field: TranslatedField, entry: TranslationHistory) = fields.update { all ->
+        all.mapValues { (key, now) ->
+            when {
+                key.field != field || now.input != TranslationInput(entry.sourceText, entry.sourceLanguage, entry.targetLanguage) || now.status == FieldStatus.OFF -> now
+                now.status == FieldStatus.RUNNING -> now.copy(entry = entry)
+                else -> done(entry).copy(original = now.original)
+            }
+        }
+    }
+
+    /** Goes back to the original where the deleted entry [id] shows, or any entry for null. */
+    internal fun forget(id: String? = null) = fields.update { all ->
+        all.mapValues { (_, now) ->
+            if (now.entry == null || (id != null && now.entry.id != id)) now else now.copy(entry = null, original = false).let { if (it.status == FieldStatus.DONE) it.copy(status = FieldStatus.OFFERED, failure = null) else it }
+        }
+    }
+
+    private suspend fun fail(batch: List<Wanted>, answer: TranslationAnswer.Failed) {
+        if (batch.isEmpty()) return
+        val provider = prefs.translationProviderInUse()
+        lock.withLock {
+            if (answer.reason == TranslationFailure.NO_ANSWER) pause = Pause(clock() + PAUSE_MILLIS, answer.provider, sender.restarts.value)
+            val switched = answer.reason == TranslationFailure.NO_ANSWER && provider != answer.provider
+            batch.forEach { w -> if (switched) askAnew(w) else finish(w) { it.failed(answer.reason) } }
+        }
+    }
+
+    /** Puts [wanted] back in the queue, for the provider that is in use now; a text that nobody shows or pressed for any more is let go. Runs under [lock]. */
+    private fun askAnew(wanted: Wanted) {
+        if (running[wanted.ask] !== wanted) return
+        if (!wanted.pressed) {
+            val (shown, gone) = wanted.fields.partition { it in watchers }
+            gone.forEach { key -> settle(key, wanted) { it.idle() } }
+            wanted.fields.clear()
+            wanted.fields += shown
+        }
+        if (wanted.fields.isEmpty()) return finish(wanted) { it.idle() }
+        running.remove(wanted.ask)
+        waiting[wanted.ask] = wanted
+    }
+
+    /** Whether [failed] is a failure of another provider than [provider]. Read under [lock]. */
+    private fun leftBehind(failed: FieldTranslation, provider: StoredProvider?): Boolean = failed.failure == TranslationFailure.NO_ANSWER && pause?.provider != provider
 
     private fun finish(wanted: Wanted, state: (FieldTranslation) -> FieldTranslation) {
         wanted.fields.toSet().forEach { key -> settle(key, wanted, state) }
@@ -469,7 +532,7 @@ public class MetadataTranslator internal constructor(
     private fun settle(key: FieldKey, wanted: Wanted, state: (FieldTranslation) -> FieldTranslation) = change(key) { if (it.status == FieldStatus.RUNNING && it.input == wanted.input) state(it) else it }
 
     /** Read under [lock]. */
-    private fun paused(account: String): Boolean = pause?.let { clock() < it.untilMillis && it.account == account } == true
+    private fun paused(provider: StoredProvider?): Boolean = pause?.let { clock() < it.untilMillis && it.provider == provider && it.restart == sender.restarts.value } == true
 
     private suspend fun saved(field: TranslatedField, text: String, target: String): TranslationHistory? = runCatchingExceptions { history.cached(cacheKey(field, text, target)) }.getOrNull()
 
@@ -480,20 +543,25 @@ public class MetadataTranslator internal constructor(
 
     private fun change(key: FieldKey, to: (FieldTranslation) -> FieldTranslation) = fields.update { all -> all[key]?.let { all + (key to to(it)) } ?: all }
 
-    private fun Map<String, String>.rules(extension: String): Rules {
+    private fun Map<String, String>.rules(extension: String, metered: Boolean, restart: Int): Rules {
         val tag = deviceLanguageTag()
         val source = read(sourceAiPref(extension))
         val target = contentLanguageFor(titlesLanguagePick(read(sourceTitlesLanguagePref(extension)), otherLanguagesRule(read(OtherLanguagesPref), read(TitlesLanguagePref))), tag)
-        val account = read(TranslationAccountPref)
+        val provider = translationProviderInUse()
+        val onMetered = when (if (metered) read(AiMeteredPref) else "auto") {
+            "auto" -> Mode.AUTO
+            "off" -> Mode.SAVED
+            else -> Mode.MANUAL
+        }
 
         fun mode(value: String) = when (value) {
-            "auto" -> if (source == AI_FOR_SOURCE_MANUAL) Mode.MANUAL else Mode.AUTO
+            "auto" -> if (source == AI_FOR_SOURCE_MANUAL) Mode.MANUAL else onMetered
             "manual" -> Mode.MANUAL
             else -> Mode.OFF
         }
         // why: a romanized pick (ja-ro) asks a source for another script of its own title, not for a translation
-        val policy = TranslationPolicy(read(AiEnabledPref) && account.isNotEmpty() && !target.endsWith("-ro"), target, keptLanguagesFor(read(KeptLanguagesPref), tag))
-        return Rules(policy, mode(read(AiTitlesPref)), mode(read(AiDescriptionsPref)), source == AI_FOR_SOURCE_NEVER, account)
+        val policy = TranslationPolicy(read(AiEnabledPref) && provider?.ready == true && !target.endsWith("-ro"), target, keptLanguagesFor(read(KeptLanguagesPref), tag))
+        return Rules(policy, mode(read(AiTitlesPref)), mode(read(AiDescriptionsPref)), source == AI_FOR_SOURCE_NEVER, longest(), provider, restart)
     }
 }
 
@@ -507,6 +575,10 @@ private fun FieldTranslation.failed(reason: TranslationFailure): FieldTranslatio
 private val FieldTranslation.input: TranslationInput get() = TranslationInput(text, language, target)
 
 private fun done(entry: TranslationHistory) = FieldTranslation(FieldStatus.DONE, entry.sourceText, entry.sourceLanguage, entry.targetLanguage, entry)
+
+private fun Map<String, String>.longest(): Int = read(AiLengthPref).toIntOrNull() ?: 0
+
+private fun clean(field: TranslatedField, text: String): String = if (field == TranslatedField.TITLE) text.trim().replace(whitespace, " ") else text.trim()
 
 /** A changed text or target language has another key, so an old result is never shown for a new text. */
 private fun cacheKey(field: TranslatedField, text: String, target: String): String = "${field.id}\n$target\n$text".encodeUtf8().sha256().hex()

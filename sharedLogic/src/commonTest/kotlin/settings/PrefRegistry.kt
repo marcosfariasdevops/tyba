@@ -240,7 +240,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiLengthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiMeteredPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiTitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiUsagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationInUsePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProvidersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.sourceAiPref
@@ -299,7 +298,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
         AiDailyLimitPref, AiLengthPref, AiMeteredPref, AiUsagePref, sourceAiPref(SAMPLE_ID),
         TranslationProvidersPref, TranslationInUsePref, translationKeyPref("sample-1"), translationHealthPref("sample-1"),
-        AiEnabledPref, AiTitlesPref, AiDescriptionsPref, TranslationAccountPref, TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
+        AiEnabledPref, AiTitlesPref, AiDescriptionsPref, TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
     ) +
         ViewSurface.entries.flatMap { listOf(savedViewPref(it, SAMPLE_ID), savedViewOrderPref(it), startViewPref(it)) } +
         SyncType.entries.map { it.onPref } +
