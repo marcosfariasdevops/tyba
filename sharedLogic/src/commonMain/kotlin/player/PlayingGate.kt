@@ -12,6 +12,7 @@ public fun NowPlaying.rated(): PlayItem = item.ratedBy(detail)
 
 /**
  * Whether what stands over the app's tabs (the mini players, the reader's player bar) or outside the app (the media session, the lock screen) may
- * name what plays (docs/ui.md, "SFW toggle"): not when this gate blurs or hides it. The open player does not ask.
+ * name what plays (docs/ui.md, "SFW toggle"): not when this gate blurs or hides it. The open player shows it all the same, but its item menu,
+ * its row in the player's lists and what AI translates of it go by this.
  */
 public fun ContentGate.mayName(playing: NowPlaying): Boolean = mayName(playing.rated())
