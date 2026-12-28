@@ -17,7 +17,10 @@ internal const val WEBVIEW2_LOADER = "tyba.webview2"
 internal object WebView2Driver {
     private const val PROCESS_GRACE_MILLIS = 5_000L
 
-    internal fun webView2BrowserArgs(proxyHost: String, proxyPort: Int): String = "--proxy-server=http://$proxyHost:$proxyPort --proxy-bypass-list=<-loopback>"
+    // why: WebRTC sends UDP past the proxy, which shows the person's address. Runtime 158 reads only the second name; the first is the older one
+    private const val WEBRTC_THROUGH_PROXY = "--force-webrtc-ip-handling-policy=disable_non_proxied_udp --webrtc-ip-handling-policy=disable_non_proxied_udp"
+
+    internal fun webView2BrowserArgs(proxyHost: String, proxyPort: Int): String = "--proxy-server=http://$proxyHost:$proxyPort --proxy-bypass-list=<-loopback> $WEBRTC_THROUGH_PROXY"
 
     internal fun isWindowsLoopbackAuth(uri: String?, proxyHost: String, proxyPort: Int): Boolean {
         val parsed = uri?.let { runCatching { URI(it) }.getOrNull() } ?: return false
@@ -626,7 +629,9 @@ internal object WebView2Driver {
                         }
                     }
 
-                    public void Invoke(ICoreWebView2 sender, ICoreWebView2NavigationStartingEventArgs args) {
+                    public void Invoke(ICoreWebView2 sender, ICoreWebView2NavigationStartingEventArgs args) { Guard(() => CheckAddress(args)); }
+
+                    private void CheckAddress(ICoreWebView2NavigationStartingEventArgs args) {
                         string uri; args.get_Uri(out uri);
                         if (uri != "about:blank" && !IsUrlAllowed(uri)) args.put_Cancel(true);
                     }
@@ -635,7 +640,9 @@ internal object WebView2Driver {
                         args.put_Handled(true);
                     }
 
-                    public void Invoke(ICoreWebView2 sender, ICoreWebView2BasicAuthenticationRequestedEventArgs args) {
+                    public void Invoke(ICoreWebView2 sender, ICoreWebView2BasicAuthenticationRequestedEventArgs args) { Guard(() => SignIn(args)); }
+
+                    private void SignIn(ICoreWebView2BasicAuthenticationRequestedEventArgs args) {
                         string uri; args.get_Uri(out uri);
                         Uri u;
                         if (Uri.TryCreate(uri, UriKind.Absolute, out u) && u.Host == _proxyHost && (u.Port == _proxyPort || u.Port <= 0)) {
@@ -648,7 +655,9 @@ internal object WebView2Driver {
                         }
                     }
 
-                    public void Invoke(ICoreWebView2 sender, ICoreWebView2NavigationCompletedEventArgs args) {
+                    public void Invoke(ICoreWebView2 sender, ICoreWebView2NavigationCompletedEventArgs args) { Guard(() => ReadPage(args)); }
+
+                    private void ReadPage(ICoreWebView2NavigationCompletedEventArgs args) {
                         if (!_headless) return;
                         bool loaded;
                         int status;
@@ -669,7 +678,9 @@ internal object WebView2Driver {
                         }
                     }
 
-                    public void Invoke(int errorCode, string resultJson) {
+                    public void Invoke(int errorCode, string resultJson) { Guard(() => TakeResult(resultJson)); }
+
+                    private void TakeResult(string resultJson) {
                         if (_evalStage == 1) {
                             if (resultJson == "true") {
                                 _evalStage = 2;

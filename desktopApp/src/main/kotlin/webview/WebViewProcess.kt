@@ -78,14 +78,16 @@ internal class WebViewProcess private constructor(val process: Process, private 
     }
 }
 
-/** Reads [stream] to its end, so its writer never waits on a full pipe, and keeps the last [MAX_CHARS] characters. */
+/** Reads [stream] to its end, so its writer never waits on a full pipe, and keeps the last [MAX_CHARS] characters, from the first whole word. */
 private class ErrorTail(private val stream: InputStream) {
     private val tail = StringBuilder()
+    private var cut = false
     private val reader = Thread.startVirtualThread(::drain)
 
     fun read(waitMillis: Long): String {
         if (waitMillis > 0) reader.join(Duration.ofMillis(waitMillis))
-        return synchronized(tail) { tail.toString() }
+        // why: half an address or password at the cut would not be recognised as one (webViewFailure)
+        return synchronized(tail) { if (cut) tail.dropWhile { !it.isWhitespace() }.toString() else tail.toString() }
     }
 
     private fun drain() {
@@ -97,7 +99,10 @@ private class ErrorTail(private val stream: InputStream) {
                     if (count < 0) return
                     synchronized(tail) {
                         tail.appendRange(chunk, 0, count)
-                        if (tail.length > MAX_CHARS) tail.delete(0, tail.length - MAX_CHARS)
+                        if (tail.length > MAX_CHARS) {
+                            tail.delete(0, tail.length - MAX_CHARS)
+                            cut = true
+                        }
                     }
                 }
             }
@@ -107,7 +112,7 @@ private class ErrorTail(private val stream: InputStream) {
     }
 
     private companion object {
-        const val MAX_CHARS = 2_000
+        const val MAX_CHARS = 16_000
     }
 }
 

@@ -11,6 +11,13 @@ import java.util.UUID
 
 internal object WkWebViewDriver {
     private const val PROCESS_GRACE_MILLIS = 5_000L
+    private const val SANDBOX = "/usr/bin/sandbox-exec"
+
+    // why: with no navigation handler, which JXA cannot give, WebKit opens every address it cannot load (mailto:, an app's own scheme) in
+    // another app, also from a frame or a page nobody sees. In this sandbox the system refuses to open anything for the process
+    private const val OPENS_NO_APP = "(version 1)(allow default)(deny lsopen)"
+
+    internal fun hostCommand(): List<String> = listOf(SANDBOX, "-p", OPENS_NO_APP, "/usr/bin/osascript", "-l", "JavaScript", "-")
 
     internal fun macDataStoreUuid(extensionId: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(extensionId.encodeToByteArray())
@@ -35,7 +42,8 @@ internal object WkWebViewDriver {
     fun isAvailable(): Boolean {
         if (DesktopOs.current() != DesktopOs.MACOS) return false
         if (!isMacOS14OrLater(System.getProperty("os.version").orEmpty())) return false
-        return File("/usr/bin/osascript").canExecute() &&
+        return File(SANDBOX).canExecute() &&
+            File("/usr/bin/osascript").canExecute() &&
             canLoad("/System/Library/Frameworks/WebKit.framework/WebKit") &&
             canLoad("/System/Library/Frameworks/Network.framework/Network")
     }
@@ -172,7 +180,8 @@ internal object WkWebViewDriver {
               };
 
               // JXA refuses a delegate method that takes a block (decisionHandler), so the content rules below keep each page to the
-              // allowlist, and the store's proxy configuration holds the proxy's login.
+              // allowlist, the sandbox this runs in (hostCommand) keeps it from opening other apps, and the store's proxy configuration
+              // holds the proxy's login.
               ObjC.registerSubclass({
                 name: 'TybaWkNavDelegate',
                 superclass: 'NSObject',
@@ -256,13 +265,13 @@ internal object WkWebViewDriver {
             return HelperResult(ok = false, error = "WkWebViewDriver runs on macOS only")
         }
         if (!isAvailable()) {
-            return HelperResult(ok = false, error = "macOS 14+ WebKit.framework / Network.framework / osascript is unavailable")
+            return HelperResult(ok = false, error = "macOS 14+ WebKit.framework / Network.framework / osascript / sandbox-exec is unavailable")
         }
         if (!WebViewRules(command.toPolicy()).allows(command.url)) {
             return HelperResult(ok = false, error = "a web view on macOS does not open an address of this device or its network")
         }
         val script = buildWkWebViewScript(command)
-        val builder = ProcessBuilder("/usr/bin/osascript", "-l", "JavaScript", "-")
+        val builder = ProcessBuilder(hostCommand())
             .apply { environment()["TYBA_WV_CMD"] = helperJson.encodeToString(HelperCommand.serializer(), command) }
         val run = runCaptured(builder, script, command.timeoutMillis?.plus(PROCESS_GRACE_MILLIS))
         return when {

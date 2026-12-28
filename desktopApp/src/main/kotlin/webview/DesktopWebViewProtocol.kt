@@ -128,11 +128,22 @@ internal fun helperProcessCommand(
 private val ADDRESS = Regex("""\b[a-z][a-z0-9+.-]*://\S+""", RegexOption.IGNORE_CASE)
 private val LINE_ENDS = Regex("""\s*[\r\n]+\s*""")
 
-/** One line about a failed load for the diagnostics the person can copy: [error] and the engine's own [output], without addresses or the proxy's login. */
-internal fun webViewFailure(command: HelperCommand, error: String?, output: String?): String = listOfNotNull(error, output?.trim()?.takeIf { it.isNotEmpty() }).joinToString(": ")
-    .let { if (command.proxyPassword.isEmpty()) it else it.replace(command.proxyPassword, "<login>") }
-    .replace(ADDRESS, "<address>")
+// why: a home folder names the person; the pattern catches one written another way than this process knows it
+private val HOME = Regex("""([a-z]:)?[\\/]+(users|home)[\\/]+[^\\/\s:"']+""", RegexOption.IGNORE_CASE)
+private const val FAILURE_CHARS = 2_000
+
+/**
+ * One line about a failed load for the diagnostics the person can copy: [error] and the end of the engine's own [output], without addresses, the
+ * proxy's login or the person's [home] folder. What is private is taken out before the text is cut, so no half of it stays.
+ */
+internal fun webViewFailure(command: HelperCommand, error: String?, output: String?, home: String = System.getProperty("user.home").orEmpty()): String = listOfNotNull(error, output?.let { withoutPrivateParts(it, command, home).trim().takeLast(FAILURE_CHARS) }?.takeIf { it.isNotEmpty() })
+    .joinToString(": ") { withoutPrivateParts(it, command, home) }
     .replace(LINE_ENDS, " | ")
+
+private fun withoutPrivateParts(text: String, command: HelperCommand, home: String): String = listOf(command.proxyPassword to "<login>", home to "<home>")
+    .filter { (secret, _) -> secret.length > 1 }
+    .fold(text.replace(ADDRESS, "<address>")) { left, (secret, name) -> left.replace(secret, name, ignoreCase = true) }
+    .replace(HOME, "<home>")
 
 /**
  * Removes the JVM options the Linux launcher (`packaging/flatpak/tyba.sh`) hands the app through the environment: with them the helper would
