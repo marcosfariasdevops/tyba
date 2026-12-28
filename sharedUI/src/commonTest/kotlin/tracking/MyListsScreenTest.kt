@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
@@ -157,12 +158,13 @@ class MyListsScreenTest : UiTest() {
 
     @Test fun theSearchAndTheOrderAreRestoredFromTheSavedState() {
         val handle = SavedStateHandle()
-        val vm = MyListsViewModel(handle)
+        val assistant = testGraph().get<AiAssistant>()
+        val vm = MyListsViewModel(handle, assistant)
         vm.search("coz")
         vm.sortBy(ListSort.SIZE)
         vm.creating(true)
         vm.fillBy(ListFilter.RULES)
-        val again = MyListsViewModel(SavedStateHandle.createHandle(handle.savedStateProvider().saveState(), null))
+        val again = MyListsViewModel(SavedStateHandle.createHandle(handle.savedStateProvider().saveState(), null), assistant)
         assertEquals(MyListsUiState("coz", ListSort.SIZE, creating = true, filter = ListFilter.RULES), again.uiState.value)
         assertEquals("coz", again.query)
     }
