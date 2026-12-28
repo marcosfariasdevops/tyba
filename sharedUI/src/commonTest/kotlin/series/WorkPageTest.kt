@@ -162,6 +162,16 @@ globalThis.extension = {
         assertEquals("harbor.shows" to "h-s2-2", played.single().run { source to itemId })
     }
 
+    @Test fun thePageGoesOnFromASourceThatDoesNotAnswer() = runComposeUiTest(420, 2000) {
+        watched("harbor.shows", "h-s2-4", EntryRef("h", "Tidewatch", "s2", 2, 4.0), finished = false, at = 2)
+        watched("my.server", "a-s2-1", EntryRef("a", "The Tidewatch Tapes", "s2", 2, 1.0), finished = true, at = 1)
+        show(joined(broken = true))
+        await(hasTestTag("volume-work:2"))
+        await(hasText("Continue · S2 E4"))
+        onNode(hasText("Continue · S2 E4")).performClick()
+        assertEquals("harbor.shows" to "h-s2-4", played.single().run { source to itemId })
+    }
+
     @Test fun pickedEpisodesAreMarkedAtTheirSources() = runComposeUiTest(420, 2000) {
         show(joined())
         season(2)

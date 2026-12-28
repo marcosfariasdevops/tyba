@@ -80,7 +80,7 @@ class MarkWatchedTest {
         val failing = object : TrackingRepository by l.tracking {
             override suspend fun trackAfterHistory(items: List<PlayItem>, finishedNow: Boolean, zone: TimeZone): Unit = error("disk full")
         }
-        val history = RoomHistoryRepository(l.db, l.prefs, l.thisDevice, l.deviceSync, failing, lazy { l.mediaLinkRepository }, l.gatekeeper, l.sourceCalls, l.scope, l.defaultDispatcher) { 1_000L }
+        val history = RoomHistoryRepository(l.db, l.prefs, l.thisDevice, l.deviceSync, failing, lazy { l.mediaLinkRepository }, l.gatekeeper, l.sourceCalls, l.scope, l.defaultDispatcher, l.get()) { 1_000L }
         assertFailsWith<IllegalStateException> { history.markWatched((1..3).map(::chapter)) }
         assertEquals(emptyList(), l.db.history().observeOfSeries("a", "m").first())
     }

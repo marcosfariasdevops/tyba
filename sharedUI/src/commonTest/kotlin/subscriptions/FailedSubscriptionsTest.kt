@@ -10,10 +10,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.rightClick
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_empty
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -56,6 +59,24 @@ class FailedSubscriptionsTest : UiTest() {
         onAllNodesWithText(runBlocking { getString(CoreRes.string.subs_unsubscribe) }).onLast().performClick()
         waitUntil { runBlocking { db.subscriptions().list().none { it.name == "Alpha" } } }
         onNodeWithText(runBlocking { getString(SubscriptionsRes.string.failed_empty) }).assertExists()
+    }
+
+    @Test
+    fun unsubscribingFromAFailingSourceLeavesTheOthersOfItsWork() = runComposeUiTest {
+        val db = testDatabase()
+        val graph = testGraph(db)
+        runBlocking {
+            db.subscriptions().upsert(Subscription("a", "s", "Alpha", kind = SubscriptionKind.SERIES, lastError = "boom"))
+            db.subscriptions().upsert(Subscription("b", "s", "Beta", kind = SubscriptionKind.SERIES))
+            db.workSources().upsertAll(listOf("a", "b").mapIndexed { i, source -> WorkSource(source, "s", "a", "s", i, "Show", "", null, ContentType.COMIC, 1) })
+        }
+        setContent { TestHost(graph) { FailedSubscriptionsScreen({}, testFailedSubscriptionsViewModel(graph)) } }
+        waitUntil { onAllNodesWithTag("failed-row").fetchSemanticsNodes().size == 1 }
+        onNodeWithContentDescription(runBlocking { getString(CoreRes.string.common_more) }).performClick()
+        onNodeWithText(runBlocking { getString(CoreRes.string.subs_unsubscribe) }).performClick()
+        onAllNodesWithText(runBlocking { getString(CoreRes.string.subs_unsubscribe) }).onLast().performClick()
+        waitUntil { runBlocking { db.subscriptions().list().none { it.name == "Alpha" } } }
+        assertEquals(listOf("Beta"), runBlocking { db.subscriptions().list().map { it.name } })
     }
 
     @Test

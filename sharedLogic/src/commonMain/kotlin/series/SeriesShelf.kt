@@ -200,7 +200,7 @@ public class SeriesShelf internal constructor(
         scope.launch { entries.customVolumes(source, series.id).collect { c -> raw.update { it.copy(custom = c) } } }
         scope.launch { prefs.pref(blockPrefOf(series.type)).collect { b -> raw.update { it.copy(blockSize = b) } } }
         scope.launch { entries.grouping(source, series.id).collect { g -> raw.update { it.copy(grouping = g) } } }
-        scope.launch { entries.seriesContinue(source, series.id).collect { c -> raw.update { it.copy(continuing = c?.item) } } }
+        scope.launch { entries.seriesContinue(source, series.id).collect { c -> raw.update { it.copy(continuing = c?.item?.takeIf { item -> item.source == source }) } } }
         scope.launch { entries.sectionReads(source, series.id).collect { r -> raw.update { it.copy(reads = r) } } }
         scope.launch {
             raw.map { r -> knownIds(r) }.distinctUntilChanged().flatMapLatest { ids -> entries.progress(source, ids) }

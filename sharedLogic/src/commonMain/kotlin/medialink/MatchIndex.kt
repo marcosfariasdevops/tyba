@@ -69,7 +69,10 @@ public val DismissedLinksPref: Pref<Set<String>> = Pref(
 internal fun installOrder(extensions: List<InstalledExtension>): List<String> = extensions.sortedWith(compareBy<InstalledExtension>({ it.installedAtMillis }, { it.id })).map { it.id }
 
 /** The tables whose rows decide match groups; a sync batch that touches one rebuilds them. */
-internal val MATCH_INPUTS: Set<String> = setOf("feed_items", "media_links", "media_link_members", "subscriptions", "settings", "extensions")
+internal val MATCH_INPUTS: Set<String> = setOf("feed_items", "media_links", "media_link_members", "subscriptions", "settings", "extensions") + WORK_INPUTS
+
+/** The tables that say which entries of a work's sources are one (ADR 0030). */
+internal val WORK_INPUTS: Set<String> get() = setOf("work_sources", "entry_places")
 
 // why: a suggestion compares only recent uploads; three matches among them are plenty of evidence
 internal const val SUGGEST_ITEMS = 200

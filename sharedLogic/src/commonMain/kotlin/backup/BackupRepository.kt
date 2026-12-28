@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.groupModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -142,6 +143,7 @@ internal class RoomBackupRepository(
     /** The extensions a restore installs again. */
     extensions: ExtensionRepository,
     lockCheck: LockCheck,
+    private val copies: Copies,
 ) : BackupRepository {
     private val tables = BackupStores(db, prefs, extensions, lockCheck)
 
@@ -219,6 +221,8 @@ internal class RoomBackupRepository(
                 }
             }
         }
+        // why: the works and the places of the backup say which entries of the feed are one
+        if (BackupSection.TITLES in pick) copies.rematchRestored()
         playlists.ensureBuiltins()
         for (step in run.afterCommit) step()
         withContext(defaultDispatcher) {

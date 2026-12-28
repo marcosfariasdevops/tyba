@@ -112,7 +112,7 @@ internal class SeriesSources(
 
     /** What to carry on with, over every source. */
     val continuing: Flow<SeriesContinue?> = listing.flatMapLatest { work ->
-        work?.over(repository)?.seriesContinue(key.source, key.seriesId)?.map { next -> next?.run { work.play(item.itemId)?.let { copy(item = it) } } } ?: repository.seriesContinue(key.source, key.seriesId)
+        work?.over(repository)?.seriesContinue(key.source, key.seriesId)?.map { next -> next?.run { copy(item = work.play(item.itemId) ?: item) } } ?: repository.seriesContinue(key.source, key.seriesId)
     }
 
     /** The entries waiting in the Inbox from any of the sources, by the ids the page lists them under. */

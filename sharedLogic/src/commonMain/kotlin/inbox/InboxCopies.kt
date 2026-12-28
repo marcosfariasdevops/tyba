@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.copiesInWork
 
 /** A numbered entry of a series on one source, whatever its section. */
 internal data class EntryNumber(val source: String, val seriesId: String, val number: Double)
@@ -19,7 +20,8 @@ internal typealias EntriesOfCreator = suspend (source: String, creatorId: String
 /**
  * The copies of an item (docs/library.md): the releases of its numbered entry in the feed of [creatorId], the match groups of all of
  * them, and the releases of each matched entry. A match group holds only the newest release of a number per source (copyGroups), so
- * the group of one release alone misses the others. copyGroups matches by number alone, so a match in another section is no copy.
+ * the group of one release alone misses the others. copyGroups matches by number alone, so a match in another section is no copy; the entries of a
+ * work's sources ([copiesInWork]) are matched by section and by the places set by hand, so theirs always is.
  */
 internal suspend fun logicalEntry(
     db: TybaDatabase,
@@ -44,16 +46,20 @@ internal suspend fun logicalEntry(
     }
 
     add(ItemKey(source, itemId), creatorId, entry)
+    if (entry != null) {
+        for (copy in copiesInWork(db, source, itemId, entry, entriesOf)) add(ItemKey(copy.source, copy.itemId), copy.entry?.seriesId, copy.entry)
+    }
     val matches = baseKeys.keys.toList().flatMap { db.matches().groupOf(it.source, it.itemId) }
     for (match in matches) {
         val key = ItemKey(match.source, match.itemId)
         if (key in baseKeys) continue
         val copy = db.feed().get(key.source, key.itemId) ?: continue
-        if (inDifferentSections(entry, copy.entry)) continue
+        if (match.linkId != null && inDifferentSections(entry, copy.entry)) continue
         add(key, copy.creatorId, copy.entry)
     }
     // why: every copy must give the same key, so the group is picked by its own order and not by the copy the search began at
-    val group = matches.minWithOrNull(compareBy<FeedMatch>({ it.linkId }, { it.groupKey }))
+    // why: a media link before a work, since the shown copy of a work is the only one of it that its media links hold
+    val group = matches.filter { ItemKey(it.preferredSource, it.preferredItemId) in baseKeys }.minWithOrNull(compareBy<FeedMatch>({ it.linkId ?: Long.MAX_VALUE }, { it.groupKey }))
     val shown = group?.let { baseKeys[ItemKey(it.preferredSource, it.preferredItemId)] }
     return LogicalEntry(baseKeys.keys, baseKeys.values.toSet(), numbers, shown ?: inboxBaseKey(source, itemId, entry))
 }

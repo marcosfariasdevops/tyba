@@ -12,15 +12,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TorrentRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import okio.ByteString.Companion.toByteString
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -95,9 +98,8 @@ class WorkStateTest {
         assertEquals(3, progress())
         assertNull(db.tracked().get("b", S), "the work is saved under its home only")
         lib.history.markUnwatched("a", "a2")
-        assertEquals(3, progress(), "still read on the other source")
-        lib.history.markUnwatched("b", "b2")
-        assertEquals(2, progress())
+        assertEquals(2, progress(), "it is one entry, so it is read on no source any more")
+        assertEquals(listOf("b2" to false, "b3" to true), db.history().list().filter { it.source == "b" }.map { it.itemId to it.finished }.sortedBy { it.first })
     }
 
     @Test fun theSameNumberInTwoSectionsIsTwoEntries() = runTest {
@@ -124,11 +126,11 @@ class WorkStateTest {
         assertEquals(2, progress())
     }
 
-    @Test fun aNumberInTwoSectionsIsNotHandedOn() = runTest {
+    @Test fun aMarkIsHandedOnWithItsSection() = runTest {
         read(chapter("a", 1, section = 1, id = "v1"), chapter("a", 1, section = 2, id = "v2"), chapter("a", 2, section = 2, id = "v2-2"))
         works.join(a, b)
         works.removeSource(a.key, a.key)
-        assertEquals(listOf<Double?>(2.0), db.pendingProgress().forWork("b", S).map { it.number }, "a mark holds no section, so chapter 1 could be either")
+        assertEquals(setOf<Pair<Int?, Double?>>(1 to 1.0, 2 to 1.0, 2 to 2.0), db.pendingProgress().forWork("b", S).map { it.section to it.number }.toSet())
     }
 
     @Test fun aWorkSavedFromAnotherSourceHasTheEntriesOfItsHome() = runTest {
@@ -182,12 +184,19 @@ class WorkStateTest {
         assertEquals(3, db.history().list().count { it.source == "a" }, "the history stays with the source")
     }
 
-    @Test fun marksOfAVideoAreNotHandedOnByNumberAlone() = runTest {
+    @Test fun aNumberSomeSourceGivesNoSectionIsNotHandedOnWhenTwoSectionsHaveIt() = runTest {
+        read(chapter("a", 1, section = 1, id = "v1"), chapter("a", 1, section = 2, id = "v2"), chapter("a", 1, id = "loose"))
+        works.join(a, b)
+        works.removeSource(a.key, a.key)
+        assertEquals(setOf<Int?>(1, 2), db.pendingProgress().forWork("b", S).map { it.section }.toSet(), "chapter 1 of no section could be either")
+    }
+
+    @Test fun marksOfAVideoAreHandedOnWithTheirSeason() = runTest {
         val video = source("a", ContentType.VIDEO)
         read(chapter("a", 3, section = 2).copy(type = ContentType.VIDEO))
         works.join(video, source("b", ContentType.VIDEO))
         works.removeSource(a.key, a.key)
-        assertEquals(emptyList(), db.pendingProgress().list(), "episode 3 of season 2 would mark that of season 1")
+        assertEquals(listOf<Pair<Int?, Double?>>(2 to 3.0), db.pendingProgress().list().map { it.section to it.number })
     }
 
     @Test fun aSourceTakenOutCountsWhatWasReadOnItMeanwhile() = runTest {
@@ -263,6 +272,19 @@ class WorkStateTest {
         lib.artwork.resetCustomCover("b", S)
         assertEquals(emptySet(), lib.artwork.customCovers().first().keys, "the cover the source had of its own stays hidden")
         assertNull(lib.artwork.customCover("b", S).first())
+    }
+
+    @Test fun theFrameOfATorrentIsNoCoverOfItsWork() = runTest {
+        db.torrents().add(TorrentRow("t", null, null, "T", null, 1, frame = png(1).toByteString().sha256().hex()))
+        db.customCovers().upsert(CustomCover(TORRENT_SOURCE, "t", png(1), 1))
+        val torrent = a.copy(key = WorkKey(TORRENT_SOURCE, "t"))
+        works.join(b, torrent)
+        assertNull(db.customCovers().image("b", S))
+        works.removeSource(b.key, torrent.key)
+        works.join(torrent, c)
+        works.removeSource(torrent.key, torrent.key)
+        assertNull(db.customCovers().image("c", S))
+        assertContentEquals(png(1), db.customCovers().image(TORRENT_SOURCE, "t"), "it stays with the torrent")
     }
 
     @Test fun aTrackerIsLinkedToTheWork() = runTest {

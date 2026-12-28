@@ -9,8 +9,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSourceLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.coverRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import okio.ByteString.Companion.toByteString
 
 private val WorkSourceLink.key get() = WorkKey(source, seriesId)
 private val WorkSourceLink.home get() = WorkKey(homeSource, homeSeriesId)
@@ -71,9 +73,12 @@ internal suspend fun copyGroups(db: TybaDatabase, from: WorkKey, home: WorkSourc
 
 private suspend fun copyCover(db: TybaDatabase, from: Pair<String, String>, to: Pair<String, String>, now: Long?) {
     val (source, ref) = from
-    val image = db.customCovers().image(source, ref) ?: return
+    val image = db.customCovers().image(source, ref)?.takeUnless { isFrame(db, source, ref, it) } ?: return
     db.customCovers().upsert(CustomCover(to.first, to.second, image, now ?: checkNotNull(db.customCovers().storedAt(source, ref))))
 }
+
+/** Whether [image] is the frame of its video that a torrent got as its cover by itself (docs/torrents.md), which stands for no other source. */
+internal suspend fun isFrame(db: TybaDatabase, source: String, ref: String, image: ByteArray): Boolean = source == TORRENT_SOURCE && db.torrents().frame(ref) == image.toByteString().sha256().hex()
 
 private suspend fun shareTrackers(db: TybaDatabase, from: WorkKey, home: WorkSource, now: Long?) {
     val key = LocalKeys.tracked(home.source, home.seriesId)
