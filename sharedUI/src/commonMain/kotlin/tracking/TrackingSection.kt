@@ -269,7 +269,7 @@ internal fun CollectionContinue(items: List<ContinueItem>, state: TrackingUiStat
     val nav = LocalShell.current.nav
     val runner = rememberActionRunner()
     var opening by remember { mutableStateOf<String?>(null) }
-    ContinueRow(items.take(CONTINUE_ROW_MAX), state.covers, { state.visibility(gate, it) == ContentVisibility.BLUR }, opening.takeIf { runner.busy }, inset) { c ->
+    ContinueRow(items.take(CONTINUE_ROW_MAX), state.covers, { state.visibility(gate, it) == ContentVisibility.BLUR }, { state.workInfo(gate, it) }, opening.takeIf { runner.busy }, inset) { c ->
         val work = c.work
         if (work == null) {
             onPlay(c.last.toPlayItem())

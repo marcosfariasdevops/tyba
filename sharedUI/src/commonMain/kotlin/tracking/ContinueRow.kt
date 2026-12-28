@@ -46,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.workInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
@@ -78,10 +79,10 @@ internal val ContinueItem.id: String get() = work?.let { "work/${it.source}/${it
 /**
  * What to carry on with, the last opened first (docs/library.md); a tap goes to [onContinue]. A card whose item is [blurred] shows no name or art, and
  * the one whose [id] is [opening] is waiting for its next entry. The row stands in a grid padded by [inset] on each side and reaches over it, so its
- * cards scroll to the edges of the pane.
+ * cards scroll to the edges of the pane. [info] is what the history of translations keeps of the work of one.
  */
 @Composable
-internal fun ContinueRow(items: List<ContinueItem>, covers: Map<Pair<String, String>, KeptImage>, blurred: (ContinueItem) -> Boolean, opening: String?, inset: Dp, onContinue: (ContinueItem) -> Unit) {
+internal fun ContinueRow(items: List<ContinueItem>, covers: Map<Pair<String, String>, KeptImage>, blurred: (ContinueItem) -> Boolean, info: (ContinueItem) -> WorkInfo, opening: String?, inset: Dp, onContinue: (ContinueItem) -> Unit) {
     val row = rememberLazyListState()
     Column(
         Modifier.testTag("continue-row").layout { measurable, constraints ->
@@ -98,7 +99,7 @@ internal fun ContinueRow(items: List<ContinueItem>, covers: Map<Pair<String, Str
             HorizontalScrollFrame(row) {
                 LazyRow(state = row, contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(cardGap())) {
                     items(items, key = { it.id }) { c ->
-                        ContinueCard(c, c.work?.let { covers[it.source to it.seriesId] }, blurred(c), opening == c.id, Modifier.width(width)) { onContinue(c) }
+                        ContinueCard(c, c.work?.let { covers[it.source to it.seriesId] }, blurred(c), info(c), opening == c.id, Modifier.width(width)) { onContinue(c) }
                     }
                 }
             }
@@ -108,9 +109,9 @@ internal fun ContinueRow(items: List<ContinueItem>, covers: Map<Pair<String, Str
 
 /** One card: the work's poster, or the item's own square art, then its name, where it stopped, how far that is and the button that goes on, which a tap anywhere on the card does too. */
 @Composable
-private fun ContinueCard(c: ContinueItem, custom: KeptImage?, blurred: Boolean, opening: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ContinueCard(c: ContinueItem, custom: KeptImage?, blurred: Boolean, info: WorkInfo, opening: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val work = c.work
-    val name = if (work == null) rememberCardText(remember(c.last) { c.last.toPlayItem() }, c.last.title) else rememberSavedText(work, if (work.isFilm) c.last.workInfo() else c.last.seriesInfo(work.poster), blurred)
+    val name = if (work == null) rememberCardText(remember(c.last) { c.last.toPlayItem() }, c.last.title) else rememberSavedText(work, info, blurred)
     val title = name.title
     val line = if (work == null) listOfNotNull(timeLeft(c.last).takeUnless { c.last.finished }, historyMeta(c.last)).joinToString(" · ") else entryLine(work, c.last)
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)

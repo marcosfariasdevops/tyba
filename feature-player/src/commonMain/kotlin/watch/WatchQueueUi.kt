@@ -50,6 +50,8 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_queue_sugges
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_queue_up
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ratingOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
@@ -71,10 +73,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import org.jetbrains.compose.resources.stringResource
 
-/** The shared session queue with suggestions, who added each item, loadability and the host's repeat/autoplay/order controls. */
+/** The shared session queue with suggestions, who added each item, loadability and the host's repeat/autoplay/order controls. What is [playing] here is masked as the mini player masks it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (Command) -> Unit) {
+fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: () -> Unit, onCommand: (Command) -> Unit) {
     val state by session.state.collectAsStateWithLifecycle()
     val snapshot = state ?: return
     val isHost = snapshot.hostId == session.selfId
@@ -82,8 +84,11 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
     val send = onCommand
     // why: only what this member sees; the session's queue, and so what the others see, keeps every entry
     val gate = LocalContentGate.current
-    val queue = snapshot.queue.filter { gate.visibility(it.item) != ContentVisibility.HIDE }
-    val suggestions = snapshot.suggestions.filter { gate.visibility(it.item) != ContentVisibility.HIDE }
+    // why: the session's items come without the rating of their page, which may be known here once one plays
+    val rated: (WireItem) -> WireItem = { it.copy(contentRating = playing.ratingOf(it)) }
+    val all = snapshot.queue.map { it.copy(item = rated(it.item)) }
+    val queue = all.filter { gate.visibility(it.item) != ContentVisibility.HIDE }
+    val suggestions = snapshot.suggestions.map { it.copy(item = rated(it.item)) }.filter { gate.visibility(it.item) != ContentVisibility.HIDE }
     // why: a step goes past the entries left out, or it would look like nothing happened
     val move: (Long, Int) -> Unit = { id, by ->
         queue.getOrNull(queue.indexOfFirst { it.id == id } + by)?.let { onto ->
@@ -100,7 +105,7 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
                 Modifier.padding(horizontal = Spacing.gutter).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
             )
-            val hiddenBy = gate.emptiedBy(snapshot.queue.map { it.item })
+            val hiddenBy = gate.emptiedBy(all.map { it.item })
             if (hiddenBy != null) {
                 val nav = LocalShell.current.nav
                 val sfw = LocalSfwSwitch.current
@@ -122,7 +127,7 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
                 val current = entry.id == snapshot.currentQueueId
                 val addedBy = snapshot.participants.firstOrNull { it.id == entry.addedBy }?.name ?: entry.addedBy
                 ListItem(
-                    headlineContent = { MaskedText(sharedTitle(entry.item), gate.visibility(entry.item) == ContentVisibility.BLUR) },
+                    headlineContent = { SharedTitle(entry.item) },
                     supportingContent = {
                         Column {
                             if (current) Text(stringResource(PlayerRes.string.watch_queue_playing), color = MaterialTheme.colorScheme.primary)
@@ -165,7 +170,7 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
                 suggestions.forEach { suggestion ->
                     val suggestedBy = snapshot.participants.firstOrNull { it.id == suggestion.suggestedBy }?.name ?: suggestion.suggestedBy
                     ListItem(
-                        headlineContent = { MaskedText(sharedTitle(suggestion.item), gate.visibility(suggestion.item) == ContentVisibility.BLUR) },
+                        headlineContent = { SharedTitle(suggestion.item) },
                         supportingContent = {
                             Column {
                                 Text(stringResource(PlayerRes.string.watch_queue_suggested_by, suggestedBy))
@@ -220,9 +225,12 @@ fun WatchQueueSheet(session: SessionControl, onDismiss: () -> Unit, onCommand: (
     }
 }
 
-/** The title of an item of the session as this device's cards write it. */
+/** The title of an item of the session as this device's cards write it, masked and not sent to be translated when the content gate blurs it. */
 @Composable
-private fun sharedTitle(item: WireItem): String = rememberCardText(remember(item) { item.toPlayItem() }, item.title).title
+private fun SharedTitle(item: WireItem) {
+    val blurred = LocalContentGate.current.visibility(item) == ContentVisibility.BLUR
+    MaskedText(rememberCardText(remember(item) { item.toPlayItem() }, item.title, visible = !blurred).title, blurred)
+}
 
 @Composable
 fun QueueAvailabilityText(snapshot: SessionState, availability: Map<String, LoadFailure?>) {

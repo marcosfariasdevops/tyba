@@ -29,7 +29,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Whether a player that stands over the app's tabs or over a page (the mini players, the reader's player bar) masks [n] (docs/ui.md, "SFW toggle").
- * One the gate hides is masked and not left out, since what sounds must stay in reach of pause and close. The open player shows [n] all the same, but its item menu goes by this, and so does what it lets AI translate.
+ * One the gate hides is masked and not left out, since what sounds must stay in reach of pause and close. The open player shows [n] all the same, but its item menu and its row of the episodes go by this, and so does what it lets AI translate.
  */
 @Composable
 @ReadOnlyComposable

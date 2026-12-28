@@ -52,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_dele
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_delete_text
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_delete_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_gone
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_http_desktop
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_key
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_key_blocked
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_key_invalid
@@ -239,7 +240,7 @@ private fun ProviderFields(state: TranslationProviderState, form: ProviderForm, 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         pair(
             { FormField(form.draft.name, actions::changeName, SettingsRes.string.ai_provider_name, SettingsRes.string.ai_provider_name_hint, it, error = SettingsRes.string.ai_provider_name_missing.takeIf { state.problem == DraftProblem.NAME_MISSING }) },
-            { AddressField(form.draft.baseUrl, actions::changeAddress, addressError(state.problem, failed), it) },
+            { AddressField(form.draft.baseUrl, actions::changeAddress, addressError(state.problem, failed), SettingsRes.string.ai_provider_http_desktop.takeIf { !form.draft.external && !LocalDesktop.current }, it) },
         )
         pair(
             { FormField(form.draft.key?.alias.orEmpty(), actions::changeAlias, SettingsRes.string.ai_provider_alias, SettingsRes.string.ai_provider_alias_hint, it, error = SettingsRes.string.ai_provider_alias_missing.takeIf { state.problem == DraftProblem.KEY_NAME_MISSING }) },
@@ -294,13 +295,13 @@ private fun FormField(value: String, onValue: (String) -> Unit, label: StringRes
 )
 
 @Composable
-private fun AddressField(value: String, onValue: (String) -> Unit, error: StringResource?, modifier: Modifier) = OutlinedTextField(
+private fun AddressField(value: String, onValue: (String) -> Unit, error: StringResource?, note: StringResource?, modifier: Modifier) = OutlinedTextField(
     value,
     onValue,
     modifier,
     label = { Text(stringResource(SettingsRes.string.ai_provider_address)) },
     placeholder = { Text("https://") },
-    supportingText = error?.let { { Text(stringResource(it)) } },
+    supportingText = (error ?: note)?.let { { Text(stringResource(it)) } },
     isError = error != null,
     singleLine = true,
     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),

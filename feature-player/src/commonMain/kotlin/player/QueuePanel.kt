@@ -41,6 +41,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ratingOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DragGrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
@@ -93,14 +95,17 @@ private fun removeWithUndo(queue: PlayerQueue, notices: Notices, entry: QueueEnt
 @Stable
 class CoverRows(val leftSeconds: State<Long?>)
 
-/** The queue; [covers] sets the audio page's rows, whose Clear played and Clear are under the list instead of over it. */
+/**
+ * The queue; [covers] sets the audio page's rows, whose Clear played and Clear are under the list instead of over it. The row of what is [playing] goes by the
+ * stricter of its own rating and its page's, as the mini player does (docs/ui.md).
+ */
 @Composable
 fun QueuePanel(
     queue: PlayerQueue,
     menu: ItemMenuEvents,
     modifier: Modifier = Modifier,
     thumbnail: Dp = Sizes.rowThumbnail,
-    playing: PlayItem? = null,
+    playing: NowPlaying? = null,
     covers: CoverRows? = null,
 ) {
     val entries = queue.entries
@@ -122,9 +127,10 @@ fun QueuePanel(
             }
             LazyColumn(Modifier.weight(1f, fill = false), listState) {
                 itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
-                    val item = remember(e) { e.toPlayItem() }
                     val move: (Int) -> Unit = { by -> queue.onMove(e.id, i + by) }
-                    val isNow = e.current && playing != null && e.itemId == playing.itemId && e.source == playing.source
+                    val isNow = e.current && playing != null && e.itemId == playing.item.itemId && e.source == playing.item.source
+                    val rating = playing.ratingOf(e)
+                    val item = remember(e, rating) { e.toPlayItem().copy(contentRating = rating) }
                     val rowModifier = Modifier.itemMotion(this@itemsIndexed).moveKeys(i > 0, i < entries.lastIndex, move).then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier)
                     val remove = listOf(ItemAction(stringResource(CoreRes.string.queue_remove), Icons.Default.Close) { queue.onRemove(e.id) })
                     val moves = moveActions(i > 0, i < entries.lastIndex, move)

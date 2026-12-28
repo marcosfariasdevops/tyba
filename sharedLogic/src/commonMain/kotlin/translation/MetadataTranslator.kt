@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.otherLanguagesRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.titlesLanguagePick
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.DAY_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguageTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
@@ -131,6 +132,9 @@ public class MetadataTranslator internal constructor(
     // guards everything below
     private val lock = Mutex()
     private val waiting = LinkedHashMap<Ask, Wanted>()
+
+    // when entries past their days were last deleted
+    private var prunedAtMillis: Long? = null
 
     // what is sent and has no answer yet; a text leaves it once it is settled, also while the rest of its batch goes on
     private val running = HashMap<Ask, Wanted>()
@@ -458,7 +462,15 @@ public class MetadataTranslator internal constructor(
         }
     }
 
-    private suspend fun keep(field: TranslatedField, entry: TranslationHistory): Boolean = entry.result.isNotEmpty() && runCatchingExceptions { history.record(entry, cacheKey(field, entry.sourceText, entry.targetLanguage)) }.isSuccess
+    private suspend fun keep(field: TranslatedField, entry: TranslationHistory): Boolean = (entry.result.isNotEmpty() && runCatchingExceptions { history.record(entry, cacheKey(field, entry.sourceText, entry.targetLanguage)) }.isSuccess).also { if (it) prune() }
+
+    /** Deletes what the history has held for more than [KEPT_DAYS] days. */
+    private suspend fun prune() {
+        val now = clock()
+        // why: it reads the whole table, which has no index on the time, so once a day is enough
+        val due = lock.withLock { (prunedAtMillis?.let { now - it !in 0 until DAY_MILLIS } ?: true).also { if (it) prunedAtMillis = now } }
+        if (due) runCatchingExceptions { history.deleteBefore(now - KEPT_DAYS * DAY_MILLIS) }
+    }
 
     /** [TranslationHistories.translateAgain] for [entry]. */
     internal suspend fun translateAgain(entry: TranslationHistory): Retranslation {

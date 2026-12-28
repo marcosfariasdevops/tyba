@@ -101,7 +101,7 @@ What AI translated says so wherever it shows, and the original is one press away
 - **About this translation** (`AboutTranslationDialog`): both texts, when it was made, the provider, model and key name, and the way to its entry in the history.
 - **Names without a mark**: the line of the series under a video, the mini and floating players, the video's top bar, what the audio page plays next, the reader's player and the queue of a watch session show the translation alone; so do the notification and the lock screen.
 - **The providers' page** (`TranslationProviderScreen`): the saved ones with a radio for the one in use and how each stands, and a card with *Try again* while that one fails to answer. A tile opens the form, whose test shows its progress, what it found and the models to choose from; an error of one field shows under it. A saved key shows masked and is only replaced or removed; after that the provider translates nothing until it gets another, or is saved with the key name cleared, as one that asks for none. An outside service asks for permission, by its host, before it is used or saved, and before the switch on Privacy and saved text gives it; another host asks again.
-- What the content gate blurs or hides is not sent. What plays goes by the stricter of its own rating and its page's, a download by its series too, and the history offers no *Translate again* for an entry it blurs.
+- What the content gate blurs or hides is not sent. What plays goes by the stricter of its own rating and its page's, also in every queue (the player's, Library's and a watch session's) and under Episodes, a download by its series too, and the history offers no *Translate again* for an entry it blurs.
 
 ## The player page
 
