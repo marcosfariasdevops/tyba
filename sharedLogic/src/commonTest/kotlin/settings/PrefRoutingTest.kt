@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmFactsPref
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -40,7 +41,9 @@ class PrefRoutingTest {
     }
 
     @Test fun eachPrefIsInTheSectionItBelongsTo() {
-        for (p in AllPrefs.filter { it.scope == PrefScope.SYNCED }) assertEquals(BackupSection.SETTINGS, backupSectionOf(p.key), p.key)
+        val film = filmFactsPref(SAMPLE_ID, SAMPLE_ID).key
+        assertEquals(BackupSection.TITLES, backupSectionOf(film))
+        for (p in AllPrefs.filter { it.scope == PrefScope.SYNCED && it.key != film }) assertEquals(BackupSection.SETTINGS, backupSectionOf(p.key), p.key)
         val secrets = listOf(AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, ProxyUserPref, ProxyPasswordPref)
         for (p in secrets) assertEquals(BackupSection.SECRETS, backupSectionOf(p.key), p.key)
         assertEquals(BackupSection.SECRETS, backupSectionOf(extensionSecretKey(SAMPLE_ID, "password")))

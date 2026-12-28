@@ -15,10 +15,10 @@ import kotlinx.datetime.LocalDate
 /** How the collection orders its works. */
 public enum class TrackSort { UPDATED, TITLE, SCORE, ADDED }
 
-// why: a saved work is a whole series, so its videos and lives are the Series family, never single videos
+// why: a saved work is a whole series, so its videos and lives are the Series family; only a film is a single video
 
 /** The media family of a saved work, named as the Feed names it. */
-public val TrackedWork.family: FeedKind get() = type.feedKind(series = true)
+public val TrackedWork.family: FeedKind get() = type.feedKind(series = !isFilm)
 
 /** These works in the order of [sort]; [TrackSort.UPDATED] keeps the order they come in, and works that tie keep it too. */
 public fun List<TrackedWork>.inOrder(sort: TrackSort): List<TrackedWork> = when (sort) {
@@ -32,7 +32,7 @@ public fun List<TrackedWork>.inOrder(sort: TrackSort): List<TrackedWork> = when 
  * The collection (docs/library.md): the saved [works], last updated first, with the entry count their source lists now, the age [ratings] known of
  * them by source and work id, what to continue, the last opened first, and in [reading] the entry opened last of each work started and not completed, by source
  * and work id. [genres] are the ones the source lists for a work, else its tags there, for each work with some, and [today] is the day the works were read on.
- * The content gate is for the screen to apply.
+ * [films] is what the gate goes by for each film; one with nothing in it is not known, and counts as the strictest. The content gate is for the screen to apply.
  */
 public data class SavedWorks(
     val works: List<TrackedWork>,
@@ -41,6 +41,7 @@ public data class SavedWorks(
     val reading: Map<SubKey, HistoryEntry>,
     val genres: Map<SubKey, List<String>>,
     val today: LocalDate,
+    val films: Map<SubKey, FilmFacts> = emptyMap(),
 )
 
 /** Something to carry on with: the history entry opened [last], of a saved [work], or of none (null) for music, a podcast or an audiobook heard part way. */
@@ -48,23 +49,23 @@ public data class ContinueItem(val last: HistoryEntry, val work: TrackedWork? = 
 
 /**
  * What to continue, the last opened first: the saved [works] in progress or again, with an entry in history ([opened]), and the items of [listening]
- * that have a place to resume. A work read or watched to its last known entry has nothing left, unless it is being repeated.
+ * that have a place to resume. The rows of history of the [films] saved stand for their works. A work read or watched to its last known entry has nothing left, unless it is being repeated.
  */
-internal fun continueItems(works: List<TrackedWork>, opened: List<LastOpened>, listening: List<HistoryEntry>): List<ContinueItem> {
+internal fun continueItems(works: List<TrackedWork>, opened: List<LastOpened>, listening: List<HistoryEntry>, films: List<HistoryEntry> = emptyList()): List<ContinueItem> {
     val byWork = works.filter { it.status == TrackStatus.CURRENT || it.status == TrackStatus.REPEATING }.associateBy { it.source to it.seriesId }
     val saved = opened.mapNotNull { o ->
         val work = byWork[o.entry.source to o.entry.entry?.seriesId] ?: return@mapNotNull null
         val total = work.total
         val caughtUp = work.status == TrackStatus.CURRENT && o.entry.finished && total != null && work.progress >= total
         if (caughtUp) null else ContinueItem(o.entry, work)
-    }
+    } + films.mapNotNull { film -> byWork[film.source to filmId(film.itemId)]?.takeIf { film.resumes }?.let { ContinueItem(film, it) } }
     // why: an item's copies on other sources get its place when it is written (docs/library.md), so rows of one time and place are one item
     val items = listening.filter { it.resumes }.distinctBy { Triple(it.type, it.lastWatchedAtMillis, it.positionMillis) }.map { ContinueItem(it) }
     return (saved + items).sortedByDescending { it.last.lastWatchedAtMillis }
 }
 
 /** Playing this again goes on from where it stopped, by the rule of [Progress.resumeMillis], or from a later part. */
-private val HistoryEntry.resumes: Boolean get() = !finished && (progress.resumeMillis > 0 || pastFirstPart)
+internal val HistoryEntry.resumes: Boolean get() = !finished && (progress.resumeMillis > 0 || pastFirstPart)
 
 private val HistoryEntry.pastFirstPart: Boolean get() {
     val part = partIndex ?: 1

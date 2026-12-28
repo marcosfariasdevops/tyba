@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardIndicator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -164,6 +165,8 @@ private val CARD_WIDTH = 274.dp
 /** The entry of [work] left open with how far it is, or the entry finished [last]. */
 @Composable
 private fun entryLine(work: TrackedWork, last: HistoryEntry): String {
+    // why: a film is its one entry, whose title is over this line already
+    if (work.isFilm) return entryPlace(last).orEmpty()
     val entry = entryLabel(Terms.of(work.type), last.entry?.section, last.entry?.number) ?: last.title
     return if (last.finished) stringResource(Res.string.tracking_continue_after, entry) else listOfNotNull(entry, pageProgress(last) ?: entryPlace(last)).joinToString(" · ")
 }

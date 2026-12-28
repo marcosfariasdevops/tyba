@@ -59,7 +59,7 @@ fun itemMenuGroups(type: ContentType, offered: List<ItemOffer>, extras: MenuExtr
     val audio = downloads.singleOrNull { it.audioOnly }
     val download = if (video != null && audio != null) listOf(MenuLine.Downloads(video, audio)) else offers { it is ItemOffer.Download }
     val watched = offers { it is ItemOffer.Watched }
-    val save = offers { it is ItemOffer.SaveToPlaylist }
+    val save = offers { it is ItemOffer.SaveToPlaylist } + offers { it is ItemOffer.AddToLibrary }
     // why: a song is liked often, so its votes stay a step closer than a video's
     val rate = if (votes.size > 1 && type != ContentType.MUSIC) listOf(MenuLine.Rate(votes)) else votes.map { MenuLine.Offer(it) }
     val versions = extra(MenuLine.Versions, extras.versions)

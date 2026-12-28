@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
@@ -89,6 +90,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.FilmFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ListMark
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -271,6 +273,7 @@ private val samples: Map<String, Any> by lazy {
         "device.sync.seen" to mapOf("peer" to 1_234L),
         "device.sync.offSince" to mapOf("PLAYLISTS" to 5_678L),
         "device.sync.details" to mapOf("peer" to PeerDetails(app = "0.14.2", platform = "Android 16", protocol = 3, sent = 2, takes = listOf("QUEUE"), relays = true)),
+        "library.film:$SAMPLE_ID/$SAMPLE_ID" to FilmFacts(ContentRating.EROTICA, "c", "Dockside"),
         "lists.mark.tag:$SAMPLE_ID" to ListMark(pinned = true, madeAtMillis = 5),
         "lists.mark.view:$SAMPLE_ID" to ListMark(pinned = true, madeAtMillis = 6),
         TelegramKeyPref.key to checkNotNull(TelegramKey.of("12345", "0123456789abcdef".repeat(2))),
