@@ -29,6 +29,8 @@ private class OpensMpv : MpvPort {
         props["path"] = path
         props["playlist/0/id"] = "${++entry}"
         props.remove("time-pos")
+        // why: a new file starts without the tracks added to the last one, and mpv picks anew among the ones it has then
+        props.keys.removeAll { it.startsWith("track-list/") || it == "aid" || (it == "sid" && props[it] != "no") }
     }
     override fun stop() {}
     override fun close() {}
@@ -88,8 +90,8 @@ class MpvHlsQualityTest {
         assertEquals(2, mpv.loads.size)
     }
 
-    @Test fun captionsAddedLateWaitForTheFileAndOpenWithItAfterANewCap() {
-        val add = "sub-add \"/c/t.vtt\" auto"
+    @Test fun captionsAddedLateWaitForTheFileAndAreAddedAgainAfterANewCap() {
+        val add = "async sub-add \"/c/t.vtt\" auto"
         engine.load(MediaSource(url, StreamKind.HLS, maxHeight = 1080, title = "v"))
         engine.addSubtitles(Subtitle("/c/t.vtt", "und", "Transcript", format = "vtt"), emptyList())
         engine.poll()
@@ -102,7 +104,33 @@ class MpvHlsQualityTest {
         engine.setMaxHeight(720)
         mpv.playing(42.0, 720)
         engine.poll()
-        assertEquals(listOf("change-list sub-files clr \"\"", "change-list sub-files append \"/c/t.vtt\""), mpv.commands)
+        assertEquals(listOf(add), mpv.commands.filter { "sub-" in it })
+    }
+
+    @Test fun theCaptionsAndAudioInUseSurviveANewCap() {
+        engine.load(MediaSource(url, StreamKind.HLS, maxHeight = 1080, subtitles = listOf(Subtitle("/c/a.vtt", "en", "A")), title = "v"))
+        fun showsSubtitle(id: String) {
+            mpv.props["track-list/count"] = "3"
+            mpv.props["track-list/2/id"] = "2"
+            mpv.props["track-list/2/type"] = "audio"
+            mpv.props["track-list/1/id"] = id
+            mpv.props["track-list/1/type"] = "sub"
+            mpv.props["track-list/1/external-filename"] = "/c/a.vtt"
+        }
+        mpv.playing(42.0, 1080)
+        engine.poll()
+        showsSubtitle("1")
+        engine.selectAudio("2")
+        engine.selectSubtitle("1")
+        engine.poll()
+        engine.setMaxHeight(720)
+        assertEquals("no", mpv.props["sid"])
+        mpv.playing(42.0, 720)
+        engine.poll()
+        showsSubtitle("1")
+        engine.poll()
+        assertEquals("1", engine.state.value.selectedSubtitle)
+        assertEquals("2", engine.state.value.selectedAudio)
     }
 
     @Test fun aStreamThatIsNotHlsKeepsTheDefault() {

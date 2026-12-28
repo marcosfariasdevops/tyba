@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeFileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
@@ -123,17 +124,17 @@ class RoutedMpvEngineTest {
         e.load(file().copy(startMillis = 60_000))
         e.addSubtitles(late, emptyList())
         e.poll()
-        assertTrue("sub-add \"/c/t.vtt\" auto" !in mpv.commands)
+        assertTrue("async sub-add \"/c/t.vtt\" auto" !in mpv.commands)
         mpv.playing(61.0)
         repeat(3) { e.poll() }
-        assertEquals(1, mpv.commands.count { it == "sub-add \"/c/t.vtt\" auto" })
+        assertEquals(1, mpv.commands.count { it == "async sub-add \"/c/t.vtt\" auto" })
         assertEquals(1, mpv.loads.size)
         assertEquals(61_000, e.state.value.positionMillis)
         assertEquals("Transcript", e.state.value.subtitleTracks.single().label)
         assertNull(e.state.value.selectedSubtitle)
     }
 
-    @Test fun lateCaptionsOpenWithTheFileWhenItIsOpenedAgain() {
+    @Test fun lateCaptionsAreAddedAgainWhenTheFileIsOpenedAgain() {
         val route = FakeMpvRoute()
         val e = engine(route)
         e.load(file())
@@ -149,7 +150,73 @@ class RoutedMpvEngineTest {
             e.poll()
         }
         assertEquals(3, mpv.loads.size)
-        assertEquals(List(2) { listOf("change-list sub-files clr \"\"", "change-list sub-files append \"/c/t.vtt\"") }.flatten(), mpv.commands)
+        assertEquals(List(2) { "async sub-add \"/c/t.vtt\" auto" }, mpv.commands)
+    }
+
+    // why: mpv loads every sub-files entry before it plays the file, so one server that never answers would hold the video
+    @Test fun theSubtitlesOfASourceAreAddedOnceItsFileIsOpen() {
+        val e = engine()
+        e.load(file().copy(subtitles = listOf(Subtitle("/c/a.vtt", "en"), Subtitle("/c/b.vtt", "pt"))))
+        e.poll()
+        assertEquals(emptyList(), mpv.commands.filter { "sub-" in it })
+        mpv.playing(1.0)
+        repeat(3) { e.poll() }
+        assertEquals(listOf("async sub-add \"/c/a.vtt\" auto", "async sub-add \"/c/b.vtt\" auto"), mpv.commands.filter { "sub-" in it })
+    }
+
+    @Test fun subtitlesKeepTheOrderOfTheSourceWhateverOrderTheyArriveIn() {
+        val e = engine()
+        e.load(file().copy(subtitles = listOf(Subtitle("/c/a.vtt", "en", "A"), Subtitle("/c/b.vtt", "pt", "B"))))
+        mpv.playing(1.0)
+        mpv.track(1, "1", "sub", "external-filename" to "/c/b.vtt")
+        mpv.track(2, "2", "sub", "external-filename" to "/c/a.vtt")
+        e.poll()
+        assertEquals(listOf("A", "B"), e.state.value.subtitleTracks.map { it.label })
+    }
+
+    @Test fun theCaptionsAndAudioInUseSurviveAFileOpenedAgain() {
+        val route = FakeMpvRoute()
+        val e = engine(route)
+        e.load(file().copy(subtitles = listOf(Subtitle("/c/a.vtt", "en", "A"), Subtitle("/c/b.vtt", "pt", "B"))))
+        fun opened() {
+            mpv.playing(1.0)
+            mpv.track(1, "2", "audio")
+        }
+        opened()
+        e.poll()
+        e.poll()
+        e.selectAudio("2")
+        e.selectSubtitle(e.state.value.subtitleTracks.single { it.label == "B" }.id)
+        e.poll()
+        route.proxy = "http://tyba:two@127.0.0.1:2"
+        e.poll()
+        assertEquals("no", mpv.props["sid"])
+        opened()
+        repeat(3) { e.poll() }
+        assertEquals("2", e.state.value.selectedAudio)
+        assertEquals("B", e.state.value.subtitleTracks.single { it.id == e.state.value.selectedSubtitle }.label)
+    }
+
+    // why: mpv takes the language of an added file from its name, "WEB" in Show.S01E08.WEB.vtt
+    @Test fun theSourcesLanguageWinsOverTheOneMpvReadsInAFileName() {
+        val e = engine()
+        e.load(file().copy(subtitles = listOf(Subtitle("/c/Show.WEB.vtt", "en", "English"))))
+        mpv.playing(1.0)
+        mpv.track(1, "1", "sub", "external-filename" to "/c/Show.WEB.vtt", "lang" to "WEB")
+        e.poll()
+        assertEquals("en", e.state.value.subtitleTracks.single().language)
+    }
+
+    @Test fun aFileOfTheAppsOwnServerKeepsMpvsLongerWait() {
+        val e = engine()
+        e.load(file())
+        assertEquals("20", mpv.props["network-timeout"])
+        e.load(file().copy(servedBy = FakeFileServer()))
+        assertEquals("60", mpv.props["network-timeout"])
+    }
+
+    @Test fun mpvGivesUpOnAServerThatSendsNothing() {
+        assertEquals("20", mpvOptions()["network-timeout"])
     }
 
     @Test fun captionsForNothingLoadedAreDropped() {
@@ -367,7 +434,6 @@ class RoutedMpvEngineTest {
     @Test fun tracksCarryTheLabelsOfTheirSource() {
         val e = engine()
         e.load(file().copy(subtitles = listOf(Subtitle(url = "file:/s/a%20b.vtt", language = "pt", label = "Português")), maxAudioBitsPerSecond = 100_000))
-        assertTrue("change-list sub-files append \"/s/a b.vtt\"" in mpv.commands)
         mpv.playing(1.0)
         mpv.track(1, "1", "audio", "lang" to "en", "title" to "Main", "demux-bitrate" to "160000")
         mpv.track(2, "2", "audio", "lang" to "en", "demux-bitrate" to "64000")

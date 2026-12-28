@@ -14,10 +14,10 @@ private class TestMpv : MpvPort {
     }
     override fun command(c: String) {
         // why: mpv refuses this while it has no file, and the new track comes after the ones it has
-        if (!c.startsWith("sub-add ") || props["path"] == null) return
+        if (!c.startsWith("async sub-add ") || props["path"] == null) return
         val at = props["track-list/count"]?.toInt() ?: 0
         track(at, "sub")
-        props["track-list/$at/external-filename"] = c.removePrefix("sub-add ").substringBeforeLast(' ').removeSurrounding("\"")
+        props["track-list/$at/external-filename"] = c.removePrefix("async sub-add ").substringBeforeLast(' ').removeSurrounding("\"")
     }
     fun track(at: Int, type: String) {
         props["track-list/$at/id"] = "${at + 1}"

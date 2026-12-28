@@ -37,6 +37,8 @@ public class FakeMpv : MpvPort {
     override fun load(path: String) {
         loads += Load(path, props.toMap())
         listOf("path", "time-pos", "video-params/w", "eof-reached").forEach(props::remove)
+        // why: a new file starts without the tracks added to the last one, and mpv picks anew among the ones it has then
+        props.keys.removeAll { it.startsWith("track-list/") || it == "aid" || (it == "sid" && props[it] != "no") }
         props["core-idle"] = "yes"
         props["idle-active"] = if (opens) "no" else "yes"
         if (!opens) return
@@ -68,4 +70,4 @@ public class FakeMpv : MpvPort {
     }
 }
 
-private const val ADD_SUBTITLE = "sub-add "
+private const val ADD_SUBTITLE = "async sub-add "

@@ -16,6 +16,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -66,6 +67,19 @@ class PrepareSubtitlesTest {
         val s = Subtitle("https://e/sub", "en", format = "bcc")
         assertEquals(listOf(s), prepareSubtitles(listOf(s), emptyMap(), vtt, client(HttpStatusCode.NotFound), dir()))
         assertEquals(listOf(s), prepareSubtitles(listOf(s), emptyMap(), vtt, client(body = "junk"), dir()))
+    }
+
+    @Test fun hungTracksHoldTheStartForOneTimeoutInAll() = runBlocking {
+        val hung = HttpClient(
+            MockEngine {
+                requests += it
+                awaitCancellation()
+            },
+        )
+        val subs = List(12) { Subtitle("https://e/sub$it", "en", format = "bcc") }
+        assertEquals(subs, prepareSubtitles(subs, emptyMap(), vtt, hung, dir(), timeoutMillis = 500))
+        // why: the four that were asked for used up the wait, so the other eight are not asked for at all
+        assertEquals(4, requests.size)
     }
 
     @Test fun secondCallUsesCache() = runBlocking {

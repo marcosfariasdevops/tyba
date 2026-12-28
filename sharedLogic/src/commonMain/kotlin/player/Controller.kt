@@ -305,6 +305,9 @@ public class PlayerController internal constructor(
             if (c == null || np == null) null else playerOptions(np, c, l, s, skip, norm, engine.audioFilters)
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** [STALL_MILLIS]; a test waits less. */
+    internal var stallMillis: Long = STALL_MILLIS
+
     init {
         scope.launch { prefs.pref(SkipSilencePref).collect { engine.setSkipSilence(it) } }
         scope.launch { prefs.pref(NormalizeVolumePref).collect { engine.setNormalizeVolume(it) } }
@@ -314,6 +317,7 @@ public class PlayerController internal constructor(
                 .collect { engine.setSubtitleAppearance(it) }
         }
         scope.launch { engine.state.collect { guarded { onState(it) } } }
+        scope.launch { stalls(nowPlaying, engine.state) { stallMillis }.collect { guarded { onStall() } } }
         scope.launch { engine.events.collect { guarded { onEvent(it) } } }
         scope.launch { combine(nowPlaying, engine.state) { np, s -> np != null && !s.ended }.distinctUntilChanged().collect { tunnelControl.playbackActive(it) } }
         scope.launch { streamRepository.segmentActions().collect { actions = it } }
@@ -1064,6 +1068,7 @@ public class PlayerController internal constructor(
     public fun selectSubtitle(trackId: String?) {
         engine.selectSubtitle(trackId)
         val s = session ?: return
+        s.autoPicked = null
         val tracks = engine.state.value.subtitleTracks
         val track = tracks.firstOrNull { it.id == trackId }
         val language = track?.language.orEmpty()
@@ -1278,7 +1283,12 @@ public class PlayerController internal constructor(
         }
         val segmentActions = if (watch == null || (watch.isHost && sameItem(np.item, watch.state.value?.item))) actions else emptyMap()
         val t = s.tick(es, clock(), np.live, np.segments, segmentActions)
-        if (t.pickCaptions) (subtitleTrack(es) ?: unnamedTrack(es))?.let { engine.selectSubtitle(it.id) }
+        if (t.pickCaptions) {
+            (subtitleTrack(es) ?: unnamedTrack(es))?.let {
+                engine.selectSubtitle(it.id)
+                s.autoPicked = it.id
+            }
+        }
         if (t.recordProgress) record(np, es.positionMillis, es.durationMillis, force = !es.playing)
         if (t.saveWatch) saveSession(np, s)
         when (val d = t.skip) {
@@ -1292,6 +1302,17 @@ public class PlayerController internal constructor(
 
             is SkipDecision.Ask -> _notices.emit(PlayerNotice.AskSkip(d.segment))
         }
+    }
+
+    /** The playing item waited too long for data that did not come: it failed, and the engine gives up on it. */
+    private suspend fun onStall() {
+        val np = _nowPlaying.value?.takeIf { !it.loading && it.error == null } ?: return
+        val es = engine.state.value
+        if (es.started) record(np, es.positionMillis, es.durationMillis)
+        // why: the save suspends, and another item may have been opened meanwhile
+        if (_nowPlaying.value?.let { it.playId == np.playId && !it.loading } != true) return
+        stopped(np, es, "The stream stopped answering")
+        engine.stop()
     }
 
     /** [np] failed with [message] while it played: [retry] and Play start it again at its part, where [es] left it. */
