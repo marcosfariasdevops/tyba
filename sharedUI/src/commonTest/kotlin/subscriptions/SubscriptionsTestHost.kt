@@ -28,7 +28,7 @@ internal class TestCore(graph: TestGraph) {
     val status = ItemStatusUseCase(graph.history, graph.artwork, graph.queueRepository)
 
     // why: the menu's actions need the test player's downloads, which only the ViewModels with an item menu read
-    val actions by lazy { ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, testPlayerUi(graph).downloads) }
+    val actions by lazy { ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, testPlayerUi(graph).downloads, graph.tracking) }
     val links = LinkTrustUseCase(graph.linkResolver, graph.gatekeeper)
     val gate = ContentGateUseCase(graph.prefs, graph.gatekeeper)
     val density = LayoutDensityUseCase(graph.prefs)

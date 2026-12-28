@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.family
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
@@ -276,7 +277,11 @@ internal fun CollectionContinue(items: List<ContinueItem>, state: TrackingUiStat
             val run = runner.runIfIdle {
                 val item = next(work)
                 // why: a source that is offline or names no next entry still has the work's page to pick from
-                if (item != null) onPlay(item) else nav.openSeries(work.route())
+                if (item != null) {
+                    onPlay(item)
+                } else if (!work.isFilm) {
+                    nav.openSeries(work.route())
+                }
             }
             if (run != null) opening = c.id
         }
@@ -306,6 +311,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
         onDispose {}
     }
     val scope = rememberCoroutineScope()
+    val runner = rememberActionRunner()
     // why: everything in the list before the chips narrow it, so the chips offer what the list holds
     val held = if (list.rules == null) state.rows.orEmpty() else rules?.works.orEmpty()
     val all = remember(held, list) { held.collection(CollectionFilter(list)) }
@@ -433,7 +439,8 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                             item("works", { GridItemSpan(maxLineSpan) }, contentType = "heading") { CollectionHeading(worksCount(family, shown.size), Modifier.padding(top = Spacing.lg + Spacing.xs, bottom = Spacing.sm)) }
                         }
                         items(shown, key = { "${it.source}/${it.seriesId}" }, contentType = { "work" }) { w ->
-                            TrackedCard(w, type, state.reading[SubKey(w.source, w.seriesId)], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR, { viewModel.pickLists(w) }) { s -> viewModel.setStatus(w, s) }
+                            val film = if (w.isFilm) FilmCardEvents({ runner.runIfIdle { viewModel.next(w)?.let(onPlay) } }) { viewModel.editFilm(w) } else null
+                            TrackedCard(w, type, state.reading[SubKey(w.source, w.seriesId)], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR, { viewModel.pickLists(w) }, film = film) { s -> viewModel.setStatus(w, s) }
                         }
                     }
                     ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())

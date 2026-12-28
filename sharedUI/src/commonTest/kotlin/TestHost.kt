@@ -300,7 +300,7 @@ internal fun joinViewModels(viewModels: List<ViewModel>) {
 }
 
 /** The item actions over [graph], as Koin builds them (docs/ui.md). */
-internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads, graph.watchTogether)
+internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads, graph.tracking, graph.watchTogether)
 
 /** A menu that offers nothing, for a test of a card or row's own look and semantics. */
 internal val NoMenu = ItemMenuEvents({ _, _ -> flowOf(emptyList()) }, { _, _ -> emptyList() }, { _, _ -> null }, { _, _ -> })

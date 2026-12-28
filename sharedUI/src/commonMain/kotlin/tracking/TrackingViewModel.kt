@@ -28,12 +28,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.FilmFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ListMark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.SavedWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScaleTypes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
@@ -64,7 +66,7 @@ import kotlinx.coroutines.launch
  * [continuing] is what the Continue row offers, [reading] the entry opened last of each work started and not completed, and [ratings] the age ratings known of the works, which the content gate reads; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
  * [picks] is the filters and the search of the list they were made in, and [draft] what the open filter editor holds. [installed] names the sources, and [facts] is what the works do not say of themselves.
  * [marks] is what is kept of the user's lists besides their works, and [listing] the work whose lists are being picked. [views] are the saved views of All works,
- * which are the lists by rules, and [pinnedRules] the ids of the pinned ones.
+ * which are the lists by rules, and [pinnedRules] the ids of the pinned ones. [films] is what the content gate goes by for each film, and [editing] the film whose editor is open.
  */
 @Immutable
 internal data class TrackingUiState(
@@ -86,6 +88,8 @@ internal data class TrackingUiState(
     val facts: CollectionFacts = CollectionFacts(),
     val views: List<SavedView> = emptyList(),
     val pinnedRules: Set<String> = emptySet(),
+    val films: Map<SubKey, FilmFacts> = emptyMap(),
+    val editing: FilmEdit? = null,
 ) {
     /** Everything that narrows [list], which is what was picked in it, with [facts] when a pick needs them. */
     fun filter(list: CollectionList): CollectionFilter = picks.over(list).let { if (it.facets.asksFacts) it.copy(facts = facts) else it }
@@ -94,10 +98,19 @@ internal data class TrackingUiState(
     fun draft(list: CollectionList): FacetSelection? = draft?.takeIf { it.list == list }?.facets
 
     /** What [gate] does with [work], by the rating known of it, else by its source's. */
-    fun visibility(gate: ContentGate, work: TrackedWork): ContentVisibility = gate.visibility(work.source, ratingOf(gate, work), work.seriesId, stored = true)
+    fun visibility(gate: ContentGate, work: TrackedWork): ContentVisibility = gate.visibility(work.source, ratingOf(gate, work), creatorOf(work), stored = true)
 
     // why: a saved work that was never opened has no rating, and is what its channel is, not what the most adult one beside it is
-    private fun ratingOf(gate: ContentGate, work: TrackedWork): ContentRating? = ratings[SubKey(work.source, work.seriesId)] ?: gate.creatorRating(work.source, work.seriesId)
+    private fun ratingOf(gate: ContentGate, work: TrackedWork): ContentRating? {
+        val key = SubKey(work.source, work.seriesId)
+        if (!work.isFilm) return ratings[key] ?: gate.creatorRating(work.source, work.seriesId)
+        // why: a peer's row can come before what is kept of its film, which may be an adult one, so it stays out until that is known
+        val film = films[key] ?: return ContentRating.PORNOGRAPHIC
+        return film.rating ?: film.creatorId?.let { gate.creatorRating(work.source, it) }
+    }
+
+    /** Whom [work] counts at least as adult as: a series stands for itself, a film for who made it. */
+    private fun creatorOf(work: TrackedWork): String? = if (work.isFilm) films[SubKey(work.source, work.seriesId)]?.creatorId else work.seriesId
 
     /** What [gate] does with [item]: the stricter of its entry's and its work's. */
     fun visibility(gate: ContentGate, item: ContinueItem): ContentVisibility = maxOf(gate.visibility(item.last), item.work?.let { visibility(gate, it) } ?: ContentVisibility.SHOW)
@@ -109,7 +122,7 @@ internal data class TrackingUiState(
     )
 
     /** Why [gate] hides every work of [list]; null when it holds none or one shows. */
-    fun hiddenBy(gate: ContentGate, list: CollectionList): HiddenBy? = gate.emptiedBy(rows.orEmpty().collection(CollectionFilter(list)), { it.source }, { ratingOf(gate, it) }, { it.seriesId }, { true })
+    fun hiddenBy(gate: ContentGate, list: CollectionList): HiddenBy? = gate.emptiedBy(rows.orEmpty().collection(CollectionFilter(list)), { it.source }, { ratingOf(gate, it) }, ::creatorOf, { true })
 
     /** The scale that scores of [type] show in; lives share the videos' and audiobooks the books', as their settings do. */
     fun scaleOf(type: ContentType): ScoreScale = scales.getValue(
@@ -120,6 +133,9 @@ internal data class TrackingUiState(
         },
     )
 }
+
+/** The film whose library editor is open, by source and work id, with the question before it is taken out over it when [removing]. */
+internal data class FilmEdit(val film: SubKey, val removing: Boolean = false)
 
 /**
  * The collection's state over [tracking] and [artwork] (docs/ui.md): every saved work, what to continue ([series] names the entry), the custom covers, the
@@ -168,11 +184,14 @@ internal class TrackingViewModel(
     // why: empty is no work, since one always has a source and an id
     private val listing = handle.getMutableStateFlow(LISTING, ArrayList<String>())
 
+    // why: as in listing, empty is no film
+    private val editing = handle.getMutableStateFlow(EDITING, ArrayList<String>())
+
     private val works = combine(tracking.savedWorks(), artwork.customCovers(), tracking.listMarks(), viewEvents.stored, tracking.pinnedRules(), ::Works)
 
     private val narrowing = combine(picked, draftLines, sort) { p, d, order -> Narrowing(filterOf(p), draftOf(d), sortOf(order)) }
 
-    private val dialogs = combine(stats, renaming, deleting, listing) { s, r, d, l -> Dialogs(s, r, d, workOf(l)) }
+    private val dialogs = combine(stats, renaming, deleting, listing, editing) { s, r, d, l, e -> Dialogs(s, r, d, workOf(l), filmOf(e)) }
 
     // why: prefState holds the stored scales from the first frame, so a score is drawn on its own scale at once and not on the default first
     private val scaleStates = ScoreScaleTypes.map { prefs.prefState(scoreScalePref(it)) }
@@ -180,7 +199,7 @@ internal class TrackingViewModel(
     private val scales = combine(scaleStates) { ScoreScaleTypes.zip(it.toList()).toMap() }
 
     val uiState: StateFlow<TrackingUiState> = combine(works, narrowing, dialogs, scales, extensions.installed()) { w, n, d, s, installed ->
-        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s, w.marks, d.listing, CollectionFacts(w.saved.genres, w.saved.today), w.views, w.pinnedRules)
+        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s, w.marks, d.listing, CollectionFacts(w.saved.genres, w.saved.today), w.views, w.pinnedRules, w.saved.films, d.editing)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
@@ -194,6 +213,7 @@ internal class TrackingViewModel(
             deleting = deleting.value,
             scales = ScoreScaleTypes.zip(scaleStates.map { it.value }).toMap(),
             listing = workOf(listing.value),
+            editing = filmOf(editing.value),
         ),
     )
 
@@ -331,8 +351,8 @@ internal class TrackingViewModel(
         draftLines.value = saved(draft)
     }
 
-    /** What to open to carry on with [work]: the entry left open, or the one after the entry finished last, however far it is; null when its source names none or fails. */
-    suspend fun next(work: TrackedWork): PlayItem? = runCatchingExceptions { series.entryToContinue(work.source, work.seriesId) }
+    /** What to open to carry on with [work]: a film itself, else the entry left open, or the one after the entry finished last, however far it is; null when its source names none or fails. */
+    suspend fun next(work: TrackedWork): PlayItem? = runCatchingExceptions { if (work.isFilm) tracking.filmItem(work) else series.entryToContinue(work.source, work.seriesId) }
         .onFailure { println("(tyba.tracking) continue on ${work.source} failed: ${it.errorText()}") }
         .getOrNull()
 
@@ -365,6 +385,27 @@ internal class TrackingViewModel(
     /** Opens the dialog that picks the lists of [work], or closes it for null. */
     fun pickLists(work: TrackedWork?) {
         listing.value = if (work == null) ArrayList() else arrayListOf(work.source, work.seriesId)
+    }
+
+    /** Opens the library editor of the film [work], or closes it for null. */
+    fun editFilm(work: TrackedWork?) {
+        editing.value = if (work == null) ArrayList() else arrayListOf(work.source, work.seriesId, false.toString())
+    }
+
+    /** Asks over the editor whether to take its film out of the library, or takes the question back. */
+    fun askToRemoveFilm(ask: Boolean) {
+        filmOf(editing.value)?.let { (film) -> editing.value = arrayListOf(film.source, film.creatorId, ask.toString()) }
+    }
+
+    /** Stores the edited [film]. */
+    fun saveFilm(film: TrackedWork) {
+        viewModelScope.launch { tracking.save(film) }
+    }
+
+    /** Takes [film] out of the library and closes its editor. */
+    fun removeFilm(film: TrackedWork) {
+        editFilm(null)
+        viewModelScope.launch { tracking.untrack(film.source, film.seriesId) }
     }
 
     /** Puts [work] in the user's list [list] or takes it out. */
@@ -402,7 +443,7 @@ internal class TrackingViewModel(
 
     private data class Narrowing(val picks: CollectionFilter, val draft: CollectionFilter?, val sort: TrackSort)
 
-    private data class Dialogs(val stats: Boolean, val renaming: Boolean, val deleting: Boolean, val listing: SubKey?)
+    private data class Dialogs(val stats: Boolean, val renaming: Boolean, val deleting: Boolean, val listing: SubKey?, val editing: FilmEdit?)
 
     private companion object {
         const val VIEW = "view"
@@ -413,11 +454,14 @@ internal class TrackingViewModel(
         const val RENAMING = "renaming"
         const val DELETING = "deleting"
         const val LISTING = "listing"
+        const val EDITING = "editing"
 
         // why: the list keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
 
         fun workOf(saved: List<String>): SubKey? = if (saved.size == 2) SubKey(saved[0], saved[1]) else null
+
+        fun filmOf(saved: List<String>): FilmEdit? = if (saved.size == 3) FilmEdit(SubKey(saved[0], saved[1]), saved[2].toBoolean()) else null
 
         // why: a saved state may name a value a later version dropped, which reads as nothing picked
         fun sortOf(name: String): TrackSort = TrackSort.entries.firstOrNull { it.name == name } ?: TrackSort.UPDATED

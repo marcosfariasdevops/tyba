@@ -267,7 +267,7 @@ internal class SeriesViewModel(
     private val torrent: Flow<TorrentPage?> = if (isTorrent) combine(flowOf(torrentLayer.available), torrents.torrent(seriesId), prefs.pref(TorrentsOnPref), torrentLayer.access, torrents.kept(seriesId), ::TorrentPage) else flowOf(null)
 
     private val library: Flow<TrackingUiState?> = openDialogs.map { SeriesDialog.LISTS.name in it }.distinctUntilChanged().flatMapLatest { open ->
-        if (open) combine(tracking.savedWorks(), tracking.listMarks()) { saved, marks -> TrackingUiState(saved.works, ratings = saved.ratings, marks = marks) } else flowOf(null)
+        if (open) combine(tracking.savedWorks(), tracking.listMarks()) { saved, marks -> TrackingUiState(saved.works, ratings = saved.ratings, marks = marks, films = saved.films) } else flowOf(null)
     }
 
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->

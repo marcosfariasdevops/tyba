@@ -92,6 +92,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
@@ -216,6 +217,8 @@ private fun EditorBanner(row: TrackedWork, masked: Boolean) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(if (masked) row.title.masked() else row.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val total = row.total
+                // why: a film is watched or not, so it has no entries to count
+                if (row.isFilm) return@Column
                 Text(
                     if (total != null) stringResource(Res.string.tracking_progress_of, row.progress, total) else row.progressText(),
                     style = MaterialTheme.typography.bodyMedium,

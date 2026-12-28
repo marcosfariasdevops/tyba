@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.family
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionButton
@@ -55,11 +56,11 @@ private fun LibrarySection.name(): String = stringResource(if (this == LibrarySe
 internal data class LibraryCounts(val kept: Map<FeedKind, Int> = emptyMap(), val torrents: Int? = null, val channels: Int? = null) {
     val media: List<LibrarySection> get() = mediaSections.filter { (it != LibrarySection.TORRENTS || torrents != null) && (it != LibrarySection.TELEGRAM || channels != null) }
 
-    /** How many of the saved works [rows] [section] holds, with what is kept of it; null for none, since an empty one says so on its page. */
+    /** How many of the saved works [rows] [section] holds, with what is kept of it; null for none, since an empty one says so on its page. A film counts among all the works alone, as no other page lists it. */
     fun of(section: LibrarySection, rows: List<TrackedWork>): Int? = when (section) {
         LibrarySection.TORRENTS -> torrents ?: 0
         LibrarySection.TELEGRAM -> channels ?: 0
-        else -> rows.count { section.family == null || it.family == section.family } + (kept[section.family] ?: 0)
+        else -> rows.count { section.family == null || (it.family == section.family && !it.isFilm) } + (kept[section.family] ?: 0)
     }.takeIf { it > 0 }
 }
 

@@ -406,7 +406,7 @@ class BackupStreamTest {
 
     // why: a table held whole has a limit of its own on a small heap, so only what a person types or picks may stay one
     @Test fun onlyTablesThatStaySmallAreHeldWhole() = assertEquals(
-        listOf("trust", "extensions", "settings", "personalization", "network"),
+        listOf("films", "trust", "extensions", "settings", "personalization", "network"),
         BackupTables.all.filterIsInstance<WholeTable<*>>().map { it.name },
     )
 

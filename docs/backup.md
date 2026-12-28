@@ -8,7 +8,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 
 | Section | Holds |
 |---|---|
-| Titles | subscriptions, follow states, groups (members, bans, exclusions, media links), media links, external ids, tracked works with their tags, pending progress and tracker records |
+| Titles | subscriptions, follow states, groups (members, bans, exclusions, media links), media links, external ids, tracked works with their tags, what is kept of films (a merge keeps the stricter rating), pending progress and tracker records |
 | History and progress | history, part progress, watch sessions, inbox events, downloads (rows only; one without its file is MISSING) |
 | Playlists and bookmarks | playlists, folders, smart exclusions, bookmarks, book highlights and their notes, the queue |
 | Extensions | repos, installed extensions (id, repo, version, approved domains; never code), domain grants |
@@ -147,6 +147,7 @@ flowchart TD
 
 | Data | Synced | In a backup |
 |---|---|---|
+| What is kept of saved films (`library.film:*`) | yes, `SyncType.SETTINGS` | Titles |
 | Synced settings (no `device.` prefix), saved views included (`view.*`, with each group's current name) | yes, `SyncType.SETTINGS` | App settings |
 | Personalization (`device.theme.*`, `device.ui.*`, `device.language`...) | no | Personalization |
 | Proxy address `device.net.proxy`, relay picks `device.relay.*` | no | Network |

@@ -45,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -238,7 +239,7 @@ public class RoomHistoryRepository(
             item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
             positionMillis, durationMillis, clock(), finished, deviceId = id, deviceName = name, entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating, kind = item.kind,
         )
-        val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
+        val wasFinished = db.history().get(item.source, item.itemId)?.finished == true
         db.history().upsert(entry)
         consumeInbox(db, entry.source, entry.itemId, entry.entry, entry.lastWatchedAtMillis)
         shareHistoryWithCopies(entry, db.history(), db.matches(), tracking::recountTracked)
@@ -250,7 +251,7 @@ public class RoomHistoryRepository(
         val done = Progress.reached(item.type, positionMillis, durationMillis)
         val now = clock()
         val (id, name) = thisDevice.idAndName()
-        val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
+        val wasFinished = db.history().get(item.source, item.itemId)?.finished == true
         db.partProgress().upsert(PartProgress(item.source, item.itemId, part.id, positionMillis, durationMillis, done, now))
         db.history().upsert(
             HistoryEntry(
@@ -314,6 +315,7 @@ public class RoomHistoryRepository(
                     val new = entries.filter { ItemKey(it.source, it.itemId) in finished }
                     tracking.trackAfterHistory(new.ifEmpty { entries }, new.isNotEmpty())
                 }
+                for (item in items) if (item.entry == null) tracking.trackAfterHistory(listOf(item), ItemKey(item.source, item.itemId) in finished)
                 (copied - works.keys).forEach { tracking.recountTracked(it.source, it.creatorId) }
             }
         }
@@ -348,7 +350,8 @@ public class RoomHistoryRepository(
         val copies = db.matches().copiesOf(source, itemId)
         val gone = listOf(ItemKey(source, itemId)) + copies.filter { it.entry == null }.map { ItemKey(it.source, it.itemId) }
         for (key in gone) {
-            db.history().get(key.source, key.itemId)?.entry?.let { works += SubKey(key.source, it.seriesId) }
+            // why: a video of no series may be a film of the library, whose row has the progress of that one item
+            works += SubKey(key.source, db.history().get(key.source, key.itemId)?.entry?.seriesId ?: filmId(key.itemId))
             db.history().delete(key.source, key.itemId)
             db.partProgress().deleteForItem(key.source, key.itemId)
         }

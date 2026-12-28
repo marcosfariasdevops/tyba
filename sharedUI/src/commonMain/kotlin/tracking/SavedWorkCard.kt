@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -97,6 +98,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_not_start
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_tracks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_progress_of
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
@@ -249,13 +251,16 @@ internal fun WorkPoster(w: TrackedWork, custom: KeptImage?, blurred: Boolean, mo
     }
 }
 
+/** What the card of a film does where a series opens its page: plays it, and opens its library editor. */
+internal class FilmCardEvents(val onPlay: () -> Unit, val onEdit: () -> Unit)
+
 /**
  * A saved work in the grid (docs/ui.md): its cover with the score and one signal of its status, its title, and a line with what the cover does not say. A tap opens the work;
  * the menu, also on a right click, moves it to another status and picks its lists ([onLists]). [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
- * Its status words are those of a list of [listType], null being a mixed one.
+ * Its status words are those of a list of [listType], null being a mixed one. A film has no page, so [film] says what its tap and its editor do.
  */
 @Composable
-internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, onLists: () -> Unit, shape: CardShape = CardShape.PORTRAIT, onStatus: (TrackStatus) -> Unit) {
+internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, onLists: () -> Unit, shape: CardShape = CardShape.PORTRAIT, film: FilmCardEvents? = null, onStatus: (TrackStatus) -> Unit) {
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)
@@ -285,11 +290,17 @@ internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEn
             close()
             onLists()
         }
+        if (film != null) {
+            OverflowItem(stringResource(Res.string.tracking_edit), Icons.Outlined.Edit) {
+                close()
+                film.onEdit()
+            }
+        }
     }
     ContextMenuBox(statuses, Modifier.padding(bottom = Spacing.lg)) { right ->
         // why: the card has no clip, which would cut the menu button's target; its state layer is a node of its own
         Box(
-            right.testTag("tracked-card").clickable(interaction, null) { nav.openSeries(w.route()) }.semantics(mergeDescendants = true) {
+            right.testTag("tracked-card").clickable(interaction, null) { if (film == null) nav.openSeries(w.route()) else film.onPlay() }.semantics(mergeDescendants = true) {
                 contentDescription = label
                 stateDescription = state
             },
