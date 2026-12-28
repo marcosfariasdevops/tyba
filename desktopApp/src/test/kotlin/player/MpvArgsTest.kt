@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -9,13 +10,38 @@ class MpvArgsTest {
     @Test fun mpvOpensOnlyWhatGoesThroughTheProxy() {
         val protocols = MPV_OPTIONS.getValue("stream-lavf-o").substringAfter("protocol_whitelist=[").substringBefore("]").split(",")
         assertEquals(setOf("http", "https", "crypto", "data"), protocols.toSet())
-        assertEquals("yes", MPV_OPTIONS["curl-enabled"])
+        assertEquals("yes", CURL_OPTIONS["curl-enabled"])
         listOf(demuxerOptions(), demuxerOptions(liveBack = 5), MPV_OPTIONS.getValue("demuxer-lavf-o")).forEach { options ->
             val formats = options.substringAfter("format_whitelist=[").substringBefore("]").split(",")
             assertTrue(formats.containsAll(listOf("hls", "dash", "mov", "matroska", "mpegts", "mp3", "ogg", "webvtt")), options)
             assertEquals(emptySet(), formats.toSet() intersect setOf("rtsp", "rtp", "sdp", "concat"), options)
         }
         assertTrue(demuxerOptions(liveBack = 5).endsWith("],live_start_index=-5"))
+    }
+
+    // why: #2134, libmpv does not start at all when it is given an option it does not know, and only 0.42 or later built with curl knows these
+    @Test fun anMpvWithoutCurlStartsAndOpensPlainHttpOnly() {
+        assertEquals(emptySet(), MPV_OPTIONS.keys.filter { it.startsWith("curl") }.toSet())
+        val known = mutableMapOf<String, String>()
+        assertFalse(
+            useCurl { name, value ->
+                if (name.startsWith("curl")) return@useCurl -8
+                known[name] = value
+                0
+            },
+        )
+        assertEquals(mapOf("stream-lavf-o" to "protocol_whitelist=[http,tcp,crypto,data]"), known)
+    }
+
+    @Test fun anMpvWithCurlOpensEverythingWithIt() {
+        val known = mutableMapOf<String, String>()
+        assertTrue(
+            useCurl { name, value ->
+                known[name] = value
+                0
+            },
+        )
+        assertEquals(mapOf("curl-enabled" to "yes", "curl-max-request-size" to "10485760"), known)
     }
 
     @Test fun edlKeepsSeparatorsInUrls() {
