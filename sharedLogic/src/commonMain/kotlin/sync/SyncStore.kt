@@ -404,6 +404,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             val written = mutableMapOf<Pair<String, String>, Change>()
             val waiting = mutableListOf<Change>()
             val homes = mutableListOf<LaterHome>()
+            // why: the feeds whose rows brought other content, each forgotten once: a channel has many items
+            val changedFeeds = mutableSetOf<String>()
             val known = changes.filter { Tables.applyRank(it.table) != null }
             val ordered = known
                 .groupBy { it.table to it.pk }.values.map { same -> same.maxWith(compareBy<Change>({ it.ts }, { it.device })) }
@@ -497,7 +499,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                         rejected++
                         continue
                     }
-                    if (ch.table == FEED_ITEMS) changedFeed(local?.row, stored)?.let { forgetFeedCheck(db.textVariants(), it) }
+                    if (ch.table == FEED_ITEMS) changedFeed(local?.row, stored)?.let { changedFeeds += it }
                     stored
                 }
                 home?.let { homes += it }
@@ -525,8 +527,9 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             applied -= early.size
             // why: only now is every parent of the batch here, and a merge below then finds the children it has to move
             if (last) {
-                for ((table, row) in orphans.restore(this)) if (table == FEED_ITEMS) changedFeed(null, row)?.let { forgetFeedCheck(db.textVariants(), it) }
+                for ((table, row) in orphans.restore(this)) if (table == FEED_ITEMS) changedFeed(null, row)?.let { changedFeeds += it }
             }
+            for (feedUrl in changedFeeds) forgetFeedCheck(db.textVariants(), feedUrl)
             usePrepared("UPDATE sync_state SET applying = 0, clock = MAX(clock, ?1) WHERE id = 0") { st ->
                 st.bindLong(1, newest)
                 st.step()
