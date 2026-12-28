@@ -11,8 +11,12 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -20,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
@@ -31,9 +36,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -59,8 +66,9 @@ globalThis.extension = {
         return lib
     }
 
-    private fun ComposeUiTest.open(followed: Boolean = false, saved: Boolean = false, gate: ContentGate = ContentGate()) {
+    private fun ComposeUiTest.open(followed: Boolean = false, saved: Boolean = false, gate: ContentGate = ContentGate(), emptyList: String? = null) {
         val lib = seededGraph(followed, saved)
+        emptyList?.let { runBlocking { lib.tracking.createList(it) } }
         setContent {
             TestHost(lib, shell = testShell()) {
                 CompositionLocalProvider(LocalContentGate provides gate) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) }
@@ -82,6 +90,33 @@ globalThis.extension = {
         waitFor(hasText("Plan to read", substring = true) and hasClickAction())
         waitUntilDoesNotExist(hasTestTag("tracking-dialog"), 10_000)
         onNode(hasText("Follow") and hasClickAction()).assertExists()
+        assertNull(followed())
+    }
+
+    @Test fun theEditorOffersAListWithNoWorkInItAndTypingItsNameInAnotherCasePicksIt() = runComposeUiTest(textDialogWidth, 2000) {
+        open(emptyList = "Cozy")
+        click("Add to library")
+        waitFor(hasText("Cozy") and hasClickAction())
+        onNode(hasTestTag("tag-field")).performTextInput("cozy")
+        onNode(hasTestTag("tag-field")).performImeAction()
+        waitFor(hasContentDescription("Remove from the list Cozy"))
+        click("Save")
+        waitUntilDoesNotExist(hasTestTag("tracking-dialog"), 10_000)
+        waitUntil(timeoutMillis = 10_000) { saved() != null }
+        assertEquals(listOf("Cozy"), saved()?.tagList)
+    }
+
+    @Test fun puttingAWorkInAListSavesItAsPlannedAndFollowsNothing() = runComposeUiTest(textDialogWidth, 2000) {
+        open()
+        onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-more"))).performClick()
+        click("Add to list")
+        waitFor(hasTestTag("add-to-list"))
+        assertNull(saved(), "opening the dialog saves nothing")
+        onNode(hasTestTag("add-to-list-name")).performTextInput("Cozy")
+        onNode(hasContentDescription("Create")).performClick()
+        waitFor(isToggleable() and hasText("Cozy") and isOn())
+        assertEquals(TrackStatus.PLANNED, saved()?.status)
+        assertEquals(listOf("Cozy"), saved()?.tagList)
         assertNull(followed())
     }
 

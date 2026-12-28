@@ -24,6 +24,7 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.LocalCoverColours
 
 // why: content sits on `surface`; the chrome (app bar, rail, bottom bar) is `surfaceContainer`, and `background` is the darker well behind both
 val TybaDark = darkColorScheme(
@@ -269,7 +270,7 @@ fun themeColors(palette: ThemePalette, mode: ThemeMode, system: SystemTheme): Co
 fun seedScheme(seed: Color, dark: Boolean): ColorScheme = dynamicColorScheme(seedColor = seed, isDark = dark, isAmoled = false, style = PaletteStyle.TonalSpot)
 
 @Composable
-fun TybaTheme(accessibility: Accessibility = Accessibility(), colors: ColorScheme = TybaDark, content: @Composable () -> Unit) = CompositionLocalProvider(LocalAccessibility provides accessibility) {
+fun TybaTheme(accessibility: Accessibility = Accessibility(), colors: ColorScheme = TybaDark, coverColours: Boolean = true, content: @Composable () -> Unit) = CompositionLocalProvider(LocalAccessibility provides accessibility, LocalCoverColours provides coverColours) {
     val corrected = remember(colors, accessibility.correction, accessibility.correctionIntensity) {
         accessibility.matrix?.let(colors::corrected) ?: colors
     }

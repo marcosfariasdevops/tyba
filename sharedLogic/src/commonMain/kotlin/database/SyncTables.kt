@@ -77,8 +77,8 @@ public interface SyncDao {
     @Query("SELECT COALESCE(MAX(seq), 0) FROM sync_log")
     public suspend fun lastSeq(): Long
 
-    /** Entries past [after] that [skipDevice] did not write; distrusted entries (timestamp 0, ADR 0007) are never sent. */
-    @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice AND ts > 0 ORDER BY seq LIMIT :limit")
+    /** Entries past [after] that [skipDevice] did not write; distrusted entries (timestamp 0, ADR 0007) and rows set aside (docs/sync.md) are never sent. */
+    @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice AND ts > 0 AND tbl NOT LIKE 'aside:%' ORDER BY seq LIMIT :limit")
     public suspend fun after(after: Long, skipDevice: String, limit: Int): List<SyncLogEntry>
 
     // why: the plus keeps tbl off the (tbl, pk) index, which makes SQLite read and sort every entry of the tables for each page; the walk by seq reads the page

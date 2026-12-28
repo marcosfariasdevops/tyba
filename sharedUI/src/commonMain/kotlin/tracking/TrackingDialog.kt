@@ -100,6 +100,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_field_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_field_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_date_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_finished
@@ -113,10 +116,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_repeats_less
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_repeats_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_score
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_started
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_add
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_add_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_remove
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tags
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_1
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_10
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_2
@@ -132,6 +131,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.library_my_lists
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -141,7 +141,7 @@ import kotlin.math.roundToInt
 /**
  * docs/library.md, #147: the library editor, a dialog on a wide window and a full-height sheet on a compact one. The work under a banner of its
  * poster, the list as a menu, the score as a slider in the scale's steps, then dates, times again and notes as list items.
- * The fields scroll; the actions stay pinned under them. [masked] hides the work's name and poster, on a page the content gate blurs. [onSave] gets the edited row; saving follows nothing. [tags]: every tag in use, offered when adding one (docs/backup.md).
+ * The fields scroll; the actions stay pinned under them. [masked] hides the work's name and poster, on a page the content gate blurs. [onSave] gets the edited row; saving follows nothing. [tags]: the user's lists, offered when adding the work to one.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -266,8 +266,8 @@ private fun StatusField(row: TrackedWork, onPick: (TrackStatus) -> Unit) {
 }
 
 /**
- * docs/backup.md: the work's tags as input chips, each with a remove button, a field that adds a tag on Enter, and the tags in use that match it as suggestions.
- * A typed tag that differs from one in use only by case takes that one's spelling.
+ * docs/library.md: the user's lists the work is in, its tags, as input chips, each with a remove button, a field that adds one on Enter, and the lists that match it as suggestions.
+ * A typed name that differs from a list's only by case takes that one's spelling.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -280,11 +280,11 @@ private fun TagsField(row: TrackedWork, known: List<String>, onChange: (TrackedW
         onChange(row.withTags(mine + (known.firstOrNull { it.equals(t, ignoreCase = true) } ?: t)))
         text = ""
     }
-    Text(stringResource(Res.string.tracking_tags), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(CoreRes.string.library_my_lists), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (mine.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             mine.forEach { t ->
-                val remove = stringResource(Res.string.tracking_tag_remove, t)
+                val remove = stringResource(Res.string.lists_field_remove, t)
                 InputChip(
                     true,
                     { onChange(row.withTags(mine - t)) },
@@ -297,8 +297,8 @@ private fun TagsField(row: TrackedWork, known: List<String>, onChange: (TrackedW
     }
     OutlinedTextField(
         text, { text = it.replace("\n", "") }, Modifier.fillMaxWidth().testTag("tag-field"), singleLine = true,
-        label = { Text(stringResource(Res.string.tracking_tag_add)) }, supportingText = { Text(stringResource(Res.string.tracking_tag_add_hint)) },
-        trailingIcon = { if (text.isNotBlank()) Tip(stringResource(Res.string.tracking_tag_add)) { IconButton({ add(text) }) { Icon(Icons.Default.Add, stringResource(Res.string.tracking_tag_add)) } } },
+        label = { Text(stringResource(Res.string.lists_add)) }, supportingText = { Text(stringResource(Res.string.lists_field_hint)) },
+        trailingIcon = { if (text.isNotBlank()) Tip(stringResource(Res.string.lists_add)) { IconButton({ add(text) }) { Icon(Icons.Default.Add, stringResource(Res.string.lists_add)) } } },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add(text) }),
     )
     val offered = known.filter { it !in mine && it.contains(text.trim(), ignoreCase = true) }.take(12)

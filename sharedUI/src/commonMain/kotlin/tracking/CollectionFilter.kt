@@ -18,13 +18,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
 
-/** One list of the collection (docs/library.md): the works of [family], of [status] or tagged [tag], or, with none of them, every saved work. */
+/** One list of the collection (docs/library.md): the works of [family], of [status] or tagged [tag], or, with none of them, every saved work. [rules] is the id of a [WorkList] that rules fill, which finds its works itself. */
 @Immutable
-internal data class CollectionList(val status: TrackStatus? = null, val tag: String? = null, val family: FeedKind? = null)
+internal data class CollectionList(val status: TrackStatus? = null, val tag: String? = null, val family: FeedKind? = null, val rules: String? = null)
 
-/** What the collection shows (docs/library.md): the works of [list], narrowed by the picks of [facets] and the words of [query]. */
+/** What the collection shows (docs/library.md): the works of [list], narrowed by the picks of [facets] and the words of [query]; [facts] is what the picks that ask more than the works say are matched with. */
 @Immutable
-internal data class CollectionFilter(val list: CollectionList = CollectionList(), val facets: FacetSelection = FacetSelection(), val query: String = "") {
+internal data class CollectionFilter(val list: CollectionList = CollectionList(), val facets: FacetSelection = FacetSelection(), val query: String = "", val facts: CollectionFacts = CollectionFacts()) {
     /** What of this filter holds in [open]: all of it in its own list and nothing in another. */
     fun over(open: CollectionList): CollectionFilter = if (open == list) this else CollectionFilter(open)
 }
@@ -40,7 +40,7 @@ internal fun List<TrackedWork>.collection(by: CollectionFilter, sort: TrackSort 
         (by.list.status == null || w.status == by.list.status) &&
             (by.list.tag == null || by.list.tag in w.tagList) &&
             (by.list.family == null || w.family == by.list.family) &&
-            (!narrowed || by.facets.matches(facets(w.family, w.source, w.status, w.tagList))) &&
+            (!narrowed || by.facets.matches(facets(w.family, w.source, w.status, w.tagList) + by.facts.facetsOf(w))) &&
             search.matches(w.tagList + w.title)
     }.inOrder(sort)
 }
@@ -52,7 +52,7 @@ internal fun List<TrackedWork>.collection(by: CollectionFilter, sort: TrackSort 
 internal fun List<ContinueItem>.continuing(by: CollectionFilter, works: List<TrackedWork>): List<ContinueItem> {
     if (by.query.isNotBlank()) return emptyList()
     val here = works.mapTo(HashSet()) { it.source to it.seriesId }
-    val takesItems = by.list.tag == null && (by.list.status == null || by.list.status == TrackStatus.CURRENT)
+    val takesItems = by.list.tag == null && by.list.rules == null && (by.list.status == null || by.list.status == TrackStatus.CURRENT)
     return filter { c ->
         val work = c.work
         if (work != null) return@filter (work.source to work.seriesId) in here
@@ -70,9 +70,10 @@ private fun facets(family: FeedKind, source: String, status: TrackStatus, tags: 
 
 /**
  * The values the filters of [list] offer by facet, in the order the editor shows them: what its [works] hold, and what one of [picks] holds already, so a
- * pick that finds nothing any more can still be lifted. A facet with nothing to choose between is left out, and so is the part the list itself sets.
+ * pick that finds nothing any more can still be lifted. A facet with nothing to choose between is left out, and so is the part the list itself sets. [facts] says what the works do not. A list by
+ * rules is narrowed already, so it offers the statuses it holds alone.
  */
-internal fun collectionOffers(list: CollectionList, works: List<TrackedWork>, picks: List<FacetSelection>): Map<FacetKind, List<FacetValue>> = buildMap {
+internal fun collectionOffers(list: CollectionList, works: List<TrackedWork>, picks: List<FacetSelection>, facts: CollectionFacts = CollectionFacts()): Map<FacetKind, List<FacetValue>> = buildMap {
     fun offer(kind: FacetKind, held: List<String>, order: Comparator<String>, atLeast: Int = 2) {
         val picked = picks.flatMap { it.included[kind].orEmpty() + it.excluded[kind].orEmpty() }.map { it.id }
         val ids = (held + picked).distinct()
@@ -80,9 +81,14 @@ internal fun collectionOffers(list: CollectionList, works: List<TrackedWork>, pi
     }
     val families = FeedKind.entries.map { it.name }
     val statuses = TrackStatus.entries.map { it.name }
+    if (list.rules != null) {
+        offer(FacetKind.STATUS, works.map { it.status.name }, compareBy { statuses.indexOf(it) }, atLeast = 1)
+        return@buildMap
+    }
     if (list.family == null) offer(FacetKind.MEDIA, works.map { it.family.name }, compareBy { families.indexOf(it) })
     if (list.status == null) offer(FacetKind.STATUS, works.map { it.status.name }, compareBy { statuses.indexOf(it) })
     if (list.tag == null) offer(FacetKind.WORK_TAG, trackTags(works), compareBy { it.lowercase() }, atLeast = 1)
+    putAll(ruleOffers(works, picks, facts))
     offer(FacetKind.SOURCE, works.map { it.source }, naturalOrder())
 }
 

@@ -35,7 +35,7 @@
     <string name="tracking_repeats">Vezes de novo</string>
     <string name="tracking_notes">Notas</string>
     <string name="tracking_remove_title">Remover %1$s da sua biblioteca?</string>
-    <string name="tracking_remove_body">A lista, a nota, as datas, as tags e as notas são apagadas, com os registros importados de rastreadores e o progresso importado ainda não aplicado. O histórico e o que você segue não mudam.</string>
+    <string name="tracking_remove_body">O status, a nota, as datas, as listas e as notas são apagados, com os registros importados de rastreadores e o progresso importado ainda não aplicado. O histórico e o que você segue não mudam.</string>
     <string name="tracking_stats_works">Obras</string>
     <string name="tracking_stats_entries">Episódios e capítulos terminados</string>
     <string name="tracking_stats_mean">Nota média</string>
@@ -60,19 +60,6 @@
     <string name="tracking_stats_rated">%1$d com nota</string>
     <string name="tracking_stats_completed_count">%1$d concluídos</string>
     <string name="tracking_stats_rated_mean">%1$d com nota · média %2$s</string>
-    <string name="tracking_tags">Tags</string>
-    <string name="tracking_tag_add">Adicionar uma tag</string>
-    <string name="tracking_tag_add_hint">Digite uma tag nova ou escolha uma que você usa</string>
-    <string name="tracking_tag_remove">Remover a tag %1$s</string>
-    <string name="tracking_tag_rename">Renomear tag</string>
-    <string name="tracking_tag_name">Nome da tag</string>
-    <string name="tracking_tag_delete">Excluir tag</string>
-    <string name="tracking_tag_delete_title">Excluir a tag “%1$s”?</string>
-    <plurals name="tracking_tag_delete_body">
-        <item quantity="one">Ela sai de %1$d obra, que continua nas suas listas.</item>
-        <item quantity="other">Ela sai de %1$d obras, que continuam nas suas listas.</item>
-    </plurals>
-    <string name="tracking_tag_delete_body_uncounted">Ela sai de todas as obras que a têm, e as obras continuam nas suas listas.</string>
     <string name="library_media">Mídia</string>
     <string name="tracking_search">Buscar em %1$s</string>
     <string name="tracking_no_match">Nenhuma obra corresponde</string>

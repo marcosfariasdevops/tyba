@@ -1,0 +1,43 @@
+<resources>
+    <string name="lists_new">Nova lista</string>
+    <string name="lists_name">Nome da lista</string>
+    <string name="lists_none">Nenhuma lista ainda. Crie uma e adicione obras a ela pelo menu de cada obra.</string>
+    <string name="lists_no_match">Nenhuma lista corresponde</string>
+    <string name="lists_empty">Nada nesta lista ainda. Adicione obras pelo menu delas, em “Adicionar à lista”.</string>
+    <string name="lists_pinned">Fixadas</string>
+    <string name="lists_others">Outras</string>
+    <string name="lists_pin">Fixar lista</string>
+    <string name="lists_unpin">Desafixar lista</string>
+    <string name="lists_sort_changed">Última alteração</string>
+    <string name="lists_sort_name">Nome</string>
+    <string name="lists_sort_size">Número de obras</string>
+    <string name="lists_add">Adicionar à lista</string>
+    <string name="lists_add_none">Você ainda não tem listas.</string>
+    <string name="lists_rename">Renomear lista</string>
+    <string name="lists_delete">Excluir lista</string>
+    <string name="lists_delete_title">Excluir a lista “%1$s”?</string>
+    <plurals name="lists_delete_body">
+        <item quantity="one">%1$d obra sai dela e continua na sua biblioteca.</item>
+        <item quantity="other">%1$d obras saem dela e continuam na sua biblioteca.</item>
+    </plurals>
+    <string name="lists_delete_body_uncounted">Todas as obras saem dela e continuam na sua biblioteca.</string>
+    <string name="lists_field_hint">Digite uma lista nova ou escolha uma das suas</string>
+    <string name="lists_field_remove">Remover da lista %1$s</string>
+    <string name="lists_by_hand">À mão</string>
+    <string name="lists_by_rules">Por regras</string>
+    <string name="lists_count_by_hand">%1$s · à mão</string>
+    <string name="lists_count_by_rules">%1$s · por regras</string>
+    <string name="lists_blocked">Não dá para mostrar aqui</string>
+    <string name="lists_ready">Prontas</string>
+    <string name="lists_top_rated">Mais bem avaliadas</string>
+    <string name="lists_save">Salvar lista</string>
+    <string name="lists_pick_by_hand">Escolher à mão</string>
+    <string name="lists_rules_match">Obras que atendem a tudo isto</string>
+    <string name="lists_rule_tags">Suas tags</string>
+    <string name="lists_rule_any">Qualquer</string>
+    <plurals name="lists_matches">
+        <item quantity="one">Corresponde a %1$d obra</item>
+        <item quantity="other">Corresponde a %1$d obras</item>
+    </plurals>
+    <string name="lists_rules_summary">Por regras: %1$s · %2$s</string>
+</resources>

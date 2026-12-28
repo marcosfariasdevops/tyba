@@ -177,7 +177,7 @@ private fun itemCount(family: FeedKind, count: Int): String = pluralStringResour
 private const val PLAY_MAX = 200
 
 /** What the parts of a page draw with: the state and what a tap does. */
-private class MediaPageBody(val family: FeedKind, val state: MediaPageUiState, val collection: TrackingUiState, val onStatus: (TrackedWork, TrackStatus) -> Unit, val menu: ItemMenuEvents, val onPick: (MediaPart) -> Unit, val width: Dp, val onPlay: (PlayItem) -> Unit, val onPlaylist: (Long) -> Unit) {
+private class MediaPageBody(val family: FeedKind, val state: MediaPageUiState, val collection: TrackingUiState, val onStatus: (TrackedWork, TrackStatus) -> Unit, val onLists: (TrackedWork) -> Unit, val menu: ItemMenuEvents, val onPick: (MediaPart) -> Unit, val width: Dp, val onPlay: (PlayItem) -> Unit, val onPlaylist: (Long) -> Unit) {
     val shown: KeptMedia get() = state.shown
 
     /** The saved works of the type, its albums, as the search and the order leave them. */
@@ -206,7 +206,7 @@ private fun playlistsKey(family: FeedKind) = "media-playlists-$family"
 
 /**
  * The page of [family] in Library (docs/ui.md): chips for its parts, and under All its quick cards and a shelf for each part. [stored] has the saved works, its
- * albums, whose status goes to [onStatus]; a playlist opens over the page. An item plays through [onPlay], and [onSfwOff] turns off the mode that hides every work.
+ * albums, whose status goes to [onStatus] and whose lists [onLists] picks; a playlist opens over the page. An item plays through [onPlay], and [onSfwOff] turns off the mode that hides every work.
  */
 @Composable
 internal fun MediaPageScreen(
@@ -214,6 +214,7 @@ internal fun MediaPageScreen(
     title: String,
     stored: TrackingUiState,
     onStatus: (TrackedWork, TrackStatus) -> Unit,
+    onLists: (TrackedWork) -> Unit,
     onSfwOff: () -> Unit,
     width: Dp,
     onBack: (() -> Unit)?,
@@ -229,7 +230,7 @@ internal fun MediaPageScreen(
     val collection = remember(stored, gate) { stored.shown(gate) }
     val body = remember(state, collection, width, gate) {
         val shown = state.shown.copy(creators = state.shown.creators.filter { gate.visibility(it) != ContentVisibility.HIDE })
-        MediaPageBody(family, state.copy(shown = shown), collection, onStatus, viewModel.menu, viewModel::pick, width, onPlay, playlists::open)
+        MediaPageBody(family, state.copy(shown = shown), collection, onStatus, onLists, viewModel.menu, viewModel::pick, width, onPlay, playlists::open)
     }
     val kept = state.kept
     val nothing = kept != null && collection.rows != null && kept.isEmpty && collection.rows.none { it.family == family }
@@ -466,6 +467,7 @@ private fun AlbumCard(body: MediaPageBody, work: TrackedWork, modifier: Modifier
             collection.scaleOf(work.type),
             collection.covers[work.source to work.seriesId],
             collection.visibility(gate, work) == ContentVisibility.BLUR,
+            { body.onLists(work) },
             CardShape.SQUARE,
         ) { body.onStatus(work, it) }
     }

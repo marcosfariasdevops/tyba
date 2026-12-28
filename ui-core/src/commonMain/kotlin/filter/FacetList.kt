@@ -33,10 +33,15 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_frequency_few_per_we
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_frequency_monthly
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_frequency_rarely
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_frequency_weekly
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_added_month
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_added_year
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_category
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_finished_year
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_genre
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_group
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_no_match
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_score
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_source
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_status
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_tag
@@ -155,7 +160,7 @@ val FacetValue.slug: String get() = "${if (kind == FacetKind.WORK_TAG) "tag" els
 
 /** What every list calls the facet [kind]. */
 @Composable
-private fun facetTitle(kind: FacetKind): String = stringResource(
+fun facetTitle(kind: FacetKind): String = stringResource(
     when (kind) {
         FacetKind.MEDIA -> CoreRes.string.filter_type
         FacetKind.GROUP -> CoreRes.string.filter_group
@@ -163,6 +168,11 @@ private fun facetTitle(kind: FacetKind): String = stringResource(
         FacetKind.FREQUENCY -> CoreRes.string.feed_frequency
         FacetKind.STATUS -> CoreRes.string.filter_status
         FacetKind.WORK_TAG -> CoreRes.string.filter_tag
+        FacetKind.GENRE -> CoreRes.string.filter_genre
+        FacetKind.SCORE -> CoreRes.string.filter_score
+        FacetKind.FINISHED_YEAR -> CoreRes.string.filter_finished_year
+        FacetKind.ADDED_YEAR -> CoreRes.string.filter_added_year
+        FacetKind.ADDED_MONTH -> CoreRes.string.filter_added_month
         else -> CoreRes.string.filter_category
     },
 )

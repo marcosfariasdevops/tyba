@@ -103,4 +103,21 @@ class SubtitleConvertTest {
         }
         assertEquals(false, out?.contains("deep"))
     }
+
+    @Test fun anHourTooLargeToReadSkipsTheCue() {
+        val huge = "07777777777777777777777777777777777777777770"
+        val expected = "WEBVTT\n\n00:00:03.000 --> 00:00:04.000\nBye\n\n"
+        assertEquals(expected, toWebVtt("$huge:00:01,000 --> $huge:00:02,000\nHi\n\n00:00:03,000 --> 00:00:04,000\nBye\n", SubtitleFormat.SRT))
+        assertEquals(expected, toWebVtt("[Events]\nDialogue: 0,$huge:00:01.00,0:00:02.00,D,,0,0,0,,Hi\nDialogue: 0,0:00:03.00,0:00:04.00,D,,0,0,0,,Bye", SubtitleFormat.ASS))
+        val doc = """<tt><body><div><p begin="$huge:00:01" end="2s">Hi</p><p begin="$huge:00:01:00" end="2s">Hi</p><p begin="3s" end="4s">Bye</p></div></body></tt>"""
+        assertEquals(expected, toWebVtt(doc, SubtitleFormat.TTML))
+    }
+
+    @Test fun aTtmlRateOfZeroFallsBackToTheDefault() = assertEquals(
+        "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHi\n\n",
+        toWebVtt(
+            """<tt xmlns:ttp="http://www.w3.org/ns/ttml#parameter" ttp:frameRate="0" ttp:tickRate="0"><body><div><p begin="0f" end="1s">Hi</p></div></body></tt>""",
+            SubtitleFormat.TTML,
+        ),
+    )
 }
