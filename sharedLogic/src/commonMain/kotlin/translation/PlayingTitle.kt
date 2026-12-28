@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PART_SEPARATOR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.rated
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -36,7 +37,7 @@ private data class PlayingText(val item: PlayItem, val title: String, val langua
 public fun MetadataTranslator.playingTitle(playing: Flow<NowPlaying?>, gates: Flow<ContentGate>): Flow<PlayingTitle?> = combine(playing, gates) { now, gate ->
     now?.let {
         val detail = it.detail?.item
-        val item = it.item.copy(entry = it.entryRef ?: it.item.entry, contentRating = detail?.contentRating ?: it.item.contentRating)
+        val item = it.rated().copy(entry = it.entryRef ?: it.item.entry)
         PlayingText(item, detail?.title ?: item.title, detail?.textLanguage, gate.mayName(item))
     }
 }.distinctUntilChanged().flatMapLatest { text -> if (text == null) flowOf(null) else titleOf(text) }.distinctUntilChanged()

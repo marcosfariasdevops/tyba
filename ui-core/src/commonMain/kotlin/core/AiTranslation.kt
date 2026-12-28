@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.rated
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldTranslation
@@ -152,7 +153,7 @@ fun rememberPlayingNames(n: NowPlaying): PlayItem {
     val branded = rememberBranded(n.item)
     // why: the player's page translates the title of the detail, and a bar over it that asked for another one would take that translation away
     val sent = detail?.title ?: n.item.title
-    val gated = n.item.copy(contentRating = detail?.contentRating ?: n.item.contentRating)
+    val gated = n.rated()
     val title = rememberCardText(gated, sent, detail?.textLanguage).title
     val entry = n.entryRef ?: n.item.entry
     val series = rememberSeriesTitle(gated, entry)

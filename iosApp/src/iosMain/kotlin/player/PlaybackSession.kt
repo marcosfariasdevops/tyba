@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.ios.player
 
 import io.gitlab.marcosfariasdev.tyba.ios.onEvery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
@@ -9,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.hasPicture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mayName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.PlayingTitle
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +46,9 @@ import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationState
 
 private const val MILLIS = 1000.0
+
+/** What the lock screen says in place of a title that the content gate masks. */
+private const val APP_NAME = "Tyba"
 private const val POSITION_STEP_MILLIS = 5000
 
 private class WindowControls(private val controller: PlayerController, private val wake: () -> Unit) : FloatingControls {
@@ -60,12 +65,14 @@ private class WindowControls(private val controller: PlayerController, private v
 
 /**
  * What iOS and the player tell each other while [controller] plays: calls and headphones, the lock screen's controls, the screen that must stay on.
- * [woken] runs before playback goes on in an app that iOS may have suspended, and [titles] is what the lock screen writes over the title of what plays.
+ * [gatekeeper] says whether the lock screen may name what plays (docs/ui.md, "SFW toggle"). [titles] is what it writes over the title.
+ * [woken] runs before playback goes on in an app that iOS may have suspended.
  */
 internal class PlaybackSession(
     private val controller: PlayerController,
     private val platform: IosPlayerPlatform,
     private val scope: CoroutineScope,
+    private val gatekeeper: ContentGatekeeper,
     private val titles: Flow<PlayingTitle?>,
     private val woken: () -> Unit,
 ) {
@@ -80,9 +87,9 @@ internal class PlaybackSession(
         onEvery(AVAudioSessionMediaServicesWereResetNotification) { platform.reopenSound() }
         lockScreenCommands()
         scope.launch(Dispatchers.Main) {
-            combine(controller.nowPlaying, controller.engine.state, titles.onStart { emit(null) }, ::Triple)
-                .distinctUntilChangedBy { (now, state, title) -> now?.let { info(it, state, title) - MPNowPlayingInfoPropertyElapsedPlaybackTime to state.positionMillis / POSITION_STEP_MILLIS } }
-                .collect { (now, state, title) -> MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = now?.let { info(it, state, title) } }
+            combine(controller.nowPlaying, controller.engine.state, gatekeeper.contentGate(), titles.onStart { emit(null) }) { now, state, gate, title -> now?.let { info(it, state, title, gate.mayName(it)) } to state }
+                .distinctUntilChangedBy { (info, state) -> info?.let { it - MPNowPlayingInfoPropertyElapsedPlaybackTime to state.positionMillis / POSITION_STEP_MILLIS } }
+                .collect { (info, _) -> MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = info }
         }
         val window = FloatingWindow(platform, WindowControls(controller, ::wakeOffScreen))
         platform.window = window
@@ -135,10 +142,11 @@ internal class PlaybackSession(
         }
     }
 
-    private fun info(now: NowPlaying, state: EngineState, title: PlayingTitle?): Map<Any?, Any> = buildMap {
+    private fun info(now: NowPlaying, state: EngineState, title: PlayingTitle?, named: Boolean): Map<Any?, Any> = buildMap {
         // why: the title of the item before arrives once more after the next one started
-        put(MPMediaItemPropertyTitle, title?.takeIf { it.sent == now.item.title }?.shown ?: now.item.title)
-        now.item.creatorName?.let { put(MPMediaItemPropertyArtist, it) }
+        val shown = title?.takeIf { it.sent == now.item.title }?.shown ?: now.item.title
+        put(MPMediaItemPropertyTitle, if (named) shown else APP_NAME)
+        if (named) now.item.creatorName?.let { put(MPMediaItemPropertyArtist, it) }
         state.durationMillis?.let { put(MPMediaItemPropertyPlaybackDuration, it / MILLIS) }
         put(MPNowPlayingInfoPropertyElapsedPlaybackTime, state.positionMillis / MILLIS)
         put(MPNowPlayingInfoPropertyIsLiveStream, now.live)

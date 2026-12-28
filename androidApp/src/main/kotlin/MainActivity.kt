@@ -50,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,6 +105,8 @@ class MainActivity : FragmentActivity() {
             get<CoroutineScope>(AppScope).launch(Dispatchers.Main) {
                 get<MetadataTranslator>().playingTitle(ui.controller.nowPlaying, get<ContentGatekeeper>().contentGate()).collect(platform.media3::showTitle)
             }
+            // why: docs/ui.md, "SFW toggle", the lock screen and the notifications name only what the gate shows, also when it changes while something plays
+            get<CoroutineScope>(AppScope).launch { get<ContentGatekeeper>().contentGate().combine(ui.controller.nowPlaying, ::Pair).collect { (gate, playing) -> platform.follow(gate, playing) } }
             downloads.watchPlayback(ui.controller, get<CoroutineScope>(AppScope), clock)
             Diagnostics.watchPlayback(ui.controller.nowPlaying, get<CoroutineScope>(AppScope))
         }.also { player = it }

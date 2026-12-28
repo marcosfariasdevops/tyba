@@ -230,8 +230,16 @@ iOS plays with libmpv inside the app: the static LGPL libraries of MPVKit, which
 - The [colour correction](ui.md#color-correction) for media is an mpv shader (`correctionShader`, one file per matrix in the temporary folder), since a Compose filter would hide the native view. Subtitles are drawn over it, uncorrected.
 - Picture: `VideoScreen` draws with OpenGL ES through mpv's render API, on its own queue, into one `PictureView` that moves between the places that show the player. VideoToolbox decodes, 10-bit video as 8-bit; dav1d and FFmpeg decode the rest.
 - A screenshot is mpv's frame as pixels (`screenshot-raw`), since FFmpeg there has no image encoder; the app makes the PNG and adds it to Photos, with leave to add alone (`PhotoScreenshots`). HDR is saved as decoded, with no tone mapping.
-- Background: with no window open, the picture stops before the app leaves the screen (`BackgroundVideo` turns `vid` off, as iOS ends an app that draws there) and the sound goes on. A call or unplugged headphones pause; the lock screen shows the title, as AI translated it where it did (`playingTitle`), the position and the controls (`PlaybackSession`).
+- Background: with no window open, the picture stops before the app leaves the screen (`BackgroundVideo` turns `vid` off, as iOS ends an app that draws there) and the sound goes on. A call or unplugged headphones pause; the lock screen shows the title, as AI translated it where it did (`playingTitle`) ([unless it is masked](#what-plays-under-the-content-gate)), the position and the controls (`PlaybackSession`).
 - `scripts/ios/proof.sh` plays a clip on the simulator in `.github/workflows/ios.yml`, from a file and over HTTPS, saves a screenshot, takes frames for the seek bar, compares the colours of a clip with and without the correction, and checks that a sound with 30 s of silence ends sooner than that silence is long, with both filters on, and that a server with an unsigned certificate is refused.
+
+## What plays, under the content gate
+
+- What the [content gate](ui.md) blurs or hides is not named where it plays on outside the open player. `ContentGate.mayName(NowPlaying)` (`sharedLogic/src/commonMain/kotlin/player/PlayingGate.kt`) decides, by the stricter of the item's rating and its detail's. Both styles mask: a sound that plays must stay in reach of pause and close, so Hide takes nothing away here.
+- Mini player, floating player and the reader's player bar: the title and creator line are dots under a blur, a screen reader hears "Adult content, blurred", and an opaque cover with a crossed eye stands over the video or in place of the artwork (`PlayingMask.kt` in `ui-core`). The controls work as ever.
+- Media session, media notification and lock screen: the app's name as the title, with no creator and no artwork. On Android `Media3Engine.follow` changes the metadata of the loaded item without loading it again, and sets every text to empty, since Media3 would else fill it from the tags inside the file; until the gate is known nothing is named. On iOS `PlaybackSession` does it.
+- The notification of Android's Read aloud says only "Read aloud".
+- The open player, with its chapters and transcript, the readers and picture-in-picture keep showing what the person opened.
 
 ## Readers
 

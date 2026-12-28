@@ -9,6 +9,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
 
@@ -81,7 +82,7 @@ public data class MediaLinkMember(
 public data class GroupMediaLink(val groupId: Long, val linkId: Long)
 
 /** What a caller hands in to add a member: its key and the cached details. */
-public data class NewMember(val key: MemberKey, val name: String, val avatar: String? = null, val url: String? = null, val type: ContentType? = null)
+public data class NewMember(val key: MemberKey, val name: String, val avatar: String? = null, val url: String? = null, val type: ContentType? = null, val rating: ContentRating? = null)
 
 @Dao
 public interface MediaLinkDao {

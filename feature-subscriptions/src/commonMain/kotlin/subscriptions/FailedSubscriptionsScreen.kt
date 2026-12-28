@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -30,18 +31,26 @@ import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_retr
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_source_missing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSfwSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.drawn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
@@ -81,18 +90,23 @@ private fun FailedSubscriptionsContent(
     val extensions = state.sources.installed.orEmpty()
     val shell = LocalShell.current
     val retrying = state.retrying
+    val gate = LocalContentGate.current
+    val sfw = LocalSfwSwitch.current
 
     androidx.compose.foundation.layout.Column {
         AppBar(stringResource(CoreRes.string.failed_title), onBack)
-        val list = failed
+        val list = remember(failed, gate) { failed?.filter { gate.visibility(it) != ContentVisibility.HIDE } }
         when {
-            list == null -> {}
+            failed == null || list == null -> {}
 
-            list.isEmpty() -> EmptyState(Icons.Default.CheckCircle, stringResource(SubscriptionsRes.string.failed_empty))
+            failed.isEmpty() -> EmptyState(Icons.Default.CheckCircle, stringResource(SubscriptionsRes.string.failed_empty))
+
+            list.isEmpty() -> GateOrEmpty(gate.followsHiddenBy(failed.map { it.memberKey }), { sfw.set(false) }) {}
 
             else -> SettingsPage {
                 SettingsGroup {
                     for (sub in list) {
+                        val shown = gate.drawn(sub)
                         val source = sourceLabel(sub.source, extensions, stringResource(SubscriptionsRes.string.subs_source_missing, sub.source))
                         var menu by remember { mutableStateOf(false) }
                         val busy = sub.key.toString() in retrying
@@ -108,10 +122,10 @@ private fun FailedSubscriptionsContent(
                         }
                         ContextMenuBox(items) { right ->
                             SettingRow(
-                                sub.name,
+                                shown.name,
                                 hint = "$source · ${sub.lastError.orEmpty().lineSequence().first()}",
                                 modifier = right.testTag("failed-row"),
-                                leading = { Avatar(sub.name, sub.avatar, source = sub.source) },
+                                leading = { Avatar(shown.name, shown.avatar, source = sub.source) },
                             ) {
                                 if (busy) LoadingIndicator(Modifier.size(Sizes.avatar / 2))
                                 TextButton(enabled = !busy, onClick = { onRetry(sub) }) { Text(stringResource(SubscriptionsRes.string.failed_retry)) }
@@ -123,6 +137,7 @@ private fun FailedSubscriptionsContent(
                         }
                     }
                 }
+                LeftOutNote(failed.size - list.size, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm))
             }
         }
     }
@@ -130,7 +145,7 @@ private fun FailedSubscriptionsContent(
     state.unsubFor?.let { sub ->
         ConfirmDialog(
             title = stringResource(CoreRes.string.subs_unsub_title),
-            text = stringResource(CoreRes.string.subs_unsub_body, sub.name),
+            text = stringResource(CoreRes.string.subs_unsub_body, gate.drawn(sub).name),
             confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
             destructive = true,
             onConfirm = { onUnsubscribe(sub) },

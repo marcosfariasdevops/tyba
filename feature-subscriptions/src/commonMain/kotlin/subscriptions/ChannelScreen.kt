@@ -187,6 +187,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
@@ -228,6 +229,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_unhide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_clear
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
@@ -623,7 +625,7 @@ class ChannelBody(
     /** All that its source lists in the open tab is there and shown, and there is something. */
     val over: Boolean get() = remote && !more && state != null && !state.loading && state.error == null && state.page?.let(::showsAny) == true
 
-    private fun showsAny(page: TabPage) = page.playlists.isNotEmpty() || page.items.any { gate.shows(source, it.contentRating, creatorId) } || page.posts.any { gate.shows(source, it.video?.contentRating, creatorId) }
+    private fun showsAny(page: TabPage) = page.playlists.any { gate.shows(source, null, it.creator?.id ?: creatorId) } || page.items.any { gate.shows(source, it.contentRating, creatorId) } || page.posts.any { gate.shows(source, it.video?.contentRating, creatorId) }
 }
 
 /**
@@ -769,15 +771,15 @@ fun LazyGridScope.channelBody(
         val raw = state.page ?: TabPage()
         val page = raw.copy(
             items = raw.items.filter { b.gate.shows(b.source, it.contentRating, b.creatorId) && b.search.finds(it.title) },
-            playlists = raw.playlists.filter { b.search.finds(it.title) },
+            playlists = raw.playlists.filter { b.gate.shows(b.source, null, it.creator?.id ?: b.creatorId) && b.search.finds(it.title) },
             posts = raw.posts.filter { b.gate.shows(b.source, it.video?.contentRating, b.creatorId) && b.search.finds(it.text, it.video?.title) },
         )
         // why: a page of items or posts that the gate hides every one of is not an empty tab; say what hides it instead of an empty grid
         val view = state.view(tab)
-        val hiddenBy = if (view == TabView.ITEMS || view == TabView.POSTS) {
-            b.gate.emptiedBy(raw.items.map { it.contentRating } + raw.posts.map { it.video?.contentRating }, { b.source }, { it }, { b.creatorId })
-        } else {
-            null
+        val hiddenBy = when (view) {
+            TabView.ITEMS, TabView.POSTS -> b.gate.emptiedBy(raw.items.map { it.contentRating } + raw.posts.map { it.video?.contentRating }, { b.source }, { it }, { b.creatorId })
+            TabView.PLAYLISTS -> b.gate.emptiedBy(raw.playlists, { b.source }, { null }, { it.creator?.id ?: b.creatorId })
+            else -> null
         }
         val failed = state.error
         if (failed != null && view != TabView.EMPTY && !state.moreFailed) loadFailed("error", layout, failed, b.holder::refresh)
@@ -820,20 +822,21 @@ fun LazyGridScope.channelBody(
             }
 
             TabView.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
-                RemotePlaylistCard(items.playlistArt, b.source, ref, layout) { onOpenPlaylist(RemotePlaylistRoute(b.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L, creatorId = ref.creator?.id ?: b.creatorId, creatorName = ref.creator?.name ?: b.info?.name ?: b.name, creatorAvatar = ref.creator?.avatar ?: b.info?.avatar ?: b.avatar)) }
+                val blurred = b.gate.visibility(b.source, null, ref.creator?.id ?: b.creatorId) == ContentVisibility.BLUR
+                RemotePlaylistCard(items.playlistArt, b.source, ref, layout, blurred) { onOpenPlaylist(RemotePlaylistRoute(b.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L, creatorId = ref.creator?.id ?: b.creatorId, creatorName = ref.creator?.name ?: b.info?.name ?: b.name, creatorAvatar = ref.creator?.avatar ?: b.info?.avatar ?: b.avatar)) }
             }
 
             TabView.POSTS -> if (postColumns > 1) {
                 items(page.posts.chunked(postColumns), key = { "$tab/${it.first().id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "posts" }) { row ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
-                        row.forEach { PostCard(it, b.source, items.menu, items.links, items.onPlay, Modifier.weight(1f)) }
+                        row.forEach { PostCard(it, b.source, items.menu, items.links, items.onPlay, Modifier.weight(1f), b.creatorId) }
                         repeat(postColumns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             } else {
                 items(page.posts, key = { "$tab/${it.id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "post" }) { post ->
                     Box(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), contentAlignment = Alignment.TopCenter) {
-                        PostCard(post, b.source, items.menu, items.links, items.onPlay, Modifier.widthIn(max = Sizes.listMax))
+                        PostCard(post, b.source, items.menu, items.links, items.onPlay, Modifier.widthIn(max = Sizes.listMax), b.creatorId)
                     }
                 }
             }
@@ -907,17 +910,20 @@ private fun PostCardSkeletons(layout: GridLayout, postColumns: Int) {
 }
 
 @Composable
-private fun RemotePlaylistCard(art: PlaylistArt, source: String, ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) {
+private fun RemotePlaylistCard(art: PlaylistArt, source: String, ref: PlaylistRef, layout: GridLayout, blurred: Boolean, onClick: () -> Unit) {
     val thumbs by produceState(art.peek(source, ref.id) ?: ref.thumbnails.ifEmpty { listOf(ref.thumbnail) }, source, ref.id) {
         value = art.load(source, ref).ifEmpty { listOf(ref.thumbnail) }
     }
     val count = ref.itemCount?.let { stringResource(CoreRes.string.channel_playlist_count, it.toInt()) }
     val open = stringResource(SubscriptionsRes.string.a11y_sr_playlist_open)
-    val description = listOfNotNull(ref.title, count).joinToString(", ")
+    val description = listOfNotNull(if (blurred) stringResource(CoreRes.string.sfw_blurred) else ref.title, count).joinToString(", ")
+    val title = if (blurred) ref.title.masked() else ref.title
     val interaction = remember { MutableInteractionSource() }
     val art = @Composable { modifier: Modifier ->
         Box(modifier.clearAndSetSemantics {}) {
-            Mosaic(if (thumbs.size >= PREVIEW_COUNT) thumbs else thumbs.take(1), Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.fillMaxSize(), thumbs.map { source })
+            // why: a mosaic shows its covers, so a blurred one draws none, as a blurred page's collage
+            val shown = if (blurred) emptyList() else thumbs
+            Mosaic(if (shown.size >= PREVIEW_COUNT) shown else shown.take(1), Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.fillMaxSize(), thumbs.map { source })
             if (ref.itemCount != null) {
                 Badge(Alignment.BottomEnd) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -940,7 +946,7 @@ private fun RemotePlaylistCard(art: PlaylistArt, source: String, ref: PlaylistRe
         ) {
             art(Modifier.width(Sizes.rowThumbnail).aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.medium))
             Column(Modifier.weight(1f).padding(start = Spacing.md).clearAndSetSemantics {}) {
-                Text(ref.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (count != null) Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -950,7 +956,7 @@ private fun RemotePlaylistCard(art: PlaylistArt, source: String, ref: PlaylistRe
                 .clickable(interaction, LocalIndication.current, onClickLabel = open, role = Role.Button, onClick = onClick).then(semantics).padding(Spacing.sm),
         ) {
             art(Modifier.fillMaxWidth().aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.large))
-            Text(ref.title, Modifier.padding(top = Spacing.sm).clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, Modifier.padding(top = Spacing.sm).clearAndSetSemantics {}.sfwBlur(blurred), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

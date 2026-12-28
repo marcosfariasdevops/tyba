@@ -27,9 +27,11 @@ public fun pickAudio(streams: Streams, saved: String?, sysLang: String): String?
 /** Between the title of an item and that of its part in what the engine is told plays ([titled]). */
 internal const val PART_SEPARATOR = " · "
 
+/** [item] as an engine gets it: titled with the part that plays, and with the rating the content gate judges it by. */
 internal fun titled(item: PlayItem, detail: Detail?, partIndex: Int?): PlayItem {
     val parts = detail?.parts.orEmpty()
-    return partIndex?.let { parts.getOrNull(it) }?.takeIf { parts.size >= 2 }?.let { item.copy(title = "${item.title}$PART_SEPARATOR${it.title}") } ?: item
+    val rated = item.ratedBy(detail)
+    return partIndex?.let { parts.getOrNull(it) }?.takeIf { parts.size >= 2 }?.let { rated.copy(title = "${item.title}$PART_SEPARATOR${it.title}") } ?: rated
 }
 
 /** Whether [prefs] ask for [item]'s sound alone; [detail] may tell that it is music. */

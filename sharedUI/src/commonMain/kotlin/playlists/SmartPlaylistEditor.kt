@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.SmartChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.TitleOp
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
@@ -53,10 +54,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.drawn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_all_channels
@@ -112,6 +116,9 @@ internal fun SmartPlaylistEditor(
     viewModel: SmartPlaylistEditorViewModel,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val gate = LocalContentGate.current
+    val channels = remember(state.subscriptions, gate) { state.subscriptions.orEmpty().filter { gate.visibility(it) != ContentVisibility.HIDE } }
+    val leftOut = state.subscriptions.orEmpty().size - channels.size
     val dirty = viewModel.dirty
     val leave = { if (dirty) viewModel.confirmDiscard(true) else onBack() }
     BackHandler(enabled = dirty) { viewModel.confirmDiscard(true) }
@@ -167,18 +174,20 @@ internal fun SmartPlaylistEditor(
                 SwitchRow(stringResource(Res.string.smart_all_channels), stringResource(Res.string.smart_all_channels_hint), state.allChannels) { viewModel.setAllChannels(it) }
             }
             if (!state.allChannels) {
-                items(state.subscriptions.orEmpty(), key = { "${it.source}/${it.creatorId}" }) { sub ->
+                items(channels, key = { "${it.source}/${it.creatorId}" }) { sub ->
                     val key = SmartChannel(sub.source, sub.creatorId)
+                    val shown = gate.drawn(sub)
                     Row(
                         Modifier.fillMaxWidth().toggleable(key in state.channels, role = Role.Checkbox) { viewModel.toggleChannel(key) }
                             .padding(start = Spacing.xs, end = Spacing.gutter, top = Spacing.xs, bottom = Spacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(key in state.channels, null)
-                        Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar, source = sub.source) }
-                        Text(sub.name, Modifier.padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Box(Modifier.clearAndSetSemantics {}) { Avatar(shown.name, shown.avatar, source = sub.source) }
+                        Text(shown.name, Modifier.padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                if (leftOut > 0) item(key = "left-out") { LeftOutNote(leftOut, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) }
             }
         }
     }
