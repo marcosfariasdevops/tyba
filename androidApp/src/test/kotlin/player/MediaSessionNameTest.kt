@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.PlayingTitle
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -79,6 +80,24 @@ class MediaSessionNameTest {
                 assertMasked()
             }
         }
+    }
+
+    @Test fun aTranslatedTitleIsMaskedTooAndIsBackWithSfwModeOff() = engine {
+        val now = NowPlaying(secret)
+        val translation = PlayingTitle("Secret title", "Translated secret")
+        follow(open.copy(sfwMode = true), now)
+        start(secret)
+        showTitle(translation)
+        assertMasked()
+        follow(open, now)
+        assertEquals("Translated secret", sessionPlayer.mediaMetadata.title.toString())
+        follow(open.copy(sfwMode = true), now)
+        assertMasked()
+        // it may also come while the item is masked, or change there
+        showTitle(null)
+        assertMasked()
+        showTitle(translation)
+        assertMasked()
     }
 
     @Test fun nothingIsNamedBeforeTheGateIsKnown() = engine {

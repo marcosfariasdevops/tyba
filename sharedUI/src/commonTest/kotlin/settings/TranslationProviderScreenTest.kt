@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_dele
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_delete_do
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_delete_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_down_silent
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_http_desktop
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_key_blocked
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_model_open
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_model_other
@@ -41,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_repl
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_retry
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_save
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_silent_field
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_silent_local
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_silent_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_state_connected
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_state_silent_yesterday
@@ -200,6 +202,36 @@ class TranslationProviderScreenTest : UiTest() {
             press(getString(SettingsRes.string.ai_provider_test))
             onNodeWithText(getString(SettingsRes.string.ai_provider_silent_title)).assertIsDisplayed()
             onNodeWithText(getString(SettingsRes.string.ai_provider_silent_field), substring = true, useUnmergedTree = true).assertIsDisplayed()
+        }
+    }
+
+    @Test fun aPhoneSaysThatAServerOverPlainHttpNeedsTheDesktopApp() {
+        val providers = FakeTranslationProviders(listOf(home))
+        providers.testing = { _, emit -> emit(ProviderTest.Failed(ProviderProblem.UNREACHABLE)) }
+        pages(providers) {
+            val note = getString(SettingsRes.string.ai_provider_http_desktop)
+            press("Home server")
+            onNodeWithText(note, useUnmergedTree = true).assertExists()
+            // what a failed test advises there is this and not to look for the server
+            onNodeWithText(getString(SettingsRes.string.ai_provider_test_short)).performScrollTo().performClick()
+            waitForIdle()
+            onNodeWithText(note, useUnmergedTree = true).assertExists()
+            onNodeWithText(getString(SettingsRes.string.ai_provider_silent_local), useUnmergedTree = true).assertDoesNotExist()
+        }
+    }
+
+    @Test fun aPhoneSaysNothingOfPlainHttpForAnOutsideService() {
+        pages(FakeTranslationProviders(listOf(router))) {
+            press("OpenRouter")
+            onNodeWithText(getString(SettingsRes.string.ai_provider_address), useUnmergedTree = true).assertExists()
+            onNodeWithText(getString(SettingsRes.string.ai_provider_http_desktop), useUnmergedTree = true).assertDoesNotExist()
+        }
+    }
+
+    @Test fun theDesktopTakesAServerOverPlainHttp() {
+        pages(FakeTranslationProviders(listOf(home)), wide = true) {
+            press("Home server")
+            onNodeWithText(getString(SettingsRes.string.ai_provider_http_desktop), useUnmergedTree = true).assertDoesNotExist()
         }
     }
 
