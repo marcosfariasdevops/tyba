@@ -7,8 +7,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** Consent stays on this device. Turning it off preserves provider settings and saved translations. */
 public val AiEnabledPref: Pref<Boolean> = boolPref("device.translation.enabled", PrefScope.DEVICE, false)
@@ -17,6 +19,8 @@ public val AiTitlesPref: Pref<String> = stringPref("device.translation.titles", 
 public val AiDescriptionsPref: Pref<String> = stringPref("device.translation.descriptions", PrefScope.DEVICE, "manual")
 
 public val AiDailyLimitPref: Pref<String> = stringPref("device.translation.limit", PrefScope.DEVICE, "200")
+
+/** The longest text that is translated on its own, in characters; a longer one waits for the person to ask. */
 public val AiLengthPref: Pref<String> = stringPref("device.translation.length", PrefScope.DEVICE, "2000")
 
 /** What automatic translation does on a metered connection, in the words of [AiTitlesPref]: "auto" as on any other, "manual" only what the person asks for, "off" nothing. */
@@ -47,16 +51,18 @@ public const val AI_FOR_SOURCE_NEVER: String = "off"
 /** What AI does with the text of one extension: [AI_FOR_SOURCE_DEFAULT], [AI_FOR_SOURCE_MANUAL] or [AI_FOR_SOURCE_NEVER]. */
 public fun sourceAiPref(extensionId: String): Pref<String> = stringPref("device.translation.source.$extensionId", PrefScope.DEVICE, AI_FOR_SOURCE_DEFAULT)
 
-private fun localDay(): String = Clock.System.now().toLocalDateTime(systemTimeZone()).date.toString()
+/** The day of [millis] where the device is. */
+internal fun dayOf(millis: Long): LocalDate = Instant.fromEpochMilliseconds(millis).toLocalDateTime(systemTimeZone()).date
+
+private fun localDay(): String = dayOf(Clock.System.now().toEpochMilliseconds()).toString()
 
 public fun translationCount(value: String, day: String = localDay()): Int = value.removePrefix("$day/").takeIf { value.startsWith("$day/") }?.toIntOrNull() ?: 0
 
 /** Reserve before dispatch, including failed attempts. Cache hits never reach the provider. */
-internal suspend fun PrefStore.reserveTranslation(length: Int, day: String = localDay()): Boolean = atOnce {
+internal suspend fun PrefStore.reserveTranslation(day: String = localDay()): Boolean = atOnce {
     val limit = prefValue(AiDailyLimitPref).toIntOrNull() ?: return@atOnce false
-    val longest = prefValue(AiLengthPref).toIntOrNull() ?: return@atOnce false
     val count = translationCount(prefValue(AiUsagePref), day)
-    if (length > longest || count >= limit) return@atOnce false
+    if (count >= limit) return@atOnce false
     set(AiUsagePref, "$day/${count + 1}")
     true
 }

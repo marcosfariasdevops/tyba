@@ -7,9 +7,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.mapLatest
 
-/** [TranslationHistories] over the database. An entry is not translated again here, and what a screen shows of a deleted one stays until it is drawn anew. */
+/** [TranslationHistories] over the database; [translator] translates an entry again, and forgets the deleted ones on screen. */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class StoredTranslationHistories(private val dao: TranslationHistoryDao) : TranslationHistories {
+internal class StoredTranslationHistories(private val dao: TranslationHistoryDao, private val translator: MetadataTranslator) : TranslationHistories {
     override fun page(filter: TranslationFilter, order: HistoryOrder, limit: Int): Flow<HistoryPage> = dao.total().mapLatest { total ->
         val entries = dao.page(
             providerId = filter.providerId,
@@ -47,11 +47,17 @@ internal class StoredTranslationHistories(private val dao: TranslationHistoryDao
 
     override fun summary(): Flow<HistorySummary> = dao.summary()
 
-    override suspend fun translateAgain(id: String): Retranslation = Retranslation.Failed(TranslationFailure.NO_ANSWER)
+    override suspend fun translateAgain(id: String): Retranslation = dao.byId(id)?.let { translator.translateAgain(it) } ?: Retranslation.Failed(TranslationFailure.NO_ANSWER)
 
-    override suspend fun delete(id: String) = dao.delete(id)
+    override suspend fun delete(id: String) {
+        dao.delete(id)
+        translator.forget(id)
+    }
 
-    override suspend fun clear() = dao.clear()
+    override suspend fun clear() {
+        dao.clear()
+        translator.forget()
+    }
 
     override suspend fun clearSavedText() = dao.clearCache()
 

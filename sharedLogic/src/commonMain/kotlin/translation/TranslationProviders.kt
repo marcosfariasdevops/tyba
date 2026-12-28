@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseUri
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.strictHttpsUrlOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
 
 /**
  * What is known of a provider's key; the key itself never leaves `sharedLogic`. History keeps [alias] and [version] with each translation.
@@ -37,6 +38,7 @@ public enum class ProviderProblem {
  * How the last requests to a provider went, tests included: [problem] is null while it answers. [sinceMillis] is when it last answered, or the first failure in a row, so
  * "No answer since 14:32" does not move with each try. Being out of the daily limit says nothing about a provider and changes nothing here.
  */
+@Serializable
 public data class ProviderHealth(public val problem: ProviderProblem?, public val sinceMillis: Long)
 
 /** One provider saved on this device. */
@@ -105,7 +107,7 @@ public enum class DraftProblem {
     /** Blank, the same as its name, or with characters no key has. */
     KEY_INVALID,
 
-    /** The address goes to another host, or its key was removed: the saved key is not sent there, so the person has to give one again. */
+    /** The address goes to another host or port, or its key was removed: the saved key is not sent there, so the person has to give one again. */
     KEY_NEEDED,
 
     /** The device's secret store did not take the key ([TranslationProviders.keyStoreProblem]). Nothing was saved. */
@@ -184,8 +186,8 @@ public interface TranslationProviders {
     /**
      * Tests [draft] as it is, saved or not, and says how far it is; to stop collecting stops the request. It first asks for the models (`GET /models`), then, if the draft
      * names one, for a short sentence, which counts toward the daily limit. A provider that lists no models still passes when its model answers. The person asked for it, so
-     * an outside service needs no consent for it: none of their text is sent. A draft of a saved provider that keeps its key and host is tested with that key, and its
-     * outcome is the provider's new health.
+     * an outside service needs no consent for it: none of their text is sent. A draft of a saved provider that keeps its key and host is tested with that key; when it
+     * also keeps its address and model, the outcome is the provider's new health.
      */
     public fun test(draft: ProviderDraft): Flow<ProviderTest>
 
