@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
@@ -239,6 +240,35 @@ class SyncedPlaylistsTest {
         lib.setRemote("z")
         lib.playlistRepository.syncDuePlaylists()
         assertEquals(listOf("A", "B", "C"), lib.titles(id))
+    }
+
+    private suspend fun TestGraph.ratings(id: Long) = db.playlists().entries(id).map { it.contentRating }
+
+    @Test fun aSyncedItemKeepsItsAgeRating() = runTest {
+        val lib = graph()
+        lib.setExtra("""{"a":{"contentRating":"safe"},"b":{"contentRating":"suggestive"}}""")
+
+        val id = lib.import()
+
+        assertEquals(listOf(ContentRating.SAFE, ContentRating.SUGGESTIVE, null), lib.ratings(id))
+    }
+
+    // why: entries stored without their rating (#2164) must differ from the source's, or a sync leaves the unchanged list alone (#2142)
+    @Test fun aSyncGivesAnEntryStoredWithoutARatingItsRatingAndSendsIt() = runTest {
+        val lib = graph()
+        val store = SyncStore(lib.db) { now }.also { it.start("me") }
+        lib.setExtra("""{"b":{"contentRating":"suggestive"}}""")
+        val id = lib.import()
+        val unrated = lib.db.playlists().entries(id).map { it.copy(contentRating = null) }
+        lib.db.playlists().deleteEntries(id)
+        lib.db.playlists().insertEntries(unrated)
+        val seq = store.lastSeq()
+        now += SYNC_EVERY_MILLIS
+
+        lib.playlistRepository.syncPlaylist(id)
+
+        assertEquals(listOf(null, ContentRating.SUGGESTIVE, null), lib.ratings(id))
+        assertTrue(store.itemsAfter(seq).any { "suggestive" in it.row.orEmpty() })
     }
 
     @Test fun anyChangeAtTheSourceIsStored() = runTest {
