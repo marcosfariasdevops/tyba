@@ -61,6 +61,10 @@ class DetailModel(
     val about: DetailAbout? = null,
     /** What only this surface has under its actions: a source's error with its recovery, a media link's members. Not drawn while the content gate blurs the page. */
     val notice: (@Composable () -> Unit)? = null,
+    /** The sources of a work that has several; null for every other object. */
+    val sources: DetailSources? = null,
+    /** The same work in other formats. */
+    val related: List<DetailRelatedWork> = emptyList(),
 )
 
 /**

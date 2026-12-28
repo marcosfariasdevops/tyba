@@ -292,6 +292,17 @@ class HighlightsTest {
         assertFalse(pendingOf(listOf(event("c", "1", ContentType.COMIC, 5)), ContentGate()).only("c").blurred)
     }
 
+    // the card shows as soon as one of its entries does, so the lowest rating is the one it goes by
+    @Test fun aWorkGoesByTheRatingOfItsMildestEntry() {
+        val adult = listOf(event("a", "1", ContentType.COMIC, 90, rating = ContentRating.PORNOGRAPHIC), event("a", "2", ContentType.COMIC, 10, rating = ContentRating.EROTICA))
+        assertEquals(ContentRating.EROTICA, pendingOf(adult, ContentGate()).only("a").rating)
+        assertEquals(ContentRating.SAFE, pendingOf(adult + event("a", "3", ContentType.COMIC, 5, rating = ContentRating.SAFE), ContentGate()).only("a").rating)
+        // no rating is the source's, which is an adult one here
+        assertEquals(ContentRating.SUGGESTIVE, pendingOf(listOf(event("a", "1", ContentType.COMIC, 9), event("a", "2", ContentType.COMIC, 8, rating = ContentRating.SUGGESTIVE)), ContentGate(storedAdultSources = setOf("s"))).only("a").rating)
+        val group = highlightGroups(listOf(work("a", ContentType.COMIC).copy(rating = ContentRating.EROTICA)), nowMillis = 0).single()
+        assertEquals(ContentRating.EROTICA, group.entries.single().rating)
+    }
+
     @Test fun aBlurredWorkGivesNoCoverNotEvenItsAvatarAndKeepsTheFlagForItsName() {
         val blurredWork = HighlightedWork(sub("a", SubscriptionKind.SERIES, avatar = "avatar"), ContentType.COMIC, 2, 5, cover = null, blurred = true)
         val shownWork = HighlightedWork(sub("b", SubscriptionKind.SERIES, avatar = "avatar-b"), ContentType.COMIC, 1, 4, cover = null)

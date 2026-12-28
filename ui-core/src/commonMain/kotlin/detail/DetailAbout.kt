@@ -68,13 +68,14 @@ import org.jetbrains.compose.resources.stringResource
  * library entry and own tags, and the way to the source. A part with nothing in it has no heading, and what is known only by name is plain text: only what
  * opens something looks like a control. With [titled] the synopsis has the About heading and the facts follow it, for where no tab names it; one about the
  * object's work names that work instead. [DetailPage] draws it; the player's details can draw it alone.
+ * With [related] the works like the object's in other formats follow the synopsis, for where they have no section of their own.
  *
  * With [cards] (a page's supporting pane) the descriptions are one card, collapsed until asked, and the facts with what follows them another.
  *
  * It reads the content gate itself and draws nothing for a hidden or blurred object, whose synopsis, tags and facts would tell what it is.
  */
 @Composable
-fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier = Modifier, maxWidth: Dp = Sizes.textMax, cards: Boolean = false) {
+fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier = Modifier, maxWidth: Dp = Sizes.textMax, cards: Boolean = false, related: Boolean = true) {
     val about = model.about ?: return
     if (model.identity.visibility() != ContentVisibility.SHOW) return
     val synopsis = about.synopsis?.takeIf { it.text.isNotBlank() }
@@ -101,11 +102,13 @@ fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier =
                 }
             }
         }
+        val works = related && model.related.isNotEmpty()
+        if (works) DetailRelatedSection(model)
         if (listed) {
             AboutBlock(cards, "detail-facts-card") {
                 if (facts.isNotEmpty()) {
                     // why: right under the object's own words the facts are part of its About; after another's they would read as facts of that one
-                    if (titled && synopsis != null && synopsis.work == null && parts.isEmpty()) {
+                    if (titled && synopsis != null && synopsis.work == null && parts.isEmpty() && !works) {
                         Spacer(Modifier.height(Spacing.md))
                     } else {
                         SectionHeader(stringResource(CoreRes.string.error_details), inset = 0.dp)

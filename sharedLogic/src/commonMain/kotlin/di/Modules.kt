@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.LocalTranslationClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MediaHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
@@ -82,8 +83,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ChatTranslationEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredAiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationUsage
@@ -95,6 +98,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.ListedEntries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkSourceRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -110,6 +118,7 @@ public val repositoryModule: Module get() = module {
     single<TranslationProviders> { StoredTranslationProviders(get(), get(), get(), get(), get(Clock)) }
     single<TranslationHistories> { StoredTranslationHistories(get(), get()) }
     single<TranslationUsage> { StoredTranslationUsage(get(), get(), get(Clock)) }
+    single<AiAssistant> { StoredAiAssistant(get(), get()) }
     single { MetadataTranslator(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<HistoryRepository> {
         RoomHistoryRepository(
@@ -123,6 +132,7 @@ public val repositoryModule: Module get() = module {
             sourceCalls = get(),
             scope = get(BackgroundScope),
             defaultDispatcher = get(DefaultDispatcher),
+            listed = get(),
             clock = get(Clock),
         )
     }
@@ -172,6 +182,8 @@ public val repositoryModule: Module get() = module {
     }
     single<QueueRepository> { RoomQueueRepository(get(), get()) }
     single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
+    single<WorkSourceRepository> { RoomWorkSourceRepository(get(), get(), get(Clock)) }
+    single<WorkRepository> { RoomWorkRepository(get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<SavedViewRepository> { StoredSavedViewRepository(get(), get(Clock)) }
     single<StreamRepository> {
         RoomStreamRepository(
@@ -192,21 +204,22 @@ public val repositoryModule: Module get() = module {
             clock = get(Clock),
         )
     }
-    single<ArtworkRepository> { RoomArtworkRepository(get(), get(), get(), get(Clock)) }
+    single<ArtworkRepository> { RoomArtworkRepository(get(), get(), get(), get<TybaDatabase>().workSources(), get(Clock)) }
     single<SourceCalls> { SourceCalls(get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
     single { BuiltInSourceRegistry(lazy { getAll<BuiltInSources>() }) }
     // why: lazy, since the feed's reads go through the channels, which read the gate
     single<ContentGatekeeper> { ContentGatekeeper(get(), get(), inject(), get()) }
     single { WorkLanguages(get(), get()) }
     single { Copies(get(), get(), get()) }
+    single { ListedEntries() }
     single { InboxRecorder(get()) }
     single<InboxRepository> { RoomInboxRepository(get(), get(), get(), get(BackgroundScope), get(DefaultDispatcher), get(Clock)) }
     single { SeriesFeed(get(), get(Clock), get(), get(), get(), get(), get()) }
     single { ComicArchives(get(CacheDir), get(IoDispatcher), get(Clock)) }
     single { FirstFetches(get(BackgroundScope)) }
-    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
-    single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get(), get()) }
+    single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get(), get(), get()) }
     single { RefreshState() }
     single {
         Refresh(

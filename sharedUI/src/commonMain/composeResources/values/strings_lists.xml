@@ -40,4 +40,13 @@
         <item quantity="other">Matches %1$d works</item>
     </plurals>
     <string name="lists_rules_summary">By rules: %1$s · %2$s</string>
+    <string name="lists_rules_any_value">A field with several values takes the works that have any of them.</string>
+    <string name="lists_describe">Describe it to AI instead</string>
+    <string name="lists_describe_label">Describe the list</string>
+    <string name="lists_describe_example">Romance films I finished this year</string>
+    <string name="lists_describe_sent">Only this sentence goes to %1$s, with the rules a list can have. Never your titles or tags.</string>
+    <string name="lists_describe_ask">Fill in the rules</string>
+    <string name="lists_describe_by_hand">Pick the rules by hand</string>
+    <string name="lists_describe_none">No rule fits this sentence. Try other words.</string>
+    <string name="lists_describe_left">Left out, as no rule or value here fits: %1$s</string>
 </resources>

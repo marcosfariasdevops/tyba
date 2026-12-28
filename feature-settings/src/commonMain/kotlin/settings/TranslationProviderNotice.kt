@@ -38,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_conn
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_connected_no_model
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_hidden_text
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_hidden_title
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_http_desktop
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_limit_text
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_limit_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_no_model_text
@@ -73,6 +74,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.clockTime
 import kotlinx.datetime.daysUntil
@@ -193,11 +195,23 @@ private fun seconds(millis: Long): String {
 @Composable
 private fun FailedNotice(problem: ProviderProblem, form: ProviderForm) {
     val (title, text) = when (problem) {
-        ProviderProblem.UNREACHABLE -> SettingsRes.string.ai_provider_silent_title to if (form.draft.external) SettingsRes.string.ai_provider_silent_outside else SettingsRes.string.ai_provider_silent_local
+        ProviderProblem.UNREACHABLE -> SettingsRes.string.ai_provider_silent_title to when {
+            form.draft.external -> SettingsRes.string.ai_provider_silent_outside
+
+            // why: Android and iOS refuse the request, so no check of the server would help
+            !LocalDesktop.current && form.draft.baseUrl.trim().startsWith("http://", ignoreCase = true) -> SettingsRes.string.ai_provider_http_desktop
+
+            else -> SettingsRes.string.ai_provider_silent_local
+        }
+
         ProviderProblem.KEY_REJECTED -> if (form.sent().key == null) SettingsRes.string.ai_provider_rejected_none_title to SettingsRes.string.ai_provider_rejected_none_text else SettingsRes.string.ai_provider_state_rejected to SettingsRes.string.ai_provider_rejected_text
+
         ProviderProblem.MODEL_NOT_FOUND -> SettingsRes.string.ai_provider_state_no_model to SettingsRes.string.ai_provider_no_model_text
+
         ProviderProblem.REFUSED -> SettingsRes.string.ai_provider_refused_title to SettingsRes.string.ai_provider_refused_text
+
         ProviderProblem.BAD_ANSWER -> SettingsRes.string.ai_provider_bad_answer_title to SettingsRes.string.ai_provider_bad_answer_text
+
         ProviderProblem.ADDRESS_HIDDEN -> SettingsRes.string.ai_provider_hidden_title to SettingsRes.string.ai_provider_hidden_text
     }
     ProviderNotice(Icons.Default.Warning, stringResource(title), stringResource(text), NoticeTone.ERROR)

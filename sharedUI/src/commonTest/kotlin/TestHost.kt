@@ -74,11 +74,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
@@ -341,6 +344,8 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<Telegram> { graph.get() }
     single<GroupRepository> { graph.groups }
     single<MediaLinkRepository> { graph.mediaLinkRepository }
+    single<WorkRepository> { graph.get() }
+    single<WorkSourceRepository> { graph.get() }
     single<SavedViewRepository> { graph.get() }
     single<BookmarkRepository> { graph.bookmarkRepository }
     single<SeriesRepository> { graph.seriesRepository }
@@ -364,6 +369,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<TranslationProviders> { graph.get() }
     single<TranslationHistories> { graph.get() }
     single<TranslationUsage> { graph.get() }
+    single<AiAssistant> { graph.get() }
     single<MetadataTranslator> { graph.get() }
     single { graph.watchTogether }
     single { graph.workReader }

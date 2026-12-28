@@ -149,6 +149,10 @@ public interface TranslationHistoryDao {
     @Query("DELETE FROM translation_history WHERE id = :id")
     public suspend fun delete(id: String)
 
+    /** Deletes the entries made before [millis], with their saved text. */
+    @Query("DELETE FROM translation_history WHERE createdAtMillis < :millis")
+    public suspend fun deleteBefore(millis: Long)
+
     @Query("DELETE FROM translation_history")
     public suspend fun clear()
 

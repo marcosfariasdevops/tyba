@@ -16,6 +16,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -108,6 +111,18 @@ class CollectionTest {
         val saved = graph.tracking.savedWorks().first()
         assertEquals(listOf("a"), saved.continuing.map { it.work?.seriesId })
         assertEquals(11, saved.works.single().total)
+    }
+
+    @Test fun aWorkOfSeveralSourcesIsListedOnceWithTheirNumberAndTheLongestList() = runBlocking<Unit> {
+        val graph = testGraph()
+        graph.seed(listOf(work("a", progress = 7), work("b"), work("c")), emptyList())
+        graph.cache("a", entries = 7)
+        graph.cache("b", entries = 13)
+        fun info(id: String) = WorkSourceInfo(WorkKey("x", id), id, "u", null, ContentType.VIDEO)
+        graph.get<WorkSourceRepository>().join(info("a"), info("b"))
+        val saved = graph.tracking.savedWorks().first()
+        assertEquals(mapOf("a" to 13, "c" to null), saved.works.associate { it.seriesId to it.total })
+        assertEquals(mapOf(SubKey("x", "a") to 2), saved.sources)
     }
 
     @Test fun musicPodcastsAndAudiobooksOfNoSavedWorkContinueWhereTheyStopped() {

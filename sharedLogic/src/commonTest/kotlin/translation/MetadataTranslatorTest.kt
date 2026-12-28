@@ -38,6 +38,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MetadataTranslatorTest {
@@ -62,7 +63,7 @@ class MetadataTranslatorTest {
         }
     }
 
-    private suspend fun TestScope.graph(model: Model): TestGraph = testGraph(model.http, dispatcher = UnconfinedTestDispatcher(testScheduler)).also {
+    private suspend fun TestScope.graph(model: Model, clock: () -> Long = { 1_000 }): TestGraph = testGraph(model.http, dispatcher = UnconfinedTestDispatcher(testScheduler), clock = clock).also {
         it.prefs.set(AiEnabledPref, true)
         it.prefs.set(KeptLanguagesPref, "pt")
         it.prefs.set(OtherLanguagesPref, "pt-BR")
@@ -119,6 +120,30 @@ class MetadataTranslatorTest {
         assertEquals(pressed, again.work())
         assertEquals(again, graph.db.translationHistory().byId(again.id))
         shown.cancel()
+        graph.end()
+    }
+
+    @Test fun anEntryLeavesTheHistoryAfter90DaysWithItsSavedText() = runTest {
+        var now = 200.days.inWholeMilliseconds
+        val graph = graph(Model(this)) { now }
+        val dao = graph.db.translationHistory()
+
+        suspend fun put(id: String, daysAgo: Int) = dao.record(TranslationHistory(id, "x", id, "item", "title", id, id, "en", "pt", now - daysAgo.days.inWholeMilliseconds, "Home", "m1", null, null, "$id pt", "p1"), id)
+
+        suspend fun kept(translated: String): Set<String> {
+            val shown = show(graph, translated)
+            graph.translator.await(title(translated), FieldStatus.DONE)
+            shown.cancel()
+            return dao.page(limit = 10, offset = 0).map { it.workId }.toSet()
+        }
+        put("old", 91)
+        put("recent", 89)
+        assertEquals(setOf("recent", "1"), kept("1"))
+        assertNull(dao.cached("old"))
+        assertNotNull(dao.cached("recent"))
+        // the app may stay open for days
+        now += 2.days.inWholeMilliseconds
+        assertEquals(setOf("1", "2"), kept("2"))
         graph.end()
     }
 

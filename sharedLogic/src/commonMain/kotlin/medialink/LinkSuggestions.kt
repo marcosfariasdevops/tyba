@@ -86,7 +86,7 @@ public fun similarTitles(a: String, b: String): Boolean = FoldedTitle(a).same(Fo
 private val NUMBER = Regex("\\d+")
 
 /** A name or title normalized once, with what tells cheaply that it cannot be like another. */
-private abstract class Folded(raw: String) {
+internal abstract class Folded(raw: String) {
     val text = normalizeText(raw)
 
     // why: a bit per character found once or more, and one per character found twice or more; two characters may share a bit, which only makes the refusal rarer
@@ -133,7 +133,8 @@ private class FoldedName(raw: String) : Folded(raw) {
     private fun startsWords(other: FoldedName): Boolean = text.length in PREFIX_MIN_LENGTH until other.text.length && other.text[text.length] == ' ' && other.text.startsWith(text)
 }
 
-private class FoldedTitle(raw: String) : Folded(raw) {
+/** A title normalized once, for comparing it with many as [similarTitles] does. */
+internal class FoldedTitle(raw: String) : Folded(raw) {
     private val numbers by lazy(LazyThreadSafetyMode.NONE) { NUMBER.findAll(text).map { it.value }.toList() }
 
     fun same(other: FoldedTitle): Boolean {

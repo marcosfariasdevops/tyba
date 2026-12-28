@@ -115,7 +115,7 @@ internal class StoredTranslationProviders(
         if (model.isEmpty()) return ProviderTest.Connected(models, null, listMillis)
         emit(ProviderTest.AskingModel(model))
         val asked = TimeSource.Monotonic.markNow()
-        return when (val answer = sender.send(TranslationRequest(TEST_TEXT, "en", "fr"), to) ?: return null) {
+        return when (val answer = sender.send(TranslationRequest(TEST_TEXT, "en", "fr").prompt, to) ?: return null) {
             is ProviderAnswer.Given -> ProviderTest.Connected(models, model, asked.elapsedNow().inWholeMilliseconds)
             is ProviderAnswer.Refused -> ProviderTest.Failed(answer.problem, models)
         }

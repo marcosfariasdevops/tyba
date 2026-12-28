@@ -83,7 +83,7 @@
     <string name="ai_panel_network">Sua rede. Nada sai dela</string>
     <string name="ai_panel_allowed">Permitido em %1$s</string>
     <string name="ai_panel_idle">%1$s. Não está em uso agora</string>
-    <string name="ai_panel_sent">Só o texto a traduzir e os idiomas dele são enviados. O histórico fica só neste dispositivo: não é sincronizado nem vai para os backups.</string>
+    <string name="ai_panel_sent">Só o texto a traduzir e os idiomas dele são enviados. Quando você descreve uma lista, só a sua frase vai. O histórico fica só neste dispositivo: não é sincronizado nem vai para os backups.</string>
     <string name="ai_panel_device">Neste dispositivo</string>
     <string name="ai_panel_text">Texto salvo</string>
     <string name="ai_panel_text_hint">%1$s, para nada ser traduzido duas vezes</string>

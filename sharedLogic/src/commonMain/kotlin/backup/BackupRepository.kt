@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.groupModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -41,6 +42,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.finishedEntries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.flattenWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.movedTo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -73,8 +79,8 @@ public interface BackupRepository {
     public suspend fun restore(bytes: ByteArray, mode: RestoreMode = RestoreMode.MERGE): RestoreResult
 
     /**
-     * Restores the [sections] the file holds, by [mode] (ADR 0008): a table the file lacks is not touched; a table it has is merged or
-     * replaced by its own rule. Repos: only the [trusted] ones are added (a different key replaces the pinned one). Grants: only those an installed
+     * Restores the [sections] the file holds, by [mode] (ADR 0008): a table the file lacks is not touched, but for the sources of works and
+     * their placed entries, which a replace empties; a table it has is merged or replaced by its own rule. Repos: only the [trusted] ones are added (a different key replaces the pinned one). Grants: only those an installed
      * extension accepts, or that wait for an extension not installed yet. Extensions are then installed again from their trusted repos, and their
      * stored values follow. Downloads are merged; one without its file is MISSING. A subscription keeps its last refresh, and its local upload gap,
      * description and tags when the backup lacks them (docs/backup.md). Nothing is touched if the backup is invalid, a write fails or the caller is
@@ -137,6 +143,7 @@ internal class RoomBackupRepository(
     /** The extensions a restore installs again. */
     extensions: ExtensionRepository,
     lockCheck: LockCheck,
+    private val copies: Copies,
 ) : BackupRepository {
     private val tables = BackupStores(db, prefs, extensions, lockCheck)
 
@@ -201,12 +208,21 @@ internal class RoomBackupRepository(
             val caller = currentCoroutineContext()
             db.useWriterConnection { tx ->
                 tx.immediateTransaction {
+                    val titles = BackupSection.TITLES in pick
+                    // why: a paired device keeps the later home of a source, so with the times of the file the homes replaced here would come back from it
+                    val homesAt = if (replace && titles) maxOf(clock(), (db.workSources().lastHomeAt() ?: 0) + 1) else null
+                    if (replace) BackupTables.all.filter { it.section in pick && it !in b.tables }.forEach { it.replaceAbsent?.invoke(tables) }
                     b.read(todo.flatMap { it.readings }, caller) { reading, input -> reading.restore(tables, input, replace, run) }
+                    // why: a source joined to one work here and to another in the backup would point at a home that is one no more
+                    if (titles) flattenWorks(db)
+                    homesAt?.let { db.workSources().setHomesAt(it) }
                     // why: Room would commit what a cancelled caller no longer waits for
                     caller.ensureActive()
                 }
             }
         }
+        // why: the works and the places of the backup say which entries of the feed are one
+        if (BackupSection.TITLES in pick) copies.rematchRestored()
         playlists.ensureBuiltins()
         for (step in run.afterCommit) step()
         withContext(defaultDispatcher) {
@@ -332,13 +348,14 @@ internal class RoomBackupRepository(
                     val score = m.tracking.firstNotNullOfOrNull { trackerScore(it.syncId, it.score) }
                     val started = m.tracking.firstNotNullOfOrNull { trackerDate(it.startedReadingDate, zone) }
                     val finished = m.tracking.firstNotNullOfOrNull { trackerDate(it.finishedReadingDate, zone) }
-                    val old = db.tracked().get(w.source, w.seriesId)
+                    val home = db.workSources().homeKey(w.source, w.seriesId)
+                    val old = db.tracked().get(home.source, home.seriesId)
                     val row = if (old == null) {
                         added++
                         TrackedWork(
                             w.source, w.seriesId, ContentType.COMIC, m.displayTitle(), w.link, m.thumbnailUrl, status, score,
                             startedOn = started, finishedOn = finished, addedAtMillis = if (m.dateAdded > 0) m.dateAdded else now, updatedAtMillis = now,
-                        ).withTags(tags.distinct().sortedBy { it.lowercase() })
+                        ).let { new -> db.workSources().get(home.source, home.seriesId)?.let(new::movedTo) ?: new }.withTags(tags.distinct().sortedBy { it.lowercase() })
                     } else {
                         merged++
                         val next = old.withTags((old.tagList + tags).distinct().sortedBy { it.lowercase() })
@@ -362,7 +379,7 @@ internal class RoomBackupRepository(
                     }
                     pendingChapters += db.pendingProgress().insertIgnore(pending).count { it != -1L }
 
-                    val key = LocalKeys.tracked(w.source, w.seriesId)
+                    val key = LocalKeys.tracked(home.source, home.seriesId)
                     for (t in m.tracking) {
                         val scheme = trackerScheme(t.syncId)
                         val remote = t.remoteId
@@ -370,10 +387,14 @@ internal class RoomBackupRepository(
                             db.externalIds().put(ExternalId(key, scheme, remote, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = now))
                         }
                     }
+                    // why: a record of another title than the one the work is linked to would be sent to that one
+                    val atHome = home == WorkKey(w.source, w.seriesId)
+                    val linked = db.externalIds().of(key).associate { it.scheme to it.id }
+                    val records = m.tracking.filter { t -> atHome || linked[trackerService(t.syncId)].let { it == null || it == t.remoteId } }
                     db.trackerRecords().upsertAll(
-                        m.tracking.map { t ->
+                        records.map { t ->
                             TrackerRecord(
-                                w.source, w.seriesId, trackerService(t.syncId), t.remoteId.orEmpty(), t.libraryId.takeIf { it > 0 }, t.title, t.trackingUrl,
+                                home.source, home.seriesId, trackerService(t.syncId), t.remoteId.orEmpty(), t.libraryId.takeIf { it > 0 }, t.title, t.trackingUrl,
                                 t.status, t.score.takeIf { it.isFinite() }?.toDouble() ?: 0.0, t.lastChapterRead.toDouble(), t.totalChapters,
                                 trackerDate(t.startedReadingDate, zone), trackerDate(t.finishedReadingDate, zone), now,
                             )
@@ -381,10 +402,12 @@ internal class RoomBackupRepository(
                     )
                 }
                 // why: one grouped count per source instead of a history scan per work
+                val joined = db.workSources().links().map { WorkKey(it.homeSource, it.homeSeriesId) }.toSet()
                 for (source in written.map { it.source }.distinct()) {
                     val counts = db.tracked().finishedEntriesBySeries(source).associate { it.seriesId to it.n }
                     for (row in written.filter { it.source == source }) {
-                        val progress = counts[row.seriesId] ?: 0
+                        val work = WorkKey(source, row.seriesId)
+                        val progress = if (work in joined) finishedEntries(db, work) else counts[row.seriesId] ?: 0
                         if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress))
                     }
                 }

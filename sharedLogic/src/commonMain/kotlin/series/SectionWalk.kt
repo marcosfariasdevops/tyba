@@ -90,6 +90,9 @@ public class SectionWalk internal constructor(
         return walk
     }
 
+    /** The first entry of this section that [wanted] takes, null when it has none. Throws [WalkUnfinishedException] when the pages that may be read do not tell. */
+    internal suspend fun find(wanted: (Item) -> Boolean): Item? = page(null).readOn(WALK_TO_END_MAX_PAGES) { walk -> walk.items.any(wanted) }.items.firstOrNull(wanted)
+
     /**
      * This walk, at one page or more, read on until [done] or its end; [EMPTY_PAGES_MAX] pages in a row with nothing new are its end too. [least] pages are read
      * before [done] is asked. Throws [WalkUnfinishedException] when it has read [pages] pages and could go on.

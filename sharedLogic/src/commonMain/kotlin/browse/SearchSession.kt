@@ -165,11 +165,11 @@ public class SearchSession internal constructor(
         fetch(st.searched, sources, false, stale, ++generation)
     }
 
-    /** A new search for [query] (trimmed) over the scope; blank is ignored; supersedes a running one. */
-    public fun submit(query: String) {
+    /** A new search for [query] (trimmed) over the scope; blank is ignored; supersedes a running one. [remember] false keeps one the user did not ask for out of the search history. */
+    public fun submit(query: String, remember: Boolean = true) {
         val q = query.trim()
         if (q.isEmpty()) return
-        scope.launch { record(q) }
+        if (remember) scope.launch { record(q) }
         if (sources.isEmpty()) pending = q else start(q)
     }
 

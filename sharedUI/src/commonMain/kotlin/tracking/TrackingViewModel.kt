@@ -38,6 +38,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.workInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
@@ -64,7 +66,7 @@ import kotlinx.coroutines.launch
 
 /**
  * What the collection and Library's list of its parts draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing saved";
- * [continuing] is what the Continue row offers, [reading] the entry opened last of each work started and not completed, and [ratings] the age ratings known of the works, which the content gate reads; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
+ * [continuing] is what the Continue row offers, [reading] the entry opened last of each work started and not completed, [sources] the number of sources of each work that has several, and [ratings] the age ratings known of the works, which the content gate reads; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
  * [picks] is the filters and the search of the list they were made in, and [draft] what the open filter editor holds. [installed] names the sources, and [facts] is what the works do not say of themselves.
  * [marks] is what is kept of the user's lists besides their works, and [listing] the work whose lists are being picked. [views] are the saved views of All works,
  * which are the lists by rules, and [pinnedRules] the ids of the pinned ones. [films] is what the content gate goes by for each film, and [editing] the film whose editor is open.
@@ -91,6 +93,7 @@ internal data class TrackingUiState(
     val pinnedRules: Set<String> = emptySet(),
     val films: Map<SubKey, FilmFacts> = emptyMap(),
     val editing: FilmEdit? = null,
+    val sources: Map<SubKey, Int> = emptyMap(),
 ) {
     /** Everything that narrows [list], which is what was picked in it, with [facts] when a pick needs them. */
     fun filter(list: CollectionList): CollectionFilter = picks.over(list).let { if (it.facets.asksFacts) it.copy(facts = facts) else it }
@@ -121,6 +124,15 @@ internal data class TrackingUiState(
 
     /** What [gate] does with [item]: the stricter of its entry's and its work's. */
     fun visibility(gate: ContentGate, item: ContinueItem): ContentVisibility = maxOf(gate.visibility(item.last), item.work?.let { visibility(gate, it) } ?: ContentVisibility.SHOW)
+
+    /** What the history of translations keeps of the work of [item], with the stricter of the ratings that [visibility] goes by; of [item]'s own entry when it has no work. */
+    fun workInfo(gate: ContentGate, item: ContinueItem): WorkInfo {
+        val last = item.last
+        val work = item.work ?: return last.workInfo()
+        val ratings = listOf(last.contentRating, ratingOf(gate, work)) + listOfNotNull(creatorOf(work)?.let { gate.creatorRating(work.source, it) })
+        val info = if (work.isFilm) last.workInfo() else last.seriesInfo(work.poster)
+        return info.copy(rating = ratings.maxBy { gate.effective(work.source, it, stored = true) })
+    }
 
     /** This state without what [gate] hides; blurred works stay, for their cards to blur. */
     fun shown(gate: ContentGate): TrackingUiState = copy(
@@ -206,7 +218,7 @@ internal class TrackingViewModel(
     private val scales = combine(scaleStates) { ScoreScaleTypes.zip(it.toList()).toMap() }
 
     val uiState: StateFlow<TrackingUiState> = combine(works, narrowing, dialogs, scales, extensions.installed()) { w, n, d, s, installed ->
-        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s, w.marks, d.listing, CollectionFacts(w.saved.genres, w.saved.today), w.views, w.pinnedRules, w.saved.films, d.editing)
+        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s, w.marks, d.listing, CollectionFacts(w.saved.genres, w.saved.today), w.views, w.pinnedRules, w.saved.films, d.editing, w.saved.sources)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),

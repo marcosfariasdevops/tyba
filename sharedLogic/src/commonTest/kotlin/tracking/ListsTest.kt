@@ -7,6 +7,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -64,6 +67,46 @@ class ListsTest {
         assertEquals(2_000, row.updatedAtMillis)
         g.tracking.setInList(stale, "Films", false)
         assertEquals(listOf("Cozy"), g.lists("a"))
+    }
+
+    private suspend fun TestGraph.join(into: String, other: String) {
+        fun info(id: String) = WorkSourceInfo(WorkKey("x", id), "Work $id", "", null, ContentType.VIDEO)
+        assertTrue(get<WorkSourceRepository>().join(info(into), info(other)))
+    }
+
+    @Test fun aListIsOfTheWholeWorkWhicheverSourceItIsPickedFrom() = runBlocking {
+        val g = graph()
+        g.tracking.save(work("a", "Films"))
+        g.tracking.save(work("b", "Cozy"))
+        g.join("a", "b")
+        g.tracking.setInList(work("b"), "Zen", true)
+        assertEquals(listOf("Films", "Cozy", "Zen"), g.lists("a"))
+        assertEquals(listOf("Cozy"), g.lists("b"), "the row a joined source keeps for later")
+        g.tracking.setInList(work("b"), "Films", false)
+        assertEquals(listOf("Cozy", "Zen"), g.lists("a"))
+        assertEquals(setOf("Films"), g.marks { it.isNotEmpty() }.keys, "a list that lost its last work stays")
+    }
+
+    @Test fun aListRenamedOrDeletedIsSoOnASourceTakenOutLater() = runBlocking {
+        val g = graph()
+        g.tracking.save(work("a"))
+        g.tracking.save(work("b", "Films", "Cozy"))
+        g.join("a", "b")
+        g.tracking.renameTag("Films", "Cinema")
+        g.tracking.deleteTag("Cozy")
+        g.get<WorkSourceRepository>().removeSource(WorkKey("x", "a"), WorkKey("x", "b"))
+        assertEquals(listOf("Cinema"), g.lists("a"))
+        assertEquals(listOf("Cinema"), g.lists("b"))
+    }
+
+    @Test fun removingAWorkOfSeveralSourcesKeepsItsLists() = runBlocking {
+        val g = graph()
+        g.tracking.save(work("a", "Films"))
+        g.tracking.save(work("b", "Cozy"))
+        g.join("a", "b")
+        g.tracking.untrack("x", "b")
+        assertTrue(g.db.tracked().list().isEmpty())
+        assertEquals(setOf("Films", "Cozy"), g.marks { it.size > 1 }.keys)
     }
 
     @Test fun aWorkNotSavedYetIsSavedAsPlannedWhenAddedAndNotWhenRemoved() = runBlocking {

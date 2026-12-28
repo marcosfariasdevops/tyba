@@ -29,9 +29,10 @@ public fun List<TrackedWork>.inOrder(sort: TrackSort): List<TrackedWork> = when 
 }
 
 /**
- * The collection (docs/library.md): the saved [works], last updated first, with the entry count their source lists now, the age [ratings] known of
+ * The collection (docs/library.md): the saved [works], each once under its home source (ADR 0030), last updated first, with the entry count their source lists now, the largest where a work has several, the age [ratings] known of
  * them by source and work id, what to continue, the last opened first, and in [reading] the entry opened last of each work started and not completed, by source
- * and work id. [genres] are the ones the source lists for a work, else its tags there, for each work with some, and [today] is the day the works were read on.
+ * and work id. [bySeries] has the work of every source and work id it goes by, its joined sources included, and [sources] how many each work has, by its home, where there are several.
+ * [genres] are the ones the source lists for a work, else its tags there, for each work with some, and [today] is the day the works were read on.
  * [films] is what the gate goes by for each film; one with nothing in it is not known, and counts as the strictest. The content gate is for the screen to apply.
  */
 public data class SavedWorks(
@@ -39,8 +40,10 @@ public data class SavedWorks(
     val ratings: Map<SubKey, ContentRating>,
     val continuing: List<ContinueItem>,
     val reading: Map<SubKey, HistoryEntry>,
+    val bySeries: Map<SubKey, TrackedWork>,
     val genres: Map<SubKey, List<String>>,
     val today: LocalDate,
+    val sources: Map<SubKey, Int> = emptyMap(),
     val films: Map<SubKey, FilmFacts> = emptyMap(),
 )
 
@@ -54,7 +57,7 @@ public data class ContinueItem(val last: HistoryEntry, val work: TrackedWork? = 
 internal fun continueItems(works: List<TrackedWork>, opened: List<LastOpened>, listening: List<HistoryEntry>, films: List<HistoryEntry> = emptyList()): List<ContinueItem> {
     val byWork = works.filter { it.status == TrackStatus.CURRENT || it.status == TrackStatus.REPEATING }.associateBy { it.source to it.seriesId }
     val saved = opened.mapNotNull { o ->
-        val work = byWork[o.entry.source to o.entry.entry?.seriesId] ?: return@mapNotNull null
+        val work = byWork[o.workSource to o.workSeriesId] ?: return@mapNotNull null
         val total = work.total
         val caughtUp = work.status == TrackStatus.CURRENT && o.entry.finished && total != null && work.progress >= total
         if (caughtUp) null else ContinueItem(o.entry, work)

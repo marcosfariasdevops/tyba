@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import kotlinx.serialization.Serializable
 
 // why: the ids of a source's series are its own, and one can start with "film:", so the app's prefix carries its name
@@ -29,6 +30,9 @@ public val TrackedWork.isFilm: Boolean get() = filmItemId != null
 
 /** The id of the video this work is; null for a series. */
 public val TrackedWork.filmItemId: String? get() = filmOf(seriesId)
+
+/** This is the key of a film's row, which is a work by itself: never one of several sources (ADR 0030). */
+internal val WorkKey.isFilm: Boolean get() = filmOf(seriesId) != null
 
 /** The id of the video a row with [seriesId] stands for; null for a series'. */
 internal fun filmOf(seriesId: String): String? = if (seriesId.startsWith(FILM_PREFIX)) seriesId.removePrefix(FILM_PREFIX) else null

@@ -31,11 +31,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -75,6 +78,8 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single<() -> Long>(Clock) { graph.clock }
             single<GroupRepository> { graph.groups }
             single<MediaLinkRepository> { graph.mediaLinkRepository }
+            single<WorkRepository> { graph.get() }
+            single<WorkSourceRepository> { graph.get() }
             single<SavedViewRepository> { graph.get() }
             single<BookmarkRepository> { graph.bookmarkRepository }
             single<SeriesRepository> { graph.seriesRepository }
@@ -99,6 +104,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single<TranslationProviders> { graph.get() }
             single<TranslationHistories> { graph.get() }
             single<TranslationUsage> { graph.get() }
+            single<AiAssistant> { graph.get() }
             single<MetadataTranslator> { graph.get() }
             single { graph.watchTogether }
             single { graph.workReader }

@@ -144,7 +144,8 @@ internal fun MyListsScreen(lists: List<WorkList>?, collection: TrackingUiState, 
         CreateExtendedFab(stringResource(Res.string.lists_new), { viewModel.creating(true) })
     }
     if (state.creating) {
-        NewListDialog(collection, { name, rules -> scope.launch { events.create(name, rules) } }) { viewModel.creating(false) }
+        val describer = state.assistant?.let { ListDescriber(it, viewModel::describe) }
+        NewListDialog(collection, describer, { name, rules -> scope.launch { events.create(name, rules) } }) { viewModel.creating(false) }
     }
 }
 

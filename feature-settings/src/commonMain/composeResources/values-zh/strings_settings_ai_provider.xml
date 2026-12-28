@@ -29,6 +29,7 @@
     <string name="ai_provider_name">名称</string>
     <string name="ai_provider_name_hint">你对它的称呼</string>
     <string name="ai_provider_address">API 地址</string>
+    <string name="ai_provider_http_desktop">在此设备上，服务器需要 https:// 地址。http:// 仅可在桌面版应用中使用</string>
     <string name="ai_provider_alias">密钥名称</string>
     <string name="ai_provider_alias_hint">例如“家用服务器”</string>
     <string name="ai_provider_key">API 密钥</string>
@@ -53,7 +54,7 @@
     <string name="ai_provider_model_test_first">测试连接以查看提供商的模型。</string>
     <string name="ai_provider_send">将文本发送到 %1$s</string>
     <string name="ai_provider_send_unnamed">将文本发送到此服务</string>
-    <string name="ai_provider_send_hint">仅标题和描述</string>
+    <string name="ai_provider_send_hint">标题、描述以及你描述的列表</string>
     <string name="ai_provider_test">测试连接</string>
     <string name="ai_provider_test_short">测试</string>
     <string name="ai_provider_save">保存</string>
@@ -102,7 +103,7 @@
     <string name="ai_provider_store_check">再次检查</string>
     <string name="ai_provider_consent_title">将文本发送到 %1$s？</string>
     <string name="ai_provider_consent_text">为翻译标题，Tyba 会将其发送到此服务，该服务对保留内容有自己的规则。</string>
-    <string name="ai_provider_consent_sent">会发送：标题或描述，以及两种语言</string>
+    <string name="ai_provider_consent_sent">会发送：标题或描述，以及两种语言。描述列表时，发送你写的那句话</string>
     <string name="ai_provider_consent_never">绝不发送：你的媒体库、历史记录和账户</string>
     <string name="ai_provider_consent_no">暂不</string>
     <string name="ai_provider_consent_yes">允许</string>

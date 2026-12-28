@@ -352,7 +352,7 @@ internal class RoomMediaLinkRepository(
     override suspend fun unfollowMember(id: Long, key: MemberKey) {
         if (key.isReference) return
         if (db.subscriptions().get(key.source, key.refId)?.kind != key.kind) return
-        subscriptionRepository.remove(key.source, key.refId)
+        subscriptionRepository.removeSource(key.source, key.refId)
     }
 
     override suspend fun channelCopies(source: String, itemId: String): List<FeedItem> = db.matches().copiesOf(source, itemId)

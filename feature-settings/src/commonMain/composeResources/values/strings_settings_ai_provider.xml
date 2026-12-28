@@ -29,6 +29,7 @@
     <string name="ai_provider_name">Name</string>
     <string name="ai_provider_name_hint">What you call it</string>
     <string name="ai_provider_address">API address</string>
+    <string name="ai_provider_http_desktop">On this device the server needs an https:// address. Plain http:// works only in the desktop app</string>
     <string name="ai_provider_alias">Key name</string>
     <string name="ai_provider_alias_hint">Such as Home server</string>
     <string name="ai_provider_key">API key</string>
@@ -54,7 +55,7 @@
     <string name="ai_provider_model_test_first">Test the connection to see the models of the provider.</string>
     <string name="ai_provider_send">Send text to %1$s</string>
     <string name="ai_provider_send_unnamed">Send text to this service</string>
-    <string name="ai_provider_send_hint">Titles and descriptions only</string>
+    <string name="ai_provider_send_hint">Titles, descriptions and the lists you describe</string>
     <string name="ai_provider_test">Test connection</string>
     <string name="ai_provider_test_short">Test</string>
     <string name="ai_provider_save">Save</string>
@@ -103,7 +104,7 @@
     <string name="ai_provider_store_check">Check again</string>
     <string name="ai_provider_consent_title">Send text to %1$s?</string>
     <string name="ai_provider_consent_text">To translate a title, Tyba sends it to this service, which has its own rules on what it keeps.</string>
-    <string name="ai_provider_consent_sent">Sent: the title or the description, and the two languages</string>
+    <string name="ai_provider_consent_sent">Sent: the title or the description, and the two languages. For a list you describe, your sentence</string>
     <string name="ai_provider_consent_never">Never sent: your library, your history, your accounts</string>
     <string name="ai_provider_consent_no">Not now</string>
     <string name="ai_provider_consent_yes">Allow</string>

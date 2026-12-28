@@ -166,7 +166,7 @@ class LibraryPanesTest : UiTest() {
         setContent { TestHost(testGraph(), shell = testShell(rail = true, large = true), desktop = true) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
         waitForIdle()
         val rows = rows()
-        assertEquals(15, rows.size)
+        assertEquals(16, rows.size)
         assertTrue(rows.all { it.height >= 56f }, "$rows")
         val handle = onNodeWithTag("library-pane-handle").fetchSemanticsNode().boundsInRoot
         assertEquals(24f, handle.width)

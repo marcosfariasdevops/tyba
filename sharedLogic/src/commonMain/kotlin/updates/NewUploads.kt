@@ -78,13 +78,13 @@ private val uploadReadingOrder: Comparator<FeedItem> = compareBy<FeedItem>(
 
 /**
  * Groups a round's new [items] (newest first) into [UploadWork]s by source and series id, each at its newest entry's position;
- * entries without a series stay a work of their own.
+ * entries without a series stay a work of their own. The sources of one work (ADR 0030) are one, under its home in [homes].
  */
-public fun uploadWorks(items: List<FeedItem>): List<UploadWork> {
+public fun uploadWorks(items: List<FeedItem>, homes: Map<WorkKey, WorkKey> = emptyMap()): List<UploadWork> {
     val out = ArrayList<UploadWork>()
     val index = HashMap<WorkKey, Int>()
     for (item in items) {
-        val key = item.workKey()
+        val key = item.workKey()?.let { homes[it] ?: it }
         if (key == null) {
             out += UploadWork(null, item.creatorName, item.type, listOf(item))
             continue

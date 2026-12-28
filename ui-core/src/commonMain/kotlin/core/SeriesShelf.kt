@@ -89,6 +89,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SectionTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.coverRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
@@ -183,6 +184,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_restore_bod
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_restore_confirm
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_to
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volumes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.work_sources_all
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -294,8 +296,6 @@ sealed interface VolumeDialog {
 
 /** What the page does for a volume: queue its download, open a dialog, delete an own volume. No [show]: the volumes are not the person's to arrange. */
 class VolumeActions(val download: (Volume) -> Unit, val show: ((VolumeDialog) -> Unit)?, val delete: (CustomVolume) -> Unit)
-
-private fun volumeCoverRef(c: CustomVolume): String = "${c.seriesId}#volume:${c.id}"
 
 /** A shelf's loading state: a horizontal row of portrait volume covers at the real shelf width, from [inset]. */
 @Composable
@@ -500,6 +500,7 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
 private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?, barTools: Boolean) {
     val v = st.open ?: return
     item(key = "volume-head", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { GroupHeading(b, st, v, layout, actions, barTools) }
+    b.work?.let { work -> item(key = "source-filter", span = { GridItemSpan(maxLineSpan) }, contentType = "tools") { SourceChips(work, layout.inset) } }
     val tools = b.tools
     // why: a wide page of chapters has room for the filters at all times
     val quick = b.comic && layout.wide
@@ -529,7 +530,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
         }
     }
     val rows = b.rows
-    val hiddenBy = b.gate.emptiedBy(v.entries, { b.source }, { it.shown.contentRating ?: b.rating })
+    val hiddenBy = b.gate.emptiedBy(v.entries, { b.play(it.shown).source }, { it.shown.contentRating ?: b.rating })
     when {
         v.complete == null -> entrySkeletons(b, layout)
 
@@ -541,6 +542,11 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
 
         // why: entries the gate hides all of are not a filter's doing; say what hides them
         hiddenBy != null -> item(key = "hidden/${v.id}", span = { GridItemSpan(maxLineSpan) }) { GateOrEmpty(hiddenBy, b.items.onSfwOff) {} }
+
+        // why: the group stays open when the source picked has nothing in it, and the chips are the way back
+        b.work?.picked != null && b.work.of(v.entries).isEmpty() -> item(key = "none-there/${v.id}", span = { GridItemSpan(maxLineSpan) }) {
+            EmptyState(if (b.comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Outlined.VideoLibrary, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp), stringResource(CoreRes.string.work_sources_all), { b.work.onPick(null) })
+        }
 
         rows.isEmpty() -> item(key = "no-match/${v.id}", span = { GridItemSpan(maxLineSpan) }) { NoEntryMatches(tools) }
 
@@ -564,14 +570,13 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
 }
 
 /** An own volume's own cover, null for any other volume or until one is picked. */
-internal fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): KeptImage? = v.custom?.let { b.items.covers[b.source to volumeCoverRef(it)] }
+internal fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): KeptImage? = v.custom?.let { b.items.covers[it.source to it.coverRef] }
 
 // why: the picker outlives the menu that starts it, so it is remembered where the menu is anchored; only an own volume has a cover to change
 @Composable
 internal fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit {
     val custom = v.custom ?: return {}
-    val ref = volumeCoverRef(custom)
-    return rememberCoverPicker({ bytes -> b.items.setCover(b.source, ref, bytes) }, rememberCoroutineScope(), LocalNotices.current)
+    return rememberCoverPicker({ bytes -> b.items.setCover(custom.source, custom.coverRef, bytes) }, rememberCoroutineScope(), LocalNotices.current)
 }
 
 /**
@@ -620,11 +625,11 @@ internal fun entryRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, p
     val ui = b.ui(play)
     val new = entry.itemIds.any { it in b.pending }
     if (entry.translations.size == 1) return EntryRow(ui, b.items.menu, new)
-    val read = entry.itemIds.filter { b.items.statuses.status(b.source, it).watched || st.progress[it]?.finished == true }
-    val releases = entry.itemIds.map { b.items.statuses.status(b.source, it) }
+    val read = entry.itemIds.filter { b.status(it).watched || st.progress[it]?.finished == true }
+    val releases = entry.itemIds.map(b::status)
     val status = ui.status.copy(watched = read.isNotEmpty(), downloaded = releases.any { it.downloaded }, downloading = releases.any { it.downloading })
     // why: the open menu collects what these events offer, and would start over with new ones on every recomposition
-    val menu = remember(b.items.menu, b.source, entry, read) { b.items.menu.ofEntry(b.source, entry, read) }
+    val menu = remember(b.items.menu, b.source, b.work?.listing, entry, read) { b.items.menu.ofEntry(entry, read, b::play) }
     return EntryRow(MediaItemUi(ui.item, status, ui.queued, ui.pinnedThumbnail), menu, new)
 }
 
@@ -636,11 +641,18 @@ internal fun NewBadge(modifier: Modifier = Modifier) = Box(
     contentAlignment = Alignment.Center,
 ) { Text(stringResource(CoreRes.string.series_entry_new), color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
 
-/** The releases of [entry] to pick from in its menu; null for one with a single release. */
-internal fun languagesSection(entry: EntryTranslations, source: String, comic: Boolean, statuses: ItemStatuses, open: (PlayItem) -> Unit): (@Composable ColumnScope.(() -> Unit) -> Unit)? = if (entry.translations.size > 1) {
-    { dismiss -> EntryLanguagesSection(entry, source, comic, statuses, dismiss, open) }
-} else {
-    null
+/** The releases of [entry] to pick from in its menu, by source in a work of several; null for one with a single release. */
+internal fun languagesSection(b: SeriesBody, entry: EntryTranslations, open: (PlayItem) -> Unit): (@Composable ColumnScope.(() -> Unit) -> Unit)? = when {
+    b.work != null -> { dismiss ->
+        OpenInItem(b) {
+            dismiss()
+            b.work.onOpenIn(entry)
+        }
+    }
+
+    entry.translations.size > 1 -> { dismiss -> EntryLanguagesSection(entry, b.source, b.comic, b.items.statuses, dismiss, open) }
+
+    else -> null
 }
 
 /** What the page does with the picked entries: mark them finished or not, queue their [download] and open the Move dialog ([move]), each null on a work that has none, and pick every row shown. */

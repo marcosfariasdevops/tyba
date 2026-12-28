@@ -10,23 +10,23 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 /**
- * One copy of a video or an entry a media link's followed members have on several sources (ADR 0006 and docs/library.md): its group ([groupKey]), its media
- * link and whether it is the copy shown ([preferred]); [preferredSource]/[preferredItemId] name the shown copy. An item in two media links has
- * a row in each. Derived from the feed on each device.
+ * One copy of a video or an entry that a media link's followed members, or the sources of a work (ADR 0030), have on several sources (ADR 0006 and
+ * docs/library.md): its group ([groupKey]), its media link ([linkId], null for a group of a work) and whether it is the copy shown ([preferred]);
+ * [preferredSource]/[preferredItemId] name the shown copy. An item has a row in each media link it is in, and one in its work. Derived from the feed on each device.
  */
 @Entity(
     tableName = "feed_matches",
-    primaryKeys = ["linkId", "source", "itemId"],
+    primaryKeys = ["groupKey", "source", "itemId"],
     foreignKeys = [
         ForeignKey(FeedItem::class, ["source", "itemId"], ["source", "itemId"], onDelete = ForeignKey.CASCADE),
         ForeignKey(MediaLink::class, ["id"], ["linkId"], onDelete = ForeignKey.CASCADE),
     ],
-    indices = [Index("source", "itemId"), Index("groupKey")],
+    indices = [Index("source", "itemId"), Index("linkId")],
 )
 public data class FeedMatch(
     val source: String,
     val itemId: String,
-    val linkId: Long,
+    val linkId: Long?,
     val groupKey: String,
     val preferred: Boolean,
     val preferredSource: String,
@@ -43,9 +43,13 @@ public interface MatchDao {
 
     @Query(
         "SELECT f.*, m.groupKey, m.preferred, m.preferredSource FROM feed_matches m JOIN feed_items f ON f.source = m.source AND f.itemId = m.itemId " +
-            "WHERE m.linkId = :linkId",
+            "WHERE m.linkId = :linkId OR (m.linkId IS NULL AND EXISTS (SELECT 1 FROM media_link_members l WHERE l.linkId = :linkId AND l.source = f.source AND l.refId = f.creatorId))",
     )
     public fun observeFor(linkId: Long): Flow<List<MatchedItem>>
+
+    /** The items that step aside for another copy in their work. */
+    @Query("SELECT source, itemId FROM feed_matches WHERE linkId IS NULL AND preferred = 0")
+    public suspend fun asideInWorks(): List<ItemKey>
 
     @Query("SELECT * FROM feed_matches")
     public suspend fun list(): List<FeedMatch>
@@ -64,6 +68,10 @@ public interface MatchDao {
     public suspend fun copiesOf(source: String, itemId: String): List<FeedItem>
 
     @Insert public suspend fun insertAll(rows: List<FeedMatch>)
+
+    /** Deletes the matches that the feed items of a followed series have in its work. */
+    @Query("DELETE FROM feed_matches WHERE linkId IS NULL AND source = :source AND itemId IN (SELECT itemId FROM feed_items WHERE source = :source AND creatorId = :seriesId)")
+    public suspend fun deleteInWork(source: String, seriesId: String)
 
     @Query("DELETE FROM feed_matches WHERE linkId = :linkId")
     public suspend fun deleteFor(linkId: Long)

@@ -48,10 +48,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortMonthName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -125,6 +129,16 @@ class CollectionScreenTest : UiTest() {
         onNode(card("Beta")).assertExists()
         onNode(card("Gamma")).assertExists()
         onNodeWithTag("continue-row").assertDoesNotExist()
+    }
+
+    @Test fun aWorkOfSeveralSourcesIsOneCardThatSaysHowMany() = runComposeUiTest(1300, 900) {
+        val graph = library()
+        fun info(id: String, name: String) = WorkSourceInfo(WorkKey("x", id), name, "https://x.test/$id", null, ContentType.VIDEO)
+        runBlocking { graph.get<WorkSourceRepository>().join(info("a", "Alpha"), info("b", "Beta")) }
+        open(graph)
+        onNode(card("Alpha") and hasStateDescription("In progress, Not started, 2 sources")).assertExists()
+        onNode(card("Beta")).assertDoesNotExist()
+        onNode(card("Gamma") and hasStateDescription("Planned")).assertExists()
     }
 
     @Test fun everyCardSaysWhetherItsWorkIsBeingSeenOrFinished() = runComposeUiTest(1300, 900) {
@@ -343,7 +357,7 @@ class CollectionScreenTest : UiTest() {
         val item = ContinueItem(last, work("a", "Alpha", TrackStatus.CURRENT, ContentType.BOOK))
         setContent {
             TestHost(testGraph(), shell = testShell()) {
-                WorkGrid(rememberLazyGridState()) { item { ContinueRow(listOf(item), emptyMap(), { false }, null, 16.dp) {} } }
+                WorkGrid(rememberLazyGridState()) { item { ContinueRow(listOf(item), emptyMap(), { false }, { WorkInfo(null) }, null, 16.dp) {} } }
             }
         }
         waitUntilAtLeastOneExists(hasText("20%", substring = true), 10_000)
@@ -356,7 +370,7 @@ class CollectionScreenTest : UiTest() {
             TestHost(testGraph(), shell = testShell()) {
                 Box(Modifier.width(0.dp).height(400.dp)) {
                     WorkGrid(rememberLazyGridState()) {
-                        item { ContinueRow(listOf(item), emptyMap(), { false }, null, 16.dp) {} }
+                        item { ContinueRow(listOf(item), emptyMap(), { false }, { WorkInfo(null) }, null, 16.dp) {} }
                         item { TrackedCard(checkNotNull(item.work), null, null, ScoreScale.STARS_5, null, blurred = false, onLists = {}) {} }
                     }
                 }
@@ -530,7 +544,7 @@ class CollectionScreenTest : UiTest() {
 
     @Test fun theCardWaitingForItsNextEntryShowsIt() = runComposeUiTest(400, 300) {
         val item = ContinueItem(opened("a", finished = true), work("a", "Alpha", TrackStatus.CURRENT))
-        setContent { TestHost(testGraph()) { ContinueRow(listOf(item), emptyMap(), { false }, item.id, 0.dp) {} } }
+        setContent { TestHost(testGraph()) { ContinueRow(listOf(item), emptyMap(), { false }, { WorkInfo(null) }, item.id, 0.dp) {} } }
         onNodeWithTag("continue-busy", useUnmergedTree = true).assertExists()
     }
 }

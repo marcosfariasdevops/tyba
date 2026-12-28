@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -35,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.library_my_lists
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_telegram
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.suggestions_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_current
 import org.jetbrains.compose.resources.StringResource
@@ -61,6 +63,9 @@ enum class LibrarySection(val label: StringResource, val icon: ImageVector, val 
 
     /** The works in progress, which Library offers as a start choice alone. */
     TRACKING(CoreRes.string.tracking_current, Icons.Outlined.PlayArrow),
+
+    /** The works that look like one, to join or keep separate (docs/library.md). */
+    SUGGESTIONS(CoreRes.string.suggestions_title, Icons.Outlined.Link),
 
     /** The user's own lists of works, or one of them; which one shows is the screen's own state. */
     LISTS(CoreRes.string.library_my_lists, Icons.Outlined.FavoriteBorder),

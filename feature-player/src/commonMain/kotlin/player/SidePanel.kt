@@ -216,7 +216,7 @@ internal fun PanelContent(
             }
         }
 
-        PanelTab.QUEUE -> QueuePanel(queue, host.menu, modifier = modifier, thumbnail = thumbnail, playing = n.item)
+        PanelTab.QUEUE -> QueuePanel(queue, host.menu, modifier = modifier, thumbnail = thumbnail, playing = n)
     }
 }
 

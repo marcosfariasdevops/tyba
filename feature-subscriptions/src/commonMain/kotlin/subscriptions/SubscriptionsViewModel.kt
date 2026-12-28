@@ -140,7 +140,7 @@ class SubscriptionsViewModel(
 
     private val categoriesOf = choices.map { it.categoryMode }.distinctUntilChanged().flatMapLatest { mode: CategoryMode -> groups.subscriptionCategories(mode) }
 
-    private val data = combine(subscriptions.all(), mediaLinks.mediaLinks(), groups.grouped(), groups.bySubscription()) { subs, links, grouped, memberships ->
+    private val data = combine(subscriptions.follows(), mediaLinks.mediaLinks(), groups.grouped(), groups.bySubscription()) { subs, links, grouped, memberships ->
         Data(subs, links, grouped, memberships)
     }
 

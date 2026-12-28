@@ -29,12 +29,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.followsOfWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workFollows
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 public data class ImportResult(val added: Int, val existing: Int, val groups: Int, val skipped: Int = 0)
@@ -49,8 +51,12 @@ public interface SubscriptionRepository {
 
     public fun all(): Flow<List<Subscription>>
 
+    /** [all] with each work once (ADR 0030): the follow of its first followed source stands for the others. */
+    public fun follows(): Flow<List<Subscription>>
+
     public fun failed(): Flow<List<Subscription>>
 
+    /** The follow of [creatorId], or of the work it is a source of when another source of that is the one followed (ADR 0030); null when neither is. */
     public fun of(source: String, creatorId: String): Flow<Subscription?>
 
     /**
@@ -60,8 +66,11 @@ public interface SubscriptionRepository {
      */
     public suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String> = emptyList(), awaitFetch: Boolean = true): List<Long>
 
-    /** Feed items and memberships go with the row through the foreign-key cascade, the channel's cached pages with it; its media link members stay, unfollowed (ADR 0006). */
+    /** Feed items and memberships go with the row through the foreign-key cascade, the channel's cached pages with it; its media link members stay, unfollowed (ADR 0006). A series is unfollowed on every source of its work (ADR 0030). */
     public suspend fun remove(source: String, creatorId: String)
+
+    /** [remove] for the follow of [creatorId] on [source] alone: the other sources of its work stay followed. */
+    public suspend fun removeSource(source: String, creatorId: String)
 
     /** Adds [subs] that are not subscribed yet and puts members into groups by name (creating missing groups at the end). */
     public suspend fun importAll(
@@ -73,6 +82,7 @@ public interface SubscriptionRepository {
     /** Follows the RSS or Atom feed at [input] (a URL, `https://` added when it has no scheme): reads it, writes the row and stores its items. */
     public suspend fun addRssFeed(input: String): Subscription
 
+    /** Sets when [sub] notifies, on every followed source of its work (ADR 0030), as the two switches below. */
     public suspend fun setNotify(sub: Subscription, mode: NotifyMode)
 
     /** Shows or hides the pending entries of [sub] in the Inbox; they keep being recorded, and nothing is acknowledged. */
@@ -104,7 +114,24 @@ internal class RoomSubscriptionRepository(
 
     override fun failed(): Flow<List<Subscription>> = db.subscriptions().observeFailed()
 
-    override fun of(source: String, creatorId: String): Flow<Subscription?> = db.subscriptions().observe().map { subs -> subs.firstOrNull { it.source == source && it.creatorId == creatorId } }.distinctUntilChanged()
+    override fun follows(): Flow<List<Subscription>> = combine(all(), db.workSources().observeLinks().distinctUntilChanged()) { subs, links ->
+        val leading = workFollows(subs, links)
+        subs.filter { leading[it.key]?.key in setOf(null, it.key) }
+    }.distinctUntilChanged()
+
+    override fun of(source: String, creatorId: String): Flow<Subscription?> = combine(all(), db.workSources().observeLinks().distinctUntilChanged()) { subs, links ->
+        subs.firstOrNull { it.source == source && it.creatorId == creatorId } ?: links.firstOrNull { it.source == source && it.seriesId == creatorId }?.let { own ->
+            val work = links.filter { it.homeSource == own.homeSource && it.homeSeriesId == own.homeSeriesId }
+            workFollows(subs, work).values.firstOrNull()
+        }
+    }.distinctUntilChanged()
+
+    /** The followed sources of the work that the series is of; the key alone when nothing of it is followed. */
+    private suspend fun keysOf(source: String, creatorId: String): Set<SubKey> = followsOfWork(db, source, creatorId).map { it.key }.ifEmpty { listOf(SubKey(source, creatorId)) }.toSet()
+
+    private suspend fun onWork(key: SubKey, change: suspend (SubKey) -> Unit): Unit = db.useWriterConnection { tx ->
+        tx.immediateTransaction { keysOf(key.source, key.creatorId).forEach { change(it) } }
+    }
 
     override suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String>, awaitFetch: Boolean): List<Long> {
         val created = groupRepository.addSubscription(Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = clock()), groupIds, newGroups)
@@ -138,17 +165,23 @@ internal class RoomSubscriptionRepository(
         runCatchingExceptions { storeDetails(db, clock, source, creatorId, rt.creator(creatorId)) }
     }
 
-    override suspend fun remove(source: String, creatorId: String) {
-        // why: before the rows go, so a first fetch under way cannot write any of them back
-        firstFetches.cancel(SubKey(source, creatorId))
+    override suspend fun remove(source: String, creatorId: String): Unit = unfollow { keysOf(source, creatorId) }
+
+    override suspend fun removeSource(source: String, creatorId: String): Unit = unfollow { setOf(SubKey(source, creatorId)) }
+
+    private suspend fun unfollow(follows: suspend () -> Set<SubKey>) {
+        // why: before the rows go, so a first fetch under way cannot write any of them back; outside the transaction, which that fetch may wait for
+        follows().forEach { firstFetches.cancel(it) }
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val links = db.mediaLinks().membersFor(source, creatorId).map { it.linkId }.distinct()
-                db.subscriptions().delete(source, creatorId)
-                db.channelCache().deleteChannel(source, creatorId)
-                if (source == RSS_SOURCE) rssFeeds.forget(creatorId)
-                inbox.unfollowed(source, creatorId)
-                copies.rematchMediaLinks(links)
+                val keys = follows()
+                for (key in keys) {
+                    db.subscriptions().delete(key.source, key.creatorId)
+                    db.channelCache().deleteChannel(key.source, key.creatorId)
+                    if (key.source == RSS_SOURCE) rssFeeds.forget(key.creatorId)
+                    inbox.unfollowed(key.source, key.creatorId)
+                }
+                copies.rematchFollows(keys)
             }
         }
     }
@@ -203,9 +236,12 @@ internal class RoomSubscriptionRepository(
         return sub
     }
 
-    override suspend fun setNotify(sub: Subscription, mode: NotifyMode): Unit = db.subscriptions().setNotify(sub.source, sub.creatorId, mode)
+    override suspend fun setNotify(sub: Subscription, mode: NotifyMode): Unit = onWork(sub.key) { db.subscriptions().setNotify(it.source, it.creatorId, mode) }
 
-    override suspend fun setShowInInbox(sub: Subscription, shown: Boolean): Unit = db.subscriptions().setShowInInbox(sub.source, sub.creatorId, shown)
+    override suspend fun setShowInInbox(sub: Subscription, shown: Boolean): Unit = onWork(sub.key) { db.subscriptions().setShowInInbox(it.source, it.creatorId, shown) }
 
-    override suspend fun setAlwaysArchive(key: SubKey, on: Boolean): Unit = db.subscriptions().setAlwaysArchive(key.source, key.creatorId, if (on) clock() else null)
+    override suspend fun setAlwaysArchive(key: SubKey, on: Boolean) {
+        val since = if (on) clock() else null
+        onWork(key) { db.subscriptions().setAlwaysArchive(it.source, it.creatorId, since) }
+    }
 }

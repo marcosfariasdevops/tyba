@@ -223,13 +223,19 @@ internal object Tables {
             BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName", "episode", "contentRating", "kind")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "R.lastWatchedAtMillis"),
         ),
-        Table("pending_progress", BackupRole.Mapped(setOf("source", "seriesId", "chapterUrl", "number", "title", "finished", "page", "addedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.addedAtMillis")),
+        Table("pending_progress", BackupRole.Mapped(setOf("source", "seriesId", "chapterUrl", "number", "title", "finished", "page", "addedAtMillis", "section")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.addedAtMillis")),
         Table("tracker_records", BackupRole.Mapped(setOf("source", "seriesId", "service", "remoteId", "libraryId", "title", "url", "status", "score", "chaptersRead", "totalChapters", "startedOn", "finishedOn", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis")),
         Table(
             "tracked",
             BackupRole.Mapped(setOf("source", "seriesId", "type", "title", "url", "poster", "status", "score", "progress", "total", "ongoing", "repeats", "startedOn", "finishedOn", "notes", "addedAtMillis", "updatedAtMillis", "tags")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis"),
         ),
+        Table(
+            "work_sources",
+            BackupRole.Mapped(setOf("source", "seriesId", "homeSource", "homeSeriesId", "position", "name", "url", "poster", "type", "updatedAtMillis", "homeAtMillis")),
+            SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis"),
+        ),
+        Table("entry_places", BackupRole.Mapped(setOf("source", "itemId", "seriesId", "section", "number", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis")),
         Table("part_progress", BackupRole.Mapped(setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis")),
         Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis", "deviceId", "deviceName")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.endedAtMillis")),
         Table(
@@ -266,8 +272,8 @@ internal object Tables {
         Table("item_categories", BackupRole.Left("cache; refetched by categorizing"), SyncRole.Synced(SyncType.FEED)),
         Table(
             "feed_matches",
-            BackupRole.Left("derived from the feed and the links (docs/library.md)"),
-            SyncRole.Local("derived on each device from its feed, links and source order"),
+            BackupRole.Left("derived from the feed, the links and the works (docs/library.md)"),
+            SyncRole.Local("derived on each device from its feed, links, works and source order"),
             refs = listOf(Ref("media_links", "linkId")),
         ),
 
