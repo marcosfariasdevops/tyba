@@ -91,4 +91,4 @@ test -f "$XDG_DATA_HOME/tyba/tyba.db"
 echo "the app opened its window and made its library"
 
 # why: WebKit's own sandbox needs user namespaces, which Ubuntu's AppArmor refuses on a CI machine; the page here is the check's own
-WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 xvfb-run -a java "$webview" "$tmp/squashfs-root/tyba" page
+WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 xvfb-run -a java "$webview" "$tmp/squashfs-root/tyba"

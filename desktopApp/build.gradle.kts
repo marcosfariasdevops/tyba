@@ -178,6 +178,13 @@ val natives = mapOf(
             "273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452",
             mapOf("libmpv-2.dll" to "mpv-2.dll"),
         ),
+        // why: an extension's WebView opens the system's WebView2 through this loader, which the runtime does not install (#2004); its BSD
+        // licence goes with it
+        Triple(
+            "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4443.33/microsoft.web.webview2.1.0.4443.33.nupkg",
+            "a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b",
+            mapOf("runtimes/win-x64/native/WebView2Loader.dll" to "WebView2Loader.dll", "LICENSE.txt" to "WebView2Loader-LICENSE.txt"),
+        ),
         Triple("${wireproxy}windows_amd64.tar.gz", "bce041ea9fe0f8a3351301dcbe29cdf6a523bb25cf9c62f17ebb5699a8051d0f", mapOf("wireproxy.exe" to "wireproxy.exe")),
     ),
     "macos-arm64" to listOf(
@@ -215,6 +222,7 @@ compose.desktop {
                 "-Djna.library.path=\$APPDIR/resources",
                 "-Dmpv.kmp.native.dir=\$APPDIR/resources",
                 "-Dtyba.wireproxy=\$APPDIR/resources/wireproxy.exe",
+                "-Dtyba.webview2=\$APPDIR/resources/WebView2Loader.dll",
             )
 
             // why: there is no portable libmpv build for macOS to bundle, so the player loads Homebrew's (brew install mpv), whose prefix
