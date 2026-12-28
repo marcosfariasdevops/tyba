@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -15,13 +17,19 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import coil3.ColorImage
+import coil3.Image
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -41,9 +49,21 @@ import coil3.request.transformations
 import coil3.size.Size
 import coil3.toBitmap
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.ArtistCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PostCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testLinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.WorkPoster
 import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +78,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val BLACK = 0xFF000000.toInt()
@@ -90,6 +111,7 @@ class SfwMaskTest : UiTest() {
         "bars" to picture { x, _ -> x / 40 % 2 == 0 },
         "halves" to picture { x, _ -> x < 320 },
         "squares" to picture { x, y -> (x / 90 + y / 90) % 2 == 0 },
+        "small" to encodePng(bitmapOf(160, 90, IntArray(160 * 90) { if (it % 160 / 10 % 2 == 0) WHITE else BLACK })),
         "figure" to picture { x, y -> (x - 320) * (x - 320) + (y - 180) * (y - 180) < 100 * 100 },
     )
 
@@ -244,7 +266,7 @@ class SfwMaskTest : UiTest() {
                 }
             }
         }
-        for (name in pictures.keys) {
+        for (name in pictures.keys - "small") {
             for (frame in frames) {
                 done.clear()
                 shown = name to frame
@@ -266,5 +288,104 @@ class SfwMaskTest : UiTest() {
         }
         assertTrue(spread.all { it <= spread.first() + 2 }, "$spread")
         assertTrue(assertIs<SuccessResult>(loader.execute(ImageRequest.Builder(context).data(url("halves")).build().masked())).image.toBitmap().height <= 64)
+    }
+
+    /** How much of [tag] is black, as half of the bars are and nothing under the mask is but the badge. */
+    private fun ComposeUiTest.black(tag: String): Float {
+        val image = onNodeWithTag(tag, useUnmergedTree = true).captureToImage()
+        val pixels = IntArray(image.width * image.height).also { image.readPixels(it) }
+        return pixels.count { p -> (0..16 step 8).all { p shr it and 0xFF < 16 } } / pixels.size.toFloat()
+    }
+
+    private fun gate(blurred: Boolean) = ContentGate(sfwMode = blurred, style = SfwStyle.BLUR, adultSources = setOf("adult"))
+
+    /** [content], drawn plain and then masked, asks for no plain picture under the mask and shows none in any frame. */
+    private fun neverShowsThePicture(content: @Composable (blurred: Boolean) -> Unit) = runComposeUiTest {
+        var blurred by mutableStateOf(false)
+        val graph = testGraph()
+        setContent { TestHost(graph) { CompositionLocalProvider(LocalContentGate provides gate(blurred)) { Box(Modifier.size(360.dp, 300.dp).testTag("place")) { content(blurred) } } } }
+        waitFor { black("place") > 0.1f }
+        line.value = Line.SLOW
+        asked.clear()
+        mainClock.autoAdvance = false
+        blurred = true
+        repeat(5) {
+            mainClock.advanceTimeByFrame()
+            assertTrue(black("place") < 0.05f, "frame $it while the masked copy is made")
+        }
+        line.value = Line.UP
+        mainClock.autoAdvance = true
+        waitForMask()
+        waitForIdle()
+        assertTrue(black("place") < 0.05f, "the masked copy")
+        assertFalse(asked.any { it.isEmpty() }, "a masked picture is asked for as it is")
+        onAllNodesWithText(SFW_BADGE, useUnmergedTree = true).onFirst().assertExists()
+        blurred = false
+        waitFor { black("place") > 0.1f }
+    }
+
+    @Composable
+    private fun PostOf(vararg images: String) {
+        val graph = remember { testGraph() }
+        PostCard(Post("p", "https://x.example.com/p", images = images.map(::url)), "adult", NoMenu, remember { testLinkEvents(graph) }, {})
+    }
+
+    @Test fun thePictureOfAPostIsMasked() = neverShowsThePicture { PostOf("bars") }
+
+    @Test fun theSeveralPicturesOfAPostAreMasked() = neverShowsThePicture { PostOf("bars", "squares") }
+
+    @Test fun thePosterOfASavedWorkIsMasked() = neverShowsThePicture { WorkPoster(TrackedWork("adult", "w", ContentType.VIDEO, "Work", poster = url("bars"), addedAtMillis = 0, updatedAtMillis = 0), null, it, Modifier.size(200.dp, 300.dp)) }
+
+    @Test fun theUsersOwnCoverOfASavedWorkIsMasked() {
+        val cover = KeptImage("cover") { pictures.getValue("bars") }
+        neverShowsThePicture { WorkPoster(TrackedWork("adult", "w", ContentType.VIDEO, "Work", addedAtMillis = 0, updatedAtMillis = 0), cover, it, Modifier.size(200.dp, 300.dp)) }
+    }
+
+    @Test fun theMaskLeavesThePicturesOfAPostTheirFrames() = runComposeUiTest {
+        var blurred by mutableStateOf(false)
+        val graph = testGraph()
+        line.value = Line.SLOW
+        setContent { TestHost(graph) { CompositionLocalProvider(LocalContentGate provides gate(blurred)) { key(blurred) { PostOf("bars", "small") } } } }
+        fun sizes() = onAllNodesWithTag("post-image", useUnmergedTree = true).fetchSemanticsNodes().map { it.size }
+        val loading = listOf(false, true).map {
+            blurred = it
+            waitForIdle()
+            sizes()
+        }
+        assertEquals(loading[0], loading[1])
+        line.value = Line.UP
+        val loaded = listOf(true, false).map {
+            blurred = it
+            waitFor { sizes().size == 2 && sizes().all { s -> s.width > 0 } }
+            sizes()
+        }
+        assertEquals(loaded[0], loaded[1])
+    }
+
+    @Test fun theMenuOfAMaskedItemAsksForTheMaskedPictureAlone() = runComposeUiTest {
+        val graph = testGraph()
+        val item = PlayItem("adult", "1", ContentType.VIDEO, "Title", "u", "c", "Creator", thumbnail = url("bars"))
+        setContent { TestHost(graph) { CompositionLocalProvider(LocalContentGate provides gate(true)) { ItemMenu(true, {}, item, NoMenu) } } }
+        waitForMask()
+        assertFalse(asked.any { it.isEmpty() })
+    }
+
+    @Test fun aMaskedArtistHasNoPictureAndNoInitial() = runComposeUiTest {
+        var blurred by mutableStateOf(true)
+        val graph = testGraph()
+        setContent { TestHost(graph) { ArtistCard("Name", url("bars"), "adult", blurred) {} } }
+        waitForIdle()
+        assertTrue(asked.isEmpty())
+        onAllNodesWithText("\u2022", useUnmergedTree = true).assertCountEquals(0)
+        blurred = false
+        waitFor { asked.isNotEmpty() }
+    }
+
+    @Test fun aMaskedRequestHasNoPlaceholderThatCouldBeThePicture() {
+        val plain = ImageRequest.Builder(context).data(url("bars")).placeholder(ColorImage()).placeholderMemoryCacheKey("plain").build()
+        for (request in listOf(plain.masked(), plain.newBuilder().placeholder(null as Image?).build().masked())) {
+            assertNull(request.placeholder())
+            assertNull(request.placeholderMemoryCacheKey)
+        }
     }
 }
