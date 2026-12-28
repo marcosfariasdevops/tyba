@@ -30,7 +30,7 @@ class FetchArchiveTest {
         return tree
     }
 
-    private fun zip(): File = served("natives.zip").also { file ->
+    private fun zip(name: String = "natives.zip"): File = served(name).also { file ->
         ZipOutputStream(file.outputStream()).use { zip ->
             members.forEach {
                 zip.putNextEntry(ZipEntry(it))
@@ -69,6 +69,12 @@ class FetchArchiveTest {
     @Test
     fun extractsOnlyTheNamedMembersOfAZip() {
         task(zip()).fetch()
+        assertEquals(listOf("mpv-2.dll" to "content of libmpv-2.dll"), extracted())
+    }
+
+    @Test
+    fun readsANugetPackageAsAZip() {
+        task(zip("natives.1.0.nupkg")).fetch()
         assertEquals(listOf("mpv-2.dll" to "content of libmpv-2.dll"), extracted())
     }
 
