@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -511,8 +512,8 @@ internal fun AvailableRow(a: Available, busy: Boolean, onInstall: () -> Unit) {
 internal fun rowsByFrame(total: Int): Int {
     val scroll = LocalPageScroll.current
     val row = with(LocalDensity.current) { MIN_ROW.roundToPx() }
-    // why: a page left scrolled down gets the rows down to its place at once, or it would jump up
-    var shown by remember { mutableIntStateOf(ROWS_PER_FRAME + Snapshot.withoutReadObservation { scroll?.value ?: 0 } / row) }
+    // why: a page left scrolled down gets the rows that fill it down to its place at once; with fewer, the scroll would jump up and stay there
+    var shown by remember { mutableIntStateOf(Snapshot.withoutReadObservation { firstRows(scroll, row) }) }
     LaunchedEffect(total) {
         while (shown < total) {
             withFrameNanos {}
@@ -520,6 +521,11 @@ internal fun rowsByFrame(total: Int): Int {
         }
     }
     return minOf(shown, total)
+}
+
+private fun firstRows(scroll: ScrollState?, row: Int): Int {
+    if (scroll == null || scroll.value == 0) return ROWS_PER_FRAME
+    return maxOf(ROWS_PER_FRAME, (scroll.value + scroll.viewportSize) / row + 1)
 }
 
 internal const val ROWS_PER_FRAME = 8
