@@ -126,7 +126,8 @@ internal fun HistoryDetails(entry: TranslationHistory, state: TranslationHistory
                 Text(stringResource(SettingsRes.string.ai_history_open_work), textAlign = TextAlign.Center)
             }
             val running = state.again != null && state.again.failure == null
-            FilledTonalButton({ events.translateAgain(entry.id) }, button, enabled = !running, contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm)) { Text(stringResource(CoreRes.string.ai_text_again), textAlign = TextAlign.Center) }
+            // why: what the gate blurs is not sent, also when asked for
+            FilledTonalButton({ events.translateAgain(entry.id) }, button, enabled = !running && !blurred, contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm)) { Text(stringResource(CoreRes.string.ai_text_again), textAlign = TextAlign.Center) }
         }
     }
 }

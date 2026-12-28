@@ -119,12 +119,12 @@ fun rememberAiTexts(source: String, id: String, kind: TextVariantKind, input: Ti
 
 /**
  * A card's title: the translation by AI, else the variant of its source picked in this session, else [title]. What the content gate covers is not
- * sent anywhere. [language] is the one the title is in, where the source said it.
+ * sent anywhere, and [visible] is false where the card is masked for more than the item's own rating. [language] is the one the title is in, where the source said it.
  */
 @Composable
-fun rememberCardText(item: PlayItem, title: String, language: String? = null): CardText {
+fun rememberCardText(item: PlayItem, title: String, language: String? = null, visible: Boolean = true): CardText {
     val key = remember(item.source, item.itemId, item.kind) { titleKey(item) }
-    val translated = rememberShownTitle(key.takeIf { rememberVisibility(item) == ContentVisibility.SHOW }, title, item.workInfo(), language)
+    val translated = rememberShownTitle(key.takeIf { visible && rememberVisibility(item) == ContentVisibility.SHOW }, title, item.workInfo(), language)
     val titles = LocalTitleLanguages.current
     val language = titleLanguageKey(item.source, item.itemId)
     val picked by remember(titles, language) { titles?.pickedTitle(language) ?: flowOf<String?>(null) }.collectAsStateWithLifecycle(null)

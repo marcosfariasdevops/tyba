@@ -268,7 +268,7 @@ internal fun MenuGroup(index: Int, count: Int, content: @Composable ColumnScope.
 private fun MenuHeader(item: PlayItem, creator: String?, blurred: Boolean) {
     val shown = rememberBranded(item)
     val context = LocalPlatformContext.current
-    val title = rememberCardText(item, shown.title).title
+    val title = rememberCardText(item, shown.title, visible = !blurred).title
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Box(Modifier.height(HEADER_ART).aspectRatio(item.cardShape.aspect).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {

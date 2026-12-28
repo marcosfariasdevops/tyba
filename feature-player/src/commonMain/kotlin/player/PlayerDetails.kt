@@ -77,6 +77,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.rated
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
@@ -268,7 +269,7 @@ internal fun SourceLine(n: NowPlaying, channel: PlayerChannel, compact: Boolean,
     val primary = targets.singleOrNull()
     val entry = n.entryRef ?: n.item.entry
     val name = n.item.creatorName
-    val series = rememberSeriesTitle(n.item.copy(contentRating = n.contentRating), entry)
+    val series = rememberSeriesTitle(n.rated(), entry)
     val published = n.detail?.item?.publishedAtMillis?.let { relativeTime(it) }
     val line = if (entry != null) {
         listOfNotNull(series, entry.section?.let { sectionName(Terms.of(n.item.type).section, it) }, published.takeIf { !compact })

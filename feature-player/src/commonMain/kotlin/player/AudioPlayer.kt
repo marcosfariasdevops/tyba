@@ -199,6 +199,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatRemainingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.playingMasked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPerform
@@ -603,6 +604,7 @@ private fun PageMenu(player: PlayerUi, n: NowPlaying, es: EngineState, data: Aud
             if (offersPicture(n)) ItemAction(stringResource(PlayerRes.string.audio_play_video), Icons.Default.Videocam) { controller.setAudioOnly(false) } else null,
             watch?.let { ItemAction(stringResource(CoreRes.string.watch_together), Icons.Default.Group, onClick = it) },
         ),
+        blurred = playingMasked(n),
     )
     if (options) AudioOptions(player, n, es, data, events, sheet = !wide, start = null) { options = false }
 }

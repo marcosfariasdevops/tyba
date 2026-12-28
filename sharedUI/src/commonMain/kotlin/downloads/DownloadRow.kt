@@ -156,7 +156,7 @@ internal fun ItemDownloadRow(e: DownloadEntry, shown: MediaItemUi?, layout: RowL
     val done = e.status == DownloadStatus.DONE
     val who = if (inSeries) e.entry?.let { entryLabel(Terms.of(e.type), it.section, it.number) } else creatorLine(item)
     val play = playAction(e.type.readable) { onPlay(item) }
-    val text = rememberCardText(item, rememberBranded(item).title)
+    val text = rememberCardText(item, rememberBranded(item).title, visible = !blurred)
     RowCard(
         cover = { RowCover(rememberThumbnailCandidates(item), e.type, item.cardShape, e.source, blurred, ui.pinnedThumbnail) },
         title = text.title,
