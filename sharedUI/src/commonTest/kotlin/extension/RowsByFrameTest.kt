@@ -1,8 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -30,10 +39,22 @@ class RowsByFrameTest : UiTest() {
         assertEquals(listOf(3), drawn.distinct())
     }
 
-    @Test fun aPageLeftScrolledDownStartsWithTheRowsDownToItsPlace() = runComposeUiTest {
-        val drawn = mutableListOf<Int>()
-        mainClock.autoAdvance = false
-        setContent { CompositionLocalProvider(LocalPageScroll provides ScrollState(initial = 1_000)) { drawn += rowsByFrame(100) } }
-        assertTrue(drawn.first() > ROWS_PER_FRAME, "started with ${drawn.first()} rows")
+    @Test fun aPageLeftScrolledDownKeepsItsPlaceWhenTheListComesBack() = runComposeUiTest {
+        val scroll = ScrollState(initial = 0)
+        var list by mutableStateOf(false)
+        setContent {
+            CompositionLocalProvider(LocalPageScroll provides scroll) {
+                Column(Modifier.height(700.dp).verticalScroll(scroll)) {
+                    if (list) repeat(rowsByFrame(100)) { Box(Modifier.height(72.dp)) } else Box(Modifier.height(2_000.dp))
+                }
+            }
+        }
+        runOnIdle { scroll.dispatchRawDelta(200f) }
+        waitForIdle()
+        val place = scroll.value
+        assertTrue(place > 0)
+        list = true
+        waitForIdle()
+        assertEquals(place, scroll.value)
     }
 }
