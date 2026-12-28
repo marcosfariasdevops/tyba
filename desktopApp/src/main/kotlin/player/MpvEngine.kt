@@ -63,7 +63,7 @@ class MpvEngine internal constructor(
         fetch = { url, headers, relay -> fetchText(url, headers, network.okHttp(relay)) },
         proxy = proxy,
         bridgeFactory = { headers, relay ->
-            SessionMediaBridge(network.okHttp(relay)) { hop -> requestHeadersFor(hop, headers) }
+            SessionMediaBridge(network.okHttp(relay), { hop -> requestHeadersFor(hop, headers) })
         },
     )
 
@@ -212,7 +212,7 @@ class MpvEngine internal constructor(
         applySubtitleAppearance()
         set("sub-delay", (subtitleDelayMillis / 1000.0).toString())
         val headers = source.headers
-        val sessionBridge = if (headers is ExtensionRequestHeaders) {
+        val sessionBridge = if (headers is ExtensionRequestHeaders || needsBridge(source)) {
             bridgeFactory?.let { create ->
                 create(headers, source.relay).also { mediaBridge = it }
             }
@@ -300,7 +300,18 @@ class MpvEngine internal constructor(
     /** Sets the subtitles that mpv opens with the next file. */
     private fun listSubtitles() {
         cmd("change-list sub-files clr \"\"")
-        (subtitleOrigins.keys + addedSubtitles.map { it.url }).forEach { cmd("change-list sub-files append ${quoted(it)}") }
+        (subtitleOrigins.keys + addedSubtitles.map(::addressOf)).forEach { cmd("change-list sub-files append ${quoted(it)}") }
+    }
+
+    // why: a file the app serves is plain http from its own server, which is mpv's proxy and refuses every other address
+    private fun needsBridge(source: MediaSource) = !port.opensHttps && source.servedBy == null &&
+        (listOfNotNull(source.url, source.audioUrl) + source.subtitles.map { it.url }).any(::isWebUrl)
+
+    /** Where mpv finds [added], a subtitle that came after the load. */
+    private fun addressOf(added: Subtitle): String {
+        val bridge = mediaBridge?.takeIf { isWebUrl(added.url) } ?: return added.url
+        // why: an address the bridge cannot read, or a bridge that just closed, costs this subtitle and not the poll that sends it
+        return runCatching { bridge.url(added.url) }.getOrDefault(added.url)
     }
 
     private fun allowedMediaUrl(url: String): Boolean = mediaBridge?.owns(url) ?: isWebUrl(url)
@@ -420,7 +431,8 @@ class MpvEngine internal constructor(
             else -> durMs
         }
         fun tracksOf(type: String) = tracks.filter { it.type == type }
-        fun sub(t: MpvTrack) = (src.subtitles + addedSubtitles).firstOrNull { it.url == (subtitleOrigins[t.externalFilename] ?: t.externalFilename) }
+        fun sub(t: MpvTrack) = src.subtitles.firstOrNull { it.url == (subtitleOrigins[t.externalFilename] ?: t.externalFilename) }
+            ?: addedSubtitles.firstOrNull { addressOf(it) == t.externalFilename }
 
         // why: mpv titles an external subtitle after its URL's file name ("timedtext?v=…"), so only the source's label counts
         fun label(t: MpvTrack) = if (t.externalFilename == null) t.title else sub(t)?.label
@@ -500,7 +512,7 @@ class MpvEngine internal constructor(
     private fun sendSubtitles(generation: Int) = synchronized(stateLock) {
         // why: under the lock, so a load that begins meanwhile opens its file after this and not before
         if (generation != loadGeneration) return@synchronized
-        unsentSubtitles.forEach { cmd("sub-add ${quoted(it.url)} auto") }
+        unsentSubtitles.forEach { cmd("sub-add ${quoted(addressOf(it))} auto") }
         unsentSubtitles = emptyList()
     }
 

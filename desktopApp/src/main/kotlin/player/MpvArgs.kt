@@ -123,6 +123,10 @@ internal fun hlsRateOf(variants: List<HlsVariant>, maxHeight: Int?): String {
 // tcp, tls and httpproxy stay out: a playlist can name httpproxy too, and it dials the host it is given
 internal const val MPV_PROTOCOLS = "http,https,crypto,data"
 
+// why: without curl FFmpeg opens http itself, over tcp. https stays out, since FFmpeg needs tls and httpproxy for it: the app makes those
+// requests (SessionMediaBridge), as on iOS (MpvRules.kt). No format below opens tcp for a playlist
+internal const val MPV_PROTOCOLS_WITHOUT_CURL = "http,tcp,crypto,data"
+
 // why: FFmpeg's RTSP, RTP and SDP readers are formats, not protocols, so MPV_PROTOCOLS does not stop them: only formats that read through a
 // protocol are here
 private const val MPV_FORMATS = "aac,ac3,aiff,amr,ape,asf,ass,av1,avi,caf,dash,eac3,flac,flv,h264,hevc,hls,live_flv,loas,m4v,matroska,mov,mp3," +
