@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.coverRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import kotlinx.coroutines.flow.Flow
 
 /** A series or comic of a source, with what the source says of it, to join to a work. */
@@ -32,7 +33,7 @@ public interface WorkSourceRepository {
      * fields fill from the one of [other], the tags are united, the notes appended and the earliest start date kept, and the progress is counted
      * over all the sources. The grouping with the own volumes, the cover, and each tracker's id and record come from [other] where [into] has
      * none. What [other] had saved also stays under its own key, out of sight, so [removeSource] gives it back.
-     * False, with nothing written, when the two are not of one content type.
+     * False, with nothing written, when the two are not of one content type, or when one is a film, which is one video and has no entries to match.
      */
     public suspend fun join(into: WorkSourceInfo, other: WorkSourceInfo): Boolean
 
@@ -70,13 +71,13 @@ internal class RoomWorkSourceRepository(
     override fun sources(work: WorkKey): Flow<List<WorkSource>> = dao.observe(work.source, work.seriesId)
 
     override suspend fun join(into: WorkSourceInfo, other: WorkSourceInfo): Boolean {
-        if (into.type != other.type) return false
+        if (into.type != other.type || into.key.isFilm || other.key.isFilm) return false
         write(setOf(into.key, other.key)) { attach(into, other) }
         return true
     }
 
     override suspend fun addSource(home: WorkSourceInfo, source: WorkSourceInfo): Boolean {
-        if (home.type != source.type) return false
+        if (home.type != source.type || home.key.isFilm || source.key.isFilm) return false
         write(setOf(home.key, source.key)) {
             val old = dao.list(source.key.source, source.key.seriesId)
             if (old.any { it.key == home.key }) return@write
