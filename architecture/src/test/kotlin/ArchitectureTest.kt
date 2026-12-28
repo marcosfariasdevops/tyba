@@ -466,8 +466,11 @@ class ArchitectureTest {
 
     /** `paneDirective` is Material's directive with the focus it moves to a page turned off where that would open the keyboard (docs/ui.md). */
     @Test fun paneScaffoldsDoNotOpenTheKeyboard() {
-        // why: Material's own builder and the directive's copy both leave that focus on
-        val turnsFocusOn = Regex("""calculatePaneScaffoldDirective|[dD]irective(\([^\n]*\))?\s*\.copy\(""")
+        // why: Material's builder, constructor, default and copy leave that focus on, and so does a navigator given no directive
+        val turnsFocusOn = Regex(
+            """calculatePaneScaffoldDirective|PaneScaffoldDirective(\.Default\b|\()|[dD]irective(\([^\n]*\))?\s*\.copy\(""" +
+                """|remember(ListDetail|Supporting)PaneScaffoldNavigator(<[^>]*>)?\((?!\s*scaffoldDirective\s*=)""",
+        )
         val found = project.files.filter { f -> mainSets.any { f.path.contains(it) } && f.name != "AdaptiveLayout" }
             .filter { turnsFocusOn.containsMatchIn(it.text.replace(commentsAndStrings, "")) }
             .map { it.name }
