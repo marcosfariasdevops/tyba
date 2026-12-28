@@ -78,7 +78,7 @@ private val PORTRAIT_WIDTH = 56.dp
 internal fun HighlightCard(kind: HighlightKind, work: HighlightEntry, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val fresh = pluralStringResource(kind.newItems, work.newItems, work.newItems)
     val type = work.workType
-    val name = if (type == null) CardText(work.name) else rememberWorkText(work.key.source, work.key.creatorId, work.name, WorkInfo(type, work.avatar), visible = !work.blurred)
+    val name = if (type == null) CardText(work.name) else rememberWorkText(work.key.source, work.key.creatorId, work.name, WorkInfo(type, work.avatar, rating = work.rating), visible = !work.blurred)
     Card(
         onClick,
         modifier.semantics { role = Role.Button }.testTag("feed-highlight-work-${work.key.source}-${work.key.creatorId}"),

@@ -38,6 +38,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.workInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
@@ -121,6 +123,15 @@ internal data class TrackingUiState(
 
     /** What [gate] does with [item]: the stricter of its entry's and its work's. */
     fun visibility(gate: ContentGate, item: ContinueItem): ContentVisibility = maxOf(gate.visibility(item.last), item.work?.let { visibility(gate, it) } ?: ContentVisibility.SHOW)
+
+    /** What the history of translations keeps of the work of [item], with the stricter of the ratings that [visibility] goes by; of [item]'s own entry when it has no work. */
+    fun workInfo(gate: ContentGate, item: ContinueItem): WorkInfo {
+        val last = item.last
+        val work = item.work ?: return last.workInfo()
+        val ratings = listOf(last.contentRating, ratingOf(gate, work)) + listOfNotNull(creatorOf(work)?.let { gate.creatorRating(work.source, it) })
+        val info = if (work.isFilm) last.workInfo() else last.seriesInfo(work.poster)
+        return info.copy(rating = ratings.maxBy { gate.effective(work.source, it, stored = true) })
+    }
 
     /** This state without what [gate] hides; blurred works stay, for their cards to blur. */
     fun shown(gate: ContentGate): TrackingUiState = copy(

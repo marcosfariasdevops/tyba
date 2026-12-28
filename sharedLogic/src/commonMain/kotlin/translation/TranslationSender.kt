@@ -87,9 +87,10 @@ internal class TranslationSender(private val prefs: PrefStore, private val engin
         if (!prefs.reserveTranslation()) return@atOnce false
         val today = dayOf(clock())
         usage.count(today.toString(), provider.id, provider.name, provider.modelName)
-        usage.deleteBefore(today.minus(USAGE_DAYS, DateTimeUnit.DAY).toString())
+        usage.deleteBefore(today.minus(KEPT_DAYS, DateTimeUnit.DAY).toString())
         true
     }
 }
 
-private const val USAGE_DAYS = 90
+/** How many days the history of translations and the count of requests go back. */
+internal const val KEPT_DAYS = 90

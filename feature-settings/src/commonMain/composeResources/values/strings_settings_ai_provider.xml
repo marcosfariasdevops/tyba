@@ -29,6 +29,7 @@
     <string name="ai_provider_name">Name</string>
     <string name="ai_provider_name_hint">What you call it</string>
     <string name="ai_provider_address">API address</string>
+    <string name="ai_provider_http_desktop">On this device the server needs an https:// address. Plain http:// works only in the desktop app</string>
     <string name="ai_provider_alias">Key name</string>
     <string name="ai_provider_alias_hint">Such as Home server</string>
     <string name="ai_provider_key">API key</string>

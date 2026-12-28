@@ -29,6 +29,7 @@
     <string name="ai_provider_name">名称</string>
     <string name="ai_provider_name_hint">你对它的称呼</string>
     <string name="ai_provider_address">API 地址</string>
+    <string name="ai_provider_http_desktop">在此设备上，服务器需要 https:// 地址。http:// 仅可在桌面版应用中使用</string>
     <string name="ai_provider_alias">密钥名称</string>
     <string name="ai_provider_alias_hint">例如“家用服务器”</string>
     <string name="ai_provider_key">API 密钥</string>
