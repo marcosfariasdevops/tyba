@@ -45,7 +45,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -168,6 +167,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneDirective
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchToggle
@@ -866,7 +866,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     // why: the highlights show as Material's supporting pane from the expanded width class, resized on the same anchors as every side pane; the scaffold
     // stays when the groups come and go, while the filter panel takes the side pane and in a narrower window, so the list keeps its state
     SidePaneScaffold(
-        calculatePaneScaffoldDirective(shell.window).copy(maxHorizontalPartitions = if (expandedWindow) 2 else 1, horizontalPartitionSpacerSize = Spacing.sm),
+        paneDirective(shell.window, partitions = if (expandedWindow) 2 else 1, spacer = Spacing.sm),
         if (beside) SidePaneBeside else SidePaneMainOnly,
         "feed-grid",
         if (filtersOpen) "feed-filter-pane" else "feed-highlights-pane",

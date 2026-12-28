@@ -64,7 +64,6 @@ import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.rememberDragToResizeState
 import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
@@ -195,6 +194,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.chapterAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneDirective
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
@@ -260,7 +260,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val s = remember(player, viewModel) { PlayerScreenState(player, scope, { collapseTo.value() }, { viewModel.watchSession }, viewModel::addBookmark) }
     // why: the side panel is the supporting pane of Material's supporting-pane layout: beside the video where the window has room for two panes, a bottom sheet under the video otherwise
     val window = currentWindowAdaptiveInfoV2()
-    val directive = calculatePaneScaffoldDirective(window)
+    val directive = paneDirective(window)
     val multiPane = directive.maxHorizontalPartitions > 1
     val sheetSize = rememberDragToResizeState(DockedEdge.Bottom)
     val panes = rememberSupportingPaneScaffoldNavigator<Nothing>(

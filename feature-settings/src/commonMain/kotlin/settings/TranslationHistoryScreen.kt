@@ -20,7 +20,6 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneDirective
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLanguageName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -149,7 +149,7 @@ private fun HistoryPanes(width: Dp, filtering: Boolean, main: @Composable () -> 
     val card = MaterialTheme.shapes.large
     val colours = MaterialTheme.colorScheme
     SidePaneScaffold(
-        calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2, horizontalPartitionSpacerSize = Spacing.sm),
+        paneDirective(paneAdaptiveInfo(width), partitions = 2, spacer = Spacing.sm),
         SidePaneBeside,
         "history",
         "history-side-pane",
