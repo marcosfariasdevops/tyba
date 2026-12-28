@@ -24,7 +24,12 @@ import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
@@ -271,6 +276,19 @@ globalThis.extension = {
     @Test fun aRelatedWorkOverTheAgeLimitIsHidden() = runComposeUiTest(1300, 1400) {
         relatedOverTheLimit()
         show(joined(), wide = true, gate = ContentGate(max = ContentRating.SUGGESTIVE))
+        await(hasTestTag("related-books.ext"))
+        onNodeWithTag("related-comics.ext").assertDoesNotExist()
+    }
+
+    @Test fun aRelatedSeriesFollowedButNotSavedIsHiddenByItsCachedRating() = runComposeUiTest(1300, 1400) {
+        runBlocking {
+            db.subscriptions().upsert(Subscription("comics.ext", "c", "The Tidewatch Tapes", kind = SubscriptionKind.SERIES))
+            db.channelCache().put(ChannelCacheEntry("comics.ext", "c", "series", """{"id":"c","title":"The Tidewatch Tapes","url":"https://c.test/c","type":"comic","contentRating":"erotica"}""", 0))
+            // why: a follow's type is told by its entries
+            db.feed().upsertAll(listOf(FeedItem("comics.ext", "c-1", "c", "The Tidewatch Tapes", ContentType.COMIC, "Chapter", "https://c.test/1")))
+            db.tracked().upsert(TrackedWork("books.ext", "b", ContentType.BOOK, "The Tidewatch Tapes", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1))
+        }
+        show(joined(), wide = true, gate = ContentGate(max = ContentRating.SUGGESTIVE, followRatings = mapOf(SubKey("comics.ext", "c") to ContentRating.EROTICA)))
         await(hasTestTag("related-books.ext"))
         onNodeWithTag("related-comics.ext").assertDoesNotExist()
     }

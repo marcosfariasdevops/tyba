@@ -4,6 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
@@ -128,6 +132,19 @@ class SuggestionsViewModelTest : UiTest() {
         val vm = viewModel()
         assertEquals(1, vm.listing(1).total)
         graph.prefs.set(MaxContentRatingPref, ContentRating.SAFE)
+        assertEquals(0, vm.listing(0).total)
+    }
+
+    @Test fun aFollowedSeriesThatIsNotSavedCountsByItsCachedRating() = runTest {
+        graph.db.subscriptions().upsert(Subscription("a", "s", "Harbor Lights", kind = SubscriptionKind.SERIES))
+        graph.db.channelCache().put(ChannelCacheEntry("a", "s", "series", """{"id":"s","title":"Harbor Lights","url":"https://a.test/s","type":"comic","contentRating":"erotica"}""", 0))
+        // why: a follow's type is told by its entries
+        graph.db.feed().upsertAll(listOf(FeedItem("a", "a1", "s", "Harbor Lights", ContentType.COMIC, "Chapter", "https://a.test/1")))
+        save("b", "Harbor Lights")
+        graph.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        val vm = viewModel()
+        assertEquals(1, vm.listing(1).total)
+        graph.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
         assertEquals(0, vm.listing(0).total)
     }
 }
