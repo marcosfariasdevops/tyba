@@ -417,6 +417,7 @@ class ArchitectureTest {
         "com.materialkolor" to listOf("ui-core/src/commonMain/kotlin/core/Theme.kt", "ui-core/src/commonMain/kotlin/detail/DetailBackdrop.kt"),
         "com.mikepenz.aboutlibraries" to listOf("feature-settings/src/commonMain/kotlin/settings/AboutSettings.kt"),
         "com.sun.jna" to listOf(
+            "desktopApp/src/main/kotlin/awake/",
             "desktopApp/src/main/kotlin/DesktopDiagnostics.kt",
             "desktopApp/src/main/kotlin/Main.kt",
             "desktopApp/src/main/kotlin/player/",

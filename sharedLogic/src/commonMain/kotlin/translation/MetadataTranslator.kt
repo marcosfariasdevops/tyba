@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TranslationField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TranslationInput
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TranslationPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UNKNOWN_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentLanguageFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
@@ -240,7 +241,7 @@ public class MetadataTranslator internal constructor(
             put(key, idle.copy(status = FieldStatus.OFF))
             return
         }
-        val saved = saved(key.field, input)
+        val saved = saved(key.field, input)?.takeUnless { input.source == UNKNOWN_LANGUAGE && isRead(it.sourceLanguage, rules.policy.kept) }
         if (saved != null) {
             put(key, done(saved))
             return
@@ -250,7 +251,8 @@ public class MetadataTranslator internal constructor(
             put(key, null)
             return
         }
-        val auto = asked || (mode == Mode.AUTO && input.text.length <= rules.longest)
+        // why: text whose language nobody says may be one the person reads, so it is sent only when they ask
+        val auto = asked || (mode == Mode.AUTO && input.source != UNKNOWN_LANGUAGE && input.text.length <= rules.longest)
         val before = fields.value[key]?.takeIf { it.text == input.text && it.language == input.source && it.target == input.target }
         val joined = lock.withLock { pending(Ask(key.field, input)) != null }
         when {
@@ -269,8 +271,8 @@ public class MetadataTranslator internal constructor(
         }
     }
 
-    /** The saved translation of [input], if it was made from its language. */
-    private suspend fun saved(field: TranslatedField, input: TranslationInput): TranslationHistory? = saved(field, input.text, input.target)?.takeIf { it.sourceLanguage == input.source }
+    /** The saved translation of [input], if it was made from its language; a text of no stated language takes the one there is. */
+    private suspend fun saved(field: TranslatedField, input: TranslationInput): TranslationHistory? = saved(field, input.text, input.target)?.takeIf { input.source == UNKNOWN_LANGUAGE || it.sourceLanguage == input.source }
 
     /** Waits for [wanted] while the field shows; one that nobody shows any more and that is not sent yet is dropped. */
     private suspend fun await(key: FieldKey, wanted: Wanted) {

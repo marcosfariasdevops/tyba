@@ -31,7 +31,7 @@ class SessionMediaBridgeTest {
         LocalServer { ex ->
             ex.respond(206, master, mapOf("Content-Range" to "bytes 0-${master.lastIndex}/${master.length}"))
         }.use { upstream ->
-            SessionMediaBridge(OkHttpClient()) { emptyMap() }.use { bridge ->
+            SessionMediaBridge(OkHttpClient(), { emptyMap() }).use { bridge ->
                 val url = bridge.url(upstream.url("/master.m3u8"))
                 val request = Request.Builder().url(url).header("Range", "bytes=0-").build()
                 OkHttpClient().newCall(request).execute().use { response ->
@@ -62,11 +62,12 @@ class SessionMediaBridgeTest {
                 ex.respond(200, "#EXTM3U\nhttps://example.org/video.ts", mapOf("Content-Type" to "text/plain"))
             }
         }.use { upstream ->
-            SessionMediaBridge(OkHttpClient()) { emptyMap() }.use { bridge ->
+            SessionMediaBridge(OkHttpClient(), { emptyMap() }).use { bridge ->
                 val url = bridge.url(upstream.url("/watch"))
                 val head = Request.Builder().url(url).head().build()
                 OkHttpClient().newCall(head).execute().use { assertEquals("1234", it.header("Content-Length")) }
                 assertEquals(originOf(url), originOf(getText(url).substringAfter('\n')))
+                OkHttpClient().newCall(Request.Builder().url(url).build()).execute().use { assertEquals("application/vnd.apple.mpegurl", it.header("Content-Type")) }
             }
         }
     }
@@ -101,6 +102,59 @@ class SessionMediaBridgeTest {
                     assertContentEquals(payload.copyOfRange(10, 20), r.body.bytes())
                 }
                 assertEquals("bytes=10-19", upstream.requests.single().header("Range"))
+            }
+        }
+    }
+
+    /** A file of [payload] whose server answers 403 to a range with no end, as googlevideo.com does; [cut] ends an answer from that byte on. */
+    private fun boundedServer(payload: ByteArray, total: String = "${payload.size}", cut: Int = Int.MAX_VALUE) = LocalServer { ex ->
+        val (from, to) = Regex("bytes=(\\d+)-(\\d*)").matchEntire(ex.header("Range").orEmpty())!!.destructured
+        when {
+            to.isEmpty() && total != "*" -> ex.respond(403, "no")
+
+            from.toInt() >= cut -> ex.respond(404, "gone")
+
+            else -> {
+                val last = minOf(to.toIntOrNull() ?: payload.lastIndex, payload.lastIndex)
+                ex.respond(206, payload.copyOfRange(from.toInt(), last + 1), mapOf("Content-Type" to "video/mp4", "Content-Range" to "bytes $from-$last/$total"))
+            }
+        }
+    }
+
+    private fun SessionMediaBridge.askFrom(url: String, from: Int) = OkHttpClient().newCall(Request.Builder().url(url(url)).header("Range", "bytes=$from-").build()).execute()
+
+    @Test
+    fun `asks for an open range in bounded parts and answers with the whole of it`() {
+        val payload = ByteArray(25) { it.toByte() }
+        boundedServer(payload).use { upstream ->
+            SessionMediaBridge(OkHttpClient(), { emptyMap() }, partBytes = 10).use { bridge ->
+                bridge.askFrom(upstream.url("/v.mp4"), 3).use { r ->
+                    assertEquals(206, r.code)
+                    assertEquals("bytes 3-24/25", r.header("Content-Range"))
+                    assertEquals("22", r.header("Content-Length"))
+                    assertContentEquals(payload.copyOfRange(3, 25), r.body.bytes())
+                }
+                assertEquals(listOf("bytes=3-12", "bytes=13-22", "bytes=23-24"), upstream.requests.map { it.header("Range") })
+            }
+        }
+    }
+
+    @Test
+    fun `a part that does not come leaves the answer short`() {
+        boundedServer(ByteArray(25), cut = 10).use { upstream ->
+            SessionMediaBridge(OkHttpClient(), { emptyMap() }, partBytes = 10).use { bridge ->
+                bridge.askFrom(upstream.url("/v.mp4"), 0).use { r -> assertFailsWith<IOException> { r.body.bytes() } }
+            }
+        }
+    }
+
+    @Test
+    fun `a file of unknown size is asked for as mpv asked`() {
+        val payload = ByteArray(25) { it.toByte() }
+        boundedServer(payload, total = "*").use { upstream ->
+            SessionMediaBridge(OkHttpClient(), { emptyMap() }, partBytes = 10).use { bridge ->
+                bridge.askFrom(upstream.url("/v.mp4"), 0).use { r -> assertContentEquals(payload, r.body.bytes()) }
+                assertEquals("bytes=0-", upstream.requests.last().header("Range"))
             }
         }
     }

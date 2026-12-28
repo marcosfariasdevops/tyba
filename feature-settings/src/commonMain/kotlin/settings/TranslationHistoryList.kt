@@ -109,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLanguageName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_what
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
@@ -352,7 +353,7 @@ private fun EntryRow(entry: TranslationHistory, zone: TimeZone, index: Int, coun
     val blurred = LocalContentGate.current.visibilityOf(entry) != ContentVisibility.SHOW
     val time = localizedTime(Instant.fromEpochMilliseconds(entry.createdAtMillis).toLocalDateTime(zone).time, TextLength.SHORT)
     val field = stringResource(if (entry.isTitle) SettingsRes.string.ai_history_title else SettingsRes.string.ai_history_description)
-    val line = "$field · ${stringResource(SettingsRes.string.ai_history_pair, languageName(entry.sourceLanguage), languageName(entry.targetLanguage))}"
+    val line = "$field · ${stringResource(SettingsRes.string.ai_history_pair, sourceLanguageName(entry.sourceLanguage), languageName(entry.targetLanguage))}"
     SegmentedListItem(
         onClick = onOpen,
         // why: Material gives a list of one its small corners, as if it had neighbours

@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLanguageName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_history
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_usage
@@ -199,7 +200,7 @@ private fun ClearDialog(total: Int, onClear: () -> Unit, onDismiss: () -> Unit) 
 @Composable
 private fun DeleteDialog(entry: TranslationHistory, onDelete: () -> Unit, onDismiss: () -> Unit) = ConfirmDialog(
     title = stringResource(SettingsRes.string.ai_history_delete_confirm),
-    text = stringResource(if (entry.isTitle) SettingsRes.string.ai_history_delete_title_body else SettingsRes.string.ai_history_delete_description_body, languageName(entry.sourceLanguage)),
+    text = stringResource(if (entry.isTitle) SettingsRes.string.ai_history_delete_title_body else SettingsRes.string.ai_history_delete_description_body, sourceLanguageName(entry.sourceLanguage)),
     confirmLabel = stringResource(SettingsRes.string.ai_history_delete),
     onConfirm = onDelete,
     onDismiss = onDismiss,

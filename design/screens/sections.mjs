@@ -1,8 +1,8 @@
 // Approved: the list of sections of Settings and Library as thick rows in groups that read as cards
 import { mediaIcons } from "./access.mjs";
 
-export function sections(H) {
-  const P = H.P;
+// The list of sections and the window around it, for every page of Settings and Library
+export function sectionList(H) {
   Object.assign(H.I, mediaIcons, {
     sync: "M19 8a8 8 0 0 0-14-1M5 16a8 8 0 0 0 14 1M5 3v4h4M19 21v-4h-4",
     devices: "M3 5h16v3M3 5v11h9M2 19h10M15 10h7v10h-7z",
@@ -34,7 +34,6 @@ export function sections(H) {
     });
     return y - L.gap + L.group;
   };
-  const head = (p, t, x, y) => H.text(p, t, x, y, 14, 500, "onSurfaceVariant", { lh: 20 });
 
   const CATS = [
     [
@@ -59,6 +58,23 @@ export function sections(H) {
       ["info", "About & diagnostics", "Version, changelog, logs"],
     ],
   ];
+  // The window: the list stands on the window's own background beside the rail, and the open section is the only card
+  const win = (name, x, y, sel, listWidth) => {
+    const [f, l] = H.sx(name, x, y, sel, listWidth);
+    l.name = "sections pane";
+    l.fills = [];
+    const left = 96 + listWidth + 8,
+      d = H.box(f, "detail pane", left, 8, 1272 - left, 784, "surface", 16);
+    d.clipContent = true;
+    return [l, d];
+  };
+  return { TINTS, CATS, group, win };
+}
+
+export function sections(H) {
+  const P = H.P;
+  const { TINTS, CATS, group, win } = sectionList(H);
+  const head = (p, t, x, y) => H.text(p, t, x, y, 14, 500, "onSurfaceVariant", { lh: 20 });
   const LIB = [
     [
       "Media",
@@ -87,17 +103,6 @@ export function sections(H) {
     ],
     ["Tags", [["tag", "Cozy", "2"]]],
   ];
-
-  // The window: the list stands on the window's own background beside the rail, and the open section is the only card
-  const win = (name, x, y, sel, listWidth) => {
-    const [f, l] = H.sx(name, x, y, sel, listWidth);
-    l.name = "sections pane";
-    l.fills = [];
-    const left = 96 + listWidth + 8,
-      d = H.box(f, "detail pane", left, 8, 1272 - left, 784, "surface", 16);
-    d.clipContent = true;
-    return [l, d];
-  };
   const set = (p, x, y, w, t, s, on, corners) => {
     const c = H.box(p, "setting/" + t, x, y, w, 72, "surfaceContainer", corners);
     H.text(c, t, 20, 12, 16, 500, "onSurface", { lh: 24 });

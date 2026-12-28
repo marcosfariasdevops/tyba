@@ -82,6 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLanguageName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_again
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_again_failed
@@ -153,7 +154,7 @@ private fun Texts(entry: TranslationHistory, blurred: Boolean) = Column(vertical
     val both = shown == Compared.BOTH
     if (shown != Compared.TRANSLATION) {
         TextCard(
-            stringResource(CoreRes.string.ai_text_original_in, languageName(entry.sourceLanguage)),
+            stringResource(CoreRes.string.ai_text_original_in, sourceLanguageName(entry.sourceLanguage)),
             entry.sourceText,
             entry.isTitle,
             blurred,
