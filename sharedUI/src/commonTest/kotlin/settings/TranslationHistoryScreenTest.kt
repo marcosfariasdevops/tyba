@@ -256,6 +256,7 @@ class TranslationHistoryScreenTest : UiTest() {
         onNodeWithTag("history-details").assertIsDisplayed()
         onAllNodesWithText("Title 1").assertCountEquals(0)
         onAllNodesWithText("Original 1").assertCountEquals(0)
+        onNodeWithText("Translate again").assertIsNotEnabled()
     }
 
     @Test fun aHistoryTheGateHidesWholeSaysWhy() = phone {

@@ -1,9 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,7 +19,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
@@ -24,14 +29,19 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.UpNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
@@ -55,6 +65,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.ItemDownloadRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.RowEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.RowLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.ComicWorkCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.HighlightCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayer
@@ -78,7 +91,9 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -94,12 +109,16 @@ import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 /** docs/ui.md, text translated by AI: every place that names a work or what plays, besides the cards and pages of AiTranslationTest. */
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class AiNamesTest : UiTest() {
+    /** What was sent to be translated, one entry a request. */
+    private val asked = MutableStateFlow(emptyList<String>())
+
     /** Answers each text with "<text> PT", also in a list. */
     private val http = HttpClient(MockEngine) {
         followRedirects = false
         engine {
             addHandler { request ->
                 val text = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject.getValue("messages").jsonArray.last().jsonObject.getValue("content").jsonPrimitive.content
+                asked.update { it + text }
                 val reply = if (text.startsWith("[")) Json.encodeToString(Json.decodeFromString<List<String>>(text).map { "$it PT" }) else "$text PT"
                 respond("""{"model":"m1","choices":[{"message":{"content":${JsonPrimitive(reply)}}}]}""")
             }
@@ -116,9 +135,52 @@ class AiNamesTest : UiTest() {
         it.get<TranslationProviders>().save(ProviderDraft(name = "Home server", baseUrl = "http://127.0.0.1:11434/v1", model = "m1"))
         it.db.textVariants().upsert(TextVariant("c.ext", "m", "en", "Lighthouse", null, 0, TextVariantKind.SERIES))
         it.db.textVariants().upsert(TextVariant("c.ext", "e1", "en", "Low water", null, 0))
+        it.db.textVariants().upsert(TextVariant("c.ext", "e2", "en", "Ebb tide", null, 0))
     }
 
     private fun ComposeUiTest.waitForText(text: String) = waitUntilAtLeastOneExists(hasText(text, substring = true) or hasContentDescription(text, substring = true), 10_000)
+
+    /** That [content], which SFW mode masks, sends no text once it is as [open] leaves it, while a card that shows after it is translated. */
+    private fun ComposeUiTest.assertNotSent(graph: TestGraph, open: () -> Unit = {}, content: @Composable () -> Unit) {
+        var next by mutableStateOf(false)
+        setContent {
+            TestHost(graph) {
+                CompositionLocalProvider(LocalContentGate provides ContentGate(sfwMode = true, style = SfwStyle.BLUR)) {
+                    Column {
+                        if (next) MediaRow(MediaItemUi(item.copy(itemId = "e2", title = "Ebb tide", entry = null)), testItemActions(graph).menuEvents(), {})
+                        Box(Modifier.weight(1f)) { content() }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        open()
+        // why: longer than a title has to stay on screen before it is sent
+        mainClock.advanceTimeBy(2_000)
+        waitForIdle()
+        next = true
+        waitForText("Ebb tide PT")
+        assertEquals(emptyList(), asked.value.filter { "Low water" in it || "Lighthouse" in it })
+    }
+
+    @Test fun thePageOfWhatPlaysGoesByTheStricterRating() = runComposeUiTest(900, 1600) {
+        val graph = graph()
+        val sent = Item("e1", ContentType.VIDEO, "Low water", "https://c.test/e1", textLanguage = "en", contentRating = ContentRating.SAFE)
+        assertNotSent(graph) { OpenVideoDetails(graph, NowPlaying(item.copy(contentRating = ContentRating.EROTICA), loading = false, detail = Detail(sent))) }
+    }
+
+    @Test fun theMenuOfWhatPlaysGoesByTheStricterRating() = runComposeUiTest(900, 1600) {
+        val graph = graph()
+        val sent = Item("e1", ContentType.VIDEO, "Low water", "https://c.test/e1", textLanguage = "en", contentRating = ContentRating.EROTICA)
+        assertNotSent(graph, open = { onNodeWithContentDescription("More options").performClick() }) { OpenVideoDetails(graph, NowPlaying(item, loading = false, detail = Detail(sent))) }
+    }
+
+    @Test fun aDownloadMaskedWithItsSeriesIsNotSentNorByItsMenu() = runComposeUiTest(420, 900) {
+        val graph = graph()
+        val download = DownloadEntry("c.ext", "e1", ContentType.VIDEO, "Low water", "https://c.test/e1", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, createdAtMillis = 1, entry = item.entry, contentRating = ContentRating.SAFE)
+        val events = RowEvents({}, {}, {}, { _, _ -> }, {}, testItemActions(graph).menuEvents())
+        assertNotSent(graph, open = { onNodeWithContentDescription("More").performClick() }) { ItemDownloadRow(download, null, RowLayout(labelled = false), events, {}, inSeries = true, seriesBlurred = true) }
+    }
 
     @Test fun historyKeepsTheWorkOfACard() = runComposeUiTest(420, 1200) {
         val graph = graph()
