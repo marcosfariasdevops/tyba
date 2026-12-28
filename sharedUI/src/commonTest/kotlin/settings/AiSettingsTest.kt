@@ -22,7 +22,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
-import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
@@ -49,8 +48,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.koin.dsl.module
 import kotlin.test.Test
-import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** docs/ui.md, Settings › Artificial intelligence: what the page says while AI is off, before there is a provider and after, and the pages it opens. */
 @OptIn(ExperimentalTestApi::class)
@@ -67,6 +67,12 @@ class AiSettingsTest : UiTest() {
     private fun ComposeUiTest.waitFor(text: String) = waitUntilAtLeastOneExists(hasText(text, substring = true), 5_000)
 
     private fun ComposeUiTest.open(row: String) = onNode(hasText(row) and hasClickAction()).performScrollTo().performClick()
+
+    /** Presses a button of a dialog, which does not scroll. */
+    private fun ComposeUiTest.answer(button: String) {
+        onNode(hasText(button) and hasClickAction()).performClick()
+        waitForIdle()
+    }
 
     private fun ComposeUiTest.absent(text: String) = onAllNodes(hasText(text, substring = true)).assertCountEquals(0)
 
@@ -117,8 +123,39 @@ class AiSettingsTest : UiTest() {
         onNode(hasText("What to translate") and hasText("Needs a provider")).assertIsNotEnabled()
         listOf("Your own server", "Outside service", "Languages").forEach { onNode(hasText(it) and hasClickAction()).assertIsEnabled() }
         absent("Privacy and saved text")
+    }
+
+    @Test fun aKindOfProviderOpensItsFormAndBackLeavesItForTheChoice() = runComposeUiTest(390, 1200) {
+        val graph = testGraph()
+        graph.prefs.set(AiEnabledPref, true)
+        show(graph)
+        listOf("Your own server" to false, "Outside service" to true).forEach { (kind, asks) ->
+            waitFor("Where should text be translated?")
+            open(kind)
+            waitFor("API address")
+            onAllNodes(hasText("Send text to this service")).assertCountEquals(if (asks) 1 else 0)
+            onNodeWithContentDescription("Back").performClick()
+        }
+        waitFor("Where should text be translated?")
+    }
+
+    @Test fun theFirstProviderIsListedOnceSaved() = runComposeUiTest(390, 1200) {
+        val graph = testGraph()
+        graph.prefs.set(AiEnabledPref, true)
+        show(graph)
+        waitFor("Where should text be translated?")
         open("Your own server")
-        waitUntilDoesNotExist(hasText("Where should text be translated?"), 5_000)
+        waitFor("API address")
+        listOf("Name" to "Home", "API address" to "http://127.0.0.1:11434/v1").forEach { (field, text) -> onNode(hasText(field) and hasSetTextAction()).performScrollTo().performTextInput(text) }
+        onNodeWithContentDescription("Choose the model").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("ai-provider-model-name").performTextInput("m1")
+        answer("Use")
+        answer("Save")
+        waitFor("Add provider")
+        onNodeWithContentDescription("Back").performClick()
+        waitFor("What to translate")
+        absent("Where should text be translated?")
     }
 
     @Test fun eachRowSumsUpItsPage() = runComposeUiTest(390, 1200) {
@@ -206,9 +243,19 @@ class AiSettingsTest : UiTest() {
         waitFor("Waiting for your permission")
         open("Privacy and saved text")
         waitFor("Only the text to translate and its languages are sent.")
-        onNode(hasText("Nothing goes to example.org until you allow it")).performClick()
+        val allowed = suspend { graph.get<TranslationProviders>().saved.first().single().allowedAtMillis != null }
+        val switch = onNode(hasText("Nothing goes to example.org until you allow it"))
+        switch.performClick()
+        waitFor("Send text to example.org?")
+        answer("Not now")
+        assertFalse(allowed())
+        switch.performClick()
+        answer("Allow")
         waitFor("Allowed on")
-        assertNotNull(graph.get<TranslationProviders>().saved.first().single().allowedAtMillis)
+        assertTrue(allowed())
+        onNode(hasText("Router")).performClick()
+        waitFor("Nothing goes to example.org until you allow it")
+        assertFalse(allowed())
         onNode(hasText("Clear saved text")).assertIsNotEnabled()
     }
 }
