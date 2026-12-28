@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.library
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
@@ -9,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
@@ -17,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -44,7 +47,7 @@ class SuggestionsViewModelTest : UiTest() {
 
     private val graph = testGraph()
 
-    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = SuggestionsViewModel(
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle(), graph: TestGraph = this.graph) = SuggestionsViewModel(
         handle,
         graph.get(),
         graph.get(),
@@ -146,5 +149,23 @@ class SuggestionsViewModelTest : UiTest() {
         assertEquals(1, vm.listing(1).total)
         graph.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
         assertEquals(0, vm.listing(0).total)
+    }
+
+    @Test fun anUnratedWorkOfABuiltInSourceCountsAsItsOwnChannelDoes() = runTest {
+        val own = FakeBuiltInSources("@own").apply { sources.value = listOf(listed("calm"), listed("night", Audience.ADULT)) }
+        val graph = testGraph(builtInSources = listOf(own))
+        suspend fun pair(seriesId: String, title: String) {
+            graph.db.tracked().upsert(TrackedWork("@own", seriesId, ContentType.COMIC, title, addedAtMillis = 1, updatedAtMillis = 1))
+            graph.db.tracked().upsert(TrackedWork("b", title, ContentType.COMIC, title, addedAtMillis = 1, updatedAtMillis = 1))
+        }
+        pair("calm:1", "Harbor Lights")
+        pair("night:1", "Paper Moon")
+        // why: a followed series that is not saved goes by its cached header, though its channel is general
+        graph.db.subscriptions().upsert(Subscription("@own", "calm:2", "Glass Orchard", kind = SubscriptionKind.SERIES))
+        graph.db.channelCache().put(ChannelCacheEntry("@own", "calm:2", "series", """{"id":"calm:2","title":"Glass Orchard","url":"https://own.test/2","type":"comic","contentRating":"erotica"}""", 0))
+        graph.db.feed().upsertAll(listOf(FeedItem("@own", "o1", "calm:2", "Glass Orchard", ContentType.COMIC, "Chapter", "https://own.test/o1")))
+        graph.db.tracked().upsert(TrackedWork("b", "g", ContentType.COMIC, "Glass Orchard", addedAtMillis = 1, updatedAtMillis = 1))
+        val vm = viewModel(graph = graph)
+        assertEquals(listOf("Harbor Lights"), vm.listing(1).titles())
     }
 }

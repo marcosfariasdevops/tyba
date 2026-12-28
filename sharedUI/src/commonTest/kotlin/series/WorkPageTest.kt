@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -21,10 +22,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
@@ -34,7 +35,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentGateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
@@ -280,10 +283,9 @@ globalThis.extension = {
         onNodeWithTag("related-comics.ext").assertDoesNotExist()
     }
 
-    @Test fun aRelatedSeriesFollowedButNotSavedIsHiddenByItsCachedRating() = runComposeUiTest(1300, 1400) {
+    @Test fun aRelatedSeriesFollowedButNotSavedIsHiddenByItsStoredRating() = runComposeUiTest(1300, 1400) {
         runBlocking {
             db.subscriptions().upsert(Subscription("comics.ext", "c", "The Tidewatch Tapes", kind = SubscriptionKind.SERIES))
-            db.channelCache().put(ChannelCacheEntry("comics.ext", "c", "series", """{"id":"c","title":"The Tidewatch Tapes","url":"https://c.test/c","type":"comic","contentRating":"erotica"}""", 0))
             // why: a follow's type is told by its entries
             db.feed().upsertAll(listOf(FeedItem("comics.ext", "c-1", "c", "The Tidewatch Tapes", ContentType.COMIC, "Chapter", "https://c.test/1")))
             db.tracked().upsert(TrackedWork("books.ext", "b", ContentType.BOOK, "The Tidewatch Tapes", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1))
@@ -291,6 +293,17 @@ globalThis.extension = {
         show(joined(), wide = true, gate = ContentGate(max = ContentRating.SUGGESTIVE, followRatings = mapOf(SubKey("comics.ext", "c") to ContentRating.EROTICA)))
         await(hasTestTag("related-books.ext"))
         onNodeWithTag("related-comics.ext").assertDoesNotExist()
+    }
+
+    @Test fun anUnratedRelatedWorkOfABuiltInSourceCountsAsItsOwnChannelDoes() = runComposeUiTest(1300, 1400) {
+        val own = FakeBuiltInSources("@own").apply { sources.value = listOf(listed("calm"), listed("night", Audience.ADULT)) }
+        runBlocking {
+            for (id in listOf("calm:c", "night:c")) db.tracked().upsert(TrackedWork("@own", id, ContentType.COMIC, "The Tidewatch Tapes", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1))
+        }
+        val channels = own.sources.value + own.sources.value.last().copy(sourceId = null)
+        show(joined(), wide = true, gate = contentGateOf(ContentRating.SUGGESTIVE, sfwMode = false, SfwStyle.HIDE, channels))
+        await(hasTestTag("related-@own"))
+        onAllNodesWithTag("related-@own").assertCountEquals(1)
     }
 
     @Test fun aRelatedWorkThatSfwModeBlursDoesNotSayItsTitle() = runComposeUiTest(1300, 1400) {
