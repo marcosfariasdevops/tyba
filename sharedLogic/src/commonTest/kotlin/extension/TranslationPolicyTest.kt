@@ -52,7 +52,17 @@ class TranslationPolicyTest {
     fun requiresOptInAndKnownLanguages() {
         assertNull(policy.copy(enabled = false).input(field))
         for (target in listOf(ORIGINAL_TEXT, "", "und", "unknown", "123")) assertNull(policy.copy(target = target).input(field))
-        for (language in listOf(null, " ", "und", "123", "unknown", "fr--CA", "zxx")) assertNull(policy.input(TranslationField("Bonjour", language)))
+        for (language in listOf("123", "unknown", "fr--CA", "zxx")) assertNull(policy.input(TranslationField("Bonjour", language)))
         assertNull(policy.input(TranslationField(" ", "fr")))
+        assertNull(policy.input(TranslationField(" ", null)))
+    }
+
+    @Test
+    fun textWhoseLanguageNobodySaysCanStillBeTranslated() {
+        for (language in listOf(null, " ", "und")) assertEquals(TranslationInput("Bonjour", "und", "pt-BR"), policy.input(TranslationField("Bonjour", language)))
+        assertEquals(TranslationInput("こんにちは", "und", "pt-BR"), policy.input(TranslationField("Bonjour", null, "こんにちは")))
+        assertNull(policy.input(TranslationField("Bonjour", null, "こんにちは", "en")))
+        assertNull(policy.input(TranslationField("Bonjour", null, availableLanguages = listOf("pt"))))
+        assertNull(policy.copy(enabled = false).input(TranslationField("Bonjour", null)))
     }
 }

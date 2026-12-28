@@ -157,22 +157,37 @@ class MetadataTranslatorTest {
         graph.end()
     }
 
-    @Test fun nothingIsAskedWhileOffOrForAKeptLanguageAnUnknownOneOrTelegram() = runTest {
+    @Test fun nothingIsAskedWhileOffOrForAKeptLanguageOrTelegram() = runTest {
         val model = Model(this)
         val graph = graph(model)
         val translator = graph.translator
         show(graph, "t", source = TELEGRAM_SOURCE)
         show(graph, "t", source = "$TELEGRAM_SOURCE#1")
         launch(UnconfinedTestDispatcher(testScheduler)) { translator.watch(title("kept")) { FieldText("Título", "pt") } }
-        launch(UnconfinedTestDispatcher(testScheduler)) { translator.watch(title("unknown")) { FieldText("Title", null) } }
         // the last one to be asked for says that the others had their turn
         show(graph, "1")
         translator.await(title("1"), FieldStatus.DONE)
         assertEquals(listOf("Title 1"), model.asked)
-        listOf(title("t", TELEGRAM_SOURCE), title("kept"), title("unknown")).forEach { assertNull(translator.stateNow(it)) }
+        listOf(title("t", TELEGRAM_SOURCE), title("kept")).forEach { assertNull(translator.stateNow(it)) }
         graph.prefs.set(AiEnabledPref, false)
         translator.state(title("1")).first { it == null }
         assertEquals(false, translator.available.first { !it })
+        coroutineContext[Job]?.children?.forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun textWithNoStatedLanguageWaitsForAPress() = runTest {
+        val model = Model(this)
+        val graph = graph(model)
+        val translator = graph.translator
+        val shown = launch(UnconfinedTestDispatcher(testScheduler)) { translator.watch(title("unknown")) { FieldText("Title unknown", null) } }
+        assertEquals("und", translator.await(title("unknown"), FieldStatus.OFFERED).language)
+        show(graph, "1")
+        translator.await(title("1"), FieldStatus.DONE)
+        assertEquals(listOf("Title 1"), model.asked)
+        translator.translate(title("unknown"), "Title unknown")
+        assertEquals("Title unknown pt", translator.await(title("unknown"), FieldStatus.DONE).shown)
+        shown.cancel()
         coroutineContext[Job]?.children?.forEach { it.cancel() }
         graph.end()
     }
