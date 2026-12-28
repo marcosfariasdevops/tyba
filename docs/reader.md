@@ -134,7 +134,7 @@ flowchart LR
 
 Open **Read aloud** from the top bar, or its More options, to start at the current sentence, change the speed, or set a sleep timer. The reader highlights the sentence and follows it through the book. Pausing and resuming restarts the current sentence. Choose the end of the current chapter or 15, 30, or 60 minutes for the timer.
 
-Read aloud uses an installed offline Android voice for the book’s language, or the device language when the book has none. It continues with the screen locked and offers play, pause and stop in the media notification. Starting read aloud pauses Tyba’s media player. If another app or Tyba’s player takes over the audio, resume read aloud manually. Closing the book stops playback.
+Read aloud uses an installed offline Android voice for the book’s language, or the device language when the book has none. It continues with the screen locked and offers play, pause and stop in the media notification, which does not name a book that [SFW mode](player.md#what-plays-under-the-content-gate) masks. Starting read aloud pauses Tyba’s media player. If another app or Tyba’s player takes over the audio, resume read aloud manually. Closing the book stops playback.
 
 ### Watch together
 

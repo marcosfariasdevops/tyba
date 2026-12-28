@@ -151,7 +151,7 @@ internal class RoomPlaylistRepository(
         val checkedAt = checked.associate { it.key to it.value }
         ps.map { p ->
             val items = byList[p.id].orEmpty()
-            PlaylistSummary(p.checked(checkedAt[CHECKED_PREFIX + p.id]), items.size, items.sortedBy { it.position }.take(PREVIEW_COUNT))
+            PlaylistSummary(p.checked(checkedAt[CHECKED_PREFIX + p.id]), items.size, items.sortedBy { it.position }.take(PREVIEW_COUNT), items)
         }
     }.onStart { ensureBuiltins() }
 

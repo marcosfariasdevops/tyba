@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkClaim
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolution
@@ -77,6 +78,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.link_open_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.link_open_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.link_play
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.link_playlist
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -309,13 +311,17 @@ fun LinkedText(
             )
         }
         menuItem?.let { item ->
+            // why: a tapped link opens its menu under Hide too, which then names the video no more than under Blur
+            val masked = rememberVisibility(item) != ContentVisibility.SHOW
+            val play = if (masked) stringResource(CoreRes.string.player_play) else stringResource(CoreRes.string.link_play, item.title.take(60))
             Box(Modifier.offset { IntOffset(menuAt.x.toInt(), menuAt.y.toInt()) }) {
                 ItemMenu(
                     menuOpen,
                     { menuOpen = false },
                     item,
                     menu,
-                    extra = listOf(ItemAction(stringResource(CoreRes.string.link_play, item.title.take(60)), Icons.Default.PlayArrow) { onPlay(item) }),
+                    extra = listOf(ItemAction(play, Icons.Default.PlayArrow) { onPlay(item) }),
+                    blurred = masked,
                 )
             }
         }

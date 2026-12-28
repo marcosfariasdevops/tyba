@@ -5,6 +5,7 @@ import androidx.room.execSQL
 import androidx.room.immediateTransaction
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
@@ -324,7 +325,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     /** The rows that await the user's review (docs/library.md), by type, oldest entry first; empty when none. */
     public fun review(): kotlinx.coroutines.flow.Flow<List<ReviewRow>> = dao.observeReview().map { entries ->
-        entries.mapNotNull { e -> typeOfTable[e.tbl]?.let { ReviewRow(it, RowKey(e.tbl, e.pk), e.device, label(e.row) ?: e.pk) } }
+        entries.mapNotNull { e -> typeOfTable[e.tbl]?.let { reviewRow(it, e) } }
     }
 
     /**
@@ -747,18 +748,33 @@ public data class RowKey(val table: String, val pk: String)
 /**
  * A row this device could not tell was deleted elsewhere after its [type] was off past the tombstone lifetime (docs/library.md): kept here and not
  * sent until the user restores or deletes it. [device] wrote it last (this device's id, or a third device's); [label] names it for the list.
+ * A row about something of a [source] says so for the content gate, with the [rating] it stores and the channel or series it is of ([refId]); one a person made, such as a group, has none.
  */
-public data class ReviewRow(val type: SyncType, val key: RowKey, val device: String, val label: String)
+public data class ReviewRow(val type: SyncType, val key: RowKey, val device: String, val label: String, val source: String? = null, val rating: ContentRating? = null, val refId: String? = null)
 
 private val typeOfTable: Map<String, SyncType> = Tables.byType.flatMap { (type, tables) -> tables.map { it to type } }.toMap()
 
 private val labelKeys = listOf("title", "name", "creatorName", "url", "key", "itemId", "id")
 
-/** A readable name for a logged row: its first non-blank title-like column; null when it has none. */
-private fun label(row: String?): String? {
-    val o = row?.let { runCatching { rowParser.parseToJsonElement(it).jsonObject }.getOrNull() } ?: return null
-    return labelKeys.firstNotNullOfOrNull { k -> (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } }
+private val refKeys = listOf("creatorId", "seriesId", "refId")
+
+/** [entry] for the list, named by its first non-blank title-like column, else by its key. */
+private fun reviewRow(type: SyncType, entry: SyncLogEntry): ReviewRow {
+    val row = entry.row?.let { runCatching { rowParser.parseToJsonElement(it).jsonObject }.getOrNull() }
+    fun text(column: String) = (row?.get(column) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    return ReviewRow(
+        type,
+        RowKey(entry.tbl, entry.pk),
+        entry.device,
+        labelKeys.firstNotNullOfOrNull(::text) ?: entry.pk,
+        text("source") ?: text("remoteSource"),
+        text("contentRating")?.let(::storedRating),
+        refKeys.firstNotNullOfOrNull(::text),
+    )
 }
+
+// why: a rating this app does not know counts as the strictest, as wherever one is read
+private fun storedRating(name: String): ContentRating = ContentRating.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: ContentRating.PORNOGRAPHIC
 
 // why: a peer's timestamp raises this device's clock for good, so one far in the future would make every later local edit lose
 internal const val MAX_FUTURE_MILLIS: Long = 24L * 60 * 60 * 1000

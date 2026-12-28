@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.spanMillis
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
@@ -63,11 +65,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookmarkRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GatedTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButtonStyle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistHeader
@@ -80,9 +84,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.bookmarkSpot
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rowThumbnailWidth
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.CollectionCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.CollectionRow
@@ -98,6 +104,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -108,14 +115,31 @@ private fun channelName(c: BookmarkChannel) = c.name ?: stringResource(Res.strin
 @Composable
 private fun channelLine(c: BookmarkChannel) = pluralStringResource(Res.plurals.bookmarks_count, c.count, c.count) + " · " + pluralStringResource(Res.plurals.bookmarks_items, c.items.size, c.items.size)
 
+/** How the gate shows a channel: blurred as soon as one of its items is, as its creator is theirs. */
+@Composable
+private fun isBlurred(c: BookmarkChannel): Boolean {
+    val gate = LocalContentGate.current
+    return remember(c, gate) { c.items.any { gate.visibility(it.item) == ContentVisibility.BLUR } }
+}
+
+/** The items that stand for [c] in its mosaic; one the gate blurs is left out. */
+@Composable
+private fun mosaicItems(c: BookmarkChannel): List<PlayItem> {
+    val gate = LocalContentGate.current
+    return remember(c, gate) { c.items.map { it.item }.filter { gate.visibility(it) == ContentVisibility.SHOW }.take(3) }
+}
+
 /** A channel in Library › Bookmarks, as a playlist card or row: its latest items' mosaic with the bookmark count. */
 @Composable
 internal fun BookmarkChannelCard(c: BookmarkChannel, list: Boolean, onClick: () -> Unit) {
-    val name = channelName(c)
+    val blurred = isBlurred(c)
+    val name = channelName(c).let { if (blurred) it.masked() else it }
     val line = channelLine(c)
+    val description = "${if (blurred) stringResource(CoreRes.string.sfw_blurred) else name}, $line"
+    val shown = mosaicItems(c)
     val art = @Composable { m: Modifier ->
         Box(m) {
-            Mosaic(c.items.take(3).map { it.item.thumbnail }, Icons.Default.Flag, Modifier.fillMaxSize(), c.items.take(3).map { it.item.source })
+            Mosaic(shown.map { it.thumbnail }, Icons.Default.Flag, Modifier.fillMaxSize(), shown.map { it.source })
             Badge(Alignment.BottomEnd) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     BadgeIcon(Icons.Default.Flag, null)
@@ -125,9 +149,9 @@ internal fun BookmarkChannelCard(c: BookmarkChannel, list: Boolean, onClick: () 
         }
     }
     if (list) {
-        CollectionRow(name, line, "$name, $line", onClick, modifier = Modifier.testTag("bookmark-channel-card"), art = art)
+        CollectionRow(name, line, description, onClick, modifier = Modifier.testTag("bookmark-channel-card"), art = art, blurred = blurred)
     } else {
-        CollectionCard(name, line, "$name, $line", onClick, modifier = Modifier.testTag("bookmark-channel-card"), art = art)
+        CollectionCard(name, line, description, onClick, modifier = Modifier.testTag("bookmark-channel-card"), art = art, blurred = blurred)
     }
 }
 
@@ -189,7 +213,9 @@ private fun BookmarkItemsList(
     onOpen: (BookmarkGroup) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val name = channelName(c)
+    val blurred = isBlurred(c)
+    val name = channelName(c).let { if (blurred) it.masked() else it }
+    val shown = mosaicItems(c)
     val layout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(LibraryRoute, gridState)
@@ -210,7 +236,7 @@ private fun BookmarkItemsList(
         ) {
             item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                 val link = c.items.first().item.let { creatorLink(it) }
-                PlaylistHeader(name, c.items.take(3).map { it.item.thumbnail }, listOf(channelLine(c)), layout.inset, width, Icons.Default.Flag, sources = c.items.take(3).map { it.item.source }) {
+                PlaylistHeader(name, shown.map { it.thumbnail }, listOf(channelLine(c)), layout.inset, width, Icons.Default.Flag, sources = shown.map { it.source }) {
                     HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY)
                     HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL)
                     if (link != null) HeaderButton(Icons.Default.AccountCircle, stringResource(CoreRes.string.channel_open), link)
@@ -226,6 +252,7 @@ private fun BookmarkItemsList(
 @Composable
 private fun BookmarkItemCard(g: BookmarkGroup, selected: Boolean, onOpen: () -> Unit, onGo: (Bookmark) -> Unit) {
     val count = pluralStringResource(Res.plurals.bookmarks_count, g.bookmarks.size, g.bookmarks.size)
+    val blurred = rememberVisibility(g.item) == ContentVisibility.BLUR
     val notes = g.bookmarks.mapNotNull { it.note }.joinToString(" · ")
     Column(
         Modifier.padding(Spacing.xs).clip(MaterialTheme.shapes.large).background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
@@ -241,9 +268,10 @@ private fun BookmarkItemCard(g: BookmarkGroup, selected: Boolean, onOpen: () -> 
                 shape = MaterialTheme.shapes.medium,
                 itemSource = g.item.source,
                 aspect = g.item.cardShape.aspect,
+                blurred = blurred,
             )
             Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-                Text(g.item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                GatedTitle(g.item.title, blurred, MaterialTheme.typography.titleSmall)
                 Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (notes.isNotEmpty()) Text(notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -286,9 +314,10 @@ internal fun BookmarkTimeline(g: BookmarkGroup, onGo: (Bookmark) -> Unit, modifi
 internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onPlay: (PlayItem) -> Unit, onPlayFrom: (PlayItem, Long) -> Unit, onEdit: (Bookmark) -> Unit, onDelete: (Bookmark) -> Unit) {
     val go = { b: Bookmark -> onPlayFrom(g.item, b.positionMillis) }
     val link = creatorLink(g.item)
+    val blurred = rememberVisibility(g.item) == ContentVisibility.BLUR
     val scroll = rememberBarScroll(BarKind.Medium)
     Column(Modifier.fillMaxSize().barScroll(scroll).testTag("bookmark-item-page")) {
-        AppBar(g.item.title, onBack = onBack, scroll = scroll, flexible = true)
+        AppBar(if (blurred) g.item.title.masked() else g.item.title, onBack = onBack, scroll = scroll, flexible = true)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
             // why: the header scrolls with the bookmarks in every pane, and is capped so a wide pane does not stretch the thumbnail
             item(key = "header") {
@@ -302,10 +331,11 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onPlay: (
                         g.item.durationSeconds,
                         itemSource = g.item.source,
                         aspect = g.item.cardShape.aspect,
+                        blurred = blurred,
                     )
-                    Text(g.item.title, Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    GatedTitle(g.item.title, blurred, MaterialTheme.typography.titleLarge, Modifier.padding(top = Spacing.md), maxLines = 3)
                     Text(
-                        listOfNotNull(g.item.creatorName, pluralStringResource(Res.plurals.bookmarks_count, g.bookmarks.size, g.bookmarks.size)).joinToString(" · "),
+                        listOfNotNull(g.item.creatorName.takeUnless { blurred }, pluralStringResource(Res.plurals.bookmarks_count, g.bookmarks.size, g.bookmarks.size)).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

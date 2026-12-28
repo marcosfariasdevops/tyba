@@ -53,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentGateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -83,12 +84,13 @@ class ChannelPageTest : UiTest() {
     // why: no artwork URLs, so no test outside the App creates Coil's singleton loader before the App's tests set theirs
     private val code = """
 const item = (id, title, type = "video") => ({ id, type, title, url: "https://t.test/" + id });
-const tabs = { shapes: ["videos", "shorts"], lists: ["playlists"] };
+const tabs = { shapes: ["videos", "shorts"], lists: ["playlists"], gossip: ["community"] };
 const long = "the lamp is out\nbulb 7 reported no current";
 const failOnce = (key, why) => { if (!store.get(key)) { store.set(key, "1"); throw new Error(why); } };
 globalThis.extension = {
   async creator(id) { if (id === "gone") throw new Error("the lamp is out"); if (id === "header") throw new Error(long); return { id, name: "Lantern Films", url: "https://t.test/c", description: "Short pieces about lamps.", subscribers: 1200, tabs: tabs[id] ?? ["videos", "live"], tags: ["lamps"] }; },
   async playlists(id) { return { items: [{ id: "p1", title: "First list", url: "https://t.test/p1" }, { id: "p2", title: "Second list", url: "https://t.test/p2" }] }; },
+  async posts(id) { return { items: [{ id: "c1", url: "https://t.test/c1", creator: { id, name: "Secret Author" }, text: "Secret words", poll: { choices: [{ text: "Secret choice", votePercent: 100 }] }, video: { id: "pv", type: "video", title: "Secret clip", url: "https://t.test/pv", contentRating: "erotica" } }] }; },
   async uploads(id, cursor) {
     if (id === "tab" || (id === "next" && cursor)) throw new Error(long);
     if (id === "next") return { items: [item("v1", "First film")], nextCursor: "2" };
@@ -476,6 +478,72 @@ globalThis.extension = {
                 assertEquals(named, onAllNodes(item("Channel $channel"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(), channel)
             }
         }
+    }
+
+    private val gossip = ChannelRoute("t.ext", "gossip", "Lantern Films")
+    private val lists = ChannelRoute("t.ext", "lists", "Lantern Films")
+    private val blurStyle = ContentGate(sfwMode = true, style = SfwStyle.BLUR)
+    private val hideStyle = ContentGate(sfwMode = true, style = SfwStyle.HIDE)
+
+    private fun ComposeUiTest.assertNamed(text: String, named: Boolean) = assertEquals(named, onAllNodes(item(text), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(), text)
+
+    @Test fun aBlurredChannelsPlaylistsAreNotNamed() = runComposeUiTest(420, 1400) {
+        open(remoteGraph(), lists, gate = blurStyle.copy(adultSources = setOf(lists.source)))
+        waitUntilAtLeastOneExists(hasContentDescription("Adult content, blurred", substring = true), 10_000)
+        assertNamed("First list", false)
+        assertNamed("Second list", false)
+    }
+
+    @Test fun aHiddenChannelHasNoPlaylistRows() = runComposeUiTest(420, 1400) {
+        open(remoteGraph(), lists, gate = hideStyle.copy(adultSources = setOf(lists.source)))
+        waitUntilAtLeastOneExists(hasTestTag("gate-empty"), 10_000)
+        assertNamed("First list", false)
+    }
+
+    @Test fun withSfwModeOffThePlaylistsShow() = runComposeUiTest(420, 1400) {
+        open(remoteGraph(), lists, gate = ContentGate(adultSources = setOf(lists.source)))
+        waitUntilAtLeastOneExists(item("First list"), 10_000)
+    }
+
+    @Test fun aBlurredChannelsPostNamesNeitherItsAuthorNorWhatItSays() = runComposeUiTest(420, 1400) {
+        open(remoteGraph(), gossip, gate = blurStyle.copy(adultSources = setOf(gossip.source)))
+        waitUntilAtLeastOneExists(hasContentDescription("Adult content, blurred", substring = true), 10_000)
+        for (text in listOf("Secret Author", "Secret words", "Secret choice", "Secret clip")) assertNamed(text, false)
+    }
+
+    @Test fun aHiddenPostHasNoRow() = runComposeUiTest(420, 1400) {
+        open(remoteGraph(), gossip, gate = hideStyle)
+        waitUntilAtLeastOneExists(hasTestTag("gate-empty"), 10_000)
+        for (text in listOf("Secret Author", "Secret words", "Secret choice", "Secret clip")) assertNamed(text, false)
+    }
+
+    @Test fun withSfwModeOffThePostShows() = runComposeUiTest(420, 1400) {
+        open(remoteGraph(), gossip)
+        waitUntilAtLeastOneExists(item("Secret words"), 10_000)
+        for (text in listOf("Secret Author", "Secret choice", "Secret clip")) assertNamed(text, true)
+    }
+
+    /** A graph in which [alpha]'s channel is in the media link "Alpha". */
+    private fun linkedGraph(): TestGraph = localGraph(alpha).also {
+        runBlocking { it.mediaLinkRepository.newMediaLink(alpha.asMember(), Subscription("rss", "https://h/b", "Beta").asMember()) }
+    }
+
+    @Test fun aBlurredPageLeavesOutTheMediaLinkItIsPartOf() = runComposeUiTest(420, 1000) {
+        open(linkedGraph(), local, gate = blurStyle.copy(adultSources = setOf(alpha.source)))
+        waitUntilAtLeastOneExists(hasText("Turn off SFW mode"), 5_000)
+        waitForIdle()
+        assertNamed("In media link", false)
+    }
+
+    @Test fun aHiddenPageLeavesOutTheMediaLinkItIsPartOf() = runComposeUiTest(420, 1000) {
+        open(linkedGraph(), local, gate = hideStyle.copy(adultSources = setOf(alpha.source)))
+        waitUntilAtLeastOneExists(hasTestTag("gate-empty"), 5_000)
+        assertNamed("In media link", false)
+    }
+
+    @Test fun withSfwModeOffThePageSaysWhichMediaLinkItIsPartOf() = runComposeUiTest(420, 1000) {
+        open(linkedGraph(), local)
+        waitUntilAtLeastOneExists(hasText("In media link Alpha"), 5_000)
     }
 
     @Test fun aChannelLeftFarDownOpensAgainOnTheSameUpload() = runComposeUiTest(420, 1000) {

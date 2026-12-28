@@ -83,7 +83,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -99,14 +98,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerArea
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerSpot
@@ -331,12 +327,7 @@ fun FloatingPlayer(player: PlayerUi, anchor: MiniPlayerAnchor, onMove: (MiniPlay
                     .clickable(onClickLabel = open) { player.expanded = true },
             ) {
                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
-                    // why: the desktop renderer needs a composed surface to keep drawing video
-                    if (!np.audioOnly) {
-                        player.platform.VideoSurface(Modifier.matchParentSize())
-                    } else {
-                        AsyncImage(rememberBranded(np.item).thumbnail?.let { sourceImageModel(LocalPlatformContext.current, it, np.item.source) }, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
-                    }
+                    PlayingPicture(player, np, Modifier.matchParentSize())
                     // fixed scrim so the white controls read on bright frames; the audio badge has its own Scrim background
                     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(56.dp).testTag("floating-player-scrim").background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
                     if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(Spacing.sm))
@@ -344,10 +335,7 @@ fun FloatingPlayer(player: PlayerUi, anchor: MiniPlayerAnchor, onMove: (MiniPlay
                 }
                 if (!np.live) FloatingSeekBar(player)
                 Row(Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                        creatorLine(np.item)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
+                    PlayingLines(np, MaterialTheme.typography.titleSmall, Modifier.weight(1f), creatorColor = MaterialTheme.colorScheme.onSurfaceVariant)
                     FloatingPlayToggle(player)
                     IconAction(Icons.Default.SkipNext, stringResource(CoreRes.string.miniplayer_next), { player.controller.perform(PlayerAction.Next) })
                     IconAction(Icons.Default.KeyboardArrowUp, open, { player.expanded = true })
