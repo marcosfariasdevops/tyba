@@ -256,7 +256,7 @@ jobs:
       contents: read
       actions: write
     # why: faster on the arm64 runner (#1985)
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -305,7 +305,7 @@ jobs:
       contents: read
       actions: write
     # why: the arm64 runner compiles and tests this faster than the x64 one (#1985); it has no libEGL, which Skia loads
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
