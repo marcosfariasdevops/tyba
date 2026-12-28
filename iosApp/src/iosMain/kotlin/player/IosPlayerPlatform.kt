@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.MpvCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.RoutedMpvEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.VideoPlace
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.mpvOptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.openGlEsOptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAccessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
@@ -56,7 +57,7 @@ private fun decoder(place: VideoPlace): String = when {
 }
 
 /** What libmpv starts with on iOS: the shared rules, and iOS's sound and picture. */
-private fun iosOptions(): Map<String, String> = mpvOptions() + mapOf(
+private fun iosOptions(): Map<String, String> = mpvOptions() + openGlEsOptions() + mapOf(
     "vo" to "libmpv",
     "hwdec" to decoder(VideoPlace.APP),
     // why: OpenGL ES on iOS takes no 10-bit frames from the decoder (mpv #7846), which can hand them over in 8 bits

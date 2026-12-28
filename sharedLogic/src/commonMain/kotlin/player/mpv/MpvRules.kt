@@ -43,6 +43,13 @@ public fun mpvOptions(): Map<String, String> = mapOf(
     "demuxer-lavf-o" to demuxerOptions(),
 )
 
+/**
+ * What a libmpv that draws with OpenGL ES adds. ES takes the chroma of a hardware decoded frame only as luminance and alpha, and mpv's
+ * separable scalers, lanczos by default, keep its first two channels, the first one twice: the picture turns green and magenta (#2255).
+ * The bilinear one samples the planes where mpv reads alpha as the second channel.
+ */
+public fun openGlEsOptions(): Map<String, String> = mapOf("cscale" to "bilinear")
+
 /** The options of a [PreviewMpv]: small pictures of local clips, with no connection anywhere, no sound and little memory. */
 public fun previewOptions(): Map<String, String> = mapOf(
     "config" to "no",
