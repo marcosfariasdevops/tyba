@@ -581,6 +581,8 @@ class ScreenshotTest {
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("tracked-card") and hasContentDescription(title)).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasTestTag("tracked-card") and hasContentDescription(title)).performScrollTo().performClick()
         waitForIdle()
+        // why: otherwise the tab or the episode that comes under it shows as hovered
+        parkPointer()
     }
 
     /** The types of media beside every work, or as tiles on a phone, with the Continue row. */
