@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import io.gitlab.marcosfariasdev.tyba.desktop.player.CHUNK_BYTES
 import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -14,6 +15,7 @@ import org.xml.sax.SAXParseException
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.URI
 import java.nio.charset.StandardCharsets
@@ -35,6 +37,8 @@ private const val MAX_MANIFEST_BYTES = 1_000_000L
 private const val MAX_REDIRECTS = 20
 private const val STREAM_BUFFER_BYTES = 64 * 1024
 private const val MANIFEST_BUFFER_BYTES = 16 * 1024
+private val OPEN_RANGE = Regex("bytes=(\\d+)-")
+private val CONTENT_RANGE = Regex("bytes (\\d+)-(\\d+)/(\\d+)")
 private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
 private val EXCLUDED_RESPONSE_HEADERS = setOf(
     "connection",
@@ -57,11 +61,12 @@ private val DASH_AUTHORITY_SAFE = Regex("^(?i)https?://[^/?#]+/.*$")
  * Opaque loopback HTTP bridge for native desktop clients whose static headers cannot resolve WebView session headers per hop.
  * Each registered resource gets a random route and only those registered URLs are fetched; there is no general proxy path.
  * Redirects are followed inside the bridge with [headersFor] resolved for every hop, and HLS/DASH manifests are rewritten to
- * route their media resources back through the same bridge.
+ * route their media resources back through the same bridge. A range with no end is asked for in parts of [partBytes] and answered whole.
  */
 internal class SessionMediaBridge(
     client: OkHttpClient,
     private val headersFor: (String) -> Map<String, String>,
+    private val partBytes: Long = CHUNK_BYTES,
 ) : AutoCloseable {
     private val http: OkHttpClient = client.newBuilder()
         .followRedirects(false)
@@ -180,20 +185,39 @@ internal class SessionMediaBridge(
         return concrete
     }
 
-    private fun handleUpstream(exchange: HttpExchange, method: String, initialUrl: String) {
-        var currentUrl = initialUrl
-        var redirects = 0
-        val rangeHeaders = buildList {
-            requestHeader(exchange, "Range")?.let { add("Range" to it) }
-            requestHeader(exchange, "If-Range")?.let { add("If-Range" to it) }
+    private fun handleUpstream(exchange: HttpExchange, method: String, url: String) {
+        val range = requestHeader(exchange, "Range")
+        val ifRange = requestHeader(exchange, "If-Range")
+        // why: googlevideo.com answers 403 to a range with no end, and an mpv without curl asks for nothing else
+        val from = range?.let(OPEN_RANGE::matchEntire)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { method == "GET" && it <= Long.MAX_VALUE - partBytes }
+        val delivered = request(method, url, from?.let { "bytes=$it-${it + partBytes - 1}" } ?: range, ifRange) { response, finalUrl ->
+            // why: with no size there is no telling where the parts end
+            val sized = from == null || response.code != 206 || partOf(response) != null
+            if (sized) deliverResponse(exchange, method, response, finalUrl, openRange = from != null)
+            sized
         }
-        while (true) {
+        if (!delivered) request(method, url, range, ifRange) { response, finalUrl -> deliverResponse(exchange, method, response, finalUrl, openRange = false) }
+    }
+
+    /** The bytes a 206 answer holds, of [size] in all. */
+    private class Part(val first: Long, val last: Long, val size: Long)
+
+    private fun partOf(response: Response): Part? {
+        val (first, last, size) = response.header("Content-Range")?.let(CONTENT_RANGE::matchEntire)?.destructured ?: return null
+        return Part(first.toLongOrNull() ?: return null, last.toLongOrNull() ?: return null, size.toLongOrNull() ?: return null)
+    }
+
+    /** Asks for [initialUrl] and what it redirects to, and hands [use] the answer and the address it came from. */
+    private fun <T> request(method: String, initialUrl: String, range: String?, ifRange: String?, use: (Response, String) -> T): T {
+        var currentUrl = initialUrl
+        repeat(MAX_REDIRECTS + 1) {
             if (closed.get()) throw IOException("session media bridge is closed")
             val hopHeaders = headersFor(currentUrl)
             val request = try {
                 Request.Builder().url(currentUrl).method(method, null).apply {
                     hopHeaders.forEach { (name, value) -> header(name, value) }
-                    rangeHeaders.forEach { (name, value) -> header(name, value) }
+                    range?.let { header("Range", it) }
+                    ifRange?.let { header("If-Range", it) }
                 }.build()
             } catch (_: IllegalArgumentException) {
                 throw IOException("invalid upstream request")
@@ -202,33 +226,33 @@ internal class SessionMediaBridge(
             activeCalls += call
             var complete = false
             var response: Response? = null
-            var nextUrl: String? = null
             try {
                 if (closed.get()) throw IOException("session media bridge is closed")
                 response = call.execute()
-                val code = response.code
-                if (code in REDIRECT_CODES) {
-                    val location = response.header("Location") ?: throw IOException("redirect without location")
-                    if (++redirects > MAX_REDIRECTS) throw IOException("too many redirects")
-                    val resolved = response.request.url.resolve(location)?.toString()
-                        ?: throw IOException("bad redirect location")
-                    val scheme = resolved.toHttpUrlOrNull()?.scheme ?: throw IOException("bad redirect scheme")
-                    if (scheme != "http" && scheme != "https") throw IOException("bad redirect scheme")
-                    nextUrl = resolved
-                } else if (code in 300..399 && code != 304) {
-                    throw IOException("unsupported redirect $code")
-                } else {
-                    deliverResponse(exchange, method, response, currentUrl)
-                }
+                val next = redirectOf(response)
+                if (next == null) return use(response, currentUrl).also { complete = true }
+                currentUrl = next
                 complete = true
             } finally {
                 if (!complete) call.cancel()
                 runCatching { response?.close() }
                 activeCalls.remove(call)
             }
-            val next = nextUrl ?: return
-            currentUrl = next
         }
+        throw IOException("too many redirects")
+    }
+
+    /** Where [response] redirects to; null when it is an answer. */
+    private fun redirectOf(response: Response): String? {
+        val code = response.code
+        if (code !in REDIRECT_CODES) {
+            if (code in 300..399 && code != 304) throw IOException("unsupported redirect $code")
+            return null
+        }
+        val location = response.header("Location") ?: throw IOException("redirect without location")
+        val target = response.request.url.resolve(location) ?: throw IOException("bad redirect location")
+        if (target.scheme != "http" && target.scheme != "https") throw IOException("bad redirect scheme")
+        return target.toString()
     }
 
     private fun requestHeader(exchange: HttpExchange, name: String): String? {
@@ -258,7 +282,7 @@ internal class SessionMediaBridge(
         throw IOException("unclassified media prefix")
     }
 
-    private fun deliverResponse(exchange: HttpExchange, method: String, response: Response, finalUrl: String) {
+    private fun deliverResponse(exchange: HttpExchange, method: String, response: Response, finalUrl: String, openRange: Boolean) {
         val contentType = response.header("Content-Type")
         val prefix = if (method == "GET" && response.isSuccessful) manifestPrefix(response) else ""
         val hls = isHls(finalUrl, contentType) || prefix == "#EXTM3U"
@@ -276,18 +300,40 @@ internal class SessionMediaBridge(
             if (hls) {
                 val text = body.decodeToString()
                 val rewritten = rewriteHls(text, finalUrl)
-                sendRewrittenManifest(exchange, response, rewritten.toByteArray(Charsets.UTF_8))
+                // why: a route ends in no .m3u8, and by neither name nor type mpv takes the playlist for a list of separate files
+                sendRewrittenManifest(exchange, response, rewritten.toByteArray(Charsets.UTF_8), type = HLS_TYPE)
             } else {
                 val rewritten = rewriteDash(body, finalUrl)
                 sendRewrittenManifest(exchange, response, rewritten.toByteArray(Charsets.UTF_8))
             }
             return
         }
-        streamResponse(exchange, method, response)
+        val part = if (openRange && response.code == 206) partOf(response) else null
+        if (part != null && part.last < part.size - 1) streamParts(exchange, response, part, finalUrl) else streamResponse(exchange, method, response)
     }
 
-    private fun sendRewrittenManifest(exchange: HttpExchange, response: Response, bytes: ByteArray) {
+    /** Answers with [first], which holds [part], and then with the rest of the file at [url], asked for a part at a time. */
+    private fun streamParts(exchange: HttpExchange, first: Response, part: Part, url: String) {
+        copyResponseHeaders(exchange, first)
+        exchange.responseHeaders.set("Content-Range", "bytes ${part.first}-${part.size - 1}/${part.size}")
+        exchange.sendResponseHeaders(206, part.size - part.first)
+        exchange.responseBody.use { out ->
+            copyBody(first, out)
+            var last = part.last
+            while (last < part.size - 1) {
+                val from = last + 1
+                last = request("GET", url, "bytes=$from-${minOf(last + partBytes, part.size - 1)}", null) { response, _ ->
+                    val next = partOf(response)?.takeIf { response.code == 206 && it.first == from && it.last >= from && it.size == part.size } ?: throw IOException("the media broke off")
+                    copyBody(response, out)
+                    next.last
+                }
+            }
+        }
+    }
+
+    private fun sendRewrittenManifest(exchange: HttpExchange, response: Response, bytes: ByteArray, type: String? = null) {
         copyResponseHeaders(exchange, response)
+        type?.let { exchange.responseHeaders.set("Content-Type", it) }
         exchange.responseHeaders.remove("Content-Length")
         exchange.responseHeaders.remove("Content-Encoding")
         exchange.responseHeaders.remove("Content-Range")
@@ -311,20 +357,19 @@ internal class SessionMediaBridge(
             return
         }
         if (declared != null) exchange.sendResponseHeaders(code, declared) else exchange.sendResponseHeaders(code, 0)
+        exchange.responseBody.use { copyBody(response, it) }
+    }
+
+    private fun copyBody(response: Response, out: OutputStream) {
         val source = response.body.source()
-        val out = exchange.responseBody
         val buffer = ByteArray(STREAM_BUFFER_BYTES)
-        try {
-            while (true) {
-                val read = source.read(buffer, 0, buffer.size)
-                if (read == -1) break
-                if (read > 0) {
-                    out.write(buffer, 0, read)
-                    out.flush()
-                }
+        while (true) {
+            val read = source.read(buffer, 0, buffer.size)
+            if (read == -1) break
+            if (read > 0) {
+                out.write(buffer, 0, read)
+                out.flush()
             }
-        } finally {
-            out.close()
         }
     }
 
@@ -790,8 +835,9 @@ internal class SessionMediaBridge(
     private fun localNameOf(element: Element): String = element.localName ?: element.tagName.substringAfter(':')
 
     private companion object {
+        const val HLS_TYPE = "application/vnd.apple.mpegurl"
         val HLS_TYPES = setOf(
-            "application/vnd.apple.mpegurl",
+            HLS_TYPE,
             "application/x-mpegurl",
             "audio/mpegurl",
             "audio/x-mpegurl",
