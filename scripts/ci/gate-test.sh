@@ -10,7 +10,7 @@ needs() {
     all=$1 outputs=$2
     shift 2
     json=$(jq -cn --arg r "$all" --argjson o "$outputs" \
-        '[ "checks", "configure", "static", "tests", "android-tests", "goldens", "lint", "compile", "ios" ] | map({ (.): { result: $r, outputs: {} } }) | add | .checks.outputs = $o')
+        '[ "checks", "configure", "static", "tests", "android-tests", "goldens", "lint", "compile", "compile-ui", "ios" ] | map({ (.): { result: $r, outputs: {} } }) | add | .checks.outputs = $o')
     while [ $# -gt 0 ]; do
         json=$(printf '%s' "$json" | jq -c --arg j "$1" --arg r "$2" 'if $r == "missing" then del(.[$j]) else .[$j].result = $r end')
         shift 2
@@ -52,6 +52,17 @@ for j in configure compile static lint ios; do
         expect fail "light gate, $j $r" milestone/1-a "$(needs success "$work" $light "$j" "$r")"
     done
 done
+
+ui=$(printf '%s' "$work" | jq -c '.compile = ":sharedUI:compileKotlinJvm :sharedUI:compileTestKotlinJvm"')
+# shellcheck disable=SC2086 # pairs of words
+expect pass "light gate, sharedUI's tests" milestone/1-a "$(needs success "$ui" $light)"
+for r in skipped cancelled failure missing; do
+    # shellcheck disable=SC2086 # pairs of words
+    expect fail "light gate, sharedUI's tests, compile-ui $r" milestone/1-a "$(needs success "$ui" $light compile-ui "$r")"
+done
+# shellcheck disable=SC2086 # pairs of words
+expect pass "light gate without sharedUI" milestone/1-a "$(needs success "$work" $light compile-ui skipped)"
+expect pass "full gate with sharedUI" dev "$(needs success "$ui" compile skipped compile-ui skipped)"
 
 # why: a task the tests job leaves out and no other job is given would run nowhere behind a green gate, so it leaves out what they get
 run=$(sed -n 's|^        run: \./gradlew --continue $TASKS \(-x .*ELSEWHERE.*\)$|\1|p' .github/workflows/ci.yml)

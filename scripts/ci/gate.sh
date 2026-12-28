@@ -37,6 +37,11 @@ job ios ios
 case ${BASE_REF:-} in
     milestone/*)
         job compile compile
+        # why: compile-ui has work only when the compile tasks test sharedUI (#2249)
+        case $(tasks compile) in
+            *:sharedUI:compileTestKotlinJvm*) job compile-ui compile ;;
+            *) idle compile-ui ;;
+        esac
         job static static spotless
         job lint lint
         for j in tests android-tests goldens; do idle "$j"; done
@@ -48,12 +53,13 @@ case ${BASE_REF:-} in
         job goldens goldens
         job lint lint
         idle compile
+        idle compile-ui
         ;;
 esac
 # why: a job added to the check job's needs and not to the lists above would otherwise fail behind a green check
 for j in $(printf '%s' "$NEEDS" | jq -r 'keys_unsorted[]'); do
     case $j in
-        checks | configure | static | tests | android-tests | goldens | lint | compile | ios) ;;
+        checks | configure | static | tests | android-tests | goldens | lint | compile | compile-ui | ios) ;;
         *) echo "$j: gate.sh does not know this job"; bad=1 ;;
     esac
 done
