@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
@@ -156,7 +158,7 @@ private fun sourceLine(listing: SourceListing, terms: Terms): String {
     }
 }
 
-/** The same work in other formats that the content gate lets show, by the rating known of it or its creator, each with where the user is in it, or else its source. */
+/** The same work in other formats that the content gate lets show, by the rating known of it, else of its followed series or creator, each with where the user is in it, or else its source. */
 @Composable
 internal fun detailRelated(related: List<RelatedWork>, installed: InstalledSources): List<DetailRelatedWork> {
     val nav = LocalShell.current.nav
@@ -164,7 +166,7 @@ internal fun detailRelated(related: List<RelatedWork>, installed: InstalledSourc
     return related.mapNotNull { (work, rating) ->
         val type = work.type ?: return@mapNotNull null
         val from = work.sources.firstOrNull() ?: return@mapNotNull null
-        val visibility = work.sources.maxOf { (key) -> gate.visibility(key.source, rating ?: gate.creatorRating(key.source, key.seriesId), key.seriesId, stored = true) }
+        val visibility = work.sources.maxOf { (key) -> gate.visibility(MemberKey(key.source, SubscriptionKind.SERIES, key.seriesId), rating) }
         if (visibility == ContentVisibility.HIDE) return@mapNotNull null
         val saved = work.saved
         val line = if (saved == null) installed.nameOf(from.key.source) else listOf(trackStatusLabel(saved.status, type), saved.progressText()).joinToString(" · ")

@@ -6,7 +6,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
@@ -58,7 +60,7 @@ internal class SuggestionsViewModel(
     private val filter = handle.getMutableStateFlow(FILTER, SuggestionFilter.ALL.name)
     private val picked = handle.getMutableStateFlow(PICKED, ArrayList<String>())
 
-    private val suggested = combine(works.suggestions(), works.keptSeparate(), gate.gate(), tracking.savedWorks().map { it.ratings }.distinctUntilChanged()) { waiting, kept, now, ratings ->
+    private val suggested = combine(works.suggestions(), works.keptSeparate(), gate.followGate(), tracking.savedWorks().map { it.ratings }.distinctUntilChanged()) { waiting, kept, now, ratings ->
         Suggested(waiting.rows(now, ratings), kept.rows(now, ratings))
     }
 
@@ -129,8 +131,8 @@ internal class SuggestionsViewModel(
 
     private fun ContentGate.visibility(work: Work, ratings: Map<SubKey, ContentRating>) = work.sources.maxOf { member ->
         val (source, seriesId) = member.key
-        val rating = ratings[SubKey(work.home.source, work.home.seriesId)] ?: creatorRating(source, seriesId)
-        visibility(source, rating, seriesId, stored = true)
+        // why: a series that is followed or in a media link and not saved is rated by its cached header, which the gate reads
+        visibility(MemberKey(source, SubscriptionKind.SERIES, seriesId), ratings[SubKey(work.home.source, work.home.seriesId)])
     }
 
     private companion object {
