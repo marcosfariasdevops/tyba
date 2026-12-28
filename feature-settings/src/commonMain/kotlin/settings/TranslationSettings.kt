@@ -47,11 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_needs
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_off
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_original
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_original_hint
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_own
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_own_hint
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_pick
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_service
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_service_hint
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_translation
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_until
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_where
@@ -82,14 +78,13 @@ import org.jetbrains.compose.resources.stringResource
 /** The view models of the AI pages, each made when a page first asks for it. */
 internal class TranslationModels(
     val provider: @Composable () -> TranslationProviderViewModel,
-    val history: @Composable () -> TranslationHistoryViewModel,
     val hub: @Composable () -> TranslationHubViewModel,
 )
 
 internal val LocalTranslationModels = staticCompositionLocalOf<TranslationModels> { error("Missing translation settings") }
 
-/** The pages AI opens in place; [OWN_SERVER] and [SERVICE] are the first provider, of the kind the person picked. */
-internal enum class AiPage { OPTIONS, SOURCES, PROVIDER, OWN_SERVER, SERVICE, HISTORY, USAGE, PRIVACY, LANGUAGES }
+/** The pages AI opens in place; [FIRST_PROVIDER] is [PROVIDER] on the form of the first one, of the kind the person picked. */
+internal enum class AiPage { OPTIONS, SOURCES, PROVIDER, FIRST_PROVIDER, USAGE, PRIVACY, LANGUAGES }
 
 /** Content & languages › Titles and descriptions: what AI does with them, on the row that opens its category. */
 @Composable
@@ -203,13 +198,14 @@ internal fun HistoryRow(hint: String) {
 @Composable
 private fun FirstProvider() {
     val show = rememberOpenPage()
+    val form: ProviderListActions = LocalTranslationModels.current.provider()
     Column(Modifier.padding(start = GroupInset, end = GroupInset, top = Spacing.xl, bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(stringResource(SettingsRes.string.ai_panel_where), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         Text(stringResource(SettingsRes.string.ai_panel_where_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    SettingsGroup {
-        NavRow(stringResource(SettingsRes.string.ai_panel_own), stringResource(SettingsRes.string.ai_panel_own_hint), leading = { ProviderIcon(external = false) }, onClick = { show(AiPage.OWN_SERVER) })
-        NavRow(stringResource(SettingsRes.string.ai_panel_service), stringResource(SettingsRes.string.ai_panel_service_hint), leading = { ProviderIcon(external = true) }, onClick = { show(AiPage.SERVICE) })
+    ProviderKinds { external ->
+        form.add(external)
+        show(AiPage.FIRST_PROVIDER)
     }
 }
 

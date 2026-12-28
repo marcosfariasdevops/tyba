@@ -183,7 +183,7 @@ fun SettingsScreen(
     // why: on one pane the list leaves the composition while a page shows, so its place is kept here for Back to return to
     val listScroll = rememberScrollState()
 
-    CompositionLocalProvider(LocalTranslationModels provides TranslationModels({ koinViewModel() }, { koinViewModel() }, { koinViewModel() }), LocalSettingFocus provides focus, LocalInnerPage provides inner) {
+    CompositionLocalProvider(LocalTranslationModels provides TranslationModels({ koinViewModel() }, { koinViewModel() }), LocalSettingFocus provides focus, LocalInnerPage provides inner) {
         Box(Modifier.endsWait(focus)) {
             ListDetail(
                 selected = section,

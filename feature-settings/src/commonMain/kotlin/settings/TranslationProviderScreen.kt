@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,13 +12,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -35,12 +31,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -83,12 +79,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import org.jetbrains.compose.resources.stringResource
 
-/** Settings › Artificial intelligence › Provider: the saved providers, or the form of the one that is open. */
+/** Settings › Artificial intelligence › Provider: the saved providers, or the form of the one that is open. The form of the [first] one goes [back] when it is left with none saved. */
 @Composable
-internal fun TranslationProviderScreen(vm: TranslationProviderViewModel, back: () -> Unit) {
+internal fun TranslationProviderScreen(vm: TranslationProviderViewModel, back: () -> Unit, first: Boolean = false) {
     val state by vm.state.collectAsStateWithLifecycle()
     val list: ProviderListActions = vm
-    val actions: ProviderFormActions = vm
+    val leave by rememberUpdatedState(back)
+    val actions: ProviderFormActions = remember(vm, first) {
+        if (!first) return@remember vm
+        object : ProviderFormActions by vm {
+            override fun close() {
+                vm.close()
+                // why: the page that opened this form offers the same two kinds as the empty list
+                if (vm.state.value.saved.isEmpty()) leave()
+            }
+        }
+    }
     val form = state.form
     val scroll = LocalPageScroll.current
     // why: the list and the form share the page's scroll, and each starts at its top
@@ -230,15 +236,10 @@ private fun AddProviderDialog(onDismiss: () -> Unit, onPick: (external: Boolean)
 
 /** The two kinds of provider, each opening the form of a new one. */
 @Composable
-private fun ProviderKinds(onPick: (external: Boolean) -> Unit) = SettingsGroup {
-    NavRow(stringResource(SettingsRes.string.ai_provider_own), stringResource(SettingsRes.string.ai_provider_own_hint), { KindIcon(Icons.Outlined.Dns) }, { onPick(false) })
-    NavRow(stringResource(SettingsRes.string.ai_provider_outside), stringResource(SettingsRes.string.ai_provider_outside_hint), { KindIcon(Icons.Outlined.Cloud) }, { onPick(true) })
+internal fun ProviderKinds(onPick: (external: Boolean) -> Unit) = SettingsGroup {
+    NavRow(stringResource(SettingsRes.string.ai_provider_own), stringResource(SettingsRes.string.ai_provider_own_hint), { ProviderIcon(external = false) }, { onPick(false) })
+    NavRow(stringResource(SettingsRes.string.ai_provider_outside), stringResource(SettingsRes.string.ai_provider_outside_hint), { ProviderIcon(external = true) }, { onPick(true) })
 }
-
-@Composable
-private fun KindIcon(icon: ImageVector) = Box(Modifier.size(KindCircle).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape), Alignment.Center) { Icon(icon, null) }
-
-private val KindCircle = 40.dp
 
 /** Lets the content reach [inset] past the padding around it on both sides. */
 private fun Modifier.outset(inset: Dp): Modifier = layout { measurable, constraints ->

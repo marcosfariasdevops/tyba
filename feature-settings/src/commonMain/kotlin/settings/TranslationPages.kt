@@ -132,8 +132,8 @@ internal fun TranslationPage(model: SettingsModel, page: String, back: () -> Uni
         if (hit.isNotEmpty()) focus.toResults()
     }
     when (AiPage.entries.first { it.name == page.removePrefix(InPlace.AI).removeSuffix(InPlace.AI_HIT) }) {
-        AiPage.HISTORY -> TranslationHistoryScreen(models.history(), back)
-        AiPage.PROVIDER, AiPage.OWN_SERVER, AiPage.SERVICE -> TranslationProviderScreen(models.provider(), leave)
+        AiPage.PROVIDER -> TranslationProviderScreen(models.provider(), leave)
+        AiPage.FIRST_PROVIDER -> TranslationProviderScreen(models.provider(), leave, first = true)
         AiPage.OPTIONS -> SubPage(stringResource(CoreRes.string.ai_what), leave) { TranslationOptions(model) { open.value = InPlace.AI + AiPage.SOURCES.name + hit } }
         AiPage.SOURCES -> SubPage(stringResource(SettingsRes.string.ai_panel_sources), { open.value = InPlace.AI + AiPage.OPTIONS.name + hit }) { SourceChoices(model) }
         AiPage.LANGUAGES -> SubPage(stringResource(CoreRes.string.ai_languages), leave) { TitlesLanguageSection(model, SettingsSection.TITLES) }
@@ -301,11 +301,12 @@ private fun TranslationPrivacy(vm: TranslationHubViewModel) {
     }
 }
 
-/** Where the text of one [provider] goes; an outside service has the switch of its consent. */
+/** Where the text of one [provider] goes; an outside service has the switch of its consent, which asks before it gives it. */
 @Composable
 private fun RouteRow(provider: SavedProvider, onAllow: (Boolean) -> Unit) {
     val icon = @Composable { ProviderIcon(provider.external) }
     if (!provider.external) return SettingRow(provider.name, stringResource(SettingsRes.string.ai_panel_network), leading = icon)
+    var asking by remember { mutableStateOf(false) }
     val since = provider.allowedAtMillis
     val hint = if (since == null) {
         stringResource(SettingsRes.string.ai_panel_blocked, provider.host)
@@ -313,7 +314,18 @@ private fun RouteRow(provider: SavedProvider, onAllow: (Boolean) -> Unit) {
         val allowed = stringResource(SettingsRes.string.ai_panel_allowed, localizedDate(dayOf(since), TextLength.MEDIUM))
         if (provider.inUse) allowed else stringResource(SettingsRes.string.ai_panel_idle, allowed)
     }
-    SwitchRow(provider.name, hint, checked = since != null, leading = icon, onChange = onAllow)
+    SwitchRow(provider.name, hint, checked = since != null, leading = icon) { if (it) asking = true else onAllow(false) }
+    if (asking) {
+        ConsentDialog(
+            provider.host,
+            onAllow = {
+                asking = false
+                onAllow(true)
+            },
+            onRefuse = { asking = false },
+            onDismiss = { asking = false },
+        )
+    }
 }
 
 @Composable

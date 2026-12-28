@@ -21,10 +21,6 @@
     <string name="ai_panel_original_hint">Todo texto traduzido avisa que foi traduzido, e um toque traz o original de volta.</string>
     <string name="ai_panel_where">Onde o texto deve ser traduzido?</string>
     <string name="ai_panel_where_hint">Nada é traduzido até você escolher.</string>
-    <string name="ai_panel_own">Seu próprio servidor</string>
-    <string name="ai_panel_own_hint">Ollama, LM Studio ou similar. O texto fica na sua rede</string>
-    <string name="ai_panel_service">Serviço externo</string>
-    <string name="ai_panel_service_hint">Qualquer API compatível com a da OpenAI, com a sua chave</string>
     <string name="ai_panel_until">Até lá</string>
     <string name="ai_panel_kept">Guardado de antes</string>
     <string name="ai_panel_activity">Atividade e privacidade</string>

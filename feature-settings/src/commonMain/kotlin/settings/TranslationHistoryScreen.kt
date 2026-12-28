@@ -75,14 +75,14 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Where the history leads: [onOpen] plays or reads a work, and [onSetting] opens Settings on one of its rows. */
-class HistoryLinks(val onOpen: (PlayItem) -> Unit = {}, val onSetting: (Setting) -> Unit = {})
+class HistoryLinks(val onOpen: (PlayItem) -> Unit, val onSetting: (Setting) -> Unit)
 
 /**
  * The history of translations by AI (docs/ui.md): the list with its search and filters, and beside it, once the page is expanded, a pane with the details of one entry
  * or the editor of the filters. Narrower, the details take the page's place and the editor is a sheet.
  */
 @Composable
-fun TranslationHistoryScreen(viewModel: TranslationHistoryViewModel, onBack: () -> Unit, links: HistoryLinks = HistoryLinks()) {
+fun TranslationHistoryScreen(viewModel: TranslationHistoryViewModel, onBack: () -> Unit, links: HistoryLinks) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val events: TranslationHistoryEvents = viewModel
     val gate = LocalContentGate.current

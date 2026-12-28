@@ -10,9 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 
-/** What of the translations by AI Settings shows next: the [History], on one [entry][History.entry] or as it is, or the provider. */
+/** The page of the translations by AI that Settings shows next: the providers'. */
 sealed interface TranslationFocus {
-    data class History(val entry: String? = null) : TranslationFocus
     data object Provider : TranslationFocus
 }
 

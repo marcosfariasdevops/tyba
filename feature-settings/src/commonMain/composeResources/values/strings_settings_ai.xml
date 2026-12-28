@@ -21,10 +21,6 @@
     <string name="ai_panel_original_hint">Every translated text says so, and one tap brings the original back.</string>
     <string name="ai_panel_where">Where should text be translated?</string>
     <string name="ai_panel_where_hint">Nothing is translated until you pick one.</string>
-    <string name="ai_panel_own">Your own server</string>
-    <string name="ai_panel_own_hint">Ollama, LM Studio or alike. Text stays on your network</string>
-    <string name="ai_panel_service">Outside service</string>
-    <string name="ai_panel_service_hint">Any API compatible with OpenAI, with your own key</string>
     <string name="ai_panel_until">Until then</string>
     <string name="ai_panel_kept">Kept from before</string>
     <string name="ai_panel_activity">Activity and privacy</string>
