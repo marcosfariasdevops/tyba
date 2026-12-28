@@ -15,9 +15,6 @@ public enum class TranslationFailure {
     /** The device spent its requests of the day. */
     LIMIT,
 
-    /** The text is longer than one request may be. */
-    TOO_LONG,
-
     /** The provider gave no usable answer, or is not there. */
     NO_ANSWER,
 }

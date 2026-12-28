@@ -100,7 +100,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_see_why
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_source
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_stopped
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_title_failed
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_too_long
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_translate
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_translation_in
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
@@ -359,7 +358,6 @@ private fun failureText(failure: TranslationFailure, translator: MetadataTransla
     LaunchedEffect(translator) { provider = translator.providerName() }
     return when (failure) {
         TranslationFailure.LIMIT -> stringResource(CoreRes.string.ai_text_limit)
-        TranslationFailure.TOO_LONG -> stringResource(CoreRes.string.ai_text_too_long)
         TranslationFailure.NO_ANSWER -> if (provider.isEmpty()) stringResource(CoreRes.string.ai_text_no_answer_unnamed) else stringResource(CoreRes.string.ai_text_no_answer, provider)
     }
 }

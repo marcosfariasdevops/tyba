@@ -89,7 +89,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_limit
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_no_answer
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_no_answer_unnamed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_original_in
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_too_long
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_translation_in
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -214,7 +213,6 @@ private fun NotTranslated(failure: TranslationFailure, provider: String?) = Noti
     stringResource(CoreRes.string.ai_text_again_failed),
     when {
         failure == TranslationFailure.LIMIT -> stringResource(CoreRes.string.ai_text_limit)
-        failure == TranslationFailure.TOO_LONG -> stringResource(CoreRes.string.ai_text_too_long)
         provider == null -> stringResource(CoreRes.string.ai_text_no_answer_unnamed)
         else -> stringResource(CoreRes.string.ai_text_no_answer, provider)
     },

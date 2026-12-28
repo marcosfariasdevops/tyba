@@ -23,7 +23,6 @@
     <string name="ai_text_no_answer">%1$s não responde</string>
     <string name="ai_text_no_answer_unnamed">O provedor não responde</string>
     <string name="ai_text_limit">O limite diário de solicitações foi atingido</string>
-    <string name="ai_text_too_long">O texto passa do seu limite por solicitação</string>
     <string name="ai_text_provider_open">Ver o provedor</string>
     <string name="ai_text_history_open">Ver no histórico</string>
     <string name="ai_text_made">Feita em</string>
