@@ -48,21 +48,27 @@ internal class TranslationSender(private val prefs: PrefStore, private val engin
     fun restart() = mutableRestarts.update { it + 1 }
 
     /** Translates [request] with the provider in use; without the person's permission or its key it is not asked. */
-    suspend fun attempt(request: TranslationRequest): TranslationAnswer {
-        val to = if (request.text.isBlank() || request.source.isBlank() || request.target.isBlank()) null else destination()
-        if (to == null) return TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, prefs.translationProviderInUse())
-        val answer = send(request, to) ?: return TranslationAnswer.Failed(TranslationFailure.LIMIT, to.provider)
+    suspend fun attempt(request: TranslationRequest): TranslationAnswer = if (request.text.isBlank() || request.source.isBlank() || request.target.isBlank()) {
+        TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, prefs.translationProviderInUse())
+    } else {
+        attempt(request.prompt)
+    }
+
+    /** [attempt] of any other [prompt], which counts like a translation. */
+    suspend fun attempt(prompt: ModelPrompt): TranslationAnswer {
+        val to = destination() ?: return TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, prefs.translationProviderInUse())
+        val answer = send(prompt, to) ?: return TranslationAnswer.Failed(TranslationFailure.LIMIT, to.provider)
         note(to.provider, answer)
         val given = (answer as? ProviderAnswer.Given)?.value ?: return TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, to.provider)
         val model = given.model?.takeIf { it != to.provider.model } ?: to.provider.modelName
         return TranslationAnswer.Translated(TranslationResult(given.text, model, to.provider))
     }
 
-    /** Sends [request] and counts it; null when the requests of the day are spent. */
-    suspend fun send(request: TranslationRequest, to: Destination): ProviderAnswer<ModelText>? {
+    /** Sends [prompt] and counts it; null when the requests of the day are spent. */
+    suspend fun send(prompt: ModelPrompt, to: Destination): ProviderAnswer<ModelText>? {
         // why: what is not sent does not count
         if (engine.hidden(to.provider)) return ProviderAnswer.Refused(ProviderProblem.ADDRESS_HIDDEN)
-        return if (reserve(to.provider)) engine.translate(request, to) else null
+        return if (reserve(to.provider)) engine.complete(prompt, to) else null
     }
 
     /** Keeps how a request to [asked] went as its health, unless it was deleted or has another address, model or key since. */

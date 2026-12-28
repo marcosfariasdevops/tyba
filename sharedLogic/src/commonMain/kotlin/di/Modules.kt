@@ -82,8 +82,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ChatTranslationEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredAiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationUsage
@@ -110,6 +112,7 @@ public val repositoryModule: Module get() = module {
     single<TranslationProviders> { StoredTranslationProviders(get(), get(), get(), get(), get(Clock)) }
     single<TranslationHistories> { StoredTranslationHistories(get(), get()) }
     single<TranslationUsage> { StoredTranslationUsage(get(), get(), get(Clock)) }
+    single<AiAssistant> { StoredAiAssistant(get(), get()) }
     single { MetadataTranslator(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<HistoryRepository> {
         RoomHistoryRepository(

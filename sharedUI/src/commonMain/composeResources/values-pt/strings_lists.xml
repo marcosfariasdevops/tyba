@@ -40,4 +40,13 @@
         <item quantity="other">Corresponde a %1$d obras</item>
     </plurals>
     <string name="lists_rules_summary">Por regras: %1$s · %2$s</string>
+    <string name="lists_rules_any_value">Um campo com vários valores aceita as obras que têm qualquer um deles.</string>
+    <string name="lists_describe">Descrever para a IA</string>
+    <string name="lists_describe_label">Descreva a lista</string>
+    <string name="lists_describe_example">Filmes de romance que terminei este ano</string>
+    <string name="lists_describe_sent">Só esta frase vai para %1$s, com as regras que uma lista pode ter. Nunca seus títulos ou tags.</string>
+    <string name="lists_describe_ask">Preencher as regras</string>
+    <string name="lists_describe_by_hand">Escolher as regras à mão</string>
+    <string name="lists_describe_none">Nenhuma regra combina com esta frase. Tente outras palavras.</string>
+    <string name="lists_describe_left">Ficou de fora, por não haver regra ou valor aqui que combine: %1$s</string>
 </resources>
