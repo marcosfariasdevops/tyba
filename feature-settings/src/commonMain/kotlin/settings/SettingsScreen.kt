@@ -92,7 +92,7 @@ private fun CategoryContent(model: SettingsModel, category: SettingsCategory, se
     }
 
     SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.NOTIFICATIONS,
-    SettingsCategory.INTEGRATIONS, SettingsCategory.DOWNLOADS, SettingsCategory.DEVICES, SettingsCategory.NETWORK,
+    SettingsCategory.INTEGRATIONS, SettingsCategory.AI, SettingsCategory.DOWNLOADS, SettingsCategory.DEVICES, SettingsCategory.NETWORK,
     -> SectionsPage(model, category, section, slots, onSection)
 }
 
@@ -183,7 +183,7 @@ fun SettingsScreen(
     // why: on one pane the list leaves the composition while a page shows, so its place is kept here for Back to return to
     val listScroll = rememberScrollState()
 
-    CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) {
+    CompositionLocalProvider(LocalTranslationModels provides TranslationModels({ koinViewModel() }, { koinViewModel() }), LocalSettingFocus provides focus, LocalInnerPage provides inner) {
         Box(Modifier.endsWait(focus)) {
             ListDetail(
                 selected = section,

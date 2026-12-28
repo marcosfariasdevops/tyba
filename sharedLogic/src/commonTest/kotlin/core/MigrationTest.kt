@@ -102,6 +102,25 @@ private fun rowsAt(file: Path, sql: String): List<List<String?>> {
 }
 
 class MigrationTest {
+    @Test fun v58CreatesEmptyTranslationHistoryWithoutLosingExistingData() = runBlocking<Unit> {
+        val file = fileAt(58) {
+            execSQL("INSERT INTO settings (`key`, value) VALUES ('migration-test', 'kept')")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        try {
+            assertEquals(emptyList(), db.translationHistory().page(limit = 10, offset = 0))
+        } finally {
+            db.close()
+        }
+        assertEquals(listOf(listOf("kept")), rowsAt(file, "SELECT value FROM settings WHERE `key` = 'migration-test'"))
+        // what the history keeps of the provider and of the work, and the requests of a day by provider and model
+        val work = listOf("contentRating", "creatorId", "creatorName", "episode", "providerId", "workCover", "workType", "workUrl")
+        assertEquals(work, rowsAt(file, "SELECT name FROM pragma_table_info('translation_history') ORDER BY name").map { it.single() }.filter { it in work })
+        assertEquals(listOf("day", "model", "provider", "providerId", "requests"), rowsAt(file, "SELECT name FROM pragma_table_info('translation_usage') ORDER BY name").map { it.single() })
+        assertEquals(listOf("day", "providerId", "model"), rowsAt(file, "SELECT name FROM pragma_table_info('translation_usage') WHERE pk > 0 ORDER BY pk").map { it.single() })
+        file.deleteQuietly()
+    }
+
     @Test fun v47KeepsHighlightsAndLeavesExistingNotesEmpty() = runBlocking<Unit> {
         val file = fileAt(47) {
             execSQL("INSERT INTO book_highlights (id, source, itemId, startOffset, endOffset, quote, color) VALUES ('id', 'books', 'a', 1, 5, 'text', 'GREEN')")

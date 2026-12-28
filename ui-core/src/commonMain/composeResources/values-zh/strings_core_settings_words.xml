@@ -75,4 +75,5 @@
     <string name="settings_words_notify_system">权限、已阻止、允许</string>
     <string name="settings_words_notify_follows">静音、单个频道、在待看中显示</string>
     <string name="settings_words_refresh_battery">Doze、电池优化、省电模式、受限、延迟</string>
+    <string name="settings_words_ai">AI、人工智能、LLM、Ollama、机器翻译</string>
 </resources>

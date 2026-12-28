@@ -233,8 +233,9 @@ fun SettingRow(
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     supporting: (@Composable () -> Unit)? = null,
+    titleColor: Color = Color.Unspecified,
     trailing: @Composable RowScope.() -> Unit = {},
-) = RowTile(title, hint, null, modifier, onClick, enabled, leading, trailing, supportingContent = supporting)
+) = RowTile(title, hint, null, modifier, onClick, enabled, leading, trailing, supportingContent = supporting, titleColor = titleColor)
 
 /** The row of [setting], titled and hinted from it; [hint] replaces its hint, and [title] its title, where the row shows a value instead. */
 // why: the hint follows the setting positionally at many calls, which a modifier before it would break
@@ -270,6 +271,7 @@ private fun RowTile(
     trailing: @Composable RowScope.() -> Unit,
     toggle: Toggle? = null,
     supportingContent: (@Composable () -> Unit)? = null,
+    titleColor: Color = Color.Unspecified,
 ) {
     val landing = rememberLanding(setting)
     val flashColor = MaterialTheme.colorScheme.primary
@@ -283,7 +285,7 @@ private fun RowTile(
     val headline: @Composable () -> Unit = {
         val help = setting?.help
         if (help == null) {
-            Text(title, fontWeight = FontWeight.Medium)
+            Text(title, color = titleColor, fontWeight = FontWeight.Medium)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f, fill = false), fontWeight = FontWeight.Medium)
@@ -357,18 +359,18 @@ fun SwitchRow(setting: Setting, prefs: PrefStore, enabled: Boolean = true, hint:
     SwitchRow(setting, pref.value, enabled, hint, supporting, onChange = pref::set)
 }
 
-/** The choice of a [setting] that carries a [Setting.pref] of type [T], among [options]. */
+/** The choice of a [setting] that carries a [Setting.pref] of type [T], among [options]; the row says the one picked, or [status] of it where that says more. */
 @Composable
-fun <T> ChoiceRow(setting: Setting, prefs: PrefStore, options: List<Pair<T, String>>, enabled: Boolean = true, hint: String? = settingHint(setting)) {
+fun <T> ChoiceRow(setting: Setting, prefs: PrefStore, options: List<Pair<T, String>>, enabled: Boolean = true, hint: String? = settingHint(setting), status: (@Composable (T) -> String?)? = null) {
     val pref = rememberPref(prefs, setting.prefOf<T>())
-    ChoiceRow(setting, options, pref.value, enabled, hint, onPick = pref::set)
+    ChoiceRow(setting, options, pref.value, enabled, hint, status = status?.invoke(pref.value), onPick = pref::set)
 }
 
 // why: Android's single-choice setting shows the current value as the row's status and offers the choices as radio buttons in a dialog; [hint] explains them there
 @Composable
-fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, hint: String? = settingHint(setting), leading: (@Composable (T) -> Unit)? = null, onPick: (T) -> Unit) {
+fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, hint: String? = settingHint(setting), leading: (@Composable (T) -> Unit)? = null, status: String? = null, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRow(setting, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled) { OpensIcon() }
+    SettingRow(setting, status ?: options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled) { OpensIcon() }
     if (open) {
         ChoiceDialog(stringResource(setting.title), hint, options, selected, { open = false }, leading) {
             open = false

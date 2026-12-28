@@ -1,0 +1,21 @@
+<resources>
+    <string name="ai_section">人工智能</string>
+    <string name="ai_section_hint">翻译、提供商、历史</string>
+    <string name="ai_entry">来源没有译文时</string>
+    <string name="ai_use">使用 AI</string>
+    <string name="ai_use_hint">翻译来源未提供译文的标题和简介。</string>
+    <string name="ai_what">翻译内容</string>
+    <string name="ai_languages">语言</string>
+    <string name="ai_languages_hint">阅读语言和目标语言</string>
+    <string name="ai_provider">提供商</string>
+    <string name="ai_history">翻译历史</string>
+    <string name="ai_usage">用量与限制</string>
+    <string name="ai_privacy">隐私与保存的文本</string>
+    <string name="ai_titles">标题</string>
+    <string name="ai_titles_hint">用于列表、搜索和页面</string>
+    <string name="ai_descriptions">简介</string>
+    <string name="ai_descriptions_hint">用于作品或视频的页面</string>
+    <string name="ai_daily_limit">每日请求数</string>
+    <string name="ai_max_length">最长文本</string>
+    <string name="ai_metered">使用按流量计费的网络时</string>
+</resources>

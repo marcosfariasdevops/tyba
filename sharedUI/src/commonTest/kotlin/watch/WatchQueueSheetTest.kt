@@ -62,7 +62,7 @@ class WatchQueueSheetTest : UiTest() {
         val commands = mutableListOf<Command>()
         setContent {
             MaterialTheme {
-                WatchQueueSheet(session, {}, { commands += it })
+                WatchQueueSheet(session, null, {}, { commands += it })
             }
         }
         onNodeWithText("Session queue").assertExists()
@@ -102,7 +102,7 @@ class WatchQueueSheetTest : UiTest() {
             nextQueueId = 10,
         )
         val commands = mutableListOf<Command>()
-        setContent { MaterialTheme { CompositionLocalProvider(LocalContentGate provides gate, LocalShell provides testShell()) { WatchQueueSheet(session, {}, { commands += it }) } } }
+        setContent { MaterialTheme { CompositionLocalProvider(LocalContentGate provides gate, LocalShell provides testShell()) { WatchQueueSheet(session, null, {}, { commands += it }) } } }
         waitForIdle()
         return commands
     }

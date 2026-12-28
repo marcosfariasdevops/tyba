@@ -91,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseHomePage
@@ -129,6 +130,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalFloatingLift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalMetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
@@ -154,6 +156,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwSwitch
@@ -168,6 +171,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramAccountRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramChannelsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrackerKeyRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TranslationHistoryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
@@ -221,9 +225,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.HistoryLinks
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerKeyScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TranslationHistoryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TunnelInfoScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.translationHistoryParameters
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.ShortcutsDialog
@@ -316,6 +323,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val io = koinInject<CoroutineDispatcher>(IoDispatcher)
     val books = koinInject<LocalBookRepository>()
     val titleLanguages = koinInject<TitleLanguagesUseCase>()
+    val translator = koinInject<MetadataTranslator>()
+    val translates by translator.available.collectAsStateWithLifecycle(false)
     val hasBookCopy: suspend (String) -> Boolean = remember(books, io) { { id -> withContext(io) { books.hasCopy(id) } } }
     val language by shell.language.collectAsStateWithLifecycle()
     val manifests by shell.manifests.collectAsStateWithLifecycle()
@@ -556,6 +565,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         }
                     }
                     val back = navigator::back
+                    // why: held here, so another page can lead to one setting as a search hit does
+                    val settingFocus = remember { SettingFocus() }
                     val view: (MediaViewing) -> Unit = { player.viewing = it }
                     val pages = entryProvider<NavKey> {
                         entry<FeedRoute> {
@@ -588,7 +599,14 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<TelegramAccountRoute> { TelegramScreen(onBack = back, onChooseChannels = navigator::openTelegramChannels) }
                         entry<TelegramChannelsRoute> { TelegramChannelsScreen(onBack = back) }
                         entry<TrackerKeyRoute> { route -> TrackerKeyScreen(route.service, onBack = back) }
-                        entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.setEnteringLink(true) }) } }
+                        entry<TranslationHistoryRoute> { route ->
+                            val links = HistoryLinks(onOpen = player::open) { setting ->
+                                settingFocus.seek(setting)
+                                navigator.openSettings(setting.section)
+                            }
+                            TranslationHistoryScreen(koinViewModel(parameters = translationHistoryParameters(route)), onBack = back, links = links)
+                        }
+                        entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.setEnteringLink(true) }, focus = settingFocus) } }
                     }
                     // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap
                     val shownEntries = rememberShownEntries(navState, pages)
@@ -616,7 +634,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val branding = remember(shell, deArrow) { shell.branding(deArrow) }
                     val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalSfwSwitch provides SfwSwitch(SfwToggle(sfwModeOffered(gate.max), gate.sfwMode), shell::setSfwMode), LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalPlayingNow provides playingNow) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalSfwSwitch provides SfwSwitch(SfwToggle(sfwModeOffered(gate.max), gate.sfwMode), shell::setSfwMode), LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalMetadataTranslator provides translator.takeIf { translates }, LocalPlayingNow provides playingNow) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         NavigationSuiteScaffold(
                             navigationItems = {
@@ -675,7 +693,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                             }
                         }
                         WatchNavigation(player, watchSession, notices, hasBookCopy)
-                        WatchTogetherUi(watchUi, watchSession)
+                        WatchTogetherUi(watchUi, watchSession, nowPlaying)
                     }
                 }
             }

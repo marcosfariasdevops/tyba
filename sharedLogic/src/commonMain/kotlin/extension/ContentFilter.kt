@@ -128,8 +128,8 @@ public data class ContentGate(
     val followRatings: Map<SubKey, ContentRating>? = emptyMap(),
     val onLivePage: Boolean = false,
 ) {
-    /** What something of [source] counts as: its own [rating], else the source's default ([effectiveRating]). */
-    public fun effective(source: String, rating: ContentRating?): ContentRating = effectiveRating(rating, audience(source))
+    /** What something of [source] counts as: its own [rating], else the source's default ([effectiveRating]); [stored] as for [visibility]. */
+    public fun effective(source: String, rating: ContentRating?, stored: Boolean = false): ContentRating = effectiveRating(rating, audience(source, stored))
 
     private fun audience(source: String, stored: Boolean = false) = when {
         source in adultSources || (stored && source in storedAdultSources) -> Audience.ADULT

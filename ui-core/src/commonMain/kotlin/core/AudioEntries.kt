@@ -128,8 +128,9 @@ private fun AudioEntryRow(b: SeriesBody, page: SectionPage, play: PlayItem, publ
     val visibility = rememberVisibility(item)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
-    val title = rememberCardTitle(item, rememberBranded(item).title)
-    val e = RowItem(play, ui, b.items.menu, if (blurred) title.masked() else title, blurred, { open(play) }, new = play.itemId in b.pending)
+    val text = rememberCardText(item, rememberBranded(item).title)
+    val title = text.title
+    val e = RowItem(play, ui, b.items.menu, if (blurred) title.masked() else title, blurred, { open(play) }, new = play.itemId in b.pending, translated = text.translated)
     val playing = LocalPlayingNow.current
     val held = playing.holds(play)
     val heard = ui.status.watched || b.progress[play.itemId]?.finished == true
@@ -165,6 +166,7 @@ private fun AudioEntryRow(b: SeriesBody, page: SectionPage, play: PlayItem, publ
                     )
                     ProgressLine(begunFraction(seen?.progress?.fraction.takeIf { left != null })) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            if (text.translated) AiMark()
                             if (heard) Mark(Icons.Default.Check)
                             // why: a phone's row has no room for the download, whose button is in the menu, but still says that it is there
                             if (!layout.wide) downloadMark(e)?.let { Mark(it) }

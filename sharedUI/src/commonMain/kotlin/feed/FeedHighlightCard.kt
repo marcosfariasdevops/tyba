@@ -36,10 +36,14 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberWorkText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_new_chapters
@@ -73,6 +77,8 @@ private val PORTRAIT_WIDTH = 56.dp
 @Composable
 internal fun HighlightCard(kind: HighlightKind, work: HighlightEntry, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val fresh = pluralStringResource(kind.newItems, work.newItems, work.newItems)
+    val type = work.workType
+    val name = if (type == null) CardText(work.name) else rememberWorkText(work.key.source, work.key.creatorId, work.name, WorkInfo(type, work.avatar, rating = work.rating), visible = !work.blurred)
     Card(
         onClick,
         modifier.semantics { role = Role.Button }.testTag("feed-highlight-work-${work.key.source}-${work.key.creatorId}"),
@@ -87,14 +93,16 @@ internal fun HighlightCard(kind: HighlightKind, work: HighlightEntry, onClick: (
             HighlightCover(kind, work, Modifier.testTag("feed-highlight-art-${work.key.source}-${work.key.creatorId}"))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 // why: the name is masked where the content gate blurs every new item, as the Comics card masks it
-                Text(if (work.blurred) work.name.masked() else work.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (work.paused) stringResource(Res.string.feed_highlight_counts, fresh, stringResource(Res.string.feed_highlight_paused)) else fresh,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(if (work.blurred) name.title.masked() else name.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                AiMarked(name.translated, spoken = true) {
+                    Text(
+                        if (work.paused) stringResource(Res.string.feed_highlight_counts, fresh, stringResource(Res.string.feed_highlight_paused)) else fresh,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

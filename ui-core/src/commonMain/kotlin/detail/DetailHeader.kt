@@ -80,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.RoundAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleWithAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
@@ -342,12 +343,15 @@ internal fun DetailNames(
     val creatorStyle = MaterialTheme.typography.labelLarge
     // why: a creator's touch target reaches over the texts above and below, which are no targets of their own, by all but a gap of the room its text leaves
     val overhang = ((Sizes.touchTarget - with(LocalDensity.current) { creatorStyle.lineHeight.toDp() }) / 2 - Spacing.xs).coerceAtLeast(0.dp)
-    Text(
-        if (blurred) identity.title.masked() else identity.title,
-        Modifier.semantics { heading() }.testTag("detail-title"),
-        style = title.copy(fontWeight = FontWeight.SemiBold),
-        textAlign = align,
-    )
+    // why: only a phone's page is brief, and its names go to the margin
+    TitleWithAction(title, identity.titleAction.takeUnless { blurred }, edge = brief) { m ->
+        Text(
+            if (blurred) identity.title.masked() else identity.title,
+            m.semantics { heading() }.testTag("detail-title"),
+            style = title.copy(fontWeight = FontWeight.SemiBold),
+            textAlign = align,
+        )
+    }
     val creators = if (blurred) emptyList() else identity.creators.take(HEADER_CREATORS)
     if (creators.isNotEmpty()) {
         FlowRow(

@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Route
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -37,6 +38,8 @@ public val Clock: Qualifier = named("clock")
 
 /** The app's HTTP client for media/download fetches: it never follows redirects by itself so session headers are re-resolved per hop. */
 public val MediaHttpClient: Qualifier = named("mediaHttpClient")
+
+public val LocalTranslationClient: Qualifier = named("localTranslationClient")
 
 /** The `CoroutineDispatcher` for blocking IO. */
 public val IoDispatcher: Qualifier = named("ioDispatcher")
@@ -82,6 +85,8 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { get<TybaDatabase>().queue() }
     single { get<TybaDatabase>().downloads() }
     single { get<TybaDatabase>().playlists() }
+    single { get<TybaDatabase>().translationHistory() }
+    single { get<TybaDatabase>().translationUsage() }
     single { get<TybaDatabase>().channelCache() }
     single { get<TybaDatabase>().textVariants() }
     single { get<TybaDatabase>().refreshLease() }
@@ -105,6 +110,12 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { get<TybaDatabase>().trackerRecords() }
     single { get<TybaDatabase>().sync() }
     single { appClient(get()) }
+    single(LocalTranslationClient) {
+        get<AppNetwork>().httpClient(Route.LOCAL_ONLY) {
+            followRedirects = false
+            expectSuccess = false
+        }
+    }
     single(MediaHttpClient) {
         get<AppNetwork>().httpClient {
             followRedirects = false

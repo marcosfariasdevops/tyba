@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.LocalTranslationClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MediaHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
@@ -81,6 +82,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ChatTranslationEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationHistories
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationProviders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationSender
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
@@ -94,6 +105,12 @@ import org.koin.dsl.module
 // why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
 // (`testGraph`) each build one that is never closed, so a shared module handed one test's repositories to the next
 public val repositoryModule: Module get() = module {
+    single<TranslationEngine> { ChatTranslationEngine(get(MediaHttpClient), get(LocalTranslationClient), get()) }
+    single { TranslationSender(get(), get(), get(), get(Clock)) }
+    single<TranslationProviders> { StoredTranslationProviders(get(), get(), get(), get(), get(Clock)) }
+    single<TranslationHistories> { StoredTranslationHistories(get(), get()) }
+    single<TranslationUsage> { StoredTranslationUsage(get(), get(), get(Clock)) }
+    single { MetadataTranslator(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<HistoryRepository> {
         RoomHistoryRepository(
             db = get(),

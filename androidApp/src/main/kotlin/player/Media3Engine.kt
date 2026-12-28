@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.rated
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleFormatOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.PlayingTitle
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -328,6 +329,22 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         }
     }
 
+    /** What [showTitle] writes over the title of what plays, and the title in the notification and on the lock screen now. */
+    private var playingTitle: PlayingTitle? = null
+    private var shownTitle: String? = null
+
+    /** Writes [title] in the notification and on the lock screen, where the gate lets it be named: now, or once its item loads. */
+    fun showTitle(title: PlayingTitle?) {
+        playingTitle = title
+        val source = loaded ?: return
+        // why: the next item is known before it loads, and until then what still plays keeps its own title
+        val shown = title?.over(source.title) ?: return
+        // why: Media3 changes the title of an item in place, but a live one whose settings its source adjusted would load again
+        if (exo.isCurrentMediaItemLive) return
+        shownTitle = shown
+        writeMetadata(source)
+    }
+
     /**
      * Names what is loaded in the media session, so in the notification and on the lock screen too, or masks it there, by [gate]. [playing] is what the
      * controller has on: the detail of the loaded item may rate it after it started. Until the first call nothing is named.
@@ -338,15 +355,19 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         // why: while the next item is resolved the one still loaded keeps the rating it had
         val rated = playing?.rated()?.takeIf { it.source == source.item?.source && it.itemId == source.item?.itemId }
         val now = (if (rated == null) source else source.copy(item = rated)).also { loaded = it }
+        writeMetadata(now)
+    }
+
+    private fun writeMetadata(source: MediaSource) {
         val item = exo.currentMediaItem ?: return
-        val metadata = sessionMetadata(now)
+        val metadata = sessionMetadata(source)
         // why: only the metadata differs, so Media3 gives it to the source that plays instead of loading it again
         if (item.mediaMetadata != metadata) exo.replaceMediaItem(exo.currentMediaItemIndex, item.buildUpon().setMediaMetadata(metadata).build())
     }
 
     private fun sessionMetadata(source: MediaSource): MediaMetadata {
         val item = source.item
-        if (item != null && gate?.mayName(item) == true) return MediaMetadata.Builder().setTitle(source.title).setArtist(source.artist).setArtworkUri(source.artworkUrl?.toUri()).build()
+        if (item != null && gate?.mayName(item) == true) return MediaMetadata.Builder().setTitle(shownTitle ?: source.title).setArtist(source.artist).setArtworkUri(source.artworkUrl?.toUri()).build()
         // why: Media3 fills what is not set from the tags and the cover inside the file, which name it as well
         val app = context.getString(R.string.app_name)
         return MediaMetadata.Builder().setTitle(app).setDisplayTitle(app)
@@ -359,6 +380,7 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
     override fun load(source: MediaSource) {
         loaded = source
         kind = source.kind
+        shownTitle = playingTitle?.over(source.title)
         merged = source.audioUrl != null
         endedSent = false
         started = false

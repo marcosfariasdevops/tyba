@@ -253,6 +253,9 @@ internal object Tables {
             BackupRole.Left("cache; text variants, and what the last fetch of an RSS feed said, are fetched from the source again when needed"),
             SyncRole.Local("a cache of text fetched from the source on this device; a peer has other feed rows, and a feed server must not meet one device's validators on another"),
         ),
+        Table("translation_history", BackupRole.Left("private local translation history"), SyncRole.Local("private local translation history")),
+        Table("translation_cache", BackupRole.Left("local translation cache"), SyncRole.Local("local translation cache")),
+        Table("translation_usage", BackupRole.Left("a count of this device's own requests"), SyncRole.Local("a count of this device's own requests")),
         Table(
             "refresh_lease",
             BackupRole.Left("which device refreshes the group's feed now; sync state"),

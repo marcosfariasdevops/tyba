@@ -152,6 +152,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_unmute
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boost_value
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
@@ -178,6 +179,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatEndsAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatRemainingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPlayingNames
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
@@ -216,9 +218,9 @@ internal fun Modifier.floats(shape: Shape): Modifier = background(hudGround(), s
 
 /** The line under the title: an entry's work and section, else the creator. */
 @Composable
-private fun hudSubtitle(n: NowPlaying): String? {
-    val entry = n.entryRef ?: n.item.entry ?: return n.item.creatorName
-    return listOfNotNull(entry.seriesTitle.ifBlank { null }, entry.section?.let { sectionName(Terms.of(n.item.type).section, it) }).joinToString(" · ").ifEmpty { null }
+private fun hudSubtitle(item: PlayItem): String? {
+    val entry = item.entry ?: return item.creatorName
+    return listOfNotNull(entry.seriesTitle.ifBlank { null }, entry.section?.let { sectionName(Terms.of(item.type).section, it) }).joinToString(" · ").ifEmpty { null }
 }
 
 /** What the video's top controls do. */
@@ -259,8 +261,9 @@ fun HudTopChrome(
                     BarButton(if (fullscreen) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.ArrowBack, label, on.onCollapse, Modifier.padding(if (narrow) 0.dp else Spacing.xs))
                     if (!narrow || fullscreen) {
                         Column(Modifier.weight(1f, fill = false).padding(end = Spacing.xl)) {
-                            Text(playingTitle(n), Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                            hudSubtitle(n)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            val named = rememberPlayingNames(n)
+                            Text(numberedTitle(named.entry?.number, named.title), Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                            hudSubtitle(named)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                     }
                 }

@@ -60,14 +60,19 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortMonthName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmItemId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
@@ -82,6 +87,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.keptImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberWorkText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
@@ -98,6 +104,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_progress_of
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import kotlinx.datetime.LocalDate
@@ -247,6 +254,13 @@ internal fun WorkPoster(w: TrackedWork, custom: KeptImage?, blurred: Boolean, mo
     }
 }
 
+/** The title of [work] as its card writes it. A film goes by the video it is, so it shares its translation with every other place that lists the video. */
+@Composable
+internal fun rememberSavedText(work: TrackedWork, info: WorkInfo, blurred: Boolean): CardText {
+    val item = work.filmItemId
+    return rememberWorkText(work.source, item ?: work.seriesId, work.title, info, visible = !blurred, kind = if (item == null) TextVariantKind.SERIES else TextVariantKind.ITEM)
+}
+
 /** What the card of a film does where a series opens its page: plays it, and opens its library editor. */
 internal class FilmCardEvents(val onPlay: () -> Unit, val onEdit: () -> Unit)
 
@@ -254,18 +268,21 @@ internal class FilmCardEvents(val onPlay: () -> Unit, val onEdit: () -> Unit)
  * A saved work in the grid (docs/ui.md): its cover with the score and one signal of its status, its title, and a line with what the cover does not say. A tap opens the work;
  * the menu, also on a right click, moves it to another status and picks its lists ([onLists]). [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
  * Its status words are those of a list of [listType], null being a mixed one. A film has no page, so [film] says what its tap and its editor do.
+ * [info] is what the history of translations keeps of the work.
  */
 @Composable
-internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, onLists: () -> Unit, shape: CardShape = CardShape.PORTRAIT, film: FilmCardEvents? = null, onStatus: (TrackStatus) -> Unit) {
+internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, onLists: () -> Unit, shape: CardShape = CardShape.PORTRAIT, film: FilmCardEvents? = null, info: WorkInfo = WorkInfo(w.type, w.poster, w.url.ifEmpty { null }), onStatus: (TrackStatus) -> Unit) {
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)
-    val label = if (blurred) stringResource(CoreRes.string.sfw_blurred) else w.title
+    val name = rememberSavedText(w, info, blurred)
+    val label = if (blurred) stringResource(CoreRes.string.sfw_blurred) else name.title
+    val byAi = stringResource(CoreRes.string.ai_text_done).takeIf { name.translated }
     val progress = w.cardProgress(last)
     val status = w.coverStatus(progress)
     val statusLabel = trackStatusLabel(status, listType)
     val words = cardWords(w, status, progress, statusLabel)
-    val state = if (words.startsWith(statusLabel)) words else "$statusLabel, $words"
+    val state = listOfNotNull(statusLabel.takeUnless { words.startsWith(it) }, words, byAi).joinToString()
     val interaction = remember { MutableInteractionSource() }
     val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
         TrackStatus.entries.forEach { s ->
@@ -306,8 +323,8 @@ internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEn
                 }
                 Row(Modifier.padding(top = Spacing.sm)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(if (blurred) w.title.masked() else w.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(if (blurred) name.title.masked() else name.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        AiMarked(name.translated) { Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                     // why: the 48dp target is centred 12dp inside the card, so it ends in the gap and never covers the next card
                     Box(Modifier.size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {

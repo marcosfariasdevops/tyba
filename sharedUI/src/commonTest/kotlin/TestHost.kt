@@ -21,6 +21,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.window.core.layout.WindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
@@ -73,6 +74,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
@@ -89,6 +94,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalMetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSfwSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -354,6 +360,11 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.sourceRelay }
     single { graph.sourceCalls }
     single { graph.db.textVariants() }
+    single { graph.db }
+    single<TranslationProviders> { graph.get() }
+    single<TranslationHistories> { graph.get() }
+    single<TranslationUsage> { graph.get() }
+    single<MetadataTranslator> { graph.get() }
     single { graph.watchTogether }
     single { graph.workReader }
     single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
@@ -438,6 +449,8 @@ internal fun TestHost(
     val koin = remember(graph, ui) { koinApplication { modules(testAppModule(graph, ui)) } }
     DisposableEffect(koin) { onDispose { koin.close() } }
     val titleLanguages = remember(koin) { koin.koin.get<TitleLanguagesUseCase>() }
+    val translator = remember(koin) { koin.koin.get<MetadataTranslator>() }
+    val translates by translator.available.collectAsStateWithLifecycle(false)
     val sfwToggle = remember(koin) { koin.koin.get<ContentGateUseCase>().sfw() }
     val sfw by sfwToggle.collectAsState(SfwToggle())
     KoinIsolatedContext(koin) {
@@ -447,6 +460,7 @@ internal fun TestHost(
             LocalShell provides shell,
             LocalGridMargin provides shell.window.windowMargin,
             LocalTitleLanguages provides titleLanguages,
+            LocalMetadataTranslator provides translator.takeIf { translates },
             LocalSfwSwitch provides SfwSwitch(sfw) { on -> runBlocking { graph.prefs.set(SfwModePref, on) } },
         ) { Surface { content() } }
     }
