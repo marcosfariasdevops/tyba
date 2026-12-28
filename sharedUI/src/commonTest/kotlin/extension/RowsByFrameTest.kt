@@ -57,4 +57,16 @@ class RowsByFrameTest : UiTest() {
         waitForIdle()
         assertEquals(place, scroll.value)
     }
+
+    // why: a restored ScrollState knows its value and not yet its viewport
+    @Test fun aRestoredScrollKeepsItsPlace() = runComposeUiTest {
+        val scroll = ScrollState(initial = 200)
+        setContent {
+            CompositionLocalProvider(LocalPageScroll provides scroll) {
+                Column(Modifier.height(700.dp).verticalScroll(scroll)) { repeat(rowsByFrame(100)) { Box(Modifier.height(72.dp)) } }
+            }
+        }
+        waitForIdle()
+        assertEquals(200, scroll.value)
+    }
 }
