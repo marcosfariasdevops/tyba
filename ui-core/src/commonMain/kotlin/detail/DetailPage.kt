@@ -421,8 +421,10 @@ fun DetailPage(
                         } else {
                             DetailHeader(model, paneWidth, Spacing.lg, onSfwOff, measured, DetailHeaderPlace.PANE, onArt = onArt)
                         }
+                        DetailSourcesSection(model, Modifier.padding(horizontal = Spacing.lg))
+                        DetailRelatedSection(model, Modifier.padding(horizontal = Spacing.lg))
                         // why: the user drags the pane to the width they want to read at
-                        DetailAboutContent(model, titled = true, Modifier.padding(horizontal = Spacing.sm), maxWidth = Dp.Unspecified, cards = true)
+                        DetailAboutContent(model, titled = true, Modifier.padding(horizontal = Spacing.sm), maxWidth = Dp.Unspecified, cards = true, related = false)
                     }
                 }
             },

@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackerPush
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -110,6 +111,17 @@ class TrackerPushTest {
         assertEquals(2, saves().size)
         assertEquals(mapOf(anilist to 2), report.sent)
         assertTrue(report.failed.isEmpty())
+    }
+
+    @Test fun aWorkOfTwoSourcesIsPushedOnceFromItsHome() = runBlocking {
+        signIn(anilist)
+        work("a", progress = 2)
+        work("b", progress = 9)
+        link("a", "anilist", "1")
+        link("b", "anilist", "1")
+        library.db.workSources().upsertAll(listOf("a", "b").mapIndexed { i, id -> WorkSource("x", id, "x", "a", i, id, "", null, ContentType.COMIC, 1) })
+        push()
+        assertTrue(saves().single().body.contains("\"progress\":2"), calls.single().body)
     }
 
     @Test fun nothingChangedNothingSent() = runBlocking {

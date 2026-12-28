@@ -440,7 +440,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                         }
                         items(shown, key = { "${it.source}/${it.seriesId}" }, contentType = { "work" }) { w ->
                             val film = if (w.isFilm) FilmCardEvents({ runner.runIfIdle { viewModel.next(w)?.let(onPlay) } }) { viewModel.editFilm(w) } else null
-                            TrackedCard(w, type, state.reading[SubKey(w.source, w.seriesId)], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR, { viewModel.pickLists(w) }, film = film, info = state.workInfo(gate, w)) { s -> viewModel.setStatus(w, s) }
+                            TrackedCard(w, type, state.reading[SubKey(w.source, w.seriesId)], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR, { viewModel.pickLists(w) }, sources = state.sources[SubKey(w.source, w.seriesId)] ?: 1, film = film, info = state.workInfo(gate, w)) { s -> viewModel.setStatus(w, s) }
                         }
                     }
                     ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())

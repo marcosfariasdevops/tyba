@@ -55,6 +55,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.notifies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.uploadWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workFollows
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -152,7 +154,11 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
         if (refresh.device.onNewUploads == null || !refresh.prefs.prefValue(NewUploadsPref)) return emptySet()
         val global = refresh.prefs.prefValue(NotifyForPref)
         val tiers = if (global == NotifyFor.OFTEN) watchTiers(refresh.db.history().list(), refresh.clock()) else emptyMap()
-        return refresh.db.subscriptions().list().filter { it.lastRefreshMillis != null && notifies(global, it.notify, tiers[it.key]?.tier) }.map { it.key }.toSet()
+        val subscriptions = refresh.db.subscriptions().list()
+        // why: a work is followed once, so its first followed source says when it notifies, and what was watched on any of them counts
+        val leading = workFollows(subscriptions, refresh.db.workSources().links())
+        val best = subscriptions.groupBy { (leading[it.key] ?: it).key }.mapValues { (_, sources) -> sources.mapNotNull { tiers[it.key]?.tier }.minByOrNull { it.ordinal } }
+        return subscriptions.filter { it.lastRefreshMillis != null && (leading[it.key] ?: it).let { lead -> notifies(global, lead.notify, best[lead.key]) } }.map { it.key }.toSet()
     }
 
     /** Hands [items] to the platform; a failure to post never fails the refresh. */
@@ -161,7 +167,7 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
         val gate = refresh.gatekeeper.contentGateNow()
         val items = all.filter(gate::mayName)
         if (items.isEmpty()) return
-        val works = uploadWorks(items)
+        val works = uploadWorks(items, refresh.db.workSources().links().associate { WorkKey(it.source, it.seriesId) to WorkKey(it.homeSource, it.homeSeriesId) })
         runCatchingContained {
             refresh.device.onNewUploads?.invoke(works)
         }.onFailure { e ->

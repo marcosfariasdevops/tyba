@@ -123,7 +123,10 @@ internal class SeriesFeed(
      */
     private suspend fun applyPendingProgress(source: String, seriesId: String, ref: EntryRef, items: List<Item>) {
         if (!db.pendingProgress().hasAny(source, seriesId)) return
-        val matches = matchPending(db.pendingProgress().forWork(source, seriesId), items)
+        val sections = sourceCalls.read(CacheEntry.series(source, seriesId))?.value?.sections.orEmpty()
+        val number = ref.section ?: sections.firstOrNull { it.id == ref.sectionId }?.number
+        val placed = items.associateBy { item -> item.entry?.let { e -> if (e.section == null) item.copy(entry = e.copy(section = number)) else item } ?: item }
+        val matches = matchPending(db.pendingProgress().forWork(source, seriesId), placed.keys.toList(), seasons = sections.size > 1).map { (p, item) -> p to placed.getValue(item) }
         if (matches.isEmpty()) return
         val (deviceId, deviceName) = thisDevice.idAndName()
         val written = mutableListOf<HistoryEntry>()

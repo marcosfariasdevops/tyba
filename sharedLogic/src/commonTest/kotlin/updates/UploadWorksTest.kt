@@ -65,6 +65,13 @@ class UploadWorksTest {
         assertEquals(4, works.map { it.entries.single().itemId }.toSet().size)
     }
 
+    @Test fun theSourcesOfOneWorkAreOneUnderItsHome() {
+        val home = WorkKey("s1", "x")
+        val work = uploadWorks(listOf(item("a", "x", 2.0, source = "s1"), item("b", "y", 1.0, source = "s2")), mapOf(home to home, WorkKey("s2", "y") to home)).single()
+        assertEquals(home, work.key)
+        assertEquals(listOf("a", "b"), work.entries.map { it.itemId })
+    }
+
     @Test fun firstUnseenIsTheFirstEntryInReadingOrder() {
         val work = uploadWorks(
             listOf(

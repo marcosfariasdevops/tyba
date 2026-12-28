@@ -1,0 +1,39 @@
+<resources>
+    <string name="work_match_episodes">Match episodes</string>
+    <string name="work_match_chapters">Match chapters</string>
+    <string name="work_match_episodes_help">Episodes are matched by season and number.</string>
+    <string name="work_match_chapters_help">Chapters are matched by volume and number.</string>
+    <string name="work_match_all">%1$d of %2$d match</string>
+    <string name="work_match_some">%1$d match · %2$d only in %3$s</string>
+    <string name="work_match_none">Only in %1$s</string>
+    <plurals name="work_match_unplaced">
+        <item quantity="one">%1$d could not be placed</item>
+        <item quantity="other">%1$d could not be placed</item>
+    </plurals>
+    <string name="work_match_failed">%1$s could not be read, so this may not be all of it.</string>
+    <string name="work_match_empty">%1$s lists nothing here yet.</string>
+    <string name="work_match_show">Show which ones</string>
+    <string name="work_match_hide">Hide which ones</string>
+    <string name="work_source_remove">Remove from this work</string>
+    <string name="work_source_remove_title">Remove %1$s from this work?</string>
+    <string name="work_source_remove_body">What you watched or read there stays in your history. You can add it again later.</string>
+    <string name="work_source_remove_confirm">Remove</string>
+    <string name="work_source_add">Add source</string>
+    <string name="work_source_add_menu">Add another source</string>
+    <string name="work_add_title">Add a source</string>
+    <string name="work_add_help">Pick the result that is this same work.</string>
+    <string name="work_add_search">Search your sources</string>
+    <string name="work_add_type_only">%1$s only</string>
+    <string name="work_add">Add</string>
+    <string name="work_add_from">Add %1$s from %2$s</string>
+    <string name="work_add_none">Nothing found. Try another title.</string>
+    <string name="work_add_no_sources">None of these sources can be searched.</string>
+    <string name="work_add_failed">Could not search %1$s.</string>
+    <string name="work_add_match">Add %1$s</string>
+    <string name="work_same_title">Is it the same work?</string>
+    <string name="work_same_help">Joined, they share progress and rating.</string>
+    <string name="work_same_saved">In your library</string>
+    <string name="work_same_adding">Adding now</string>
+    <string name="work_same_keep">Keep separate</string>
+    <string name="work_same_join">Join</string>
+</resources>

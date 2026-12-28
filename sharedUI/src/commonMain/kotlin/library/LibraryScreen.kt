@@ -130,10 +130,13 @@ internal fun LibraryScreen(
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = koinViewModel(),
     tracking: TrackingViewModel = koinViewModel(),
+    suggestions: SuggestionsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val collection by tracking.uiState.collectAsStateWithLifecycle()
-    val counts by viewModel.counts.collectAsStateWithLifecycle()
+    val kept by viewModel.counts.collectAsStateWithLifecycle()
+    val waiting by suggestions.uiState.collectAsStateWithLifecycle()
+    val counts = remember(kept, waiting.total) { kept.copy(suggestions = waiting.total) }
     val gate = LocalContentGate.current
     val visible = remember(collection, gate) { collection.shown(gate) }
     val tracked = visible.rows.orEmpty()
@@ -229,6 +232,8 @@ internal fun LibraryScreen(
                             BackHandler { viewModel.setTag(null) }
                             TrackingScreen(CollectionList(tag = tag, rules = rules), width, SectionBar(bar.title) { viewModel.setTag(null) }, onPlay, viewModel::setTag)
                         }
+
+                        LibrarySection.SUGGESTIONS -> SuggestionsScreen(width, bar)
 
                         LibrarySection.QUEUE -> QueueScreen(onPlay, onShowPlayer, width, bar)
 

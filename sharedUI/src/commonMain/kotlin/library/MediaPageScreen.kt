@@ -472,6 +472,7 @@ private fun AlbumCard(body: MediaPageBody, work: TrackedWork, modifier: Modifier
             collection.visibility(gate, work) == ContentVisibility.BLUR,
             { body.onLists(work) },
             CardShape.SQUARE,
+            collection.sources[SubKey(work.source, work.seriesId)] ?: 1,
             info = collection.workInfo(gate, work),
         ) { body.onStatus(work, it) }
     }

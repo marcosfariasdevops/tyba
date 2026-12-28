@@ -257,6 +257,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.savedViewOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.savedViewPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.startViewPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.separatePref
 
 /**
  * Every setting core declares, each with its [Pref.scope]. Families over an enum list every entry; families keyed by
@@ -271,7 +272,7 @@ internal val CoreFamilies: Set<String> = setOf(
     "FilmsKt.filmFactsPref", "ListMarkKt.listMarkPref", "ListMarkKt.viewMarkPref", "AudiobooksKt.remoteSyncPref", "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "ReaderKt.workReaderPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
     "SavedViewRepositoryKt.savedViewPref", "SavedViewRepositoryKt.savedViewOrderPref", "SavedViewRepositoryKt.startViewPref",
-    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SeriesChoicesKt.seriesPref", "SeriesChoicesKt.seriesQualityPref", "SeriesChoicesKt.seriesSubtitlesPref", "SeriesChoicesKt.seriesAudioPref", "SeriesChoicesKt.seriesSpeedPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref", "ContentLanguageKt.sourceTitlesLanguagePref", "TitlesReloadKt.titlesStaleBeforePref", "TitlesReloadKt.titlesSeenLanguagePref",
+    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SeriesChoicesKt.seriesPref", "SeriesChoicesKt.seriesQualityPref", "SeriesChoicesKt.seriesSubtitlesPref", "SeriesChoicesKt.seriesAudioPref", "SeriesChoicesKt.seriesSpeedPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref", "ContentLanguageKt.sourceTitlesLanguagePref", "WorkRepositoryKt.separatePref", "TitlesReloadKt.titlesStaleBeforePref", "TitlesReloadKt.titlesSeenLanguagePref",
     "SettingsKt.extensionSecretPref", "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountKt.trackerAccountPref", "TrackerAccountKt.trackerClientIdPref", "TrackerPushKt.trackerPushedPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf", "WebViewSessionKt.webViewCookiesPref", "WebViewSessionKt.webViewUserAgentPref",
 )
 
@@ -295,7 +296,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref, DohTrustedUrlPref, DohActivePref, TunnelOnPref, TunnelServersPref, TunnelCurrentPref,
         TunnelSourcePref, TunnelProviderPref, TunnelRelaysPref, TunnelFilterPref, TunnelFreeOnlyPref, TunnelProviderCurrentPref, TunnelRotateVideoPref,
         TunnelRotateMinutesPref, TunnelRotateStartPref, TunnelWindscribePortPref,
-        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, seriesQualityPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesSubtitlesPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesAudioPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesSpeedPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), VolumeBoostPref, AudioOnlyPref, MusicAudioOnlyPref, AutoplayPref, SubtitlesLanguagePref, SubtitleScalePref, SubtitleBackgroundAlphaPref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, KeptLanguagesPref, OtherLanguagesPref, sourceTitlesLanguagePref(SAMPLE_ID), titlesStaleBeforePref(SAMPLE_ID), titlesSeenLanguagePref(SAMPLE_ID), ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), MaxContentRatingPref, SfwModePref, SfwStylePref,
+        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, seriesQualityPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesSubtitlesPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesAudioPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesSpeedPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), VolumeBoostPref, AudioOnlyPref, MusicAudioOnlyPref, AutoplayPref, SubtitlesLanguagePref, SubtitleScalePref, SubtitleBackgroundAlphaPref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, KeptLanguagesPref, OtherLanguagesPref, sourceTitlesLanguagePref(SAMPLE_ID), titlesStaleBeforePref(SAMPLE_ID), titlesSeenLanguagePref(SAMPLE_ID), ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), separatePref(SAMPLE_ID), MaxContentRatingPref, SfwModePref, SfwStylePref,
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ReaderPlayerTuckPref, ShortcutsPref,
         TorrentsOnPref, TorrentsRoutedOnlyPref, TorrentsWifiOnlyPref, TorrentSpacePref, TorrentRatioPref,
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),

@@ -11,6 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -35,7 +37,7 @@ public class TorrentCovers(
 ) {
     /**
      * Waits until the video of torrent [id] is far enough in [playing] and [engine], then makes [picture], the frame on screen, its cover. Leaves
-     * alone a torrent that has a cover, that had such a frame before, or that is not on this device. A failure leaves it without one.
+     * alone a torrent that has a cover, that had such a frame before, that is not on this device, or whose work has another home (ADR 0030). A failure leaves it without one.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     public suspend fun keep(id: String, playing: Flow<NowPlaying?>, engine: Flow<EngineState>, picture: suspend () -> ByteArray?) {
@@ -44,7 +46,7 @@ public class TorrentCovers(
             shows
         }.first { it }
         runCatchingContained {
-            if (db.torrents().wantsFrame(id, TORRENT_SOURCE)) picture()?.let { store(id, it) }
+            if (wantsFrame(id)) picture()?.let { store(id, it) }
         }.onFailure { e ->
             if (e.isFatal()) throw e
             // why: a full disk must not end the video, and the picture of a broken one is no cover; the placeholder stays
@@ -52,10 +54,13 @@ public class TorrentCovers(
         }
     }
 
+    // why: the cover of a joined torrent is its work's, which has a poster of its own or one the person chose
+    private suspend fun wantsFrame(id: String): Boolean = db.workSources().homeKey(TORRENT_SOURCE, id) == WorkKey(TORRENT_SOURCE, id) && db.torrents().wantsFrame(id, TORRENT_SOURCE)
+
     // why: together, or a frame whose hash was not kept would pass for a cover the person chose; and they may have chosen one, or removed the torrent, since
     private suspend fun store(id: String, image: ByteArray) = db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            if (db.torrents().wantsFrame(id, TORRENT_SOURCE)) {
+            if (wantsFrame(id)) {
                 artwork.setCustomCover(TORRENT_SOURCE, id, image)
                 db.torrents().setFrame(id, image.toByteString().sha256().hex())
             }

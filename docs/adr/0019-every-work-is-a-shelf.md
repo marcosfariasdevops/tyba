@@ -22,5 +22,5 @@ Sources differ: some send one section holding a thousand entries, some send volu
 ## Consequences
 - A work of one section always walks its whole entry list when opened.
 - Seasons without art repeat the poster; names and progress tell them apart.
-- Own volumes and per-work grouping are per source: the same work on another source starts without them.
+- Own volumes and per-work grouping belong to the work, so all its sources share them ([ADR 0030](0030-a-work-holds-several-sources.md)).
 - Hand-placed translations can still split a row across volumes.

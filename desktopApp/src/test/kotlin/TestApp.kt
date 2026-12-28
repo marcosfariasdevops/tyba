@@ -37,6 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistori
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -76,6 +78,8 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single<() -> Long>(Clock) { graph.clock }
             single<GroupRepository> { graph.groups }
             single<MediaLinkRepository> { graph.mediaLinkRepository }
+            single<WorkRepository> { graph.get() }
+            single<WorkSourceRepository> { graph.get() }
             single<SavedViewRepository> { graph.get() }
             single<BookmarkRepository> { graph.bookmarkRepository }
             single<SeriesRepository> { graph.seriesRepository }

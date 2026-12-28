@@ -33,3 +33,4 @@ Each record states a decision that holds now, and why. When a decision changes, 
 | [0027](0027-outside-tools-behind-adapters.md) | Outside tools and services sit behind an interface of our own | Accepted |
 | [0028](0028-torrents-opt-in.md) | Torrents are an opt-in way to play, behind a layer of our own | Accepted |
 | [0029](0029-telegram-channels-built-in.md) | Telegram channels are a built-in, read-only source with the person's own API key | Accepted |
+| [0030](0030-a-work-holds-several-sources.md) | A work holds several sources | Accepted |

@@ -9,7 +9,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnailDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnailDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSourceDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -18,10 +21,10 @@ import kotlinx.coroutines.flow.map
  * thumbnail variants. Device only: none of them is in backups or sync.
  */
 public interface ArtworkRepository {
-    /** The image the user chose for work [refId] on [source], or the frame of its video that a torrent got, or null to show the source's own. */
+    /** The image the user chose for the work that [refId] on [source] is a source of (ADR 0030), or the frame of its video that a torrent got, or null to show the source's own. */
     public fun customCover(source: String, refId: String): Flow<KeptImage?>
 
-    /** Every custom cover, by source and work id, for lists that show many works. */
+    /** Every custom cover, by source and work id, a work's under each of its sources, for lists that show many works. */
     public fun customCovers(): Flow<Map<Pair<String, String>, KeptImage>>
 
     /** Makes [image] the cover of work [refId] on [source]; throws [CoverRejected] for a file that is no image or is too large. */
@@ -57,21 +60,28 @@ internal class RoomArtworkRepository(
     private val covers: CustomCoverDao,
     private val pins: PinnedThumbnailDao,
     private val stored: StoredThumbnailDao,
+    private val works: WorkSourceDao,
     /** [Clock]. */
     private val clock: () -> Long,
 ) : ArtworkRepository {
 
-    override fun customCover(source: String, refId: String): Flow<KeptImage?> = covers.observe(source, refId).map { it?.cover() }.distinctUntilChanged()
+    override fun customCover(source: String, refId: String): Flow<KeptImage?> = covers.observeWork(source, refId).map { it?.cover() }.distinctUntilChanged()
 
-    override fun customCovers(): Flow<Map<Pair<String, String>, KeptImage>> = covers.observeAll().map { l -> l.associate { (it.source to it.id) to it.cover() } }.distinctUntilChanged()
+    override fun customCovers(): Flow<Map<Pair<String, String>, KeptImage>> = combine(covers.observeAll(), works.observeLinks()) { stamps, links ->
+        val own = stamps.associate { (it.source to it.id) to it.cover() }
+        val joined = links.filter { it.source != it.homeSource || it.seriesId != it.homeSeriesId }
+        val shared = joined.mapNotNull { link -> own[link.homeSource to link.homeSeriesId]?.let { (link.source to link.seriesId) to it } }
+        own - joined.map { it.source to it.seriesId }.toSet() + shared
+    }.distinctUntilChanged()
 
     override suspend fun setCustomCover(source: String, refId: String, image: ByteArray) {
         if (image.size > CUSTOM_COVER_MAX_BYTES) throw CoverRejected(CoverRejected.Reason.TOO_LARGE)
         if (!looksLikeImage(image)) throw CoverRejected(CoverRejected.Reason.NOT_AN_IMAGE)
-        covers.upsert(CustomCover(source, refId, image, after(covers.storedAt(source, refId))))
+        val home = works.homeKey(source, refId)
+        covers.upsert(CustomCover(home.source, home.seriesId, image, after(covers.storedAt(home.source, home.seriesId))))
     }
 
-    override suspend fun resetCustomCover(source: String, refId: String): Unit = covers.delete(source, refId)
+    override suspend fun resetCustomCover(source: String, refId: String): Unit = works.homeKey(source, refId).let { covers.delete(it.source, it.seriesId) }
 
     override fun pinnedThumbnailRow(source: String, itemId: String): Flow<PinnedThumbnail?> = pins.observe(source, itemId)
 

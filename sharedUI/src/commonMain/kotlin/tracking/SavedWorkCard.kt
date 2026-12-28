@@ -107,6 +107,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.work_source_count
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -265,13 +266,13 @@ internal fun rememberSavedText(work: TrackedWork, info: WorkInfo, blurred: Boole
 internal class FilmCardEvents(val onPlay: () -> Unit, val onEdit: () -> Unit)
 
 /**
- * A saved work in the grid (docs/ui.md): its cover with the score and one signal of its status, its title, and a line with what the cover does not say. A tap opens the work;
+ * A saved work in the grid (docs/ui.md): its cover with the score and one signal of its status, its title, and a line with what the cover does not say and, for a work of several, its number of [sources]. A tap opens the work;
  * the menu, also on a right click, moves it to another status and picks its lists ([onLists]). [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
  * Its status words are those of a list of [listType], null being a mixed one. A film has no page, so [film] says what its tap and its editor do.
  * [info] is what the history of translations keeps of the work.
  */
 @Composable
-internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, onLists: () -> Unit, shape: CardShape = CardShape.PORTRAIT, film: FilmCardEvents? = null, info: WorkInfo = WorkInfo(w.type, w.poster, w.url.ifEmpty { null }), onStatus: (TrackStatus) -> Unit) {
+internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, onLists: () -> Unit, shape: CardShape = CardShape.PORTRAIT, sources: Int = 1, film: FilmCardEvents? = null, info: WorkInfo = WorkInfo(w.type, w.poster, w.url.ifEmpty { null }), onStatus: (TrackStatus) -> Unit) {
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)
@@ -282,7 +283,8 @@ internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEn
     val status = w.coverStatus(progress)
     val statusLabel = trackStatusLabel(status, listType)
     val words = cardWords(w, status, progress, statusLabel)
-    val state = listOfNotNull(statusLabel.takeUnless { words.startsWith(it) }, words, byAi).joinToString()
+    val count = if (sources > 1) pluralStringResource(CoreRes.plurals.work_source_count, sources, sources) else null
+    val state = listOfNotNull(statusLabel.takeUnless { words.startsWith(it) }, words, count, byAi).joinToString()
     val interaction = remember { MutableInteractionSource() }
     val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
         TrackStatus.entries.forEach { s ->
@@ -324,7 +326,9 @@ internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEn
                 Row(Modifier.padding(top = Spacing.sm)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(if (blurred) name.title.masked() else name.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        AiMarked(name.translated) { Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                        // why: a phone's three covers leave no room for both on one line, and the count then goes whole to the next
+                        val line = if (count == null) words else "$words · ${count.replace(' ', '\u00A0')}"
+                        AiMarked(name.translated) { Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (count == null) 2 else 3, overflow = TextOverflow.Ellipsis) }
                     }
                     // why: the 48dp target is centred 12dp inside the card, so it ends in the gap and never covers the next card
                     Box(Modifier.size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {

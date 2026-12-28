@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TorrentRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.builtinPlaylistId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.categoryGroupId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.remotePlaylistId
@@ -99,6 +100,35 @@ private fun rowsAt(file: Path, sql: String): List<List<String?>> {
     } finally {
         connection.close()
     }
+}
+
+/** A saved comic with all that is kept of it, waiting progress and two copies of a chapter matched in a media link, in a database from before works had sources. */
+private fun SQLiteConnection.seedSavedComic() {
+    execSQL("INSERT INTO tracked (source, seriesId, type, title, url, status, progress, repeats, notes, addedAtMillis, updatedAtMillis, tags) VALUES ('m', 's', 'COMIC', 'T', 'u', 'CURRENT', 3, 0, 'n', 1, 2, 'x')")
+    execSQL("INSERT INTO custom_volumes (source, seriesId, id, title, position, itemIds, updatedAtMillis) VALUES ('m', 's', 'v', 'Vol', 0, '[]', 1)")
+    execSQL("INSERT INTO series_grouping (source, seriesId, blockSize, overSource, updatedAtMillis) VALUES ('m', 's', 20, 1, 1)")
+    execSQL("INSERT INTO pending_progress (source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis) VALUES ('m', 's', '/1', 1.0, 'Ch 1', 1, 0, 1)")
+    execSQL("INSERT INTO media_links (id, name, createdAtMillis) VALUES (7, 'L', 0)")
+    for (s in listOf("m", "n")) {
+        execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('$s', 's', 'S', 1)")
+        execSQL("INSERT INTO feed_items (source, itemId, type, title, url, creatorId, creatorName, fetchedAtMillis) VALUES ('$s', '$s-1', 'COMIC', 'Ch 1', 'u', 's', 'S', 1)")
+        execSQL("INSERT INTO feed_matches (source, itemId, linkId, groupKey, preferred, preferredSource, preferredItemId) VALUES ('$s', '$s-1', 7, '7:m', ${if (s == "m") 1 else 0}, 'm', 'm-1')")
+    }
+}
+
+private suspend fun TybaDatabase.assertSavedComicKept() {
+    assertEquals(listOf<Any?>(1.0, null), pendingProgress().list().single().let { listOf(it.number, it.section) })
+    assertEquals(setOf("m" to true, "n" to false), matches().list().filter { it.linkId == 7L && it.groupKey == "7:m" }.map { it.source to it.preferred }.toSet())
+    val work = tracked().list().single()
+    assertEquals(listOf<Any>("T", 3, "n", "x"), listOf(work.title, work.progress, work.notes, work.tags))
+    assertEquals(listOf("Vol"), customVolumes().listAll().map { it.title })
+    assertEquals(listOf(20), seriesGrouping().listAll().map { it.blockSize })
+    // why: a series without a row is a work with one source, so none is made for the ones already saved
+    assertEquals(emptyList(), workSources().listAll())
+    assertEquals(emptyList(), entryPlaces().listAll())
+    val source = WorkSource("m", "s", "m", "s", 0, "T", "u", null, ContentType.COMIC, 5)
+    workSources().upsertAll(listOf(source))
+    assertEquals(listOf(source), workSources().listAll())
 }
 
 class MigrationTest {
@@ -879,6 +909,40 @@ class MigrationTest {
             assertEquals(InboxAckOrigin.CONSUMED, event.ackOrigin)
         } finally {
             lib.stop()
+            db.close()
+            file.deleteQuietly()
+        }
+    }
+
+    @Test fun v59To60AddsWorkSourcesAndKeepsWhatIsSavedAndTranslated() = runBlocking<Unit> {
+        val file = fileAt(59) {
+            seedSavedComic()
+            execSQL(
+                "INSERT INTO translation_history (id, source, workId, workKind, field, titleReference, sourceText, sourceLanguage, targetLanguage, createdAtMillis, provider, model, result, providerId) " +
+                    "VALUES ('h', 'm', 's', 'series', 'title', 'T', 'T', 'ja', 'en', 3, 'P', 'model', 'Harbor', 'p')",
+            )
+            execSQL("INSERT INTO translation_cache (cacheKey, historyId) VALUES ('k', 'h')")
+            execSQL("INSERT INTO translation_usage (day, providerId, provider, model, requests) VALUES ('2026-05-18', 'p', 'P', 'model', 4)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        try {
+            db.assertSavedComicKept()
+            assertEquals("Harbor", db.translationHistory().cached("k")?.result)
+            assertEquals(listOf(4), db.translationUsage().since("2026-05-18").first().map { it.requests })
+        } finally {
+            db.close()
+            file.deleteQuietly()
+        }
+    }
+
+    // why: 0.21.0 has version 58, so its users get both changes in one start
+    @Test fun v58To60AddsTranslationsAndWorkSourcesAndKeepsWhatIsSaved() = runBlocking<Unit> {
+        val file = fileAt(58) { seedSavedComic() }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        try {
+            db.assertSavedComicKept()
+            assertEquals(0, db.translationHistory().count())
+        } finally {
             db.close()
             file.deleteQuietly()
         }

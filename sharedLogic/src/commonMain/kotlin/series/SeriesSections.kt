@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkListing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -72,6 +73,8 @@ public data class SeriesSectionsState(
     val progress: Map<String, HistoryEntry> = emptyMap(),
     /** The shelf (docs/library.md) once a shelved series is known; null for any other series. */
     val shelf: SeriesShelf? = null,
+    /** The work of several sources whose entries [shelf] has; null for the entries of the series alone. */
+    val work: WorkListing? = null,
 )
 
 /** A series page's sections, pages and shelf. Not thread-safe: call from one dispatcher (the UI's). */
@@ -86,7 +89,8 @@ public class SeriesSections internal constructor(
     private val load: suspend (SectionWalk) -> SectionWalk = { it.load() },
     private val next: suspend (SectionWalk) -> SectionWalk = { it.more() },
     progressOf: (List<String>) -> Flow<Map<String, HistoryEntry>>,
-    private val shelfOf: (CoroutineScope, Series, String?) -> SeriesShelf,
+    /** The shelf of a series over the repository that has its entries, with the volume chosen before. */
+    private val shelfOf: (CoroutineScope, SeriesRepository, Series, String?) -> SeriesShelf,
 ) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
     private val own = CoroutineScope(scope.coroutineContext + job)
@@ -101,6 +105,7 @@ public class SeriesSections internal constructor(
 
     private var shelfScope: CoroutineScope? = null
     private var shelfSeries: Series? = null
+    private var shelfWork: WorkListing? = null
 
     /** What to draw. */
     public val state: StateFlow<SeriesSectionsState> = mutable.asStateFlow()
@@ -124,8 +129,11 @@ public class SeriesSections internal constructor(
 
     private fun putPage(id: String, page: SectionPage) = publish { it.copy(pages = it.pages + (id to page)) }
 
-    /** The series is known (or was fetched again): loads what the page shows, or hands a shelved series to its shelf. */
-    public fun show(series: Series?) {
+    /**
+     * The series is known (or was fetched again): loads what the page shows, or hands a shelved series to its shelf. With a [work] the shelf has the entries of all its
+     * sources, by the ids and sections of [WorkListing.series], and [series] is that one.
+     */
+    public fun show(series: Series?, work: WorkListing? = null) {
         if (series == null) return
         val shelved = series.type.shelved
         val before = mutable.value.series
@@ -137,7 +145,7 @@ public class SeriesSections internal constructor(
         }
         publish { it.copy(series = series, shelved = shelved, sections = series.sections) }
         if (shelved) {
-            if (mutable.value.shelf == null || series.readByShelf() != shelfSeries?.readByShelf()) startShelf(series)
+            if (mutable.value.shelf == null || series.readByShelf() != shelfSeries?.readByShelf() || work != shelfWork) startShelf(series, work)
         } else {
             dropShelf()
             fetchShown()
@@ -148,13 +156,14 @@ public class SeriesSections internal constructor(
     private fun Series.readByShelf(): List<Any?> = listOf(id, title, type, sections, languages, contentRating)
 
     // why: the shelf's collectors end with the shelf, not only with the page, so a changed series does not leave the old one running
-    private fun startShelf(series: Series) {
+    private fun startShelf(series: Series, work: WorkListing?) {
         shelfScope?.cancel()
         val shelfScope = CoroutineScope(own.coroutineContext + SupervisorJob(job))
         this.shelfScope = shelfScope
         shelfSeries = series
-        val shelf = shelfOf(shelfScope, series, mutable.value.chosenVolume)
-        publish { it.copy(shelf = shelf) }
+        shelfWork = work
+        val shelf = shelfOf(shelfScope, work?.over(entries) ?: entries, series, mutable.value.chosenVolume)
+        publish { it.copy(shelf = shelf, work = work) }
         shelfScope.launch {
             shelf.state.map { it.chosen }.distinctUntilChanged().collect { c -> if (c != null) publish { it.copy(chosenVolume = c) } }
         }
@@ -164,7 +173,8 @@ public class SeriesSections internal constructor(
         shelfScope?.cancel()
         shelfScope = null
         shelfSeries = null
-        if (mutable.value.shelf != null) publish { it.copy(shelf = null) }
+        shelfWork = null
+        if (mutable.value.shelf != null) publish { it.copy(shelf = null, work = null) }
     }
 
     // why: with nothing to continue, Play starts the first section, which may not be the one on screen
