@@ -1,0 +1,7 @@
+<resources>
+    <string name="filter_genre">Genre</string>
+    <string name="filter_score">Score</string>
+    <string name="filter_finished_year">Finished in</string>
+    <string name="filter_added_year">Added in</string>
+    <string name="filter_added_month">Month added</string>
+</resources>

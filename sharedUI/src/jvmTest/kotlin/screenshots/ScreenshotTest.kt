@@ -659,6 +659,21 @@ class ScreenshotTest {
         waitForIdle()
     }
 
+    /** My lists: three made by hand, one of them pinned and one with nothing in it, one by rules and the ready-made ones. */
+    @Test fun libraryLists() = everyClass(
+        "library-lists",
+        { graph, thumbs ->
+            seedCollection(graph, thumbs)
+            graph.tracking.createList("To watch with Ana")
+            graph.tracking.pinList("Cozy", true)
+            graph.get<SavedViewRepository>().create(ViewSurface.COLLECTION, "Finished comics and shows", ViewQuery(listOf(ViewFacet(FacetKind.STATUS.name, "COMPLETED"))))
+            graph.prefs.set(StartSectionPref, LibrarySection.LISTS)
+        },
+    ) {
+        open(s(Res.string.nav_library))
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("list-card").fetchSemanticsNodes().size >= 5 }
+    }
+
     /** Every saved work on a phone, behind its tile. */
     @Test fun libraryAll() = listOf(false, true).forEach { dark -> shot(Width.COMPACT, dark, "library-all", ::seedCollection) { openAll() } }
 

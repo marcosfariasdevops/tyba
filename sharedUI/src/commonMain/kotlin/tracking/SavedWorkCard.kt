@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -73,6 +74,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SFW_BADGE
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -86,6 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_episodes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_heard
@@ -248,11 +251,11 @@ internal fun WorkPoster(w: TrackedWork, custom: KeptImage?, blurred: Boolean, mo
 
 /**
  * A saved work in the grid (docs/ui.md): its cover with the score and one signal of its status, its title, and a line with what the cover does not say. A tap opens the work;
- * the menu, also on a right click, moves it to another list. [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
+ * the menu, also on a right click, moves it to another status and picks its lists ([onLists]). [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
  * Its status words are those of a list of [listType], null being a mixed one.
  */
 @Composable
-internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, shape: CardShape = CardShape.PORTRAIT, onStatus: (TrackStatus) -> Unit) {
+internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, onLists: () -> Unit, shape: CardShape = CardShape.PORTRAIT, onStatus: (TrackStatus) -> Unit) {
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)
@@ -276,6 +279,11 @@ internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEn
                 leadingIcon = { Icon(s.icon, null) },
                 trailingIcon = { if (s == w.status) Icon(Icons.Default.Check, null) },
             )
+        }
+        HorizontalDivider()
+        OverflowItem(stringResource(Res.string.lists_add), AddToListIcon) {
+            close()
+            onLists()
         }
     }
     ContextMenuBox(statuses, Modifier.padding(bottom = Spacing.lg)) { right ->

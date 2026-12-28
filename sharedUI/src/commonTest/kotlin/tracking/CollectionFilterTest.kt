@@ -98,6 +98,12 @@ class CollectionFilterTest {
         assertEquals(emptyList(), ids(CollectionFilter(query = "a")))
     }
 
+    @Test fun aListByRulesOffersTheStatusesItHoldsAlone() {
+        val rules = CollectionList(rules = "RULES:1")
+        assertEquals(mapOf(FacetKind.STATUS to listOf(TrackStatus.CURRENT.name)), offers(rules, listOf(work("only"))))
+        assertEquals(emptyMap(), offers(rules, emptyList()))
+    }
+
     private fun offers(list: CollectionList = CollectionList(), works: List<TrackedWork> = rows, vararg picks: FacetSelection) = collectionOffers(list, works.collection(CollectionFilter(list)), picks.toList()).mapValues { (_, values) -> values.map { it.id } }
 
     @Test fun aListOffersWhatItsWorksHoldButNotWhatItSetsItself() {

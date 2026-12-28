@@ -85,18 +85,42 @@ class LibraryViewModelTest : UiTest() {
         assertEquals(LibrarySection.TRACKING, graph.prefs.pref(StartSectionPref).first())
     }
 
-    @Test fun aTagOpensItsListAndGivesWayToEveryWorkOnceItIsGone() = runTest {
+    @Test fun aListOpensInMyListsWhichHasThemAllOnceItIsClosed() = runTest {
         val vm = libraryViewModel()
         vm.pickTag("fav")
         // why: the state is only live while something collects it, as the screen does
         val open = vm.uiState.first { it.picked != null }
-        assertEquals(LibrarySection.TRACKING, open.picked)
+        assertEquals(LibrarySection.LISTS, open.picked)
         assertEquals("fav", open.tag)
         assertTrue(open.onSection)
         vm.setTag("calm")
-        assertEquals(LibrarySection.TRACKING, vm.uiState.first { it.tag == "calm" }.picked)
+        assertEquals(LibrarySection.LISTS, vm.uiState.first { it.tag == "calm" }.picked)
         vm.setTag(null)
-        assertEquals(LibrarySection.WORKS, vm.uiState.first { it.tag == null && it.picked != LibrarySection.TRACKING }.picked)
+        assertEquals(LibrarySection.LISTS, vm.uiState.first { it.tag == null }.picked)
+    }
+
+    @Test fun aListByRulesOpensInMyListsInPlaceOfTheOneMadeByHand() = runTest {
+        val handle = SavedStateHandle()
+        val vm = libraryViewModel(handle)
+        vm.pickTag("fav")
+        vm.pickRules("RULES:1")
+        val open = vm.uiState.first { it.rules != null }
+        assertEquals(LibraryUiState(LibrarySection.LISTS, onSection = true, rules = "RULES:1"), open)
+        assertEquals("RULES:1", libraryViewModel(SavedStateHandle.createHandle(handle.savedStateProvider().saveState(), null)).uiState.value.rules)
+        vm.pickTag("fav")
+        assertNull(vm.uiState.first { it.tag == "fav" }.rules)
+        vm.pickRules("RULES:1")
+        vm.setTag(null)
+        assertNull(vm.uiState.first { it.rules == null }.tag)
+    }
+
+    @Test fun myListsOpensOnAllOfThemAndAnotherSectionLeavesTheOpenOne() = runTest {
+        val vm = libraryViewModel()
+        vm.pickTag("fav")
+        vm.select(LibrarySection.QUEUE)
+        assertEquals("fav", vm.uiState.first { it.picked == LibrarySection.QUEUE }.tag)
+        vm.select(LibrarySection.LISTS)
+        assertNull(vm.uiState.first { it.picked == LibrarySection.LISTS }.tag)
     }
 
     @Test fun theStateIsRestoredFromTheSavedState() {
