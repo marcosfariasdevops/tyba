@@ -186,6 +186,27 @@ fun SidePaneScaffold(
 }
 
 /**
+ * Material's pane directive for [info], the one way this app builds it (docs/ui.md), with at most [partitions] side by side, [spacer] apart.
+ * Material moves the focus to the pane a scaffold goes to, which on a phone or a tablet opens the keyboard over a page whose first focusable is
+ * a field, so only the desktop keeps that. Change a directive here and never with its `copy`, which turns that focus back on.
+ */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+fun paneDirective(info: WindowAdaptiveInfo, partitions: Int? = null, spacer: Dp? = null): PaneScaffoldDirective {
+    val material = calculatePaneScaffoldDirective(info)
+    return PaneScaffoldDirective(
+        maxHorizontalPartitions = partitions ?: material.maxHorizontalPartitions,
+        horizontalPartitionSpacerSize = spacer ?: material.horizontalPartitionSpacerSize,
+        maxVerticalPartitions = material.maxVerticalPartitions,
+        verticalPartitionSpacerSize = material.verticalPartitionSpacerSize,
+        defaultPanePreferredWidth = material.defaultPanePreferredWidth,
+        defaultPanePreferredHeight = material.defaultPanePreferredHeight,
+        excludedBounds = material.excludedBounds,
+        shouldAutoFocusCurrentDestination = LocalDesktop.current,
+    )
+}
+
+/**
  * A supporting pane that the pane's own [width] decides (docs/ui.md), not the window's, as the page can sit in a detail pane: from an expanded
  * width [side] is beside [main], else there is one pane and this draws [fallback]. [main] and [side] get their pane's width; [main] also gets
  * whether [side] is beside it. Panes are tagged "$tag-main-pane" and [sideTag].
@@ -201,7 +222,7 @@ fun SidePane(
     side: @Composable (sideWidth: Dp) -> Unit,
 ) {
     if (!paneSizeClass(width).atLeastExpanded) return fallback()
-    val directive = calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2)
+    val directive = paneDirective(paneAdaptiveInfo(width), partitions = 2)
     SidePaneScaffold(
         directive,
         SidePaneBeside,
@@ -232,7 +253,7 @@ fun HeaderBeside(
     if (!paneSizeClass(width).atLeastExpanded) return content(width, false)
     val card = MaterialTheme.shapes.large
     SidePaneScaffold(
-        calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2, horizontalPartitionSpacerSize = Spacing.sm),
+        paneDirective(paneAdaptiveInfo(width), partitions = 2, spacer = Spacing.sm),
         SidePaneBeside,
         tag,
         "$tag-header-pane",
@@ -290,7 +311,7 @@ fun <K : Any> ListDetail(
     list: @Composable (ListDetailPane) -> Unit,
     detail: @Composable (key: K?, pane: ListDetailPane) -> Unit,
 ) {
-    val directive = calculatePaneScaffoldDirective(info).let { if (cardGap == null) it else it.copy(horizontalPartitionSpacerSize = cardGap) }
+    val directive = paneDirective(info, spacer = cardGap)
     val twoPane = directive.maxHorizontalPartitions > 1
     // why: in the narrow gap between two cards a touch target would lie over what is at their edges, which a mouse does not need (A11Y-11)
     val handle = if (cardGap != null && LocalDesktop.current) MOUSE_TARGET else LocalMinimumInteractiveComponentSize.current
