@@ -135,9 +135,9 @@ class CollectionScreenTest : UiTest() {
         fun info(id: String, name: String) = WorkSourceInfo(WorkKey("x", id), name, "https://x.test/$id", null, ContentType.VIDEO)
         runBlocking { graph.get<WorkSourceRepository>().join(info("a", "Alpha"), info("b", "Beta")) }
         open(graph)
-        onNode(card("Alpha") and hasStateDescription("Watching, Not started, 2 sources")).assertExists()
+        onNode(card("Alpha") and hasStateDescription("In progress, Not started, 2 sources")).assertExists()
         onNode(card("Beta")).assertDoesNotExist()
-        onNode(card("Gamma") and hasStateDescription("Planned, Not started")).assertExists()
+        onNode(card("Gamma") and hasStateDescription("Planned")).assertExists()
     }
 
     @Test fun everyCardSaysWhetherItsWorkIsBeingSeenOrFinished() = runComposeUiTest(1300, 900) {
