@@ -168,9 +168,12 @@ internal class RoomTrackingRepository(
         val sources = links.groupBy({ SubKey(it.homeSource, it.homeSeriesId) }, { SubKey(it.source, it.seriesId) }).filterValues { it.size > 1 }
         val works = rows.map { w ->
             val home = SubKey(w.source, w.seriesId)
-            // why: the progress counts the entries of every source, so the work is as long as the source that lists the most
-            val totals = sources[home].orEmpty().filter { it != home }.mapNotNull { series[it]?.totalEntries() }
-            w.copy(total = (totals + listOfNotNull(series[home]?.totalEntries() ?: w.total)).maxOrNull())
+            val others = sources[home].orEmpty().filter { it != home }
+            if (others.isEmpty()) {
+                w.copy(total = series[home]?.totalEntries() ?: w.total)
+            } else {
+                w.copy(total = joinedTotal(others.map { series[it]?.totalEntries() } + (series[home]?.totalEntries() ?: w.total), w.progress))
+            }
         }
         val homes = works.associateBy { SubKey(it.source, it.seriesId) }
         SavedWorks(
@@ -185,6 +188,15 @@ internal class RoomTrackingRepository(
             filmFacts(works, facts, films),
         )
     }.flowOn(defaultDispatcher)
+
+    /**
+     * The length of a work of several sources, by the [counts] each gives: the largest, since [progress] counts the entries of all of them. Null when the work is
+     * longer than that, or may be: each source has entries the others lack, or one that gives no count could list more.
+     */
+    private fun joinedTotal(counts: List<Int?>, progress: Int): Int? {
+        val most = counts.filterNotNull().maxOrNull() ?: return null
+        return most.takeIf { progress < most || (progress == most && null !in counts) }
+    }
 
     // why: the sources of a work name its genres each in their own way, so one of them speaks for it: the home, else the first that says any
 

@@ -35,6 +35,11 @@ internal class WebViewProcess private constructor(val process: Process, private 
         }
     }
 
+    /** Waits a moment for a process whose pipes failed to end, so [errorOutput] then reads to the end of what it wrote. */
+    fun awaitExit() {
+        process.waitFor(ERROR_WAIT_MILLIS, TimeUnit.MILLISECONDS)
+    }
+
     fun awaitBrowserExit() {
         job?.awaitEmpty(500)
     }
