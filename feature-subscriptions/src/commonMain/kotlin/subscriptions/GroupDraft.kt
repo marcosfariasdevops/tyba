@@ -161,7 +161,7 @@ class GroupDraft(val groupId: Long?) {
     private val linkedState by derivedStateOf { model?.followedOf(mediaLinks).orEmpty() }
 
     /** The matches that count in the editor's tally: in the group's sources, once groups left out are gone. */
-    fun matchedInSources(): Int = matched.count { inSources(it) }
+    fun matchedInSources(hidden: Set<SubKey> = emptySet()): Int = matched.count { inSources(it) && it !in hidden }
 
     private fun inSources(key: SubKey) = sources.isEmpty() || key.source in sources
 

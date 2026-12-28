@@ -33,9 +33,11 @@ import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRequestHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.explicitRequestHeaders
@@ -44,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
@@ -51,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.rated
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleFormatOf
@@ -159,6 +163,10 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
     private var enhancer: LoudnessEnhancer? = null
     private var controller: ListenableFuture<MediaController>? = null
     private val sessionListeners = mutableSetOf<Player.Listener>()
+
+    /** What is loaded, with its item as [follow] last rated it; null while nothing is. */
+    private var loaded: MediaSource? = null
+    private var gate: ContentGate? = null
 
     // why: docs/player.md, a progressive video stream or the segments of an HLS or DASH source from the web are read through this disk
     // cache, so the seek bar's preview decodes frames from what playback downloaded instead of asking the network again; one cache per
@@ -320,7 +328,36 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         }
     }
 
+    /**
+     * Names what is loaded in the media session, so in the notification and on the lock screen too, or masks it there, by [gate]. [playing] is what the
+     * controller has on: the detail of the loaded item may rate it after it started. Until the first call nothing is named.
+     */
+    internal fun follow(gate: ContentGate, playing: NowPlaying?) {
+        this.gate = gate
+        val source = loaded ?: return
+        // why: while the next item is resolved the one still loaded keeps the rating it had
+        val rated = playing?.rated()?.takeIf { it.source == source.item?.source && it.itemId == source.item?.itemId }
+        val now = (if (rated == null) source else source.copy(item = rated)).also { loaded = it }
+        val item = exo.currentMediaItem ?: return
+        val metadata = sessionMetadata(now)
+        // why: only the metadata differs, so Media3 gives it to the source that plays instead of loading it again
+        if (item.mediaMetadata != metadata) exo.replaceMediaItem(exo.currentMediaItemIndex, item.buildUpon().setMediaMetadata(metadata).build())
+    }
+
+    private fun sessionMetadata(source: MediaSource): MediaMetadata {
+        val item = source.item
+        if (item != null && gate?.mayName(item) == true) return MediaMetadata.Builder().setTitle(source.title).setArtist(source.artist).setArtworkUri(source.artworkUrl?.toUri()).build()
+        // why: Media3 fills what is not set from the tags and the cover inside the file, which name it as well
+        val app = context.getString(R.string.app_name)
+        return MediaMetadata.Builder().setTitle(app).setDisplayTitle(app)
+            .setArtist("").setAlbumTitle("").setAlbumArtist("").setSubtitle("").setDescription("")
+            .setWriter("").setComposer("").setConductor("").setDiscSubtitle("").setGenre("").setStation("")
+            .setArtworkData(byteArrayOf(), null)
+            .build()
+    }
+
     override fun load(source: MediaSource) {
+        loaded = source
         kind = source.kind
         merged = source.audioUrl != null
         endedSent = false
@@ -367,10 +404,7 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
                         .build()
                 },
             )
-            .setMediaMetadata(
-                MediaMetadata.Builder().setTitle(source.title).setArtist(source.artist)
-                    .setArtworkUri(source.artworkUrl?.toUri()).build(),
-            )
+            .setMediaMetadata(sessionMetadata(source))
             .apply { if (source.live) setLiveConfiguration(MediaItem.LiveConfiguration.Builder().build()) }
             .build()
         val audioUrl = source.audioUrl
@@ -415,6 +449,7 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
     override fun pause() = exo.pause()
 
     override fun stop() {
+        loaded = null
         rendered = false
         segmented = false
         preview = null

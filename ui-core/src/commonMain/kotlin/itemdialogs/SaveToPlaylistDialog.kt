@@ -59,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dialogFits
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shownPreviews
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_count
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_create
@@ -181,6 +182,7 @@ private fun NewPlaylistCard(onClick: () -> Unit) {
 private fun PickerCard(s: PlaylistSummary, on: Boolean, onToggle: () -> Unit) {
     val count = stringResource(CoreRes.string.playlists_count, s.count)
     val name = playlistLabel(s.playlist)
+    val previews = s.shownPreviews()
     val state = stringResource(if (on) CoreRes.string.playlists_pick_saved else CoreRes.string.playlists_pick_unsaved, name, count)
     val primary = MaterialTheme.colorScheme.primary
     val shape = MaterialTheme.shapes.large
@@ -191,7 +193,7 @@ private fun PickerCard(s: PlaylistSummary, on: Boolean, onToggle: () -> Unit) {
             .semantics(mergeDescendants = true) { contentDescription = state }.padding(Spacing.sm),
     ) {
         Box(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.medium)) {
-            Mosaic(s.previews.map { it.thumbnail }, Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.matchParentSize(), s.previews.map { it.source })
+            Mosaic(previews.map { it.thumbnail }, Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.matchParentSize(), previews.map { it.source })
             val scale by animateFloatAsState(if (on) 1f else 0f, animationSpec = if (reduceMotion()) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring())
             if (scale > 0f) {
                 Box(

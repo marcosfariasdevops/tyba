@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedReads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.creatorId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.pendingParts
@@ -11,6 +14,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
 /**
  * The content gate over stored rows (docs/library.md): the gate now, the rows it lets through, why it empties a list, and the link
@@ -31,6 +35,14 @@ public class ContentGatekeeper internal constructor(
         db.extensions().observeInstalled().map { exts -> exts.flatMap { it.browseSources() } }.distinctUntilChanged(),
         builtIns.rated.distinctUntilChanged(),
     ) { max, sfw, style, installed, builtIn -> contentGateOf(max, sfw, style, installed + builtIn + builtIn.byIdAlone(), stored = installed.byIdAlone()) }.distinctUntilChanged()
+
+    /** [contentGate] with what the lists of follows go by ([ContentGate.followRatings]), read once for all of them. */
+    public fun followGate(): Flow<ContentGate> = combine(contentGate(), followRatings()) { gate, ratings -> gate.copy(followRatings = ratings) }.distinctUntilChanged()
+
+    // why: the sources come before the ratings, so no list waits for a long read; until then a series counts as the strictest
+    private fun followRatings(): Flow<Map<SubKey, ContentRating>?> = db.channelCache().observeFollowRatings().distinctUntilChanged()
+        .map<List<WorkRating>, Map<SubKey, ContentRating>?> { rows -> rows.mapNotNull { r -> r.contentRating?.let { SubKey(r.source, r.seriesId) to it } }.toMap() }
+        .onStart { emit(null) }
 
     /** [rows] without the rows the gate hides; blurred rows stay for the UI to blur. */
     internal fun <T : ItemRow> gated(rows: Flow<List<T>>): Flow<List<T>> = combine(rows, contentGate()) { list, gate -> gate.visible(list) }

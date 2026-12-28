@@ -128,7 +128,7 @@ internal class BookSpeechService :
             ServiceCompat.startForeground(
                 this,
                 BOOK_SPEECH_NOTIFICATION_ID,
-                controls.build(active, starting = voice == null, paused = false),
+                controls.build(active, active.mayBeNamed(bridge.gate), starting = voice == null, paused = false),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
             )
         } catch (_: IllegalStateException) {
@@ -182,7 +182,7 @@ internal class BookSpeechService :
             val offset = followOffset.takeIf { this.sentence == sentence.range } ?: sentence.range.start
             copy(status = BookSpeechStatus.PLAYING, sentence = sentence.range, followOffset = offset)
         }
-        if (starting) controls.update(active, paused = false)
+        if (starting) controls.update(active, active.mayBeNamed(bridge.gate), paused = false)
     }
 
     override fun range(token: String, start: Int) {
@@ -220,7 +220,7 @@ internal class BookSpeechService :
         releaseFocus()
         releaseWakeLock()
         bridge.publish { copy(status = BookSpeechStatus.PAUSED) }
-        controls.update(active, paused = true)
+        controls.update(active, active.mayBeNamed(bridge.gate), paused = true)
         // why: a lock-screen pause is often brief; keep system resume available during the pause without holding audio focus.
         if (foreground) main.postDelayed(pauseGrace, 5.minutes.inWholeMilliseconds)
     }
@@ -236,6 +236,13 @@ internal class BookSpeechService :
         } else {
             end(BookSpeechStatus.AUDIO_UNAVAILABLE)
         }
+    }
+
+    /** The content gate changed, so the notification may have to name the book or stop naming it. */
+    fun gateChanged() {
+        val active = request ?: return
+        val status = bridge.state.value.status
+        controls.update(active, active.mayBeNamed(bridge.gate), paused = status == BookSpeechStatus.PAUSED, starting = status == BookSpeechStatus.STARTING)
     }
 
     fun speedChanged() {

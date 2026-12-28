@@ -46,14 +46,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAheadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.MAX_DOWNLOAD_AHEAD
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.restoreRemovedDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListFilterField
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
@@ -65,7 +70,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_removed_hint
@@ -175,6 +182,8 @@ fun DownloadLocationSection(model: SettingsModel, shown: SettingsSection?) {
     }
 }
 
+private fun ContentGate.visibility(removed: RemovedDownload): ContentVisibility = visibility(removed.source, removed.contentRating, stored = true)
+
 /** Downloads & storage › Removed from archive: the removed items, newest first, filtered by title or channel, each with Restore. */
 @Composable
 fun RemovedPage(model: SettingsModel, onBack: () -> Unit) {
@@ -183,8 +192,10 @@ fun RemovedPage(model: SettingsModel, onBack: () -> Unit) {
     var limit by rememberSaveable(query) { mutableIntStateOf(REMOVED_PAGE) }
     var confirmAll by remember { mutableStateOf(false) }
     val all = removed.value
+    val gate = LocalContentGate.current
     SubPage(stringResource(CoreRes.string.dlset_removed_title), onBack) {
         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+            // why: the button clears every row, the ones the gate hides too, so it counts them all; it names none
             if (all.size > 1) ActionRow(Setting.dlsetRemoved, stringResource(SettingsRes.string.dlset_removed_clear), hint = stringResource(SettingsRes.string.dlset_removed_count, all.size)) { confirmAll = true }
             SettingNote(stringResource(CoreRes.string.dlset_removed_hint))
         }
@@ -194,13 +205,17 @@ fun RemovedPage(model: SettingsModel, onBack: () -> Unit) {
             } else {
                 ListFilterField(query, { query = it }, stringResource(SettingsRes.string.dlset_removed_search), Modifier.testTag("removed-filter"))
                 val q = query.trim()
-                val shown = if (q.isEmpty()) all else all.filter { it.title.contains(q, true) || it.creatorName?.contains(q, true) == true || it.source.contains(q, true) }
-                if (shown.isEmpty()) SettingNote(stringResource(SettingsRes.string.dlset_removed_none))
+                val found = if (q.isEmpty()) all else all.filter { it.title.contains(q, true) || it.creatorName?.contains(q, true) == true || it.source.contains(q, true) }
+                val shown = found.filter { gate.visibility(it) != ContentVisibility.HIDE }
+                if (found.isEmpty()) SettingNote(stringResource(SettingsRes.string.dlset_removed_none))
                 shown.take(limit).forEach { r ->
-                    SettingRow(r.title.ifEmpty { r.itemId }, r.creatorName ?: r.source) {
+                    val blurred = gate.visibility(r) == ContentVisibility.BLUR
+                    val title = r.title.ifEmpty { r.itemId }
+                    SettingRow(if (blurred) title.masked() else title, r.creatorName?.let { if (blurred) it.masked() else it } ?: r.source) {
                         TextButton({ model.restoreRemovedDownload(r.key) }) { Text(stringResource(SettingsRes.string.dlset_removed_restore)) }
                     }
                 }
+                LeftOutNote(found.size - shown.size, Modifier.padding(horizontal = TileInset, vertical = Spacing.sm))
                 // why: thousands of rows in the settings column would all be laid out at once, so the list grows a page at a time
                 if (shown.size > limit) {
                     Box(Modifier.groupTile().padding(Spacing.xs), contentAlignment = Alignment.Center) {

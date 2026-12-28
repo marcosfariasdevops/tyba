@@ -2,13 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextRange
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import kotlinx.coroutines.flow.StateFlow
 
 /** A device capability provided by the app that owns the background playback service. */
 interface BookReadAloud {
     val state: StateFlow<BookReadAloudState>
 
-    fun play(document: BookDocument, title: String, offset: Int)
+    /** Reads [document] aloud from [offset]. [item] is the book the content gate judges before anything outside the app says [title]. */
+    fun play(document: BookDocument, title: String, item: PlayItem, offset: Int)
 
     fun pause()
 

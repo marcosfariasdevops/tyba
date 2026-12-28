@@ -377,7 +377,7 @@ public class DownloadManager(
         store.deleteFiles(e, fileBase(e))
         dao.delete(source, itemId)
         if (source == TORRENT_SOURCE) torrents.forget(itemId)
-        return RemovedDownload(source, itemId, e.title, e.creatorName, clock())
+        return RemovedDownload(source, itemId, e.title, e.creatorName, clock(), e.contentRating)
     }
 
     // why: one write for all of [removed] (oldest first), put at the head of the list newest first
