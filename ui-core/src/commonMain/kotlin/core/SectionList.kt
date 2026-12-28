@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
@@ -65,13 +66,13 @@ fun SectionGroup(tone: SectionTone, modifier: Modifier = Modifier, label: String
 /** One of a list pane's sections (docs/ui.md: Library's, the categories of Settings), with a line on what it holds ([supporting]) and the [count] of it; the open one is filled. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SectionItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit, supporting: String? = null, count: Int? = null) {
+fun SectionItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, supporting: String? = null, count: Int? = null) {
     val (tile, place) = rememberTileShape()
     SegmentedListItem(
         selected,
         onClick,
         ListItemDefaults.shapes(shape = tile, selectedShape = MaterialTheme.shapes.largeIncreased),
-        place.fillMaxWidth(),
+        place.fillMaxWidth().then(modifier),
         leadingContent = { SectionIcon(icon, selected) },
         trailingContent = count?.let { { Text(it.toString()) } },
         supportingContent = supporting?.let { { SectionHint(it) } },
@@ -81,17 +82,17 @@ fun SectionItem(label: String, icon: ImageVector, selected: Boolean, onClick: ()
     ) { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) }
 }
 
-/** A [SectionItem] of a list that has the window to itself: a button that opens the section, as there is none beside it to be the selected one. */
+/** A [SectionItem] of a list that has the window to itself: a button that opens the section, as there is none beside it to be the selected one. [badge] draws the count as what waits for the user. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SectionButton(label: String, icon: ImageVector, onClick: () -> Unit, supporting: String? = null, count: Int? = null) {
+fun SectionButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, supporting: String? = null, count: Int? = null, badge: Boolean = false) {
     val (tile, place) = rememberTileShape()
     SegmentedListItem(
         onClick,
         ListItemDefaults.shapes(shape = tile),
-        place.fillMaxWidth().semantics { role = Role.Button },
+        place.fillMaxWidth().then(modifier).semantics { role = Role.Button },
         leadingContent = { SectionIcon(icon, selected = false) },
-        trailingContent = count?.let { { Text(it.toString()) } },
+        trailingContent = count?.let { { if (badge) CountBadge(it) else Text(it.toString()) } },
         supportingContent = supporting?.let { { SectionHint(it) } },
         verticalAlignment = Alignment.CenterVertically,
         colors = sectionColors(),
@@ -104,6 +105,10 @@ private fun sectionPadding(twoLines: Boolean) = PaddingValues(horizontal = Spaci
 
 /** The circle behind a section's icon. */
 private val IconCircle = 40.dp
+
+// why: Material's badge sets its label smaller than the least text the app draws
+@Composable
+private fun CountBadge(count: Int) = Badge(containerColor = MaterialTheme.colorScheme.primary) { Text(count.toString(), style = MaterialTheme.typography.labelMedium) }
 
 @Composable
 private fun SectionHint(text: String) = Text(text, style = MaterialTheme.typography.bodySmall)

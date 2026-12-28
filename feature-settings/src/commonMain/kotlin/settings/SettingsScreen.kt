@@ -285,7 +285,7 @@ private fun CategoryList(picked: SettingsCategory?, scroll: ScrollState, end: Dp
                 SettingsCategory.entries.filter { it.group == group }.forEach { c ->
                     val title = stringResource(c.title)
                     val hint = stringResource(c.hint)
-                    if (picked == null) SectionButton(title, c.icon, { onPick(c) }, hint) else SectionItem(title, c.icon, c == picked, { onPick(c) }, hint)
+                    if (picked == null) SectionButton(title, c.icon, { onPick(c) }, supporting = hint) else SectionItem(title, c.icon, c == picked, { onPick(c) }, supporting = hint)
                 }
             }
         }

@@ -14,7 +14,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -150,6 +152,38 @@ class WorkSuggestionsTest {
         val found = works.suggestions().first().single()
         lib.prefs.set(DismissedLinksPref, separateKeys(found.into, found.other).toSet())
         assertEquals(emptyList(), pairs())
+    }
+
+    @Test fun worksKeptApartAreListedAndCanBeSuggestedAgain() = runTest {
+        for (source in listOf("a", "b")) save(source, "Harbor Lights")
+        assertEquals(emptyList(), works.keptSeparate().first())
+        works.keepSeparate(works.suggestions().first())
+        val kept = works.keptSeparate().first()
+        assertEquals(listOf("a" to "b"), kept.map { it.into.home.source to it.other.home.source })
+        works.suggestAgain(kept)
+        assertEquals(listOf("a" to "b"), pairs())
+        assertEquals(emptyList(), works.keptSeparate().first())
+    }
+
+    @Test fun aDismissedLinkSuggestionCanBeSuggestedAgain() = runTest {
+        for (source in listOf("a", "b")) save(source, "Harbor Lights")
+        val found = works.suggestions().first().single()
+        lib.prefs.set(DismissedLinksPref, separateKeys(found.into, found.other).toSet() + "other")
+        works.suggestAgain(works.keptSeparate().first())
+        assertEquals(listOf("a" to "b"), pairs())
+        assertEquals(setOf("other"), lib.prefs.prefValue(DismissedLinksPref))
+    }
+
+    @OptIn(FlowPreview::class)
+    @Test
+    fun progressOfAWorkAnswersNoNewSuggestions() = runTest {
+        for (source in listOf("a", "b")) save(source, "Harbor Lights")
+        val answers = works.suggestions().produceIn(backgroundScope)
+        assertEquals(1, answers.receive().size)
+        val row = assertNotNull(lib.db.tracked().get("a", "s"))
+        lib.db.tracked().upsert(row.copy(progress = 3, updatedAtMillis = 2))
+        save("c", "Harbor Lights")
+        assertEquals(3, answers.receive().size)
     }
 
     @Test fun keepingApartIsBackedUp() = runTest {

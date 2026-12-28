@@ -1,0 +1,20 @@
+<resources>
+    <string name="suggestions_links">From media links</string>
+    <string name="suggestions_kept">Kept separate</string>
+    <string name="suggestions_keep">Keep separate</string>
+    <string name="suggestions_join">Join</string>
+    <string name="suggestions_join_count">Join %1$d</string>
+    <string name="suggestions_again">Suggest again</string>
+    <string name="suggestions_select">Select</string>
+    <string name="suggestions_series">Series · %1$s</string>
+    <string name="suggestions_comic">Comic · %1$s</string>
+    <string name="suggestions_from_link">From your media link</string>
+    <string name="suggestions_linked">You linked them before</string>
+    <string name="suggestions_same_id">Same catalogue entry</string>
+    <string name="suggestions_same_title">Same title</string>
+    <string name="suggestions_kept_done">Kept separate</string>
+    <string name="suggestions_empty">No suggestions</string>
+    <string name="suggestions_empty_body">Works that look like the same one show here, to join or keep separate.</string>
+    <string name="suggestions_kept_empty">Nothing is kept separate</string>
+    <string name="suggestions_again_done">Suggested again: %1$s</string>
+</resources>

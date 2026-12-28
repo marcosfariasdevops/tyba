@@ -1,0 +1,20 @@
+<resources>
+    <string name="suggestions_links">De links de mídia</string>
+    <string name="suggestions_kept">Mantidas separadas</string>
+    <string name="suggestions_keep">Manter separadas</string>
+    <string name="suggestions_join">Juntar</string>
+    <string name="suggestions_join_count">Juntar %1$d</string>
+    <string name="suggestions_again">Sugerir de novo</string>
+    <string name="suggestions_select">Selecionar</string>
+    <string name="suggestions_series">Série · %1$s</string>
+    <string name="suggestions_comic">Quadrinho · %1$s</string>
+    <string name="suggestions_from_link">Do seu link de mídia</string>
+    <string name="suggestions_linked">Você já as vinculou</string>
+    <string name="suggestions_same_id">Mesma entrada no catálogo</string>
+    <string name="suggestions_same_title">Mesmo título</string>
+    <string name="suggestions_kept_done">Mantidas separadas</string>
+    <string name="suggestions_empty">Nenhuma sugestão</string>
+    <string name="suggestions_empty_body">Obras que parecem ser a mesma aparecem aqui, para juntar ou manter separadas.</string>
+    <string name="suggestions_kept_empty">Nada é mantido separado</string>
+    <string name="suggestions_again_done">Sugerida de novo: %1$s</string>
+</resources>

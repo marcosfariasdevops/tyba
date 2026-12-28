@@ -73,8 +73,11 @@ internal class WorkPool(
     /** The work that [key] is a source of; null when the app has nothing of it. */
     fun find(key: WorkKey): Work? = works.firstOrNull { it.has(key) }
 
-    /** The works that look like another, each pair once, with their types still to compare. */
-    fun alike(): List<Alike> = traits.flatMapIndexed { i, a -> traits.subList(i + 1, traits.size).mapNotNull { b -> alike(a, b) } }
+    /** The works that look like another, each pair once, with their types still to compare. [kept]: those the user keeps apart, else the others. */
+    fun alike(kept: Boolean = false): List<Alike> {
+        if (kept && separate.isEmpty()) return emptyList()
+        return traits.flatMapIndexed { i, a -> traits.subList(i + 1, traits.size).mapNotNull { b -> alike(a, b, kept) } }
+    }
 
     /** The works that look like the one [key] is a source of, which comes first in each pair. */
     fun alike(key: WorkKey): List<Alike> {
@@ -82,7 +85,7 @@ internal class WorkPool(
         return own.flatMap { a -> others.mapNotNull { b -> alike(a, b) } }
     }
 
-    private fun alike(a: Traits, b: Traits): Alike? = a.evidence(b).takeIf { it.isNotEmpty() && !apart(a.work, b.work) }?.let { Alike(a.work, b.work, it) }
+    private fun alike(a: Traits, b: Traits, kept: Boolean = false): Alike? = a.evidence(b).takeIf { it.isNotEmpty() && apart(a.work, b.work) == kept }?.let { Alike(a.work, b.work, it) }
 
     // why: by every source of the two, so the answer holds when one of them is taken out or another is added
     private fun apart(a: Work, b: Work): Boolean = separate.isNotEmpty() && separateKeys(a, b).any { it in separate }

@@ -100,7 +100,7 @@ class SectionListTest : UiTest() {
     }
 
     @Test fun aButtonSaysWhatItsSectionHolds() = runComposeUiTest(400, 400) {
-        setContent { Column(Modifier.width(360.dp)) { SectionButton("Rede", Icons.Outlined.Devices, {}, "Proxy") } }
+        setContent { Column(Modifier.width(360.dp)) { SectionButton("Rede", Icons.Outlined.Devices, {}, supporting = "Proxy") } }
         onNode(hasText("Rede") and hasText("Proxy") and hasClickAction()).assertHeightIsEqualTo(72.dp)
     }
 }
