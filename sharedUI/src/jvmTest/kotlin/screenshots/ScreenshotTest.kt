@@ -581,8 +581,6 @@ class ScreenshotTest {
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("tracked-card") and hasContentDescription(title)).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasTestTag("tracked-card") and hasContentDescription(title)).performScrollTo().performClick()
         waitForIdle()
-        // why: otherwise the tab or the episode that comes under it shows as hovered
-        parkPointer()
     }
 
     /** The types of media beside every work, or as tiles on a phone, with the Continue row. */
@@ -942,6 +940,8 @@ class ScreenshotTest {
     @Test fun workPage() = everyClass("work-page", ::seedWork) {
         openWork("The Tidewatch Tapes")
         waitForSources()
+        // why: the episode that comes under where the card was would show as hovered
+        parkPointer()
     }
 
     /** The sources of a work: a sheet on a narrow page, the pane's section beside the contents; the menu of the second is open. */

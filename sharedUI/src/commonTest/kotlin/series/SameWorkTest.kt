@@ -121,6 +121,8 @@ globalThis.extension = { async series() { return series; }, async section() { re
     }
 
     private fun ComposeUiTest.addToNewList() {
+        // why: the page is laid out again once the series arrives, which would close a menu opened before it
+        await(hasTestTag("detail-save") and isEnabled())
         val more = hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-more"))
         await(more)
         onNode(more).performClick()
