@@ -32,7 +32,8 @@ class StalledPlaybackTest {
             val graph = testGraph()
             threads.run {
                 val controller = PlayerController(graph, engine, scope)
-                controller.stallMillis = 300
+                controller.patience.floor = 400
+                controller.patience.ceiling = 2_000
                 controller.play(PlayItem(RSS_SOURCE, "a", ContentType.PODCAST, "Ta", "https://x/a"))
                 block(controller, engine)
             }
@@ -48,6 +49,37 @@ class StalledPlaybackTest {
         controller.retry()
         withTimeout(10_000) { controller.nowPlaying.first { it?.error == null && it?.loading == false } }
         assertEquals(listOf(0L, 5_000L), engine.loaded.map { it.startMillis })
+    }
+
+    private suspend fun PlayerController.failed() = withTimeout(10_000) { nowPlaying.first { it?.error != null } }
+
+    private fun FakeEngine.waits() = state.update { it.copy(started = false, playing = true, buffering = true) }
+
+    private fun FakeEngine.plays() = state.update { it.copy(started = true, playing = true, buffering = false, positionMillis = it.positionMillis + 1) }
+
+    @Test fun theRetryOfAStallWaitsForAsLongAsAnySourceMay() = stalled { controller, engine ->
+        engine.waits()
+        controller.failed()
+        controller.retry()
+        withTimeout(10_000) { controller.nowPlaying.first { it?.error == null && it?.loading == false } }
+        engine.waits()
+        delay(900)
+        assertNull(controller.nowPlaying.value?.error)
+    }
+
+    @Test fun aSourceThatWasSlowAndWorkedGetsLongerNextTime() = stalled { controller, engine ->
+        engine.waits()
+        controller.failed()
+        controller.retry()
+        withTimeout(10_000) { controller.nowPlaying.first { it?.error == null && it?.loading == false } }
+        engine.waits()
+        delay(900)
+        engine.plays()
+        delay(100)
+        controller.play(PlayItem(RSS_SOURCE, "b", ContentType.PODCAST, "Tb", "https://x/b"))
+        engine.waits()
+        delay(900)
+        assertNull(controller.nowPlaying.value?.error)
     }
 
     @Test fun aWaitInWhichDataArrivesGoesOn() = stalled { controller, engine ->
