@@ -514,6 +514,31 @@ class MetadataTranslatorTest {
         graph.end()
     }
 
+    @Test fun whatIsLeftOfABatchIsNotSentOnceItsSourceIsTurnedOff() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val model = Model(this) {
+            if (it == "Title 1") {
+                started.complete(Unit)
+                gate.await()
+            }
+            if (it.startsWith("[")) "Sure! Here you go" else "$it pt"
+        }
+        val graph = graph(model)
+        val translator = graph.translator
+        val shown = listOf("1", "2").map { show(graph, it) }
+        started.await()
+        translator.setSource("x", AI_FOR_SOURCE_NEVER)
+        translator.await(title("2"), FieldStatus.OFF)
+        gate.complete(Unit)
+        // requests go one after the other, so this one says that the batch before it is over
+        val other = show(graph, "3", source = "y")
+        translator.await(title("3", "y"), FieldStatus.DONE)
+        assertEquals(listOf("""["Title 1","Title 2"]""", "Title 1", "Title 3"), model.asked)
+        (shown + other).forEach { it.cancel() }
+        graph.end()
+    }
+
     @Test fun aCardKnowsItsLanguageFromWhatTheSourceSent() = runTest {
         val graph = graph(Model(this))
         graph.db.textVariants().upsertAll(

@@ -144,6 +144,28 @@ class TranslationProviderViewModelTest {
         assertTrue(providers.saved.value.single().inUse)
     }
 
+    @Test fun aPermissionTakenBackElsewhereIsNotGivenAgainByAnOpenForm() = runTest {
+        val providers = FakeTranslationProviders(listOf(router))
+        val model = TranslationProviderViewModel(providers)
+        model.edit("router")
+        model.changeName("Router")
+        providers.allow("router", false)
+        assertFalse(assertNotNull(model.state.value.form).allowed)
+        model.save()
+        assertEquals("Router", providers.saved.value.single().name)
+        assertNull(providers.saved.value.single().allowedAtMillis)
+    }
+
+    @Test fun anotherPortAsksForTheKeyAgainAndKeepsThePermission() = runTest {
+        val model = TranslationProviderViewModel(FakeTranslationProviders(listOf(router)))
+        model.edit("router")
+        model.changeAddress("https://openrouter.ai:8443/api/v1")
+        assertTrue(assertNotNull(model.state.value.form).allowed)
+        assertFalse(assertNotNull(model.state.value.form).run { keepsKey || filled })
+        model.changeKey("typed")
+        assertTrue(assertNotNull(model.state.value.form).filled)
+    }
+
     @Test fun aTestTakesTheFormAsItIsAndKeepsTheModelsItListed() = runTest {
         val providers = FakeTranslationProviders()
         val model = TranslationProviderViewModel(providers)

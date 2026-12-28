@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.UpNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
@@ -40,6 +41,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderDraft
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
@@ -66,6 +69,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackedCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchQueueSheet
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
@@ -123,6 +127,15 @@ class AiNamesTest : UiTest() {
         val entry = graph.db.translationHistory().page(field = "title", limit = 10, offset = 0).first { it.workId == "e1" }
         val kept = WorkInfo(entry.workType, entry.workCover, entry.workUrl, entry.contentRating, entry.entry, entry.creatorId, entry.creatorName)
         assertEquals(WorkInfo(ContentType.VIDEO, "https://c.test/e1.png", "https://c.test/e1", ContentRating.SAFE, item.entry, "ch", "Harbor"), kept)
+    }
+
+    @Test fun aFilmOfTheLibraryIsTranslatedAsItsVideo() = runComposeUiTest(420, 900) {
+        val graph = graph()
+        val film = TrackedWork("c.ext", filmId("e1"), ContentType.VIDEO, "Low water", "https://c.test/e1", addedAtMillis = 1, updatedAtMillis = 1)
+        setContent { TestHost(graph) { TrackedCard(film, null, null, ScoreScale.STARS_5, null, blurred = false, onLists = {}) {} } }
+        waitForText("Low water PT")
+        val entry = graph.db.translationHistory().page(limit = 10, offset = 0).single()
+        assertEquals(listOf("e1", "item"), listOf(entry.workId, entry.workKind))
     }
 
     @Test fun aWorkOfAlsoNewHasItsTranslatedNameAndTheMark() = runComposeUiTest(420, 600) {
