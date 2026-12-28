@@ -14,6 +14,7 @@ import io.ktor.http.charset
 import io.ktor.http.contentLength
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.charsets.name
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -26,6 +27,8 @@ public data class HttpRequest(
     val body: String? = null,
     /** API 1.14.0: the response body comes back as base64 of the raw bytes. */
     val binary: Boolean = false,
+    /** API 2.5.0: the request fails when no whole answer arrived after this long; null waits as long as the call lasts. */
+    val timeoutMillis: Long? = null,
 )
 
 @Serializable
@@ -55,7 +58,7 @@ public class AllowlistedHttp(private val domains: List<String>, private val exac
             val location = res.headers["location"]
             if (res.status !in 300..399 || location == null) return res
             val next = URLBuilder(url).takeFrom(location).buildString()
-            req = if (res.status == 307 || res.status == 308) req.copy(url = next) else HttpRequest(next, headers = req.headers, binary = req.binary)
+            req = if (res.status == 307 || res.status == 308) req.copy(url = next) else HttpRequest(next, headers = req.headers, binary = req.binary, timeoutMillis = req.timeoutMillis)
         }
         throw ExtensionRejected("too many redirects from ${request.url}")
     }
@@ -79,22 +82,26 @@ public class KtorFetcher(private val client: HttpClient) : HttpFetcher {
 
     override suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse {
         val host = runCatching { Url(request.url).host }.getOrDefault(request.url)
-        return client.prepareRequest(request.url) {
-            method = HttpMethod.parse(request.method.uppercase())
-            request.headers.forEach { (k, v) -> headers.append(k, v) }
-            request.body?.let { setBody(it) }
-        }.execute { res ->
-            val tooBig = ExtensionRejected("response over 20 MB from $host")
-            if ((res.contentLength() ?: 0) > MAX_EXTENSION_BODY_BYTES) throw tooBig
-            val bytes = res.bodyAsChannel().readCapped(MAX_EXTENSION_BODY_BYTES) ?: throw tooBig
-            val headers = res.headers.entries().associate { (k, v) -> k.lowercase() to v.joinToString(", ") }
-            val setCookies = res.headers.getAll("Set-Cookie").orEmpty()
-            val body = if (request.binary) {
-                Base64.encode(bytes)
-            } else {
-                decodeCharset(bytes, 0, bytes.size, res.charset()?.name ?: "UTF-8") ?: bytes.decodeToString()
-            }
-            HttpResponse(request.url, res.status.value, headers, body, setCookies)
+        val limit = request.timeoutMillis ?: return send(request, host)
+        // why: timed here and not around the call, so a wait for the rate limit does not count; a script can ask for less than 1 ms
+        return withTimeoutOrNull(limit.coerceAtLeast(1)) { send(request, host) } ?: throw ExtensionTimedOut("no answer from $host in $limit ms")
+    }
+
+    private suspend fun send(request: HttpRequest, host: String): HttpResponse = client.prepareRequest(request.url) {
+        method = HttpMethod.parse(request.method.uppercase())
+        request.headers.forEach { (k, v) -> headers.append(k, v) }
+        request.body?.let { setBody(it) }
+    }.execute { res ->
+        val tooBig = ExtensionRejected("response over 20 MB from $host")
+        if ((res.contentLength() ?: 0) > MAX_EXTENSION_BODY_BYTES) throw tooBig
+        val bytes = res.bodyAsChannel().readCapped(MAX_EXTENSION_BODY_BYTES) ?: throw tooBig
+        val headers = res.headers.entries().associate { (k, v) -> k.lowercase() to v.joinToString(", ") }
+        val setCookies = res.headers.getAll("Set-Cookie").orEmpty()
+        val body = if (request.binary) {
+            Base64.encode(bytes)
+        } else {
+            decodeCharset(bytes, 0, bytes.size, res.charset()?.name ?: "UTF-8") ?: bytes.decodeToString()
         }
+        HttpResponse(request.url, res.status.value, headers, body, setCookies)
     }
 }

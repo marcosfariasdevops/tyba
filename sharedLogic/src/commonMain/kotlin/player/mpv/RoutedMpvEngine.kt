@@ -99,8 +99,8 @@ public class RoutedMpvEngine(
         /** The subtitles of [source] and the ones added since. */
         var subtitles = source.subtitles
 
-        /** The added ones that mpv has yet to be told of. */
-        var unsent = emptyList<Subtitle>()
+        /** The ones that mpv has yet to be told of for the file it opens. */
+        var unsent = source.subtitles
 
         val rewindable get() = source.live && source.kind == StreamKind.HLS && source.audioUrl == null
         val elapsedMillis get() = anchor.elapsedNow().inWholeMilliseconds
@@ -180,7 +180,6 @@ public class RoutedMpvEngine(
             port.set("alang", source.audioLanguage.orEmpty())
             port.set("sid", "no")
             port.set("vid", if (source.audioOnly) "no" else "auto")
-            listSubtitles(l)
             // why: mpv refuses an empty value here and would start this file where the last one did
             port.set("start", if (l.pendingMillis > 0) "+${l.pendingMillis / 1000.0}" else "none")
             port.set("demuxer-lavf-o", demuxerOptions())
@@ -194,13 +193,6 @@ public class RoutedMpvEngine(
                 open(l, path)
             }
         }
-    }
-
-    /** Sets the subtitles that mpv opens with the next file. */
-    private fun listSubtitles(l: Loaded) {
-        port.command("change-list sub-files clr \"\"")
-        l.subtitles.forEach { port.command("change-list sub-files append ${quoted(playable(it.url))}") }
-        l.unsent = emptyList()
     }
 
     /** Hands mpv the file of [l]; called with the lock held. */
@@ -240,8 +232,8 @@ public class RoutedMpvEngine(
         val path = l.path ?: return
         l.started = false
         l.pendingMillis = target
-        // why: a file opened again keeps only the subtitles it opens with
-        if (l.subtitles.size > l.source.subtitles.size) listSubtitles(l)
+        // why: a file opened again has none of the subtitles added to it before
+        l.unsent = l.subtitles
         _state.update { it.copy(started = false, buffering = true, positionMillis = target) }
         prepare()
         open(l, path)
@@ -295,9 +287,10 @@ public class RoutedMpvEngine(
             l.source.maxAudioBitsPerSecond?.let { cap -> pickAudioTrack(tracks, l.source.audioLanguage, cap)?.let { port.set("aid", it) } }
             applyCap(l, tracks)
         }
-        // why: mpv takes a track only for a file it has open
+        // why: mpv takes a track only for a file it has open. It loads what sub-files lists before it plays the file, so one server that never
+        // answers would hold the video; and without "async" the command waits for the subtitle, with the lock held
         if (l.unsent.isNotEmpty() && tracks.isNotEmpty()) {
-            l.unsent.forEach { port.command("sub-add ${quoted(playable(it.url))} auto") }
+            l.unsent.forEach { port.command("async sub-add ${quoted(playable(it.url))} auto") }
             l.unsent = emptyList()
         }
         val eof = port.get("eof-reached") == "yes"
@@ -365,7 +358,7 @@ public class RoutedMpvEngine(
             videoHeights = l.variants.mapNotNull { it.height }.ifEmpty { video.mapNotNull { it.height } }.distinct().sortedDescending(),
             audioTracks = tracks.filter { it.type == "audio" }.map { Track(it.id, it.title, it.lang) },
             selectedAudio = port.get("aid")?.takeIf { it != "no" },
-            subtitleTracks = tracks.filter { it.type == "sub" }.map { subtitleOf(it, l.subtitles) },
+            subtitleTracks = inSourceOrder(tracks.filter { it.type == "sub" }, l.subtitles.map { playable(it.url) }).map { subtitleOf(it, l.subtitles) },
             selectedSubtitle = port.get("sid")?.takeIf { it != "no" },
             stats = stats,
             videoScaleMode = videoScaleMode,

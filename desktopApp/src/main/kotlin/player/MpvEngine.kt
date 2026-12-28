@@ -85,7 +85,7 @@ class MpvEngine internal constructor(
     /** The subtitles added to the loaded source since its load, and the ones of them that mpv has yet to be told of; changed under [stateLock]. */
     @Volatile private var addedSubtitles = emptyList<Subtitle>()
 
-    @Volatile private var unsentSubtitles = emptyList<Subtitle>()
+    @Volatile private var unsentSubtitles = emptyList<String>()
 
     @Volatile private var maxHeight: Int? = null
     private var loggedTracks: String? = null
@@ -244,7 +244,7 @@ class MpvEngine internal constructor(
         set("alang", source.audioLanguage ?: "")
         set("sid", "no")
         set("vid", if (source.audioOnly) "no" else "auto")
-        listSubtitles()
+        synchronized(stateLock) { unsentSubtitles = subtitleOrigins.keys.toList() + addedSubtitles.map(::addressOf) }
         // why: mpv refuses an empty start and keeps the one of the load before (#1659)
         set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "none")
         set("demuxer-lavf-o", demuxerOptions())
@@ -295,12 +295,6 @@ class MpvEngine internal constructor(
                 if (this@MpvEngine.source === source) window = w
             }
         }
-    }
-
-    /** Sets the subtitles that mpv opens with the next file. */
-    private fun listSubtitles() {
-        cmd("change-list sub-files clr \"\"")
-        (subtitleOrigins.keys + addedSubtitles.map(::addressOf)).forEach { cmd("change-list sub-files append ${quoted(it)}") }
     }
 
     // why: a file the app serves is plain http from its own server, which is mpv's proxy and refuses every other address
@@ -354,9 +348,8 @@ class MpvEngine internal constructor(
             pendingMillis = target
             staleEntry = prop("playlist/0/id")
             _state.value = _state.value.copy(started = false, buffering = true, positionMillis = target)
-            // why: a file opened again keeps only the subtitles it opens with
-            if (addedSubtitles.isNotEmpty()) listSubtitles()
-            unsentSubtitles = emptyList()
+            // why: a file opened again has none of the subtitles added to it before
+            unsentSubtitles = subtitleOrigins.keys.toList() + addedSubtitles.map(::addressOf)
             prepare()
         }
         port.load(path)
@@ -486,7 +479,7 @@ class MpvEngine internal constructor(
                 videoHeights = (variants.mapNotNull { it.height }.ifEmpty { v.mapNotNull { it.height } }).distinct().sortedDescending(),
                 audioTracks = tracksOf("audio").map { Track(it.id, it.title, it.lang) },
                 selectedAudio = prop("aid")?.takeIf { it != "no" },
-                subtitleTracks = tracksOf("sub").map { Track(it.id, label(it), it.lang ?: sub(it)?.language) },
+                subtitleTracks = inSourceOrder(tracksOf("sub"), subtitleOrigins.keys.toList() + addedSubtitles.map(::addressOf)).map { Track(it.id, label(it), it.lang ?: sub(it)?.language) },
                 selectedSubtitle = prop("sid")?.takeIf { it != "no" },
                 stats = stats,
                 videoScaleMode = videoScaleMode,
@@ -512,14 +505,16 @@ class MpvEngine internal constructor(
     private fun sendSubtitles(generation: Int) = synchronized(stateLock) {
         // why: under the lock, so a load that begins meanwhile opens its file after this and not before
         if (generation != loadGeneration) return@synchronized
-        unsentSubtitles.forEach { cmd("sub-add ${quoted(addressOf(it))} auto") }
+        // why: mpv loads what sub-files lists before it plays the file, so one server that never answers would hold the video; and without
+        // "async" the command waits for the subtitle, with the lock held
+        unsentSubtitles.forEach { cmd("async sub-add ${quoted(it)} auto") }
         unsentSubtitles = emptyList()
     }
 
     override fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>) = synchronized(stateLock) {
         if (source == null) return@synchronized
         addedSubtitles += track
-        unsentSubtitles += track
+        unsentSubtitles += addressOf(track)
     }
 
     private fun secs(name: String): Long? = prop(name)?.toDoubleOrNull()?.let { (it * 1000).toLong() }

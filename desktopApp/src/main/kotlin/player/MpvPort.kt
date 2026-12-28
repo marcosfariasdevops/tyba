@@ -31,6 +31,8 @@ internal val MPV_OPTIONS = mapOf(
     "demuxer-max-bytes" to "$DEMUXER_BYTES",
     "demuxer-max-back-bytes" to "$DEMUXER_BACK_BYTES",
     "keep-open" to "yes",
+    // why: mpv waits 60 s by default for a server that sends nothing
+    "network-timeout" to "20",
     "screenshot-format" to "png",
     "volume-max" to "200",
     "stream-lavf-o" to "protocol_whitelist=[$MPV_PROTOCOLS]",

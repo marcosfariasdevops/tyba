@@ -143,6 +143,16 @@ internal fun resolveUrl(base: String, reference: String): String {
     return origin + "/" + kept.joinToString("/") + folder.takeIf { kept.isNotEmpty() }.orEmpty() + reference.substring(end)
 }
 
+/**
+ * [tracks] with the added ones in the order of their [addresses]: they are added without waiting, so they come in the order their servers
+ * answer. A track of the file itself keeps its place.
+ */
+internal fun inSourceOrder(tracks: List<MpvTrack>, addresses: List<String>): List<MpvTrack> {
+    val place = addresses.withIndex().associate { (at, address) -> address to at }
+    val added = tracks.filter { it.externalFilename != null }.sortedBy { place[it.externalFilename] ?: addresses.size }.iterator()
+    return tracks.map { if (it.externalFilename == null) it else added.next() }
+}
+
 /** mpv command-line quoting. */
 internal fun quoted(s: String): String = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
