@@ -525,6 +525,8 @@ internal fun rowsByFrame(total: Int): Int {
 
 private fun firstRows(scroll: ScrollState?, row: Int): Int {
     if (scroll == null || scroll.value == 0) return ROWS_PER_FRAME
+    // why: a restored scroll has no viewport until the first measure, so only every row is sure to hold it
+    if (scroll.viewportSize == 0) return Int.MAX_VALUE
     return maxOf(ROWS_PER_FRAME, (scroll.value + scroll.viewportSize) / row + 1)
 }
 
