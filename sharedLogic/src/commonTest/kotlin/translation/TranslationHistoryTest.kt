@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
 import androidx.room.Room
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.caseGlob
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BackupRole
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncRole
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
@@ -44,9 +45,9 @@ class TranslationHistoryTest {
             assertEquals(second, dao.cached("cache-key"))
             assertEquals(listOf(second, first), dao.page(limit = 10, offset = 0))
             assertEquals(listOf(first), dao.page(providerId = "p1", field = "title", limit = 1, offset = 1))
-            assertEquals(listOf(second), dao.page(model = "new model", afterMillis = 101, beforeMillis = 101, title = "Original", limit = 10, offset = 0))
+            assertEquals(listOf(second), dao.page(model = "new model", afterMillis = 101, beforeMillis = 101, titlePattern = caseGlob("Original"), limit = 10, offset = 0))
             assertEquals(listOf(first), dao.page(credentialAlias = "alias", limit = 10, offset = 0))
-            assertEquals(emptyList(), dao.page(title = "missing", limit = 10, offset = 0))
+            assertEquals(emptyList(), dao.page(titlePattern = caseGlob("missing"), limit = 10, offset = 0))
             dao.delete("two")
             assertNull(dao.cached("cache-key"))
             assertEquals(listOf(first), dao.page(limit = 10, offset = 0))

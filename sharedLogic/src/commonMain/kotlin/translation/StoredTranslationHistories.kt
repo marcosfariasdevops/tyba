@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.caseGlob
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistorySummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistoryDao
@@ -17,7 +18,7 @@ internal class StoredTranslationHistories(private val dao: TranslationHistoryDao
             model = filter.model,
             credentialAlias = filter.alias,
             keyless = filter.key == KeyFilter.None,
-            title = filter.title,
+            titlePattern = filter.titlePattern,
             series = filter.work?.series,
             anyType = filter.work == null,
             types = filter.work?.names.orEmpty(),
@@ -67,7 +68,7 @@ internal class StoredTranslationHistories(private val dao: TranslationHistoryDao
         model = filter.model,
         credentialAlias = filter.alias,
         keyless = filter.key == KeyFilter.None,
-        title = filter.title,
+        titlePattern = filter.titlePattern,
         series = filter.work?.series,
         anyType = filter.work == null,
         types = filter.work?.names.orEmpty(),
@@ -76,6 +77,6 @@ internal class StoredTranslationHistories(private val dao: TranslationHistoryDao
     )
 }
 
-private val TranslationFilter.title: String? get() = text.trim().ifEmpty { null }
+private val TranslationFilter.titlePattern: String? get() = text.trim().ifEmpty { null }?.let(::caseGlob)
 private val TranslationFilter.alias: String? get() = (key as? KeyFilter.Named)?.alias
 private val WorkGroup.names: List<String> get() = types.map { it.name }
