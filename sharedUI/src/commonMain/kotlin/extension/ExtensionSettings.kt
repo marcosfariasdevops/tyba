@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,8 +26,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -56,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
@@ -328,7 +333,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
                     r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
-                    installed.forEach { ext ->
+                    installed.take(rowsByFrame(installed.size)).forEach { ext ->
                         val update = if (ext.isLocal) null else updateFor(ext, offered)
                         val rejected = remember(ext.manifest) { ext.loadRejection() }
                         val meta = installedExtensionMeta(ext)
@@ -501,3 +506,31 @@ internal fun AvailableRow(a: Available, busy: Boolean, onInstall: () -> Unit) {
         FilledTonalButton(enabled = !busy, onClick = onInstall) { Text(stringResource(Res.string.ext_install)) }
     }
 }
+
+// why: composing every row in one frame freezes the window for a moment with many extensions, so a screenful comes first (#2251)
+@Composable
+internal fun rowsByFrame(total: Int): Int {
+    val scroll = LocalPageScroll.current
+    val row = with(LocalDensity.current) { MIN_ROW.roundToPx() }
+    // why: a page left scrolled down gets the rows that fill it down to its place at once; with fewer, the scroll would jump up and stay there
+    var shown by remember { mutableIntStateOf(Snapshot.withoutReadObservation { firstRows(scroll, row) }) }
+    LaunchedEffect(total) {
+        while (shown < total) {
+            withFrameNanos {}
+            shown += ROWS_PER_FRAME
+        }
+    }
+    return minOf(shown, total)
+}
+
+private fun firstRows(scroll: ScrollState?, row: Int): Int {
+    if (scroll == null || scroll.value == 0) return ROWS_PER_FRAME
+    // why: a restored scroll has no viewport until the first measure, so only every row is sure to hold it
+    if (scroll.viewportSize == 0) return Int.MAX_VALUE
+    return maxOf(ROWS_PER_FRAME, (scroll.value + scroll.viewportSize) / row + 1)
+}
+
+internal const val ROWS_PER_FRAME = 8
+
+// why: no row is shorter than a list item with one line
+private val MIN_ROW = 56.dp

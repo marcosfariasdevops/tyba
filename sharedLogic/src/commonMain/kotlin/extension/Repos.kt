@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
@@ -43,7 +44,18 @@ public sealed interface InstallResult {
     public data class NeedsApproval(val domains: Set<String>) : InstallResult
 }
 
-public fun InstalledExtension.parsedManifest(): Manifest = lenientJson.decodeFromString(manifest)
+public fun InstalledExtension.parsedManifest(): Manifest {
+    decoded[manifest]?.let { return it }
+    val read: Manifest = lenientJson.decodeFromString(manifest)
+    // why: a manifest text changes only on install and update, so dropping them all now and then costs next to nothing
+    if (decoded.size >= DECODED_MAX) decoded.clear()
+    return decoded.putIfMissing(manifest, read) ?: read
+}
+
+// why: every observer of the installed list decodes every manifest again on each change, most of them on the UI thread (#2251)
+private val decoded = concurrentMap<String, Manifest>()
+
+private const val DECODED_MAX = 128
 
 // why: an extension installed under API 1.x keeps a manifest without `audience` until it is updated; callers that only ask what it offers treat it as offering nothing
 
