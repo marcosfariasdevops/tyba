@@ -6,10 +6,12 @@
 # Usage: sh scripts/package/translation.sh desktop <out dir>                    libtybatranslation.so, .dylib or tybatranslation.dll of this machine
 #        sh scripts/package/translation.sh android <out dir>                    <abi>/libtybatranslation.so for the four ABIs
 #        sh scripts/package/translation.sh iphoneos|iphonesimulator <out dir>   libtybatranslation.a and its header
+#        sh scripts/package/translation.sh check <folder> [<models>]            loads the desktop library somewhere in the folder into Java,
+#                                                                               and translates with it when the model files are given
 #        sh scripts/package/translation.sh source                               only fetches TinyTranslate, for a cargo command run by hand
 #        sh scripts/package/translation.sh models <out dir>                     the model files the tests translate with (55 MB)
 set -eu
-usage="usage: translation.sh desktop|android|iphoneos|iphonesimulator|models <out dir> | source"
+usage="usage: translation.sh desktop|android|iphoneos|iphonesimulator|models <out dir> | check <folder> [<models>] | source"
 commit=7a5531ca12c0712394664dd7dc9f94d888c9a6c5
 min_sdk=29
 
@@ -21,6 +23,15 @@ upstream=$work/tinytranslate
 PATH=$PATH:$HOME/.cargo/bin:/opt/homebrew/bin
 
 kind=${1:-}
+if [ "$kind" = check ]; then
+    [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }
+    classes=$(mktemp -d)
+    trap 'rm -rf "$classes"' EXIT
+    # why: compiled first, since java runs a source file with a package only from a folder of that name, and the library asks for the package
+    javac -d "$classes" "$root/scripts/package/TranslationSmoke.java"
+    java --enable-native-access=ALL-UNNAMED -cp "$classes" io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.TranslationSmoke "$2" ${3:+"$3"}
+    exit
+fi
 [ "$kind" = source ] || [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }
 if [ "$kind" != source ]; then
     mkdir -p "$2"
@@ -57,10 +68,15 @@ if ! fetched; then
     fetched || { rm -rf "$upstream"; mv "$fresh/tinytranslate" "$upstream"; }
 fi
 
+case $kind in
+    source | models) ;;
+    *) command -v cargo >/dev/null || { echo "translation.sh: Rust is not installed (https://rustup.rs)" >&2; exit 1; } ;;
+esac
+
 build() { # <kind of crate> <target, or nothing for this machine> <file> <out file>
     if [ -n "$2" ] && command -v rustup >/dev/null; then (cd "$crate" && rustup -q target add "$2"); fi
-    # why: cargo reads rust-toolchain.toml from the folder it runs in
-    (cd "$crate" && cargo rustc -q --release --locked --lib --crate-type "$1" ${2:+--target "$2"} --target-dir "$work/cargo")
+    # why: cargo reads rust-toolchain.toml and .cargo from the folder it runs in
+    (cd "$crate" && cargo rustc -q --release --locked --lib --crate-type "$1" ${2:+--target "$2"})
     mkdir -p "$(dirname "$4")"
     cp "$work/cargo/${2:+$2/}release/$3" "$4"
 }
