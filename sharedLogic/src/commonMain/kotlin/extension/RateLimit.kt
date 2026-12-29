@@ -40,6 +40,7 @@ private const val MIN_BACKOFF_MILLIS = 500L
 private const val SPEED_UP_AFTER_SUCCESSES = 10
 private const val MAX_RETRY_WAIT_MILLIS = 10_000L
 private const val RETRIES = 2
+private const val GATEWAY_RETRY_MILLIS = 1_000L
 private const val COUNTS_EVERY_MILLIS = 1_000L
 
 // why: in Auto the server sets the pace: a refusal doubles the gap between call starts, ten successes in a row shrink it by a quarter
@@ -207,6 +208,8 @@ private fun String.isRetryable(): Boolean = uppercase() in setOf("GET", "HEAD", 
 
 private fun HttpResponse.refused(): Boolean = status == 429 || status == 503
 
+private fun HttpResponse.gatewayFailed(): Boolean = status == 502 || status == 504
+
 public class RateLimitedHttp(
     private val inner: HttpFetcher,
     private val extensionId: String,
@@ -223,9 +226,12 @@ public class RateLimitedHttp(
         while (true) {
             pacer.acquire(limit, host)
             val res = counted(request)
-            val wait = pacer.waitAskedBy(limit, res) ?: return res
+            val wait = pacer.waitAskedBy(limit, res)
+            if (wait == null && !res.gatewayFailed()) return res
             // why: only Auto retries, and only a short wait, so a call still fits the 30 s call timeout; only a safe method, since a POST may already have taken effect
-            if (limit != RateLimit.Auto || !request.method.isRetryable() || attempt++ >= RETRIES || wait > MAX_RETRY_WAIT_MILLIS) return res
+            if (limit != RateLimit.Auto || !request.method.isRetryable() || attempt++ >= RETRIES || (wait ?: 0) > MAX_RETRY_WAIT_MILLIS) return res
+            // why: a gateway error is no refusal, so the pace of other calls holds and only this one waits
+            if (wait == null) delay(GATEWAY_RETRY_MILLIS * attempt)
         }
     }
 
