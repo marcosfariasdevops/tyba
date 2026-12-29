@@ -13,7 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.empty_feed_no_sources_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_refused_sync
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -47,7 +47,7 @@ class NotificationRationaleFlowTest : UiTest() {
 
     private fun ComposeUiTest.start(graph: TestGraph, reach: Reach) {
         setContent { TestApp(graph, testPlayerUi(graph), backgroundReach = reach) }
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.feed_empty_no_subs)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.empty_feed_no_sources_title)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun ComposeUiTest.keepSyncing(graph: TestGraph) {
