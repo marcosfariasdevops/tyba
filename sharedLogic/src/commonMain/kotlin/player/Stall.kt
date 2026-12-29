@@ -42,13 +42,13 @@ private fun waitOf(np: NowPlaying?, es: EngineState): Wait? {
 }
 
 // why: the engine tells its error before the item does, and a wait that ended in one did not end well
-private fun seen(np: NowPlaying?, es: EngineState) = Seen(waitOf(np, es), np?.playId, es.started, np != null && !np.loading && np.error == null && es.error == null && es.started && !es.buffering)
+private fun seen(np: NowPlaying?, es: EngineState) = Seen(waitOf(np, es), np?.playId, es.started, np != null && !np.loading && np.error == null && es.error == null && es.started && !es.ended && !es.buffering)
 
 /** The limit of a source whose recent playbacks that ended well waited for [waits]: twice the worst, from [floor] to [ceiling]. */
 internal fun stallLimit(waits: List<Long>, floor: Long, ceiling: Long): Long = (2 * (waits.maxOrNull() ?: 0)).coerceIn(floor, ceiling)
 
 // why: a slow source is one for this device's network, so it neither syncs nor goes into backups
-private fun waitsPref(source: String): Pref<String> = stringPref("device.player.waits.$source", PrefScope.DEVICE)
+internal fun waitsPref(source: String): Pref<String> = stringPref("device.player.waits.$source", PrefScope.DEVICE)
 
 /**
  * How long each source may keep a playback waiting. A source that is slow but works is not cut off at the shortest limit: the waits that
@@ -102,18 +102,18 @@ internal class StallPatience(private val prefs: PrefStore) {
         opening = before.playId
         if (state.started) {
             opening = null
-            keep(before, longest)
+            keep(before, longest, opened = true)
         }
     }
 
     // why: a settings read or write that fails must not end the watch for stalls, nor take the app down
     private suspend fun <T> contained(block: suspend () -> T): T? = runCatchingContained { block() }.onFailure { CrashReports.error("player", it) }.getOrNull()
 
-    private suspend fun keep(wait: Wait, took: Long) {
+    private suspend fun keep(wait: Wait, took: Long, opened: Boolean = false) {
         if (stalled == wait.playId) stalled = null
         val waits = kept(wait.source)
         // why: one entry a playback, its longest, so one that stopped often does not push the others out
-        val next = if (lastKept == wait.playId && waits.isNotEmpty()) waits.dropLast(1) + maxOf(took, waits.last()) else waits + took
+        val next = if (!opened && lastKept == wait.playId && waits.isNotEmpty()) waits.dropLast(1) + maxOf(took, waits.last()) else waits + took
         lastKept = wait.playId
         prefs.set(waitsPref(wait.source), next.takeLast(KEPT_WAITS).joinToString(","))
     }
