@@ -1,0 +1,52 @@
+name: trial
+on:
+  push:
+    branches: [chore/2338-ios-link-trial]
+permissions:
+  contents: read
+jobs:
+  link:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1); sudo xcode-select -s "$xcode"; xcodebuild -version
+          set -x
+          for sdk in iphonesimulator iphoneos; do
+            sh scripts/package/translation.sh $sdk iosApp/build/translation/$sdk
+            sh scripts/ios/libmpv.sh $sdk iosApp/build/libmpv/$sdk
+          done
+          sh scripts/package/translation.sh models models
+      - name: link
+        run: |
+          set +e
+          sed 's/^import TybaKit$/import Foundation/' iosApp/Tyba/LinkedTinyTranslate.swift > trial/LinkedTinyTranslate.swift
+          link() { # <sdk> <target> <folder of the library> <out>
+            sdk=$1
+            libs=$(sed -n 's/^TYBA_MPV_LIBS = //p; s/^TYBA_MPV_FRAMEWORKS = //p; s/^TYBA_MPV_SYSTEM = //p' iosApp/Tyba/libmpv.xcconfig | sed "s#\$(SRCROOT)#iosApp#g; s#\$(PLATFORM_NAME)#$sdk#g" | tr -d '"')
+            flags=; for l in $libs; do flags="$flags -Xlinker $l"; done
+            xcrun --sdk $sdk swiftc -O -target $2 -import-objc-header trial/bridge.h -I iosApp/build/translation/$sdk/include -Xcc -IiosApp/build/translation/$sdk/include \
+              trial/main.swift trial/LinkedTinyTranslate.swift -L iosApp/build/libmpv/$sdk -L $3 $flags -Xlinker -ltybatranslation -Xlinker -dead_strip -Xlinker -weak_framework -Xlinker OpenGLES -o $4 2>&1 | tail -40
+            ls -l $4
+          }
+          one() { # <sdk> <target>: one object that shows only the app's calls
+            sdk=$1; d=iosApp/build/translation/$sdk/one; mkdir -p $d
+            xcrun --sdk $sdk clang -target $2 -isysroot "$(xcrun --sdk $sdk --show-sdk-path)" -r -nostdlib -o $d/one.o \
+              -Wl,-u,_tyba_translation_load -Wl,-u,_tyba_translation_translate -Wl,-u,_tyba_translation_text_free -Wl,-u,_tyba_translation_free \
+              '-Wl,-exported_symbol,_tyba_translation_*' iosApp/build/translation/$sdk/libtybatranslation.a 2>&1 | tail -20
+            xcrun nm -gU $d/one.o; ls -l $d/one.o; rm -f $d/libtybatranslation.a
+            xcrun libtool -static -o $d/libtybatranslation.a $d/one.o
+          }
+          for v in "iphonesimulator arm64-apple-ios17.0-simulator" "iphoneos arm64-apple-ios17.0"; do set -- $v
+            echo "=== plain $1"; link $1 $2 iosApp/build/translation/$1 plain-$1
+            echo "=== one $1"; one $1 $2; link $1 $2 iosApp/build/translation/$1/one one-$1
+          done
+          true
+      - name: run
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("SimRuntime.iOS-")) | .value[] | select(.name | startswith("iPhone")) | .udid] | last')
+          xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" >/dev/null
+          for f in plain one; do [ -f $f-iphonesimulator ] && { echo "== $f"; time xcrun simctl spawn "$udid" "$PWD/$f-iphonesimulator" "$PWD/models"; }; done; true
