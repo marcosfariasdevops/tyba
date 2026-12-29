@@ -31,7 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -141,18 +141,23 @@ internal fun SourcesScreen(page: FirstRunPage, modifier: Modifier = Modifier, vi
     var setUp by rememberSaveable { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
     val events = SourceEvents(viewModel::install, viewModel::setAddress) { setUp = it }
+    val official = OfficialEvents(viewModel::installOfficial, viewModel::addOfficialRepo, viewModel::retry)
     Box(modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalPageScroll provides scroll) {
             Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(horizontal = if (page.wide) Spacing.xxl - GroupInset else Spacing.lg - GroupInset).padding(top = Spacing.sm, bottom = Spacing.lg)) {
                 Heading()
-                OfficialSources(state, page.wide, events, viewModel)
+                OfficialSources(state, page.wide, events, official)
                 OtherSources(state, page.wide, events, viewModel::retry)
-                AddRepo(viewModel)
+                AddRepo(RepoEvents(viewModel::previewRepo, viewModel::hasRepo, viewModel::trustRepo))
             }
         }
         ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
-    state.installed[setUp]?.let { SetUpDialog(it, settings) { setUp = null } }
+    state.installed[setUp]?.let { ext ->
+        SideEffect(ext.id) { settings.openExtension(ext.id) }
+        val opened by settings.uiState.collectAsStateWithLifecycle()
+        SetUpDialog(ext, opened.extension.takeIf { opened.openId == ext.id }, { key, value -> settings.setSetting(ext.id, key, value) }, { key, value -> settings.setSecret(ext.id, key, value) }) { setUp = null }
+    }
 }
 
 /** The question of the domains an install waits for (ADR 0004), one at a time; the app draws it over any page, since an install goes on when its step or the introduction is left. */
@@ -164,6 +169,12 @@ internal fun SourceApprovals(viewModel: SourcesViewModel) {
 
 /** What a row does: installs an extension of a repo that is not the official one, stores a server's address, and opens the settings of an installed one. */
 private class SourceEvents(val onInstall: (repoUrl: String, entry: IndexEntry) -> Unit, val onAddress: (id: String, key: String, address: String?) -> Unit, val onSetUp: (id: String) -> Unit)
+
+/** What the official repo's list does: installs an extension of it, adds the repo back, and asks it again. */
+private class OfficialEvents(val onInstall: (ExtensionOffer) -> Unit, val onAddRepo: suspend () -> Unit, val onRetry: () -> Unit)
+
+/** What adding a repo asks for: what the address offers, whether the repo is there already, and trust in its key. */
+private class RepoEvents(val preview: suspend (address: String) -> RepoPreview, val has: suspend (url: String) -> Boolean, val trust: suspend (RepoPreview) -> Unit)
 
 @Composable
 private fun Heading() = Column(Modifier.padding(horizontal = GroupInset), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -183,22 +194,22 @@ private fun GroupHeader(title: String, hint: String?) = FlowRow(
 }
 
 @Composable
-private fun OfficialSources(state: SourcesUiState, wide: Boolean, events: SourceEvents, viewModel: SourcesViewModel) {
+private fun OfficialSources(state: SourcesUiState, wide: Boolean, events: SourceEvents, repo: OfficialEvents) {
     val official = state.official
     val r = rememberActionRunner()
     val gate = LocalContentGate.current
     val offers = official.offers.orEmpty()
     val shown = remember(offers, gate) { if (adultSourcesShown(gate.max, gate.sfwMode)) offers else offers.filterNot { it.manifest.widestAudience() == Audience.ADULT } }
     when {
-        !official.here -> SettingsGroup(Modifier.padding(top = Spacing.lg)) { OfficialRepoOffer(r.busy) { r.run { viewModel.addOfficialRepo() } } }
-        official.error != null -> SettingsGroup(Modifier.padding(top = Spacing.lg)) { ErrorNote(official.error, stringResource(Res.string.ext_repo_unreachable), viewModel::retry, "sources-error") }
+        !official.here -> SettingsGroup(Modifier.padding(top = Spacing.lg)) { OfficialRepoOffer(r.busy) { r.run { repo.onAddRepo() } } }
+        official.error != null -> SettingsGroup(Modifier.padding(top = Spacing.lg)) { ErrorNote(official.error, stringResource(Res.string.ext_repo_unreachable), repo.onRetry, "sources-error") }
         official.offers == null -> LinearWavyProgressIndicator(Modifier.testTag("sources-loading").fillMaxWidth().padding(horizontal = GroupInset, vertical = Spacing.xl))
     }
     for (group in SourceGroup.entries) {
         val rows = remember(shown) { shown.filter { it.manifest.sourceGroup() == group } }
         if (rows.isEmpty()) continue
         GroupHeader(stringResource(group.title), stringResource(group.hint))
-        SettingsGroup { rows.forEach { offer -> key(offer.entry.id) { OfficialRow(offer, state, wide, events) { viewModel.installOfficial(offer) } } } }
+        SettingsGroup { rows.forEach { offer -> key(offer.entry.id) { OfficialRow(offer, state, wide, events) { repo.onInstall(offer) } } } }
     }
     if (official.unread > 0) SettingsGroup(Modifier.padding(top = Spacing.sm)) { SettingNote(stringResource(Res.string.onboarding_sources_unread), Modifier.testTag("sources-unread")) }
 }
@@ -317,19 +328,16 @@ private fun InstalledMark(wide: Boolean) = Row(verticalAlignment = Alignment.Cen
 
 /** The settings [ext] declares, as on its page in Settings, over the step. */
 @Composable
-private fun SetUpDialog(ext: InstalledExtension, settings: ExtensionsViewModel, onDismiss: () -> Unit) {
-    LaunchedEffect(ext.id) { settings.openExtension(ext.id) }
-    val state by settings.uiState.collectAsStateWithLifecycle()
+private fun SetUpDialog(ext: InstalledExtension, page: ExtensionPageUi?, onSetting: (key: String, value: String?) -> Unit, onSecret: (key: String, value: String?) -> Unit, onDismiss: () -> Unit) {
     AdaptiveDialog(
         stringResource(Res.string.onboarding_sources_set_up_title, ext.name),
         onDismiss,
         confirmButton = { TextButton(onDismiss, Modifier.testTag("source-set-up-done")) { Text(stringResource(CoreRes.string.common_done)) } },
         tag = "source-set-up",
     ) {
-        val page: ExtensionPageUi? = state.extension.takeIf { state.openId == ext.id }
         Column(Modifier.verticalScroll(rememberScrollState())) {
             if (page != null) {
-                DeclaredSettings(ext.id, ext.manifestOrNull()?.settings.orEmpty(), page, { key, value -> settings.setSetting(ext.id, key, value) }, { key, value -> settings.setSecret(ext.id, key, value) })
+                DeclaredSettings(ext.id, ext.manifestOrNull()?.settings.orEmpty(), page, onSetting, onSecret)
             }
         }
     }
@@ -338,7 +346,7 @@ private fun SetUpDialog(ext: InstalledExtension, settings: ExtensionsViewModel, 
 /** The button that adds a repo by its address, and the two dialogs behind it: the address, then the fingerprint to trust (ADR 0004). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AddRepo(viewModel: SourcesViewModel) {
+private fun AddRepo(events: RepoEvents) {
     var asking by rememberSaveable { mutableStateOf(false) }
     var firstUse by remember { mutableStateOf<RepoPreview?>(null) }
     val r = rememberActionRunner()
@@ -349,22 +357,22 @@ private fun AddRepo(viewModel: SourcesViewModel) {
     }
     r.error?.let { SettingsGroup { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "sources-repo-error") } }
     if (asking) {
-        AddRepoDialog(viewModel, { asking = false }) {
+        AddRepoDialog(events, { asking = false }) {
             asking = false
             firstUse = it
         }
     }
-    firstUse?.let { p -> TrustRepoDialog(p, { r.run { viewModel.trustRepo(p) } }, { firstUse = null }) }
+    firstUse?.let { p -> TrustRepoDialog(p, { r.run { events.trust(p) } }, { firstUse = null }) }
 }
 
 /** Asks for a repo's address and reads the repo there; a repo with a key not seen before goes to [onFirstUse]. */
 @Composable
-private fun AddRepoDialog(viewModel: SourcesViewModel, onDismiss: () -> Unit, onFirstUse: (RepoPreview) -> Unit) {
+private fun AddRepoDialog(events: RepoEvents, onDismiss: () -> Unit, onFirstUse: (RepoPreview) -> Unit) {
     var address by rememberSaveable { mutableStateOf("") }
     var refused by remember { mutableStateOf<StringResource?>(null) }
     val r = rememberActionRunner()
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    SideEffect(focus) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("add-repo"),
@@ -395,16 +403,16 @@ private fun AddRepoDialog(viewModel: SourcesViewModel, onDismiss: () -> Unit, on
                 Icons.Default.Add,
                 {
                     r.run {
-                        val preview = viewModel.previewRepo(address)
+                        val preview = events.preview(address)
                         when (preview.key) {
                             is KeyCheck.FirstUse -> onFirstUse(preview)
 
                             KeyCheck.Mismatch -> refused = Res.string.ext_key_mismatch
 
-                            KeyCheck.Trusted -> if (viewModel.hasRepo(preview.url)) {
+                            KeyCheck.Trusted -> if (events.has(preview.url)) {
                                 refused = Res.string.ext_already_added
                             } else {
-                                viewModel.trustRepo(preview)
+                                events.trust(preview)
                                 onDismiss()
                             }
                         }

@@ -56,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -73,7 +74,7 @@ class SourcesScreenTest : UiTest() {
 
     private fun s(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
-    private fun graph(official: Boolean = true, bundle: CompletableDeferred<Unit>? = null): TestGraph = testFixture(testDatabase(), newGraph = { d, clock -> coreTestGraph(db = d, clock = clock, http = reposClient(bundle) { up }, defaultDispatcher = Dispatchers.Unconfined) }).graph
+    private fun graph(official: Boolean = true, bundle: CompletableDeferred<Unit>? = null, dispatcher: CoroutineDispatcher = Dispatchers.Unconfined): TestGraph = testFixture(testDatabase(), newGraph = { d, clock -> coreTestGraph(db = d, clock = clock, http = reposClient(bundle) { up }, defaultDispatcher = dispatcher) }).graph
         .also { if (official) runBlocking { it.extensions.seedOfficialRepo() } }
 
     private fun ComposeUiTest.show(graph: TestGraph, installs: PressedInstalls = PressedInstalls(graph), gate: ContentGate = ContentGate()) {
