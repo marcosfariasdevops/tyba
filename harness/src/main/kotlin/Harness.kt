@@ -227,29 +227,28 @@ private fun Exchange.mapText(f: (String) -> String) = Exchange(
     HttpResponse(f(response.url), response.status, response.headers.mapValues { f(it.value) }, f(response.body), response.setCookies.map(f)),
 )
 
+// why: copies, so that a field the API adds is kept in recordings without a change here
 private fun WebViewExchange.mapText(f: (String) -> String) = WebViewExchange(
-    request = WebViewRequest(
+    request = request.copy(
         url = f(request.url),
         headers = request.headers.mapValues { f(it.value) },
         waitForSelector = request.waitForSelector?.let(f),
         script = request.script?.let(f),
+        initScript = request.initScript?.let(f),
         intercept = request.intercept.map(f),
-        timeoutMillis = request.timeoutMillis,
-        captureResponseBody = request.captureResponseBody,
     ),
     outcome = WebViewLoadOutcome(
-        result = WebViewResult(
+        result = outcome.result.copy(
             url = f(outcome.result.url),
             html = f(outcome.result.html),
             scriptResult = outcome.result.scriptResult?.let(f),
+            scriptError = outcome.result.scriptError?.let(f),
             intercepted = outcome.result.intercepted.map {
-                InterceptedRequest(
-                    f(it.url),
-                    it.method,
-                    it.headers.mapValues { h -> f(h.value) },
-                    it.responseStatus,
-                    it.responseBody?.let(f),
-                    it.responseBodyTruncated,
+                it.copy(
+                    url = f(it.url),
+                    headers = it.headers.mapValues { h -> f(h.value) },
+                    responseBody = it.responseBody?.let(f),
+                    responseHeaders = it.responseHeaders.mapValues { h -> f(h.value) },
                 )
             },
             userAgent = outcome.result.userAgent?.let(f),
