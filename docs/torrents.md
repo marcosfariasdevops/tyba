@@ -75,7 +75,7 @@ flowchart LR
 
 ## Sharing and temporary data
 
-- What was downloaded is shared until the ratio is reached, 1.0 at first, counted over all the files downloaded of the torrent. Library › Torrents shows how far it is and has *Stop sharing*; on Android the downloads notification has it too. Sharing ends when the torrent is removed or the app closes, and does not start again.
+- What was downloaded is shared until the ratio is reached, 1.0 at first, counted over all the files downloaded of the torrent. Library › Torrents shows how far it is and has *Stop sharing*; on Android the downloads notification has it too. Sharing ends when the torrent is removed or the app closes, and does not start again. So it does when Android stops the service behind the notification: Android 15 lets a `dataSync` service run six hours a day in the background.
 - A watched file goes, with its upload, ten seconds after playback leaves the torrent, so the next episode finds the people still there, also when another file of the torrent is downloaded or shared. The episodes watched before go sooner when the next one needs their space, by the limit or on the disk. What an app that was closed while playing left behind goes at its next start. The link stays in History.
 - *Wi-Fi only* is on at first.
 - A file that does not fit in the space for temporary data, or on the disk, does not start, and the player says so.
