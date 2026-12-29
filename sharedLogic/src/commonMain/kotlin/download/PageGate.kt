@@ -72,9 +72,13 @@ internal class PageGate(private val clock: TimeSource.WithComparableMarks = Time
         // why: no more than this many pages wait at a time, so each that failed beside others is asked again before the row is complete
         val needed: Int = PAGES_AT_ONCE,
         val together: ComparableTimeMark? = null,
-    )
+    ) {
+        /** Requests go beside each other again. */
+        fun opened() = copy(openAt = null, arrived = 0, together = null)
+    }
 
-    suspend fun <T> fetch(page: suspend () -> T): T {
+    /** Runs [page] when its turn comes. It gives whether it asked the source for anything, since only a page that was asked for counts as arrived. */
+    suspend fun fetch(page: suspend () -> Boolean): Boolean {
         state.update { it.copy(inside = it.inside + 1) }
         try {
             while (true) {
@@ -86,15 +90,15 @@ internal class PageGate(private val clock: TimeSource.WithComparableMarks = Time
         } finally {
             state.update {
                 val left = it.copy(inside = it.inside - 1)
-                if (left.inside == 0 && !left.refused) left.copy(openAt = null, arrived = 0) else left
+                if (left.inside == 0 && left.openAt != null && !left.refused) left.opened() else left
             }
         }
     }
 
-    private suspend fun <T> besideOthers(before: State, page: suspend () -> T): T {
+    private suspend fun besideOthers(before: State, page: suspend () -> Boolean): Boolean {
         val start = clock.markNow()
         try {
-            val first = runCatchingExceptions { page() }.onSuccess { arrived() }
+            val first = runCatchingExceptions { page() }.onSuccess { if (it) arrived() }
             val failure = first.exceptionOrNull() ?: return first.getOrThrow()
             // why: a chapter that is stopped says nothing about the server, whatever its requests end with
             currentCoroutineContext().ensureActive()
@@ -111,11 +115,11 @@ internal class PageGate(private val clock: TimeSource.WithComparableMarks = Time
     }
 
     /** Asks for [page] once nothing goes beside it and the pause is over; the caller holds [alone]. */
-    private suspend fun <T> byItself(page: suspend () -> T): T {
+    private suspend fun byItself(page: suspend () -> Boolean): Boolean {
         val now = state.first { it.beside == 0 }
         now.openAt?.let { delay(-it.elapsedNow()) }
         return runCatchingExceptions { page() }
-            .onSuccess { arrived() }
+            .onSuccess { if (it) arrived() }
             .onFailure { e ->
                 state.update { it.copy(arrived = 0) }
                 busyMillis(e)?.let { hold(it, refused = true) }
@@ -134,7 +138,7 @@ internal class PageGate(private val clock: TimeSource.WithComparableMarks = Time
 
             arrived < it.needed || it.together?.hasPassedNow() == false -> it.copy(arrived = arrived)
 
-            else -> it.copy(openAt = null, arrived = 0, needed = minOf(it.needed * 2, MOST_ALONE))
+            else -> it.opened().copy(needed = minOf(it.needed * 2, MOST_ALONE))
         }
     }
 
