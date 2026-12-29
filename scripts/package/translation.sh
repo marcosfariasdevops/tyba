@@ -48,7 +48,8 @@ checkout() { # <folder> <path>...
     shift
     git init -q "$into"
     git -C "$into" remote add origin https://github.com/dkaraush/tinytranslate
-    git -C "$into" sparse-checkout set --no-cone "$@"
+    # why: Git Bash on Windows rewrites an argument such as /src/ into a Windows path, and leaves what comes in alone
+    printf '%s\n' "$@" | git -C "$into" sparse-checkout set --no-cone --stdin
     git -C "$into" fetch -q --depth 1 --filter=blob:none origin "$commit"
     git -C "$into" -c advice.detachedHead=false checkout -q FETCH_HEAD
 }
@@ -121,8 +122,15 @@ ABIS
         # why: Xcode sets this for the app's SDK, and cargo would build the crate's own tools for it too
         unset SDKROOT
         export IPHONEOS_DEPLOYMENT_TARGET=17.0
-        case $kind in iphoneos) target=aarch64-apple-ios ;; *) target=aarch64-apple-ios-sim ;; esac
-        build staticlib "$target" libtybatranslation.a "$out/libtybatranslation.a"
+        case $kind in iphoneos) target=aarch64-apple-ios clang=arm64-apple-ios17.0 ;; *) target=aarch64-apple-ios-sim clang=arm64-apple-ios17.0-simulator ;; esac
+        build staticlib "$target" libtybatranslation.a "$work/$kind/whole.a"
+        # why: libdovi in libmpv's build brings a Rust standard library of its own, and both export the same symbols. As one object that shows only
+        # the app's calls, ours meets nobody else's
+        set --
+        for call in $(sed -n 's/.*[ *]\(tyba_translation_[a-z_]*\)(.*/\1/p' "$crate/include/tybatranslation.h"); do set -- "$@" "-Wl,-u,_$call" "-Wl,-exported_symbol,_$call"; done
+        xcrun --sdk "$kind" clang -target "$clang" -r -nostdlib "$@" -o "$work/$kind/tybatranslation.o" "$work/$kind/whole.a"
+        rm -f "$out/libtybatranslation.a"
+        xcrun libtool -static -o "$out/libtybatranslation.a" "$work/$kind/tybatranslation.o"
         mkdir -p "$out/include"
         cp "$crate/include/tybatranslation.h" "$out/include/"
         ;;
