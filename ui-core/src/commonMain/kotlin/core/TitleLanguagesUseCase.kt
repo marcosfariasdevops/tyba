@@ -186,6 +186,7 @@ class TitleLanguagesUseCase(
                 return original
             }
         }
+        // why: by the whole tag, so a kept `pt-BR` still asks a source that sent plain `pt` for its own text
         if (input != null && sameLanguageTag(language, input.textLanguage)) {
             val sent = LocalizedText(input.title, input.description)
             rememberKnown(key, language)
