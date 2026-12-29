@@ -127,4 +127,6 @@
         <item quantity="one">待看中有 %1$d 组较早的内容</item>
         <item quantity="other">待看中有 %1$d 组较早的内容</item>
     </plurals>
+    <string name="feed_filters_hint_title">筛选与分组</string>
+    <string name="feed_filters_hint">只看某一类型、某个来源或你的某个分组，并保存该组合。</string>
 </resources>

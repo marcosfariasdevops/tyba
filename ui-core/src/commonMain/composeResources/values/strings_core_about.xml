@@ -13,4 +13,7 @@
     <string name="about_source">Source code</string>
     <string name="diagnostics">Diagnostics</string>
     <string name="diagnostics_hint">Crash reports and memory history, kept on this device</string>
+    <string name="hint_got_it">Got it</string>
+    <string name="first_steps_hints">Show the hints again</string>
+    <string name="first_steps_hints_hint">Each hint shows once more</string>
 </resources>

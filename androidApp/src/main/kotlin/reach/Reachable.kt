@@ -2,16 +2,18 @@ package io.gitlab.marcosfariasdev.tyba.reach
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.ComponentActivity
 import androidx.core.net.toUri
+import androidx.lifecycle.lifecycleScope
 import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -42,7 +44,10 @@ object Reachable {
 }
 
 /** What the system lets this app do in the background, asked and changed through its dialogs and settings from [activity]. */
-class AndroidBackgroundReach(private val activity: Activity) : BackgroundReach {
+class AndroidBackgroundReach(
+    private val activity: ComponentActivity,
+    private val askNotifications: suspend () -> Boolean,
+) : BackgroundReach {
     private val power = activity.getSystemService(PowerManager::class.java)
     private val manager = activity.getSystemService(ActivityManager::class.java)
     private val notifications = activity.getSystemService(NotificationManager::class.java)
@@ -58,6 +63,19 @@ class AndroidBackgroundReach(private val activity: Activity) : BackgroundReach {
     override val backgroundLimit: StateFlow<BackgroundLimit> get() = limit
 
     override val notificationsAllowed: StateFlow<Boolean> get() = notify
+
+    override val needsNotificationPermission: Boolean
+        get() = Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+    override suspend fun requestNotifications(): Boolean = askNotifications()
+
+    override fun allowNotifications() {
+        activity.lifecycleScope.launch {
+            // why: after two refusals Android answers no without asking, and only the settings page can allow it
+            val granted = askNotifications()
+            if (!granted && Build.VERSION.SDK_INT >= 33 && !activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) openNotificationSettings()
+        }
+    }
 
     /** Reads the exemption, the limit and the permissions again; the user may have changed them in the system settings. */
     fun refresh() {

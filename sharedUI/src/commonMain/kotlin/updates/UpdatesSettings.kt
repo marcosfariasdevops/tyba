@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -83,8 +84,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_often
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_ios_blocked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_often_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_refresh_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allowed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_blocked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_delayed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_none
@@ -172,8 +175,18 @@ private fun SystemRefreshNote(checks: SystemChecks) {
 @Composable
 private fun SystemNotificationsRow(reach: BackgroundReach) {
     val allowed by reach.notificationsAllowed.collectAsStateWithLifecycle()
-    SettingRow(Setting.notifySystem, stringResource(if (allowed) Res.string.notify_system_allowed else Res.string.notify_system_blocked)) {
-        if (!allowed) TextButton(reach::openNotificationSettings, Modifier.testTag("notify-system-open")) { Text(stringResource(Res.string.notify_system_open)) }
+    val missing = !allowed && reach.needsNotificationPermission
+    val status = when {
+        allowed -> Res.string.notify_system_allowed
+        missing -> Res.string.notify_system_missing
+        else -> Res.string.notify_system_blocked
+    }
+    SettingRow(Setting.notifySystem, stringResource(status)) {
+        if (missing) {
+            FilledTonalButton(reach::allowNotifications, Modifier.testTag("notify-system-open")) { Text(stringResource(Res.string.notify_system_allow)) }
+        } else if (!allowed) {
+            TextButton(reach::openNotificationSettings, Modifier.testTag("notify-system-open")) { Text(stringResource(Res.string.notify_system_open)) }
+        }
     }
 }
 

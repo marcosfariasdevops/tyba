@@ -13,4 +13,7 @@
     <string name="about_source">Código-fonte</string>
     <string name="diagnostics">Diagnóstico</string>
     <string name="diagnostics_hint">Relatórios de falha e histórico de memória, guardados neste dispositivo</string>
+    <string name="hint_got_it">Entendi</string>
+    <string name="first_steps_hints">Mostrar as dicas de novo</string>
+    <string name="first_steps_hints_hint">Cada dica volta a aparecer uma vez</string>
 </resources>

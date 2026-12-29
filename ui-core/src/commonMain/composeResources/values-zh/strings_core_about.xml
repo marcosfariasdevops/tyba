@@ -13,4 +13,7 @@
     <string name="about_source">源代码</string>
     <string name="diagnostics">诊断</string>
     <string name="diagnostics_hint">崩溃报告和内存历史，仅保存在此设备上</string>
+    <string name="hint_got_it">知道了</string>
+    <string name="first_steps_hints">重新显示提示</string>
+    <string name="first_steps_hints_hint">每条提示会再显示一次</string>
 </resources>

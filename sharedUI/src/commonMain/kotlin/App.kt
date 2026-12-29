@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,7 +88,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.HintsSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
@@ -120,6 +123,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.FailedSubscriptionsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FeedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FloatingPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HintHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HintLayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.JointMediaRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
@@ -130,6 +135,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalFloatingLift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalHints
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalMetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
@@ -190,6 +196,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.playingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberNavState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberShownEntries
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reopenLanguageSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.screenName
@@ -211,6 +218,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.OsAuth
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.notify.NotificationRationale
+import io.gitlab.marcosfariasdev.tyba.sharedui.notify.NotificationRationaleViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.notify.Rationale
+import io.gitlab.marcosfariasdev.tyba.sharedui.notify.rationale
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunFlow
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunViewModel
@@ -274,6 +285,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.Path
 import org.jetbrains.compose.resources.StringResource
@@ -317,6 +329,7 @@ private val Destination.label: StringResource get() = when (this) {
 fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null, systemChecks: SystemChecks? = null, torrentRequest: MutableStateFlow<TorrentRequest?>? = null) {
     // why: ADR 0002, the entry points start Koin and App is the destination that takes the graph from it; the screens below get it as parameters
     val player = koinInject<PlayerUi>()
+    val prefs = koinInject<PrefStore>()
     val startup = koinInject<AppStartup>()
     val network = koinInject<NetworkPolicy>()
     val appNetwork = koinInject<AppNetwork>()
@@ -378,6 +391,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         restore = { Navigator(navState, overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::of)) },
                     ),
                 ) { Navigator(navState, overlays) }
+                val hintsSeen = rememberPref(prefs, HintsSeenPref)
+                val hints = remember { HintHost(hintsSeen) }
                 val intro = koinViewModel<FirstRunViewModel>()
                 val sources = koinViewModel<SourcesViewModel>()
                 val introOpen by intro.open.collectAsStateWithLifecycle()
@@ -655,7 +670,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val branding = remember(shell, deArrow) { shell.branding(deArrow) }
                     val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalSfwSwitch provides SfwSwitch(SfwToggle(sfwModeOffered(gate.max), gate.sfwMode), shell::setSfwMode), LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalMetadataTranslator provides translator.takeIf { translates }, LocalPlayingNow provides playingNow) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalSfwSwitch provides SfwSwitch(SfwToggle(sfwModeOffered(gate.max), gate.sfwMode), shell::setSfwMode), LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalMetadataTranslator provides translator.takeIf { translates }, LocalPlayingNow provides playingNow, LocalHints provides hints) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         // why: in place of the pages rather than over them, so neither the keyboard nor a screen reader reaches what it covers; their saved state is held above
                         if (introOpen) {
@@ -700,6 +715,21 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                             }
                         }
                         SourceApprovals(sources)
+                        val rationales = if (backgroundReach != null) koinViewModel<NotificationRationaleViewModel>() else null
+                        val need = rationales?.need?.collectAsStateWithLifecycle()?.value
+                        val unlocked = lock == null || lock.state.collectAsStateWithLifecycle().value == LockState.OPEN
+                        val missing = backgroundReach?.needsNotificationPermission == true
+                        if (need != null && !missing) SideEffect { rationales.unneeded() }
+                        // why: never over the introduction or the lock; it waits for them
+                        val asking = need?.takeIf { missing && !introOpen && unlocked }
+                        if (asking != null && backgroundReach != null) NotificationAsk(asking.rationale, backgroundReach, { request, refused -> rationales.answer(asking, request, refused) }, navigator)
+                        // why: a hint is a popup, which would draw over whatever covers its control
+                        val layer = when {
+                            asking != null || player.expanded || player.viewing != null -> HintLayer.OTHER
+                            player.reading != null || player.readingBook != null -> HintLayer.READER
+                            else -> HintLayer.PAGES
+                        }
+                        SideEffect { hints.layer = layer }
                         // why: docs/reader.md, a comic chapter reads over the whole app, as the expanded player plays over it
                         ReaderScreen(player, together)
                         // why: docs/reader.md, a book reads over the whole app like a comic
@@ -726,6 +756,16 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
             }
         }
     }
+}
+
+/** [rationale], then the system's question on Allow; a refusal, either way, says the action goes on and where to allow it later. */
+@Composable
+private fun NotificationAsk(rationale: Rationale, reach: BackgroundReach, onAnswer: (request: suspend () -> Boolean, refused: suspend () -> Unit) -> Unit, navigator: Navigator) {
+    val notices = LocalNotices.current
+    val refused: suspend () -> Unit = {
+        notices.show(getString(rationale.refused), getString(CoreRes.string.nav_settings)) { navigator.openSettings(SettingsSection.NOTIFICATIONS) }
+    }
+    NotificationRationale(rationale, onAllow = { onAnswer(reach::requestNotifications, refused) }, onLater = { onAnswer({ false }, refused) })
 }
 
 /** The expanded player page, with Watch together's [together] from App. One fixed composition shape, so toggling fullscreen never recreates the video surface. */

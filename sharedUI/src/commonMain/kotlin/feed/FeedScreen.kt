@@ -109,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.Hint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkBucket
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
@@ -124,6 +125,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FeedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HintTip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.JustifiedCell
@@ -199,6 +201,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_all_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_filtered
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_recent
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filters_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filters_hint_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_caught_up
@@ -440,7 +444,11 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         viewModel.resetDraft()
     }
     // why: the pane that opens narrows the list and moves the icon to the second line, and one icon is what takes the focus back when it closes
-    val filterAction = remember { movableContentOf<Int, Boolean, () -> Unit> { count, open, toggle -> FeedFilterAction(count, open, toggle) } }
+    val filterAction = remember {
+        movableContentOf<Int, Boolean, () -> Unit> { count, open, toggle ->
+            HintTip(Hint.FEED_FILTERS, stringResource(Res.string.feed_filters_hint_title), stringResource(Res.string.feed_filters_hint), enabled = !open) { FeedFilterAction(count, open, toggle) }
+        }
+    }
     val viewPanel: @Composable ColumnScope.() -> Unit = {
         // why: the Inbox is a list of its own, so the layouts belong to Recent
         val layout = if (inbox) null else FeedLayoutChoice(if (comics) LayoutScreen.FEED_COMICS else LayoutScreen.FEED, layoutDraft ?: density, listWidth) { layoutDraft = it }

@@ -24,6 +24,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRunPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.Hint
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.HintsSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
@@ -136,10 +138,15 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
     )
 }
 
-/** [App] on an isolated Koin graph of [graph] and [player] (ADR 0002), for the shots and the journey, with the introduction seen. */
+/** [App] on an isolated Koin graph of [graph] and [player] (ADR 0002), for the shots and the journey, with the introduction and the one-time hints seen. */
 @Composable
 internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null) {
-    remember(graph) { runBlocking { graph.prefs.set(FirstRunPref, FirstRun.SEEN) } }
+    remember(graph) {
+        runBlocking {
+            graph.prefs.set(FirstRunPref, FirstRun.SEEN)
+            graph.prefs.set(HintsSeenPref, Hint.entries.toSet())
+        }
+    }
     val koin = remember(graph, player) { koinApplication { modules(desktopTestAppModule(graph, player)) } }
     DisposableEffect(koin) { onDispose { koin.close() } }
     KoinIsolatedContext(koin) { App(desktop = desktop) }

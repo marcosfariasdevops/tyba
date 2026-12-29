@@ -1,0 +1,4 @@
+<resources>
+    <string name="first_steps_hints_show">Show</string>
+    <string name="first_steps_hints_done">The hints will show again</string>
+</resources>

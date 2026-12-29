@@ -133,4 +133,6 @@
         <item quantity="one">%1$d group with older items in the Inbox</item>
         <item quantity="other">%1$d groups with older items in the Inbox</item>
     </plurals>
+    <string name="feed_filters_hint_title">Filters and groups</string>
+    <string name="feed_filters_hint">See just one type, one source or a group of yours, and save the combination.</string>
 </resources>

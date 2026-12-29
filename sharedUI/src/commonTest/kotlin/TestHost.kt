@@ -58,6 +58,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRunPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.Hint
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.HintsSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
@@ -124,6 +126,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.coreUiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.downloadsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.extensionModule
@@ -136,6 +139,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.mediaLinkModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.mihonModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.notify.notificationModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.onboardingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.playerModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistsModule
@@ -325,7 +329,7 @@ internal fun testPlayerUi(graph: TestGraph, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]. */
 internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
-    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, telegramScreensModule, torrentsModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule, onboardingModule)
+    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, telegramScreensModule, torrentsModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule, onboardingModule, notificationModule)
     single<StreamRepository> { graph.streams }
     single<HistoryRepository> { graph.history }
     single<BrowseRepository> { graph.browse }
@@ -397,12 +401,15 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
 
 /**
  * [App] on an isolated Koin graph of [graph] and [player], so tests never share the global one; each of [pairLinks] arrives as a link the platform opened, and so does [torrent].
- * The introduction counts as seen, or with [firstRun] the start-up decides it as on a device.
+ * The introduction counts as seen, or with [firstRun] the start-up decides it as on a device; so do the one-time hints unless [hints].
  */
 @Composable
-internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, pairLinks: Flow<PairRequest>? = null, torrent: TorrentRequest? = null, firstRun: Boolean = false) {
+internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, pairLinks: Flow<PairRequest>? = null, torrent: TorrentRequest? = null, firstRun: Boolean = false, hints: Boolean = false, backgroundReach: BackgroundReach? = null) {
     remember(graph) {
-        if (!firstRun) runBlocking { graph.prefs.set(FirstRunPref, FirstRun.SEEN) }
+        runBlocking {
+            if (!firstRun) graph.prefs.set(FirstRunPref, FirstRun.SEEN)
+            if (!hints) graph.prefs.set(HintsSeenPref, Hint.entries.toSet())
+        }
         graph
     }
     val pairLink = remember { MutableStateFlow<PairRequest?>(null) }
@@ -410,7 +417,7 @@ internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = n
     LaunchedEffect(pairLinks) { pairLinks?.collect { pairLink.value = it } }
     val koin = remember(graph, player) { koinApplication { modules(testAppModule(graph, player)) } }
     DisposableEffect(koin) { onDispose { koin.close() } }
-    KoinIsolatedContext(koin) { App(desktop = desktop, lock = lock, pairLink = pairLink, torrentRequest = torrentRequest) }
+    KoinIsolatedContext(koin) { App(desktop = desktop, lock = lock, pairLink = pairLink, torrentRequest = torrentRequest, backgroundReach = backgroundReach) }
 }
 
 /** A shell for one screen under test: the bottom bar on a compact window, or with [rail] the collapsed rail on an expanded one ([large] for the large class; [expanded] takes the expanded window with the bottom bar, for two-pane Settings). */
