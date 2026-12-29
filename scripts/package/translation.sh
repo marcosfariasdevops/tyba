@@ -75,8 +75,8 @@ esac
 
 build() { # <kind of crate> <target, or nothing for this machine> <file> <out file>
     if [ -n "$2" ] && command -v rustup >/dev/null; then (cd "$crate" && rustup -q target add "$2"); fi
-    # why: cargo reads rust-toolchain.toml from the folder it runs in
-    (cd "$crate" && cargo rustc -q --release --locked --lib --crate-type "$1" ${2:+--target "$2"} --target-dir "$work/cargo")
+    # why: cargo reads rust-toolchain.toml and .cargo from the folder it runs in
+    (cd "$crate" && cargo rustc -q --release --locked --lib --crate-type "$1" ${2:+--target "$2"})
     mkdir -p "$(dirname "$4")"
     cp "$work/cargo/${2:+$2/}release/$3" "$4"
 }

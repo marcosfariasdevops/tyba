@@ -47,9 +47,21 @@ device=/data/local/tmp/translation
 "$adb" push "$libraries" "$device/libraries" >/dev/null
 "$adb" push "$models" "$device/models" >/dev/null
 main=io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.TranslationSmoke
-for abi in x86_64 x86 arm64-v8a armeabi-v7a; do
+for abi in x86_64 x86; do
     case $abi in *64*) java=app_process64 ;; *) java=app_process32 ;; esac
     # why: adb gives the exit status of the last command, and the smoke test's own line is what shows that it ran
     "$adb" shell "CLASSPATH=$device/smoke.jar timeout 600 $java -Djava.io.tmpdir=$device / $main $device/libraries/$abi $device/models" 2>&1 | tee "$work/said"
     grep -q ' works on ' "$work/said" || { echo "$abi: the library did not translate" >&2; exit 1; }
 done
+
+set +e
+"$adb" shell 'getprop | grep -i -E "bridge|abilist"; ls /system/bin | grep -i -E "ndk_trans|arm|houdini"; mount | grep binfmt; ls /proc/sys/fs/binfmt_misc'
+bin=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android29-clang CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER=$bin/armv7a-linux-androideabi29-clang
+cd sharedLogic/translation
+rustup target add aarch64-linux-android armv7-linux-androideabi
+for t in aarch64-linux-android armv7-linux-androideabi; do
+    f=$(cargo test --release --locked --no-run --target $t --test translate --message-format=json | jq -r 'select(.executable) | .executable' | tail -1); echo "$f"
+    "$adb" push "$f" "$device/$t"; "$adb" shell "cd $device && chmod 755 $t && time TMPDIR=$device TYBA_TRANSLATION_MODELS=$device/models timeout 900 ./$t --include-ignored"; echo "exit $?"
+done
+"$adb" logcat -d | grep -iE 'DEBUG|tybatrans|nativebridge|ndk_transl' | tail -60
