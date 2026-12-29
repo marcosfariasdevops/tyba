@@ -77,4 +77,5 @@
     <string name="settings_words_notify_follows">mute, per channel, Show in Inbox</string>
     <string name="settings_words_refresh_battery">Doze, optimization, battery saver, restricted, delay</string>
     <string name="settings_words_ai">AI, LLM, Ollama, machine translation</string>
+    <string name="settings_words_health">health status slow rate limit requests errors calls refused</string>
 </resources>

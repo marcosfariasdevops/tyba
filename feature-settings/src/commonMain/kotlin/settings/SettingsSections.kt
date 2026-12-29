@@ -265,7 +265,7 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
         // why: these categories share state across their sections and draw themselves (CategoryContent)
         SettingsSection.READER_READING, SettingsSection.READER_LAYOUT, SettingsSection.READER_DISPLAY, SettingsSection.READER_BOOKS -> slots.readerDefaults(model, shown ?: section)
 
-        SettingsSection.SEARCH_KEYS, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL -> slots.sources(section)
+        SettingsSection.SEARCH_KEYS, SettingsSection.HEALTH, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL -> slots.sources(section)
 
         // why: these are one page of the devices feature (SectionsPage), so they never come through here one by one
         SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION -> error("$section is drawn with its whole category")

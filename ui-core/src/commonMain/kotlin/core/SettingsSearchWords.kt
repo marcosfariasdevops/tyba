@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_dearrow
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_distractions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_gestures
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_health
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_history
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_images
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_installed
@@ -91,6 +92,7 @@ val SettingsSection.words: StringResource
         SettingsSection.UPDATES_SMART -> CoreRes.string.settings_words_updates_smart
         SettingsSection.AUTOLOAD -> CoreRes.string.settings_words_autoload
         SettingsSection.SEARCH_KEYS -> CoreRes.string.settings_words_search_keys
+        SettingsSection.HEALTH -> CoreRes.string.settings_words_health
         SettingsSection.INSTALLED -> CoreRes.string.settings_words_installed
         SettingsSection.SOURCE_ORDER -> CoreRes.string.settings_words_source_order
         SettingsSection.REPOS -> CoreRes.string.settings_words_repos
