@@ -199,7 +199,16 @@ class DetailBell(val button: @Composable () -> Unit) {
 
 /** One more action: a button or an overflow row. [label] shows also on a page the content gate blurs, so it says what the action does ("Download chapters") and never names the object, its creator or an entry. */
 @Immutable
-class DetailAction(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
+class DetailAction(
+    val label: String,
+    val icon: ImageVector,
+    val enabled: Boolean = true,
+    /** The name under its icon on a tile, a word or two of [label]; null where [label] is that short. */
+    val short: String? = null,
+    /** The overflow rows of one group stand together, under [group]'s name. */
+    val group: String? = null,
+    val onClick: () -> Unit,
+)
 
 /**
  * How far the user is. With [term], [finished] entries of [total] ("3 of 12 chapters"); without it, a position in one publication
@@ -226,6 +235,8 @@ class DetailAbout(
     val myTags: List<String> = emptyList(),
     /** The user's library entry: status, score, notes, dates. */
     val libraryEntry: (@Composable () -> Unit)? = null,
+    /** Edits the library entry, from a button beside its heading. */
+    val editEntry: DetailAction? = null,
     /** Opens it at its source. */
     val onOpenSource: (() -> Unit)? = null,
     /** What each object the page joins says of itself (a media link's members), one after the other and never merged. */

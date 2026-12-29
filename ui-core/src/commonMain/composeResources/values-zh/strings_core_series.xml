@@ -110,6 +110,8 @@
     <plurals name="series_season_count">
         <item quantity="other">%1$d 季</item>
     </plurals>
+    <string name="series_menu_library">媒体库</string>
+    <string name="series_menu_work">本作品</string>
     <string name="series_organize">整理</string>
     <string name="series_organize_only">仅用于此系列。</string>
     <string name="series_organize_automatic">自动</string>

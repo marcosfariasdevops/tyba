@@ -21,10 +21,11 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,21 +54,19 @@ import org.jetbrains.compose.resources.stringResource
 private const val SHORT_SHELF = 6
 
 /**
- * The controls of the open group of [body]: the search of its entries, their order, and the group's menu, which a work to listen to has none of. A page whose bar is over its contents alone draws
- * them there and tells [seriesBody] so; elsewhere they are in the group's heading. [onReveal] brings the top of the contents into view, where the search opens and a new order starts.
+ * The search and the order of the entries of [body], which a page draws in its bar where the bar is over the contents alone; a shelf has them in its
+ * group's heading. [onReveal] brings the top of the contents into view, where the search opens and a new order starts.
  */
 @Composable
-fun ShelfTools(body: SeriesBody, actions: VolumeActions?, rating: ContentRating? = body.rating, onReveal: () -> Unit = {}) {
+fun ShelfTools(body: SeriesBody, rating: ContentRating? = body.rating, onReveal: () -> Unit = {}) {
     val b = body.ratedBy(rating)
-    if (b.hasListTools) return EntryListTools(b, onReveal)
-    val st = b.shelfState ?: return
-    GroupTools(b, st, st.open ?: return, actions, onReveal)
+    if (b.hasListTools) EntryListTools(b, onReveal)
 }
 
+/** The search and the order of the open group's entries, then, apart from them on a wide page, its [GroupActions] and the group's menu. */
 @Composable
-internal fun GroupTools(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, onReveal: () -> Unit = {}) = Row(verticalAlignment = Alignment.CenterVertically) {
-    if (v.entries.size > 1 || b.tools.open || b.tools.view.changes) EntryListTools(b, onReveal)
-    GroupMenuAction(b, st, v, actions)
+private fun GroupTools(b: SeriesBody, v: ShelfVolume) {
+    if (v.entries.size > 1 || b.tools.open || b.tools.view.changes) EntryListTools(b) {}
 }
 
 /** The three-dots button of group [v]: the menu it has everywhere ([VolumeMenuItems]) and, on a long shelf, the list of every group ([VolumePicker]). */
@@ -77,6 +76,8 @@ private fun GroupMenuAction(b: SeriesBody, st: ShelfState, v: ShelfVolume, actio
     val long = st.volumes.size > SHORT_SHELF
     // why: the menu offers View cover unless the page is blurred, so its button shows on a page that cannot edit the volumes too
     if (!long && !hasGroupMenu(st, actions, blurred)) return
+    // why: a blurred page of a source's own groups has nothing left for the menu, since the heading's buttons have the rest
+    if (!long && blurred && actions?.show == null) return
     val context = LocalPlatformContext.current
     val pickCover = volumeCoverPicker(b, v)
     var open by remember { mutableStateOf(false) }
@@ -98,7 +99,7 @@ private fun GroupMenuAction(b: SeriesBody, st: ShelfState, v: ShelfVolume, actio
                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewList, null) },
                 )
             }
-            VolumeMenuItems(b, st, v, actions, { open = false }, { viewing = true }.takeUnless { blurred }, pickCover)
+            VolumeMenuItems(b, st, v, actions, { open = false }, { viewing = true }.takeUnless { blurred }, pickCover, headed = true)
         }
     }
     val art = b.artOf(v)
@@ -106,20 +107,22 @@ private fun GroupMenuAction(b: SeriesBody, st: ShelfState, v: ShelfVolume, actio
     if (picking) VolumePicker(b, st) { picking = false }
 }
 
-/** What the heading of group [v] offers on a page wide enough for it: how the work is grouped, once the source's groups are known, and the group's download. Its menu has both everywhere. */
+/** The buttons of group [v] under or beside its name: how the work is grouped, once the source's groups are known, and the group's download. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GroupActions(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?) {
-    // why: until every chapter is walked the volumes are provisional, and an action on one would act on the wrong volume
-    if (actions == null || st.walk == ShelfWalk.WALKING) return
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        val show = actions.show
-        if (st.groupsKnown && show != null) GroupAction(Icons.Outlined.Folder, stringResource(CoreRes.string.series_organize), "group-organize") { show(VolumeDialog.Organize) }
-        GroupAction(Icons.Default.Download, stringResource(b.words.download), "group-download") { actions.download(v.volume) }
-    }
+private fun GroupActions(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions, modifier: Modifier = Modifier) = FlowRow(
+    modifier,
+    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    val show = actions.show
+    if (st.groupsKnown && show != null) GroupAction(Icons.Outlined.Folder, stringResource(CoreRes.string.series_organize), "group-organize") { show(VolumeDialog.Organize) }
+    GroupAction(Icons.Default.Download, stringResource(b.words.download), "group-download") { actions.download(v.volume) }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun GroupAction(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) = TextButton(onClick, Modifier.testTag(tag), contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+private fun GroupAction(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) = FilledTonalButton(onClick, ButtonDefaults.shapes(), Modifier.testTag(tag), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
     Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
     Text(label, maxLines = 1)
@@ -141,23 +144,32 @@ private fun groupLine(b: SeriesBody, v: ShelfVolume): String? {
 /** The least width of a heading's name and numbers beside its buttons, which else go under them. */
 private val HEADING_TEXT = 200.dp
 
-/** The heading of the open group [v]: its name over [groupLine]; then, on a wide page, its [GroupActions] and, unless the bar has them ([barTools]), its [GroupTools]. */
+/**
+ * The heading of the open group [v]: its name over [groupLine], then its search, order and menu, with its [GroupActions] between them on a wide page and
+ * on a line of their own under a narrow one.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun GroupHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, layout: GridLayout, actions: VolumeActions?, barTools: Boolean) = Row(
+internal fun GroupHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, layout: GridLayout, actions: VolumeActions?) = Column(
     // why: an icon button's glyph, not its touch target, ends at the margin
-    Modifier.fillMaxWidth().padding(start = layout.inset, end = if (barTools) layout.inset else (layout.inset - Spacing.md).coerceAtLeast(0.dp), top = Spacing.xs, bottom = Spacing.xs).heightIn(min = Sizes.touchTarget),
-    verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().padding(start = layout.inset, end = (layout.inset - Spacing.md).coerceAtLeast(0.dp), top = Spacing.sm, bottom = Spacing.sm),
+    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
 ) {
     val blurred = b.blurred()
-    FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.End, itemVerticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).widthIn(min = HEADING_TEXT).testTag("group-heading")) {
+    // why: until every chapter is walked the volumes are provisional, and an action on one would act on the wrong volume
+    val offered = actions?.takeIf { st.walk != ShelfWalk.WALKING }
+    FlowRow(Modifier.fillMaxWidth().heightIn(min = Sizes.touchTarget), horizontalArrangement = Arrangement.End, itemVerticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).widthIn(min = if (layout.wide) HEADING_TEXT else 0.dp).testTag("group-heading")) {
             GroupName(b, v, blurred, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             groupLine(b, v)?.takeUnless { blurred }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        if (layout.wide) GroupActions(b, st, v, actions)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GroupTools(b, v)
+            if (layout.wide && offered != null) GroupActions(b, st, v, offered, Modifier.padding(horizontal = Spacing.xs))
+            GroupMenuAction(b, st, v, actions)
+        }
     }
-    if (!barTools) GroupTools(b, st, v, actions)
+    if (!layout.wide && offered != null) GroupActions(b, st, v, offered)
 }
 
 /** The page has room for what a phone leaves in a menu or behind an icon. */

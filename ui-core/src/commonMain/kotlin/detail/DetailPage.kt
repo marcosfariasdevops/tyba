@@ -44,10 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
@@ -416,7 +414,7 @@ fun DetailPage(
                         if (banner == null) {
                             // why: the pane reaches the top of the window, where a bar would keep clear of the system's; the header is gone once that room is scrolled away too
                             HeaderCard(backdrop, measured.windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top)).padding(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm)) {
-                                DetailHeader(model, paneWidth - Spacing.sm * 2, Spacing.md, onSfwOff, Modifier.padding(top = Spacing.sm), DetailHeaderPlace.PANE, onArt = onArt)
+                                DetailHeader(model, paneWidth - Spacing.sm * 2, Spacing.lg, onSfwOff, Modifier.padding(top = Spacing.sm), DetailHeaderPlace.PANE, onArt = onArt)
                             }
                         } else {
                             DetailHeader(model, paneWidth, Spacing.lg, onSfwOff, measured, DetailHeaderPlace.PANE, onArt = onArt)
@@ -434,13 +432,12 @@ fun DetailPage(
     }
 }
 
-/** The pane's header on a card, tinted flat with the cover's [colour]; plain where there is none. */
+/** The pane's header on a card, tinted with the cover's [colour]; plain where there is none. */
 @Composable
 private fun HeaderCard(colour: () -> Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val surface = MaterialTheme.colorScheme.surface
     Surface(modifier.fillMaxWidth().testTag("detail-header-card"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        // why: the colour is as strong as the text allows over the surface, so it goes over that and not over the card's container
-        Box(Modifier.drawBehind { colour().takeIf { it.alpha > 0f }?.let { drawRect(it.compositeOver(surface)) } }) { content() }
+        Box(Modifier.cardBackdrop(colour, surface)) { content() }
     }
 }
 
