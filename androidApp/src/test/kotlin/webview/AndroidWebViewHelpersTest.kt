@@ -38,8 +38,7 @@ class AndroidWebViewHelpersTest {
         assertEquals(emptyList(), parseCookieHeader("a=1", ""))
     }
 
-    @Test fun selectorAndUnquoteHelpersHandleJsonStrings() {
-        assertEquals("Boolean(document.querySelector(\"#video > source\"))", selectorWaitScript("#video > source"))
+    @Test fun unquoteHelperHandlesJsonStrings() {
         assertNull(unquoteEvalResult(null))
         assertNull(unquoteEvalResult("null"))
         assertEquals("hello \"world\"", unquoteEvalResult("\"hello \\\"world\\\"\""))

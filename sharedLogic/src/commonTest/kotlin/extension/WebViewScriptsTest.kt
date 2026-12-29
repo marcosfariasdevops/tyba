@@ -88,6 +88,79 @@ class WebViewScriptsTest {
         }
     }
 
+    @Test fun aScriptThatThrowsOrRejectsSaysWhyInQuickJs() = runTest {
+        val js = quickJs()
+        try {
+            js.evaluate<Any?>(EXTRACT_PRELUDE, "prelude.js")
+            assertEquals("boom", js.extractPayload("Promise.reject(new Error('boom'))", "key-reject")["scriptError"]?.jsonPrimitive?.content)
+            assertEquals("sync", js.extractPayload("(() => { throw new Error('sync'); })()", "key-throw")["scriptError"]?.jsonPrimitive?.content)
+            assertEquals("plain", js.extractPayload("Promise.reject('plain')", "key-plain")["scriptError"]?.jsonPrimitive?.content)
+            assertEquals(JsonNull, js.extractPayload("Promise.resolve(null)", "key-null")["scriptError"])
+        } finally {
+            js.close()
+        }
+    }
+
+    @Test fun aPageIsReadyOnItsSelectorOrOnABrowserCheckThatStaysInQuickJs() = runTest {
+        val js = quickJs()
+        try {
+            js.evaluate<Any?>("globalThis.__now = 0; Date.now = () => __now; globalThis.__found = null; globalThis.document = { querySelector: () => __found, getElementById: () => null };", "prelude.js")
+            val ready = webViewPageReadyScript("#player", checkMillis = 10_000)
+            assertEquals("false", js.evalString("String($ready)"))
+            js.evaluate<Any?>("globalThis._cf_chl_opt = {};", "check.js")
+            assertEquals("false", js.evalString("String($ready)"))
+            js.evaluate<Any?>("__now = 10000;", "later.js")
+            assertEquals("true", js.evalString("String($ready)"))
+            js.evaluate<Any?>("delete globalThis._cf_chl_opt; __now = 20000;", "passed.js")
+            assertEquals("false", js.evalString("String($ready)"))
+            js.evaluate<Any?>("__found = {};", "found.js")
+            assertEquals("true", js.evalString("String($ready)"))
+        } finally {
+            js.close()
+        }
+    }
+
+    @Test fun anInitScriptRunsInTheTopFrameOnlyInQuickJs() = runTest {
+        val js = quickJs()
+        try {
+            js.evaluate<Any?>("globalThis.window = globalThis; window.top = globalThis; globalThis.ran = 0;", "prelude.js")
+            js.evaluate<Any?>(webViewInitScript("ran++ // a trailing comment"), "top.js")
+            js.evaluate<Any?>("window.top = {};", "frame.js")
+            js.evaluate<Any?>(webViewInitScript("ran++"), "inner.js")
+            assertEquals("1", js.evalString("String(ran)"))
+        } finally {
+            js.close()
+        }
+    }
+
+    @Test fun hookKeepsResponseHeadersOfFetchAndXhrInQuickJs() = runTest {
+        val js = quickJs()
+        try {
+            js.evaluate<Any?>(HOOK_PRELUDE, "prelude.js")
+            js.evaluate<Any?>(webViewInterceptHookScript(listOf("example.org"), emptyList(), listOf(".json"), captureResponseBody = true), "hook.js")
+            val result = lenientJson.parseToJsonElement(
+                js.evalString(
+                    """
+                    XMLHttpRequest.prototype.getAllResponseHeaders = () => "content-type: text/plain\r\nx-next: 3\r\n";
+                    __queue.push({ status: 200, body: "a", headers: { "x-next": "2" } });
+                    await (async () => {
+                      await fetch("https://example.org/a.json");
+                      await __settle();
+                      const xhr = new XMLHttpRequest();
+                      xhr.open("GET", "https://example.org/b.json");
+                      xhr.send();
+                      await __settle();
+                      return JSON.stringify(__tybaTakeIntercepted().map((e) => e.responseHeaders["x-next"]));
+                    })()
+                    """.trimIndent(),
+                ),
+            ).jsonArray
+            assertEquals(listOf("2", "3"), result.map { it.jsonPrimitive.content })
+        } finally {
+            js.close()
+        }
+    }
+
     @Test fun hookCapturesFetchAndXhrWithAllowlistPatternAndBodyCapsInQuickJs() = runTest {
         val js = quickJs()
         try {
@@ -732,6 +805,7 @@ private val HOOK_PRELUDE = """
       if (item.reject) return Promise.reject(new Error(item.reject));
       const response = {
         status: item.status,
+        headers: new MockHeaders(item.headers),
         clone: function() {
           stats.cloneCalls++;
           if (item.cloneThrows) throw new Error("clone failed");
