@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
@@ -43,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
@@ -51,12 +54,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WatchTier
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.AddressCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.ExtensionHealth
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.HealthState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.HourCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.hosts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.paths
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
@@ -74,6 +82,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_address_none_refused
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_address_refused
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_address_typical
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_addresses
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_addresses_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_answer_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_attention
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_banner_failing
@@ -112,6 +125,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_pace_fixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_pace_full
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_pace_gap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_pace_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_paths_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_refresh
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_refused_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_requests
@@ -137,6 +151,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_never
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.ChannelsList
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.health_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_recovery_browser_error
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_recovery_sign_in
@@ -341,6 +356,10 @@ private fun HealthDetail(actions: HealthActions, h: ExtensionHealth, name: Strin
         if (isExtension) FilledTonalButton(onSettings, Modifier.testTag("health-settings")) { Text(stringResource(Res.string.health_extension_settings)) }
     }
     Banner(h, browserFailed, actions.now(), onVerify, actions::refresh)
+    var host by remember(h.source) { mutableStateOf<String?>(null) }
+    val addresses = h.calls.hosts()
+    val open = addresses.firstOrNull { it.name == host }
+    val list: @Composable () -> Unit = { Addresses(addresses, open?.name) { host = if (host == it) null else it } }
     val cards = buildList<@Composable () -> Unit> {
         if (h.state == HealthState.SLOW || h.waits.waits.isNotEmpty()) add { VideoCard(h) }
         if (h.source != RSS_SOURCE) add { RequestsCard(h) }
@@ -350,15 +369,89 @@ private fun HealthDetail(actions: HealthActions, h: ExtensionHealth, name: Strin
         }
         if (isExtension) add { SettingsGroup { NavRow(Setting.updatesRateLimit, pace(h), onSettings) } }
     }
+    val requests = if (h.state == HealthState.SLOW || h.waits.waits.isNotEmpty()) 1 else 0
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth < TwoColumns) {
-            Column { cards.forEach { it() } }
+            Column {
+                cards.forEachIndexed { i, card ->
+                    card()
+                    // why: after the requests, which the list splits
+                    if (i == requests && addresses.isNotEmpty()) list()
+                }
+            }
+            if (open != null) {
+                AdaptiveDialog(open.name, { host = null }, confirmButton = { ConfirmButton(stringResource(CoreRes.string.common_done), Icons.Default.Check, { host = null }) }, tag = "health-paths") {
+                    Column(Modifier.verticalScroll(rememberScrollState())) { Paths(h.calls.paths(open.name)) }
+                }
+            }
         } else {
-            Row {
-                Column(Modifier.weight(1f)) { cards.forEachIndexed { i, card -> if (i % 2 == 0) card() } }
-                Column(Modifier.weight(1f)) { cards.forEachIndexed { i, card -> if (i % 2 == 1) card() } }
+            val columns = cards.toMutableList()
+            if (addresses.isNotEmpty() && open == null) columns.add(requests + 1, list)
+            Column {
+                if (open != null) {
+                    Row {
+                        Column(Modifier.weight(1f)) { list() }
+                        Column(Modifier.weight(1f).testTag("health-paths")) {
+                            SectionHeader(open.name, GroupInset)
+                            Paths(h.calls.paths(open.name))
+                        }
+                    }
+                }
+                Row {
+                    Column(Modifier.weight(1f)) { columns.forEachIndexed { i, card -> if (i % 2 == 0) card() } }
+                    Column(Modifier.weight(1f)) { columns.forEachIndexed { i, card -> if (i % 2 == 1) card() } }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun Addresses(hosts: List<AddressCalls>, open: String?, onOpen: (String) -> Unit) {
+    val most = hosts.maxOfOrNull { it.calls.calls } ?: return
+    SectionHeader(stringResource(Res.string.health_addresses), GroupInset)
+    SettingsGroup {
+        hosts.forEach { host ->
+            AddressRow(host, most, Modifier.testTag("health-host-${host.name}").semantics { selected = host.name == open }) { onOpen(host.name) }
+        }
+    }
+    SettingNote(stringResource(Res.string.health_addresses_note))
+}
+
+@Composable
+private fun Paths(paths: List<AddressCalls>) {
+    val most = paths.maxOfOrNull { it.calls.calls } ?: return
+    SettingsGroup { paths.forEach { AddressRow(it, most) } }
+    SettingNote(stringResource(Res.string.health_paths_note))
+}
+
+/** A server or a path with its calls, and a bar of its share of the [most] asked one, the refused part in the error colour. */
+@Composable
+private fun AddressRow(address: AddressCalls, most: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val calls = address.calls
+    val refused = if (calls.refusals == 0) {
+        stringResource(Res.string.health_address_none_refused)
+    } else {
+        pluralStringResource(Res.plurals.health_address_refused, calls.refusals, count(calls.refusals))
+    }
+    val typical = calls.typicalAnswerMillis?.let { stringResource(Res.string.health_address_typical, tenths(it)) }
+    SettingRow(
+        address.name,
+        listOfNotNull(refused, typical).joinToString(" · "),
+        modifier,
+        onClick = onClick,
+        supporting = {
+            Row(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                val share = calls.calls.toFloat() / most.coerceAtLeast(1)
+                val bad = share * calls.refusals / calls.calls.coerceAtLeast(1)
+                if (share > bad) Box(Modifier.weight(share - bad).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+                if (bad > 0f) Box(Modifier.weight(bad).fillMaxHeight().background(MaterialTheme.colorScheme.error))
+                if (share < 1f) Box(Modifier.weight(1f - share))
+            }
+        },
+    ) {
+        Text(count(calls.calls), style = MaterialTheme.typography.titleSmall)
+        if (onClick != null) OpensIcon()
     }
 }
 
