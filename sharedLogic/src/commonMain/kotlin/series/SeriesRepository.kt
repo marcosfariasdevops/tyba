@@ -531,7 +531,8 @@ internal class RoomSeriesRepository(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun progress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>> {
-        val own = db.history().observeOf(source, itemIds).map { rows -> rows.associateBy { it.itemId } }
+        // why: every history write reads these rows again, one of something else that is playing too, and a new answer goes over every entry listed
+        val own = db.history().observeOf(source, itemIds).distinctUntilChanged().map { rows -> rows.associateBy { it.itemId } }
         val entries = listed.series.map { all -> itemIds.mapNotNull { id -> all.entryOf(source, id)?.let { id to it } }.toMap() }.distinctUntilChanged()
         return entries.flatMapLatest { known ->
             val works = known.values.map { it.seriesId }.distinct()
