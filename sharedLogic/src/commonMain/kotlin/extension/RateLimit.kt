@@ -4,9 +4,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.ktor.http.Url
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,6 +40,7 @@ private const val MIN_BACKOFF_MILLIS = 500L
 private const val SPEED_UP_AFTER_SUCCESSES = 10
 private const val MAX_RETRY_WAIT_MILLIS = 10_000L
 private const val RETRIES = 2
+private const val COUNTS_EVERY_MILLIS = 1_000L
 
 // why: in Auto the server sets the pace: a refusal doubles the gap between call starts, ten successes in a row shrink it by a quarter
 public class Pacer(private val now: () -> Long) {
@@ -102,10 +104,19 @@ public class Pacers(internal val now: () -> Long = { pacerOrigin.elapsedNow().in
     private val counts = concurrentMap<String, CallCount>()
     private val locks = concurrentMap<String, Mutex>()
     private val challenges = concurrentMap<String, Pair<ChallengeKind, String?>>()
-    private val version = MutableStateFlow(0L)
+    private val countMoves = MutableStateFlow(0L)
+    private val challengeMoves = MutableStateFlow(0L)
 
-    /** Moves each time a count or a challenge does, so a screen knows to read them again. */
-    public val changes: StateFlow<Long> = version.asStateFlow()
+    /** Moves at once when a challenge does and at most once a second when a count does, so a screen knows to read them again. */
+    // why: a refresh counts dozens of calls a second, and each move makes a screen work out every source again (#2313); a state flow holds the last move through the delay
+    public val changes: Flow<Long> = combine(
+        countMoves.transform {
+            emit(it)
+            delay(COUNTS_EVERY_MILLIS)
+        },
+        challengeMoves,
+        Long::plus,
+    )
 
     public fun of(extensionId: String, host: String, route: String? = null): Pacer = map.getOrCreate(extensionId to (route?.let { "$host via $it" } ?: host)) { Pacer(now) }
 
@@ -114,7 +125,7 @@ public class Pacers(internal val now: () -> Long = { pacerOrigin.elapsedNow().in
 
     internal fun count(extensionId: String, call: CallCount) {
         counts.mergeValue(extensionId, call, CallCount::plus)
-        version.update { it + 1 }
+        countMoves.update { it + 1 }
     }
 
     /** What [extensionId]'s server asks the person to do in a browser before it answers again; null when nothing. */
@@ -128,7 +139,7 @@ public class Pacers(internal val now: () -> Long = { pacerOrigin.elapsedNow().in
         val asked = kind?.let { it to url }
         if (asked == challenges[extensionId]) return
         if (asked == null) challenges.remove(extensionId) else challenges[extensionId] = asked
-        version.update { it + 1 }
+        challengeMoves.update { it + 1 }
     }
 
     /** The calls counted for [extensionId] since the last drain, without starting the count again. */

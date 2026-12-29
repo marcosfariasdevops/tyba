@@ -218,9 +218,11 @@ private fun HealthList(list: List<ExtensionHealth>, installed: List<InstalledExt
         return
     }
     SettingNote(stringResource(Res.string.health_subtitle))
-    HealthGroup(Res.string.health_attention, list.filter { it.state.needsAttention }, installed, onVerify, onOpen)
-    HealthGroup(Res.string.health_slow_group, list.filter { it.state == HealthState.SLOW }, installed, onVerify, onOpen)
-    HealthGroup(Res.string.health_working_group, list.filter { it.state == HealthState.WORKING }, installed, onVerify, onOpen)
+    // why: the list comes in the order of the groups, so its first rows are the page's first rows
+    val shown = list.take(rowsByFrame(list.size))
+    HealthGroup(Res.string.health_attention, shown.filter { it.state.needsAttention }, installed, onVerify, onOpen)
+    HealthGroup(Res.string.health_slow_group, shown.filter { it.state == HealthState.SLOW }, installed, onVerify, onOpen)
+    HealthGroup(Res.string.health_working_group, shown.filter { it.state == HealthState.WORKING }, installed, onVerify, onOpen)
 }
 
 @Composable
