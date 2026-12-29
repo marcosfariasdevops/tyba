@@ -374,10 +374,10 @@ internal fun DetailNames(
     // why: a creator's touch target reaches over the texts above and below, which are no targets of their own, by all but a gap of the room its text leaves
     val overhang = ((Sizes.touchTarget - with(LocalDensity.current) { creatorStyle.lineHeight.toDp() }) / 2 - Spacing.xs).coerceAtLeast(0.dp)
     // why: only a phone's page is brief, and its names go to the margin
-    TitleWithAction(title, identity.titleAction.takeUnless { blurred }, edge = brief) { m ->
+    TitleWithAction(title, identity.titleAction.takeUnless { blurred }, Modifier.padding(end = titleEnd), edge = brief) { m ->
         Text(
             if (blurred) identity.title.masked() else identity.title,
-            m.padding(end = titleEnd).semantics { heading() }.testTag("detail-title"),
+            m.semantics { heading() }.testTag("detail-title"),
             style = title.copy(fontWeight = FontWeight.SemiBold),
             textAlign = align,
         )
