@@ -77,18 +77,10 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_clear_categ
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_export_action
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_exported
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_folder_set
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_import_result
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_last_backup
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restore_extensions_failed
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restore_password_wrong
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restored
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restored_dropped
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_turn_off
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_unknown_type
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.failed_count
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.failed_none
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mihon_result
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mihon_result_repos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AUTO_BACKUP_KEEP_MAX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupFolderPref
@@ -98,14 +90,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupLastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupSectionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.DEFAULT_BACKUP_SECTIONS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ImportOutcome
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonImportResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonPreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestorePreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.UnlockOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupFileName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
@@ -129,13 +115,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_add_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_category_off_hint
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -165,14 +149,10 @@ fun BackupSection(model: SettingsModel, shown: SettingsSection?, slots: Settings
 private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: SettingsSection?, slots: SettingsSlots) {
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
-    val ops = rememberActionRunner()
-    var pendingRestore by remember { mutableStateOf<RestorePreview?>(null) }
+    val imports = rememberFileImports(model) { notices.show(it.words) }
     var pickingBackup by remember { mutableStateOf(false) }
     var backupSections by remember { mutableStateOf(DEFAULT_BACKUP_SECTIONS) }
     var backupPassword by remember { mutableStateOf<String?>(null) }
-    var mihon by remember { mutableStateOf<MihonPreview?>(null) }
-    var mihonResult by remember { mutableStateOf<MihonImportResult?>(null) }
-    var locked by remember { mutableStateOf<ImportOutcome.Locked?>(null) }
     val folderValue = rememberPref(model.prefs, AutoBackupFolderPref).value
     val lastValue = rememberPref(model.prefs, AutoBackupLastPref).value
     var folderName by remember { mutableStateOf<String?>(null) }
@@ -185,41 +165,9 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
         folderName = if (folderValue == null) null else runCatchingContained { folder(model.prefs)?.name }.getOrNull()
     }
 
-    // why: a restore cut off half way installs only some of its extensions and an export leaves an empty file, so the whole action, its notice included, outlives the page; [ops] only waits for it, for the busy bar
-    fun launchOp(block: suspend () -> String?) {
-        ops.run {
-            model.outliving {
-                // why: user-triggered; an Error is told too, since nobody is left to receive it once the page is gone; a cancellation is not caught
-                runCatchingContained { block()?.let { notices.show(it) } }
-                    .onFailure { notices.show(getString(CoreRes.string.common_failed, it.errorText())) }
-            }
-        }
-    }
-
-    suspend fun show(o: ImportOutcome): String? = when (o) {
-        is ImportOutcome.Imported -> o.result.let { getString(SettingsRes.string.data_import_result, it.added, it.existing, it.groups, it.skipped) }
-
-        ImportOutcome.Unknown -> getString(SettingsRes.string.data_unknown_type)
-
-        is ImportOutcome.Rejected -> getString(CoreRes.string.common_failed, o.reason)
-
-        is ImportOutcome.Mihon -> {
-            mihon = o.preview
-            null
-        }
-
-        is ImportOutcome.Restore -> {
-            pendingRestore = o.preview
-            null
-        }
-
-        is ImportOutcome.Locked -> {
-            locked = o
-            null
-        }
-    }
+    fun launchOp(block: suspend () -> String?) = imports.run { block()?.let { ImportReport(it) } }
     val open: (PlatformFile?) -> Unit = { file ->
-        if (file != null) launchOp { show(model.openFile(file.name, file.readBytes())) }
+        if (file != null) imports.open(file.name) { file.readBytes() }
     }
     val importer = rememberFilePickerLauncher(type = FileKitType.File(), onResult = open)
     val opmlSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
@@ -249,48 +197,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
         }
     }
 
-    mihon?.let { preview ->
-        slots.mihonImport(preview, { mihon = null }) { result, reposAdded ->
-            mihon = null
-            if (result.notImported.isNotEmpty()) mihonResult = result
-            scope.launch {
-                notices.show(
-                    listOfNotNull(
-                        getString(SettingsRes.string.mihon_result, result.added, result.merged, result.notImported.size),
-                        reposAdded.takeIf { it > 0 }?.let { getPluralString(SettingsRes.plurals.mihon_result_repos, it, it) },
-                    ).joinToString(". "),
-                )
-            }
-        }
-    }
-    mihonResult?.let { slots.mihonNotImported(it) { mihonResult = null } }
-    locked?.let { l ->
-        BackupPasswordDialog({ locked = null }) { password ->
-            when (val u = l.unlock(password)) {
-                is UnlockOutcome.Opened -> {
-                    pendingRestore = u.preview
-                    locked = null
-                    null
-                }
-
-                UnlockOutcome.WrongPassword -> getString(SettingsRes.string.data_restore_password_wrong)
-
-                is UnlockOutcome.Rejected -> u.reason
-            }
-        }
-    }
-    pendingRestore?.let { preview ->
-        RestoreDialog(preview, { pendingRestore = null }) { trusted, sections, mode ->
-            launchOp {
-                val r = model.restore(preview, trusted, sections, mode)
-                val failed = r.extensions.filter { !it.installed }
-                listOfNotNull(
-                    if (r.droppedGrants == 0) getString(SettingsRes.string.data_restored) else getString(SettingsRes.string.data_restored_dropped, r.droppedGrants),
-                    failed.takeIf { it.isNotEmpty() }?.let { f -> getPluralString(SettingsRes.plurals.data_restore_extensions_failed, f.size, f.size, f.joinToString { it.name }) },
-                ).joinToString(". ")
-            }
-        }
-    }
+    FileImportDialogs(imports, model, slots.mihonImport, slots.mihonNotImported)
     if (pickingBackup) {
         BackupSectionsDialog({ pickingBackup = false }) { picked, password ->
             backupSections = picked
@@ -299,7 +206,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
         }
     }
 
-    if (ops.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+    if (imports.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     if (section == SettingsSection.SUBSCRIPTIONS) {
         Section(SettingsSection.SUBSCRIPTIONS, shown) {
             val mode by remember { model.categoryMode() }.collectAsStateWithLifecycle(CategoryMode.OFF)
@@ -316,7 +223,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                 onClick = LocalShell.current.nav::openFailedSubscriptions,
             ) { if (failed.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.error) { Text("${failed.size}") } }
             var adding by remember { mutableStateOf(false) }
-            ActionRow(Setting.dataAddFeed, stringResource(SettingsRes.string.data_add_feed_action), !ops.busy) { adding = true }
+            ActionRow(Setting.dataAddFeed, stringResource(SettingsRes.string.data_add_feed_action), !imports.busy) { adding = true }
             if (adding) AddFeedDialog(model) { adding = false }
             ChoiceRow(
                 Setting.dataCategoryMode,
@@ -329,7 +236,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                 hint = stringResource(modeHint),
             ) { scope.launch { model.setCategoryMode(it) } }
             var confirmClear by remember { mutableStateOf(false) }
-            ActionRow(Setting.dataClearCategories, stringResource(SettingsRes.string.data_clear_categories_action), !ops.busy) { confirmClear = true }
+            ActionRow(Setting.dataClearCategories, stringResource(SettingsRes.string.data_clear_categories_action), !imports.busy) { confirmClear = true }
             if (confirmClear) {
                 ConfirmDialog(
                     title = stringResource(SettingsRes.string.data_clear_categories_title),
@@ -350,8 +257,8 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
 
     if (section == SettingsSection.TRANSFER) {
         Section(SettingsSection.TRANSFER, shown) {
-            ActionRow(Setting.dataImport, stringResource(SettingsRes.string.data_choose_file), !ops.busy) { importer.launch() }
-            ActionRow(Setting.dataExport, stringResource(SettingsRes.string.data_export_action), !ops.busy) { opmlSaver.launch("tyba-subscriptions", defaultExtension = "opml") }
+            ActionRow(Setting.dataImport, stringResource(SettingsRes.string.data_choose_file), !imports.busy) { importer.launch() }
+            ActionRow(Setting.dataExport, stringResource(SettingsRes.string.data_export_action), !imports.busy) { opmlSaver.launch("tyba-subscriptions", defaultExtension = "opml") }
         }
     }
 
@@ -365,13 +272,13 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
 
     if (section == SettingsSection.BACKUP) {
         Section(SettingsSection.BACKUP, shown) {
-            ActionRow(Setting.dataBackup, stringResource(SettingsRes.string.data_backup_action), !ops.busy) { pickingBackup = true }
-            ActionRow(Setting.dataRestore, stringResource(SettingsRes.string.data_choose_file), !ops.busy) { restorePicker.launch() }
+            ActionRow(Setting.dataBackup, stringResource(SettingsRes.string.data_backup_action), !imports.busy) { pickingBackup = true }
+            ActionRow(Setting.dataRestore, stringResource(SettingsRes.string.data_choose_file), !imports.busy) { restorePicker.launch() }
             val last = lastValue?.toLongOrNull()?.let { stringResource(SettingsRes.string.data_last_backup, localizedDateTime(Instant.fromEpochMilliseconds(it), systemTimeZone(), TextLength.MEDIUM, TextLength.MEDIUM)) }
             ActionRow(
                 Setting.dataAuto,
                 stringResource(if (folderValue == null) SettingsRes.string.data_choose_folder else SettingsRes.string.data_change_folder),
-                !ops.busy,
+                !imports.busy,
                 hint = listOfNotNull(folderName ?: stringResource(CoreRes.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
                 secondary = stringResource(SettingsRes.string.data_turn_off).takeIf { folderValue != null },
                 onSecondary = {
@@ -413,8 +320,8 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                 autoSections.sortedBy { it.ordinal }.map { stringResource(it.label) }.joinToString(", "),
                 Modifier.testTag("autobackup-sections"),
                 { pickingAutoSections = true },
-                !ops.busy,
-            ) { OutlinedButton({ pickingAutoSections = true }, enabled = !ops.busy) { Text(stringResource(SettingsRes.string.data_auto_sections_action)) } }
+                !imports.busy,
+            ) { OutlinedButton({ pickingAutoSections = true }, enabled = !imports.busy) { Text(stringResource(SettingsRes.string.data_auto_sections_action)) } }
         }
     }
 }

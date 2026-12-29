@@ -1,0 +1,89 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.onboarding
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restore_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRun
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRunPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_mihon
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_pair
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_podcasts
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_restore
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** The introduction's "bring what you have" step (docs/ui.md). */
+@OptIn(ExperimentalTestApi::class)
+class BringScreenTest : UiTest() {
+    private fun s(r: StringResource) = runBlocking { getString(r) }
+
+    private var imported = 0
+
+    /** The step over a library whose introduction is due, with a file picker that hands over [bytes] as [name] at once. */
+    private fun ComposeUiTest.step(name: String = "", bytes: ByteArray = ByteArray(0), graph: TestGraph = testGraph()) {
+        runBlocking { graph.prefs.setAndShow(FirstRunPref, FirstRun.DUE) }
+        val pick: FilePick = { onPicked -> { onPicked(name) { bytes } } }
+        setContent { TestHost(graph) { BringScreen(FirstRunPage(wide = false, onImported = { imported++ }), pick = pick) } }
+    }
+
+    private fun ComposeUiTest.press(r: StringResource) {
+        onNodeWithText(s(r)).performClick()
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.awaitTag(tag: String) = waitUntil(timeoutMillis = 20_000) { onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun itOffersTheFourShortcuts() = runComposeUiTest(400, 800) {
+        step()
+        listOf(Res.string.onboarding_bring_pair, Res.string.onboarding_bring_restore, Res.string.onboarding_bring_mihon, Res.string.onboarding_bring_podcasts)
+            .forEach { onNodeWithText(s(it)).assertExists() }
+    }
+
+    @Test fun pairingOpensItsDialog() = runComposeUiTest(400, 800) {
+        step()
+        press(Res.string.onboarding_bring_pair)
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun anImportedOpmlFileMarksItsRow() = runComposeUiTest(400, 800) {
+        val opml = """<opml version="2.0"><body><outline type="rss" text="Show" xmlUrl="https://example.org/feed.xml"/></body></opml>"""
+        step("podcasts.opml", opml.encodeToByteArray())
+        press(Res.string.onboarding_bring_podcasts)
+        awaitTag("bring-done-PODCASTS")
+        assertEquals(1, imported)
+    }
+
+    @Test fun aFileThatIsNeitherSaysSoAndImportsNothing() = runComposeUiTest(400, 800) {
+        step("notes.txt", "hello".encodeToByteArray())
+        press(Res.string.onboarding_bring_podcasts)
+        awaitTag("bring-message")
+        assertEquals(0, imported)
+    }
+
+    @Test fun aBackupIsRestoredThroughItsDialog() = runComposeUiTest(400, 800) {
+        val bytes = runBlocking { testGraph().backup.export(setOf(BackupSection.TITLES)) }
+        step("tyba.gz", bytes)
+        press(Res.string.onboarding_bring_restore)
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(runBlocking { getString(SettingsRes.string.data_restore_confirm) }).performClick()
+        awaitTag("bring-done-RESTORE")
+        assertEquals(1, imported)
+    }
+}

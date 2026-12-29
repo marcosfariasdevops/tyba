@@ -8,12 +8,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRunPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** The ways in of the step that brings things in, in the order it offers them. */
+internal enum class Shortcut { PAIR, RESTORE, MIHON, PODCASTS }
+
+/** What that step shows: the words of each [done] shortcut, and the [message] of the last file that brought nothing. */
+internal data class Brought(val done: Map<Shortcut, String> = emptyMap(), val message: String? = null)
 
 /** Whether the introduction shows (docs/ui.md): while start-up says it is due, or once Settings opened it again; [handle] keeps the latter across process death. */
 internal class FirstRunViewModel(
@@ -38,6 +47,20 @@ internal class FirstRunViewModel(
         handle[STEP] = step
     }
 
+    private val bringing = MutableStateFlow(Brought())
+
+    /** What the step that brings things in shows as done, since the introduction opened. */
+    val brought: StateFlow<Brought> = bringing.asStateFlow()
+
+    /** That step's report: [words] under [shortcut], which also calls [onImported], or as its message when nothing came in. */
+    fun told(shortcut: Shortcut?, words: String, onImported: () -> Unit) {
+        // why: imports report on the background scope, and the page they report to is the main thread's
+        viewModelScope.launch {
+            if (shortcut != null) onImported()
+            bringing.update { if (shortcut == null) it.copy(message = words) else Brought(it.done + (shortcut to words)) }
+        }
+    }
+
     /** Shows it again, from Settings. */
     fun reopen() {
         handle[REOPENED] = true
@@ -47,6 +70,7 @@ internal class FirstRunViewModel(
     fun close() {
         handle[REOPENED] = false
         handle[STEP] = 0
+        bringing.value = Brought()
     }
 
     /** Puts it away for good without going anywhere, as a page the person asked for opened in the meantime. */
