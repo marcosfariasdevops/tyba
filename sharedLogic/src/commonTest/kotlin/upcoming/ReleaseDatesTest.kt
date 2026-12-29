@@ -19,9 +19,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.DAY_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
@@ -29,6 +34,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 private const val SOURCE = "test.ext"
 private const val SERIES = "sr"
@@ -57,9 +63,20 @@ globalThis.extension = {
   section: (seriesId, sectionId, cursor) => cursor ? { items: [ep(3, 10), ep(4, -5)] } : { items: [ep(1, 30), ep(2, 20)], nextCursor: "2" }
 };"""
 
+// why: two sections whose entries leave their section's number out; the announced entry of the last one is listed while the site answers "announced"
+private const val CALLED_OFF = """
+const now = $NOW, day = 86400000;
+const ep = (s, n, ago) => ({ id: "e" + s + "-" + n, type: "video", title: "S" + s + "E" + n, url: "https://example.org/" + s + n, publishedAtMillis: now - ago * day,
+  entry: { seriesId: "sr", seriesTitle: "Show", sectionId: "s" + s, number: n } });
+globalThis.extension = {
+  series: (id) => ({ id, title: "Show", url: "https://example.org/sr", sections: [ { id: "s1", title: "Section 1", number: 1 }, { id: "s2", title: "Section 2", number: 2 } ] }),
+  section: async () => ({ items: (await http.get("https://example.org/s2")).body === "announced" ? [ep(2, 1, 1), ep(2, 2, -5)] : [ep(2, 1, 1)] })
+};"""
+
 class ReleaseDatesTest {
     private var now = NOW
-    private val lib = testGraph(clock = { now }, extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") })
+    private var site = "{}"
+    private val lib = testGraph(clock = { now }, extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), site) })
     private val sub = Subscription("rss", "c", "Channel")
 
     private fun item(id: String, at: Long?, fetchedAt: Long = now) = FeedItem("rss", id, "c", "Channel", ContentType.VIDEO, id, "https://h/$id", publishedAtMillis = at, fetchedAtMillis = fetchedAt)
@@ -67,6 +84,12 @@ class ReleaseDatesTest {
     private suspend fun store(vararg items: FeedItem) = lib.feedWrites.store(items.toList(), at = now, checked = mapOf(sub.key to Listed()))
 
     private suspend fun kept(key: SubKey = sub.key) = lib.db.releaseDates().of(key.source, key.creatorId).sortedBy { it.publishedAtMillis }
+
+    private suspend fun scheduled(): List<String?> {
+        val today = Instant.fromEpochMilliseconds(now).toLocalDateTime(systemTimeZone()).date
+        val shown = lib.get<UpcomingRepository>().calendar(today, today.plus(10, DateTimeUnit.DAY), UpcomingFilter()).first()
+        return shown.days.flatMap { it.expected }.filter { it.occurrence.confidence == Confidence.SCHEDULED }.map { it.item?.itemId }
+    }
 
     private fun release(day: Int, id: String = "r$day", number: Double? = null) = ReleaseDate("rss", "c", id, NOW + day * DAY_MILLIS, number)
 
@@ -185,6 +208,33 @@ class ReleaseDatesTest {
         lib.feed.refresh()
 
         assertEquals(listOf("p1", "p2", "p3", "p4"), kept(SubKey(SOURCE, SERIES)).map { it.itemId })
+    }
+
+    @Test fun aCalledOffEntryOfTheLastOfSeveralSectionsLeavesTheCalendar() = runTest {
+        lib.install(CALLED_OFF)
+        site = "announced"
+        lib.db.subscriptions().upsert(Subscription(SOURCE, SERIES, "Show", kind = SubscriptionKind.SERIES))
+        lib.feed.refreshSubscription(SOURCE, SERIES)
+        val other = FeedItem(SOURCE, "e1-9", SERIES, "Show", ContentType.VIDEO, "S1E9", "https://example.org/19", publishedAtMillis = now + 6 * DAY_MILLIS, fetchedAtMillis = now, entry = EntryRef(SERIES, "Show", "s1", null, 9.0))
+        lib.db.feed().upsertAll(listOf(other))
+        assertEquals(listOf("e2-2", "e1-9"), scheduled())
+
+        site = "called off"
+        lib.feed.refreshSubscription(SOURCE, SERIES)
+
+        assertEquals(listOf("e1-9"), scheduled(), "the answer says nothing of the other section")
+    }
+
+    @Test fun aCalledOffItemTakesItsPendingInboxEventWithIt() = runTest {
+        lib.db.subscriptions().upsert(sub)
+        store(item("a", now - DAY_MILLIS))
+        now += 1
+        store(item("a", now - DAY_MILLIS), item("out", now), item("soon", now + DAY_MILLIS))
+        assertEquals(listOf("out", "soon"), lib.db.inbox().currentEventsByItemIds("rss", listOf("a", "out", "soon")).map { it.itemId }.sorted())
+
+        store(item("a", now - DAY_MILLIS))
+
+        assertEquals(listOf("out"), lib.db.inbox().currentEventsByItemIds("rss", listOf("a", "out", "soon")).map { it.itemId })
     }
 
     @Test fun aSectionOpensWhenItsDatesCannotBeKept() = runTest {
