@@ -1,10 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isFocused
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -25,6 +28,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtensi
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExpandedPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyboardMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.ReopenedPage
@@ -35,9 +40,10 @@ import kotlin.test.Test
 
 /** The bottom sheet of a page on one pane (docs/player.md): the comments from their card, or the panel, one in the other's place. */
 @OptIn(ExperimentalTestApi::class)
-class CommentsSheetTest {
+class CommentsSheetTest : UiTest() {
     private lateinit var ui: PlayerUi
     private val page = ReopenedPage()
+    private val keyboard = KeyboardMode()
     private val talked = PlayItem("tube", "v", ContentType.VIDEO, "Talked about", "https://tube.example.com/v")
     private val silent = PlayItem(RSS_SOURCE, "p", ContentType.VIDEO, "Silent", "https://x/p.mp4")
     private val heard = PlayItem(RSS_SOURCE, "a", ContentType.PODCAST, "Heard", "https://x/a.mp3")
@@ -53,7 +59,9 @@ class CommentsSheetTest {
 
     private fun ComposeUiTest.openComments() {
         waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithText("First!").assertExists() }.isSuccess }
-        onNodeWithTag("comments-card").performScrollTo().performClick()
+        // why: a touch click leaves keyboard mode on Android, where the sheet would take no focus
+        onNodeWithTag("comments-card").performScrollTo()
+        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("comments-card"))).performSemanticsAction(SemanticsActions.OnClick)
         waitForTag("comments-sheet")
     }
 
@@ -73,6 +81,7 @@ class CommentsSheetTest {
             queued.forEach { graph.queueRepository.enqueue(it) }
         }
         setContent {
+            keyboard.Capture()
             PlayerTestHost(graph, desktop = true) { player ->
                 ui = player
                 page.Content { ExpandedPlayer(player, titleBar = false, together = WatchControls.None) }
@@ -80,6 +89,7 @@ class CommentsSheetTest {
         }
         runOnIdle { ui.expanded = true }
         open(talked)
+        keyboard.use()
         block()
     }
 

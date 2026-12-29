@@ -26,6 +26,8 @@ import kotlin.test.assertTrue
 private const val CARDS = 400
 private const val HEIGHT = 600
 
+// why: on the desktop only, as Android's `ListScrollbar` draws nothing, so there is no thumb to drag
+
 /** The scrollbar of a justified grid, whose pixel slots Compose's own adapter would count as one line (docs/ui.md). */
 @OptIn(ExperimentalTestApi::class)
 class JustifiedScrollbarTest : UiTest() {
