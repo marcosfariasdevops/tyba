@@ -100,6 +100,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.hasDuration
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.LARGE_TEXT
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ThumbnailVariantsScreen
@@ -279,17 +280,27 @@ private val MenuLine.quick: Boolean
     }
 
 @Composable
-private fun QuickActions(lines: List<MenuLine>, item: PlayItem, actions: MenuActions) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(TileGap)) {
-    lines.forEachIndexed { i, line ->
-        val slot = TileSlot(Modifier.weight(1f), tileShape(i, lines.size))
-        if (line is MenuLine.Downloads) {
-            DownloadTile(line, item, slot, actions)
-        } else if (line is MenuLine.Offer) {
-            val offer = line.action
-            val (label, icon) = offerLook(offer, item.type)
-            val on = (offer is ItemOffer.Queue && offer.on) || (offer is ItemOffer.Builtin && offer.on)
-            ActionTile(icon, stringResource(offer.short), stringResource(label), slot, { actions.run { actions.offer(offer) } }, on = on, enabled = offer !is ItemOffer.Download || offer.enabled)
+private fun QuickActions(lines: List<MenuLine>, item: PlayItem, actions: MenuActions) {
+    // why: as on the page, large text leaves no room for a whole word in a fourth of the width
+    val perRow = if (LocalDensity.current.fontScale >= LARGE_TEXT) 2 else lines.size
+    Column(verticalArrangement = Arrangement.spacedBy(TileGap)) {
+        lines.chunked(perRow).forEach { row ->
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(TileGap)) {
+                row.forEachIndexed { i, line -> QuickTile(line, item, TileSlot(Modifier.weight(1f), tileShape(i, row.size)), actions) }
+            }
         }
+    }
+}
+
+@Composable
+private fun QuickTile(line: MenuLine, item: PlayItem, slot: TileSlot, actions: MenuActions) {
+    if (line is MenuLine.Downloads) {
+        DownloadTile(line, item, slot, actions)
+    } else if (line is MenuLine.Offer) {
+        val offer = line.action
+        val (label, icon) = offerLook(offer, item.type)
+        val on = (offer is ItemOffer.Queue && offer.on) || (offer is ItemOffer.Builtin && offer.on)
+        ActionTile(icon, stringResource(offer.short), stringResource(label), slot, { actions.run { actions.offer(offer) } }, on = on, enabled = offer !is ItemOffer.Download || offer.enabled)
     }
 }
 

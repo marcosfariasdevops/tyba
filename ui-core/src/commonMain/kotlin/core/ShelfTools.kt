@@ -165,7 +165,7 @@ internal fun GroupHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, layout:
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             GroupTools(b, v)
-            if (layout.wide && offered != null) GroupActions(b, st, v, offered, Modifier.padding(horizontal = Spacing.xs))
+            if (layout.wide && offered != null) GroupActions(b, st, v, offered, Modifier.weight(1f, fill = false).padding(horizontal = Spacing.xs))
             GroupMenuAction(b, st, v, actions)
         }
     }

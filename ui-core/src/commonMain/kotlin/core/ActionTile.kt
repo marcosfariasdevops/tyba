@@ -48,7 +48,7 @@ private val TileHeight = 64.dp
 /** The space between two tiles of a row. */
 val TileGap = Spacing.xs
 
-/** An [icon] over its [short] name, inside a button of a row of tiles. A screen reader and a test know it by [label], which holds the short name's words. */
+/** An [icon] over its [short] name, inside a button of a row of tiles. A screen reader and a test know it by [label], its full name. */
 @Composable
 fun ColumnScope.TileContent(icon: ImageVector, short: String, label: String) {
     Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))

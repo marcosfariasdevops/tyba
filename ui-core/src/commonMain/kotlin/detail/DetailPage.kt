@@ -299,7 +299,7 @@ fun rememberDetailPageState(): DetailPageState {
  * Without [contents] the page stays one column at every width. A page whose contents are still to load passes them from its first composition, with
  * loading rows and [DetailContents.loading]: null meanwhile, it would show another layout and lose the row it was left at.
  *
- * The cover's colour is behind the top of the page, bar included ([backdropColour]); from expanded it is behind the contents, and tints the pane's header card flat. A creator's banner is in its place over
+ * The cover's colour is behind the top of the page, bar included ([backdropColour]); from expanded it is behind the contents, and tints the pane's header card, fading towards its foot. A creator's banner is in its place over
  * the header, across the page or the pane, and only the contents beside it have the colour ([CreatorBanner]).
  *
  * A screen adopts it by mapping its state to a [DetailModel] and its list to [DetailContents], and drawing its `AppBar` in [bar] with what
