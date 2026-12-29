@@ -429,17 +429,17 @@ private fun AgendaSection.heading(): String = when (span) {
 private fun Agenda(state: UpcomingUiState, look: UpcomingLook, events: UpcomingEvents, beside: Boolean, margin: Dp, selected: Expected?) {
     val list = rememberLazyListState()
     ScrollToTopOnReselect(FeedRoute, list)
-    // why: the days whose daily follows are listed; the filters' switch lists them for every day
-    var openDays by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val groups = remember(state.agenda, openDays) { state.agenda.map { it to releaseRows(it.expected, it.released, it.daily, it.date.toString() in openDays) } }
+    // why: the sections whose daily follows are listed; the filters' switch lists them for every day
+    var openSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val groups = remember(state.agenda, openSections) { state.agenda.map { it to releaseRows(it.expected, it.released, it.daily, it.id in openSections) } }
     ShowPicked(state.details, groups, list)
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().testTag("$TAG-agenda"), list, PaddingValues(start = margin, end = margin, bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             groups.forEach { (section, rows) ->
-                val at = section.date.toString()
-                item(key = "heading/${section.span}/$at", contentType = "heading") { ReleaseHeading(section.heading()) }
+                val at = section.id
+                item(key = "heading/$at", contentType = "heading") { ReleaseHeading(section.heading()) }
                 itemsIndexed(rows, key = { _, row -> "$at/${row.key}" }, contentType = { _, row -> row::class.simpleName }) { i, row ->
-                    ReleaseRowOf(row, look, events, groupedShape(i, rows.size), beside, section.dated, selected, onDaily = { openDays = if (at in openDays) openDays - at else openDays + at })
+                    ReleaseRowOf(row, look, events, groupedShape(i, rows.size), beside, section.dated, selected, onDaily = { openSections = if (at in openSections) openSections - at else openSections + at })
                 }
             }
         }
@@ -453,7 +453,7 @@ private fun ShowPicked(details: Expected?, groups: List<Pair<AgendaSection, List
     val key = details?.let { GroupRow.Next(it).key }
     LaunchedEffect(key) {
         if (key == null) return@LaunchedEffect
-        val items = groups.flatMap { (section, rows) -> listOf(null) + rows.map { "${section.date}/${it.key}" } }
+        val items = groups.flatMap { (section, rows) -> listOf(null) + rows.map { "${section.id}/${it.key}" } }
         val at = items.indexOfFirst { it != null && it.endsWith("/$key") }
         if (at >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == at }) list.scrollToItem((at - 1).coerceAtLeast(0))
     }

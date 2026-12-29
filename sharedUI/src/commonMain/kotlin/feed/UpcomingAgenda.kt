@@ -39,6 +39,8 @@ internal sealed interface AgendaSpan {
  * single day leaves the date off its rows ([dated]).
  */
 internal data class AgendaSection(val span: AgendaSpan, val date: LocalDate, val released: List<Released>, val expected: List<Expected>, val daily: List<Expected>) {
+    /** Which section this is, for the keys of its rows: tomorrow and the week that starts with it have the same [date]. */
+    val id: String get() = "$span/$date"
     val dated: Boolean get() = span == AgendaSpan.Week || span == AgendaSpan.LaterInMonth || span == AgendaSpan.Month
 }
 
