@@ -121,4 +121,10 @@
     <string name="player_subtitle_delay_more">Subtitles later</string>
     <string name="player_ad_close">Close ad</string>
     <string name="player_ad_closes_in">This ad can be closed in %1$d s</string>
+    <plurals name="player_subtitle_count">
+        <item quantity="one">%1$d subtitle</item>
+        <item quantity="other">%1$d subtitles</item>
+    </plurals>
+    <string name="player_subtitle_in_use">%1$s · %2$s in use</string>
+    <string name="player_subtitle_numbered">Subtitle %1$d</string>
 </resources>

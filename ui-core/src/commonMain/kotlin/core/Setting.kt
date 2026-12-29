@@ -105,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CaptionsLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeepAwakePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MusicAudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NormalizeVolumePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OpenSubtitleGroupsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
@@ -390,6 +391,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_source_record_hin
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_kept
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_kept_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_open_subtitles
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_open_subtitles_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_other
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_other_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_reading
@@ -778,6 +781,7 @@ class Setting private constructor(
         val playbackAudio = add(SettingsSection.AUDIO, CoreRes.string.playback_audio, CoreRes.string.playback_audio_hint, scope = AudioLanguagePref.scope)
         val playbackCaptions = add(SettingsSection.CAPTIONS, CoreRes.string.playback_captions, CoreRes.string.playback_captions_hint, scope = CaptionsLanguagePref.scope)
         val keptLanguages = add(SettingsSection.TITLES, CoreRes.string.lang_kept, CoreRes.string.lang_kept_hint, scope = KeptLanguagesPref.scope)
+        val openSubtitleGroups = add(SettingsSection.TITLES, CoreRes.string.lang_open_subtitles, CoreRes.string.lang_open_subtitles_hint, pref = OpenSubtitleGroupsPref)
         val otherLanguages = add(SettingsSection.TITLES, CoreRes.string.lang_other, CoreRes.string.lang_other_hint, scope = OtherLanguagesPref.scope)
         val aiEntry = add(SettingsSection.TITLES, CoreRes.string.ai_entry)
         val readingLanguages = add(SettingsSection.READING, CoreRes.string.lang_reading, CoreRes.string.lang_reading_hint, scope = ReadingLanguagesPref.scope)
