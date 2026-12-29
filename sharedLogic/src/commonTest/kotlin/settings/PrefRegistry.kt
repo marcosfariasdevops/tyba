@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SourceSuggestionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaLayoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressLogPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredImagesOffPref
@@ -287,7 +288,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         SecretScrubPendingPref, AutoBackupFolderPref, AutoBackupLastPref, AutoBackupTriedPref, AutoBackupIntervalPref, AutoBackupKeepPref, AutoBackupSectionsPref,
         TrackSeriesPref, LegacyScoreScalePref, scoreScalePref(ContentType.COMIC), TrackingSeededPref, OfficialRepoRemovedPref,
         HistoryPausedPref, HistoryKeepPref, historyRecordPref(SAMPLE_ID), historyKeepPref(SAMPLE_ID), AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
-        TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID), ReusePagesPref, ReuseHeadersPref,
+        TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID), AddressLogPref, ReusePagesPref, ReuseHeadersPref,
         HideWatchedPref, RecentWindowPref, ReadingModePref, PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, ReaderBackgroundPref, TapZonesPref, TapZonesSeenPref, PageChipPref, SkipReadPref, FirstPageAlonePref, SplitWidePagesPref, CropBordersPref, GrayscalePref, InvertColorsPref, PageDimPref, ReaderFullscreenPref, ReaderOrientationPref, VolumeKeysPref, BookFlowPref, BookPagesPerScreenPref, BookFontPref, BookCustomFontPref, BookTextSizePref, BookAlignmentPref, BookHyphenationPref, BookLineSpacingPref, BookParagraphSpacingPref, BookMarginsPref, BookColumnWidthPref, BookThemePref, BookStatusBarPref, VolumeBlockPref, EpisodeBlockPref, workReadingModePref(SAMPLE_ID, SAMPLE_ID), workReaderPref(PageGapPref, SAMPLE_ID, SAMPLE_ID), remoteSyncPref(SAMPLE_ID, SAMPLE_ID), SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
         NewUploadsPref, NotifyForPref, BackgroundCheckPref, BackgroundRefreshPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref, BrowseShelvesPref, BrowseSourcePinsPref, BrowseLocalShelvesPref, BrowseLocalSourcePinsPref, BrowseShelfLabelsPref, BrowseTypePref, BrowseChannelsPref, MediaLayoutPref, FeedKindPref, FeedStartPref, AlsoNewPref, FeedTextsComposedPref,
         CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref, HideMembersOnlyPref, HiddenWordsPref, HiddenChannelsPref,

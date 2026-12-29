@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.health
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressHour
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.last24h
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.withCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.withAddresses
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Address
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
@@ -31,6 +31,7 @@ class AddressCallsTest {
         assertEquals(Address("a.example", "/…/about"), addressOf("https://a.example/@somebody/about"))
         assertEquals(Address("a.example", "/key/…"), addressOf("https://a.example/key/9f2c/8d1e%3D"))
         assertEquals(Address("a.example", "/search/…"), addressOf("https://a.example/search/cats"))
+        assertEquals(Address("a.example", "/tags/…"), addressOf("https://a.example/tags/a/b"))
     }
 
     @Test fun eachCallIsCountedUnderItsAddress() = runTest {
@@ -47,15 +48,21 @@ class AddressCallsTest {
 
     @Test fun addressesAreStoredByTheHourAndForgottenAfterADay() {
         val address = Address("a.example", "/browse")
-        val one = CallCount(1, addresses = mapOf(address to CallCount(1)))
-        val stats = SourceStats().withCalls(one, 10 * HOUR).withCalls(one, 10 * HOUR + 1).withCalls(one, 11 * HOUR)
-        assertEquals(CallCount(3), stats.last24h(11 * HOUR).addresses.getValue(address))
-        assertEquals(CallCount(1), stats.last24h(34 * HOUR + 1).addresses.getValue(address))
+        val one = mapOf("ext" to CallCount(1, addresses = mapOf(address to CallCount(1))))
+        val log = emptyMap<String, List<AddressHour>>().withAddresses(one, 10 * HOUR).withAddresses(one, 10 * HOUR + 1).withAddresses(one, 11 * HOUR)
+        assertEquals(CallCount(3), log.last24h("ext", 11 * HOUR).addresses.getValue(address))
+        assertEquals(CallCount(1), log.last24h("ext", 34 * HOUR + 1).addresses.getValue(address))
     }
 
-    @Test fun pastTheMostAddressesKeptTheRestShareOnePerServer() {
-        val sum = (0..MAX_ADDRESSES + 2).fold(CallCount()) { acc, i -> acc + CallCount(1, addresses = mapOf(Address("a.example", "/p$i") to CallCount(1))) }
+    @Test fun anyWriteForgetsTheOldAddressesOfEverySource() {
+        val one = mapOf("gone" to CallCount(1, addresses = mapOf(Address("a.example", "/") to CallCount(1))))
+        val log = emptyMap<String, List<AddressHour>>().withAddresses(one, 10 * HOUR)
+        assertEquals(emptyMap(), log.withAddresses(emptyMap(), 35 * HOUR))
+    }
+
+    @Test fun pastTheMostAddressesKeptTheRestShareOne() {
+        val sum = (0..MAX_ADDRESSES + 2).fold(CallCount()) { acc, i -> acc + CallCount(1, addresses = mapOf(Address("h$i.example", "/") to CallCount(1))) }
         assertEquals(MAX_ADDRESSES + 1, sum.addresses.size)
-        assertEquals(CallCount(3), sum.addresses.getValue(Address("a.example", "/…")))
+        assertEquals(CallCount(3), sum.addresses.getValue(Address("…", "/…")))
     }
 }

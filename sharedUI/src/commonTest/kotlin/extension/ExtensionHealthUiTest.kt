@@ -10,6 +10,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressHour
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressLogPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.withCalls
@@ -128,7 +131,8 @@ class ExtensionHealthUiTest : UiTest() {
             graph.subscriptions.importAll(listOf(Subscription("yt", "a", "A")))
             withTimeout(10_000) { graph.prefs.pref(sourceStatsPref("yt")).first { it.lastRoundMillis != null } }
             withTimeout(10_000) { graph.feed.updates.first { !it.running } }
-            graph.prefs.set(sourceStatsPref("yt"), SourceStats().withCalls(CallCount(7, addresses = mapOf(browse to CallCount(7))), NOW))
+            graph.prefs.set(sourceStatsPref("yt"), SourceStats().withCalls(CallCount(7), NOW))
+            graph.prefs.set(AddressLogPref, mapOf("yt" to listOf(AddressHour(NOW - NOW % 3_600_000, listOf(AddressCount(browse.host, browse.path, 7))))))
         }
         show(graph)
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-yt")).fetchSemanticsNodes().isNotEmpty() }
