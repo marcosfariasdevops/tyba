@@ -70,4 +70,12 @@
     <plurals name="health_summary_slow">
         <item quantity="other">%1$d 个较慢</item>
     </plurals>
+    <string name="health_addresses">按地址，过去 24 小时</string>
+    <string name="health_addresses_note">扩展发出的请求。图片和视频本身不计入。</string>
+    <string name="health_paths_note">会变化的部分（例如频道 ID）显示为 …。? 之后的内容从不保存。</string>
+    <string name="health_address_none_refused">无拒绝</string>
+    <string name="health_address_typical">通常 %1$s 秒</string>
+    <plurals name="health_address_refused">
+        <item quantity="other">%1$s 次被拒绝</item>
+    </plurals>
 </resources>

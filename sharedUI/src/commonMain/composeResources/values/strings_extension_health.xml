@@ -75,4 +75,13 @@
         <item quantity="one">%1$d slow</item>
         <item quantity="other">%1$d slow</item>
     </plurals>
+    <string name="health_addresses">By address, last 24 h</string>
+    <string name="health_addresses_note">What the extension asked for. Images and the video itself are not counted.</string>
+    <string name="health_paths_note">Parts that change, such as a channel id, appear as … in the path. What comes after ? is never kept.</string>
+    <string name="health_address_none_refused">none refused</string>
+    <string name="health_address_typical">typical %1$s s</string>
+    <plurals name="health_address_refused">
+        <item quantity="one">%1$s refused</item>
+        <item quantity="other">%1$s refused</item>
+    </plurals>
 </resources>
