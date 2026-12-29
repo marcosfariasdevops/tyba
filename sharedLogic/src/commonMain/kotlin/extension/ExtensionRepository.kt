@@ -287,12 +287,12 @@ public class RoomExtensionRepository(
 
     override suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String>): InstallResult = installFrom(repoUrl, entry) { _, _ -> approved }
 
-    override suspend fun installOfficial(entry: IndexEntry, shown: Set<String>): InstallResult = installFrom(OFFICIAL_REPO_URL, entry) { repo, existing -> approvedByTap(repo, existing, shown) }
+    override suspend fun installOfficial(entry: IndexEntry, shown: Set<String>): InstallResult = installFrom(OFFICIAL_REPO_URL, entry, entry.id) { repo, existing -> approvedByTap(repo, existing, shown) }
 
     private fun resolve(repoUrl: String, rel: String) = URLBuilder(repoUrl).takeFrom(rel).buildString()
 
-    /** Installs [entry] with the domains [approved] answers for the repo whose key it was checked against and the installed extension it replaces. */
-    private suspend fun installFrom(repoUrl: String, entry: IndexEntry, approved: (Repo, InstalledExtension?) -> Set<String>): InstallResult {
+    /** Installs [entry] with the domains [approved] answers for the repo whose key it was checked against and the installed extension it replaces. A signed manifest of another id than [expected], when given, is refused. */
+    private suspend fun installFrom(repoUrl: String, entry: IndexEntry, expected: String? = null, approved: (Repo, InstalledExtension?) -> Set<String>): InstallResult {
         val dao = db.extensions()
         val repo = dao.repo(repoUrl) ?: throw ExtensionRejected("repo not trusted")
         // why: the signature covers the downloaded bytes, so keep them raw
@@ -300,6 +300,7 @@ public class RoomExtensionRepository(
         val bundleBytes = http.getLimited(resolve(repoUrl, entry.bundle), MAX_BYTES)
         val verified = verifyExtension(decodeKey(repo.publicKey), manifestBytes, bundleBytes, entry.signature)
         val m = verified.manifest
+        if (expected != null && m.id != expected) throw ExtensionRejected("$expected has the manifest of ${m.id}")
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val existing = dao.installed(m.id)
