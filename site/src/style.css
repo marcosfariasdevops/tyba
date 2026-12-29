@@ -318,6 +318,79 @@ dt {
   color: var(--ink);
 }
 
+.carousel {
+  margin-top: 56px;
+}
+.carousel .heading {
+  align-items: center;
+  margin-bottom: 20px;
+}
+.carousel h3 {
+  color: var(--ink);
+  font: 600 24px/32px var(--display);
+}
+.arrows {
+  display: flex;
+  gap: 8px;
+}
+.arrows button {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--lilac);
+  color: var(--ink);
+  font-size: 28px;
+  cursor: pointer;
+}
+.arrows button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.carousel ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(300px, 80%);
+  gap: 16px;
+  padding: 4px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 4px;
+  scroll-behavior: smooth;
+  list-style: none;
+}
+.carousel li {
+  scroll-snap-align: start;
+}
+.art {
+  display: block;
+  width: 100%;
+  border-radius: 20px;
+  margin-bottom: 12px;
+}
+.carousel h4 {
+  color: var(--ink);
+  font: 600 18px/26px var(--display);
+}
+.carousel p {
+  font-size: 16px;
+  line-height: 24px;
+}
+.tag {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--lilac);
+  font-size: 14px;
+  line-height: 24px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .carousel ul {
+    scroll-behavior: auto;
+  }
+}
+
 .library {
   background: var(--haze);
   overflow: hidden;
