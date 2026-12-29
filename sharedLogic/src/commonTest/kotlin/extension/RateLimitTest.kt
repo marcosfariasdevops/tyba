@@ -52,6 +52,28 @@ class RateLimitTest {
         assertEquals(375L, gaps.last())
     }
 
+    @Test fun autoRetriesAGatewayErrorAndKeepsThePace() = runTest {
+        val starts = mutableListOf<Long>()
+        val h = http(RateLimit.Auto, mutableListOf(502, 504), starts)
+        assertEquals(200, h.fetchWithoutRedirects(HttpRequest("https://a.example/")).status)
+        h.fetchWithoutRedirects(HttpRequest("https://a.example/"))
+        assertEquals(listOf(0L, 1000L, 3000L, 3000L), starts)
+    }
+
+    @Test fun autoGivesAGatewayErrorBackAfterTwoRetries() = runTest {
+        val starts = mutableListOf<Long>()
+        val h = http(RateLimit.Auto, mutableListOf(502, 502, 502), starts)
+        assertEquals(502, h.fetchWithoutRedirects(HttpRequest("https://a.example/")).status)
+        assertEquals(3, starts.size)
+    }
+
+    @Test fun aGatewayErrorIsNotRetriedForAPostOrAFixedPace() = runTest {
+        val starts = mutableListOf<Long>()
+        assertEquals(502, http(RateLimit.Auto, mutableListOf(502), starts).fetchWithoutRedirects(HttpRequest("https://a.example/", method = "POST")).status)
+        assertEquals(504, http(RateLimit.Fixed(60), mutableListOf(504), starts).fetchWithoutRedirects(HttpRequest("https://a.example/")).status)
+        assertEquals(2, starts.size)
+    }
+
     @Test fun autoDoesNotRetryAPost() = runTest {
         val starts = mutableListOf<Long>()
         val h = http(RateLimit.Auto, mutableListOf(429), starts, mapOf("retry-after" to "2"))
