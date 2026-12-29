@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -30,13 +31,13 @@ import kotlin.test.assertEquals
 /** docs/ui.md, asking for notifications: a short reason when something first needs them, and the action goes on whatever the answer. */
 @OptIn(ExperimentalTestApi::class)
 class NotificationRationaleFlowTest : UiTest() {
-    private class Reach(override var needsNotificationPermission: Boolean = true, private val grants: Boolean = false) : BackgroundReach {
+    private class Reach(override var needsNotificationPermission: Boolean = true, private val answer: CompletableDeferred<Boolean> = CompletableDeferred(false)) : BackgroundReach {
         var requests = 0
         override val batteryExempt = MutableStateFlow(true)
         override fun requestBatteryExemption() = Unit
         override suspend fun requestNotifications(): Boolean {
             requests++
-            return grants
+            return answer.await()
         }
     }
 
@@ -68,6 +69,22 @@ class NotificationRationaleFlowTest : UiTest() {
         assertEquals(1, reach.requests)
         assertEquals(0, sheets())
         assertEquals(setOf(NotificationNeed.SYNC), asked(graph))
+    }
+
+    @Test fun theReasonCountsAsGivenWhileTheSystemStillAsks() = runComposeUiTest(textDialogWidth, 900) {
+        val graph = testGraph()
+        val answer = CompletableDeferred<Boolean>()
+        val reach = Reach(answer = answer)
+        start(graph, reach)
+        keepSyncing(graph)
+        waitUntil(timeoutMillis = 15_000) { sheets() == 1 }
+        onNodeWithTag("notify-ask-allow").performClick()
+        waitForIdle()
+        assertEquals(0, sheets())
+        assertEquals(setOf(NotificationNeed.SYNC), asked(graph))
+        answer.complete(false)
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.notify_refused_sync)).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, reach.requests)
     }
 
     @Test fun notNowDoesNotAskTheSystemNorAskAgain() = runComposeUiTest(textDialogWidth, 900) {
