@@ -401,7 +401,10 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
  */
 @Composable
 internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, pairLinks: Flow<PairRequest>? = null, torrent: TorrentRequest? = null, firstRun: Boolean = false) {
-    remember(graph) { if (!firstRun) runBlocking { graph.prefs.set(FirstRunPref, FirstRun.SEEN) } }
+    remember(graph) {
+        if (!firstRun) runBlocking { graph.prefs.set(FirstRunPref, FirstRun.SEEN) }
+        graph
+    }
     val pairLink = remember { MutableStateFlow<PairRequest?>(null) }
     val torrentRequest = remember { MutableStateFlow(torrent) }
     LaunchedEffect(pairLinks) { pairLinks?.collect { pairLink.value = it } }
