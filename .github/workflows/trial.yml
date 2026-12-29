@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-26]
+        runner: [macos-15]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,14 +46,14 @@ jobs:
           }
           for v in "iphonesimulator arm64-apple-ios17.0-simulator" "iphoneos arm64-apple-ios17.0"; do set -- $v
             echo "=== plain $1"; link $1 $2 iosApp/build/translation/$1 plain-$1
-            echo "=== one $1"; one $1 $2; link $1 $2 iosApp/build/translation/$1/one one-$1
+            xcrun nm -gU iosApp/build/translation/$1/libtybatranslation.a
           done
-          true
+          ls plain-iphoneos plain-iphonesimulator
       - name: run
         run: |
           udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("SimRuntime.iOS-")) | .value[] | select(.name | startswith("iPhone")) | .udid] | last')
           xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" >/dev/null
-          for f in plain one; do [ -f $f-iphonesimulator ] && { echo "== $f"; time xcrun simctl spawn "$udid" "$PWD/$f-iphonesimulator" "$PWD/models"; }; done; true
+          for f in plain; do [ -f $f-iphonesimulator ] && { echo "== $f"; time xcrun simctl spawn "$udid" "$PWD/$f-iphonesimulator" "$PWD/models"; }; done; true
       - name: cargo
         env:
           SIMCTL_CHILD_TYBA_TRANSLATION_MODELS: ${{ github.workspace }}/models
