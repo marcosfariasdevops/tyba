@@ -142,6 +142,35 @@ class SavedViewsTest {
         assertTrue(none.blocked, "a view of two groups that are gone would read as every group")
     }
 
+    @Test fun onlyWhatWouldNotWidenTheViewCanBeRemoved() {
+        val other = ViewFacet(GROUP_FACET, "8", name = "Sports")
+        val left = ViewFacet(GROUP_FACET, "9", excluded = true, name = "Kids")
+        val source = ViewFacet("SOURCE", "old", name = "Old site")
+        val kinds = setOf("MEDIA", GROUP_FACET, "SOURCE")
+        val view = SavedView("a", "A", ViewQuery(listOf(VIDEOS, NEWS, other, left, source)))
+        assertEquals(listOf(NEWS, left), view.fit(kinds) { f -> f.takeIf { it !in listOf(NEWS, left, source) } }.removable, "the source is the only one the view shows")
+        assertEquals(listOf(left), view.fit(kinds) { f -> f.takeIf { it !in listOf(NEWS, other, left) } }.removable)
+        assertEquals(emptyList(), view.fit(setOf("MEDIA", GROUP_FACET)) { null }.removable, "a view of a newer version is never changed")
+    }
+
+    @Test fun removedPicksLeaveTheViewAndTheRestOfItStays() = runTest {
+        val graph = testGraph()
+        val views = views(graph)
+        graph.db.settings().put(Setting("view.feed.n", """{"form":1,"name":"New","created":3,"facets":[{"kind":"SOURCE","id":"rss","weight":2},{"kind":"SOURCE","id":"old"},{"kind":"SOURCE","id":"rss","out":true}],"color":"red"}"""))
+        views.removeFacets(ViewSurface.FEED, "n", listOf(ViewFacet("SOURCE", "old", name = "Old site"), ViewFacet("SOURCE", "rss", excluded = true)))
+        assertEquals("""{"form":1,"name":"New","created":3,"facets":[{"kind":"SOURCE","id":"rss","weight":2}],"color":"red"}""", graph.stored("n"))
+    }
+
+    @Test fun removingPicksNeverLeavesAFacetTheViewShowsWithNone() = runTest {
+        val graph = testGraph()
+        val views = views(graph)
+        val kids = ViewFacet(GROUP_FACET, "9", excluded = true)
+        val id = views.create(ViewSurface.FEED, "A", ViewQuery(listOf(VIDEOS, NEWS, kids)))
+        // why: another device can take the last other group out of the view between the question and the answer
+        views.removeFacets(ViewSurface.FEED, id, listOf(NEWS, kids))
+        assertEquals(listOf(VIDEOS, NEWS), savedViewOf(id, graph.stored(id).orEmpty())?.query?.facets)
+    }
+
     @Test fun aFacetThisVersionDoesNotKnowBlocksTheView() {
         val fit = SavedView("a", "A", ViewQuery(listOf(VIDEOS, ViewFacet("MOOD", "calm")))).fit(setOf("MEDIA")) { it }
         assertTrue(fit.unreadable)

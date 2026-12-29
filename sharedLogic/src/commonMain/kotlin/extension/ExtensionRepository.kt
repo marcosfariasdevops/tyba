@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SourceHosts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.mihonIndexUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.parseMihonIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressLogPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.currentImagePrefs
@@ -223,6 +224,7 @@ public class RoomExtensionRepository(
                     db.settings().delete(webViewCookiesPref(id).key)
                     db.settings().delete(webViewUserAgentPref(id).key)
                 }
+                forgetAddresses(ids)
                 ids
             }
         }
@@ -274,6 +276,12 @@ public class RoomExtensionRepository(
         }
     }
 
+    /** Drops the addresses [ids] asked, stored or still to be. */
+    private suspend fun forgetAddresses(ids: List<String>) {
+        ids.forEach(pacers::drain)
+        prefs.set(AddressLogPref, prefs.prefValue(AddressLogPref) - ids.toSet())
+    }
+
     // why: grants are keyed by id with no foreign key, so a later unsigned install of the same id must not inherit them
     override suspend fun uninstall(id: String) {
         storeWrites.await()
@@ -282,6 +290,7 @@ public class RoomExtensionRepository(
                 dropExtension(db.extensions(), id)
                 db.settings().delete(webViewCookiesPref(id).key)
                 db.settings().delete(webViewUserAgentPref(id).key)
+                forgetAddresses(listOf(id))
             }
         }
         val dir = webViewStorageDir(id)

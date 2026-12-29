@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
@@ -245,6 +246,72 @@ globalThis.extension = {
         for (line in listOf("3 match · 1 only in Harbor Shows", "Only in Harbor Shows", "1 could not be placed")) onNodeWithText(line).assertExists()
         onNodeWithTag("match-unplaced").performClick()
         await(hasText("The Lost Reel") and hasAnyAncestor(hasTestTag("source-match")))
+    }
+
+    private fun ComposeUiTest.openLostReel(wide: Boolean) {
+        if (!wide) {
+            await(hasTestTag("detail-sources-chip"))
+            onNodeWithTag("detail-sources-chip").performClick()
+        }
+        await(hasContentDescription("Options for Harbor Shows"))
+        onNodeWithContentDescription("Options for Harbor Shows").performClick()
+        await(hasText("Match episodes"))
+        onNodeWithText("Match episodes").performClick()
+        await(hasTestTag("match-unplaced"))
+        onNodeWithTag("match-unplaced").performClick()
+        await(hasText("The Lost Reel") and hasText("Choose its place"))
+        onNode(hasText("The Lost Reel") and hasText("Choose its place")).performClick()
+        await(hasTestTag("place-entry"))
+    }
+
+    private fun places() = runBlocking { db.entryPlaces().listAll().map { Triple(it.itemId, it.section, it.number) } }
+
+    @Test fun anEpisodeWithNoNumberIsPlacedByHandAndPutBack() = runComposeUiTest(1300, 1400) {
+        show(joined(), wide = true)
+        openLostReel(wide = true)
+        onNodeWithText("Place episode").assertExists()
+        onNodeWithText("Go back to what the source says").assertDoesNotExist()
+        onNodeWithTag("place-save").assertIsNotEnabled()
+        onNodeWithTag("place-section").performClick()
+        await(hasTestTag("place-section-1"))
+        onNodeWithTag("place-section-1").performClick()
+        onNodeWithTag("place-number").performTextReplacement("2")
+        await(hasText("Same episode as “Reel 1.2”, from My server"))
+        onNodeWithTag("place-number").performTextReplacement("nine")
+        onNodeWithTag("place-save").assertIsNotEnabled()
+        onNodeWithTag("place-number").performTextReplacement("2,5")
+        waitUntilDoesNotExist(hasText("Same episode as", substring = true), WAIT)
+        onNodeWithTag("place-number").performTextReplacement("2")
+        onNodeWithTag("place-save").performClick()
+
+        await(hasText("Placed by you") and hasText("1 episode"))
+        await(hasText("The Lost Reel") and hasText("Season 1, episode 2"))
+        onNodeWithTag("match-unplaced").assertDoesNotExist()
+        waitUntil(timeoutMillis = WAIT) { places() == listOf(Triple("h-s0-null", 1, 2.0)) }
+
+        onNode(hasText("The Lost Reel") and hasText("Season 1, episode 2")).performClick()
+        await(hasText("Go back to what the source says"))
+        onNodeWithTag("place-source").performClick()
+        onNodeWithTag("place-save").performClick()
+        await(hasText("1 could not be placed"))
+        onNodeWithTag("match-placed").assertDoesNotExist()
+        waitUntil(timeoutMillis = WAIT) { places().isEmpty() }
+    }
+
+    @Test fun anEpisodeWithNoNumberIsKeptApartOnAPhone() = runComposeUiTest(420, 2000) {
+        show(joined())
+        openLostReel(wide = false)
+        onNodeWithTag("place-apart").performClick()
+        onNodeWithTag("place-number").assertDoesNotExist()
+        onNodeWithText("Cancel").performClick()
+        await(hasText("The Lost Reel") and hasText("Choose its place"))
+        assertEquals(emptyList(), places())
+        onNode(hasText("The Lost Reel") and hasText("Choose its place")).performClick()
+        await(hasTestTag("place-apart"))
+        onNodeWithTag("place-apart").performClick()
+        onNodeWithTag("place-save").performClick()
+        await(hasText("The Lost Reel") and hasText("Apart from the others"))
+        waitUntil(timeoutMillis = WAIT) { places() == listOf(Triple<String, Int?, Double?>("h-s0-null", null, null)) }
     }
 
     @Test fun aSourceThatFailsLeavesTheOthersOnThePageAndIsAskedAgain() = runComposeUiTest(1300, 1400) {

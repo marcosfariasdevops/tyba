@@ -49,8 +49,13 @@ public data class SavedView(val id: String, val name: String, val query: ViewQue
  */
 public data class ViewFit(val query: ViewQuery, val gone: List<ViewFacet> = emptyList(), val unreadable: Boolean = false) {
     /** Whether the list would read wider than the view was saved: all it includes of a facet is gone, or part of it cannot be read. */
-    public val blocked: Boolean get() = unreadable || gone.any { lost -> !lost.excluded && query.facets.none { !it.excluded && it.kind == lost.kind } }
+    public val blocked: Boolean get() = unreadable || gone.any { !it.excluded && !query.facets.includes(it.kind) }
+
+    /** The [gone] picks the view can lose for good: not the only ones it includes of a facet, without which it would show every value. */
+    public val removable: List<ViewFacet> get() = if (unreadable) emptyList() else gone.filter { it.excluded || query.facets.includes(it.kind) }
 }
+
+private fun List<ViewFacet>.includes(kind: String) = any { !it.excluded && it.kind == kind }
 
 /** This view on this device: [kinds] are the facets its list knows, and [now] is a pick as this device has it, or null when it is gone. */
 public fun SavedView.fit(kinds: Set<String>, now: (ViewFacet) -> ViewFacet?): ViewFit {
@@ -100,6 +105,16 @@ internal fun String.withViewFacets(kind: String, change: (ViewFacet) -> ViewFace
     val facets = view["facets"] as? JsonArray ?: return@editView view
     val next = facets.map { element -> element.changed(kind, change) }
     if (next == facets.toList()) view else view + ("facets" to JsonArray(next))
+}
+
+/** This stored view without the picks [gone], whatever they are called now; the only ones it includes of a facet stay, since it would show every value without them. */
+internal fun String.withoutViewFacets(gone: List<ViewFacet>): String = editView { view ->
+    val facets = view["facets"] as? JsonArray ?: return@editView view
+    val picks = facets.map { it to (it as? JsonObject)?.read<WireFacet>()?.toFacet() }
+    val lost = gone.mapTo(HashSet()) { it.copy(name = null) }
+    val kept = picks.mapNotNull { it.second }.filter { it.copy(name = null) !in lost }
+    val left = picks.filter { (_, pick) -> pick == null || pick in kept || (!pick.excluded && !kept.includes(pick.kind)) }
+    if (left.size == picks.size) view else view + ("facets" to JsonArray(left.map { it.first }))
 }
 
 private fun JsonElement.changed(kind: String, change: (ViewFacet) -> ViewFacet?): JsonElement {
