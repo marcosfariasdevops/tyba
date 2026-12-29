@@ -12,6 +12,9 @@ echo one > "$upstream/models/en-es-it-pt.tzf.gz"
 echo two > "$upstream/models/silero_vad.onnx.gz"
 
 new_repo
+# why: the voice detector has another licence than the models, whose text the repository keeps
+mkdir -p docs/licenses
+echo "Copyright (c) 2020-present Silero Team" > docs/licenses/silero-vad.txt
 # why: a stand-in for Hugging Face, which has only the pinned revision; the address is the last argument
 cat > "$FAKE_GH/bin/curl" <<EOF
 #!/bin/sh
@@ -52,7 +55,15 @@ run() {
 manifest speech-models-9 "$revision"
 expect "publishes the files of the pinned revision" run ""
 expect "makes a pre-release that is never the latest" gh_called 'release create speech-models-9 --prerelease --latest=false *'
-expect "uploads the licence and every file" gh_called 'release upload speech-models-9 --clobber */LICENSE */en-es-it-pt.tzf.gz */silero_vad.onnx.gz'
+expect "names both licences" gh_called 'release create *Apache-2.0*Silero*MIT*'
+expect "uploads both licences and every file" gh_called 'release upload speech-models-9 --clobber */LICENSE */LICENSE-silero-vad */en-es-it-pt.tzf.gz */silero_vad.onnx.gz'
+expect "completes a release that lacks the second licence" run "LICENSE sha256:0
+"
+expect "with that one and the files" gh_called 'release upload speech-models-9 --clobber */LICENSE-silero-vad */en-es-it-pt.tzf.gz *'
+mv docs/licenses/silero-vad.txt "$tmp/silero"
+expect "stops without the licence of the voice detector" ! run ""
+expect "and makes no release then" ! gh_called '*'
+mv "$tmp/silero" docs/licenses/silero-vad.txt
 
 manifest speech-models-9 fedcba9876543210fedcba9876543210fedcba98
 expect "stops when a file cannot be fetched" ! run ""

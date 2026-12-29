@@ -47,6 +47,11 @@ class VoiceModelFilesTest {
         assertEquals(setOf("ku"), languages("kmr"))
     }
 
+    @Test fun chineseOfHongKongAndMacauIsCantonese() {
+        for (tag in listOf("yue", "zh-HK", "zh_Hant_HK", "zh-hant-hk", "zh-MO")) assertEquals(setOf("yue"), languages(tag), tag)
+        for (tag in listOf("zh", "zh-CN", "zh-Hant")) assertEquals(setOf("zh"), languages(tag), tag)
+    }
+
     @Test fun whatHasNoModelIsRefused() {
         for (tag in listOf("tlh", "", "silero_vad")) assertNull(models.model(tag), tag)
         assertFailsWith<IllegalArgumentException> { models.files(VoiceModel("tlh", setOf("tlh"))) }
