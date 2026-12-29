@@ -1,0 +1,183 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ReleaseDate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.DAY_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val SOURCE = "test.ext"
+private const val SERIES = "sr"
+
+/** Day 20000 since the epoch, at noon UTC. */
+private const val NOW = 20_000L * DAY_MILLIS + DAY_MILLIS / 2
+
+// why: the last section has just begun and its second entry cannot be opened; the first section has the rhythm. Dates are days before NOW
+private const val BUNDLE = """
+const now = $NOW, day = 86400000;
+const ep = (s, n, ago, extra = {}) => ({ id: "e" + s + "-" + n, type: "video", title: "S" + s + "E" + n, url: "https://example.org/" + s + n, publishedAtMillis: now - ago * day,
+  entry: { seriesId: "sr", seriesTitle: "Show", sectionId: "s" + s, number: n }, ...extra });
+globalThis.extension = {
+  series: (id) => ({ id, title: "Show", url: "https://example.org/sr", ongoing: true, sections: [ { id: "s1", title: "Section 1", number: 1 }, { id: "s2", title: "Section 2", number: 2 } ] }),
+  section: (seriesId, sectionId) => sectionId === "s1"
+    ? { items: [ep(1, 1, 120), ep(1, 2, 90), ep(1, 3, 60)] }
+    : { items: [ep(2, 1, 30), ep(2, 2, 0, { unavailable: "Members only" })] }
+};"""
+
+class ReleaseDatesTest {
+    private var now = NOW
+    private val lib = testGraph(clock = { now }, extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") })
+    private val sub = Subscription("rss", "c", "Channel")
+
+    private fun item(id: String, at: Long?, fetchedAt: Long = now) = FeedItem("rss", id, "c", "Channel", ContentType.VIDEO, id, "https://h/$id", publishedAtMillis = at, fetchedAtMillis = fetchedAt)
+
+    private suspend fun store(vararg items: FeedItem) = lib.feedWrites.store(items.toList(), at = now, checked = setOf(sub.key))
+
+    private suspend fun kept(key: SubKey = sub.key) = lib.db.releaseDates().of(key.source, key.creatorId).sortedBy { it.publishedAtMillis }
+
+    private fun release(day: Int, id: String = "r$day", number: Double? = null) = ReleaseDate("rss", "c", id, NOW + day * DAY_MILLIS, number)
+
+    private suspend fun TestGraph.install() {
+        val keys = Keys()
+        val json = lenientJson.encodeToString(manifest())
+        db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+        db.extensions().upsertInstalled(InstalledExtension(SOURCE, "https://repo.test/index.json", "Test", "1.0.0", json, BUNDLE, keys.sign(json.encodeToByteArray(), BUNDLE.encodeToByteArray())))
+    }
+
+    @Test fun theNewestDaysAndTheNextAnnouncedDatesAreKept() {
+        val stored = (-40..0).map { release(it) } + (1..20).map { release(it) }
+
+        val kept = keptReleases(stored, emptyList(), NOW)
+
+        assertEquals((-23..0).map { "r$it" }, kept.filter { it.publishedAtMillis <= NOW }.map { it.itemId }.sortedBy { it.drop(1).toInt() })
+        assertEquals((1..12).map { "r$it" }, kept.filter { it.publishedAtMillis > NOW }.map { it.itemId })
+    }
+
+    @Test fun aDayKeepsItsFurthestEntry() {
+        val day = listOf(release(-1, "a", 3.0), release(-1, "b", 5.0), release(-1, "c", 4.0))
+
+        assertEquals(listOf("b"), keptReleases(day.take(1), day.drop(1), NOW).map { it.itemId })
+    }
+
+    @Test fun aNewDateReplacesTheOldOneAndKeepsTheNumber() {
+        val kept = keptReleases(listOf(release(3, "a", 7.0)), listOf(release(5, "a")), NOW)
+
+        assertEquals(listOf(release(5, "a", 7.0)), kept)
+    }
+
+    @Test fun anAnnouncedDateGoesOnlyWhenACompleteListLeavesItOut() {
+        val stored = listOf(release(-2), release(3))
+
+        assertEquals(setOf("r-2", "r3", "r-1"), keptReleases(stored, listOf(release(-1)), NOW).mapTo(HashSet()) { it.itemId })
+        assertEquals(setOf("r-2", "r-1"), keptReleases(stored, listOf(release(-1)), NOW, complete = true).mapTo(HashSet()) { it.itemId })
+    }
+
+    @Test fun theOneWritePathStoresTheDatesOfTheFeed() = runTest {
+        lib.db.subscriptions().upsert(sub)
+
+        store(item("a", now - 2 * DAY_MILLIS), item("b", now - DAY_MILLIS), item("undated", null), item("soon", now + DAY_MILLIS))
+
+        assertEquals(listOf("a", "b", "soon"), kept().map { it.itemId })
+        store(item("b", now - DAY_MILLIS))
+        assertEquals(listOf("a", "b"), kept().map { it.itemId }, "the source no longer lists the announced one")
+    }
+
+    @Test fun theDatesOutliveTheFeedItemsAndGoWithTheFollow() = runTest {
+        lib.db.subscriptions().upsert(sub)
+        store(item("a", now - 2 * DAY_MILLIS))
+        lib.db.feed().deleteFetchedBefore(Long.MAX_VALUE)
+
+        assertEquals(listOf("a"), kept().map { it.itemId })
+        lib.subscriptions.remove("rss", "c")
+        assertEquals(emptyList(), kept())
+    }
+
+    @Test fun theDatesOfARowThatSyncBroughtAreKeptBeforeThePrune() = runTest {
+        lib.db.subscriptions().upsert(sub)
+        lib.db.feed().upsertAll(listOf(item("synced", now - DAY_MILLIS)))
+        assertEquals(emptyList(), kept())
+
+        lib.feedWrites.storeAllReleaseDates()
+
+        assertEquals(listOf("synced"), kept().map { it.itemId })
+    }
+
+    @Test fun aDateOfSomethingNotFollowedIsLeftOut() = runTest {
+        lib.feedWrites.store(emptyList(), releases = listOf(release(-1)))
+
+        assertEquals(emptyList(), lib.db.releaseDates().list())
+    }
+
+    @Test fun aFollowedSeriesKeepsTheDatesOfWhatCannotBeOpenedAndWhetherItGoesOn() = runTest {
+        lib.install()
+
+        lib.seriesRepository.followSeries(SOURCE, lib.seriesRepository.info(SOURCE, SERIES).series, emptySet())
+
+        val key = SubKey(SOURCE, SERIES)
+        assertEquals(listOf("e2-1" to 2, "e2-2" to 2), kept(key).map { it.itemId to it.section }, "the section gives the number the entries lack")
+        assertEquals(listOf("e2-1"), lib.db.feed().list().map { it.itemId })
+        assertEquals(true, assertNotNull(lib.db.subscriptions().get(SOURCE, SERIES)).ongoing)
+    }
+
+    @Test fun aSectionOpenedBeforeTheFollowAddsItsDates() = runTest {
+        lib.install()
+        lib.seriesRepository.sectionEntries(SOURCE, SERIES, "s1")
+
+        lib.seriesRepository.followSeries(SOURCE, lib.seriesRepository.info(SOURCE, SERIES).series, emptySet())
+
+        assertEquals(listOf("e1-1", "e1-2", "e1-3", "e2-1", "e2-2"), kept(SubKey(SOURCE, SERIES)).map { it.itemId })
+    }
+
+    @Test fun aSectionOpenedOfAFollowedSeriesAddsItsDates() = runTest {
+        lib.install()
+        lib.db.subscriptions().upsert(Subscription(SOURCE, SERIES, "Show", kind = SubscriptionKind.SERIES))
+        lib.feed.refresh()
+        assertEquals(2, kept(SubKey(SOURCE, SERIES)).size)
+        assertEquals(true, assertNotNull(lib.db.subscriptions().get(SOURCE, SERIES)).ongoing, "a refresh stores it too")
+
+        lib.seriesRepository.info(SOURCE, SERIES)
+        lib.seriesRepository.sectionEntries(SOURCE, SERIES, "s1")
+
+        val dates = kept(SubKey(SOURCE, SERIES))
+        assertEquals(listOf(1, 1, 1, 2, 2), dates.map { it.section })
+        assertEquals(5, assertNotNull(forecast(dates.map { Release(it.publishedAtMillis, it.number, it.section, it.itemId) }, now)).reason.releases.size)
+    }
+
+    @Test fun aSectionOpenedOfASeriesThatIsNotFollowedStoresNothing() = runTest {
+        lib.install()
+
+        lib.seriesRepository.sectionEntries(SOURCE, SERIES, "s1")
+
+        assertTrue(lib.db.releaseDates().list().isEmpty())
+        assertNull(lib.db.subscriptions().get(SOURCE, SERIES))
+    }
+
+    @Test fun aFeedItemGivesItsPlaceInItsSeries() {
+        val entry = item("a", 5).copy(entry = EntryRef("s", "S", "x", 2, 3.0))
+
+        assertEquals(ReleaseDate("rss", "c", "a", 5, 3.0, 2), entry.releaseDate())
+        assertNull(item("b", null).releaseDate())
+    }
+}
