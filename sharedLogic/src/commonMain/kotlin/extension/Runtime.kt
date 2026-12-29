@@ -722,7 +722,8 @@ public interface ExtensionRuntime : AutoCloseable {
                                 pacers.challenged(ext.manifest.id, it.kind, it.url)
                                 throw it
                             }
-                            pacers.challenged(ext.manifest.id, null)
+                            // why: only a check is looked for on a load, so only a noted one is answered by it
+                            if (pacers.challenge(ext.manifest.id) == ChallengeKind.VERIFY) pacers.challenged(ext.manifest.id, null)
                             responses.put(lenientJson.encodeToString(filteredResult))
                         }
                     }

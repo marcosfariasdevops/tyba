@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.webview
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_STATE_KEY
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPagePayload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
@@ -52,5 +54,7 @@ internal val webViewJson: Json = Json { ignoreUnknownKeys = true }
 internal fun pageExtractScript(userScript: String?, stateKey: String = WEBVIEW_SCRIPT_STATE_KEY): String = webViewExtractPageScript(userScript, stateKey)
 
 internal fun interceptHookScript(policy: WebViewPolicy, patterns: List<String>, captureResponseBody: Boolean): String = webViewInterceptHookScript(policy.domains, policy.exactHosts, patterns, captureResponseBody)
+
+internal fun pageLoadResult(page: WebViewPagePayload, url: String, intercepted: List<InterceptedRequest>, userAgent: String?): WebViewResult = WebViewResult(url = url, html = page.html, scriptResult = page.scriptResult, intercepted = intercepted, userAgent = userAgent, scriptError = page.scriptError)
 
 internal fun parsePagePayload(raw: String): WebViewPagePayload? = runCatching { webViewJson.decodeFromString(WebViewPagePayload.serializer(), raw) }.getOrNull()

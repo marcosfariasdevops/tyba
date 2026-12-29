@@ -191,13 +191,7 @@ class AndroidWebViewBackend(
                 val updatedCookies = readCookies(cookieManager, policy, visitedHosts.toList(), cookies)
                 val mergedIntercepted = mergeInterceptedRequests(intercepted.toList(), page.intercepted)
                 WebViewLoadOutcome(
-                    result = WebViewResult(
-                        url = finalUrl,
-                        html = page.html,
-                        scriptResult = page.scriptResult,
-                        intercepted = boundedInterceptedRequests(mergedIntercepted, policy, request.intercept, request.captureResponseBody),
-                        userAgent = userAgent,
-                    ),
+                    result = pageLoadResult(page, finalUrl, boundedInterceptedRequests(mergedIntercepted, policy, request.intercept, request.captureResponseBody), userAgent),
                     cookies = updatedCookies,
                     userAgent = userAgent,
                 )

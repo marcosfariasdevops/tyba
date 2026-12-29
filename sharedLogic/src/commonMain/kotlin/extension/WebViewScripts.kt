@@ -24,7 +24,7 @@ public fun webViewPageReadyScript(selector: String?, checkMillis: Long = BROWSER
         (() => {
           const selector = $quoted;
           if (selector && document.querySelector(selector)) return true;
-          if (typeof globalThis._cf_chl_opt !== "object" && !document.getElementById("cf-browser-verification")) {
+          if (typeof globalThis._cf_chl_opt !== "object" && !document.querySelector(".cf-browser-verification")) {
             delete globalThis.__tybaCheckSince;
             return false;
           }
