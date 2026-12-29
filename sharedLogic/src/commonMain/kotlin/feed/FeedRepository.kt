@@ -215,19 +215,19 @@ internal class RoomFeedRepository(
     }.distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun updateOverview(): Flow<List<SourceOverview>> = combine(db.subscriptions().observe(), updates) { subs, state -> subs to state.running }.mapLatest { (subs, _) -> overviewOf(subs) }
+    override fun updateOverview(): Flow<List<SourceOverview>> = combine(db.subscriptions().observe(), updates.map { it.running }.distinctUntilChanged()) { subs, _ -> subs }.mapLatest { overviewOf(it) }
 
     /** The lines of [updateOverview] for [subs]. */
     private suspend fun overviewOf(subs: List<Subscription>): List<SourceOverview> {
-        val signals = refreshing.channelSignals()
         val now = clock()
+        val watched = watchTiers(db.history().list(), now)
         return subs.groupBy { it.source }.map { (source, ofSource) ->
             val stats = prefs.prefValue(sourceStatsPref(source))
             val rss = source == RSS_SOURCE
             SourceOverview(
                 source,
                 ofSource.size,
-                ofSource.groupingBy { (signals[it.key]?.watch ?: UNWATCHED).tier }.eachCount(),
+                ofSource.groupingBy { (watched[it.key] ?: UNWATCHED).tier }.eachCount(),
                 stats.last24h(now),
                 if (rss) RateLimit.Off else prefs.prefValue(rateLimitPref(source)),
                 if (rss) 0 else pacers.autoGap(source),
