@@ -197,6 +197,7 @@ private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
 internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel: ExtensionsViewModel = koinViewModel(), healthModel: ExtensionHealthViewModel = koinViewModel()) {
     val health by healthModel.health.collectAsStateWithLifecycle()
     val healthOpen by healthModel.open.collectAsStateWithLifecycle()
+    val healthActions: HealthActions = healthModel
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val repos = state.repos.filter { !it.isLocal }
     val installedList = state.installed
@@ -339,7 +340,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 SearchKeysSection(null, state.sources.browseSources, state.keys, viewModel::setSearchTrigger)
             }
 
-            ExtPage.HEALTH -> ExtensionHealthPage(health, healthOpen, healthModel, installed, { id, url -> viewModel.openWebView(id, url) }, viewModel::openExtension, leave)
+            ExtPage.HEALTH -> ExtensionHealthPage(health, healthOpen, healthActions, installed, { id, url -> viewModel.openWebView(id, url) }, viewModel::openExtension, leave)
 
             ExtPage.INSTALLED -> SubPage(stringResource(CoreRes.string.ext_installed_title), leave) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
