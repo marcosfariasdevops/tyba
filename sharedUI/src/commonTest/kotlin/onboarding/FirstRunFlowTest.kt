@@ -36,7 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.empty_feed_no_sources_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_continue
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_finish
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_skip
@@ -156,7 +156,7 @@ class FirstRunFlowTest : UiTest() {
         awaitFlow(shown = true)
         onNodeWithText(s(Res.string.onboarding_welcome_title)).assertExists()
         press(Res.string.onboarding_skip)
-        awaitText(Res.string.feed_empty_no_subs)
+        awaitText(Res.string.empty_feed_no_sources_title)
         awaitFlow(shown = false)
         assertEquals(FirstRun.SEEN, runBlocking { graph.prefs.prefValue(FirstRunPref) })
     }
@@ -165,7 +165,7 @@ class FirstRunFlowTest : UiTest() {
         val graph = testGraph()
         runBlocking { graph.extensions.seedOfficialRepo() }
         setContent { TestApp(graph, testPlayerUi(graph), firstRun = true) }
-        awaitText(Res.string.feed_empty_no_subs)
+        awaitText(Res.string.empty_feed_no_sources_title)
         waitForIdle()
         onNodeWithTag("first-run").assertDoesNotExist()
     }
@@ -173,7 +173,7 @@ class FirstRunFlowTest : UiTest() {
     @Test fun settingsShowsItAgain() = runComposeUiTest {
         val graph = testGraph()
         setContent { TestApp(graph, testPlayerUi(graph)) }
-        awaitText(Res.string.feed_empty_no_subs)
+        awaitText(Res.string.empty_feed_no_sources_title)
         onAllNodes(hasText(s(CoreRes.string.nav_settings)) and hasClickAction()).onFirst().performClick()
         awaitText(CoreRes.string.settings_cat_about)
         onAllNodes(hasText(s(CoreRes.string.settings_cat_about)) and hasClickAction()).onFirst().performScrollTo().performClick()
@@ -181,7 +181,7 @@ class FirstRunFlowTest : UiTest() {
         onNodeWithText(s(Setting.firstStepsIntro.title)).performScrollTo().performClick()
         awaitFlow(shown = true)
         press(Res.string.onboarding_skip)
-        awaitText(Res.string.feed_empty_no_subs)
+        awaitText(Res.string.empty_feed_no_sources_title)
     }
 
     @Test fun aTorrentAddedDuringItOpensItsPage() = runComposeUiTest(textDialogWidth, 900) {
