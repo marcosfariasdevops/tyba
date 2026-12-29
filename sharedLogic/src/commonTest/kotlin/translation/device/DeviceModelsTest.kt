@@ -116,8 +116,10 @@ class DeviceModelsTest {
 
     private suspend fun StoredDeviceModels.end(pair: ModelPair): ModelDownload? = downloads.first { it[pair] !is ModelDownload.Running }[pair]
 
-    private suspend fun StoredDeviceModels.halfWay(pair: ModelPair) {
-        downloads.first { ((it[pair] as? ModelDownload.Running)?.doneBytes ?: 0) >= HALF }
+    /** Waits until half of a file has arrived, after the whole of [before]. */
+    private suspend fun StoredDeviceModels.halfWay(pair: ModelPair, before: String? = null) {
+        val whole = before?.let { packed.getValue(it).size } ?: 0
+        downloads.first { ((it[pair] as? ModelDownload.Running)?.doneBytes ?: 0) >= whole + HALF }
     }
 
     private suspend fun StoredDeviceModels.fetched(pair: ModelPair): StoredDeviceModels = apply {
@@ -238,9 +240,7 @@ class DeviceModelsTest {
         own = { name, from -> if (name == "core.ttpack.gz") whole(name, from) else half(name) { awaitCancellation() } }
         val store = store()
         store.download(enPt)
-        store.halfWay(enPt)
-        store.installed.first { it.isNotEmpty() }
-        store.downloads.first { ((it[enPt] as? ModelDownload.Running)?.doneBytes ?: 0) > packed.getValue("core.ttpack.gz").size }
+        store.halfWay(enPt, before = "core.ttpack.gz")
         store.cancel(enPt)
         assertNull(store.downloads.value[enPt])
         own = { name, from -> whole(name, from) }
@@ -261,6 +261,40 @@ class DeviceModelsTest {
         store.cancel(enPt)
         assertEquals(emptyMap(), store.downloads.value)
         while (onDisk().isNotEmpty()) delay(10)
+    }
+
+    @Test fun aRetryCancelledWhileItWaitsDeletesWhatArrivedBefore() = run {
+        own = { name, from -> if (name == "core.ttpack.gz") whole(name, from) else half(name) { awaitCancellation() } }
+        val store = store()
+        store.download(enPt)
+        store.halfWay(enPt, before = "core.ttpack.gz")
+        device.metered.value = true
+        store.end(enPt)
+        assertTrue("en.ttpack.gz.part" in onDisk())
+        device.metered.value = false
+        store.download(esPt)
+        store.halfWay(esPt)
+        store.download(enPt)
+        store.cancel(enPt)
+        store.cancel(esPt)
+        while (onDisk() != setOf("core.ttpack")) delay(10)
+    }
+
+    @Test fun cancellingAPairKeepsWhatAnotherOneGoesOnFrom() = run {
+        own = { name, _ -> half(name) { awaitCancellation() } }
+        val store = store()
+        store.download(enPt)
+        store.halfWay(enPt)
+        device.metered.value = true
+        store.end(enPt)
+        store.download(esPt)
+        store.end(esPt)
+        store.cancel(esPt)
+        device.metered.value = false
+        own = { name, from -> whole(name, from) }
+        asked.clear()
+        store.fetched(enPt)
+        assertEquals(Triple(OWN, "core.ttpack.gz", HALF), asked.first())
     }
 
     @Test fun aMeteredConnectionIsAskedAboutFirst() = run {
@@ -323,6 +357,18 @@ class DeviceModelsTest {
         assertContentEquals(plain["pt_out"], assertNotNull(store.paths(enPt)).output.readBytes())
         assertEquals(5, onDisk().size)
         assertTrue(asked.isEmpty())
+    }
+
+    @Test fun aPickedFileThatCompletesAPairForgetsItsFailure() = run {
+        val allButOne: Answer = { name, from -> if (name == "pt_out.ttpack.gz") missing() else whole(name, from) }
+        own = allButOne
+        upstream = allButOne
+        val store = store()
+        store.download(enPt)
+        assertEquals(ModelProblem.STOPPED, problem(store.end(enPt)))
+        assertIs<ModelImport.Done>(store.import(Buffer().write(packed.getValue("pt_out.ttpack.gz"))))
+        assertNotNull(store.paths(enPt))
+        assertEquals(emptyMap(), store.downloads.value)
     }
 
     @Test fun aPickedFileThatIsNoModelIsRefused() = run {

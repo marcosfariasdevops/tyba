@@ -46,6 +46,7 @@ class ModelFilesTest {
         assertNull(models.pair("", "pt"))
         assertNull(models.pair("pt-PT", "pt-BR"))
         assertFailsWith<IllegalArgumentException> { models.files(ModelPair("en", "tlh")) }
+        assertFailsWith<IllegalArgumentException> { models.files(ModelPair("en", "en")) }
     }
 
     @Test fun aFileIsAskedOfTheAppsReleaseAndThenOfItsAuthors() = assertEquals(
