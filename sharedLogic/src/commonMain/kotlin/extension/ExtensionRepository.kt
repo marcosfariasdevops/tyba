@@ -38,11 +38,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import okio.Path
 
 /**
@@ -84,6 +89,15 @@ public interface ExtensionRepository {
 
     /** [approved] is the set of new domains the user agreed to; a manifest that needs any other domain asks again. */
     public suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String> = emptySet()): InstallResult
+
+    /** What the official repo offers, each with its manifest; throws [ExtensionRejected] when the repo is not here or has another key ([isOfficial]). */
+    public suspend fun officialOffers(): OfficialOffers
+
+    /**
+     * Installs [entry] from the official repo for a person who saw the domains it reaches, [shown], beside the button: a first install
+     * asks again only for a domain that was not among them ([approvedByTap]).
+     */
+    public suspend fun installOfficial(entry: IndexEntry, shown: Set<String>): InstallResult
 
     /** Removes [id] with its grants and its WebView session. */
     public suspend fun uninstall(id: String)
@@ -148,6 +162,9 @@ public interface ExtensionRepository {
 private const val OLD_OFFICIAL_REPO_URL = "https://marcosfariasdev.gitlab.io/tyba-official-extensions/index.json"
 
 private const val INDEX_MAX_BYTES = 1024 * 1024
+
+// why: a small cap, so a repo with many extensions does not open a connection for each of them at once
+private const val MANIFESTS_AT_ONCE = 6
 
 private const val MIHON_INDEX_MAX = 8 * 1024 * 1024
 
@@ -250,18 +267,44 @@ public class RoomExtensionRepository(
         }
     }
 
-    override suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String>): InstallResult {
+    override suspend fun officialOffers(): OfficialOffers = coroutineScope {
+        val repo = db.extensions().repo(OFFICIAL_REPO_URL) ?: throw ExtensionRejected("repo not trusted")
+        val preview = previewRepo(repo.url)
+        if (!repo.isOfficial || preview.key != KeyCheck.Trusted) throw ExtensionRejected("repo key changed; remove and re-add the repo")
+        val slots = Semaphore(MANIFESTS_AT_ONCE)
+        val read = preview.index.extensions.map { entry -> async { slots.withPermit { runCatchingExceptions { ExtensionOffer(entry, manifestOf(repo, entry)) }.getOrNull() } } }.awaitAll()
+        OfficialOffers(read.filterNotNull(), read.count { it == null })
+    }
+
+    private suspend fun manifestOf(repo: Repo, entry: IndexEntry): Manifest {
+        val text = strictUtf8(http.getLimited(resolve(repo.url, entry.manifest), INDEX_MAX_BYTES))
+        requireApiOf(text)
+        val manifest = lenientJson.decodeFromString<Manifest>(text)
+        requireLoadable(manifest)
+        if (manifest.id != entry.id) throw ExtensionRejected("${entry.id} has the manifest of ${manifest.id}")
+        return manifest
+    }
+
+    override suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String>): InstallResult = installFrom(repoUrl, entry) { _, _ -> approved }
+
+    override suspend fun installOfficial(entry: IndexEntry, shown: Set<String>): InstallResult = installFrom(OFFICIAL_REPO_URL, entry, entry.id) { repo, existing -> approvedByTap(repo, existing, shown) }
+
+    private fun resolve(repoUrl: String, rel: String) = URLBuilder(repoUrl).takeFrom(rel).buildString()
+
+    /** Installs [entry] with the domains [approved] answers for the repo whose key it was checked against and the installed extension it replaces. A signed manifest of another id than [expected], when given, is refused. */
+    private suspend fun installFrom(repoUrl: String, entry: IndexEntry, expected: String? = null, approved: (Repo, InstalledExtension?) -> Set<String>): InstallResult {
         val dao = db.extensions()
         val repo = dao.repo(repoUrl) ?: throw ExtensionRejected("repo not trusted")
-        fun resolve(rel: String) = URLBuilder(repoUrl).takeFrom(rel).buildString()
         // why: the signature covers the downloaded bytes, so keep them raw
-        val manifestBytes = http.getLimited(resolve(entry.manifest), MAX_BYTES)
-        val bundleBytes = http.getLimited(resolve(entry.bundle), MAX_BYTES)
+        val manifestBytes = http.getLimited(resolve(repoUrl, entry.manifest), MAX_BYTES)
+        val bundleBytes = http.getLimited(resolve(repoUrl, entry.bundle), MAX_BYTES)
         val verified = verifyExtension(decodeKey(repo.publicKey), manifestBytes, bundleBytes, entry.signature)
         val m = verified.manifest
+        if (expected != null && m.id != expected) throw ExtensionRejected("$expected has the manifest of ${m.id}")
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                checkInstall(dao.installed(m.id), m, repoUrl, approved)?.let { return@immediateTransaction it }
+                val existing = dao.installed(m.id)
+                checkInstall(existing, m, repoUrl, approved(repo, existing))?.let { return@immediateTransaction it }
                 dao.upsertInstalled(
                     InstalledExtension(m.id, repoUrl, m.name, m.version, manifestBytes.decodeToString(), verified.code, entry.signature, clock()),
                 )

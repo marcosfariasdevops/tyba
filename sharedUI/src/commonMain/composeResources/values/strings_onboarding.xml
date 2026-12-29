@@ -10,4 +10,23 @@
     <string name="onboarding_finish">Finish</string>
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_step">Step %1$d of %2$d</string>
+    <string name="onboarding_sources_title">Where does what you like come from?</string>
+    <string name="onboarding_sources_text">Install one or more official sources. You can change this later in Settings.</string>
+    <string name="onboarding_sources_open">Open collections</string>
+    <string name="onboarding_sources_open_hint">Public domain and open licenses</string>
+    <string name="onboarding_sources_servers">Your servers</string>
+    <string name="onboarding_sources_servers_hint">They need your server's address</string>
+    <string name="onboarding_sources_feeds">Channels and feeds</string>
+    <string name="onboarding_sources_feeds_hint">One address for each</string>
+    <string name="onboarding_sources_reaches">Accesses %1$s</string>
+    <string name="onboarding_sources_reaches_yours">Only the server you enter</string>
+    <string name="onboarding_sources_reaches_both">Accesses %1$s and the server you enter</string>
+    <string name="onboarding_sources_missing">Address and sign-in missing</string>
+    <string name="onboarding_sources_installing">Installing</string>
+    <string name="onboarding_sources_installed">Installed</string>
+    <string name="onboarding_sources_set_up">Set up</string>
+    <string name="onboarding_sources_set_up_title">Set up %1$s</string>
+    <string name="onboarding_sources_unread">Some official sources could not be shown.</string>
+    <string name="onboarding_sources_add_repo">Add another repository</string>
+    <string name="onboarding_sources_add_repo_hint">Only use an address from someone you trust.</string>
 </resources>

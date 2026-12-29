@@ -42,6 +42,15 @@ internal val OfficialRepoRemovedPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}
 public val Repo.isLocal: Boolean get() = url == LOCAL_REPO
 public val InstalledExtension.isLocal: Boolean get() = repoUrl == LOCAL_REPO
 
+/** Whether this is the official repo under the key the app ships with; its address alone proves nothing. */
+public val Repo.isOfficial: Boolean get() = url == OFFICIAL_REPO_URL && runCatching { decodeKey(publicKey).contentEquals(decodeKey(OFFICIAL_REPO_KEY)) }.getOrDefault(false)
+
+/**
+ * The domains that Install on a row naming the [shown] ones approves (ADR 0004): those, for a first install from the official repo ([isOfficial]);
+ * none anywhere else or over an [existing] install, so [checkInstall] asks for them.
+ */
+internal fun approvedByTap(repo: Repo, existing: InstalledExtension?, shown: Set<String>): Set<String> = if (repo.isOfficial && existing == null) shown else emptySet()
+
 /**
  * Whether [incoming] may be installed over [existing] from [repoUrl] ([LOCAL_REPO] for a manual install).
  * Throws [ExtensionRejected] when the id belongs to another repo (or to a repo, for a manual install) or when a repo install
