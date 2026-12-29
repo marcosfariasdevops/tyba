@@ -424,44 +424,17 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     }
 
     approval?.let { (url, entry, domains) ->
-        AlertDialog(
-            onDismissRequest = { approval = null },
-            title = { Text(stringResource(Res.string.ext_approve_title)) },
-            text = {
-                Column {
-                    Text(stringResource(Res.string.ext_approve_text))
-                    domains.sorted().forEach { Text(it, fontFamily = FontFamily.Monospace) }
-                }
-            },
-            confirmButton = {
-                ConfirmButton(stringResource(Res.string.ext_approve), Icons.Default.Check, {
-                    approval = null
-                    doInstall(url, entry, domains)
-                })
-            },
-            dismissButton = { TextButton({ approval = null }) { Text(stringResource(CoreRes.string.common_cancel)) } },
-        )
+        ApproveDomainsDialog(domains, { doInstall(url, entry, domains) }, { approval = null })
     }
 
     firstUse?.let { p ->
-        AlertDialog(
-            onDismissRequest = { firstUse = null },
-            title = { Text(stringResource(Res.string.ext_trust_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(p.url)
-                    Text((p.key as KeyCheck.FirstUse).fingerprint, fontFamily = FontFamily.Monospace)
-                    Text(stringResource(Res.string.ext_trust_warning))
-                }
+        TrustRepoDialog(
+            p,
+            onTrust = {
+                input = ""
+                r.run { viewModel.trustRepo(p) }
             },
-            confirmButton = {
-                ConfirmButton(stringResource(Res.string.ext_trust), Icons.Default.Check, {
-                    firstUse = null
-                    input = ""
-                    r.run { viewModel.trustRepo(p) }
-                })
-            },
-            dismissButton = { TextButton({ firstUse = null }) { Text(stringResource(CoreRes.string.common_cancel)) } },
+            onDismiss = { firstUse = null },
         )
     }
     removeRepoUrl?.let { url ->
