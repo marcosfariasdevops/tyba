@@ -102,6 +102,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.facetSelectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.savedViewsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toViewFacets
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.without
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -337,6 +338,12 @@ internal class FeedViewModel(
         override fun now(search: Boolean, changing: SavedView?): ViewQuery = viewNow(search, changing)
 
         override fun shown(id: String) = setView(id)
+
+        override fun lift(gone: FacetSelection) {
+            fun FeedFilter.lifted() = withFacets(toFacetSelection().without(gone))
+            inDraft { it.lifted() }
+            updateApplied(selection.value.lifted())
+        }
     }
 
     private val startView = views.startView(ViewSurface.FEED)

@@ -517,7 +517,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     onClear = viewModel::clearApplied,
                                     view = views,
                                 )
-                                SavedViewNotice(saved)
+                                SavedViewNotice(views)
                             }
                         }
                     },

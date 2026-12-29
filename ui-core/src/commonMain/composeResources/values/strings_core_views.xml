@@ -15,6 +15,17 @@
     <string name="views_start">Open first: %1$s</string>
     <string name="views_order_hint">The pinned view opens first on this device.</string>
     <string name="views_gone">Not here any more: %1$s</string>
+    <string name="views_gone_remove">Remove</string>
+    <string name="views_gone_title">Remove from “%1$s”?</string>
+    <string name="views_gone_body">The checked filters leave the view, on your synced devices too. Uncheck what another device still has.</string>
+    <string name="views_gone_group_shown">Group · shown</string>
+    <string name="views_gone_group_hidden">Group · hidden</string>
+    <string name="views_gone_category_shown">Category · shown</string>
+    <string name="views_gone_category_hidden">Category · hidden</string>
+    <string name="views_gone_source_shown">Source · shown</string>
+    <string name="views_gone_source_hidden">Source · hidden</string>
+    <string name="views_gone_tag_shown">Tag · shown</string>
+    <string name="views_gone_tag_hidden">Tag · hidden</string>
     <string name="views_incomplete">Part of this view is not here any more</string>
     <string name="views_newer">A newer version of Tyba saved this view. Update Tyba to use it.</string>
     <string name="views_blocked">This view shows only what is not here any more: %1$s</string>
