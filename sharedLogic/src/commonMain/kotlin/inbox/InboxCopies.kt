@@ -54,6 +54,8 @@ internal suspend fun logicalEntry(
         val key = ItemKey(match.source, match.itemId)
         if (key in baseKeys) continue
         val copy = db.feed().get(key.source, key.itemId) ?: continue
+        // why: a group stored before copies matched by section holds two seasons until its link is matched again
+        if (match.linkId != null && inDifferentSections(entry, copy.entry)) continue
         add(key, copy.creatorId, copy.entry)
     }
     // why: every copy must give the same key, so the group is picked by its own order and not by the copy the search began at
