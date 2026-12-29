@@ -68,7 +68,7 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     /** The captions language to pick from the tracks ("" = off). */
     var subtitleLanguage: String = ""
 
-    /** The captions picked that have no language, for a reload to find; null when they have one or are off. */
+    /** The captions picked, for a reload or the series to find the same ones again; null when off. */
     var captions: CaptionsPick? = null
 
     /** The machine-translated track, already made readable by the engine; a reload reuses it. */

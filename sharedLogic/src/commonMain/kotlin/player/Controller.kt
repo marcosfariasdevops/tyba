@@ -1128,7 +1128,8 @@ public class PlayerController internal constructor(
         val matches = s.subtitleTracks.filter { primary(it.language) == want }
         // why: the translated track is added last; once loaded it is the one asked for
         if (_nowPlaying.value?.subtitleTranslation?.let(::primary) == want) return matches.lastOrNull()
-        return session?.captions?.takeIf { primary(it.language) == want }?.among(matches) ?: matches.firstOrNull()
+        return session?.captions?.takeIf { primary(it.language) == want }?.among(matches)
+            ?: matches.firstOrNull { it.language == language } ?: matches.firstOrNull()
     }
 
     /** The captions without a language picked in this session, after a reload or a retry. */

@@ -127,5 +127,4 @@
     </plurals>
     <string name="player_subtitle_in_use">%1$s · %2$s em uso</string>
     <string name="player_subtitle_numbered">Legenda %1$d</string>
-    <string name="player_subtitle_collapsed">Recolhido</string>
 </resources>

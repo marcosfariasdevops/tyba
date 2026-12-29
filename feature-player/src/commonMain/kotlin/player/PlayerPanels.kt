@@ -106,7 +106,6 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_chapters
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_options
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_speed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_background
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_collapsed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_count
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_delay
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_delay_less
@@ -135,6 +134,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_collapsed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_off
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
@@ -445,7 +445,7 @@ private fun SubtitleGroup(tracks: List<Track>, name: String, lists: TrackLists) 
     val count = pluralStringResource(PlayerRes.plurals.player_subtitle_count, tracks.size, tracks.size)
     val inUse = rows.firstOrNull { it.selected }?.takeIf { !expanded }
     val note = inUse?.let { stringResource(PlayerRes.string.player_subtitle_in_use, count, it.title) } ?: count
-    val state = stringResource(if (expanded) CoreRes.string.common_expanded else PlayerRes.string.player_subtitle_collapsed)
+    val state = stringResource(if (expanded) CoreRes.string.common_expanded else CoreRes.string.common_collapsed)
     val shown = 1 + if (expanded) rows.size else 0
     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
         SegmentedListItem(
@@ -519,7 +519,12 @@ private fun TrackItem(row: TrackRow, shapes: ListItemShapes, leading: @Composabl
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun rowColors(highlighted: Boolean = false) = ListItemDefaults.segmentedColors(containerColor = if (highlighted) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+private fun rowColors(highlighted: Boolean = false) = if (highlighted) {
+    val on = MaterialTheme.colorScheme.onSecondaryContainer
+    ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = on, supportingContentColor = on, trailingContentColor = on)
+} else {
+    ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+}
 
 // why: Material gives a list of one its small corners, as if it had neighbours
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

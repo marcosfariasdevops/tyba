@@ -127,5 +127,4 @@
     </plurals>
     <string name="player_subtitle_in_use">%1$s · %2$s in use</string>
     <string name="player_subtitle_numbered">Subtitle %1$d</string>
-    <string name="player_subtitle_collapsed">Collapsed</string>
 </resources>

@@ -126,5 +126,4 @@
     </plurals>
     <string name="player_subtitle_in_use">%1$s · 正在使用 %2$s</string>
     <string name="player_subtitle_numbered">字幕 %1$d</string>
-    <string name="player_subtitle_collapsed">已收起</string>
 </resources>
