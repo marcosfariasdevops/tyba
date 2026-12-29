@@ -43,6 +43,40 @@ class SessionRecordTest {
         replay(ext, json.decodeFromString<Recording>(saved))
     }
 
+    @Test fun aValueTheServerReplacesTwiceOrDropsIsNeverSaved() = runTest {
+        val ext = extension(
+            """globalThis.extension = { async search(q) {
+                 for (const path of ["a", "b", "c"]) await http.get("https://example.org/" + path);
+                 return { items: [] };
+               } };""",
+        )
+        val answers = mapOf("a" to "sid=rotated-value-2", "b" to "sid=rotated-value-3", "c" to "sid=; Max-Age=0")
+        val live = HttpFetcher { req -> HttpResponse(req.url, 200, emptyMap(), "ok", listOfNotNull(answers[req.url.substringAfterLast('/')])) }
+        val rec = record(ext, "search", listOf("cats"), live, cookies = listOf(WebViewCookie("sid", "secret-value-1", "example.org")))
+        val saved = json.encodeToString(rec)
+        for (value in listOf("secret-value-1", "rotated-value-2", "rotated-value-3")) assertFalse(value in saved, saved)
+        replay(ext, json.decodeFromString<Recording>(saved))
+    }
+
+    @Test fun aCookieTheExtensionUrlEncodesStillReplays() = runTest {
+        val ext = extension(
+            """globalThis.extension = { async search(q) {
+                 const token = webview.cookies("https://example.org/")[0].value;
+                 await http.get("https://example.org/s?csrf=" + encodeURIComponent(token));
+                 return { items: [] };
+               } };""",
+        )
+        val live = HttpFetcher { req -> HttpResponse(req.url, 200, emptyMap(), "ok") }
+        val rec = record(ext, "search", listOf("cats"), live, cookies = listOf(WebViewCookie("csrf", "to/ken=+value", "example.org")))
+        val saved = json.encodeToString(rec)
+        assertFalse("to%2Fken" in saved, saved)
+        replay(ext, json.decodeFromString<Recording>(saved))
+    }
+
+    @Test fun aCookieSpecWithAnAddressInPlaceOfAHostIsRefused() {
+        assertFailsWith<IllegalArgumentException> { cookiesOf(listOf("--cookies=https://example.org:sid=1"), env = { null }) }
+    }
+
     @Test fun resolveUrlRecordsAndReplays() = runTest {
         val ext = extension("""globalThis.extension = { async resolveUrl(url) { return { kind: "item", id: url.split("/").pop() }; } };""")
         val rec = record(ext, "resolveUrl", listOf("https://example.org/w/42"), HttpFetcher { error("unused") })
