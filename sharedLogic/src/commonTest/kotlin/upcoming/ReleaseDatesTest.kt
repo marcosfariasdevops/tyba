@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -46,6 +48,15 @@ globalThis.extension = {
     : { items: [ep(2, 1, 30), ep(2, 2, 0, { unavailable: "Members only" })] }
 };"""
 
+// why: one section, oldest entries first over two pages, whose last entry is announced
+private const val PAGED = """
+const now = $NOW, day = 86400000;
+const ep = (n, ago) => ({ id: "p" + n, type: "video", title: "E" + n, url: "https://example.org/" + n, publishedAtMillis: now - ago * day, entry: { seriesId: "sr", seriesTitle: "Show", sectionId: "s1", number: n } });
+globalThis.extension = {
+  series: (id) => ({ id, title: "Show", url: "https://example.org/sr", sections: [ { id: "s1", title: "Section 1", number: 1 } ] }),
+  section: (seriesId, sectionId, cursor) => cursor ? { items: [ep(3, 10), ep(4, -5)] } : { items: [ep(1, 30), ep(2, 20)], nextCursor: "2" }
+};"""
+
 class ReleaseDatesTest {
     private var now = NOW
     private val lib = testGraph(clock = { now }, extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") })
@@ -53,17 +64,17 @@ class ReleaseDatesTest {
 
     private fun item(id: String, at: Long?, fetchedAt: Long = now) = FeedItem("rss", id, "c", "Channel", ContentType.VIDEO, id, "https://h/$id", publishedAtMillis = at, fetchedAtMillis = fetchedAt)
 
-    private suspend fun store(vararg items: FeedItem) = lib.feedWrites.store(items.toList(), at = now, checked = setOf(sub.key))
+    private suspend fun store(vararg items: FeedItem) = lib.feedWrites.store(items.toList(), at = now, checked = mapOf(sub.key to Listed()))
 
     private suspend fun kept(key: SubKey = sub.key) = lib.db.releaseDates().of(key.source, key.creatorId).sortedBy { it.publishedAtMillis }
 
     private fun release(day: Int, id: String = "r$day", number: Double? = null) = ReleaseDate("rss", "c", id, NOW + day * DAY_MILLIS, number)
 
-    private suspend fun TestGraph.install() {
+    private suspend fun TestGraph.install(bundle: String = BUNDLE) {
         val keys = Keys()
         val json = lenientJson.encodeToString(manifest())
         db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
-        db.extensions().upsertInstalled(InstalledExtension(SOURCE, "https://repo.test/index.json", "Test", "1.0.0", json, BUNDLE, keys.sign(json.encodeToByteArray(), BUNDLE.encodeToByteArray())))
+        db.extensions().upsertInstalled(InstalledExtension(SOURCE, "https://repo.test/index.json", "Test", "1.0.0", json, bundle, keys.sign(json.encodeToByteArray(), bundle.encodeToByteArray())))
     }
 
     @Test fun theNewestDaysAndTheNextAnnouncedDatesAreKept() {
@@ -91,7 +102,7 @@ class ReleaseDatesTest {
         val stored = listOf(release(-2), release(3))
 
         assertEquals(setOf("r-2", "r3", "r-1"), keptReleases(stored, listOf(release(-1)), NOW).mapTo(HashSet()) { it.itemId })
-        assertEquals(setOf("r-2", "r-1"), keptReleases(stored, listOf(release(-1)), NOW, complete = true).mapTo(HashSet()) { it.itemId })
+        assertEquals(setOf("r-2", "r-1"), keptReleases(stored, listOf(release(-1)), NOW, Listed()).mapTo(HashSet()) { it.itemId })
     }
 
     @Test fun theOneWritePathStoresTheDatesOfTheFeed() = runTest {
@@ -163,6 +174,25 @@ class ReleaseDatesTest {
         val dates = kept(SubKey(SOURCE, SERIES))
         assertEquals(listOf(1, 1, 1, 2, 2), dates.map { it.section })
         assertEquals(5, assertNotNull(forecast(dates.map { Release(it.publishedAtMillis, it.number, it.section, it.itemId) }, now)).reason.releases.size)
+    }
+
+    @Test fun anAnnouncedEntryOfALaterPageStaysAfterARefreshOfTheFirst() = runTest {
+        lib.install(PAGED)
+        lib.db.subscriptions().upsert(Subscription(SOURCE, SERIES, "Show", kind = SubscriptionKind.SERIES))
+        lib.seriesRepository.info(SOURCE, SERIES)
+        lib.seriesRepository.sectionEntries(SOURCE, SERIES, "s1", "2")
+
+        lib.feed.refresh()
+
+        assertEquals(listOf("p1", "p2", "p3", "p4"), kept(SubKey(SOURCE, SERIES)).map { it.itemId })
+    }
+
+    @Test fun aSectionOpensWhenItsDatesCannotBeKept() = runTest {
+        lib.install()
+        lib.db.subscriptions().upsert(Subscription(SOURCE, SERIES, "Show", kind = SubscriptionKind.SERIES))
+        lib.db.useWriterConnection { it.execSQL("CREATE TRIGGER stop BEFORE INSERT ON release_dates BEGIN SELECT RAISE(ABORT, 'stopped'); END") }
+
+        assertEquals(3, lib.seriesRepository.sectionEntries(SOURCE, SERIES, "s1").items.size)
     }
 
     @Test fun aSectionOpenedOfASeriesThatIsNotFollowedStoresNothing() = runTest {

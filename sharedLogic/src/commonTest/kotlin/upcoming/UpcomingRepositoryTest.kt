@@ -2,7 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -12,10 +14,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.DAY_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -48,7 +52,8 @@ class UpcomingRepositoryTest {
     // why: 2026-12-16 is a Wednesday
     private val today = LocalDate(2026, 12, 16)
     private var now = at(today)
-    private val lib = testGraph(clock = { now })
+    private val fake = FakeBuiltInSources("@fake", listOf("one"))
+    private val lib = testGraph(clock = { now }, builtInSources = listOf(fake))
     private val db = lib.db
     private val upcoming: UpcomingRepository = lib.get()
 
@@ -275,6 +280,61 @@ class UpcomingRepositoryTest {
         val seen = (1..200).map { upcoming.next(SubKey(COMIC, "monthly")).first()?.follow?.creatorId }
 
         assertEquals(setOf<String?>("monthly"), seen.toSet())
+    }
+
+    private fun upload(id: String, date: LocalDate) = Item(id, ContentType.VIDEO, "Video $id", "https://fake.test/$id", creator = CreatorRef("one", "Channel one"), publishedAtMillis = at(date), contentRating = ContentRating.SAFE)
+
+    /** A followed channel of [fake] that announced a video for tomorrow, refreshed once. */
+    private suspend fun announced() {
+        db.subscriptions().upsert(Subscription("@fake", "one", "Channel one"))
+        fake.items = listOf(upload("premiere", today.plus(1, DateTimeUnit.DAY)), upload("new", ago(1)), upload("old", ago(9)))
+        assertNull(lib.feed.refreshSubscription("@fake", "one"))
+        assertEquals(listOf(Confidence.SCHEDULED), scheduled().map { it.occurrence.confidence })
+    }
+
+    private suspend fun scheduled() = calendar().days.flatMap { it.expected }
+
+    @Test fun aReleaseThatItsSourceCalledOffLeavesTheCalendarForGood() = runTest {
+        announced()
+        fake.items = fake.items.drop(1)
+
+        assertNull(lib.feed.refreshSubscription("@fake", "one"))
+
+        assertTrue(scheduled().isEmpty())
+        now += 2 * DAY_MILLIS
+        lib.feedWrites.storeAllReleaseDates()
+        assertEquals(listOf("old", "new"), calendar().releasedIds(), "its day passed, and it did not come out")
+        assertEquals(setOf("old", "new"), db.releaseDates().list().mapTo(HashSet()) { it.itemId })
+    }
+
+    @Test fun theOnlyDatedReleaseCanBeCalledOffToo() = runTest {
+        announced()
+        fake.items = emptyList()
+
+        assertNull(lib.feed.refreshSubscription("@fake", "one"))
+
+        assertTrue(scheduled().isEmpty())
+        assertEquals(setOf("old", "new"), db.releaseDates().list().mapTo(HashSet()) { it.itemId }, "what came out stays")
+    }
+
+    @Test fun aLongChannelsNewestUploadsTellThatOneWasCalledOff() = runTest {
+        announced()
+        fake.items = fake.items.drop(1)
+        fake.nextUploads = "2"
+
+        assertNull(lib.feed.refreshSubscription("@fake", "one"))
+
+        assertTrue(scheduled().isEmpty(), "the page lists the newest first, so a later page has only older ones")
+    }
+
+    @Test fun aPageThatIsNotTheLastSaysNothingOfWhatItLacksWhenItsOrderDoesNotTell() = runTest {
+        announced()
+        fake.items = fake.items.drop(1).reversed()
+        fake.nextUploads = "2"
+
+        assertNull(lib.feed.refreshSubscription("@fake", "one"))
+
+        assertEquals(listOf("premiere"), scheduled().map { it.occurrence.itemId })
     }
 
     @Test fun aRhythmOutlivesTheFeedItems() = runTest {

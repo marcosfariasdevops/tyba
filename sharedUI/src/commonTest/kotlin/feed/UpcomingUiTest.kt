@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.firstDayOfWeek
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -42,17 +43,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 /** Issue #2295: Upcoming, the Feed's release calendar, as a list of days and as a month, with its filters, its details and the follows hidden from it. */
 @OptIn(ExperimentalTestApi::class)
@@ -65,7 +73,9 @@ class UpcomingUiTest : UiTest() {
 
     private fun row(follow: String, days: Int) = "upcoming-expected-$UPCOMING_SOURCE/$follow/${seed.ahead(days)}"
 
-    private fun ComposeUiTest.open(shell: Shell = testShell(), fontScale: Float = 1f, frame: @Composable (@Composable () -> Unit) -> Unit = { it() }) {
+    private fun graphAt(now: Long, dispatcher: CoroutineDispatcher = Dispatchers.Unconfined): TestGraph = testFixture(newGraph = { db, _ -> coreTestGraph(db = db, clock = { now }, defaultDispatcher = dispatcher) }).graph
+
+    private fun ComposeUiTest.open(shell: Shell = testShell(), fontScale: Float = 1f, graph: TestGraph = this@UpcomingUiTest.graph, frame: @Composable (@Composable () -> Unit) -> Unit = { it() }) {
         setContent {
             TestHost(graph, shell = shell) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) { frame { FeedScreen({ played += it }, onOpenSubscriptions = {}) } }
@@ -167,6 +177,27 @@ class UpcomingUiTest : UiTest() {
         onNodeWithText("Night Desk").assertDoesNotExist()
         onNodeWithTag("upcoming-daily").performClick()
         waitUntilAtLeastOneExists(hasText("Night Desk"))
+    }
+
+    @Test fun theDailyRowsOfTomorrowAndOfTheWeekAfterOpenApartOnTheLastDayOfAWeek() = runComposeUiTest(411, 1600) {
+        // why: tomorrow starts the next week then, so both headings are of the same date
+        val today = LocalDate(2026, 12, 16).weekStart(firstDayOfWeek()).plus(6, DateTimeUnit.DAY)
+        val now = millisAt(today)
+        val weekEnd = graphAt(now)
+        runBlocking {
+            UpcomingSeed(weekEnd, now).run {
+                daily(out = true)
+                daily("weekdays", "Harbor Bulletin", out = true, free = ahead(1).dayOfWeek)
+            }
+        }
+        open(graph = weekEnd)
+        waitUntil { onAllNodes(hasTestTag("upcoming-daily")).fetchSemanticsNodes().size == 2 }
+
+        onAllNodes(hasTestTag("upcoming-daily")).onFirst().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("upcoming-expected-$UPCOMING_SOURCE/daily/${today.plus(1, DateTimeUnit.DAY)}"))
+        onNodeWithTag("upcoming-expected-$UPCOMING_SOURCE/weekdays/${today.plus(2, DateTimeUnit.DAY)}").assertDoesNotExist()
+        onAllNodes(hasTestTag("upcoming-daily"))[1].performClick()
+        waitUntilAtLeastOneExists(hasTestTag("upcoming-expected-$UPCOMING_SOURCE/weekdays/${today.plus(2, DateTimeUnit.DAY)}"))
     }
 
     @Test fun theFiltersSwitchListsDailyChannelsAndLeavesNoChip() = runComposeUiTest(411, 1600) {

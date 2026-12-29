@@ -203,4 +203,14 @@ class UpcomingViewModelTest : UiTest() {
 
         assertEquals(3, seen.distinct().size)
     }
+
+    @Test fun aDayThatStartedWhileTheComputerSleptShowsWithinMinutes() = runTest {
+        val start = millisAt(LocalDate(2026, 12, 16), 22)
+        // why: a wait stands still while the computer sleeps, and the clock does not
+        val asleep = 9 * 3_600_000L
+        val seen = days(TimeZone.UTC) { start + testScheduler.currentTime + if (testScheduler.currentTime > 0) asleep else 0 }.take(2).toList()
+
+        assertEquals(2, seen.distinct().size)
+        assertTrue(testScheduler.currentTime <= 10 * 60_000, "waited ${testScheduler.currentTime} ms")
+    }
 }

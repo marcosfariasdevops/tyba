@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -55,10 +56,10 @@ internal class UpcomingSeed(private val graph: TestGraph, private val now: Long)
         store(follow, (0..5).map { item("$id$it", follow, ContentType.VIDEO, "Video $it", millisAt(ago(last + 7 * it))) })
     }
 
-    /** A channel that uploaded at 9 on each of the last 20 days. */
-    suspend fun daily(id: String = "daily", name: String = "Night Desk") {
+    /** A channel that uploaded at 9 on each of the last 20 days, and today too when [out], but never on a [free] weekday. */
+    suspend fun daily(id: String = "daily", name: String = "Night Desk", out: Boolean = false, free: DayOfWeek? = null) {
         val follow = Subscription(UPCOMING_SOURCE, id, name)
-        store(follow, (1..20).map { item("$id$it", follow, ContentType.VIDEO, "News $it", millisAt(ago(it), 9)) })
+        store(follow, ((if (out) 0 else 1)..20).filter { ago(it).dayOfWeek != free }.map { item("$id$it", follow, ContentType.VIDEO, "News $it", millisAt(ago(it), 9)) })
     }
 
     /** A channel whose source announced a video for 21:00, [days] from now. */
