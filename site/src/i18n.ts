@@ -21,7 +21,7 @@ interface Texts {
   shots: { feed: string; phone: string; work: string; network: string };
   kinds: string;
   tiles: Record<"video" | "podcast" | "book" | "comic" | "live" | "audio", [title: string, text: string, progress: string]>;
-  news?: { title: string; text: string; cards: [key: string, title: string, text: string][] };
+  features?: { tag: string; cards: [key: string, title: string, text: string, isNew: boolean][] };
   library: { title: string; text: string; facts: Fact[] };
   sources: { title: string; text: string; rows: Fact[] };
   privacy: { title: string; text: string; facts: Fact[] };
@@ -119,7 +119,7 @@ export const texts: Record<Lang, Texts> = {
     footer: { license: "Tyba is free software under the GPL-3.0 license.", source: "Source code", docs: "Documentation", extensions: "Extensions", notes: "Release notes", security: "Report a security problem" },
   },
   pt: {
-    news: {"title": "Novidades", "text": "O que chegou nas últimas versões.", "cards": [["upcoming", "O que vem por aí", "Um calendário com os próximos episódios, capítulos e vídeos do que você segue, mesmo o que sai uma vez por mês."], ["translate", "Tradução no próprio aparelho", "Títulos, descrições e legendas. Com a tradução no aparelho, o texto não sai dele. Você escolhe o que traduzir, quem traduz e quando."], ["voice", "Fale em vez de digitar", "Dite nas caixas de texto. A voz é reconhecida no aparelho."], ["player", "Um player novo", "Legendas e áudio num painel só, com os seus idiomas primeiro. Cada série lembra as suas escolhas."], ["torrents", "Torrents", "Abra um link magnet e assista enquanto baixa. O Tyba avisa que o seu IP fica visível. Ainda não no iPhone."], ["uses", "Veja o que cada extensão faz", "Os endereços que ela acessa, o que usou nos últimos 30 dias e se está lenta ou falhando."]]},
+    features: {"tag": "Nova versão", "cards": [["upcoming", "Calendário de lançamentos", "Os episódios, capítulos e vídeos do que você segue aparecem por dia, inclusive o que sai uma vez por mês.", true], ["translate", "Tradução no aparelho", "Traduz títulos, descrições e legendas sem o texto sair do aparelho. Você escolhe o que traduzir e quando.", true], ["voice", "Ditado por voz", "Fale para preencher as caixas de texto. A voz é reconhecida no aparelho.", true], ["player", "Player", "Legendas e áudio ficam num painel só, com os seus idiomas primeiro. Cada série lembra as suas escolhas.", false], ["torrents", "Torrents", "Abre links magnet e toca enquanto baixa, com o aviso de que o seu IP fica visível. Não disponível no iPhone.", false], ["uses", "O que cada extensão usa", "Mostra os endereços que ela acessa, o que usou nos últimos 30 dias e se está lenta ou falhando.", true]]},
     title: "Tyba: tudo o que você segue, num só feed",
     description: "Um app gratuito e de código aberto para vídeos, lives, podcasts, quadrinhos, livros e audiolivros. Para Android, iOS, Linux, Windows e macOS, sem conta.",
     nav: { features: "Recursos", sources: "Fontes", download: "Baixar" },
