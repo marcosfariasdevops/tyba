@@ -89,6 +89,12 @@ class CopiesTest {
         assertEquals(emptyList(), members(a, b))
     }
 
+    @Test fun aPodcastEpisodeWithoutASeasonIsNoCopyOfALaterSeasonAlone() {
+        val a = series(animeA, ContentType.PODCAST, entry(animeA, "a21", 1.0, section = 2, type = ContentType.PODCAST))
+        val b = series(animeB, ContentType.PODCAST, entry(animeB, "b1", 1.0, type = ContentType.PODCAST))
+        assertEquals(emptyList(), members(a, b))
+    }
+
     @Test fun aNumberOnOneSideOnlyStaysAlone() {
         val a = series(mangaA, ContentType.COMIC, entry(mangaA, "a1", 1.0), entry(mangaA, "a2", 2.0))
         val b = series(mangaB, ContentType.COMIC, entry(mangaB, "b2", 2.0), entry(mangaB, "b9", 9.0))
