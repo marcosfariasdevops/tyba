@@ -88,6 +88,9 @@ public interface SubscriptionRepository {
     /** Shows or hides the pending entries of [sub] in the Inbox; they keep being recorded, and nothing is acknowledged. */
     public suspend fun setShowInInbox(sub: Subscription, shown: Boolean)
 
+    /** Shows [sub], and every other followed source of its work, in Upcoming, or hides it there. */
+    public suspend fun setShowInUpcoming(sub: Subscription, shown: Boolean)
+
     /** Sets or clears "always archive" for a subscription; only items published after now are archived (grill §5). */
     public suspend fun setAlwaysArchive(key: SubKey, on: Boolean)
 }
@@ -228,6 +231,7 @@ internal class RoomSubscriptionRepository(
             addedAtMillis = existing?.addedAtMillis ?: now,
             lastRefreshMillis = now,
             showInInbox = existing?.showInInbox ?: true,
+            showInUpcoming = existing?.showInUpcoming ?: true,
         )
         db.subscriptions().upsert(sub)
         rememberUrlId(db, clock, sub.memberKey, sub.url)
@@ -242,6 +246,8 @@ internal class RoomSubscriptionRepository(
         db.subscriptions().setShowInInbox(it.source, it.creatorId, shown)
         if (!shown) inbox.hidden(it.source, it.creatorId)
     }
+
+    override suspend fun setShowInUpcoming(sub: Subscription, shown: Boolean): Unit = onWork(sub.key) { db.subscriptions().setShowInUpcoming(it.source, it.creatorId, shown) }
 
     override suspend fun setAlwaysArchive(key: SubKey, on: Boolean) {
         val since = if (on) clock() else null

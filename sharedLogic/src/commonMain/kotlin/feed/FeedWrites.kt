@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ReleaseDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
@@ -24,6 +25,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.composeStoredFeedTexts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.composeNfc
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.ReleaseDates
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.releaseDate
 
 // why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
 private const val KNOWN_CHUNK: Int = 400
@@ -37,26 +40,30 @@ internal class FeedWrites(
     private val prefs: PrefStore,
     private val copies: Copies,
     private val inbox: InboxRecorder,
+    private val releaseDates: ReleaseDates,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) {
     /**
-     * The one write path for [fetched] feed items, their texts composed first ([composed]). In a single transaction it has five effects, in order:
+     * The one write path for [fetched] feed items, their texts composed first ([composed]). In a single transaction it has six effects, in order:
      * 1. upserts them into the feed, stamping new rows with [at] (or a synced baseline's time);
      * 2. appends the matching ones to every smart playlist ([collectSmart], docs/library.md);
      * 3. stores the upload gap of every channel in [fetched] ([storeUploadGaps]);
-     * 4. rebuilds the match groups of the media links in [fetched] ([Copies.rematchFor], docs/library.md);
-     * 5. records the Inbox events and completes the baseline of each follow in [checked] ([InboxRecorder]).
+     * 4. keeps the release dates of [fetched] and [releases] ([ReleaseDates], docs/library.md);
+     * 5. rebuilds the match groups of the media links in [fetched] ([Copies.rematchFor], docs/library.md);
+     * 6. records the Inbox events and completes the baseline of each follow in [checked] ([InboxRecorder]).
      * [alongside] runs last in the same transaction.
-     * Nothing is written when [fetched] is empty, [checked] is empty and there is no [alongside].
+     * [releases]: the dates the source listed beside [fetched], such as those of entries that cannot be opened.
+     * Nothing is written when [fetched], [checked] and [releases] are empty and there is no [alongside].
      */
     suspend fun store(
         fetched: List<FeedItem>,
         at: Long = clock(),
         checked: Set<SubKey> = emptySet(),
+        releases: List<ReleaseDate> = emptyList(),
         alongside: (suspend () -> Unit)? = null,
     ) {
-        if (fetched.isEmpty() && checked.isEmpty() && alongside == null) return
+        if (fetched.isEmpty() && checked.isEmpty() && releases.isEmpty() && alongside == null) return
         val items = fetched.map { it.composed() }
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
@@ -64,6 +71,7 @@ internal class FeedWrites(
                 upsert(items, at, snapshot)
                 collectSmart(items)
                 storeUploadGapsOf(items)
+                releaseDates.record(releases + items.mapNotNull { it.releaseDate() }, clock(), complete = checked)
                 copies.rematchFor(items)
                 inbox.record(items, at, checked, snapshot)
                 alongside?.invoke()
@@ -146,6 +154,9 @@ internal class FeedWrites(
     }
 
     private class UploadUpdate(val key: SubKey, val gap: Long?, val family: String?)
+
+    /** Keeps the release dates of everything in the feed; call before a prune, which would take them along. */
+    suspend fun storeAllReleaseDates(): Unit = releaseDates.recordFeed(clock())
 
     // why: after a round every gap is recomputed from the feed, which fills the columns after the upgrade and follows items the round pruned
     suspend fun storeAllUploadGaps() {

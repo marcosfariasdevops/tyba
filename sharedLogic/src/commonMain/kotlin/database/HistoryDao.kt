@@ -53,6 +53,10 @@ public interface HistoryDao {
     @Query("SELECT source, creatorId, MAX(lastWatchedAtMillis) AS lastWatchedAtMillis FROM history WHERE creatorId IS NOT NULL GROUP BY source, creatorId")
     public fun observeChannelWatches(): Flow<List<ChannelWatch>>
 
+    /** As [observeChannelWatches], by the series an entry is of. */
+    @Query("SELECT source, json_extract(episode, '$.seriesId') AS creatorId, MAX(lastWatchedAtMillis) AS lastWatchedAtMillis FROM history WHERE episode IS NOT NULL GROUP BY 1, 2")
+    public fun observeSeriesWatches(): Flow<List<ChannelWatch>>
+
     @Query("SELECT h.source, h.itemId, h.lastWatchedAtMillis FROM history h JOIN downloads d ON d.source = h.source AND d.itemId = h.itemId")
     public suspend fun downloadWatches(): List<DownloadWatch>
 

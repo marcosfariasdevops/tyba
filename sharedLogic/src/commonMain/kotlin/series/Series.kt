@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.matchPending
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookContentsEntry
@@ -13,13 +14,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ReleaseDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagsText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.Fetched
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.recordsHistory
@@ -33,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberSeriesIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.releaseDates
 
 /**
  * A series page's header (ADR 0019). [followed]: a SERIES subscription exists for it. [error]: series() failed and [series] is the
@@ -65,6 +70,12 @@ internal fun Page<Item>.withCachedSeriesRating(rating: ContentRating?, max: Cont
     )
 }
 
+/** With this many dated entries in its last section, a series tells its rhythm by itself. */
+private const val ENOUGH_RELEASES = 6
+
+/** How many sections before the last one a refresh reads from the cache for their release dates. */
+private const val EARLIER_SECTIONS = 3
+
 /**
  * The feed read of a followed series and the imported progress its entries settle (docs/library.md, docs/backup.md). The feed refresh and
  * [SeriesRepository] share it, so it is an internal collaborator, built by Koin in `repositoryModule`, rather than a repository member.
@@ -80,17 +91,32 @@ internal class SeriesFeed(
     private val tracking: TrackingRepository,
 ) {
     /**
-     * The feed items of a followed series: the first page of its last section (in [Series.sections] order), or none when it has no sections.
+     * What a refresh keeps of a followed series: the feed items of the first page of its last section (in [Series.sections] order), or none when it has no
+     * sections, and the release dates it can tell without another call ([releasesOf]).
      * [known]: the series when the caller has just read it, saving the call. Every item carries an [EntryRef], filled from the section when the source left it out.
      */
-    suspend fun items(rt: ExtensionRuntime, sub: Subscription, now: Long, known: Series? = null): List<FeedItem> {
+    suspend fun fetch(rt: ExtensionRuntime, sub: Subscription, now: Long, known: Series? = null): Fetched {
         val series = known ?: rt.series(sub.creatorId, languages.of(sub.source, sub.creatorId)).also { keepSeriesDetails(sub, it) }
-        val section = series.sections.lastOrNull() ?: return emptyList()
+        val section = series.sections.lastOrNull() ?: return Fetched()
         // why: the feed and its notifications only carry what can open; the series page still lists an unavailable chapter (API 1.29.0)
         val page = rt.section(series.id, section.id, languages = languages.of(sub.source, series.id, series.languages), seriesRating = series.contentRating)
         applyPendingSafely(sub.source, series.id, EntryRef(series.id, series.title, section.id, section.number), page.items)
-        return page.items.filter { it.unavailable == null }.map {
+        val items = page.items.filter { it.unavailable == null }.map {
             it.withEntry(EntryRef(series.id, series.title, section.id, section.number)).toFeedItem(sub, now).copy(creatorName = series.title)
+        }
+        return Fetched(items, releasesOf(sub, series, section, page))
+    }
+
+    /**
+     * The dated entries of [page], the first one of the last [section], the ones that cannot be opened included, since they tell the rhythm too. A section that
+     * has just begun has few of them, so the sections before it add what the cache has of them.
+     */
+    private suspend fun releasesOf(sub: Subscription, series: Series, section: Section, page: Page<Item>): List<ReleaseDate> {
+        val own = page.items.releaseDates(sub.key, section.number)
+        if (own.size >= ENOUGH_RELEASES) return own
+        return own + series.sections.dropLast(1).takeLast(EARLIER_SECTIONS).flatMap { earlier ->
+            val kept = sourceCalls.read(CacheEntry.section(sub.source, sub.creatorId, earlier.id))?.value?.items.orEmpty()
+            kept.releaseDates(sub.key, earlier.number)
         }
     }
 
@@ -113,8 +139,9 @@ internal class SeriesFeed(
             url = series.url.ifBlank { null } ?: sub.url,
             description = series.description?.takeIf { it.isNotBlank() } ?: sub.description,
             tags = if (series.genres.isEmpty()) sub.tags else tagsText(series.genres),
+            ongoing = series.ongoing ?: sub.ongoing,
         )
-        if (next != sub) db.subscriptions().setSeriesDetails(sub.source, sub.creatorId, next.name, next.avatar, next.url, next.description, next.tags)
+        if (next != sub) db.subscriptions().setSeriesDetails(sub.source, sub.creatorId, next.name, next.avatar, next.url, next.description, next.tags, next.ongoing)
     }
 
     /**

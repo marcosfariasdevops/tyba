@@ -2,8 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
 
 import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Query
 import androidx.room.Upsert
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FREQUENCY_OF_GAP
@@ -81,13 +83,20 @@ private const val ITEM_CATEGORY =
 
 private const val FEED_ROWS = "SELECT f.* FROM feed_items f WHERE "
 
+/** Whether the copy `o` of a matched item goes before its copy `m`. */
+private const val BETTER_COPY = "(o.preferred > m.preferred OR (o.preferred = m.preferred AND (o.source < m.source OR (o.source = m.source AND o.itemId < m.itemId))))"
+
 // why: one copy per matched video or entry (ADR 0006 and docs/library.md): a copy steps aside only for a better one that the picks keep too, or the
 // entry would be missing from the list; the shown copy is better than the others, which go by source and item id, as in the Inbox. The rules are not
 // asked again: an entry whose best copy they hide stays hidden. The Recent window is, or a copy from before it would take a newer one along. The
 // better copy takes the name `f` inside, so the same picks and window read it
 private const val SHOWN_COPY = " AND NOT EXISTS (SELECT 1 FROM feed_matches m JOIN feed_matches o ON o.groupKey = m.groupKey WHERE m.source = f.source AND m.itemId = f.itemId " +
-    "AND (o.preferred > m.preferred OR (o.preferred = m.preferred AND (o.source < m.source OR (o.source = m.source AND o.itemId < m.itemId)))) " +
+    "AND $BETTER_COPY " +
     "AND EXISTS (SELECT 1 FROM feed_items f WHERE f.source = o.source AND f.itemId = o.itemId AND "
+
+/** The follows of the rows `f` that Upcoming shows, of the sources left in it. */
+private const val UPCOMING_PICKS = "(:anySource OR f.source IN (:sources)) AND f.source NOT IN (:excludedSources) " +
+    "AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.showInUpcoming = 1)"
 
 internal const val FEED_WHERE = FEED_ROWS + FEED_PICKS + FEED_RULES + SHOWN_COPY + FEED_PICKS + "))"
 private const val FEED_BY_CHANNEL_CATEGORY = FEED_ROWS + FEED_PICKS + CHANNEL_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + CHANNEL_CATEGORY + "))"
@@ -140,6 +149,12 @@ internal const val TYPE_COUNTS = "SELECT f.source, f.creatorId, f.type, COUNT(*)
 
 /** One subscription's newest upload time in the feed, watched or not. */
 public data class SubscriptionNewestUpload(val source: String, val creatorId: String, val newestMillis: Long)
+
+/** A feed item that came out, with whether its history row says it was [opened] and [finished]. */
+public data class ReleasedItem(@Embedded val item: FeedItem, val opened: Boolean, val finished: Boolean)
+
+/** One of the age ratings the feed items of a follow have. */
+public data class FeedRating(val source: String, val creatorId: String, val contentRating: ContentRating?)
 
 /** One known upload's publish time, for the upload cadence. */
 public data class PublishedAt(val source: String, val creatorId: String, val publishedAtMillis: Long)
@@ -435,6 +450,27 @@ public interface FeedDao {
 
     @Query("SELECT publishedAtMillis FROM feed_items WHERE source = :source AND creatorId = :creatorId AND publishedAtMillis IS NOT NULL")
     public suspend fun publishedTimesOf(source: String, creatorId: String): List<Long>
+
+    /**
+     * The items published from [from] to before [until], newest first, one copy of each ([SHOWN_COPY]'s order) among the follows that Upcoming shows and the sources that
+     * [anySource], [sources] and [excludedSources] leave.
+     */
+    @Query(
+        "SELECT f.*, h.itemId IS NOT NULL AS opened, COALESCE(h.finished, 0) AS finished FROM feed_items f LEFT JOIN history h ON h.source = f.source AND h.itemId = f.itemId " +
+            "WHERE f.publishedAtMillis >= :from AND f.publishedAtMillis < :until AND " + UPCOMING_PICKS +
+            " AND NOT EXISTS (SELECT 1 FROM feed_matches m JOIN feed_matches o ON o.groupKey = m.groupKey WHERE m.source = f.source AND m.itemId = f.itemId AND " + BETTER_COPY +
+            " AND EXISTS (SELECT 1 FROM feed_items f WHERE f.source = o.source AND f.itemId = o.itemId AND " + UPCOMING_PICKS + ")) " +
+            "ORDER BY f.publishedAtMillis DESC, f.source, f.itemId",
+    )
+    public fun observeReleased(from: Long, until: Long, anySource: Boolean, sources: List<String>, excludedSources: List<String>): Flow<List<ReleasedItem>>
+
+    /** The items that their source dated after [now]. */
+    @Query("SELECT * FROM feed_items WHERE publishedAtMillis > :now")
+    public suspend fun announced(now: Long): List<FeedItem>
+
+    /** The ratings each follow has items of. */
+    @Query("SELECT DISTINCT source, creatorId, contentRating FROM feed_items")
+    public suspend fun ratings(): List<FeedRating>
 
     /** The count per content type of one subscription's feed items with the time of each type's newest item. */
     @Query(

@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RefreshLease
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ReleaseDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
@@ -96,14 +97,17 @@ internal class RefreshState {
     val updates: MutableStateFlow<UpdatesState> = MutableStateFlow(UpdatesState())
 }
 
+/** What a refresh read of a follow: its feed [items], and the [releases] its source dated beside them ([FeedWrites.store]). */
+internal class Fetched(val items: List<FeedItem> = emptyList(), val releases: List<ReleaseDate> = emptyList())
+
 internal class RefreshWrites(private val refresh: Refresh, private val roundAt: Long = refresh.clock()) {
-    private class RefreshRow(val sub: SubKey, val atMillis: Long, val error: String?, val items: List<FeedItem>, val alongside: (suspend () -> Unit)?)
+    private class RefreshRow(val sub: SubKey, val atMillis: Long, val error: String?, val fetched: Fetched, val alongside: (suspend () -> Unit)?)
 
     private val batch = WriteBatch<RefreshRow>(refresh.db, subscriptionOf = { it.sub }) { rows -> write(rows) }
     private var notifying: Set<SubKey>? = null
 
     /** [alongside] runs in the transaction that writes [fetched]. */
-    suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?, alongside: (suspend () -> Unit)? = null) = batch.add(RefreshRow(sub.key, refresh.clock(), error, fetched, alongside))
+    suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?, releases: List<ReleaseDate> = emptyList(), alongside: (suspend () -> Unit)? = null) = batch.add(RefreshRow(sub.key, refresh.clock(), error, Fetched(fetched, releases), alongside))
 
     /** Writes what is left and settles the round. */
     suspend fun flush() {
@@ -113,7 +117,7 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
 
     private suspend fun write(rows: List<RefreshRow>) {
         val channels = notifying ?: notifyingChannels().also { notifying = it }
-        val kept = rows.flatMap { it.items }
+        val kept = rows.flatMap { it.fetched.items }
         // why: one refresh at a time looks for what is new and stores it, or two that end at once would each announce their copy of one upload
         val fresh = refresh.writing.withLock {
             val fresh = if (channels.isEmpty()) emptyList() else refresh.copies.onlyFirstCopies(newUploadsAmong(kept, channels))
@@ -121,6 +125,7 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
                 kept,
                 at = roundAt,
                 checked = rows.filter { it.error == null }.mapTo(HashSet()) { it.sub },
+                releases = rows.flatMap { it.fetched.releases },
             ) {
                 for (r in rows) {
                     refresh.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
@@ -377,17 +382,17 @@ internal class Refresh(
             return "not subscribed"
         }
         rememberFailure(key, null, null)
-        var items = emptyList<FeedItem>()
+        var found = Fetched()
         var alongside: (suspend () -> Unit)? = null
         var cause: Throwable? = null
         val error = runCatchingExceptions {
             if (source == RSS_SOURCE) {
                 // why: the user asks for this one feed, so what an earlier round remembers of it does not answer
                 val fetched = rssFeeds.refresh(creatorId, collects = null)
-                items = fetched.items
+                found = Fetched(fetched.items)
                 alongside = fetched.alongside
             } else {
-                items = sourceCalls.callSource(source) { rt -> uploads.of(rt, sub) }
+                found = sourceCalls.callSource(source) { rt -> uploads.of(rt, sub) }
             }
             null
         }.getOrElse { e ->
@@ -398,7 +403,7 @@ internal class Refresh(
         if (lacksSetUp(cause)) return error
         val now = clock()
         RefreshWrites(this).run {
-            add(sub, items, cause?.storedError(now), alongside)
+            add(sub, found.items, cause?.storedError(now), found.releases, alongside)
             flush()
         }
         rememberFailure(key, error, cause)
@@ -428,7 +433,11 @@ internal class Refresh(
 
 // why: a round and a one-subscription refresh fetch uploads the same way; it holds nothing, so each makes its own
 private class Uploads(private val refresh: Refresh) {
-    suspend fun of(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> = if (sub.kind == SubscriptionKind.SERIES) refresh.seriesFeed.items(rt, sub, refresh.clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, refresh.clock()) }
+    suspend fun of(rt: ExtensionRuntime, sub: Subscription): Fetched = if (sub.kind == SubscriptionKind.SERIES) {
+        refresh.seriesFeed.fetch(rt, sub, refresh.clock())
+    } else {
+        Fetched(rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, refresh.clock()) })
+    }
 }
 
 // why: thrown out of forEachOfSource's callback to stop the rest of that source once its rate limit says wait
@@ -488,8 +497,8 @@ private class Round(
 
     private fun heavyProgress(): Map<String, RefreshProgress> = heavy.associateWith { s -> tallies[s]?.let { RefreshProgress(it.attempted, it.total) } ?: RefreshProgress(0, 0) }
 
-    private suspend fun ok(sub: Subscription, items: List<FeedItem>, alongside: (suspend () -> Unit)? = null) {
-        writes.add(sub, items, null, alongside)
+    private suspend fun ok(sub: Subscription, fetched: Fetched, alongside: (suspend () -> Unit)? = null) {
+        writes.add(sub, fetched.items, null, fetched.releases, alongside)
         refresh.rememberFailure(sub.key, null, null)
         lock.withLock { refreshed++ }
         advance(sub, 1, true)
@@ -549,7 +558,7 @@ private class Round(
                         runCatchingContained {
                             val fetched = refresh.rssFeeds.refresh(sub.creatorId, collects)
                             feeds.read(sub, fetched.bytes)
-                            ok(sub, fetched.items, fetched.alongside)
+                            ok(sub, Fetched(fetched.items), fetched.alongside)
                         }.onFailure { e ->
                             // why: as forEachOfSource does for the other sources of the round: an Error is logged and fails this subscription, and a VM failure leaves after that
                             if (e !is Exception) CrashReports.error("refresh", e)
@@ -572,7 +581,7 @@ private class Round(
     suspend fun result(): RefreshResult = lock.withLock { RefreshResult(refreshed, HashMap(failed), noExtension, plan.skipped) }
 
     private suspend fun refreshSource(source: String, group: List<Subscription>) {
-        var fetched = emptyList<FeedItem>()
+        var fetched = Fetched()
         var left = group.size
         val hearing = hearings.getValue(source)
         var call = 0
@@ -612,7 +621,7 @@ private class Round(
                         advance(sub, 1, null)
                     }
                 }
-                fetched = emptyList()
+                fetched = Fetched()
             }) { rt, sub ->
                 call = echo.ask()
                 fetched = uploads.of(rt, sub)
@@ -662,6 +671,7 @@ private class Round(
                 refresh.prefs.set(sourceStatsPref(source), refresh.prefs.prefValue(sourceStatsPref(source)).withCalls(refresh.pacers.drain(source), now))
             }
         }
+        refresh.feedWrites.storeAllReleaseDates()
         // why: a round where nothing was fetched (offline after a long break) must not age out the whole feed
         if (tallies.values.any { it.attempted > it.failed }) refresh.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
         refresh.mediaLinkRepository.rematchAll()
