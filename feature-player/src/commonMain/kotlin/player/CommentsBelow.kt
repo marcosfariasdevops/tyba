@@ -49,6 +49,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -160,7 +161,12 @@ fun CommentsBelow(
     onUseChapters: (Comment, List<Chapter>) -> Unit = { _, _ -> },
     onStopChapters: () -> Unit = {},
 ) {
-    val use = ChaptersUse(chapters, onUseChapters, onStopChapters)
+    val seekNow by rememberUpdatedState(onSeek)
+    val useNow by rememberUpdatedState(onUseChapters)
+    val stopNow by rememberUpdatedState(onStopChapters)
+    // why: the page recomposes on every tick of the position, and a new object here would compose every loaded comment again
+    val seek = remember { { millis: Long -> seekNow(millis) } }
+    val use = remember(chapters) { ChaptersUse(chapters, { c, list -> useNow(c, list) }, { stopNow() }) }
     val state by threads.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val prefetch = with(LocalDensity.current) { PREFETCH_DISTANCE.roundToPx() }
@@ -170,14 +176,14 @@ fun CommentsBelow(
     LaunchedEffect(threads, state.threads.size, end) {
         snapshotFlow { nearEnd }.filter { it }.collect { threads.nearEnd() }
     }
-    val context = LinkContext(item.source, item.sourceId)
+    val context = remember(item.source, item.sourceId) { LinkContext(item.source, item.sourceId) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         if (chapters != null) ChaptersBanner(chapters, onStopChapters)
         // why: the page recomposes on every tick of the position, and the sort is over every loaded comment
         val shown = remember(state.threads, order, offered) { orderThreads(state.threads, order, offered) }
         shown.forEach { t ->
             key(t.comment.id) {
-                ThreadView(t, context, links, item, onSeek, use, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
+                ThreadView(t, context, links, item, seek, use, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
             }
         }
         Footer(

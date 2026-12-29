@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
@@ -99,6 +100,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.hasDuration
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.LARGE_TEXT
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ThumbnailVariantsScreen
@@ -106,10 +108,13 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_about
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_play_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_artist
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_audio_only
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_author
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_later_short
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_original_file
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_queue_short
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_rate
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_thumbnail
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_disliked
@@ -249,9 +254,75 @@ private class MenuActions(
 /** The header and [groups] of an item's menu, which its column sets apart. */
 @Composable
 private fun ItemMenuBody(item: PlayItem, creator: String?, blurred: Boolean, groups: List<List<MenuLine>>, actions: MenuActions) {
-    MenuGroup(0, groups.size + 1) { MenuHeader(item, creator, blurred) }
-    groups.forEachIndexed { i, lines ->
-        MenuGroup(i + 1, groups.size + 1) { lines.forEachIndexed { n, line -> MenuLineItem(line, item, MenuDefaults.itemShape(n, lines.size).shape, actions) } }
+    // why: a row of one or two tiles reads worse than the rows of a list, so fewer stay in their groups
+    val quick = groups.flatten().filter { it.quick }.takeIf { it.size >= QUICK_FROM }.orEmpty()
+    val rest = groups.map { it - quick.toSet() }.filter { it.isNotEmpty() }
+    MenuGroup(0, rest.size + 1) { MenuHeader(item, creator, blurred) }
+    if (quick.isNotEmpty()) QuickActions(quick, item, actions)
+    rest.forEachIndexed { i, lines ->
+        MenuGroup(i + 1, rest.size + 1) { lines.forEachIndexed { n, line -> MenuLineItem(line, item, MenuDefaults.itemShape(n, lines.size).shape, actions) } }
+    }
+}
+
+/** The fewest of an item's most used actions that are drawn as tiles. */
+private const val QUICK_FROM = 3
+
+/** The actions used most on an item, which its menu has as tiles over its rows. */
+private val MenuLine.quick: Boolean
+    get() = when (this) {
+        is MenuLine.Downloads -> true
+
+        is MenuLine.Offer ->
+            action is ItemOffer.PlayNext || action is ItemOffer.Queue || action is ItemOffer.Download ||
+                (action is ItemOffer.Builtin && action.playlist == BuiltinPlaylist.WATCH_LATER)
+
+        else -> false
+    }
+
+@Composable
+private fun QuickActions(lines: List<MenuLine>, item: PlayItem, actions: MenuActions) {
+    // why: as on the page, large text leaves no room for a whole word in a fourth of the width
+    val perRow = if (LocalDensity.current.fontScale >= LARGE_TEXT) 2 else lines.size
+    Column(verticalArrangement = Arrangement.spacedBy(TileGap)) {
+        lines.chunked(perRow).forEach { row ->
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(TileGap)) {
+                row.forEachIndexed { i, line -> QuickTile(line, item, TileSlot(Modifier.weight(1f), tileShape(i, row.size)), actions) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickTile(line: MenuLine, item: PlayItem, slot: TileSlot, actions: MenuActions) {
+    if (line is MenuLine.Downloads) {
+        DownloadTile(line, item, slot, actions)
+    } else if (line is MenuLine.Offer) {
+        val offer = line.action
+        val (label, icon) = offerLook(offer, item.type)
+        val on = (offer is ItemOffer.Queue && offer.on) || (offer is ItemOffer.Builtin && offer.on)
+        ActionTile(icon, stringResource(offer.short), stringResource(label), slot, { actions.run { actions.offer(offer) } }, on = on, enabled = offer !is ItemOffer.Download || offer.enabled)
+    }
+}
+
+private val ItemOffer.short: StringResource
+    get() = when (this) {
+        ItemOffer.PlayNext -> CoreRes.string.feed_play_next
+        is ItemOffer.Queue -> CoreRes.string.item_menu_queue_short
+        is ItemOffer.Builtin -> CoreRes.string.item_menu_later_short
+        else -> CoreRes.string.dlmenu_download
+    }
+
+/** The tile of a download with a format to choose, which opens the two. */
+@Composable
+private fun DownloadTile(line: MenuLine.Downloads, item: PlayItem, slot: TileSlot, actions: MenuActions) = Box(slot.modifier) {
+    var open by remember { mutableStateOf(false) }
+    val label = stringResource(CoreRes.string.dlmenu_download)
+    ActionTile(Icons.Default.Download, label, label, TileSlot(Modifier, slot.shape), { open = true })
+    DropdownMenu(open, { open = false }) {
+        // why: a song or a podcast often has no picture, so its whole download is not called a video
+        val (whole, icon) = if (item.type.heard) CoreRes.string.item_menu_original_file to Icons.Outlined.AudioFile else CoreRes.string.type_video to Icons.Default.Videocam
+        MenuItem(stringResource(whole), icon, MenuDefaults.leadingItemShape, enabled = line.video.enabled) { actions.run { actions.offer(line.video) } }
+        MenuItem(stringResource(CoreRes.string.item_menu_audio_only), Icons.Default.Headphones, MenuDefaults.trailingItemShape, enabled = line.audio.enabled) { actions.run { actions.offer(line.audio) } }
     }
 }
 

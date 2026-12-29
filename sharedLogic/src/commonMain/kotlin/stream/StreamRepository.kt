@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaybackHint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
@@ -127,6 +128,9 @@ import okio.Path
 import okio.Path.Companion.toPath
 import kotlin.time.TimeSource
 
+/** What to tell a source that is asked for streams, once [Detail] is known where it is asked first. */
+public typealias PlaybackAsk = suspend (Detail?) -> PlaybackHint
+
 /**
  * Streams and what plays beside them (docs/player.md): what an item plays (a finished download, an RSS enclosure or the extension's streams),
  * the comments, live chat and time-synced comments an item offers, skip segments from extensions, SponsorBlock and AniSkip,
@@ -140,8 +144,9 @@ public interface StreamRepository {
      * [forDownload]: skips local media and parts and asks for the item's own streams, as the downloader always did.
      * [later]: where a detail that is slower than the streams goes on, when the item can play without it (docs/player.md, "Pipeline"); the answer then has
      * no detail and carries [ResolvedMedia.later]. Null: the answer waits for the detail.
+     * [playback]: what the source is told before its streams are asked for; null for a download.
      */
-    public suspend fun resolveMedia(item: PlayItem, part: Int? = null, reuse: Detail? = null, forDownload: Boolean = false, later: CoroutineScope? = null): ResolvedMedia
+    public suspend fun resolveMedia(item: PlayItem, part: Int? = null, reuse: Detail? = null, forDownload: Boolean = false, later: CoroutineScope? = null, playback: PlaybackAsk? = null): ResolvedMedia
 
     /** [item] with the address this device has for it, when it came without one: other people never send the link of a torrent (docs/torrents.md). */
     public suspend fun located(item: PlayItem): PlayItem
@@ -304,18 +309,18 @@ public class RoomStreamRepository(
 
     override suspend fun located(item: PlayItem): PlayItem = if (item.source == TORRENT_SOURCE && item.url.isEmpty()) item.copy(url = torrents.link(item.itemId).orEmpty()) else item
 
-    override suspend fun resolveMedia(item: PlayItem, part: Int?, reuse: Detail?, forDownload: Boolean, later: CoroutineScope?): ResolvedMedia {
+    override suspend fun resolveMedia(item: PlayItem, part: Int?, reuse: Detail?, forDownload: Boolean, later: CoroutineScope?, playback: PlaybackAsk?): ResolvedMedia {
         if (!forDownload) localAudiobookMedia(item, part)?.let { return it }
         val local = if (forDownload) null else localMedia(item.source, item.itemId)
         if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
         if (item.source == RSS_SOURCE) return if (forDownload) podcastDownload(item) else ResolvedMedia(null, podcastStreams(item), null, null)
         if (item.source == TORRENT_SOURCE && !forDownload) return torrents.open(item.itemId, item.url)
         if (!forDownload) sourceCalls.play(item.source, item.itemId)?.let { return it }
-        return if (forDownload || part != null || reuse != null || !takesTwoCalls(item)) detailFirst(item, part, reuse, forDownload) else besideDetail(item, later?.takeIf { playsAlone(item) })
+        return if (forDownload || part != null || reuse != null || !takesTwoCalls(item)) detailFirst(item, part, reuse, forDownload, playback) else besideDetail(item, later?.takeIf { playsAlone(item) }, playback)
     }
 
     /** Asks the source for the detail, then for the streams of what the detail says to play; [own] saves the second ask for an item without parts. */
-    private suspend fun detailFirst(item: PlayItem, part: Int?, reuse: Detail?, forDownload: Boolean, own: OwnAsk? = null): ResolvedMedia {
+    private suspend fun detailFirst(item: PlayItem, part: Int?, reuse: Detail?, forDownload: Boolean, playback: PlaybackAsk?, own: OwnAsk? = null): ResolvedMedia {
         // why: only a source's output is gated; finished downloads and transcripts are the app's own files and come from the branches of resolveMedia
         return sourceCalls.callSource(item.source, item.sourceId) {
             // why: user-triggered; the detail only adds chapters and metadata, so what the source throws for it is a missing detail, not a failed play; a cancellation is not caught
@@ -328,14 +333,14 @@ public class RoomStreamRepository(
             if (forDownload || parts.isEmpty()) {
                 // why: callSource runs this again through a peer after a block, where the streams asked for on the blocked way say nothing
                 val given = own?.take()?.orAskAgain()
-                val streams = given ?: it.streams(item.itemId).fromSource(item.source)
+                val streams = given ?: it.streams(item.itemId, playback?.invoke(d)).fromSource(item.source)
                 ResolvedMedia(d, sourceCalls.streamsWithWebViewHeaders(item.source, streams), null, null)
             } else {
                 own?.end()
                 // why: docs/library.md, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
                 if (part == null) pullProgress(it, item, parts)
                 val i = part ?: parts.map { p -> p.id }.let { ids -> history.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
-                val streams = it.streams(parts[i].id).fromSource(item.source)
+                val streams = it.streams(parts[i].id, playback?.invoke(d)).fromSource(item.source)
                 ResolvedMedia(d, sourceCalls.streamsWithWebViewHeaders(item.source, streams), i, null)
             }
         }
@@ -345,11 +350,11 @@ public class RoomStreamRepository(
      * [detailFirst] with the item's own streams asked for at the same time, each call in a runtime of its own, as one runtime takes one call at a time. With
      * [later], streams that are there [OwnStreams.graceMillis] before the detail are the answer, and the rest goes on in that scope.
      */
-    private suspend fun besideDetail(item: PlayItem, later: CoroutineScope?, dispatcher: CoroutineDispatcher = Dispatchers.Default): ResolvedMedia = coroutineScope {
+    private suspend fun besideDetail(item: PlayItem, later: CoroutineScope?, playback: PlaybackAsk?, dispatcher: CoroutineDispatcher = Dispatchers.Default): ResolvedMedia = coroutineScope {
         val scope = later ?: this
         // why: opening a runtime checks its signature, so the second one opens off the caller's thread, the main one for the player
-        val own = OwnAsk(scope, dispatcher) { ownStreams(item) }
-        val whole = scope.async { runCatchingExceptions { detailFirst(item, part = null, reuse = null, forDownload = false, own) } }
+        val own = OwnAsk(scope, dispatcher) { ownStreams(item, playback) }
+        val whole = scope.async { runCatchingExceptions { detailFirst(item, part = null, reuse = null, forDownload = false, playback, own) } }
         whole.invokeOnCompletion { own.detailAsked.complete(Unit) }
         var goesOn = false
         try {
@@ -381,14 +386,14 @@ public class RoomStreamRepository(
         }
     }
 
-    private suspend fun ownStreams(item: PlayItem): OwnStreams {
+    private suspend fun ownStreams(item: PlayItem, playback: PlaybackAsk?): OwnStreams {
         val start = TimeSource.Monotonic.markNow()
         // why: not callSource, so a block here moves the source to no peer: the call behind the detail does, and asks for both again there
         var openMillis = 0L
         val answer = runCatchingContained {
             val opened = sourceCalls.open(item.source, item.sourceId) ?: throw sourceCalls.absence(item.source)
             openMillis = start.elapsedNow().inWholeMilliseconds
-            opened.use { it.streams(item.itemId) }.fromSource(item.source)
+            opened.use { it.streams(item.itemId, playback?.invoke(null)) }.fromSource(item.source)
         }
         return OwnStreams(answer, atOnce = start.elapsedNow().inWholeMilliseconds < ASK_AGAIN_WITHIN_MILLIS, openMillis)
     }

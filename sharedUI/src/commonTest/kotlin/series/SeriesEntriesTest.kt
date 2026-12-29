@@ -259,15 +259,15 @@ globalThis.extension = {
         onNode(hasText("1 selected")).assertExists()
     }
 
-    @Test fun aWidePageHasItsToolsInTheBarAndItsFiltersInView() = runComposeUiTest(1300, 1000) {
+    @Test fun aWidePageHasItsToolsInTheHeadingAndItsFiltersInView() = runComposeUiTest(1300, 1000) {
         history(1, finished = true)
         val lib = seededGraph()
         setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute(SRC, "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) } }
         waitFor(chapter(1))
         waitFor(hasTestTag("entry-unfinished"))
         val shelf = onNodeWithTag("volume-shelf").getBoundsInRoot()
-        for (tag in listOf("volume-tools", "volume-sort")) assertTrue(onNodeWithTag(tag).getBoundsInRoot().bottom <= shelf.top, tag)
-        assertTrue(onNode(hasContentDescription("Volume options")).getBoundsInRoot().bottom <= shelf.top)
+        for (tag in listOf("volume-tools", "volume-sort")) assertTrue(onNodeWithTag(tag).getBoundsInRoot().top >= shelf.bottom, tag)
+        assertTrue(onNode(hasContentDescription("Volume options")).getBoundsInRoot().top >= shelf.bottom)
         waitFor(hasText("Download volume") and hasClickAction())
         onNodeWithTag("entry-unfinished").performClick()
         waitGone(chapter(1))
@@ -435,8 +435,12 @@ globalThis.extension = {
     @Test fun aShortShelfIsOnlyARow() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         onNodeWithTag("volume-shelf").assertExists()
+        onNodeWithTag("group-organize").assertExists()
         onNode(hasContentDescription("Volume options")).performClick()
-        waitFor(hasTestTag("volume-organize"))
+        waitFor(hasTestTag("volume-menu-new"))
+        // why: the heading's buttons have the download and Organize, so the menu repeats neither
+        onNodeWithTag("volume-organize").assertDoesNotExist()
+        onNodeWithTag("volume-download").assertDoesNotExist()
         onNodeWithTag("volume-see-all").assertDoesNotExist()
     }
 

@@ -7,6 +7,8 @@
     <string name="detail_watch_again">重新观看</string>
     <string name="detail_listen_again">重新收听</string>
     <string name="detail_read">阅读</string>
+    <string name="detail_alerts">提醒</string>
+    <string name="detail_save_short">收藏</string>
     <string name="detail_save">加入媒体库</string>
     <string name="detail_follow">关注</string>
     <string name="detail_following">已关注</string>

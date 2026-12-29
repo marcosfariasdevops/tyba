@@ -19,6 +19,9 @@ public val MusicAudioOnlyPref: Pref<Boolean> = boolPref(MUSIC_AUDIO_ONLY_SETTING
 public val AutoplayPref: Pref<Boolean> = boolPref(AUTOPLAY_SETTING, PrefScope.SYNCED, true)
 public val SubtitlesLanguagePref: Pref<String> = stringPref(SUBTITLES_SETTING, PrefScope.SYNCED)
 
+/** Whether the subtitles of a language the user reads, when it has several, are listed open; on by default. */
+public val OpenSubtitleGroupsPref: Pref<Boolean> = boolPref("player.openSubtitleGroups", PrefScope.SYNCED, true)
+
 /** Skips quiet stretches while playing; off by default. */
 public val SkipSilencePref: Pref<Boolean> = boolPref(SKIP_SILENCE_SETTING, PrefScope.SYNCED, false)
 
@@ -51,6 +54,8 @@ public data class PlaybackPrefs(
     val seriesSubtitles: String? = null,
     /** The part of [savedAudio] picked in the item's series; null: none was. */
     val seriesAudio: String? = null,
+    /** Which captions of [seriesSubtitles] were picked there; null: none were. */
+    val seriesSubtitleTrack: String? = null,
 )
 
 /** The playback settings that apply now, those picked in [series] first; [metered]: the Data saver qualities win over the usual ones and the series'. */
@@ -67,5 +72,6 @@ public suspend fun PrefStore.playbackPrefs(metered: Boolean, series: SeriesKey?)
         series?.let { prefValue(seriesSpeedPref(it)) } ?: prefValue(SpeedPref),
         series?.let { prefValue(seriesSubtitlesPref(it)) },
         seriesAudio,
+        series?.let { prefValue(seriesSubtitleTrackPref(it)) },
     )
 }

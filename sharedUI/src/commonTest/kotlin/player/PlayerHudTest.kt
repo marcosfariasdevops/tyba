@@ -48,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OpenSubtitleGroupsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExpandedPlayer
@@ -84,10 +85,15 @@ class PlayerHudTest : UiTest() {
         durationMillis: Long = 600_000L,
         fontScale: Float = 1f,
         languages: String = "",
+        tracks: List<Track> = listOf(Track("en", "English", "en"), Track("pt", "Portuguese", "pt")),
+        openGroups: Boolean = true,
         block: ComposeUiTest.() -> Unit,
     ) = runComposeUiTest(widthDp, heightDp) {
         val graph = testGraph()
-        runBlocking { graph.prefs.set(KeptLanguagesPref, languages) }
+        runBlocking {
+            graph.prefs.set(KeptLanguagesPref, languages)
+            graph.prefs.set(OpenSubtitleGroupsPref, openGroups)
+        }
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
                 PlayerTestHost(graph, desktop = true) { base ->
@@ -114,7 +120,7 @@ class PlayerHudTest : UiTest() {
                                 positionMillis = 90_000L,
                                 durationMillis = durationMillis,
                                 bufferedMillis = 300_000L,
-                                subtitleTracks = listOf(Track("en", "English", "en"), Track("pt", "Portuguese", "pt")),
+                                subtitleTracks = tracks,
                             )
                         }
                         if (fullscreen) hostUi.platform.windowMode.setFullscreen(true)
@@ -546,5 +552,36 @@ class PlayerHudTest : UiTest() {
         ui.controller.selectSubtitle("pt")
         waitForIdle()
         onNode(hasTestTag("language-flag-BR") and hasAnyAncestor(hasTestTag("hud-picker-tracks")), useUnmergedTree = true).assertExists()
+    }
+
+    private val twoPortuguese = listOf(Track("en", null, "en"), Track("p1", null, "pt"), Track("p2", "Signs", "pt"))
+
+    private fun ComposeUiTest.openSubtitles() {
+        press("hud-picker-tracks")
+        waitUntil { onAllNodesWithText("Portuguese").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun aLanguageWithSeveralSubtitlesIsAGroupThatCloses() = openPlayer(1300, 900, languages = "pt", tracks = twoPortuguese) {
+        openSubtitles()
+        onNodeWithText("2 subtitles").assertExists()
+        onNodeWithText("Subtitle 1").assertExists()
+        onNodeWithText("Signs").assertExists()
+        pressText("Portuguese")
+        onNodeWithText("Subtitle 1").assertDoesNotExist()
+    }
+
+    @Test fun aClosedGroupSaysWhichSubtitleIsInUse() = openPlayer(1300, 900, languages = "pt", tracks = twoPortuguese, openGroups = false) {
+        ui.controller.selectSubtitle("p2")
+        openSubtitles()
+        onNodeWithText("Subtitle 1").assertDoesNotExist()
+        onNodeWithText("2 subtitles · Signs in use").assertExists()
+        pressText("Portuguese")
+        onNodeWithText("Subtitle 1").assertExists()
+    }
+
+    @Test fun aGroupInALanguageNotReadStartsClosed() = openPlayer(1300, 900, languages = "en", tracks = twoPortuguese) {
+        openSubtitles()
+        onNodeWithText("2 subtitles").assertExists()
+        onNodeWithText("Subtitle 1").assertDoesNotExist()
     }
 }
