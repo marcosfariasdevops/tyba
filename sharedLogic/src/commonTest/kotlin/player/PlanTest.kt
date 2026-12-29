@@ -81,6 +81,16 @@ class PlanTest {
         assertEquals("en", go(prefs(saved = "ja"), sys = "de").audioLanguage) // then original
     }
 
+    @Test fun theCaptionLanguagesWantedStartWithThePick() {
+        val read = listOf("de", "en")
+        assertEquals(listOf("fr", "de", "en"), captionLanguages(prefs(last = "fr"), "pt-BR", read))
+        assertEquals(listOf("es", "de", "en"), captionLanguages(prefs(captions = "es", last = "fr"), "pt-BR", read))
+        assertEquals(listOf("pt-BR", "de", "en"), captionLanguages(prefs(captions = APP_LANGUAGE), "pt-BR", read))
+        assertEquals(listOf("it", "de", "en"), captionLanguages(prefs(captions = "es").copy(seriesSubtitles = "it"), "pt-BR", read))
+        // why: captions off are "", which no track is in
+        assertEquals(read, captionLanguages(prefs(), "pt-BR", read))
+    }
+
     @Test fun captionsUnsetCarriesLast() {
         assertEquals("fr", go(prefs(last = "fr")).subtitleLanguage)
         assertEquals("", go(prefs()).subtitleLanguage)

@@ -37,6 +37,9 @@ internal fun titled(item: PlayItem, detail: Detail?, partIndex: Int?): PlayItem 
 /** Whether [prefs] ask for [item]'s sound alone; [detail] may tell that it is music. */
 internal fun wantsAudioOnly(item: PlayItem, detail: Detail?, prefs: PlaybackPrefs): Boolean = prefs.audioOnly || (isMusic(item, detail) && prefs.musicAudioOnly)
 
+/** The languages captions are wanted in under [prefs], the one that would show first and then those the user reads ([read]). */
+internal fun captionLanguages(prefs: PlaybackPrefs, sysLang: String, read: List<String>): List<String> = listOf(prefs.seriesSubtitles ?: prefs.captions?.let { if (it == APP_LANGUAGE) sysLang else it } ?: prefs.lastSubtitles).filter { it.isNotEmpty() } + read
+
 /** Turns what an item resolved to and the user's prefs into the source to load and the choices around it. Pure. */
 public fun plan(
     item: PlayItem,

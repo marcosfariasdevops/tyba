@@ -340,7 +340,7 @@ public class PlayerController internal constructor(
         }
     }
 
-    private suspend fun prepared(subs: List<Subtitle>, headers: Map<String, String>): List<Subtitle> = prepareSubtitles(subs, headers, engine.subtitleFormats, http, subtitleDir, io = ioDispatcher)
+    private suspend fun prepared(subs: List<Subtitle>, headers: Map<String, String>, first: List<String> = emptyList()): List<Subtitle> = prepareSubtitles(subs, headers, engine.subtitleFormats, http, subtitleDir, io = ioDispatcher, first = first)
 
     private fun updateNavigation() {
         val (previous, next) = if (_nowPlaying.value?.clip == true) false to false else navigation.buttons(_nowPlaying.value)
@@ -645,10 +645,11 @@ public class PlayerController internal constructor(
             lateDetail = r.later?.let(::LateDetail)
             index = r.partIndex
             r.arriving?.let(::follow)
-            val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles + r.arriving?.subtitles().orEmpty(), r.streams.playerHeaders))
-            r.arriving?.arrival?.value?.failure?.let { throw it }
             // why: a clip is watched where its picture would be, so it has one whatever the player is set to
             val playback = prefs.playbackPrefs(device.metered.value, seriesKey(item, r.detail)).let { if (from.clip) it.copy(audioOnly = false, musicAudioOnly = false) else it }
+            val wanted = captionLanguages(playback, systemLanguage(), keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), systemLanguage()))
+            val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles + r.arriving?.subtitles().orEmpty(), r.streams.playerHeaders, wanted))
+            r.arriving?.arrival?.value?.failure?.let { throw it }
             val part = r.detail?.parts?.getOrNull(index ?: -1)
             val start = from.startMillis ?: if (part != null) history.resumePartPosition(item, part.id) else history.resumePosition(item)
             val p = plan(item, r.copy(streams = streams), playback, systemLanguage(), start, translatedLabel)
