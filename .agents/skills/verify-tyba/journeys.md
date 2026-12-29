@@ -1,6 +1,6 @@
 # Drive
 
-A journey is a text file with one command per line. `#` starts a comment, and so does ` #` after a command. Optional header lines come first: `size phone|tablet|desktop` (default desktop: 1440×900; phone is 411×891 at 2x) and `seed showcase|showcase+bulk|showcase+chapter|empty` (default showcase; `showcase+bulk` adds 600 feed uploads for a long scroll; `showcase+chapter` adds a finished 3-page download of Fixture Comic chapter 1, for the offline reader; `empty` seeds nothing). Every action waits up to 5 s for its target and fails the run if the target never appears.
+A journey is a text file with one command per line. `#` starts a comment, and so does ` #` after a command. Optional header lines come first: `size phone|tablet|desktop` (default desktop: 1440×900; phone is 411×891 at 2x) and `seed showcase|showcase+bulk|showcase+chapter|empty|first-run` (default showcase; `showcase+bulk` adds 600 feed uploads for a long scroll; `showcase+chapter` adds a finished 3-page download of Fixture Comic chapter 1, for the offline reader; `empty` seeds nothing; `first-run` is a new library that opens with the introduction and shows the one-time hints, with an offline stand-in for the official repo, `OfflineOfficialRepo` in `testing`, that offers fake-channel). Every action waits up to 5 s for its target and fails the run if the target never appears.
 
 | Command | Does |
 |---|---|

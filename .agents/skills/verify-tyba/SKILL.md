@@ -60,4 +60,4 @@ Live, real window (run in the background; it stays in the foreground while the w
 | `scripts/journey.sh` | `journey.sh <file.journey> [run-name]`. Exit 0 on pass, 1 on a failed step or build, 2 on usage. Prints the transcript and the evidence dir |
 | `scripts/sql.py` | `python3 -I sql.py <run-dir or .db> "<SELECT …>"`. Read-only, tab-separated with a header row |
 | `scripts/live.sh` | `live.sh start|doctor|stop <name>`, and `live.sh shot <name> <label>` |
-| `journeys/*.journey` | Starter journeys (30), mapped to feature files in `features/README.md`; the `perf-*` ones are described under Evidence |
+| `journeys/*.journey` | Starter journeys (31), mapped to feature files in `features/README.md`; the `perf-*` ones are described under Evidence |
