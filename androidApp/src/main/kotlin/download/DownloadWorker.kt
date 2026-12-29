@@ -6,9 +6,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.MainActivity
@@ -18,12 +20,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 
@@ -42,6 +47,17 @@ internal data class DownloadState(val running: List<DownloadEntry>, val pending:
 // why: the gate never completes, so it is combined before takeWhile, which ends the worker once nothing is pending
 internal fun downloadStates(running: Flow<List<DownloadEntry>>, pending: Flow<Boolean>, sharing: Flow<Boolean>, gates: Flow<ContentGate>): Flow<DownloadState> = combine(running, pending, sharing, gates, ::DownloadState).takeWhile { it.pending }
 
+/**
+ * Runs [work], the worker's own, and calls [stopSharing] when it is cancelled because the system's time limit for its service ran out, which [stopReason] says.
+ */
+// why: without the service sharing would go on with no notification, and so no way to stop it from there (docs/torrents.md)
+internal suspend fun <T> endingSharingAtTimeLimit(stopReason: () -> Int, stopSharing: suspend () -> Unit, work: suspend () -> T): T = try {
+    work()
+} catch (e: CancellationException) {
+    if (stopReason() == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT) withContext(NonCancellable) { stopSharing() }
+    throw e
+}
+
 @OptIn(FlowPreview::class)
 class DownloadWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params),
@@ -54,9 +70,14 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
         val gates = get<ContentGatekeeper>().contentGate()
         setForeground(info(emptyList(), false))
         // why: sample throttles to one notification update per second
-        downloadStates(m.running(), m.pending(), torrents.sharing.map { it.isNotEmpty() }, gates).sample(1000).collect { setForeground(info(it.running, it.sharing, it.gate)) }
+        endingSharingAtTimeLimit(::whyStopped, { torrents.stopSharing() }) {
+            downloadStates(m.running(), m.pending(), torrents.sharing.map { it.isNotEmpty() }, gates).sample(1000).collect { setForeground(info(it.running, it.sharing, it.gate)) }
+        }
         return Result.success()
     }
+
+    // why: Android 11 and older give no reason, and have no such limit
+    private fun whyStopped(): Int = if (Build.VERSION.SDK_INT >= 31) stopReason else WorkInfo.STOP_REASON_NOT_STOPPED
 
     override suspend fun getForegroundInfo(): ForegroundInfo = info(emptyList(), false)
 

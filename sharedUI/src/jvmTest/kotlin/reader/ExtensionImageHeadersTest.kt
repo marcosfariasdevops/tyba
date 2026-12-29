@@ -292,6 +292,19 @@ class ExtensionImageHeadersTest {
         assertTrue(lookups.none { names -> names.any { it.equals("Cookie", true) || it.equals("User-Agent", true) } })
     }
 
+    @Test fun aPictureThatMovedFromHttpsToHttpIsRefused() = runTest {
+        val asked = mutableListOf<String>()
+        val http = HttpClient(
+            MockEngine { req ->
+                asked += req.url.toString()
+                respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "http://example.org/b.png"))
+            },
+        )
+        val client = SessionSafeNetworkClient(http) { _, _, _ -> emptyMap() }
+        assertFailsWith<IOException> { client.executeRequest(NetworkRequest("https://example.org/a.png")) { } }
+        assertEquals(listOf("https://example.org/a.png"), asked)
+    }
+
     // why: Coil keeps what it reads in its disk cache, where half a picture would stay
     @Test fun aPictureThatBrokeOffIsNotKept() = runTest {
         val client = SessionSafeNetworkClient(HttpClient(brokenBodyEngine())) { _, _, _ -> emptyMap() }

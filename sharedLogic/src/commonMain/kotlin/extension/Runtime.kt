@@ -625,7 +625,11 @@ public interface ExtensionRuntime : AutoCloseable {
                     asyncFunction("fetch") { args ->
                         hostFailures.tracked {
                             val response = guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String))
-                            ChallengeDetector.detect(ext.manifest.id, response)?.let { throw it }
+                            ChallengeDetector.detect(ext.manifest.id, response)?.let {
+                                pacers.challenged(ext.manifest.id, it.kind, it.url)
+                                throw it
+                            }
+                            if (response.status < 400) pacers.challenged(ext.manifest.id, null)
                             responses.put(lenientJson.encodeToString(response))
                         }
                     }

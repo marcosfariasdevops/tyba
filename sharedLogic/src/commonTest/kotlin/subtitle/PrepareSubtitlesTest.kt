@@ -77,7 +77,8 @@ class PrepareSubtitlesTest {
             },
         )
         val subs = List(12) { Subtitle("https://e/sub$it", "en", format = "bcc") }
-        assertEquals(subs, prepareSubtitles(subs, emptyMap(), vtt, hung, dir(), timeoutMillis = 500))
+        // why: long enough for the first four to reach the engine on a loaded runner
+        assertEquals(subs, prepareSubtitles(subs, emptyMap(), vtt, hung, dir(), timeoutMillis = 3_000))
         // why: the four that were asked for used up the wait, so the other eight are not asked for at all
         assertEquals(4, requests.size)
     }

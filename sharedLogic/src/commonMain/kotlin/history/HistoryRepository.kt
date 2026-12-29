@@ -47,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.HistoryWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.ListedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.finishedElsewhere
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workMarks
@@ -317,14 +318,15 @@ public class RoomHistoryRepository(
             tx.immediateTransaction {
                 val finished = mutableSetOf<ItemKey>()
                 val copied = mutableSetOf<SubKey>()
+                val history = HistoryWrites(db)
                 items.forEachIndexed { i, item ->
                     val row = db.history().get(item.source, item.itemId)
                     if (row?.finished != true) finished += ItemKey(item.source, item.itemId)
                     // why: a series continues after the entry finished last, so entries marked together keep the order they were given in
                     val entry = watchedRow(item, row, now + i).copy(deviceId = id, deviceName = name)
-                    db.history().upsert(entry)
+                    history.upsert(entry)
                     consumeInbox(db, entry.source, entry.itemId, item.entry ?: entry.entry, entry.lastWatchedAtMillis)
-                    shareHistoryWithCopies(entry, db) { source, seriesId -> copied += SubKey(source, seriesId) }
+                    shareHistoryWithCopies(entry, db, { source, seriesId -> copied += SubKey(source, seriesId) }, history)
                 }
                 val works = items.filter { it.entry != null }.groupBy { SubKey(it.source, checkNotNull(it.entry).seriesId) }
                 for (entries in works.values) {
@@ -354,37 +356,38 @@ public class RoomHistoryRepository(
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val works = mutableSetOf<SubKey>()
-                for (itemId in itemIds) works += unwatch(source, itemId)
+                val history = HistoryWrites(db)
+                for (itemId in itemIds) works += unwatch(source, itemId, history)
                 works.forEach { tracking.recountTracked(it.source, it.creatorId) }
             }
         }
     }
 
     /** Takes one item and its copies out of the watched ones, for [markUnwatched]; returns the works whose progress it changed. */
-    private suspend fun unwatch(source: String, itemId: String): Set<SubKey> {
+    private suspend fun unwatch(source: String, itemId: String, history: HistoryWrites): Set<SubKey> {
         val works = mutableSetOf<SubKey>()
         val copies = db.matches().copiesOf(source, itemId)
         val row = db.history().get(source, itemId)
         val entry = row?.entry ?: db.feed().get(source, itemId)?.entry ?: listed.entryOf(source, itemId)
-        val elsewhere = entry?.let { workMarks(db, source, it.seriesId)?.of(source, itemId, it) }.orEmpty()
+        val elsewhere = entry?.let { history.marksOf(source, it.seriesId)?.of(source, itemId, it) }.orEmpty()
         val gone = listOf(ItemKey(source, itemId)) + copies.filter { it.entry == null }.map { ItemKey(it.source, it.itemId) }
         for (key in gone) {
             // why: a video of no series may be a film of the library, whose row has the progress of that one item
             works += SubKey(key.source, db.history().get(key.source, key.itemId)?.entry?.seriesId ?: filmId(key.itemId))
-            db.history().delete(key.source, key.itemId)
+            history.delete(key.source, key.itemId)
             db.partProgress().deleteForItem(key.source, key.itemId)
         }
         gone.filter { it.source == TORRENT_SOURCE }.mapTo(mutableSetOf()) { torrentOf(it.itemId) }.takeIf { it.isNotEmpty() }?.let { forgetTorrents(it) }
         for (c in copies) {
             val ref = c.entry ?: continue
             val row = db.history().get(c.source, c.itemId)?.takeIf { it.finished } ?: continue
-            db.history().upsert(row.copy(finished = false))
+            history.upsert(row.copy(finished = false))
             works += SubKey(c.source, ref.seriesId)
         }
         for (mark in elsewhere) {
             val other = db.history().get(mark.source, mark.itemId) ?: continue
             val next = other.copy(finished = false, positionMillis = if (other.type == ContentType.VIDEO) 0 else other.positionMillis)
-            if (next != other) db.history().upsert(next)
+            if (next != other) history.upsert(next)
             works += SubKey(mark.source, mark.entry.seriesId)
         }
         return works
