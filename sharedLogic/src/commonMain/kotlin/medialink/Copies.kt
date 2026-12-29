@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.rekeyInbox
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
@@ -58,7 +59,7 @@ public fun copyGroups(members: List<MemberItems>): List<List<FeedItem>> {
     val entries = members.filter { it.key.kind == SubscriptionKind.SERIES }
         .flatMap { m -> m.items.filter { it.entry?.number != null }.map { (m.type ?: it.type) to it } }
         .groupBy({ it.first }, { it.second })
-        .entries.flatMap { (type, own) -> entryCopies(own, video = type == ContentType.VIDEO) }
+        .entries.flatMap { (type, own) -> entryCopies(own, video = !type.readable) }
     return videos + entries
 }
 
