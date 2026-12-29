@@ -115,4 +115,19 @@ class FirstRunViewModelTest : UiTest() {
         vm.open.first { !it }
         assertEquals(FirstRun.SEEN, lib.prefs.prefValue(FirstRunPref))
     }
+
+    @Test fun whatWasBroughtIsShownUntilItCloses() = runTest {
+        val lib = testGraph()
+        lib.prefs.set(FirstRunPref, FirstRun.DUE)
+        val vm = viewModel(lib)
+        vm.open.first { it }
+        var imported = 0
+        vm.told(Shortcut.PODCASTS, "Added 2") { imported++ }
+        vm.told(null, "Unknown file") { imported++ }
+        assertEquals(mapOf(Shortcut.PODCASTS to "Added 2"), vm.brought.value.done)
+        assertEquals("Unknown file", vm.brought.value.message)
+        assertEquals(1, imported)
+        vm.close()
+        assertEquals(Brought(), vm.brought.value)
+    }
 }
