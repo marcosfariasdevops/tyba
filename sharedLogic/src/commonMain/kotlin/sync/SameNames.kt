@@ -26,6 +26,15 @@ private fun sameName(a: String, b: String) = "trim($a.name) = trim($b.name) COLL
 /** The id of the row that [ch] deletes when its table is one that merges by name; null for any other change. */
 internal fun mergeableDeletion(ch: Change): Long? = if (ch.deleted && ch.table in kindOf) runCatching { Json.parseToJsonElement(ch.pk).jsonArray.single().jsonPrimitive.long }.getOrNull() else null
 
+/** Whether the row [id] of [table] is one that [mergeSameNamed] merges: not a source or built-in playlist, nor a category group. */
+internal suspend fun mergesByName(c: PooledConnection, table: String, id: Long): Boolean {
+    val kind = kindOf[table] ?: return false
+    return c.usePrepared("SELECT 1 FROM ${quoted(table)} R WHERE R.id = ?1 AND ${kind.rowsOfKind("R")}") { st ->
+        st.bindLong(1, id)
+        st.step()
+    }
+}
+
 /** Whether [mergeSameNamed] would move the children of the row [id] of [table] to another row and delete it. */
 internal suspend fun mergesAway(c: PooledConnection, table: String, id: Long): Boolean {
     val kind = kindOf[table] ?: return false
