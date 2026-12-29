@@ -89,6 +89,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramContent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramStep
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
@@ -130,6 +132,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
+import io.gitlab.marcosfariasdev.tyba.sharedui.fixtureOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.testMediaLinkViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayer
@@ -176,6 +179,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
 import io.gitlab.marcosfariasdev.tyba.testing.publish
+import io.gitlab.marcosfariasdev.tyba.testing.upcomingShowcase
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
@@ -515,6 +519,36 @@ class ScreenshotTest {
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(card).fetchSemanticsNodes().isNotEmpty() }
         clickTag(card)
         clickTag("feed-inbox-more-publisher/fake-tube/hl-weekly")
+    }
+
+    /** Upcoming's list: the days ahead with the release picked beside them, or on a sheet. */
+    private suspend fun seedUpcoming(graph: TestGraph, thumbs: Thumbs) = fixtureOf(graph).seed(upcomingShowcase(thumbs, NOW))
+
+    @Test fun upcomingList() = everyClass("upcoming-list", ::seedUpcoming) {
+        clickTag("feed-mode-upcoming")
+        waitForTag("upcoming-agenda")
+    }
+
+    @Test fun upcomingMonth() = everyClass("upcoming-month", ::seedUpcoming) {
+        clickTag("feed-mode-upcoming")
+        clickTag("upcoming-view-month")
+        waitForTag("upcoming-legend")
+    }
+
+    // why: the wide pane has the details in the list's own shot
+    @Test fun upcomingDetails() = listOf(false, true).forEach { dark ->
+        shot(Width.COMPACT, dark, "upcoming-details", ::seedUpcoming) {
+            clickTag("feed-mode-upcoming")
+            clickTag("upcoming-expected-fake-tube/up-late/${localDateOf(NOW, systemTimeZone())}")
+            waitForTag("upcoming-why")
+        }
+    }
+
+    @Test fun upcomingFilters() = everyClass("upcoming-filters", ::seedUpcoming) {
+        clickTag("feed-mode-upcoming")
+        waitForTag("upcoming-agenda")
+        clickTag("upcoming-filter-action")
+        waitForTag("upcoming-filter-daily")
     }
 
     @Test fun feedInboxEmpty() = everyClass("feed-inbox-empty") { clickTag("feed-mode-inbox") }
