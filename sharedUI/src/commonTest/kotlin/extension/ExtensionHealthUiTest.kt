@@ -1,7 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -43,6 +46,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
+import kotlin.test.assertTrue
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 private const val NOW = 1_800_000_000_000L + 30 * 60_000L
@@ -117,5 +121,22 @@ class ExtensionHealthUiTest : UiTest() {
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-banner")).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasText(str(Res.string.health_verify)) and hasClickAction()).assertDoesNotExist()
         onNodeWithText(str(CoreRes.string.source_recovery_verify)).assertExists()
+    }
+
+    // why: composing every row in one frame froze the window for a moment with many extensions (#2313)
+    @Test
+    fun aLongListFillsOverFrames() = runComposeUiTest {
+        val row = SemanticsMatcher("a row of the health list") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("health-ext") == true }
+        val graph = testGraph()
+        runBlocking { graph.subscriptions.importAll((10 until 40).map { Subscription("ext$it", "a", "A") }) }
+        mainClock.autoAdvance = false
+        show(graph)
+        val drawn = mutableListOf<Int>()
+        waitUntil(timeoutMillis = 10_000) {
+            mainClock.advanceTimeByFrame()
+            drawn += onAllNodes(row).fetchSemanticsNodes().size
+            drawn.last() == 30
+        }
+        assertTrue(drawn.first { it > 0 } < 30, "$drawn")
     }
 }
