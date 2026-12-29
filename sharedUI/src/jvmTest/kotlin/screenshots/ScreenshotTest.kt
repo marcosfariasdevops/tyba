@@ -51,6 +51,7 @@ import io.github.takahirom.roborazzi.captureRoboImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
@@ -134,7 +135,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.testMediaLinkViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunFlow
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunStep
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunSteps
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.PressedInstalls
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.SourcesScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.SourcesViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.homeServer
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.liveChannel
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.officialFixture
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.openBooks
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayerEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.OpenVideoDetails
@@ -1337,6 +1346,28 @@ class ScreenshotTest {
 
     /** The first page of the introduction as the first of four, whatever number of steps it has (docs/ui.md). */
     @Test fun welcome() = sceneShot("welcome") { _, _ -> FirstRunFlow(FirstRunEvents(onLeave = {}, onImported = {}), steps = List(4) { FirstRunSteps.first() }) }
+
+    /** The introduction's sources as the second step of four: nothing installed, and the end of the list with an installed one of each kind. */
+    @Test fun sources() = sourcesShot("sources")
+
+    @Test fun sourcesInstalled() = sourcesShot("sources-installed", installed = listOf(openBooks, homeServer, liveChannel)) { onNodeWithTag("sources-add-repo").performScrollTo() }
+
+    private fun sourcesShot(name: String, installed: List<Manifest> = emptyList(), steps: ComposeUiTest.() -> Unit = {}) = sceneShot(
+        name,
+        seed = { graph, _ ->
+            graph.extensions.seedOfficialRepo()
+            installed.forEach { PressedInstalls(graph).put(it) }
+        },
+        steps = {
+            // why: the lists come through the ViewModel's own scope, which waitForIdle does not see
+            waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("source-open-books").fetchSemanticsNodes().isNotEmpty() }
+            steps()
+        },
+    ) { graph, _ ->
+        val model = remember { SourcesViewModel(PressedInstalls(graph, officialFixture), graph.prefs) }
+        val page: FirstRunStep = { SourcesScreen(it, viewModel = model) }
+        FirstRunFlow(FirstRunEvents(onLeave = {}, onImported = {}), step = 1, steps = List(4) { page })
+    }
 
     @Test fun changelog() = every("settings-changelog") {
         open(s(CoreRes.string.nav_settings))
