@@ -214,7 +214,7 @@ class SourcesScreenTest : UiTest() {
         onNodeWithText(s(Res.string.onboarding_sources_missing)).assertDoesNotExist()
     }
 
-    @Test fun anotherRepoIsAddedOnceItsFingerprintIsTrustedAndItsInstallsAskForDomains() = runComposeUiTest(400, 1800) {
+    @Test fun anotherRepoIsAddedOnceItsFingerprintIsTrustedAndItsInstallsAskForDomains() = runComposeUiTest(textDialogWidth, 1800) {
         val graph = graph()
         val installs = PressedInstalls(graph)
         installs.result = { _, approved -> if (approved.isEmpty()) InstallResult.NeedsApproval(setOf("elsewhere.example.org")) else InstallResult.Installed }
@@ -235,7 +235,7 @@ class SourcesScreenTest : UiTest() {
         assertTrue(installs.shown.isEmpty())
     }
 
-    @Test fun aRepoAlreadyThereIsSaidInTheDialog() = runComposeUiTest(400, 1600) {
+    @Test fun aRepoAlreadyThereIsSaidInTheDialog() = runComposeUiTest(textDialogWidth, 1600) {
         show(graph())
         await("source-open-books")
         press("sources-add-repo")
