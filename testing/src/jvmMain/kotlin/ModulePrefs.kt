@@ -19,6 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressHour
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
@@ -228,6 +230,7 @@ public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
 
 private val samples: Map<String, Any> by lazy {
     mapOf(
+        "device.updates.addresses" to mapOf("ext" to listOf(AddressHour(0, listOf(AddressCount("a.example", "/browse", 1))))),
         QualityPref.key to Quality.Auto,
         BrowseShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),
         BrowseLocalShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),

@@ -10,11 +10,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressHour
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressLogPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.withCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Address
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChallengeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
@@ -117,5 +121,24 @@ class ExtensionHealthUiTest : UiTest() {
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-banner")).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasText(str(Res.string.health_verify)) and hasClickAction()).assertDoesNotExist()
         onNodeWithText(str(CoreRes.string.source_recovery_verify)).assertExists()
+    }
+
+    @Test
+    fun aServersRowOpensItsPaths() = runComposeUiTest {
+        val graph = testFixture(newGraph = { d, _ -> coreTestGraph(db = d, clock = { NOW }) }).graph
+        val browse = Address("api.a.example", "/browse")
+        runBlocking {
+            graph.subscriptions.importAll(listOf(Subscription("yt", "a", "A")))
+            withTimeout(10_000) { graph.prefs.pref(sourceStatsPref("yt")).first { it.lastRoundMillis != null } }
+            withTimeout(10_000) { graph.feed.updates.first { !it.running } }
+            graph.prefs.set(sourceStatsPref("yt"), SourceStats().withCalls(CallCount(7), NOW))
+            graph.prefs.set(AddressLogPref, mapOf("yt" to listOf(AddressHour(NOW - NOW % 3_600_000, listOf(AddressCount(browse.host, browse.path, 7))))))
+        }
+        show(graph)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-yt")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("health-yt").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-host-api.a.example")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("health-host-api.a.example").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("/browse")).fetchSemanticsNodes().isNotEmpty() }
     }
 }

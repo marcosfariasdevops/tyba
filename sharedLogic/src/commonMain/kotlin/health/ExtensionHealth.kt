@@ -47,6 +47,17 @@ public data class ExtensionHealth(
     val challengeUrl: String?,
 )
 
+/** The calls to one server, or to one path of it. */
+public data class AddressCalls(val name: String, val calls: CallCount)
+
+/** The calls to each server, the most asked first. */
+public fun CallCount.hosts(): List<AddressCalls> = byName(addresses.entries.groupBy({ it.key.host }, { it.value }))
+
+/** The calls to each path of [host], the most asked first. */
+public fun CallCount.paths(host: String): List<AddressCalls> = byName(addresses.entries.filter { it.key.host == host }.groupBy({ it.key.path }, { it.value }))
+
+private fun byName(groups: Map<String, List<CallCount>>): List<AddressCalls> = groups.map { (name, counts) -> AddressCalls(name, counts.fold(CallCount(), CallCount::plus)) }.sortedByDescending { it.calls.calls }
+
 /** A source fails when more than a fifth of at least this many calls did. */
 private const val FAILING_AFTER_CALLS = 10
 

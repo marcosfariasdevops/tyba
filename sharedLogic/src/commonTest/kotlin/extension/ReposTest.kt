@@ -5,6 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.KdfParams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.restoreTrustingRepos
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressHour
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressLogPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
@@ -115,8 +118,11 @@ class ReposTest {
         tampered = true
         assertFailsWith<ExtensionRejected> { l.extensions.install(url, entry(), approved = ALL) }
         tampered = false
+        val asked = listOf(AddressHour(0, listOf(AddressCount("a.example", "/browse", 1))))
+        l.prefs.set(AddressLogPref, mapOf("test.ext" to asked, "other" to asked))
         l.extensions.uninstall("test.ext")
         assertNull(l.db.extensions().installed("test.ext"))
+        assertEquals(setOf("other"), l.prefs.prefValue(AddressLogPref).keys)
     }
 
     @Test fun grants() = runBlocking<Unit> {

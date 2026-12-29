@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNoAnswer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -139,7 +140,8 @@ public interface FeedRepository {
      * Fetches creator() for every subscription without an avatar or a stored description whose source supports it, at most [AVATAR_CONCURRENCY]
      * at a time; saves each avatar, description and tags as they arrive (descriptions and tags feed group rules, docs/library.md).
      * A source under heavy load waits for the refresh round, takes only channels refreshed without error, one call at a time with a pause.
-     * A failing call sets the lastError of a subscription that had no avatar. Returns how many avatars were saved.
+     * A failing call sets the lastError of a subscription that had no avatar. After [SILENT_CALLS] calls in a row with no answer the source is left
+     * for a later run. Returns how many avatars were saved.
      */
     public suspend fun fetchMissingAvatars(): Int
 
@@ -309,10 +311,13 @@ internal class RoomFeedRepository(
         val heavy = networkPolicy.isHeavyLoad(source)
         if (heavy) updates.first { !it.running }
         val subs = if (heavy) db.subscriptions().missingDetails().filter { it.source == source && it.lastRefreshMillis != null && !it.failed } else found
+        // why: shuffled, so channels whose details alone hang do not stand in front of the others on every run; those with an error go last
         val queue = Channel<Subscription>(Channel.UNLIMITED).also { q ->
-            subs.forEach { q.trySend(it) }
+            subs.shuffled().sortedBy { it.failed }.forEach { q.trySend(it) }
             q.close()
         }
+        // why: a call with no answer takes a whole timeout and holds one of the [gate]'s places, which the other sources wait for
+        val hearing = SourceHearing(null, emptySet())
         val workers = if (heavy) 1 else minOf(AVATAR_CONCURRENCY, subs.size)
         List(workers) {
             async {
@@ -322,7 +327,8 @@ internal class RoomFeedRepository(
                     sourceCalls.callSourceOrNull(source) { rt ->
                         var saved = 0
                         for (sub in queue) {
-                            if (gate.withPermit { fetchAvatar(rt, sub) }) saved++
+                            if (gate.withPermit { !hearing.enough && fetchAvatar(rt, sub, hearing) }) saved++
+                            if (hearing.enough) break
                             if (heavy) delay(HEAVY_AVATAR_PAUSE_MILLIS)
                         }
                         saved
@@ -332,9 +338,10 @@ internal class RoomFeedRepository(
         }.awaitAll().sum()
     }
 
-    /** Fetches and stores [sub]'s details and, when it has none, its avatar; true when an avatar was saved. */
-    private suspend fun fetchAvatar(rt: ExtensionRuntime, sub: Subscription): Boolean = runCatchingExceptions {
+    /** Fetches and stores [sub]'s details and, when it has none, its avatar; true when an avatar was saved. [hearing] takes down whether it was answered. */
+    private suspend fun fetchAvatar(rt: ExtensionRuntime, sub: Subscription, hearing: SourceHearing? = null): Boolean = runCatchingExceptions {
         val c = rt.creator(sub.creatorId)
+        hearing?.answered(sub)
         storeDetails(db, clock, sub.source, sub.creatorId, c)
         val avatar = c.avatar
         if (sub.avatar == null && !avatar.isNullOrBlank()) {
@@ -344,6 +351,7 @@ internal class RoomFeedRepository(
             false
         }
     }.getOrElse { e ->
+        if (e.isNoAnswer()) hearing?.missed(sub, 0) else hearing?.refused()
         // why: a channel that has its avatar only lacked a description; its refresh says whether it is healthy
         if (sub.avatar == null && !lacksSetUp(e)) db.subscriptions().setError(sub.source, sub.creatorId, e.storedError(clock()))
         false

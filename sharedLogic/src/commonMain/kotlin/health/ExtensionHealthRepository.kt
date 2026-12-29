@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.health
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressLogPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.last24h
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
@@ -57,7 +58,7 @@ internal class DefaultExtensionHealthRepository(
             val line = followed[source]
             val stats = prefs.prefValue(sourceStatsPref(source))
             val pending = pacers.pending(source)
-            val calls = stats.last24h(now) + pending
+            val calls = stats.last24h(now) + prefs.prefValue(AddressLogPref).last24h(source, now) + pending
             val gap = pacers.autoGap(source)
             val waits = prefs.videoWaits(source)
             val failedChannels = failed[source] ?: 0

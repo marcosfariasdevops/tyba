@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressLogPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.WriteBatch
@@ -12,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFatal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.withAddresses
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.withCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -27,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
@@ -639,10 +642,11 @@ private class Round(
         val skippedByCadence = plan.skippedByCadence.groupingBy { it.source }.eachCount()
         val subsOf = all.groupingBy { it.source }.eachCount()
         val followed = all.mapTo(HashSet()) { it.code }
+        val drained = mutableMapOf<String, CallCount>()
         for (source in all.map { it.source }.distinct()) {
             // why: a source a stop left unchecked keeps its stats; one that was limited keeps its retry
             val t = tallies[source]?.takeIf { complete || it.attempted > 0 || it.retryAt != null }
-            val count = refresh.pacers.drain(source)
+            val count = refresh.pacers.drain(source).also { drained[source] = it }
             val before = refresh.prefs.prefValue(sourceStatsPref(source))
             val checkedAll = complete && t != null && t.retryAt == null && t.left == 0 && t.total == subsOf.getValue(source)
             refresh.prefs.set(
@@ -668,10 +672,13 @@ private class Round(
         // why: an extension nothing is followed from still made calls, which its health shows
         if (complete) {
             for (source in refresh.pacers.counted() - all.mapTo(HashSet()) { it.source }) {
-                refresh.prefs.set(sourceStatsPref(source), refresh.prefs.prefValue(sourceStatsPref(source)).withCalls(refresh.pacers.drain(source), now))
+                val count = refresh.pacers.drain(source).also { drained[source] = it }
+                refresh.prefs.set(sourceStatsPref(source), refresh.prefs.prefValue(sourceStatsPref(source)).withCalls(count, now))
             }
         }
         refresh.feedWrites.storeAllReleaseDates()
+        // why: written every round, calls or not, so old addresses age out
+        refresh.prefs.atOnce { refresh.prefs.set(AddressLogPref, refresh.prefs.prefValue(AddressLogPref).withAddresses(drained, now)) }
         // why: a round where nothing was fetched (offline after a long break) must not age out the whole feed
         if (tallies.values.any { it.attempted > it.failed }) refresh.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
         refresh.mediaLinkRepository.rematchAll()
