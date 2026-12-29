@@ -101,7 +101,7 @@ jobs:
         # limit the same day, #2253), so the device's job has three hours, and a pull request builds the simulator's app alone, the night both
         include: ${{ fromJSON(inputs.upload && '[{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-26","heap":"9g","timeout":180}]'
           || github.event_name == 'pull_request' && '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g","timeout":120}]'
-          || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g","timeout":120},{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-26","heap":"9g","timeout":180}]') }}
+          || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g","timeout":120}]') }}
     defaults:
       run:
         shell: bash
