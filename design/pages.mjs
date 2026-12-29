@@ -11,6 +11,7 @@ import { access } from "./screens/access.mjs";
 import { sections } from "./screens/sections.mjs";
 import { player } from "./screens/player.mjs";
 import { sources } from "./screens/sources.mjs";
+import { placeEntries } from "./screens/place-entries.mjs";
 import { suggestions } from "./screens/suggestions.mjs";
 import { status } from "./screens/status.mjs";
 import { lists } from "./screens/lists.mjs";
@@ -32,6 +33,7 @@ export const pages = [
   ["Sections", sections],
   ["New player", player],
   ["One work, several sources", sources],
+  ["Placing an entry by hand", placeEntries],
   ["Same-work suggestions", suggestions],
   ["Status", status],
   ["Lists", lists],
