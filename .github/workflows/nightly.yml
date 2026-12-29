@@ -175,7 +175,7 @@ jobs:
       # why: the same packages as the flatpak job of release.yml; keep the two lists in step
       - name: tools
         run: |
-          dnf install -y -q flatpak flatpak-builder java-25-openjdk-devel java-25-openjdk-jmods git dbus-daemon xz bzip2 elfutils patch unzip curl jq gh >/dev/null
+          dnf install -y -q flatpak flatpak-builder java-25-openjdk-devel java-25-openjdk-jmods git dbus-daemon xz bzip2 elfutils patch unzip curl jq gh cargo >/dev/null
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

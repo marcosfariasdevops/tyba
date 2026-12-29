@@ -40,6 +40,7 @@ packaging/flatpak/x.yml
 .github/workflows/pr-agent.yml
 .github/workflows/review.yml
 .github/workflows/record-screenshots.yml
+.github/workflows/translation-library.yml
 .github/workflows/benchmark.yml
 .pr_agent.toml
 .antigravityignore

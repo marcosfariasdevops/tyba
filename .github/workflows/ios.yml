@@ -17,6 +17,8 @@ on:
       - '*/src/iosMain/**'
       - '*/src/skiaMain/**'
       - 'scripts/ios/**'
+      - 'scripts/package/translation.sh'
+      - 'sharedLogic/translation/**'
       - '.github/workflows/ios.yml'
       - '!**/AGENTS.md'
   # why: from the default branch's copy of this file, dev (nightly.yml), and after its jobs
