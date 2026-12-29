@@ -56,6 +56,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRun
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRunPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
@@ -134,6 +136,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.mediaLinkModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.mihonModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.onboardingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.playerModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueModule
@@ -321,7 +324,7 @@ internal fun testPlayerUi(graph: TestGraph, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]. */
 internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
-    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, telegramScreensModule, torrentsModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
+    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, telegramScreensModule, torrentsModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule, onboardingModule)
     single<StreamRepository> { graph.streams }
     single<HistoryRepository> { graph.history }
     single<BrowseRepository> { graph.browse }
@@ -391,9 +394,13 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.titles }
 }
 
-/** [App] on an isolated Koin graph of [graph] and [player], so tests never share the global one; each of [pairLinks] arrives as a link the platform opened. */
+/**
+ * [App] on an isolated Koin graph of [graph] and [player], so tests never share the global one; each of [pairLinks] arrives as a link the platform opened.
+ * The introduction counts as seen, or with [firstRun] the start-up decides it as on a device.
+ */
 @Composable
-internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, pairLinks: Flow<PairRequest>? = null) {
+internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, pairLinks: Flow<PairRequest>? = null, firstRun: Boolean = false) {
+    remember(graph) { if (!firstRun) runBlocking { graph.prefs.set(FirstRunPref, FirstRun.SEEN) } }
     val pairLink = remember { MutableStateFlow<PairRequest?>(null) }
     LaunchedEffect(pairLinks) { pairLinks?.collect { pairLink.value = it } }
     val koin = remember(graph, player) { koinApplication { modules(testAppModule(graph, player)) } }

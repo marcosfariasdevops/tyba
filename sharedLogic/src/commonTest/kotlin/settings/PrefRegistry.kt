@@ -146,6 +146,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateVideoPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelWindscribePortPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRunPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
@@ -299,7 +300,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         TunnelSourcePref, TunnelProviderPref, TunnelRelaysPref, TunnelFilterPref, TunnelFreeOnlyPref, TunnelProviderCurrentPref, TunnelRotateVideoPref,
         TunnelRotateMinutesPref, TunnelRotateStartPref, TunnelWindscribePortPref,
         AudioLanguagePref, CaptionsLanguagePref, SpeedPref, seriesQualityPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesSubtitlesPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesAudioPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesSpeedPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), VolumeBoostPref, AudioOnlyPref, MusicAudioOnlyPref, AutoplayPref, SubtitlesLanguagePref, SubtitleScalePref, SubtitleBackgroundAlphaPref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, KeptLanguagesPref, OtherLanguagesPref, sourceTitlesLanguagePref(SAMPLE_ID), titlesStaleBeforePref(SAMPLE_ID), titlesSeenLanguagePref(SAMPLE_ID), ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), separatePref(SAMPLE_ID), MaxContentRatingPref, SfwModePref, SfwStylePref,
-        QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ReaderPlayerTuckPref, ShortcutsPref,
+        QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ReaderPlayerTuckPref, ShortcutsPref, FirstRunPref,
         TorrentsOnPref, TorrentsRoutedOnlyPref, TorrentsWifiOnlyPref, TorrentSpacePref, TorrentRatioPref,
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID), waitsPref(SAMPLE_ID),
         AiDailyLimitPref, AiLengthPref, AiMeteredPref, AiUsagePref, sourceAiPref(SAMPLE_ID),

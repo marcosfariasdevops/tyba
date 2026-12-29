@@ -32,7 +32,7 @@ Live, real window (run in the background; it stays in the foreground while the w
 .agents/skills/verify-tyba/scripts/live.sh start mycheck
 ```
 
-- Ready means `live.sh doctor mycheck` exits 0. That takes about 5 s. On first launch the window shows an empty Feed ("No subscriptions yet") and the "Archive what you watch?" card.
+- Ready means `live.sh doctor mycheck` exits 0. That takes about 5 s. On first launch the window shows the introduction (a release from before it shows none); Skip leads to an empty Feed ("No subscriptions yet") and the "Archive what you watch?" card.
 - Live runs the installed release, so it cannot show **this checkout**: do not build the Flatpak to get there; the change is tried in the next GitHub release. `./gradlew :desktopApp:run` is no substitute: on this host it crashes at start with `UnsatisfiedLinkError: Unable to load library 'mpv'`, because libmpv exists only inside the Flatpak.
 
 ## Doctor

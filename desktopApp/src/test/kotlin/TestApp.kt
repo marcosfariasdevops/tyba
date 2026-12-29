@@ -22,6 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.ExtensionHealthReposito
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRun
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRunPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
@@ -48,6 +50,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
@@ -133,9 +136,10 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
     )
 }
 
-/** [App] on an isolated Koin graph of [graph] and [player] (ADR 0002), for the shots and the journey. */
+/** [App] on an isolated Koin graph of [graph] and [player] (ADR 0002), for the shots and the journey, with the introduction seen. */
 @Composable
 internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null) {
+    remember(graph) { runBlocking { graph.prefs.set(FirstRunPref, FirstRun.SEEN) } }
     val koin = remember(graph, player) { koinApplication { modules(desktopTestAppModule(graph, player)) } }
     DisposableEffect(koin) { onDispose { koin.close() } }
     KoinIsolatedContext(koin) { App(desktop = desktop) }

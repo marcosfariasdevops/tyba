@@ -132,6 +132,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.testMediaLinkViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunFlow
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunSteps
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayerEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.OpenVideoDetails
@@ -1331,6 +1334,9 @@ class ScreenshotTest {
     @Test fun subscriptions() = every("subscriptions") { open(s(CoreRes.string.nav_subscriptions), description = true) }
 
     @Test fun settings() = every("settings") { open(s(CoreRes.string.nav_settings)) }
+
+    /** The first page of the introduction as the first of four, whatever number of steps it has (docs/ui.md). */
+    @Test fun welcome() = sceneShot("welcome") { _, _ -> FirstRunFlow(FirstRunEvents(onLeave = {}, onImported = {}), steps = List(4) { FirstRunSteps.first() }) }
 
     @Test fun changelog() = every("settings-changelog") {
         open(s(CoreRes.string.nav_settings))
