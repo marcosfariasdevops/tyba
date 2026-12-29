@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -319,7 +320,8 @@ internal fun channelCadenceLine(c: ChannelUpdate, now: Long): String {
 
 @Composable
 internal fun ChannelsList(source: String, name: String, load: suspend (String) -> List<ChannelUpdate>, clock: () -> Long, onDismiss: () -> Unit) {
-    val lines by produceState<List<ChannelUpdate>?>(null, source) { value = load(source) }
+    val read by rememberUpdatedState(load)
+    val lines by produceState<List<ChannelUpdate>?>(null, source) { value = read(source) }
     val now = remember { clock() }
     val gate = LocalContentGate.current
     val shown = remember(lines, gate) { lines.orEmpty().filter { gate.visibility(it.sub) != ContentVisibility.HIDE } }

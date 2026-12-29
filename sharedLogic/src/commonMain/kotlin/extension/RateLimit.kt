@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.ktor.http.Url
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -174,14 +175,9 @@ public class RateLimitedHttp(
 
     private suspend fun counted(request: HttpRequest): HttpResponse {
         val start = pacers.now()
-        val res = try {
-            inner.fetchWithoutRedirects(request)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            pacers.count(extensionId, CallCount(calls = 1, failures = 1))
-            throw e
-        }
+        val res = runCatchingExceptions { inner.fetchWithoutRedirects(request) }
+            .onFailure { pacers.count(extensionId, CallCount(calls = 1, failures = 1)) }
+            .getOrThrow()
         val refused = res.refused()
         val failed = !refused && res.status >= 500
         pacers.count(extensionId, CallCount(1, if (refused) 1 else 0, if (failed) 1 else 0, if (failed) 0 else pacers.now() - start))

@@ -52,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNewerVersion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.loadRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.ExtensionHealth
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.HealthState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
@@ -193,7 +194,9 @@ private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
 
 /** Settings › Sources & extensions: a short entry page, one tile for each of its pages, so it does not grow with the sources installed. [section] is the page a search result or a deep link opens. */
 @Composable
-internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel: ExtensionsViewModel = koinViewModel(), health: ExtensionHealthViewModel = koinViewModel()) {
+internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel: ExtensionsViewModel = koinViewModel(), healthModel: ExtensionHealthViewModel = koinViewModel()) {
+    val health by healthModel.health.collectAsStateWithLifecycle()
+    val healthOpen by healthModel.open.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val repos = state.repos.filter { !it.isLocal }
     val installedList = state.installed
@@ -336,7 +339,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 SearchKeysSection(null, state.sources.browseSources, state.keys, viewModel::setSearchTrigger)
             }
 
-            ExtPage.HEALTH -> ExtensionHealthPage(health, installed, { id, url -> viewModel.openWebView(id, url) }, viewModel::openExtension, leave)
+            ExtPage.HEALTH -> ExtensionHealthPage(health, healthOpen, healthModel, installed, { id, url -> viewModel.openWebView(id, url) }, viewModel::openExtension, leave)
 
             ExtPage.INSTALLED -> SubPage(stringResource(CoreRes.string.ext_installed_title), leave) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
@@ -546,8 +549,7 @@ private val MIN_ROW = 56.dp
 
 /** How many extensions need a look, for the row that opens their health; its hint while none does. */
 @Composable
-private fun healthSummary(viewModel: ExtensionHealthViewModel): String? {
-    val health by viewModel.health.collectAsStateWithLifecycle()
+private fun healthSummary(health: List<ExtensionHealth>?): String? {
     val attention = health.orEmpty().count { it.state.needsAttention }
     val slow = health.orEmpty().count { it.state == HealthState.SLOW }
     val parts = listOfNotNull(

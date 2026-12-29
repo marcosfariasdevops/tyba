@@ -34,6 +34,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +45,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
@@ -155,14 +155,14 @@ private val TwoColumns = 600.dp
  */
 @Composable
 internal fun ExtensionHealthPage(
-    viewModel: ExtensionHealthViewModel,
+    health: List<ExtensionHealth>?,
+    openId: String,
+    actions: HealthActions,
     installed: List<InstalledExtension>,
     onVerify: suspend (String, String?) -> Boolean,
     onSettings: (String) -> Unit,
     onBack: () -> Unit,
 ) {
-    val health by viewModel.health.collectAsStateWithLifecycle()
-    val openId by viewModel.open.collectAsStateWithLifecycle()
     val open = health?.firstOrNull { it.source == openId }
     var verifying by remember { mutableStateOf<ExtensionHealth?>(null) }
     var failed by remember { mutableStateOf<String?>(null) }
@@ -172,12 +172,12 @@ internal fun ExtensionHealthPage(
     }
     VerifyEffect(verifying, onVerify) { source, passed ->
         when (passed) {
-            true -> viewModel.verified(source)
+            true -> actions.verified(source)
 
             // why: the banner on its page says the browser did not open
             null -> {
                 failed = source
-                viewModel.open(source)
+                actions.open(source)
             }
 
             false -> Unit
@@ -186,17 +186,16 @@ internal fun ExtensionHealthPage(
     }
     if (open == null) {
         SubPage(stringResource(CoreRes.string.health_title), onBack) {
-            val list = health
-            if (list == null) {
+            if (health == null) {
                 LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
             } else {
-                HealthList(list, installed, verify, viewModel::open)
+                HealthList(health, installed, verify, actions::open)
             }
         }
     } else {
         val name = sourceLabel(open.source, installed)
-        SubPage(name, { viewModel.open(null) }) {
-            HealthDetail(viewModel, open, name, installed.any { it.id == open.source }, failed == open.source, { verify(open) }, { onSettings(open.source) })
+        SubPage(name, { actions.open(null) }) {
+            HealthDetail(actions, open, name, installed.any { it.id == open.source }, failed == open.source, { verify(open) }, { onSettings(open.source) })
         }
     }
 }
@@ -205,8 +204,10 @@ internal fun ExtensionHealthPage(
 @Composable
 private fun VerifyEffect(asked: ExtensionHealth?, onVerify: suspend (String, String?) -> Boolean, onDone: (String, Boolean?) -> Unit) {
     if (asked == null) return
+    val verify by rememberUpdatedState(onVerify)
+    val done by rememberUpdatedState(onDone)
     LaunchedEffect(asked.source) {
-        onDone(asked.source, runCatchingExceptions { onVerify(asked.source, asked.challengeUrl) }.getOrNull())
+        done(asked.source, runCatchingExceptions { verify(asked.source, asked.challengeUrl) }.getOrNull())
     }
 }
 
@@ -334,18 +335,18 @@ private fun pace(h: ExtensionHealth): String = when (val l = h.limit) {
 }
 
 @Composable
-private fun HealthDetail(viewModel: ExtensionHealthViewModel, h: ExtensionHealth, name: String, isExtension: Boolean, browserFailed: Boolean, onVerify: () -> Unit, onSettings: () -> Unit) {
+private fun HealthDetail(actions: HealthActions, h: ExtensionHealth, name: String, isExtension: Boolean, browserFailed: Boolean, onVerify: () -> Unit, onSettings: () -> Unit) {
     Row(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         StateChip(h.state)
         if (isExtension) FilledTonalButton(onSettings, Modifier.testTag("health-settings")) { Text(stringResource(Res.string.health_extension_settings)) }
     }
-    Banner(h, browserFailed, viewModel.now(), onVerify, viewModel::refresh)
+    Banner(h, browserFailed, actions.now(), onVerify, actions::refresh)
     val cards = buildList<@Composable () -> Unit> {
         if (h.state == HealthState.SLOW || h.waits.waits.isNotEmpty()) add { VideoCard(h) }
         if (h.source != RSS_SOURCE) add { RequestsCard(h) }
         if (h.subscriptions > 0) {
-            add { RefreshCard(h, viewModel.now()) }
-            add { FollowsCard(viewModel, h, name) }
+            add { RefreshCard(h, actions.now()) }
+            add { FollowsCard(actions, h, name) }
         }
         if (isExtension) add { SettingsGroup { NavRow(Setting.updatesRateLimit, pace(h), onSettings) } }
     }
@@ -530,7 +531,7 @@ private fun RefreshCard(h: ExtensionHealth, now: Long) {
 }
 
 @Composable
-private fun FollowsCard(viewModel: ExtensionHealthViewModel, h: ExtensionHealth, name: String) {
+private fun FollowsCard(actions: HealthActions, h: ExtensionHealth, name: String) {
     var channels by remember(h.source) { mutableStateOf(false) }
     HealthCard(stringResource(Res.string.health_follows, count(h.subscriptions)), "health-follows") {
         val tiers = WatchTier.entries.map { it to (h.tiers[it] ?: 0) }
@@ -548,7 +549,7 @@ private fun FollowsCard(viewModel: ExtensionHealthViewModel, h: ExtensionHealth,
         }
     }
     SettingsGroup { SettingRow(Setting.updatesChannels, onClick = { channels = true }) { OpensIcon() } }
-    if (channels) ChannelsList(h.source, name, viewModel::channels, viewModel::now) { channels = false }
+    if (channels) ChannelsList(h.source, name, actions::channels, actions::now) { channels = false }
 }
 
 @Composable
