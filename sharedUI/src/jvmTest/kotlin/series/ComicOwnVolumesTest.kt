@@ -113,8 +113,7 @@ globalThis.extension = {
         waitFor(hasText("Ch. 1–5 · 8 chapters"))
         waitFor(hasTestTag("volume-block:1") and hasText("Volume 1"))
         waitFor(hasTestTag("volume-new"))
-        onNode(hasContentDescription("Volume options")).performClick()
-        waitFor(hasText("Download volume"))
+        waitFor(hasText("Download volume") and hasClickAction())
     }
 
     @Test fun aWorkWithNoChaptersKeepsTheEmptyState() = runComposeUiTest(420, 2000) {
@@ -328,7 +327,6 @@ globalThis.extension = {
         open(lib)
         waitFor(hasText("21 chapters"))
         waitFor(chapter(4))
-        onNode(hasContentDescription("Volume options")).performClick()
         waitFor(hasText("Download volume") and hasClickAction())
         onNode(hasText("Download volume") and hasClickAction()).performClick()
         waitUntil(timeoutMillis = 30_000) { runBlocking { db.downloads().list().size } >= 4 }
