@@ -329,7 +329,7 @@ dt {
   color: var(--ink);
   font: 600 24px/32px var(--display);
 }
-.arrows {
+.arrows:not([hidden]) {
   display: flex;
   gap: 8px;
 }
@@ -343,7 +343,7 @@ dt {
   font-size: 28px;
   cursor: pointer;
 }
-.arrows button:disabled {
+.arrows button[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
 }

@@ -33,7 +33,7 @@ const soft = "#3a3650", panel = "#211f2b", lilac = "#b9adff", violet = "#7b2ff7"
   </g>}
   {art === "torrents" && <g>
     <rect x="70" y="30" width="180" height="92" rx="14" fill={panel} /><path d="M148 58v36l32-18z" fill={lilac} />
-    {Array.from({ length: 12 }, (_, i) => <rect x={70 + i * 15.3} y="138" width="11" height="14" rx="3" fill={i < 7 ? violet : i === 9 ? violet : soft} />)}
+    {Array.from({ length: 12 }, (_, i) => <rect x={70 + i * 15.3} y="138" width="11" height="14" rx="3" fill={i < 7 || i === 9 ? violet : soft} />)}
   </g>}
   {art === "voice" && <g>
     <rect x="46" y="40" width="228" height="40" rx="20" fill={panel} /><rect x="68" y="55" width="96" height="10" rx="5" fill={lilac} /><rect x="170" y="52" width="3" height="16" fill="#fff" />

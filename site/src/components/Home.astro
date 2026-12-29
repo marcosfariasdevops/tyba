@@ -173,7 +173,7 @@ const links = [
         <div class="carousel">
           <div class="heading">
             <h3 id="highlights">{t.features.title}</h3>
-            <div class="arrows">
+            <div class="arrows" hidden>
               <button type="button" data-step="-1" aria-label={t.features.previous}>‹</button>
               <button type="button" data-step="1" aria-label={t.features.next}>›</button>
             </div>
@@ -275,7 +275,10 @@ const links = [
       const track = document.querySelector<HTMLElement>(".carousel ul");
       const arrows = document.querySelectorAll<HTMLButtonElement>(".arrows button");
       if (track) {
-        const ends = () => arrows.forEach((b) => (b.disabled = b.dataset.step === "-1" ? track.scrollLeft < 4 : track.scrollLeft + track.clientWidth > track.scrollWidth - 4));
+        // why: aria-disabled keeps the keyboard focus on an arrow that reached its end, which disabled would drop
+        const ends = () => arrows.forEach((b) => b.setAttribute("aria-disabled", String(b.dataset.step === "-1" ? track.scrollLeft < 4 : track.scrollLeft + track.clientWidth > track.scrollWidth - 4)));
+        // why: without this script the arrows would do nothing, so the page only shows them here
+        document.querySelector<HTMLElement>(".arrows")!.hidden = false;
         arrows.forEach((b) => b.addEventListener("click", () => track.scrollBy({ left: Number(b.dataset.step) * (track.querySelector("li")!.offsetWidth + 16) })));
         track.addEventListener("scroll", ends, { passive: true });
         addEventListener("resize", ends);
