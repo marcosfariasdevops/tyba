@@ -146,14 +146,17 @@ internal data class UpcomingUiState(
 /** The first day of the month [months] after the one of this date. */
 internal fun LocalDate.month(months: Int = 0): LocalDate = LocalDate(year, month, 1).plus(months, DateTimeUnit.MONTH)
 
+// why: a wait stands still while the computer sleeps, so the one for midnight looks at the clock on the way
+private const val DAY_CHECK_MILLIS = 10L * 60 * 1000
+
 /** The local day at [clock], again when a new one starts. */
 internal fun days(zone: TimeZone, clock: () -> Long): Flow<LocalDate> = flow {
     while (true) {
         val today = localDateOf(clock(), zone)
         emit(today)
-        delay((today.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).toEpochMilliseconds() - clock()).coerceAtLeast(1))
+        delay((today.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).toEpochMilliseconds() - clock()).coerceIn(1, DAY_CHECK_MILLIS))
     }
-}
+}.distinctUntilChanged()
 
 /**
  * Upcoming, the release calendar beside Recent and Inbox (docs/ui.md): the agenda or a month of [upcoming] under its own search and filters, and the release or day
@@ -190,7 +193,7 @@ internal class UpcomingViewModel(
 
     private data class Place(val today: LocalDate, val view: UpcomingView, val month: LocalDate, val day: LocalDate)
 
-    private val place: Flow<Place> = combine(days(zone, clock).distinctUntilChanged(), view, month, day) { today, view, month, day ->
+    private val place: Flow<Place> = combine(days(zone, clock), view, month, day) { today, view, month, day ->
         val shown = (LocalDate.parseOrNull(month) ?: today).month()
         Place(today, if (view == UpcomingView.MONTH.name) UpcomingView.MONTH else UpcomingView.AGENDA, shown, LocalDate.parseOrNull(day) ?: if (shown == today.month()) today else shown)
     }
