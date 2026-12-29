@@ -8,7 +8,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -143,6 +145,22 @@ class PlayerHudTest : UiTest() {
     }
 
     private fun ComposeUiTest.bounds(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    /** Every test tag on screen in the order it is drawn, so a later one covers an earlier one. */
+    private fun ComposeUiTest.drawnTags(): List<String> {
+        fun walk(node: SemanticsNode): List<String> = listOfNotNull(node.config.getOrNull(SemanticsProperties.TestTag)) + node.children.flatMap(::walk)
+        return walk(onRoot(useUnmergedTree = true).fetchSemanticsNode())
+    }
+
+    @Test
+    fun theWaitingLogoPassesUnderTheControls() = openPlayer(1300, 900) {
+        mainClock.autoAdvance = false
+        (ui.platform.engine as FakeEngine).state.update { it.copy(buffering = true) }
+        mainClock.advanceTimeBy(BOUNCE_AFTER_MILLIS + 500)
+        val tags = drawnTags()
+        assertTrue("player-bounce" in tags, "the logo should be bouncing: $tags")
+        assertTrue(tags.indexOf("player-bounce") < tags.indexOf("player-hud-bottom"), "the controls should cover the logo: $tags")
+    }
 
     @Test
     fun theBarFloatsOverTheVideoWithTheTimesAtTheEndsOfTheSeekBar() = openPlayer(1300, 900) {
