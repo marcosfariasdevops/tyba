@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaybackHint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
@@ -20,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Opening
@@ -27,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.PlaybackAsk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.PodcastExtras
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.prepareSubtitles
@@ -224,7 +227,7 @@ public class PlayerController internal constructor(
     private var session: PlaybackSession? = null
 
     /** What a start loads: [partIndex] of [item] with its detail in [reuse], at [startMillis] instead of its resume point, with [captions] that have no language. */
-    private class Start(var item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false, val captions: UnnamedCaptions? = null) {
+    private class Start(var item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false, val captions: UnnamedCaptions? = null, val failedUrls: List<String> = emptyList(), val askedAgain: Boolean = false) {
         /** The server is still to change for this item, a new one. */
         var changesServer = false
 
@@ -640,7 +643,10 @@ public class PlayerController internal constructor(
             // why: a load that was cancelled and taken up again left the detail of its first try
             dropLateDetail()
             // why: everyone in a watch session starts the same part, so there the detail comes first
-            val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse, later = scope.takeIf { watchControl == null })
+            val ask: PlaybackAsk = { detail -> playbackHint(item, detail, from.failedUrls) }
+            val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse, later = scope.takeIf { watchControl == null }, playback = ask)
+            s.askedAgain = from.askedAgain
+            s.failedUrls = from.failedUrls
             lateDetail = r.later?.let(::LateDetail)
             index = r.partIndex
             r.arriving?.let(::follow)
@@ -687,6 +693,19 @@ public class PlayerController internal constructor(
         }
     }
 
+    private suspend fun playbackHint(item: PlayItem, detail: Detail?, failedUrls: List<String>): PlaybackHint {
+        val playback = prefs.playbackPrefs(device.metered.value, seriesKey(item, detail))
+        val system = systemLanguage()
+        val read = keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), system)
+        return PlaybackHint(
+            maxHeight = (playback.quality as? Quality.Max)?.height,
+            // why: what the original is spoken in is known only from the streams
+            audioLanguage = (playback.savedAudio ?: system).takeIf { it != ORIGINAL_AUDIO },
+            subtitleLanguages = captionLanguages(playback, system, read).distinct(),
+            failedUrls = failedUrls,
+        )
+    }
+
     /**
      * Gives the playing item of session [s], started as [from] without its detail, what [detail] adds: chapters, facts, what is up next and the entry it is.
      * One that turns out to have parts starts over as if the detail had come first, so a part that has no streams is the error it would have been. Null when
@@ -699,7 +718,7 @@ public class PlayerController internal constructor(
             lateDetail?.restart = scope.launch {
                 // why: whoever asked for something else meanwhile goes first, and what they ask for may keep this item
                 while (loadJob?.isActive == true) loadJob?.join()
-                if (session === s) launchLoad { start(Start(from.item, reuse = detail, startMillis = from.startMillis, clip = from.clip, captions = s.unnamedCaptions), push = false, autoplay = engine.state.value.let { it.playWhenReady ?: it.playing }) }
+                if (session === s) launchLoad { start(Start(from.item, reuse = detail, startMillis = from.startMillis, clip = from.clip, captions = s.unnamedCaptions, failedUrls = s.failedUrls, askedAgain = s.askedAgain), push = false, autoplay = engine.state.value.let { it.playWhenReady ?: it.playing }) }
             }
             return
         }
@@ -749,6 +768,7 @@ public class PlayerController internal constructor(
         val following = watchControl != null
         if (following) engine.pause()
         s.loaded(source.startMillis)
+        s.playedUrls = listOfNotNull(source.url, source.audioUrl)
         engine.load(source.copy(relay = s.relay, servedBy = arriving?.server))
         engine.setSpeed(s.speed)
         if (play && !following) engine.play() else engine.pause()
@@ -1328,7 +1348,21 @@ public class PlayerController internal constructor(
         }
         // why: the engine only knows that its connection ended, and the file knows why
         val cause = np.arriving?.arrival?.value?.failure
-        failedStart = FailedStart(Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, np.clip, session?.unnamedCaptions), cause)
+        val s = session
+        val again = s != null && asksAgain(np, s)
+        // why: what failed before a long stretch that played says nothing about the source now
+        val earlier = s?.takeIf { it.watchedMillis < PLAYED_WELL_MILLIS }?.failedUrls.orEmpty()
+        val failedUrls = (earlier + s?.playedUrls.orEmpty()).distinct()
+        val next = Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, np.clip, s?.unnamedCaptions, failedUrls, askedAgain = again || s?.askedAgain == true)
+        if (again) {
+            val autoplay = es.playWhenReady ?: true
+            // why: loading first, so the load saves no place from an engine that is giving up, and then the engine must be done with the address that failed
+            _nowPlaying.value = np.copy(loading = true)
+            engine.stop()
+            launchLoad { start(next, push = false, autoplay = autoplay) }
+            return
+        }
+        failedStart = FailedStart(next, cause)
         // why: it played, however it was opened
         playWhenLoaded = true
         if (np.arriving != null) engine.pause()
@@ -1337,6 +1371,13 @@ public class PlayerController internal constructor(
         _nowPlaying.value = np.copy(error = told, errorCause = cause, arriving = null)
         _notices.emit(PlayerNotice.Failed(told))
     }
+
+    /**
+     * Whether a failure of [np] has the source asked once more before it is shown: only an extension's stream, since a file or a feed would answer the same,
+     * and once, until what that brought has played for a while.
+     */
+    private fun asksAgain(np: NowPlaying, s: PlaybackSession): Boolean = watchControl == null && !np.offline && np.arriving == null &&
+        np.item.source != RSS_SOURCE && !isBuiltInSource(np.item.source) && (!s.askedAgain || s.watchedMillis >= PLAYED_WELL_MILLIS)
 
     internal suspend fun onEvent(e: EngineEvent) {
         when (e) {
@@ -1387,6 +1428,9 @@ public class PlayerController internal constructor(
 
 // why: a dropped connection makes the engine report EOF before the real end; a real end can also come a little early (duration rounding)
 private const val PREMATURE_END_MILLIS = 2_000L
+
+/** A playback that was watched this long after the source was asked again may have it asked once more. */
+private const val PLAYED_WELL_MILLIS = 60_000L
 private const val PREMATURE_END_FRACTION = 20
 private const val PREMATURE_END_CAP_MILLIS = 60_000L
 

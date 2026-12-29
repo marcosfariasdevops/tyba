@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaybackHint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
@@ -44,6 +45,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -99,6 +101,8 @@ private val PRELUDE = """
     http: { value: http }, html: { value: html }, store: { value: store }, grants: { value: grants }, settings: { value: settings },
     contentLanguage: { value: String(h.contentLanguage()) },
     keptLanguages: { value: Object.freeze(JSON.parse(h.keptLanguages())) },
+    // why: set per call, as only streams has one
+    playback: { get: () => JSON.parse(h.playback()) },
     // why: a refresh runs every followed series of a source through one runtime, so the list has to be read per call
     readingLanguages: { get: () => Object.freeze(JSON.parse(h.readingLanguages())) },
     contentRatings: { value: Object.freeze(JSON.parse(h.contentRatings())) },
@@ -172,6 +176,16 @@ internal class CallLanguages(val default: List<String>) {
     fun now(): List<String> = current ?: default
 }
 
+// why: one call at a time runs on a runtime, as for [CallLanguages]
+internal class CallPlayback {
+    @Volatile var current: PlaybackHint? = null
+
+    fun now(): String = current?.let { hintJson.encodeToString(it) } ?: "null"
+}
+
+// why: a script reads every field, so one left at its default is written too
+private val hintJson = Json { encodeDefaults = true }
+
 internal class HostFailures {
     @Volatile private var last: Throwable? = null
 
@@ -220,6 +234,7 @@ public class QuickJsRuntime internal constructor(
     private val images: ImagePrefs = ImagePrefs(),
     private val filter: ContentFilter = ContentFilter(),
     private val languages: CallLanguages = CallLanguages(filter.readingLanguages),
+    private val playback: CallPlayback = CallPlayback(),
     private val hostFailures: HostFailures = HostFailures(),
 ) : ExtensionRuntime {
     @Volatile private var js: QuickJs = initial
@@ -364,7 +379,14 @@ public class QuickJsRuntime internal constructor(
     override suspend fun posts(creatorId: String, cursor: String?): Page<Post> = pickPosts(call("posts", JsonPrimitive(creatorId), cursor.js()))
     override suspend fun detail(id: String): Detail = pickDetail(call("detail", JsonPrimitive(id)))
 
-    override suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
+    override suspend fun streams(id: String, playback: PlaybackHint?): Streams {
+        this.playback.current = playback
+        return try {
+            call("streams", JsonPrimitive(id))
+        } finally {
+            this.playback.current = null
+        }
+    }
     override suspend fun segments(source: String, itemId: String, url: String): List<Segment> = call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))
 
     /** Whether the bundle has `localizedText` (API 2.1.0). */
@@ -525,7 +547,9 @@ public interface ExtensionRuntime : AutoCloseable {
     public suspend fun setProgress(itemId: String, partId: String, positionSeconds: Double, finished: Boolean): Unit = notOffered("setProgress")
 
     public suspend fun detail(id: String): Detail = notOffered("detail")
-    public suspend fun streams(id: String): Streams = notOffered("streams")
+
+    /** [playback]: what the player will do with the answer; null when nothing plays it. */
+    public suspend fun streams(id: String, playback: PlaybackHint? = null): Streams = notOffered("streams")
     public suspend fun segments(source: String, itemId: String, url: String): List<Segment> = emptyList()
     public suspend fun timedComments(id: String, fromSeconds: Double): TimedComments = notOffered("timedComments")
 
@@ -581,14 +605,15 @@ public interface ExtensionRuntime : AutoCloseable {
             val guarded = AllowlistedHttp(allowed, server.exact, sessionHttp)
             val storageDir = webViewStorageDir ?: FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-webview" / sanitizedExtensionStorageName(ext.manifest.id)
             val languages = CallLanguages(filter.readingLanguages)
+            val playback = CallPlayback()
             val hostFailures = HostFailures()
             val build: suspend () -> QuickJs = {
                 newContext(
-                    ext, guarded, store, grants, picked, contentLanguage, lenientJson.encodeToString(keptLanguages), filter, languages, dispatcher, timeoutMillis,
+                    ext, guarded, store, grants, picked, contentLanguage, lenientJson.encodeToString(keptLanguages), filter, languages, playback, dispatcher, timeoutMillis,
                     hasWebView, policy, webView, webViewProxies, session, storageDir, clock, pacers, rateLimit, sourceRelay, hostFailures,
                 )
             }
-            return QuickJsRuntime(ext.manifest, build(), build, dispatcher, timeoutMillis, allowed, source, images, filter, languages, hostFailures)
+            return QuickJsRuntime(ext.manifest, build(), build, dispatcher, timeoutMillis, allowed, source, images, filter, languages, playback, hostFailures)
         }
 
         private suspend fun newContext(
@@ -601,6 +626,7 @@ public interface ExtensionRuntime : AutoCloseable {
             keptLanguagesJson: String,
             filter: ContentFilter,
             languages: CallLanguages,
+            playback: CallPlayback,
             dispatcher: CoroutineDispatcher,
             callTimeoutMillis: Long,
             hasWebView: Boolean,
@@ -640,6 +666,7 @@ public interface ExtensionRuntime : AutoCloseable {
                     function("contentLanguage") { contentLanguage }
                     function("keptLanguages") { keptLanguagesJson }
                     function("readingLanguages") { lenientJson.encodeToString(languages.now()) }
+                    function("playback") { playback.now() }
                     function("contentRatings") { lenientJson.encodeToString(filter.maxRating.andBelow().map { it.name.lowercase() }) }
                     function("storeGet") { args -> store.get(args[0] as String) }
                     function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }

@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaybackHint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
@@ -79,7 +80,7 @@ public class FakeBuiltInSources(
         }
 
         override suspend fun detail(id: String): Detail = Detail(ofChannel(null).first { it.id == id }, description = "About $id")
-        override suspend fun streams(id: String): Streams = Streams(listOf(Stream("http://127.0.0.1:8080/$id", StreamKind.PROGRESSIVE)))
+        override suspend fun streams(id: String, playback: PlaybackHint?): Streams = Streams(listOf(Stream("http://127.0.0.1:8080/$id", StreamKind.PROGRESSIVE)))
 
         override fun close() {
             closed++
