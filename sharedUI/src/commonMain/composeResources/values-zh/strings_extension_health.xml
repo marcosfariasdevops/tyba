@@ -72,7 +72,7 @@
     </plurals>
     <string name="health_addresses">按地址，过去 24 小时</string>
     <string name="health_addresses_note">扩展发出的请求。图片和视频本身不计入。</string>
-    <string name="health_paths_note">会变化的部分（例如频道 ID）显示为 …。? 之后的内容从不保存。</string>
+    <string name="health_paths_note">看起来像 ID 或名称的部分在路径中显示为 …。? 之后的内容从不保存。</string>
     <string name="health_address_none_refused">无拒绝</string>
     <string name="health_address_typical">通常 %1$s 秒</string>
     <plurals name="health_address_refused">

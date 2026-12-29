@@ -77,7 +77,7 @@
     </plurals>
     <string name="health_addresses">Por endereço, últimas 24 h</string>
     <string name="health_addresses_note">O que a extensão pediu. Imagens e o próprio vídeo não são contados.</string>
-    <string name="health_paths_note">Partes que mudam, como o id de um canal, aparecem como … no caminho. O que vem depois de ? nunca é guardado.</string>
+    <string name="health_paths_note">Partes que parecem um id ou um nome aparecem como … no caminho. O que vem depois de ? nunca é guardado.</string>
     <string name="health_address_none_refused">nenhum recusado</string>
     <string name="health_address_typical">normalmente %1$s s</string>
     <plurals name="health_address_refused">

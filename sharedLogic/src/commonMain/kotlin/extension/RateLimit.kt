@@ -85,26 +85,28 @@ public class Pacer(private val now: () -> Long) {
 /** A server and the path asked of it, its changing parts read "…" ([addressOf]). */
 public data class Address(val host: String, val path: String)
 
-/** The most addresses one count keeps apart; calls to any further one of a server share its "/…". */
+/** The most addresses one count keeps apart; calls to any further one share [OtherAddresses]. */
 internal const val MAX_ADDRESSES = 40
 
 private const val HIDDEN = "…"
 private const val MAX_SEGMENTS = 5
 
+// why: a host no URL has, so what is over the cap never adds to a real address
+private val OtherAddresses = Address(HIDDEN, "/$HIDDEN")
+
 // why: a segment with a digit, a sign or many letters is most likely an id or a key, which must not be kept
 private val PLAIN_SEGMENT = Regex("v\\d{1,2}|[A-Za-z_.\\-]{1,24}")
 
 /** The words after which a path names what is asked for, such as a channel or a search. */
-private val NAMING_SEGMENTS = setOf("c", "channel", "comic", "manga", "playlist", "search", "series", "tag", "title", "u", "user", "users", "video", "videos", "watch")
+private val NAMING_SEGMENTS = setOf("artist", "artists", "c", "channel", "channels", "comic", "manga", "playlist", "profile", "r", "search", "series", "tag", "tags", "title", "u", "user", "users", "video", "videos", "watch")
 
 /** The address of [url] to count its call under: nothing after "?" and no part of the path that looks like it names one thing. */
 internal fun addressOf(url: String): Address {
     val parsed = Url(url)
     val segments = parsed.encodedPath.split('/').filter { it.isNotEmpty() }
-    val kept = segments.take(MAX_SEGMENTS).mapIndexed { i, segment ->
-        val named = i > 0 && segments[i - 1].lowercase() in NAMING_SEGMENTS
-        if (named || !PLAIN_SEGMENT.matches(segment)) HIDDEN else segment
-    }
+    // why: everything after a naming word may be part of the name
+    val named = segments.indexOfFirst { it.lowercase() in NAMING_SEGMENTS }.takeIf { it >= 0 } ?: segments.size
+    val kept = segments.take(MAX_SEGMENTS).mapIndexed { i, segment -> if (i > named || !PLAIN_SEGMENT.matches(segment)) HIDDEN else segment }
     val path = kept.filterIndexed { i, segment -> segment != HIDDEN || kept.getOrNull(i - 1) != HIDDEN }
     return Address(parsed.host.lowercase(), path.joinToString("/", prefix = "/"))
 }
@@ -126,7 +128,7 @@ public data class CallCount(
         if (other.isEmpty()) return addresses
         val sum = LinkedHashMap(addresses)
         other.forEach { (address, count) ->
-            val key = if (address in sum || sum.size < MAX_ADDRESSES) address else Address(address.host, "/$HIDDEN")
+            val key = if (address in sum || sum.keys.count { it != OtherAddresses } < MAX_ADDRESSES) address else OtherAddresses
             sum[key] = sum[key]?.plus(count) ?: count
         }
         return sum

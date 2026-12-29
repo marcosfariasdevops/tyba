@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Address
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
@@ -36,21 +35,10 @@ public fun ImageQuality.stepDown(): ImageQuality = ImageQuality.entries[(ordinal
 /** Thumbnails one quality step below what applies now (which already holds the Data saver choice, so Data saver stays the ceiling); avatars and banners unchanged. */
 public fun ImagePrefs.underHeavyLoad(): ImagePrefs = copy(quality = quality + (ImageKind.THUMBNAIL to this[ImageKind.THUMBNAIL].stepDown()))
 
-/** The calls of one hour to one address ([Address]). */
-@Serializable
-public data class AddressCount(val host: String, val path: String, val calls: Int, val refusals: Int = 0, val failures: Int = 0, val answerMillis: Long = 0)
-
 /** Calls and refusals counted in one hour, starting at [hour] (epoch millis). */
 @Serializable
-public data class HourCount(
-    val hour: Long,
-    val calls: Int,
-    val refusals: Int,
-    val failures: Int = 0,
-    val answerMillis: Long = 0,
-    val addresses: List<AddressCount> = emptyList(),
-) {
-    public fun toCallCount(): CallCount = CallCount(calls, refusals, failures, answerMillis, addresses.associate { Address(it.host, it.path) to CallCount(it.calls, it.refusals, it.failures, it.answerMillis) })
+public data class HourCount(val hour: Long, val calls: Int, val refusals: Int, val failures: Int = 0, val answerMillis: Long = 0) {
+    public fun toCallCount(): CallCount = CallCount(calls, refusals, failures, answerMillis)
 }
 
 /** What did not answer when a round asked a source and heard nothing: the [SOURCE], or either it or the device's own connection ([UNSURE]). */
@@ -84,8 +72,7 @@ public fun SourceStats.withCalls(count: CallCount, now: Long): SourceStats {
     if (count == CallCount()) return copy(hours = kept)
     val current = kept.firstOrNull { it.hour == hour } ?: HourCount(hour, 0, 0)
     val sum = current.toCallCount() + count
-    val addresses = sum.addresses.map { (a, c) -> AddressCount(a.host, a.path, c.calls, c.refusals, c.failures, c.answerMillis) }
-    val merged = HourCount(hour, sum.calls, sum.refusals, sum.failures, sum.answerMillis, addresses)
+    val merged = HourCount(hour, sum.calls, sum.refusals, sum.failures, sum.answerMillis)
     return copy(hours = (kept.filter { it.hour != hour } + merged).sortedBy { it.hour })
 }
 

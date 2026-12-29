@@ -77,7 +77,7 @@
     </plurals>
     <string name="health_addresses">By address, last 24 h</string>
     <string name="health_addresses_note">What the extension asked for. Images and the video itself are not counted.</string>
-    <string name="health_paths_note">Parts that change, such as a channel id, appear as … in the path. What comes after ? is never kept.</string>
+    <string name="health_paths_note">Parts that look like an id or a name appear as … in the path. What comes after ? is never kept.</string>
     <string name="health_address_none_refused">none refused</string>
     <string name="health_address_typical">typical %1$s s</string>
     <plurals name="health_address_refused">
