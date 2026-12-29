@@ -83,6 +83,13 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     /** Playing time measured so far (the watch session). */
     val watchedMillis: Long get() = meter.watchedMillis
 
+    /** The addresses the current load plays, and those of this item that did not play. */
+    var playedUrls: List<String> = emptyList()
+    var failedUrls: List<String> = emptyList()
+
+    /** The source was asked again after a failure. */
+    var askedAgain = false
+
     /** Where the current load was to start. */
     var startMillis: Long = 0
         private set
