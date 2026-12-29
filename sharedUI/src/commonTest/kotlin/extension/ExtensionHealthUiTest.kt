@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -12,8 +13,11 @@ import androidx.compose.ui.test.performScrollTo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.withCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChallengeKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
@@ -21,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_attention
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_summary_attention
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_verify
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
@@ -29,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_recovery_verify
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_channels
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -87,5 +93,29 @@ class ExtensionHealthUiTest : UiTest() {
         show(graph, SettingsSection.SEARCH_KEYS)
         val summary = runBlocking { getPluralString(Res.plurals.health_summary_attention, 1, 1) }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(summary)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun feedsCountNoRequestsSoTheirPageShowsNone() = runComposeUiTest {
+        val graph = testGraph()
+        runBlocking { graph.subscriptions.importAll(listOf(Subscription(RSS_SOURCE, "https://a.example/feed", "A"))) }
+        show(graph)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-$RSS_SOURCE")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("health-$RSS_SOURCE").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-follows")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("health-requests").assertDoesNotExist()
+    }
+
+    @Test
+    fun aCheckThisDeviceCannotOpenOffersNoButton() = runComposeUiTest {
+        val graph = testGraph()
+        runBlocking { graph.subscriptions.importAll(listOf(Subscription("yt", "a", "A"))) }
+        graph.get<Pacers>().challenged("yt", ChallengeKind.VERIFY)
+        show(graph)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-yt")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("health-yt").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-banner")).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasText(str(Res.string.health_verify)) and hasClickAction()).assertDoesNotExist()
+        onNodeWithText(str(CoreRes.string.source_recovery_verify)).assertExists()
     }
 }
