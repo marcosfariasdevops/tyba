@@ -116,6 +116,7 @@ suspend fun QuickJsRuntime.invoke(call: String, args: List<String?>): JsonElemen
         "streams" -> json.encodeToJsonElement(streams(arg(0)))
         "chat" -> json.encodeToJsonElement(chat(arg(0)))
         "timedComments" -> json.encodeToJsonElement(timedComments(arg(0), args.getOrNull(1)?.toDouble() ?: 0.0))
+        "resolveUrl" -> json.encodeToJsonElement(resolveUrl(arg(0)))
         "segments" -> json.encodeToJsonElement(segments(arg(0), arg(1), arg(2)))
         else -> throw IllegalArgumentException("unknown call: $call")
     }
@@ -176,6 +177,7 @@ suspend fun record(
         }
     }
     val session = MemoryWebViewSessionStore(cookies, userAgent)
+    var jar = emptyList<WebViewCookie>()
     val output = ExtensionRuntime.load(
         ext,
         tap,
@@ -186,22 +188,29 @@ suspend fun record(
         webView = tapWebView,
         webViewSession = session,
         webViewProxies = harnessWebViewProxies,
-    ).use { it.invoke(call, args) }
+    ).use { rt -> rt.invoke(call, args).also { jar = session.snapshot().cookies } }
     // why: a secret setting must not land in a file that is committed; replay is given it on the command line (ADR 0003)
     val secrets = settings.filterKeys { k -> ext.manifest.settings.any { it.key == k && it.type == SETTING_SECRET } }
     val kept = settings - secrets.keys
-    val savedOutput = json.parseToJsonElement(redact(json.encodeToString(output), secrets))
+    // why: the given cookies are a person's signed-in session, and so is every value the server replaces them with on the way
+    val given = cookies.map { it.name }.toSet()
+    val carried = exchanges.flatMap { e -> e.response.setCookies.map { it.substringBefore(';') } + e.request.headers.filterKeys { it.equals("Cookie", ignoreCase = true) }.values.flatMap { it.split(';') } }
+    val fromHttp = carried.filter { it.substringBefore('=').trim() in given }.map { it.substringAfter('=', "").trim() }
+    val fromJars = (cookies + jar + wvExchanges.flatMap { it.outcome.cookies }).filter { it.name in given }.map { it.value }
+    val signedIn = (fromJars + fromHttp).distinct()
+    fun hide(text: String) = hideCookies(redact(text, secrets), signedIn)
+    val savedOutput = json.parseToJsonElement(hide(json.encodeToString(output)))
     return Recording(
         call = call,
-        args = args.map { a -> a?.let { redact(it, secrets) } },
-        exchanges = exchanges.map { it.mapText { t -> redact(t, secrets) } },
+        args = args.map { a -> a?.let(::hide) },
+        exchanges = exchanges.map { it.mapText(::hide) },
         output = savedOutput,
         grants = grants,
         settings = kept,
         sourceId = sourceId,
-        webViewExchanges = wvExchanges.map { it.mapText { t -> redact(t, secrets) } },
-        cookies = cookies.map { it.copy(value = redact(it.value, secrets)) },
-        userAgent = userAgent?.let { redact(it, secrets) },
+        webViewExchanges = wvExchanges.map { it.mapText(::hide) },
+        cookies = cookies.map { it.copy(value = hide(it.value)) },
+        userAgent = userAgent?.let(::hide),
     )
 }
 
@@ -260,6 +269,17 @@ private fun WebViewExchange.mapText(f: (String) -> String) = WebViewExchange(
 private fun redact(text: String, secrets: Map<String, String>): String = secrets.entries.filter { it.value.isNotEmpty() }.fold(text) { t, (k, v) ->
     encodings(v).sortedByDescending { it.second.length }.fold(t) { acc, (tag, form) -> acc.replace(form, placeholder(k, tag)) }
 }
+
+// why: a shorter value is no token, and replacing it everywhere would mangle the recording
+private const val MIN_HIDDEN_COOKIE_CHARS = 6
+
+// why: the placeholder is of characters no URL encoding touches, so a replay that encodes it still finds the recorded request
+
+/** Swaps each cookie value in [text] for a placeholder, which replay keeps as the value, so it needs none of them. */
+private fun hideCookies(text: String, values: List<String>): String = values.withIndex()
+    .filter { it.value.length >= MIN_HIDDEN_COOKIE_CHARS }
+    .sortedByDescending { it.value.length }
+    .fold(text) { t, (i, value) -> encodings(value).fold(t) { acc, (_, form) -> acc.replace(form, "tyba-cookie-$i") } }
 
 private val PLACEHOLDER = Regex("""\{\{secret:[^}]*}}""")
 
