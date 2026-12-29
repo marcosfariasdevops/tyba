@@ -828,6 +828,8 @@ class SyncSessionTest {
         val all = List(8) { "a$it" }.toSet() + "b0"
         assertEquals(all, a.itemIds())
         assertEquals(all, b.itemIds())
+        assertEquals(listOf("b0") + List(8) { "a$it" }, a.library.db.playlists().entries(1).map { it.itemId })
+        assertEquals(listOf("b0") + List(8) { "a$it" }, b.library.db.playlists().entries(1).map { it.itemId })
     }
 
     @Test fun aRenamedPlaylistIsNotMergedWithOnlySomeOfItsItemsByAnotherPeersBatch() = runTest {
@@ -839,6 +841,8 @@ class SyncSessionTest {
         val all = List(8) { "a$it" }.toSet() + "b0"
         assertEquals(all, a.itemIds())
         assertEquals(all, b.itemIds())
+        assertEquals(listOf("b0") + List(8) { "a$it" }, a.library.db.playlists().entries(1).map { it.itemId })
+        assertEquals(listOf("b0") + List(8) { "a$it" }, b.library.db.playlists().entries(1).map { it.itemId })
     }
 
     @Test fun aGroupLoggedBehindItsChannelsArrivesWithAllOfThem() = runTest {
@@ -881,6 +885,11 @@ class SyncSessionTest {
 
     private val merged = (List(8) { "a$it" } + "b0").map { 1L to it }.toSet()
 
+    /** The items of the playlist that stays, in order: its own, then the other's. */
+    private val mergedOrder = listOf("b0") + List(8) { "a$it" }
+
+    private suspend fun Side.order() = library.db.playlists().entries(1).map { it.itemId }
+
     @Test fun aRestartInTheMiddleOfASameNamedPlaylistKeepsItsItems() = runTest {
         val (a, b) = pair()
         mixOnBoth(a, b)
@@ -891,6 +900,8 @@ class SyncSessionTest {
         settle(a, b)
         assertEquals(merged, a.items())
         assertEquals(merged, b.items())
+        assertEquals(mergedOrder, a.order())
+        assertEquals(mergedOrder, b.order())
     }
 
     @Test fun anotherPeersBatchInTheMiddleOfASameNamedPlaylistKeepsItsItems() = runTest {
@@ -902,6 +913,8 @@ class SyncSessionTest {
         settle(a, b)
         assertEquals(merged, a.items())
         assertEquals(merged, b.items())
+        assertEquals(mergedOrder, a.order())
+        assertEquals(mergedOrder, b.order())
     }
 
     @Test fun anItemTakenOutAfterTheMergeStaysOut() = runTest {
@@ -913,6 +926,8 @@ class SyncSessionTest {
         settle(a, b)
         assertEquals(merged - (1L to "a0"), a.items())
         assertEquals(merged - (1L to "a0"), b.items())
+        assertEquals(mergedOrder - "a0", a.order())
+        assertEquals(mergedOrder - "a0", b.order())
     }
 
     @Test fun aSurvivorEditedAfterTheMergeStillTakesTheItems() = runTest {
@@ -925,6 +940,8 @@ class SyncSessionTest {
         settle(a, b)
         assertEquals(merged, a.items())
         assertEquals(merged, b.items())
+        assertEquals(mergedOrder, a.order())
+        assertEquals(mergedOrder, b.order())
     }
 
     @Test fun aPlaylistDeletedAfterTheMergeLeavesNothingBehind() = runTest {
