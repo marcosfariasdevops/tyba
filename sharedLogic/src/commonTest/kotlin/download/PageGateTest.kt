@@ -53,6 +53,7 @@ private class Sent(private val scope: TestScope) {
                         val answer = CompletableDeferred<Unit>()
                         requests += page to answer
                         answer.await()
+                        true
                     }
                 }
             }
@@ -66,6 +67,12 @@ private class Sent(private val scope: TestScope) {
 
     /** Sends [n] pages with numbers of their own. */
     fun sendMore(n: Int) = send(*IntArray(n) { MORE + sent + it }).also { sent += n }
+
+    /** Sends [n] pages that turn out not to be needed, so nothing is asked for them. */
+    fun sendSkipped(n: Int) {
+        repeat(n) { scope.launch { gate.fetch { false } } }
+        scope.runCurrent()
+    }
 
     /** Answers the first [n] of the pages on their way. */
     fun okFirst(n: Int) = onItsWay.take(n).forEach { ok(it) }
@@ -220,6 +227,19 @@ class PageGateTest {
         sent.okAll()
     }
 
+    // why: when a chapter fails, its pages that wait are let go without a request
+    @Test fun aPageThatIsNotAskedForDoesNotCount() = runTest {
+        val sent = Sent(this)
+        sent.send(1, 2)
+        sent.fail(2, okio.IOException("cut"))
+        sent.ok(1)
+        sent.sendSkipped(3)
+        sent.sendMore(8)
+        sent.fail(2, okio.IOException("cut"))
+        assertEquals(4, sent.okWhileAlone())
+        sent.okAll()
+    }
+
     @Test fun pagesThatArriveAloneAfterARefusalDoNotEndIt() = runTest {
         for (failure in refusals) {
             val sent = Sent(this)
@@ -257,5 +277,33 @@ class PageGateTest {
             assertEquals(alone, sent.aloneAfterALoss())
             sent.okAll()
         }
+    }
+
+    // why: chapters that download one after the other leave nothing on its way between them
+    @Test fun manyPagesTogetherInShortChaptersStartOverToo() = runTest {
+        val sent = Sent(this)
+        sent.send(1, 2)
+        assertEquals(listOf(4, 8), List(2) { sent.aloneAfterALoss() })
+        sent.okAll()
+        repeat(4) {
+            sent.sendMore(MOST_ALONE / 4)
+            sent.okAll()
+        }
+        sent.sendMore(2)
+        assertEquals(4, sent.aloneAfterALoss())
+        sent.okAll()
+    }
+
+    @Test fun aLongLossIsForgottenOncePagesGoTogether() = runTest {
+        val sent = Sent(this)
+        sent.send(1, 2)
+        assertEquals(4, sent.aloneAfterALoss(lostAfter = 10.seconds))
+        // why: all of them arrive at once, long before twenty times ten seconds, so it ends with nothing on its way
+        assertEquals(MOST_ALONE + 3, sent.aloneAfterALoss(lostAfter = 10.seconds))
+        sent.sendMore(MOST_ALONE)
+        sent.okAll()
+        sent.sendMore(2)
+        assertEquals(4, sent.aloneAfterALoss())
+        sent.okAll()
     }
 }
