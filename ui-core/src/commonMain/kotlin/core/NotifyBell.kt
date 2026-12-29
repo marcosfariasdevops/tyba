@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_alerts
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.inbox_show
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_channel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_channel_mode
@@ -92,8 +93,14 @@ fun InboxMenuItem(shown: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 fun NotifyBellAction(current: NotifyMode, onPick: (NotifyMode) -> Unit, inInbox: Boolean, onInbox: (Boolean) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        RoundAction(current.icon, stringResource(CoreRes.string.notify_channel), { open = true })
+    val tile = LocalTileSlot.current
+    Box(tile?.modifier ?: Modifier) {
+        val label = stringResource(CoreRes.string.notify_channel)
+        if (tile == null) {
+            RoundAction(current.icon, label, { open = true })
+        } else {
+            ActionTile(current.icon, stringResource(CoreRes.string.detail_alerts), label, TileSlot(Modifier, tile.shape), { open = true })
+        }
         DropdownMenu(open, { open = false }) {
             NotifyMenuItems(current, onPick) { open = false }
             HorizontalDivider()

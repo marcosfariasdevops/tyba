@@ -149,7 +149,7 @@ internal fun detailSources(state: SeriesUiState, body: SeriesBody, page: SeriesS
             remove = DetailAction(remove, Icons.Default.Close) { page.removing = key },
         ) { SourceMark(key, installed) }
     }
-    return DetailSources(rows, onOpen, { order -> sources.reorder(order.filterIsInstance<WorkKey>()) }, DetailAction(stringResource(Res.string.work_source_add), Icons.Default.Add, state.info != null, onAdd))
+    return DetailSources(rows, onOpen, { order -> sources.reorder(order.filterIsInstance<WorkKey>()) }, DetailAction(stringResource(Res.string.work_source_add), Icons.Default.Add, state.info != null, onClick = onAdd))
 }
 
 @Composable

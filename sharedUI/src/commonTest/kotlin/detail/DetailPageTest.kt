@@ -445,7 +445,7 @@ class DetailPageTest : UiTest() {
         onNode(contentsGrid).performScrollToIndex(20)
         waitForIdle()
         onNodeWithTag("bar").assertTextEquals("")
-        onNodeWithText("Open in browser").performScrollTo()
+        onNodeWithText("Score 8 of 10").performScrollTo()
         waitForIdle()
         onNodeWithTag("bar").assertTextEquals(RICH_TITLE)
         resize(420)
@@ -541,27 +541,30 @@ class DetailPageTest : UiTest() {
 
     private val inHeader = hasAnyAncestor(hasTestTag("detail-header"))
 
-    private fun ComposeUiTest.thirdActionIsInTheBar() {
+    private fun ComposeUiTest.thirdActionIsATile() {
         show { richDetail(it, calls) }
-        onNodeWithTag("detail-secondary").assertDoesNotExist()
+        onNodeWithTag("detail-secondary").assert(inHeader)
         onNode(hasTestTag("detail-more") and inHeader).assertDoesNotExist()
         onNodeWithContentDescription("Download chapters").performClick()
         onNodeWithContentDescription("More options").performClick()
         waitForIdle()
-        onNodeWithText("Download chapters").assertDoesNotExist()
+        // why: the tile is the one place, so the menu does not repeat it
+        onAllNodesWithText("Download chapters").assertCountEquals(1)
         onNodeWithText("Change cover").performClick()
         assertEquals(listOf("download", "change cover"), calls.made)
     }
 
-    @Test fun inOneColumnTheBarTakesTheActionsWithoutALabel() = runComposeUiTest(420, 1000) { thirdActionIsInTheBar() }
+    @Test fun inOneColumnTheActionsAreTilesAndTheBarHasTheOverflow() = runComposeUiTest(420, 1000) { thirdActionIsATile() }
 
-    @Test fun aMediumPageLabelsNoMoreThanAPhone() = runComposeUiTest(700, 1000) { thirdActionIsInTheBar() }
+    @Test fun aMediumPageHasTheSameTilesAsAPhone() = runComposeUiTest(700, 1000) { thirdActionIsATile() }
 
     @Test fun aSupportingPaneKeepsEveryActionInItsHeader() = runComposeUiTest(1300, 900) {
         show { richDetail(it, calls) }
-        onNodeWithTag("detail-more").assert(inHeader)
-        val line = listOf("Notify about uploads", "Download chapters", "More options").map { onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
-        assertEquals(1, line.map { it.center.y }.distinct().size)
+        onNodeWithTag("detail-more").assert(hasAnyAncestor(hasTestTag("detail-header-card")))
+        val tiles = listOf("Notify about uploads", "Download chapters").map { onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+        assertEquals(1, tiles.map { it.center.y }.distinct().size)
+        // why: the overflow is in the card's corner, over the tiles
+        assertTrue(onNodeWithContentDescription("More options").fetchSemanticsNode().boundsInRoot.bottom <= tiles.first().top)
     }
 
     @Test fun theBarOfAMaskedPageKeepsItsActions() = runComposeUiTest(420, 1000) {
@@ -644,7 +647,7 @@ class DetailPageTest : UiTest() {
     @Test fun aboutKeepsTheSourcesTagsApartFromTheUsersOwn() = runComposeUiTest(420, 2000) {
         show(contents = null) { richDetail(it, calls) }
         listOf("Genres", "My lists", "rainy days", "Your library entry", "Score 8 of 10", "Original title", "Rua da Lanterna", "2019").forEach { onNodeWithText(it).assertExists() }
-        onNodeWithText("Open in browser").performScrollTo().performClick()
+        onNodeWithContentDescription("Open in browser").performScrollTo().performClick()
         assertEquals(listOf("source"), calls.made)
     }
 

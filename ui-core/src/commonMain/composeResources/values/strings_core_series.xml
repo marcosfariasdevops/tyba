@@ -116,6 +116,8 @@
         <item quantity="one">%1$d season</item>
         <item quantity="other">%1$d seasons</item>
     </plurals>
+    <string name="series_menu_library">Library</string>
+    <string name="series_menu_work">This work</string>
     <string name="series_organize">Organize</string>
     <string name="series_organize_only">Only for this series.</string>
     <string name="series_organize_automatic">Automatic</string>

@@ -81,10 +81,8 @@ globalThis.extension = {
     private fun grouping(lib: TestGraph) = runBlocking { lib.seriesRepository.grouping(SRC, "m").first() }
 
     private fun ComposeUiTest.openOrganize() {
-        waitFor(hasContentDescription("Volume options"))
-        onNode(hasContentDescription("Volume options")).performClick()
-        waitFor(hasTestTag("volume-organize"))
-        onNodeWithTag("volume-organize").performClick()
+        waitFor(hasTestTag("group-organize"))
+        onNodeWithTag("group-organize").performClick()
         waitFor(hasText("Organize volumes"))
     }
 
@@ -209,8 +207,8 @@ globalThis.extension = {
         assertTrue(hasNo(hasTestTag("group-organize")))
         assertTrue(hasNo(hasTestTag("volume-new")))
         onNode(hasContentDescription("Volume options")).performClick()
-        waitFor(hasTestTag("volume-organize"))
-        onNodeWithTag("volume-organize").assertIsNotEnabled()
+        waitForIdle()
+        assertTrue(hasNo(hasTestTag("volume-organize")))
         assertEquals(1, own(lib))
     }
 

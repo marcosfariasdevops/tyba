@@ -38,6 +38,8 @@ public data class ControlState(
     val subtitleDelayMillis: Long = 0L,
     /** The languages the user reads, in their order. */
     val languages: List<String> = emptyList(),
+    /** Subtitle groups of the [languages] start open. */
+    val openSubtitleGroups: Boolean = true,
 ) {
     /** Whether the user reads the [language] of a track; one without a language is not known to be read. */
     public fun reads(language: String?): Boolean = primary(language).let { it != null && it in languages.map(::primary) }

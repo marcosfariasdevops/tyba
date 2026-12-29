@@ -32,6 +32,9 @@ public fun seriesQualityPref(series: SeriesKey): Pref<Quality?> = seriesPref(ser
 /** The language of the captions picked in [series], "" for off; null (the default) means none were picked in it. */
 public fun seriesSubtitlesPref(series: SeriesKey): Pref<String?> = seriesPref(series, "subtitles", { it.ifEmpty { SUBTITLES_OFF } }) { if (it == SUBTITLES_OFF) "" else it }
 
+/** Which of the captions of that language was picked in [series]; null (the default) means the first of them. */
+public fun seriesSubtitleTrackPref(series: SeriesKey): Pref<String?> = seriesPref(series, "subtitleTrack", { it }) { it }
+
 /** The audio picked in [series], as [AudioLanguagePref] stores it; null (the default) follows that one. */
 public fun seriesAudioPref(series: SeriesKey): Pref<String?> = seriesPref(series, "audio", { it }) { it }
 

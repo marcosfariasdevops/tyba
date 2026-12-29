@@ -537,7 +537,7 @@ jobs:
             tasks="$tasks $(printf '%s\n' $tasks | sed -n 's/:compileTestKotlinJvm$/:jvmTest/p; s/:compileTestKotlin$/:test/p')"
           fi
           [ -n "$(echo $tasks)" ] || { echo "nothing to compile on the $SIDE side"; exit 0; }
-          ./gradlew --init-script scripts/ci/ui-shard.init.gradle.kts --continue $tasks
+          ./gradlew --continue $tasks
       # why: a failed test leaves its report in the build directories, which the log does not show
       - name: reports
         if: ${{ failure() }}
@@ -591,7 +591,7 @@ jobs:
       - name: test
         env:
           UI_TEST_SHARD: '0'
-        run: ./gradlew --init-script scripts/ci/ui-shard.init.gradle.kts --continue :sharedUI:jvmTest
+        run: ./gradlew --continue :sharedUI:jvmTest
       # why: a failed test leaves its report in the build directories, which the log does not show
       - name: reports
         if: ${{ failure() }}

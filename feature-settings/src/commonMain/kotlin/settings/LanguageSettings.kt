@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reopenLanguageSettings
@@ -92,6 +93,7 @@ fun TitlesLanguageSection(model: SettingsModel, shown: SettingsSection?, onSecti
         keptLanguagesFor(kept.value, appTag),
         Modifier.testTag("kept-languages"),
     ) { kept.set(it.joinToString(",")) }
+    SwitchRow(Setting.openSubtitleGroups, model.prefs)
     val extras = listOf(APP_LANGUAGE to stringResource(CoreRes.string.playback_captions_app, displayLanguage(app)), ORIGINAL_TEXT to stringResource(CoreRes.string.lang_titles_original))
     LanguageRow(
         Setting.otherLanguages,
