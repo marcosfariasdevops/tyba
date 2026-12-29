@@ -54,7 +54,8 @@ public interface ExtensionUsageRepository : ExtensionUsageRecorder {
 /** The local days that are kept, today among them. */
 internal const val USAGE_DAYS = 30
 
-private val UsageSincePref: Pref<Long?> = Pref("device.extensionUsage.since", PrefScope.DEVICE, null, { it?.toString().orEmpty() }) { it.toLongOrNull() }
+/** When the counting started; 0 before it did. */
+internal val UsageSincePref: Pref<Long> = Pref("device.extensionUsage.since", PrefScope.DEVICE, 0L, { it.toString() }) { it.toLongOrNull() }
 
 /** [writes] is the queue that an uninstall waits for, so what was counted before it goes with the extension. */
 internal class StoredExtensionUsage(private val dao: ExtensionUsageDao, private val prefs: PrefStore, private val writes: StoreWrites, private val clock: () -> Long) : ExtensionUsageRepository {
@@ -63,7 +64,7 @@ internal class StoredExtensionUsage(private val dao: ExtensionUsageDao, private 
         val day = localDateOf(at, systemTimeZone()).toString()
         writes.trySend {
             // why: a background refresh on Android runs extensions before the app has started
-            prefs.setIf(UsageSincePref, null, at)
+            prefs.setIf(UsageSincePref, 0L, at)
             dao.record(extensionId, day, uses, host, at, firstDay(at))
         }
     }
@@ -72,14 +73,14 @@ internal class StoredExtensionUsage(private val dao: ExtensionUsageDao, private 
     override fun usage(extensionId: String): Flow<ExtensionUsage> = flow {
         emitAll(
             combine(dao.since(extensionId, firstDay(clock())), prefs.pref(UsageSincePref)) { totals, since ->
-                ExtensionUsage(since, totals.groupBy({ it.kind }) { UsedHost(it.host, it.count, it.lastAtMillis) })
+                ExtensionUsage(since.takeIf { it > 0 }, totals.groupBy({ it.kind }) { UsedHost(it.host, it.count, it.lastAtMillis) })
             },
         )
     }
 
     override suspend fun startAndPrune() {
         val now = clock()
-        prefs.setIf(UsageSincePref, null, now)
+        prefs.setIf(UsageSincePref, 0L, now)
         dao.deleteAllBefore(firstDay(now))
     }
 }
