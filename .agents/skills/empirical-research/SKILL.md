@@ -38,4 +38,4 @@ A trial that does not pay is a result: close its pull request with the figures a
 
 ## Working without the owner
 
-The three skills form a loop. Pick work by [project-goals](../project-goals/SKILL.md#choosing-work), research it here, decide by [design-principles](../design-principles/SKILL.md), then either do it or leave the owner one question and go on with other work. Stop at what the principles give the owner: a new look, a merge, a release, anything that cannot be undone. When the loop teaches something that will hold next time, change the principle or the goal in a pull request, tagged [inferred].
+The three skills form a loop. Pick work by [project-goals](../project-goals/SKILL.md#choosing-work), research it here, decide by [design-principles](../design-principles/SKILL.md), then either do it or leave the owner one question and go on with other work. Stop at what the principles give the owner: a new look, a merge that needs their yes, a release, anything that cannot be undone. When the loop teaches something that will hold next time, change the principle or the goal in a pull request, tagged [inferred].

@@ -26,9 +26,9 @@ A goal counts only with a measure. **[owner]** marks a target the owner set, **[
 | Code health | Findings; line and branch coverage per module | Zero findings, floors only go up, 85% [repo] | [docs/testing.md](../../../docs/testing.md), `config/coverage/floors.properties` |
 | Startup and screens | UI-thread CPU time and p95 frame in the perf journeys; macrobenchmarks on Android | No main screen clearly slower than the last release [proposed]; 10x wins are worth a hunt [owner] | [docs/performance.md](../../../docs/performance.md) |
 | Sync | Time to pair a new device with 50, 150 and 500 follows; items lost on a dropped connection | Nothing lost; no release slower than the one before [proposed] | Two-device test |
-| Player | Time to the first frame; a load that never ends | Never an endless spinner: it fails with Retry after a learned 20 s to 60 s [owner, [docs/player.md](../../../docs/player.md)] | Player tests |
+| Player | Time to the first frame; a load that never ends | No endless spinner: it fails with Retry after a learned 20 s to 60 s (torrents and Telegram are not timed) [owner, [docs/player.md](../../../docs/player.md)] | Player tests |
 | Downloads | Time per chapter; behaviour after a lost connection or a full disk | Goes on by itself once the cause is gone [proposed] | Tests |
-| Extensions | Requests, refusals and response time per extension and domain | The user can see why a source is slow or blocked [owner] | Settings, extension health |
+| Extensions | Requests, refusals and response time per extension (no figures per domain yet) | The user can see why a source is slow or blocked [owner] | Settings, extension health |
 | Interface | Text reflow and centring at each width and font size; M3 compliance | No clipped or stretched text [owner] | Goldens, [m3-compliance](../m3-compliance/SKILL.md) |
 | Website | Screens on the site and README against the current release | Updated by each release [owner, [docs/site.md](../../../docs/site.md)] | `release` workflow |
 

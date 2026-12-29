@@ -14,7 +14,7 @@ When two principles conflict, say which one you let win and why. A decision no p
 1. **The work comes first, the source second.** A source adds entries to a work; status, progress and lists belong to the work. [owner, [ADR 0030](../../../docs/adr/0030-a-work-holds-several-sources.md)]
 2. **Every media type can be found.** A new media type or source gets a visible place in the Library; hiding it behind filters or menus is the weakness to avoid. [owner]
 3. **The user's own accounts and keys.** Outside services are used with the user's key or client ID; the project ships none. [owner]
-4. **Nothing leaves the device unasked.** No telemetry, no required server, no recommendation algorithm. A feature that sends something says what and where. [repo, [PRD](../../../docs/PRD.md#principles)]
+4. **Nothing leaves the device unasked.** No telemetry and no required server. [repo, [PRD](../../../docs/PRD.md#principles)] A new feature that sends something says what and where. [inferred]
 5. **The app explains itself.** When it limits, waits on, blocks or rate-limits something, the user can see it in Settings, without secrets in the figures. [owner]
 6. **A limit does not punish what is slow but works.** A timeout or a budget learns from the source that succeeds slowly. [owner]
 7. **A choice is remembered where it was made,** such as subtitles and quality for a whole series. [owner]
@@ -46,7 +46,8 @@ Material 3 rules are in [m3-compliance](../m3-compliance/SKILL.md). These are th
 The owner decides, every time [owner]:
 
 - a new or changed look: draw it in Penpot beside the current screen ([docs/design.md](../../../docs/design.md)) and wait for the yes. A bug fix or behaviour with nothing to draw does not wait;
-- merging into `dev` or `master`, and releasing. An agent never approves the release environment;
+- merging into `master`, and releasing. An agent never approves the release environment;
+- merging into `dev`, wherever they have asked agents for their yes first. Elsewhere [tyba-flow](../tyba-flow/SKILL.md#merging) merges an approved, green pull request [repo];
 - closing issues as not planned, dropping agreed scope, and anything that cannot be undone;
 - money, credentials and new outside accounts.
 
