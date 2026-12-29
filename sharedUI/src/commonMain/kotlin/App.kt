@@ -722,7 +722,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         if (need != null && !missing) SideEffect { rationales.unneeded() }
                         // why: never over the introduction or the lock; it waits for them
                         val asking = need?.takeIf { missing && !introOpen && unlocked }
-                        if (asking != null && backgroundReach != null) NotificationAsk(asking.rationale, backgroundReach, { rationales.answered(asking) }, navigator)
+                        if (asking != null && backgroundReach != null) NotificationAsk(asking.rationale, backgroundReach, { request, refused -> rationales.answer(asking, request, refused) }, navigator)
                         // why: a hint is a popup, which would draw over whatever covers its control
                         val layer = when {
                             asking != null || player.expanded || player.viewing != null -> HintLayer.OTHER
@@ -760,29 +760,12 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
 
 /** [rationale], then the system's question on Allow; a refusal, either way, says the action goes on and where to allow it later. */
 @Composable
-private fun NotificationAsk(rationale: Rationale, reach: BackgroundReach, onAnswered: () -> Unit, navigator: Navigator) {
+private fun NotificationAsk(rationale: Rationale, reach: BackgroundReach, onAnswer: (request: suspend () -> Boolean, refused: suspend () -> Unit) -> Unit, navigator: Navigator) {
     val notices = LocalNotices.current
-    val scope = rememberCoroutineScope()
     val refused: suspend () -> Unit = {
         notices.show(getString(rationale.refused), getString(CoreRes.string.nav_settings)) { navigator.openSettings(SettingsSection.NOTIFICATIONS) }
     }
-    NotificationRationale(
-        rationale,
-        onAllow = {
-            // why: the app's scope of this destination outlives the sheet, which onAnswered takes away
-            scope.launch {
-                val granted = reach.requestNotifications()
-                if (!granted) refused()
-                onAnswered()
-            }
-        },
-        onLater = {
-            scope.launch {
-                refused()
-                onAnswered()
-            }
-        },
-    )
+    NotificationRationale(rationale, onAllow = { onAnswer(reach::requestNotifications, refused) }, onLater = { onAnswer({ false }, refused) })
 }
 
 /** The expanded player page, with Watch together's [together] from App. One fixed composition shape, so toggling fullscreen never recreates the video surface. */

@@ -43,22 +43,33 @@ class HintHost(private val seen: PrefState<Set<Hint>>) {
     var showing by mutableStateOf<Hint?>(null)
         private set
 
+    private var owner: Any? = null
+
     /** Whether [hint] would show now. */
     fun due(hint: Hint): Boolean = showing == null && hint.layer == layer && hint !in seen.value
 
-    /** Shows [hint] if it is due, and remembers it: one left by Back or by leaving the page does not come back. */
-    fun offer(hint: Hint) {
+    /** Shows [hint] by the control [by] if it is due, and remembers it: one left by Back or by leaving the page does not come back. */
+    fun offer(hint: Hint, by: Any) {
         if (due(hint)) {
+            owner = by
             showing = hint
             seen.set(seen.value + hint)
         }
     }
 
-    /** Whether [hint]'s card belongs on screen. */
-    fun shows(hint: Hint): Boolean = showing == hint && hint.layer == layer
+    /** Whether the control [by] is the one showing [hint]; another of the same hint leaves it alone. */
+    fun holds(hint: Hint, by: Any): Boolean = showing == hint && owner === by
 
-    /** Takes [hint] away: it was read, its control was used, or the control left the screen. */
-    fun close(hint: Hint) {
+    /** Whether the card of [hint] belongs on screen, by the control [by]. */
+    fun shows(hint: Hint, by: Any): Boolean = holds(hint, by) && hint.layer == layer
+
+    /** Takes [hint] away from the control [by]: it was read, or the control was pressed or left the screen. */
+    fun close(hint: Hint, by: Any) {
+        if (holds(hint, by)) showing = null
+    }
+
+    /** What [hint] teaches was done, from whichever control. */
+    fun used(hint: Hint) {
         if (showing == hint) showing = null
     }
 
@@ -89,25 +100,26 @@ fun HintTip(
         Box(modifier) { content() }
         return
     }
+    val control = remember { Any() }
     val due = enabled && host.due(hint)
-    val shown = enabled && host.shows(hint)
+    val shown = enabled && host.shows(hint, control)
     SideEffect {
-        if (due) host.offer(hint)
+        if (due) host.offer(hint, control)
         // why: covered or no longer wanted, so it frees the screen for the next one
-        if (!shown && host.showing == hint && !due) host.close(hint)
+        if (!shown && !due) host.close(hint, control)
     }
-    DisposableEffect(host, hint) { onDispose { host.close(hint) } }
+    DisposableEffect(host, hint) { onDispose { host.close(hint, control) } }
     // why: its own mutex, or hovering any other control's tooltip would take the hint away
     val tip = rememberTooltipState(isPersistent = true, mutatorMutex = remember { MutatorMutex() })
     LaunchedEffect(shown) { if (shown) tip.show() else tip.dismiss() }
-    BackHandler(shown) { host.close(hint) }
+    BackHandler(shown) { host.close(hint, control) }
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(position),
         tooltip = {
             RichTooltip(
                 Modifier.testTag("hint-${hint.name}"),
                 title = { Text(title) },
-                action = { TextButton({ host.close(hint) }) { Text(stringResource(CoreRes.string.hint_got_it)) } },
+                action = { TextButton({ host.close(hint, control) }) { Text(stringResource(CoreRes.string.hint_got_it)) } },
                 caretShape = TooltipDefaults.caretShape(),
             ) { Text(text) }
         },
@@ -116,10 +128,10 @@ fun HintTip(
         modifier = modifier.pointerInput(host, hint) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                host.close(hint)
+                host.close(hint, control)
             }
         },
-        onDismissRequest = { host.close(hint) },
+        onDismissRequest = { host.close(hint, control) },
         // why: a focusable popup would take the first tap meant for the app
         focusable = false,
         enableUserInput = false,

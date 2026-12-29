@@ -106,7 +106,7 @@ internal fun ContinueRow(items: List<ContinueItem>, covers: Map<Pair<String, Str
                 LazyRow(state = row, contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(cardGap())) {
                     items(items, key = { it.id }) { c ->
                         ContinueCard(c, c.work?.let { covers[it.source to it.seriesId] }, blurred(c), info(c), opening == c.id, c.id == items.first().id, Modifier.width(width)) {
-                            hints?.close(Hint.LIBRARY_CONTINUE)
+                            hints?.used(Hint.LIBRARY_CONTINUE)
                             onContinue(c)
                         }
                     }

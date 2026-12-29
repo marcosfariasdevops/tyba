@@ -34,8 +34,17 @@ internal class NotificationRationaleViewModel(
         }
     }
 
-    /** The reason was given; whatever the answer, it is not given again. */
-    fun answered(given: NotificationNeed) {
+    /**
+     * The reason [given] got its answer: it is not given again, [request] asks the system (true once granted) and a refusal is said with
+     * [refused]. The sheet leaves at once, so this goes on without it, and a second press does nothing.
+     */
+    fun answer(given: NotificationNeed, request: suspend () -> Boolean, refused: suspend () -> Unit) {
+        if (waiting.value != given) return
+        answered(given)
+        viewModelScope.launch { if (!request()) refused() }
+    }
+
+    private fun answered(given: NotificationNeed) {
         waiting.value = null
         viewModelScope.launch { prefs.set(NotificationAskedPref, prefs.prefValue(NotificationAskedPref) + given) }
     }
