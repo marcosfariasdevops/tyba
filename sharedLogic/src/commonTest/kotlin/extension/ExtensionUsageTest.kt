@@ -11,10 +11,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.DateTimeUnit
@@ -31,6 +36,7 @@ import kotlin.time.Duration.Companion.hours
 
 private const val EXT = "test.ext"
 private const val WAIT = 5_000L
+private val OLD = WebViewCookie("sid", "old", "example.org")
 
 /** Runs the search text as the body of `search`, so each test writes the calls it needs. */
 private const val EVAL = """globalThis.extension = { async search(q) { await (new Function("return (async () => {" + q + "})()"))(); return { items: [] }; } };"""
@@ -185,6 +191,17 @@ class ExtensionUsageTest {
         assertEquals(mapOf(ExtensionUse.HIDDEN_PAGE to mapOf("other.example" to 1)), lib.counts())
     }
 
+    // why: a background refresh on Android runs extensions before the app has started
+    @Test fun aRecordBeforeTheStartNotesItToo() = runBlocking<Unit> {
+        val lib = graph()
+        visit()
+        assertEquals(noon(0), lib.used().sinceMillis)
+        now = noon(3)
+        visit()
+        usage.startAndPrune()
+        assertEquals(noon(0), lib.used().sinceMillis)
+    }
+
     @Test fun theStartIsNotedOnce() = runBlocking<Unit> {
         val lib = graph()
         assertNull(lib.used().sinceMillis)
@@ -293,5 +310,81 @@ class ExtensionUsageTest {
         lib.storeWrites.await()
         assertEquals(listOf<String?>("sid=old", "renewed=1"), sent)
         assertEquals(emptyList(), lib.prefs.prefValue(webViewCookiesPref(EXT)))
+    }
+
+    /** Runs a hidden page that ends with the old cookies, and [during] while it is open. */
+    private suspend fun TestGraph.duringALoad(during: suspend CoroutineScope.() -> Unit) = coroutineScope {
+        prefs.set(webViewCookiesPref(EXT), listOf(OLD))
+        prefs.set(webViewUserAgentPref(EXT), "Old/1")
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        fake.onLoadHeadless = { _, _, request, cookies, _ ->
+            started.complete(Unit)
+            finish.await()
+            loaded(request.url, cookies)
+        }
+        val call = async { run("""await webview.load("https://example.org/a");""") }
+        withTimeout(WAIT) { started.await() }
+        during()
+        finish.complete(Unit)
+        withTimeout(WAIT) { call.await() }
+        storeWrites.await()
+    }
+
+    private suspend fun TestGraph.assertNoSession() {
+        assertEquals(emptyList(), prefs.prefValue(webViewCookiesPref(EXT)))
+        assertNull(prefs.prefValue(webViewUserAgentPref(EXT)))
+    }
+
+    // why: the page that asks runs the clear in its own scope, so leaving it cancels the caller
+    @Test fun aClearGoesOnAfterItsPageIsLeft() = runBlocking<Unit> {
+        val lib = graph()
+        lib.duringALoad {
+            val page = launch { lib.extensions.clearWebViewSession(EXT) }
+            withTimeout(WAIT) { lib.prefs.pref(webViewUserAgentPref(EXT)).first { it == null } }
+            lib.assertNoSession()
+            page.cancelAndJoin()
+            assertTrue(fake.clearedIds.isEmpty())
+        }
+        // The clear waits for the lock from before, so it has run once this has it.
+        withTimeout(WAIT) { lib.get<Pacers>().extensionLock(EXT).withLock { } }
+        assertEquals(listOf(EXT), fake.clearedIds)
+        lib.assertNoSession()
+    }
+
+    @Test fun aLoadThatEndsAfterTheUninstallSavesNoSession() = runBlocking<Unit> {
+        val lib = graph()
+        lib.duringALoad { lib.extensions.uninstall(EXT) }
+        lib.assertNoSession()
+    }
+
+    @Test fun aLoadThatEndsAfterItsRepoIsRemovedSavesNoSession() = runBlocking<Unit> {
+        val lib = graph()
+        lib.duringALoad { lib.extensions.removeRepo(LOCAL_REPO) }
+        lib.assertNoSession()
+    }
+
+    @Test fun aWindowThatClosesAfterAClearOrAnUninstallSavesNoSession() = runBlocking<Unit> {
+        val lib = graph()
+        for (drop in listOf<suspend () -> Unit>({ lib.extensions.clearWebViewSession(EXT) }, { lib.extensions.uninstall(EXT) })) {
+            lib.prefs.set(webViewUserAgentPref(EXT), "Old/1")
+            val opened = CompletableDeferred<Unit>()
+            val close = CompletableDeferred<Unit>()
+            fake.onOpenInteractive = { _, _, _, _, _, _ ->
+                opened.complete(Unit)
+                close.await()
+                WebViewSessionSnapshot(listOf(OLD), "Old/1")
+            }
+            val window = async { lib.extensions.openInteractiveWebView(EXT) }
+            withTimeout(WAIT) { opened.await() }
+            val dropping = async { drop() }
+            withTimeout(WAIT) { lib.prefs.pref(webViewUserAgentPref(EXT)).first { it == null } }
+            close.complete(Unit)
+            withTimeout(WAIT) {
+                window.await()
+                dropping.await()
+            }
+            lib.assertNoSession()
+        }
     }
 }
