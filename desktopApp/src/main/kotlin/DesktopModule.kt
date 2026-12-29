@@ -40,6 +40,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.JniTinyTranslate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.TinyTranslateAdapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import kotlinx.coroutines.CoroutineScope
 import okio.Path
@@ -80,8 +83,15 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<Tunnel> { desktopTunnel(get()) }
     // why: jlibtorrent has no build for Windows on ARM; without an engine the app says torrents are unavailable
     if (!System.getProperty("os.name").startsWith("Windows") || System.getProperty("os.arch") != "aarch64") single<TorrentEngine> { JlibtorrentEngine(get(IoDispatcher)) { it.usableSpace } }
+    single<DeviceTranslator> { TinyTranslateAdapter(JniTinyTranslate(::loadTranslationLibrary), get(IoDispatcher)) }
     single { ProxyBridge(get(), get()) }
     single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }
     single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered, get<AppNetwork>()) }
+}
+
+// why: Compose names this folder both to a packaged app and to :desktopApp:run; a hot run and the tests have none, and no translation library
+private fun loadTranslationLibrary() {
+    val resources = System.getProperty("compose.application.resources.dir") ?: throw UnsatisfiedLinkError("no app resources")
+    System.load(File(resources, System.mapLibraryName("tybatranslation")).absolutePath)
 }

@@ -141,7 +141,7 @@ O repositório oficial não tem scrapers: nada que contorne paywall, DRM ou logi
 
 ## Compilar a partir do código-fonte
 
-Precisa do JDK 25 e do Android SDK (`local.properties` com `sdk.dir`).
+Precisa do JDK 25, do Android SDK (`local.properties` com `sdk.dir`), com o NDK para o APK, e do [Rust](https://rustup.rs).
 
 ```sh
 ./gradlew :desktopApp:run             # app desktop
