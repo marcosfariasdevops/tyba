@@ -12,6 +12,7 @@ import { sections } from "./screens/sections.mjs";
 import { player } from "./screens/player.mjs";
 import { sources } from "./screens/sources.mjs";
 import { suggestions } from "./screens/suggestions.mjs";
+import { upcoming } from "./screens/upcoming.mjs";
 import { status } from "./screens/status.mjs";
 import { lists } from "./screens/lists.mjs";
 import { missingPicks } from "./screens/missing-picks.mjs";
@@ -22,6 +23,7 @@ import { aiComponents, aiFuture } from "./screens/ai-more.mjs";
 
 export const pages = [
   ["Feed", feed],
+  ["Upcoming", upcoming],
   ["Works", works],
   ["Players and readers", players],
   ["Library", library],
