@@ -389,7 +389,7 @@ fun Thumbnail(
             // why: a pinned variant is the user's own choice, so it wins over the source's image and never waits on a fetch
             if (pinned != null) {
                 val art = keptImageModel(context, pinned)
-                if (blurred) MaskedArt(art, alpha = artAlpha) else AsyncImage(art, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha)
+                if (blurred) MaskedArt(art, Modifier.fillMaxSize().mediaCorrection(), alpha = artAlpha) else AsyncImage(art, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha)
             }
             val squareArt = type.squareArt
             // why: a square frame holds square art whole, so a podcast cover fills it; only a wider frame puts it beside a waveform
@@ -412,7 +412,7 @@ fun Thumbnail(
             if (pinned == null && url != null && !broken) {
                 key(url, loadKey) {
                     when {
-                        blurred -> MaskedArt(ImageRequest.Builder(context).data(url).extensionSource(itemSource, url).build(), alpha = artAlpha, onLoaded = { onLoaded(url) }, onError = onError)
+                        blurred -> MaskedArt(ImageRequest.Builder(context).data(url).extensionSource(itemSource, url).build(), Modifier.fillMaxSize().mediaCorrection(), alpha = artAlpha, onLoaded = { onLoaded(url) }, onError = onError)
                         type == ContentType.PODCAST && !squareFrame -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), source = itemSource)
                         else -> AsyncImage(sourceImageModel(context, url, itemSource), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onSuccess = { onLoaded(url) }, onError = { onError(it.result.throwable) })
                     }
@@ -466,10 +466,10 @@ fun Thumbnail(
 
 /**
  * A picture as SFW mode's blur leaves it: the blurred copy that the request of [art], a Coil model, ends with ([masked]), and nothing until it is there, so no frame has the picture itself.
- * It fills its frame, unless [sized]: the frame then takes its size from the picture, as it does without the mask.
+ * It is cropped to the size [modifier] gives it, unless [sized]: it then takes its size from the picture, as it does without the mask.
  */
 @Composable
-fun MaskedArt(art: Any, modifier: Modifier = Modifier.fillMaxSize().mediaCorrection(), description: String? = null, sized: Boolean = false, alpha: Float = 1f, onLoaded: () -> Unit = {}, onError: (Throwable?) -> Unit = {}) {
+fun MaskedArt(art: Any, modifier: Modifier = Modifier, description: String? = null, sized: Boolean = false, alpha: Float = 1f, onLoaded: () -> Unit = {}, onError: (Throwable?) -> Unit = {}) {
     val request = art as? ImageRequest ?: ImageRequest.Builder(LocalPlatformContext.current).data(art).build()
     AsyncImage(request.masked(sized), description, modifier, contentScale = if (sized) ContentScale.Fit else ContentScale.Crop, alpha = alpha, onSuccess = { onLoaded() }, onError = { onError(it.result.throwable) })
 }

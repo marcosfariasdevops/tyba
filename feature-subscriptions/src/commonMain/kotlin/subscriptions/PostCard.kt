@@ -190,19 +190,19 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
     }
 }
 
-/** A picture of a post in [frame]: cropped to it, or [whole], in a frame as wide as the picture then is. [blurred] by the content gate, only its masked copy is drawn. */
+/** A picture of a post in the frame [modifier] gives: cropped to it, or [whole], in a frame as wide as the picture then is. [blurred] by the content gate, only its masked copy is drawn. */
 @Composable
-private fun PostImage(url: String, source: String, blurred: Boolean, whole: Boolean, frame: Modifier) {
+private fun PostImage(url: String, source: String, blurred: Boolean, whole: Boolean, modifier: Modifier) {
     val art = sourceImageModel(LocalPlatformContext.current, url, source)
     val description = stringResource(SubscriptionsRes.string.channel_post_image)
     val shape = MaterialTheme.shapes.medium
     if (blurred) {
         Box(Modifier.testTag("post-image").clip(shape)) {
-            MaskedArt(art, frame.mediaCorrection(), description, sized = whole)
+            MaskedArt(art, modifier.mediaCorrection(), description, sized = whole)
             SfwCover()
         }
     } else {
-        AsyncImage(art, description, frame.testTag("post-image").clip(shape).mediaCorrection(), contentScale = if (whole) ContentScale.Fit else ContentScale.Crop)
+        AsyncImage(art, description, modifier.testTag("post-image").clip(shape).mediaCorrection(), contentScale = if (whole) ContentScale.Fit else ContentScale.Crop)
     }
 }
 
