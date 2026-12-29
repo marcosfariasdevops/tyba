@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Save
@@ -90,6 +92,17 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_default
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_delete_body
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_delete_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_gone
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_gone_body
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_gone_category_hidden
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_gone_category_shown
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_gone_group_hidden
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_gone_group_shown
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_gone_remove
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_gone_source_hidden
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_gone_source_shown
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_gone_tag_hidden
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_gone_tag_shown
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_gone_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_incomplete
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_manage
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_name
@@ -102,10 +115,11 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_save_changes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_save_search
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_show_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_start
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The dialog of the saved views that is open, with the [view] it is about. */
-internal enum class ViewsDialog { SAVE, MANAGE, RENAME, DELETE }
+internal enum class ViewsDialog { SAVE, MANAGE, RENAME, DELETE, REMOVE_GONE }
 
 /**
  * The saved views of one list for its chip and its dialogs (docs/ui.md): [views] as they are now and what they do ([events]). [tag] names the list in
@@ -203,15 +217,74 @@ private fun ViewItem(name: String, on: Boolean, whole: Boolean, tag: String, onC
     trailingIcon = if (whole) null else ({ Icon(Icons.Default.Warning, stringResource(CoreRes.string.views_incomplete)) }),
 )
 
-/** What of the view the list shows is not on this device any more, while the rest of it still narrows the list. */
+/** What of the view the list shows is not on this device any more, while the rest of it still narrows the list, and the way to take it out of the view for good. */
 @Composable
-fun SavedViewNotice(views: SavedViewsUi, modifier: Modifier = Modifier) {
-    val gone = views.active?.gone.orEmpty()
-    if (gone.isEmpty() || views.blocked) return
+fun SavedViewNotice(picker: SavedViewsPicker, modifier: Modifier = Modifier) {
+    val active = picker.views.active
+    if (active == null || active.gone.isEmpty() || picker.views.blocked) return
     Row(modifier.fillMaxWidth().padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) {
         Icon(Icons.Default.Warning, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(CoreRes.string.views_gone, names(gone)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(CoreRes.string.views_gone, names(active.gone)), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (active.removable.isNotEmpty()) {
+            TextButton({ picker.show(ViewsDialog.REMOVE_GONE, active.id) }, Modifier.testTag("${picker.tag}-view-gone-remove")) { Text(stringResource(CoreRes.string.views_gone_remove)) }
+        }
     }
+}
+
+/** Asks which of the picks that are gone leave [view] for good: all of them, unless the user keeps one another device still has. */
+@Composable
+private fun RemoveGoneDialog(view: SavedViewEntry, tag: String, onConfirm: (List<ViewFacet>) -> Unit, onDismiss: () -> Unit) {
+    var kept by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val leaving = view.removable.filter { it.key !in kept }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.widthIn(max = 480.dp),
+        title = { Text(stringResource(CoreRes.string.views_gone_title, view.name)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(CoreRes.string.views_gone_body), Modifier.padding(bottom = Spacing.md))
+                view.removable.forEach { facet ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 60.dp).toggleable(facet in leaving, role = Role.Checkbox) { on -> kept = if (on) kept - facet.key else kept + facet.key },
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(facet in leaving, null)
+                        Column {
+                            Text(facet.label(), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
+                            facet.role()?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            ConfirmButton(
+                stringResource(CoreRes.string.views_gone_remove),
+                Icons.Default.Delete,
+                {
+                    onDismiss()
+                    onConfirm(leaving)
+                },
+                Modifier.testTag("$tag-view-gone-confirm"),
+                enabled = leaving.isNotEmpty(),
+                // why: a disabled button keeps the grey of its own
+                color = if (leaving.isEmpty()) Color.Unspecified else MaterialTheme.colorScheme.error,
+            )
+        },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
+    )
+}
+
+private val ViewFacet.key get() = "$kind/$excluded/$id"
+
+/** What the pick was in its view: its facet, and whether the view showed it or left it out; null for a facet whose values never go. */
+private fun ViewFacet.role(): StringResource? = when (kind) {
+    FacetKind.GROUP.name -> if (excluded) CoreRes.string.views_gone_group_hidden else CoreRes.string.views_gone_group_shown
+    FacetKind.SOURCE_CATEGORY.name -> if (excluded) CoreRes.string.views_gone_category_hidden else CoreRes.string.views_gone_category_shown
+    FacetKind.SOURCE.name -> if (excluded) CoreRes.string.views_gone_source_hidden else CoreRes.string.views_gone_source_shown
+    FacetKind.WORK_TAG.name -> if (excluded) CoreRes.string.views_gone_tag_hidden else CoreRes.string.views_gone_tag_shown
+    else -> null
 }
 
 /** What a list shows in place of its items under a view it cannot show as it was saved ([SavedViewsUi.blocked]): never every item, but what is gone and the way out. */
@@ -284,6 +357,8 @@ fun SavedViewsDialogs(picker: SavedViewsPicker) {
                 onDismiss = manage,
             )
         }
+
+        ViewsDialog.REMOVE_GONE -> if (view != null && view.removable.isNotEmpty()) RemoveGoneDialog(view, picker.tag, { picker.events.remove(view.id, it) }) { picker.show(null) }
     }
 }
 

@@ -15,6 +15,17 @@
     <string name="views_start">首先打开：%1$s</string>
     <string name="views_order_hint">固定的视图会在此设备上首先打开。</string>
     <string name="views_gone">此处已不存在：%1$s</string>
+    <string name="views_gone_remove">移除</string>
+    <string name="views_gone_title">从“%1$s”中移除？</string>
+    <string name="views_gone_body">勾选的筛选条件会从视图中移除，已同步的设备也是如此。如果其他设备上仍有某一项，请取消勾选。</string>
+    <string name="views_gone_group_shown">分组 · 已显示</string>
+    <string name="views_gone_group_hidden">分组 · 已隐藏</string>
+    <string name="views_gone_category_shown">分类 · 已显示</string>
+    <string name="views_gone_category_hidden">分类 · 已隐藏</string>
+    <string name="views_gone_source_shown">来源 · 已显示</string>
+    <string name="views_gone_source_hidden">来源 · 已隐藏</string>
+    <string name="views_gone_tag_shown">标签 · 已显示</string>
+    <string name="views_gone_tag_hidden">标签 · 已隐藏</string>
     <string name="views_incomplete">此视图的部分内容已不存在</string>
     <string name="views_newer">此视图由更新版本的 Tyba 保存。请更新 Tyba 后使用。</string>
     <string name="views_blocked">此视图只显示此处已不存在的内容：%1$s</string>

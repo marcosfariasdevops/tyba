@@ -55,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.facetSelectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.savedViewsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toViewFacets
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.without
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -179,6 +180,8 @@ internal class TrackingViewModel(
         override fun shown(id: String) {
             activeView.value = id
         }
+
+        override fun lift(gone: FacetSelection) = change(CollectionList()) { it.without(gone) }
     }
 
     private val startView = views.startView(ViewSurface.COLLECTION)
