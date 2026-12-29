@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -119,7 +120,7 @@ internal fun SourceMatchDialog(
 private const val PLACED = "placed"
 
 @Composable
-private fun MatchList(preview: SourcePreview, words: MatchWords, open: MutableList<String>, onPlace: (Item) -> Unit) = Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(Spacing.xs)) {
+private fun MatchList(preview: SourcePreview, words: MatchWords, open: SnapshotStateList<String>, onPlace: (Item) -> Unit) = Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(Spacing.xs)) {
     val name = words.name(preview.source)
     preview.entries.listings.filter { it.error != null }.forEach { failed ->
         Text(stringResource(Res.string.work_match_failed, words.name(failed.source)), Modifier.padding(bottom = Spacing.sm), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)

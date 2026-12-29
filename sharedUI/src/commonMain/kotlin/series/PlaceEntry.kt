@@ -28,7 +28,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -212,7 +212,7 @@ private fun SectionField(preview: SourcePreview, sections: List<Int?>, picked: I
 @Composable
 private fun NumberField(number: String, modifier: Modifier, onNumber: (String) -> Unit) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(focus) { focus.requestFocus() }
+    SideEffect(focus) { focus.requestFocus() }
     OutlinedTextField(
         number,
         onNumber,
