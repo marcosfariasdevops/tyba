@@ -268,6 +268,15 @@ class UpcomingRepositoryTest {
         assertNull(upcoming.next(SubKey(COMIC, "unknown")).first())
     }
 
+    // why: the gate counts a series as the strictest until the ratings of the follows are read, and each of these reads starts over
+    @Test fun aSeriesIsNeverMissingWhileTheRatingsAreRead() = runTest {
+        comic()
+
+        val seen = (1..200).map { upcoming.next(SubKey(COMIC, "monthly")).first()?.follow?.creatorId }
+
+        assertEquals(setOf<String?>("monthly"), seen.toSet())
+    }
+
     @Test fun aRhythmOutlivesTheFeedItems() = runTest {
         comic()
         db.feed().deleteFetchedBefore(Long.MAX_VALUE)
