@@ -277,6 +277,30 @@ class JlibtorrentEngineTest {
         assertTrue(torrent.status.value.downloaded < file.size / 2)
     }
 
+    // why: large, so the link is wanted while the library still looks through what was kept, which it gave up on at the first file chosen (#2227)
+    @Test fun whatWasKeptIsNotFetchedAgainThroughALink() = Swarm(20_000_000, joined = true).use { large ->
+        session(TorrentRoute.Direct) { engine ->
+            val target = folder.toOkioPath() / "one.bin"
+            val (path, bytes) = large.contents.entries.first()
+            val one = TorrentFile(path, bytes.size.toLong())
+            engine.open(large.file).let { torrent ->
+                torrent.files()
+                torrent.download(one, target)
+                torrent.remove(keepData = true)
+            }
+            // why: more than once, since how far the library got when the file is chosen varies
+            repeat(3) {
+                val torrent = engine.open(large.link)
+                torrent.files()
+                torrent.download(one, target)
+                // why: the engine counts what arrived some time later
+                delay(2.seconds)
+                assertEquals(0, torrent.status.value.downloaded)
+                torrent.remove(keepData = true)
+            }
+        }
+    }
+
     @Test fun aHalfFetchedFileGoesOnFromWhereItWas() = Swarm(20_000_000).use { large ->
         session(TorrentRoute.Direct) { engine ->
             large.slowDown(4_000_000)
