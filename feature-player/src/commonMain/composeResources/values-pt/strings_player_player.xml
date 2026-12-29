@@ -121,4 +121,11 @@
     <string name="player_subtitle_delay_more">Atrasar legendas</string>
     <string name="player_ad_close">Fechar anúncio</string>
     <string name="player_ad_closes_in">Este anúncio pode ser fechado em %1$d s</string>
+    <plurals name="player_subtitle_count">
+        <item quantity="one">%1$d legenda</item>
+        <item quantity="other">%1$d legendas</item>
+    </plurals>
+    <string name="player_subtitle_in_use">%1$s · %2$s em uso</string>
+    <string name="player_subtitle_numbered">Legenda %1$d</string>
+    <string name="player_subtitle_collapsed">Recolhido</string>
 </resources>
