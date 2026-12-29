@@ -16,7 +16,7 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `settings [category]` | Opens Settings (gear or rail item), then a category by its full title, such as `Sources & extensions`, `Content & languages`, `Devices, sync & backup` or `About & diagnostics`; `click` opens a page inside it (`click Backup`, `click Keyboard shortcuts`) |
 | `library <section>` | Library tab (Back to the section list first on a phone), then `All` (on a phone, `tag library-tile-WORKS`), a type of media such as `Music`, `Queue`, `History`, `Bookmarks`, `Downloads` or `Playlists` |
 | `history-stats` | History's `Stats` page, from the overflow menu of its bar |
-| `subscriptions` | The Subscriptions button in the **Feed** top bar (run `click Feed` first when elsewhere) |
+| `subscriptions` | Subscriptions, from the **Feed** top bar or, on a phone, its overflow (run `click Feed` first when elsewhere) |
 | `chip <label>` | A section chip of a source's page in Browse, opening its More chip (`chips-more`) when needed. The filters of the Feed and of Subscriptions are in their editor (`tag feed-filter-action`) |
 | `scroll <text>` | Scrolls the list that holds `<text>` (a text, or part of a card's description) until it shows |
 | `expect <text>` / `expect-card <title part>` (alias `expect-desc`) | Fails unless the text or card shows within 5 s |
