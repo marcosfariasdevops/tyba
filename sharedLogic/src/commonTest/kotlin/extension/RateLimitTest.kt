@@ -1,11 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.currentTime
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
