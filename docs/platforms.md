@@ -97,10 +97,21 @@ While something plays or a chapter is open, the playback keep-awake setting hold
 - Closing the lid or choosing Sleep still puts a macOS or Windows computer to sleep.
 - A Windows computer with Modern Standby, on battery, drops the request to stay awake 5 minutes after its sleep timeout.
 
+## Microphone
+
+`VoiceRecorder` (`sharedLogic`, package `voice`) records for voice typing: one channel at 16 kHz, as a flow that opens the microphone when it is collected and lets go of it when the collection ends. It asks for no permission. It fails with `MicrophoneNotAllowedException`, `NoMicrophoneException` or `MicrophoneFailedException`, the last also when an open microphone gives nothing for 5 seconds. `MicrophoneRecorder` holds those rules and the platform modules give it the microphone.
+
+| System | Through | Permission |
+|---|---|---|
+| Android | `AudioRecord`, which converts by itself | `RECORD_AUDIO`; the microphone is not a required feature |
+| Desktop | Java Sound; a card without 16 kHz mono opens at 48 or 44.1 kHz and `VoiceResampler` converts | macOS asks when the microphone first opens (`NSMicrophoneUsageDescription`, `desktopApp/build.gradle.kts`) and gives silence until the answer; Windows has switches in its settings; on Linux the Flatpak's PulseAudio socket carries it, with no question |
+| iOS | `AVAudioEngine`, converted by `VoiceResampler`; a video that plays goes on | `NSMicrophoneUsageDescription` |
+
 ## Known limits
 
 - The Windows and macOS packages are not signed or notarized until certificates exist, so the system warns the first time one opens; the release notes say so (`scripts/release/github.sh`).
 - Windows and macOS run the same desktop app and are tested less than Android and Linux; [State](../STATE.md) lists what is unverified there.
+- The microphone is unverified on real systems: the tests stand in for the sound card, and for the answers of macOS and Windows about its permission.
 - The arm64 Flatpak and AppImage are built in CI but not yet run on real aarch64 hardware.
 - The Windows 10 minimum is a promise, not a check: the `.msi` does not test the Windows version, and nothing here has been run on an older one.
 - macOS playback needs Homebrew's mpv, because there is no portable libmpv build for macOS to bundle. With one older than 0.42 or built without curl, the app fetches the media for it ([network.md](network.md)).

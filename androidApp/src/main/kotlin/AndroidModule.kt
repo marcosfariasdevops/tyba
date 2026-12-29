@@ -36,8 +36,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.JlibtorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.MicrophoneRecorder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.trackers.SignInRedirects
+import io.gitlab.marcosfariasdev.tyba.voice.openAndroidMicrophone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import okio.Path
@@ -91,4 +94,5 @@ internal val androidModule: Module get() = module {
     single { AndroidPlayerPlatform(androidContext(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<AndroidPlayerPlatform>().engine }
     single<DownloadHost> { AndroidDownloadHost(androidContext()) }
+    single<VoiceRecorder> { MicrophoneRecorder(get(IoDispatcher)) { openAndroidMicrophone(androidContext()) } }
 }

@@ -1,10 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.ios
 
 import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ios.voice.openIosMicrophone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.iosDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.iosSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
@@ -22,6 +24,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.IosLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.MicrophoneRecorder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import kotlinx.coroutines.CoroutineScope
 import okio.Path
@@ -62,4 +66,8 @@ internal fun iosModule(scope: CoroutineScope, network: NetworkEngine.Factory, ap
     single { IosPlayerPlatform(scope, get(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<IosPlayerPlatform>().engine }
     single<DownloadHost> { IosDownloadHost(dataDir(), get(), appRemuxer, get(), get(), IosSystemDownloads(dataDir(), get(), handOver, scope, ::transfersDelivered)) }
+    single<VoiceRecorder> {
+        val player = get<PlayerEngine>()
+        MicrophoneRecorder(get(IoDispatcher)) { openIosMicrophone { player.state.value.loaded } }
+    }
 }

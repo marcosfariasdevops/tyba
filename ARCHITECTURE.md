@@ -90,7 +90,7 @@ flowchart LR
     uiModule --> featureModules["one module per feature<br/>historyModule, feedModule, browseModule, subscriptionsModule,<br/>settingsModule, playerModule and the rest, each with its ViewModels"]
     repositoryModule --> featureModules
     featureModules --> screen["HistoryScreen takes HistoryViewModel with koinViewModel"]
-    androidModule --> platform["SyncHost, SyncSockets, Tunnel, PlayerEngine, PlayerPlatform,<br/>DownloadHost, LoopbackRedirects, LockCheck, AppScope"]
+    androidModule --> platform["SyncHost, SyncSockets, Tunnel, PlayerEngine, PlayerPlatform,<br/>DownloadHost, LoopbackRedirects, LockCheck, AppScope,<br/>VoiceRecorder"]
     desktopModule --> platform
     androidModule --> paths["DatabaseFile and its Room builder, CacheDir, BooksDir"]
     desktopModule --> paths

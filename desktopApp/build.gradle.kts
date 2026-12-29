@@ -264,6 +264,10 @@ compose.desktop {
                 minimumSystemVersion = "11.0"
                 // why: a macOS package refuses a 0.x version, so the DMG lifts the major to 1
                 packageVersion = numericVersion.replace(Regex("^0\\."), "1.")
+                // why: macOS ends an app that opens the microphone (voice typing) without saying what for
+                infoPlist {
+                    extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>Tyba writes what you say in its text fields, on this device.</string>"
+                }
             }
         }
         // why: #133, the release image drops the unused Compose and icon classes; shrink only, so crash traces stay readable
