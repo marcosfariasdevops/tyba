@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -246,29 +247,51 @@ private const val LOAD_AHEAD = 40
 
 private const val LOADING_CARDS = 12
 
-/** The narrowest pane whose bar holds the media chips beside Recent and Inbox. */
+/** The narrowest pane whose bar holds the media chips beside the names of the Feed's parts. */
 private val OneLineBar = 1000.dp
 
-/** The widest pane, at the normal font size, whose bar has room for no more than three icons after Recent and Inbox. */
+/** The widest pane, at the normal font size, whose bar has room for no more than two icons after the names of the Feed's parts. */
 private val TightBar = 480.dp
 
-private const val LARGE_FONT = 1.5f
-
 /**
- * The Feed destination (docs/ui.md): the subscriptions' items by day, filtered by the media chips, the filter editor and the search,
- * beside the Inbox of pending groups, all [viewModel]'s; an item's tap
- * and a copy's Play on go to [onPlay].
+ * The Feed destination (docs/ui.md): [viewModel]'s Recent and Inbox, and Upcoming, the release calendar beside them, which keeps a state of its own. An item's tap and a
+ * copy's Play on go to [onPlay].
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}, viewModel: FeedViewModel = koinViewModel()) {
+    val mode by viewModel.shownMode.collectAsStateWithLifecycle()
+    val pending by viewModel.inboxBadge.collectAsStateWithLifecycle(0)
+    val nav = LocalShell.current.nav
+    SideEffect(nav.upcomingFocus) { if (nav.upcomingFocus != null) viewModel.selectMode(FeedMode.UPCOMING) }
+    // why: the lists and Upcoming each draw a bar, so the buttons of the one that comes take over the focus that the other's had
+    val focus = remember { ModeFocus() }
+    val modes: @Composable () -> Unit = { FeedModeButtons(mode, pending, viewModel::selectMode, focus) }
+    val held = rememberSaveableStateHolder()
+    if (mode == FeedMode.UPCOMING) {
+        held.SaveableStateProvider("upcoming") { UpcomingScreen(koinViewModel<UpcomingViewModel>(), onPlay, onOpenSubscriptions, modifier, modes) }
+    } else {
+        held.SaveableStateProvider("lists") { FeedLists(onPlay, onOpenSubscriptions, onSearchSources, viewModel, pending, modifier, modes) }
+    }
+}
+
+/** Recent and the Inbox: the subscriptions' items by day, filtered by the media chips, the filter editor and the search, beside the Inbox of [pending] groups, all [viewModel]'s. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+private fun FeedLists(
+    onPlay: (PlayItem) -> Unit,
+    onOpenSubscriptions: () -> Unit,
+    onSearchSources: (String) -> Unit,
+    viewModel: FeedViewModel,
+    pending: Int,
+    modifier: Modifier = Modifier,
+    modes: @Composable () -> Unit,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val failures by viewModel.failures.collectAsStateWithLifecycle()
     val extensions = koinInject<ExtensionRepository>()
     val device = koinInject<DeviceState>()
     val search = rememberBarSearch(viewModel.query, viewModel::search)
     val searching = rememberSearchToggle(search)
-    val pending by viewModel.inboxBadge.collectAsStateWithLifecycle(0)
     val inbox = state.mode == FeedMode.INBOX
     val saved by viewModel.savedViews.collectAsStateWithLifecycle()
     val views = rememberSavedViewsPicker(saved, viewModel.viewEvents, "feed")
@@ -463,7 +486,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             val roomy = width >= OneLineBar
             val chipsInBar = roomy && !searching.open
             val fontScale = LocalDensity.current.fontScale
-            // why: Recent, Inbox and three icons are what a phone's bar has room for, so what is rarer waits in the overflow
+            // why: the names of the Feed's three parts and two icons are what a phone's bar has room for, so what is rarer waits in the overflow
             val tight = width < TightBar * fontScale
             val toggleEditor = { if (filtersOpen) viewModel.cancelDraft() else viewModel.openEditor() }
             val chips: @Composable (Dp) -> Unit = { start ->
@@ -484,7 +507,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     scroll = scroll,
                     lead = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            FeedModeButtons(state.mode, pending, viewModel::selectMode)
+                            modes()
                             if (chipsInBar) {
                                 Box(Modifier.weight(1f).padding(horizontal = Spacing.lg)) {
                                     if (subs == null) {
@@ -530,10 +553,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     // why: first, so no other button moves under a press when a round starts or ends
                     if (refreshing && !tight) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), viewModel::stopRefresh)
                     if (roomy && !subs.isNullOrEmpty()) filterAction(applied.size, filtersOpen, toggleEditor)
-                    val subscriptionsWait = tight && fontScale >= LARGE_FONT
-                    if (!subscriptionsWait) BarAction(Icons.Outlined.Subscriptions, stringResource(CoreRes.string.nav_subscriptions), onOpenSubscriptions)
+                    if (!tight) BarAction(Icons.Outlined.Subscriptions, stringResource(CoreRes.string.nav_subscriptions), onOpenSubscriptions)
                     OverflowAction { close ->
-                        if (subscriptionsWait) {
+                        if (tight) {
                             OverflowItem(stringResource(CoreRes.string.nav_subscriptions), Icons.Outlined.Subscriptions) {
                                 close()
                                 onOpenSubscriptions()
