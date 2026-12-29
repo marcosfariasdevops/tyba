@@ -163,6 +163,12 @@ public class SeriesSections internal constructor(
         shelfSeries = series
         shelfWork = work
         val shelf = shelfOf(shelfScope, work?.over(entries) ?: entries, series, mutable.value.chosenVolume)
+        // why: a work's listing replaces the shelf while the page is in use, and draws the old one until the next frame. A pick is kept at once, or the new
+        // shelf is made without it, and one that lands on a replaced shelf goes to the one that took its place
+        shelf.onOpen = { id ->
+            publish { it.copy(chosenVolume = id) }
+            mutable.value.shelf?.takeIf { it !== shelf }?.open(id)
+        }
         publish { it.copy(shelf = shelf, work = work) }
         shelfScope.launch {
             shelf.state.map { it.chosen }.distinctUntilChanged().collect { c -> if (c != null) publish { it.copy(chosenVolume = c) } }
