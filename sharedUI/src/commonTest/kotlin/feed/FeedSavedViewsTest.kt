@@ -321,6 +321,38 @@ class FeedSavedViewsTest : UiTest() {
         assertFalse(vm.savedViews.first { !it.changed }.changed)
     }
 
+    @Test fun theSourceThatIsGoneIsRemovedFromTheViewAndFromTheList() = runTest {
+        seed()
+        val sources = listOf(ViewFacet(FacetKind.SOURCE.name, "rss", name = "RSS"), ViewFacet(FacetKind.SOURCE.name, "old", name = "Old site"))
+        val id = stored.create(ViewSurface.FEED, "Two sites", ViewQuery(sources, mode = "RECENT"))
+        val vm = viewModel()
+        vm.loaded()
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.viewEvents.open(id)
+        val lost = vm.savedViews.first { it.active?.whole == false && !it.changed }.active!!.removable
+        assertEquals(listOf("old"), lost.map { it.id })
+
+        vm.viewEvents.remove(id, lost)
+        val views = vm.savedViews.first { it.active?.whole == true && !it.changed }
+        assertFalse(views.blocked)
+        assertEquals(listOf("rss"), stored.views(ViewSurface.FEED).first { it.single().query.facets.size == 1 }.single().query.facets.map { it.id })
+        assertEquals(setOf("rss"), vm.uiState.first { it.selection.sources.size == 1 }.selection.sources)
+    }
+
+    @Test fun aViewWhoseOnlyGroupIsGoneOffersNothingToRemoveAfterAnotherIsPicked() = runTest {
+        seed()
+        val id = stored.create(ViewSurface.FEED, "Old site", ViewQuery(listOf(ViewFacet(FacetKind.SOURCE.name, "old", name = "Old site")), mode = "RECENT"))
+        val vm = viewModel()
+        vm.loaded()
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.viewEvents.open(id)
+        vm.savedViews.first { it.blocked }
+        vm.select(FeedFilter(sources = setOf("old", "rss")))
+        val views = vm.savedViews.first { it.active != null && !it.blocked }
+        assertEquals(listOf("old"), views.active?.gone?.map { it.id })
+        assertEquals(emptyList(), views.active?.removable, "without it the view would show every source")
+    }
+
     @Test fun aViewBringsAHiddenSourceBack() = runTest {
         seed()
         graph.db.subscriptions().upsert(Subscription("yt", "c3", "Channel c3"))

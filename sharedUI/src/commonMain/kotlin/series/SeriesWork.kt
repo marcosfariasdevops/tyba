@@ -13,6 +13,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.EntryKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.EntryPlace
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.SourcePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.Work
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkEntries
@@ -157,9 +159,19 @@ internal class SeriesSources(
     /** The work as the page's own source has it, to add another source to. */
     fun infoOf(series: Series): WorkSourceInfo = WorkSourceInfo(key, series.title, series.url, series.poster, series.type)
 
-    /** Makes [source] one more source of the work of [series], after its others. */
-    fun add(series: Series, source: WorkSourceInfo) {
-        scope.launch { sources.addSource(infoOf(series), source) }
+    /** Makes [source] one more source of the work of [series], after its others, with its entries at the [places] given by their ids, or back where it says for null. */
+    fun add(series: Series, source: WorkSourceInfo, places: Map<String, EntryPlace?> = emptyMap()) {
+        scope.launch { if (sources.addSource(infoOf(series), source)) places.forEach { (id, at) -> put(source.key, id, at) } }
+    }
+
+    /** Puts the entry [itemId] of [source] at [place] in the work, or back where its source says for null. */
+    fun place(source: WorkKey, itemId: String, place: EntryPlace?) {
+        scope.launch { put(source, itemId, place) }
+    }
+
+    private suspend fun put(source: WorkKey, itemId: String, place: EntryPlace?) {
+        val entry = EntryKey(source.source, itemId)
+        if (place == null) sources.clearPlace(entry) else sources.placeEntry(entry, source.seriesId, place)
     }
 
     private fun savedOf(suggestion: WorkSuggestion): Work = with(suggestion) { if (into.sources.any { it.key == key }) other else into }

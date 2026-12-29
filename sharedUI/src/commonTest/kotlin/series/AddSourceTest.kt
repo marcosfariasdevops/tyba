@@ -50,14 +50,14 @@ class AddSourceTest : UiTest() {
     private val db = testDatabase()
     private val home = WorkKey("my.server", "a")
 
-    /** A source that lists season 1 of [episodes] entries and finds [found], series of [type], by any query but "nothing". */
-    private fun TestGraph.install(source: String, name: String, id: String, title: String, episodes: Int, type: String = "video", found: String = title) {
+    /** A source that lists season 1 of [episodes] entries, with [extra] as one more that has no number, and finds [found], series of [type], by any query but "nothing". */
+    private fun TestGraph.install(source: String, name: String, id: String, title: String, episodes: Int, type: String = "video", found: String = title, extra: String? = null) {
         val site = "$source.test"
         val code = """
 const series = { id: "$id", title: "$title", url: "https://$site/$id", type: "$type", sections: [{ id: "s1", title: "", number: 1 }] };
 globalThis.extension = {
   async series() { return series; },
-  async section() { return { items: Array.from({ length: $episodes }, (_, i) => ({ id: "$id-" + (i + 1), type: "$type", title: "Reel " + (i + 1), url: "https://$site/" + i, entry: { seriesId: "$id", seriesTitle: "$title", sectionId: "s1", section: 1, number: i + 1 } })) }; },
+  async section() { return { items: [${extra?.let { """{ id: "$id-extra", type: "$type", title: "$it", url: "https://$site/extra", entry: { seriesId: "$id", seriesTitle: "$title", sectionId: "s1", section: 1 } }, """ }.orEmpty()}...Array.from({ length: $episodes }, (_, i) => ({ id: "$id-" + (i + 1), type: "$type", title: "Reel " + (i + 1), url: "https://$site/" + i, entry: { seriesId: "$id", seriesTitle: "$title", sectionId: "s1", section: 1, number: i + 1 } }))] }; },
   async search(query) { return { items: query === "nothing" ? [] : [{ id: "$id", type: "$type", title: "$found", url: "https://$site/$id", kind: "series" }, { id: "clip", type: "$type", title: "A clip", url: "https://$site/clip" }] }; },
 };"""
         val manifest = """{"id":"$source","name":"$name","version":"1.0.0","minApi":"2.0.0","audience":"general","types":["$type"],"domains":["$site"],"capabilities":["detail","search"]}"""
@@ -105,6 +105,37 @@ globalThis.extension = {
         await(hasTestTag("detail-sources-chip") and hasText("2 sources"))
         onNodeWithTag("add-source").assertDoesNotExist()
         await(hasTestTag("episode") and hasContentDescription("Reel 3", substring = true) and hasContentDescription("Harbor Shows", substring = true))
+        assertEquals(listOf("my.server", "harbor.shows"), graph.sources())
+    }
+
+    private fun ComposeUiTest.placeTheExtra() {
+        onNode(add).performClick()
+        await(hasTestTag("match-unplaced"))
+        onNodeWithTag("match-unplaced").performClick()
+        await(hasText("Outtakes") and hasText("Choose its place"))
+        onNode(hasText("Outtakes") and hasText("Choose its place")).performClick()
+        await(hasTestTag("place-number"))
+        onNodeWithTag("place-number").performTextReplacement("2")
+        onNodeWithTag("place-save").performClick()
+        await(hasText("Outtakes") and hasText("Season 1, episode 2"))
+    }
+
+    @Test fun aPlaceGivenBeforeTheSourceIsAddedIsStoredWithIt() = runComposeUiTest(420, 2000) {
+        val graph = installed().also { it.install("harbor.shows", "Harbor Shows", "h", "Tidewatch", episodes = 3, extra = "Outtakes") }
+        fun places() = runBlocking { db.entryPlaces().listAll().map { Triple(it.itemId, it.section, it.number) } }
+        show(graph)
+        openFromMenu()
+        await(add)
+        placeTheExtra()
+        onNodeWithText("Cancel").performClick()
+        waitUntilDoesNotExist(hasTestTag("source-match"), WAIT)
+        waitForIdle()
+        assertEquals(emptyList(), places(), "a source that is not added leaves nothing")
+
+        placeTheExtra()
+        assertEquals(emptyList(), places())
+        onNodeWithTag("source-match-add").performClick()
+        waitUntil(timeoutMillis = WAIT) { places() == listOf(Triple("h-extra", 1, 2.0)) }
         assertEquals(listOf("my.server", "harbor.shows"), graph.sources())
     }
 

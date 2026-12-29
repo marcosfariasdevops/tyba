@@ -188,6 +188,9 @@ public class SeriesShelf internal constructor(
     private val fetching = mutableMapOf<String, Pair<Int, Job>>()
     private val paging = mutableMapOf<String, Job>()
 
+    /** Told each volume [open] chooses, before [state] says so. */
+    internal var onOpen: (String) -> Unit = {}
+
     /** What to draw. */
     public val state: StateFlow<ShelfState> = raw.map { shelfOf(it) }.stateIn(scope, SharingStarted.Eagerly, shelfOf(raw.value))
 
@@ -224,7 +227,9 @@ public class SeriesShelf internal constructor(
 
     /** Lists volume [id]; ignored while chapters are selected (a selection is of the open volume's chapters). */
     public fun open(id: String) {
-        raw.update { if (it.selected.isEmpty()) it.copy(chosen = id) else it }
+        if (raw.value.selected.isNotEmpty()) return
+        raw.update { it.copy(chosen = id) }
+        onOpen(id)
     }
 
     /** Loads the next page of source volume [id]; a failure keeps what was loaded and sets its error. */

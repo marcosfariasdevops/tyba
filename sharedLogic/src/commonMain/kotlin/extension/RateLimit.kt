@@ -82,12 +82,57 @@ public class Pacer(private val now: () -> Long) {
     }
 }
 
+/** A server and the path asked of it, its changing parts read "…" ([addressOf]). */
+public data class Address(val host: String, val path: String)
+
+/** The most addresses one count keeps apart; calls to any further one share [OtherAddresses]. */
+internal const val MAX_ADDRESSES = 40
+
+private const val HIDDEN = "…"
+private const val MAX_SEGMENTS = 5
+
+// why: a host no URL has, so what is over the cap never adds to a real address
+private val OtherAddresses = Address(HIDDEN, "/$HIDDEN")
+
+// why: a segment with a digit, a sign or many letters is most likely an id or a key, which must not be kept
+private val PLAIN_SEGMENT = Regex("v\\d{1,2}|[A-Za-z_.\\-]{1,24}")
+
+/** The words after which a path names what is asked for, such as a channel or a search. */
+private val NAMING_SEGMENTS = setOf("artist", "artists", "c", "channel", "channels", "comic", "manga", "playlist", "profile", "r", "search", "series", "tag", "tags", "title", "u", "user", "users", "video", "videos", "watch")
+
+/** The address of [url] to count its call under: nothing after "?" and no part of the path that looks like it names one thing. */
+internal fun addressOf(url: String): Address {
+    val parsed = Url(url)
+    val segments = parsed.encodedPath.split('/').filter { it.isNotEmpty() }
+    // why: everything after a naming word may be part of the name
+    val named = segments.indexOfFirst { it.lowercase() in NAMING_SEGMENTS }.takeIf { it >= 0 } ?: segments.size
+    val kept = segments.take(MAX_SEGMENTS).mapIndexed { i, segment -> if (i > named || !PLAIN_SEGMENT.matches(segment)) HIDDEN else segment }
+    val path = kept.filterIndexed { i, segment -> segment != HIDDEN || kept.getOrNull(i - 1) != HIDDEN }
+    return Address(parsed.host.lowercase(), path.joinToString("/", prefix = "/"))
+}
+
 /**
  * Calls an extension made: how many the server refused (429 or 503), how many failed (no answer, or a server error) and how long the
- * answered ones took together.
+ * answered ones took together, and the same for each address they went to.
  */
-public data class CallCount(val calls: Int = 0, val refusals: Int = 0, val failures: Int = 0, val answerMillis: Long = 0) {
-    public operator fun plus(o: CallCount): CallCount = CallCount(calls + o.calls, refusals + o.refusals, failures + o.failures, answerMillis + o.answerMillis)
+public data class CallCount(
+    val calls: Int = 0,
+    val refusals: Int = 0,
+    val failures: Int = 0,
+    val answerMillis: Long = 0,
+    val addresses: Map<Address, CallCount> = emptyMap(),
+) {
+    public operator fun plus(o: CallCount): CallCount = CallCount(calls + o.calls, refusals + o.refusals, failures + o.failures, answerMillis + o.answerMillis, merged(o.addresses))
+
+    private fun merged(other: Map<Address, CallCount>): Map<Address, CallCount> {
+        if (other.isEmpty()) return addresses
+        val sum = LinkedHashMap(addresses)
+        other.forEach { (address, count) ->
+            val key = if (address in sum || sum.keys.count { it != OtherAddresses } < MAX_ADDRESSES) address else OtherAddresses
+            sum[key] = sum[key]?.plus(count) ?: count
+        }
+        return sum
+    }
 
     /** How long an answer took on average; null when none came. */
     public val typicalAnswerMillis: Long? get() = (calls - failures).takeIf { it > 0 }?.let { answerMillis / it }
@@ -176,11 +221,17 @@ public class RateLimitedHttp(
     private suspend fun counted(request: HttpRequest): HttpResponse {
         val start = pacers.now()
         val res = runCatchingExceptions { inner.fetchWithoutRedirects(request) }
-            .onFailure { pacers.count(extensionId, CallCount(calls = 1, failures = 1)) }
+            .onFailure { count(request, CallCount(calls = 1, failures = 1)) }
             .getOrThrow()
         val refused = res.refused()
         val failed = !refused && res.status >= 500
-        pacers.count(extensionId, CallCount(1, if (refused) 1 else 0, if (failed) 1 else 0, if (failed) 0 else pacers.now() - start))
+        count(request, CallCount(1, if (refused) 1 else 0, if (failed) 1 else 0, if (failed) 0 else pacers.now() - start))
         return res
+    }
+
+    private fun count(request: HttpRequest, call: CallCount) {
+        // why: a URL that does not parse is still a call, only of no address
+        val address = runCatchingExceptions { addressOf(request.url) }.getOrNull()
+        pacers.count(extensionId, if (address == null) call else call.copy(addresses = mapOf(address to call)))
     }
 }
