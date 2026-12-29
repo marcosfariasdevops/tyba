@@ -218,7 +218,7 @@ sequenceDiagram
 
 The release calendar of what the user follows: what came out on past days, and what is expected up to three months ahead (`FORECAST_MONTHS`). It asks no source for anything. Code: `sharedLogic/src/commonMain/kotlin/upcoming/`.
 
-- `release_dates` (`ReleaseDates.kt`) keeps one row per UTC day with a release of a follow, for its furthest entry: the newest 24 days and the next 12 announced dates, which outlive the feed rows. Rows go with the follow, and an announced date goes when the source no longer lists it. Each device works them out of its feed, so they are neither synced nor backed up.
+- `release_dates` (`ReleaseDates.kt`) keeps one row per UTC day with a release of a follow, for its furthest entry: the newest 24 days and the next 12 announced dates, which outlive the feed rows. Rows go with the follow, and an announced date goes, with its feed row, once an answer that would list it does not (`Listed`): one that is all its source has, or a page with the newest first that reaches back beyond it. Each device works them out of its feed, so they are neither synced nor backed up.
 - `FeedWrites.store` writes them, and a sweep before a round's prune takes in what sync brought. `SeriesFeed.fetch` adds entries that cannot be opened and, when the last section has few dates, what the cache has of the three before it; opening a section of a followed series adds that page.
 - `subscriptions.ongoing` is whether the source says the series goes on (null: it does not say).
 - `forecast` (`Forecast.kt`, pure) turns the dates into `Occurrence`s, each with a `Confidence`, and the `ForecastReason` behind them:

@@ -364,7 +364,10 @@ internal class RoomSeriesRepository(
     private suspend fun keepReleases(ask: SectionAsk, items: List<Item>) {
         if (items.none { it.publishedAtMillis != null }) return
         val sub = db.subscriptions().get(ask.source, ask.seriesId)?.takeIf { it.kind == SubscriptionKind.SERIES } ?: return
-        feedWrites.store(emptyList(), releases = items.releaseDates(sub.key, numberOf(WorkKey(ask.source, ask.seriesId), ask.sectionId)))
+        // why: dates that cannot be kept must never fail the section that the person opened
+        runCatchingExceptions {
+            feedWrites.store(emptyList(), releases = items.releaseDates(sub.key, numberOf(WorkKey(ask.source, ask.seriesId), ask.sectionId)))
+        }.onFailure { e -> println("(tyba.upcoming) keeping the release dates of ${ask.seriesId} failed: ${e.errorText()}") }
     }
 
     /**
@@ -461,7 +464,7 @@ internal class RoomSeriesRepository(
         val error = runCatchingExceptions {
             sourceCalls.callSource(source) { rt ->
                 val fetched = seriesFeed.fetch(rt, sub, now, series)
-                feedWrites.store(fetched.items, at = now, checked = setOf(sub.key), releases = fetched.releases)
+                feedWrites.store(fetched.items, at = now, checked = mapOf(sub.key to fetched.listed), releases = fetched.releases)
             }
             null
         }.getOrElse { e ->

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
 
 import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Embedded
 import androidx.room.Query
 import androidx.room.Upsert
@@ -467,6 +468,8 @@ public interface FeedDao {
     /** The items that their source dated after [now]. */
     @Query("SELECT * FROM feed_items WHERE publishedAtMillis > :now")
     public suspend fun announced(now: Long): List<FeedItem>
+
+    @Delete public suspend fun deleteAll(items: List<FeedItem>)
 
     /** The ratings each follow has items of. */
     @Query("SELECT DISTINCT source, creatorId, contentRating FROM feed_items")

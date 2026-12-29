@@ -37,6 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberSeriesIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.Listed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.listed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.releaseDates
 
 /**
@@ -104,7 +106,13 @@ internal class SeriesFeed(
         val items = page.items.filter { it.unavailable == null }.map {
             it.withEntry(EntryRef(series.id, series.title, section.id, section.number)).toFeedItem(sub, now).copy(creatorName = series.title)
         }
-        return Fetched(items, releasesOf(sub, series, section, page))
+        return Fetched(items, releasesOf(sub, series, section, page), listedIn(series, section, page))
+    }
+
+    /** What [page] says of the dates it lacks: those of its [section] alone when [series] has others, which need a number to be told apart. */
+    private fun listedIn(series: Series, section: Section, page: Page<Item>): Listed? {
+        if (series.sections.size == 1) return page.listed()
+        return section.number?.let { page.listed()?.copy(section = it, oneSection = true) }
     }
 
     /**

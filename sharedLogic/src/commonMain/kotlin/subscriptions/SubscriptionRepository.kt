@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.listed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.followsOfWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workFollows
@@ -150,7 +151,8 @@ internal class RoomSubscriptionRepository(
         val details = channelRepository.supportsCreator(source)
         val error = runCatchingExceptions {
             sourceCalls.callSource(source) { rt ->
-                feedWrites.store(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) }, at = now, checked = setOf(sub.key))
+                val page = rt.uploads(creator.id)
+                feedWrites.store(page.items.map { it.toFeedItem(sub, now) }, at = now, checked = mapOf(sub.key to page.listed()))
                 if (details) fetchDetails(rt, source, creator.id)
             }
             null
@@ -236,7 +238,7 @@ internal class RoomSubscriptionRepository(
         db.subscriptions().upsert(sub)
         rememberUrlId(db, clock, sub.memberKey, sub.url)
         if (existing == null) inbox.followed(sub.source, sub.creatorId)
-        feedWrites.store(feed.items, at = now, checked = setOf(sub.key))
+        feedWrites.store(feed.items, at = now, checked = mapOf(sub.key to null))
         return sub
     }
 

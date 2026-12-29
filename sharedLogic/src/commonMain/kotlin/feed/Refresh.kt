@@ -52,6 +52,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.Listed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.listed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NEW_UPLOAD_MAX_AGE_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
@@ -100,8 +102,8 @@ internal class RefreshState {
     val updates: MutableStateFlow<UpdatesState> = MutableStateFlow(UpdatesState())
 }
 
-/** What a refresh read of a follow: its feed [items], and the [releases] its source dated beside them ([FeedWrites.store]). */
-internal class Fetched(val items: List<FeedItem> = emptyList(), val releases: List<ReleaseDate> = emptyList())
+/** What a refresh read of a follow: its feed [items], the [releases] its source dated beside them, and what the answer says of the dates it lacks ([listed]) ([FeedWrites.store]). */
+internal class Fetched(val items: List<FeedItem> = emptyList(), val releases: List<ReleaseDate> = emptyList(), val listed: Listed? = null)
 
 internal class RefreshWrites(private val refresh: Refresh, private val roundAt: Long = refresh.clock()) {
     private class RefreshRow(val sub: SubKey, val atMillis: Long, val error: String?, val fetched: Fetched, val alongside: (suspend () -> Unit)?)
@@ -110,7 +112,10 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
     private var notifying: Set<SubKey>? = null
 
     /** [alongside] runs in the transaction that writes [fetched]. */
-    suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?, releases: List<ReleaseDate> = emptyList(), alongside: (suspend () -> Unit)? = null) = batch.add(RefreshRow(sub.key, refresh.clock(), error, Fetched(fetched, releases), alongside))
+    suspend fun add(sub: Subscription, fetched: Fetched, error: String?, alongside: (suspend () -> Unit)? = null) = batch.add(RefreshRow(sub.key, refresh.clock(), error, fetched, alongside))
+
+    /** As the other [add], for [items] alone: nothing is said of what is not among them. */
+    suspend fun add(sub: Subscription, items: List<FeedItem>, error: String?): Unit = add(sub, Fetched(items), error)
 
     /** Writes what is left and settles the round. */
     suspend fun flush() {
@@ -127,7 +132,7 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
             refresh.feedWrites.store(
                 kept,
                 at = roundAt,
-                checked = rows.filter { it.error == null }.mapTo(HashSet()) { it.sub },
+                checked = rows.filter { it.error == null }.associate { it.sub to it.fetched.listed },
                 releases = rows.flatMap { it.fetched.releases },
             ) {
                 for (r in rows) {
@@ -406,7 +411,7 @@ internal class Refresh(
         if (lacksSetUp(cause)) return error
         val now = clock()
         RefreshWrites(this).run {
-            add(sub, found.items, cause?.storedError(now), found.releases, alongside)
+            add(sub, found, cause?.storedError(now), alongside)
             flush()
         }
         rememberFailure(key, error, cause)
@@ -439,7 +444,8 @@ private class Uploads(private val refresh: Refresh) {
     suspend fun of(rt: ExtensionRuntime, sub: Subscription): Fetched = if (sub.kind == SubscriptionKind.SERIES) {
         refresh.seriesFeed.fetch(rt, sub, refresh.clock())
     } else {
-        Fetched(rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, refresh.clock()) })
+        val page = rt.uploads(sub.creatorId)
+        Fetched(page.items.map { it.toFeedItem(sub, refresh.clock()) }, listed = page.listed())
     }
 }
 
@@ -501,7 +507,7 @@ private class Round(
     private fun heavyProgress(): Map<String, RefreshProgress> = heavy.associateWith { s -> tallies[s]?.let { RefreshProgress(it.attempted, it.total) } ?: RefreshProgress(0, 0) }
 
     private suspend fun ok(sub: Subscription, fetched: Fetched, alongside: (suspend () -> Unit)? = null) {
-        writes.add(sub, fetched.items, null, fetched.releases, alongside)
+        writes.add(sub, fetched, null, alongside)
         refresh.rememberFailure(sub.key, null, null)
         lock.withLock { refreshed++ }
         advance(sub, 1, true)
