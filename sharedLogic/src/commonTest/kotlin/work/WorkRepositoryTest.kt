@@ -191,10 +191,29 @@ class WorkRepositoryTest {
         assertTrue(preview.sections.isEmpty())
     }
 
-    @Test fun anEntryKeptApartByHandIsNotPlacedInAPreview() = runBlocking<Unit> {
+    @Test fun anEntryKeptApartByHandIsListedAsPlacedAndNotAsWithoutAPlace() = runBlocking<Unit> {
         val l = graph()
         l.sources.placeEntry(EntryKey("se.b", "other1.1"), "other", EntryPlace(null, null))
         val preview = l.works.preview(home.key, other.key)
-        assertEquals(listOf(2, 2, 2), listOf(preview.matched.size, preview.added.size, preview.unplaced.size))
+        assertEquals(listOf(2, 2, 1), listOf(preview.matched.size, preview.added.size, preview.unplaced.size))
+        assertEquals(listOf("other1.1" to EntryPlace(null, null)), preview.byHand.map { it.item.id to it.place })
+    }
+
+    @Test fun aPreviewIsMatchedAgainWithThePlacesGivenSinceAndReadsNoSource() = runBlocking<Unit> {
+        val l = graph()
+        val before = l.works.preview(home.key, other.key)
+        val read = calls.size
+        val special = before.unplaced.single().copies.single().item.id
+        assertEquals(emptyList(), before.byHand)
+
+        val placed = before.withPlace(special, EntryPlace(1, 2.0))
+        assertEquals(listOf(3, 2, 0), listOf(placed.matched.size, placed.added.size, placed.unplaced.size))
+        assertEquals(listOf(special to EntryPlace(1, 2.0)), placed.byHand.map { it.item.id to it.place })
+        assertEquals(home.key to "home1.2", placed.sameAs(special)?.let { it.source to it.item.id })
+        assertEquals(null, before.withPlace(special, EntryPlace(1, 9.0)).sameAs(special), "no other entry has that number")
+
+        assertEquals(before.sections, placed.withPlace(special, null).sections)
+        assertEquals(read, calls.size)
+        assertEquals(emptyList(), l.db.entryPlaces().listAll())
     }
 }

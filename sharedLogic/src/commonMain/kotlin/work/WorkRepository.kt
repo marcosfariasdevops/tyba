@@ -120,7 +120,7 @@ internal class RoomWorkRepository(
     override suspend fun preview(home: WorkKey, source: WorkKey): SourcePreview = withContext(defaultDispatcher) {
         val sources = db.workSources().list(home.source, home.seriesId).map { WorkKey(it.source, it.seriesId) }.ifEmpty { listOf(home) } - source + source
         val listed = coroutineScope { sources.map { async { it to listing(it) } }.awaitAll() }.toMap()
-        SourcePreview(source, workEntries(sources, listed, db.entryPlaces().listAll().byEntry()))
+        SourcePreview(source, sources, listed, db.entryPlaces().listAll().byEntry())
     }
 
     private fun List<PlacedEntry>.byEntry() = associate { EntryKey(it.source, it.itemId) to EntryPlace(it.section, it.number) }
