@@ -28,11 +28,6 @@ internal fun parseCookieHeader(cookieHeader: String?, domain: String): List<WebV
     }
 }
 
-internal fun selectorWaitScript(selector: String): String {
-    val quoted = Json.encodeToString(selector)
-    return "Boolean(document.querySelector($quoted))"
-}
-
 internal fun unquoteEvalResult(raw: String?): String? {
     if (raw == null || raw == "null") return null
     return runCatching { Json.decodeFromString<String>(raw) }.getOrElse { raw }

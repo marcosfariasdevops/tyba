@@ -120,6 +120,7 @@ private val PRELUDE = """
           intercept: Array.isArray(o.intercept) ? o.intercept.map(String) : [],
           timeoutMillis: typeof o.timeoutMillis === "number" ? Math.trunc(o.timeoutMillis) : null,
           captureResponseBody: o.captureResponseBody === true,
+          initScript: typeof o.initScript === "string" ? o.initScript : null,
         };
         return JSON.parse(h.takeResponse(await h.webViewLoad(JSON.stringify(req))));
       },
@@ -140,6 +141,9 @@ private val PRELUDE = """
 """
 
 private const val MEMORY_LIMIT = 64L * 1024 * 1024
+
+/** The longest `initScript` a `webview.load` takes. */
+public const val MAX_WEBVIEW_INIT_SCRIPT_CHARS: Int = 64 * 1024
 
 // why: a WebView page lands in QuickJS whole; cap it well under MEMORY_LIMIT so one large page cannot exhaust the runtime
 private const val MAX_WEBVIEW_HTML_CHARS = 8 * 1024 * 1024
@@ -679,6 +683,7 @@ public interface ExtensionRuntime : AutoCloseable {
                             // why: a backend without proxies is a wiring bug of the caller, not a device without a WebView engine
                             val proxies = checkNotNull(webViewProxies) { "The extension runtime was loaded with a WebView backend but no WebView proxies" }
                             val rawReq = lenientJson.decodeFromString<WebViewRequest>(args[0] as String)
+                            if ((rawReq.initScript?.length ?: 0) > MAX_WEBVIEW_INIT_SCRIPT_CHARS) throw ExtensionRejected("initScript is over $MAX_WEBVIEW_INIT_SCRIPT_CHARS characters")
                             val canonicalUrl = policy.canonicalAllowedUrl(rawReq.url)
                             val host = Url(canonicalUrl).host.lowercase()
                             val loadCap = minOf(callTimeoutMillis, CALL_TIMEOUT_MILLIS)
@@ -713,6 +718,11 @@ public interface ExtensionRuntime : AutoCloseable {
                                 ),
                                 userAgent = outcome.userAgent,
                             )
+                            ChallengeDetector.detectPage(ext.manifest.id, filteredResult.url, filteredResult.html)?.let {
+                                pacers.challenged(ext.manifest.id, it.kind, it.url)
+                                throw it
+                            }
+                            pacers.challenged(ext.manifest.id, null)
                             responses.put(lenientJson.encodeToString(filteredResult))
                         }
                     }

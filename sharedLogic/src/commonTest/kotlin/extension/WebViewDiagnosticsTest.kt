@@ -27,8 +27,7 @@ class WebViewDiagnosticsTest {
 
     private fun backend(result: WebViewResult) = FakeWebViewBackend(onLoadHeadless = { _, _, _, cookies, _ -> WebViewLoadOutcome(result, cookies, "UA/1") })
 
-    private suspend fun load(extension: VerifiedExtension, backend: FakeWebViewBackend) =
-        ExtensionRuntime.load(extension, { error("unused") }, MemoryStore(), webView = backend, webViewProxies = proxies)
+    private suspend fun load(extension: VerifiedExtension, backend: FakeWebViewBackend) = ExtensionRuntime.load(extension, { error("unused") }, MemoryStore(), webView = backend, webViewProxies = proxies)
 
     @Test fun onlyABrowserCheckPageIsReportedOnAWebViewLoad() {
         val found = ChallengeDetector.detectPage("ext", "https://example.org/a", CHECK_PAGE)
