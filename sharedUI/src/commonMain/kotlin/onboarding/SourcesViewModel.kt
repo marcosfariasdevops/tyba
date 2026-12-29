@@ -33,14 +33,18 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The three groups the sources are listed in, in their order. */
 internal enum class SourceGroup { OPEN, SERVERS, FEEDS }
@@ -85,7 +89,6 @@ internal data class SourcesUiState(
     val installed: Map<String, InstalledExtension> = emptyMap(),
     val installs: Map<String, Install> = emptyMap(),
     val entered: Map<String, Entered> = emptyMap(),
-    val approval: Approval? = null,
 )
 
 /** The introduction's sources step (docs/ui.md): what the repos offer, the installs, several at once, and the addresses entered. */
@@ -95,38 +98,52 @@ internal class SourcesViewModel(private val extensions: ExtensionRepository, pri
     private val approvals = MutableStateFlow<List<Approval>>(emptyList())
     private val tries = MutableStateFlow(0)
 
-    // why: kept for the step's return, as the page leaves the composition with each turn; a failure is asked again
-    private var answered: Official? = null
-    private var answeredOthers: Pair<List<String>, Others>? = null
+    // why: kept for the step's return, as the page leaves the composition with each turn; what failed is asked again
+    private val answer = MutableStateFlow<Official?>(null)
+    private val answerOfOthers = MutableStateFlow<Pair<List<String>, Others>?>(null)
 
     private val official: Flow<Official> = combine(extensions.repos().map { all -> all.any { it.url == OFFICIAL_REPO_URL } }.distinctUntilChanged(), tries, ::Pair)
         .transformLatest { (here, _) ->
-            if (!here) answered = null
-            val kept = answered
-            when {
-                !here -> emit(Official(here = false))
-
-                kept != null -> emit(kept)
-
-                else -> {
-                    emit(Official())
-                    val answer = runCatchingExceptions { extensions.officialOffers() }.fold({ Official(offers = it.offers, unread = it.unread) }, { Official(error = it.errorText()) })
-                    if (answer.error == null && answer.unread == 0) answered = answer
-                    emit(answer)
-                }
+            if (!here) {
+                answer.value = null
+                return@transformLatest emit(Official(here = false))
             }
+            val kept = answer.value
+            if (kept == null || kept.error != null || kept.unread > 0) {
+                emit(Official())
+                answer.value = askOfficial()
+            }
+            emitAll(answer.filterNotNull())
         }
+
+    private suspend fun askOfficial(): Official = runCatchingExceptions { extensions.officialOffers() }.fold({ Official(offers = it.offers, unread = it.unread) }, { Official(error = it.errorText()) })
 
     private val others: Flow<Others> = combine(extensions.repos().map { all -> all.filter { !it.isLocal && it.url != OFFICIAL_REPO_URL }.map { it.url } }.distinctUntilChanged(), tries, ::Pair)
         .transformLatest { (urls, _) ->
-            val kept = answeredOthers?.takeIf { it.first == urls }?.second
-            if (kept != null || urls.isEmpty()) return@transformLatest emit(kept ?: Others())
-            emit(Others(loading = true))
-            var answer = Others()
-            previewRepos(urls, extensions::previewRepo) { previews, error -> answer = Others(offersFrom(previews).first, error = error) }
-            if (answer.error == null) answeredOthers = urls to answer
-            emit(answer)
+            if (urls.isEmpty()) return@transformLatest emit(Others())
+            val kept = answerOfOthers.value
+            if (kept == null || kept.first != urls || kept.second.error != null) {
+                emit(Others(loading = true))
+                var read = Others()
+                previewRepos(urls, extensions::previewRepo) { previews, error -> read = Others(offersFrom(previews).first, error = error) }
+                answerOfOthers.value = urls to read
+            }
+            emitAll(answerOfOthers.mapNotNull { a -> a?.takeIf { it.first == urls }?.second })
         }
+
+    /** Reads what [repoUrl] offers again, in place of the offers that show; they stay when it does not answer. */
+    private suspend fun readAgain(repoUrl: String) {
+        if (repoUrl == OFFICIAL_REPO_URL) {
+            // why: a manifest that does not arrive this time must not take away the row that says the install failed
+            val fresh = askOfficial().takeIf { it.error == null } ?: return
+            answer.update { old -> if (old != null && fresh.unread > old.unread) old else fresh }
+            return
+        }
+        val fresh = runCatchingExceptions { extensions.previewRepo(repoUrl) }.getOrNull()?.let { offersFrom(listOf(it)).first } ?: return
+        answerOfOthers.update { a ->
+            a?.let { (urls, read) -> urls to read.copy(offers = read.offers.groupBy { it.repoUrl }.flatMap { (url, own) -> if (url == repoUrl) fresh else own }) }
+        }
+    }
 
     private val installed = extensions.installed().map { all -> all.associateBy { it.id } }
 
@@ -142,11 +159,12 @@ internal class SourcesViewModel(private val extensions: ExtensionRepository, pri
         return combine(address, secret) { a, s -> id to Entered(a, s) }
     }
 
-    private class Work(val installs: Map<String, Install>, val approval: Approval?)
-
-    val uiState: StateFlow<SourcesUiState> = combine(official, others, installed, entered, combine(installs, approvals) { i, a -> Work(i, a.firstOrNull()) }) { o, r, i, e, w ->
-        SourcesUiState(o, r, i, w.installs, e, w.approval)
+    val uiState: StateFlow<SourcesUiState> = combine(official, others, installed, entered, installs) { o, r, i, e, w ->
+        SourcesUiState(o, r, i, w, e)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SourcesUiState())
+
+    /** The one question to ask now, apart from [uiState] so that whoever draws it, on any page, asks no repo for its offers. */
+    val approval: StateFlow<Approval?> = approvals.map { it.firstOrNull() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
 
     /** Asks the repos that failed again. */
     fun retry() = tries.update { it + 1 }
@@ -171,7 +189,11 @@ internal class SourcesViewModel(private val extensions: ExtensionRepository, pri
                     }
                     installs.update { it - entry.id }
                 }
-                .onFailure { e -> installs.update { it + (entry.id to Install.Failed(e.errorText())) } }
+                .onFailure { e ->
+                    // why: a release of the repo changes the signatures, so the offer that failed may fail for good; Try again then takes the one read here
+                    withTimeoutOrNull(READ_AGAIN_MILLIS) { readAgain(repoUrl) }
+                    installs.update { it + (entry.id to Install.Failed(e.errorText())) }
+                }
         }
     }
 
@@ -194,5 +216,8 @@ internal class SourcesViewModel(private val extensions: ExtensionRepository, pri
     private companion object {
         // why: a turn of the page or a rotation keeps it running, and nothing asks the repos once the introduction is over
         const val STOP_AFTER_MILLIS = 5_000L
+
+        // why: a repo that hangs must not hold back the news that the install failed
+        const val READ_AGAIN_MILLIS = 10_000L
     }
 }

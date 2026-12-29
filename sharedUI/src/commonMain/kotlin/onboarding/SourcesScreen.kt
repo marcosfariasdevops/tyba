@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionOffer
@@ -56,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.adultSourcesShown
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseTypeName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
@@ -74,7 +76,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ApproveDomainsDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.Available
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.DeclaredSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionPageUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionsViewModel
@@ -151,8 +152,14 @@ internal fun SourcesScreen(page: FirstRunPage, modifier: Modifier = Modifier, vi
         }
         ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
-    state.approval?.let { a -> ApproveDomainsDialog(a.domains, { viewModel.install(a.repoUrl, a.entry, a.domains) }, { viewModel.answered(a) }) }
     state.installed[setUp]?.let { SetUpDialog(it, settings) { setUp = null } }
+}
+
+/** The question of the domains an install waits for (ADR 0004), one at a time; the app draws it over any page, since an install goes on when its step or the introduction is left. */
+@Composable
+internal fun SourceApprovals(viewModel: SourcesViewModel) {
+    val approval by viewModel.approval.collectAsStateWithLifecycle()
+    approval?.let { a -> key(a) { ApproveDomainsDialog(a.entry.name, a.repoUrl, a.domains, { viewModel.install(a.repoUrl, a.entry, a.domains) }, { viewModel.answered(a) }) } }
 }
 
 /** What a row does: installs an extension of a repo that is not the official one, stores a server's address, and opens the settings of an installed one. */
@@ -181,14 +188,14 @@ private fun OfficialSources(state: SourcesUiState, wide: Boolean, events: Source
     val r = rememberActionRunner()
     val gate = LocalContentGate.current
     val offers = official.offers.orEmpty()
-    val visible = remember(offers, gate) { visibleOffers(offers.map { Available("", it.entry) }, adultSourcesShown(gate.max, gate.sfwMode)).map { it.entry.id }.toSet() }
+    val shown = remember(offers, gate) { if (adultSourcesShown(gate.max, gate.sfwMode)) offers else offers.filterNot { it.manifest.widestAudience() == Audience.ADULT } }
     when {
         !official.here -> SettingsGroup(Modifier.padding(top = Spacing.lg)) { OfficialRepoOffer(r.busy) { r.run { viewModel.addOfficialRepo() } } }
         official.error != null -> SettingsGroup(Modifier.padding(top = Spacing.lg)) { ErrorNote(official.error, stringResource(Res.string.ext_repo_unreachable), viewModel::retry, "sources-error") }
         official.offers == null -> LinearWavyProgressIndicator(Modifier.testTag("sources-loading").fillMaxWidth().padding(horizontal = GroupInset, vertical = Spacing.xl))
     }
     for (group in SourceGroup.entries) {
-        val rows = remember(offers, visible) { offers.filter { it.entry.id in visible && it.manifest.sourceGroup() == group } }
+        val rows = remember(shown) { shown.filter { it.manifest.sourceGroup() == group } }
         if (rows.isEmpty()) continue
         GroupHeader(stringResource(group.title), stringResource(group.hint))
         SettingsGroup { rows.forEach { offer -> key(offer.entry.id) { OfficialRow(offer, state, wide, events) { viewModel.installOfficial(offer) } } } }

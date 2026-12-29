@@ -2,21 +2,17 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
@@ -55,7 +50,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.ExtensionHealth
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.HealthState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
@@ -91,9 +85,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SourceOrderSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_repo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_already_added
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_text
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_fingerprint
@@ -114,15 +105,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_url_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_source_order_entry
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_warning
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_update
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_updates_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_summary_attention
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_summary_slow
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_add_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_add_title
@@ -424,7 +411,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     }
 
     approval?.let { (url, entry, domains) ->
-        ApproveDomainsDialog(domains, { doInstall(url, entry, domains) }, { approval = null })
+        key(url, entry, domains) { ApproveDomainsDialog(entry.name, url, domains, { doInstall(url, entry, domains) }, { approval = null }) }
     }
 
     firstUse?.let { p ->

@@ -214,6 +214,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunFlow
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.SourceApprovals
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.SourcesViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreen
@@ -377,6 +379,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     ),
                 ) { Navigator(navState, overlays) }
                 val intro = koinViewModel<FirstRunViewModel>()
+                val sources = koinViewModel<SourcesViewModel>()
                 val introOpen by intro.open.collectAsStateWithLifecycle()
                 val introReopened by intro.reopened.collectAsStateWithLifecycle()
                 val introStep by intro.step.collectAsStateWithLifecycle()
@@ -696,6 +699,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                 }, content = content)
                             }
                         }
+                        SourceApprovals(sources)
                         // why: docs/reader.md, a comic chapter reads over the whole app, as the expanded player plays over it
                         ReaderScreen(player, together)
                         // why: docs/reader.md, a book reads over the whole app like a comic
