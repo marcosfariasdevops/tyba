@@ -1,0 +1,42 @@
+---
+// Abstract drawings of a feature: shapes only, so they read at a glance and need no translation.
+interface Props { art: string }
+const { art } = Astro.props;
+const soft = "#3a3650", panel = "#211f2b", lilac = "#b9adff", violet = "#7b2ff7", pink = "#ffb1c8", teal = "#37c49a", amber = "#e8b04b";
+---
+<svg viewBox="0 0 320 180" aria-hidden="true" class="art">
+  <rect width="320" height="180" fill="#121118" />
+  {art === "translate" && <g>
+    <rect x="34" y="46" width="112" height="88" rx="16" fill={panel} />
+    <g fill={soft}><rect x="50" y="66" width="80" height="10" rx="5" /><rect x="50" y="86" width="60" height="10" rx="5" /><rect x="50" y="106" width="72" height="10" rx="5" /></g>
+    <rect x="174" y="46" width="112" height="88" rx="16" fill="#3e2fa0" />
+    <g fill={lilac}><rect x="190" y="66" width="72" height="10" rx="5" /><rect x="190" y="86" width="80" height="10" rx="5" /><rect x="190" y="106" width="52" height="10" rx="5" /></g>
+    <circle cx="160" cy="90" r="18" fill={violet} /><path d="M151 90h17m-7-7 7 7-7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  </g>}
+  {art === "together" && <g>
+    <rect x="80" y="30" width="160" height="94" rx="14" fill="#3e2fa0" /><path d="M148 60v34l30-17z" fill="#fff" />
+    <rect x="80" y="134" width="160" height="6" rx="3" fill={soft} /><rect x="80" y="134" width="96" height="6" rx="3" fill={lilac} />
+    <circle cx="44" cy="137" r="18" fill={pink} /><circle cx="276" cy="137" r="18" fill={teal} />
+    <path d="M62 137h12M246 137h12" stroke={soft} stroke-width="3" />
+  </g>}
+  {art === "sources" && <g>
+    <path d="M86 44C140 44 130 90 190 90M86 90H190M86 136C140 136 130 90 190 90" fill="none" stroke={soft} stroke-width="3" />
+    <circle cx="68" cy="44" r="18" fill={pink} /><circle cx="68" cy="90" r="18" fill={teal} /><circle cx="68" cy="136" r="18" fill={amber} />
+    <rect x="190" y="34" width="80" height="112" rx="14" fill="#5847c2" /><rect x="204" y="122" width="52" height="8" rx="4" fill="#ffffff55" /><rect x="204" y="122" width="34" height="8" rx="4" fill="#fff" />
+  </g>}
+  {art === "calendar" && <g>
+    {Array.from({ length: 21 }, (_, i) => <rect x={52 + (i % 7) * 32} y={46 + Math.floor(i / 7) * 36} width="24" height="28" rx="6" fill={({ 2: pink, 9: lilac, 11: teal, 16: violet, 18: amber } as Record<number, string>)[i] ?? panel} />)}
+  </g>}
+  {art === "torrents" && <g>
+    <rect x="70" y="30" width="180" height="92" rx="14" fill={panel} /><path d="M148 58v36l32-18z" fill={lilac} />
+    {Array.from({ length: 12 }, (_, i) => <rect x={70 + i * 15.3} y="138" width="11" height="14" rx="3" fill={i < 7 ? violet : i === 9 ? violet : soft} />)}
+  </g>}
+  {art === "voice" && <g>
+    <rect x="46" y="40" width="228" height="40" rx="20" fill={panel} /><rect x="68" y="55" width="96" height="10" rx="5" fill={lilac} /><rect x="170" y="52" width="3" height="16" fill="#fff" />
+    {[14, 28, 46, 30, 52, 36, 18, 40, 24].map((h, i) => <rect x={98 + i * 14} y={126 - h / 2} width="8" height={h} rx="4" fill={i % 2 ? violet : lilac} />)}
+  </g>}
+  {art === "uses" && <g>
+    <rect x="60" y="28" width="200" height="124" rx="16" fill={panel} />
+    {[[pink, 96], [teal, 68], [amber, 116]].map(([color, width], i) => <g><circle cx="88" cy={58 + i * 32} r="9" fill={color as string} /><rect x="108" y={53 + i * 32} width={width as number} height="10" rx="5" fill={soft} /><rect x="232" y={53 + i * 32} width="12" height="10" rx="5" fill={lilac} /></g>)}
+  </g>}
+</svg>

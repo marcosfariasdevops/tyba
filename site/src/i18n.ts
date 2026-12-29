@@ -21,7 +21,7 @@ interface Texts {
   shots: { feed: string; phone: string; work: string; network: string };
   kinds: string;
   tiles: Record<"video" | "podcast" | "book" | "comic" | "live" | "audio", [title: string, text: string, progress: string]>;
-  features?: { tag: string; cards: [key: string, title: string, text: string, isNew: boolean][] };
+  features?: { title: string; previous: string; next: string; tag: string; cards: [key: string, title: string, text: string, isNew: boolean][] };
   library: { title: string; text: string; facts: Fact[] };
   sources: { title: string; text: string; rows: Fact[] };
   privacy: { title: string; text: string; facts: Fact[] };
@@ -119,7 +119,7 @@ export const texts: Record<Lang, Texts> = {
     footer: { license: "Tyba is free software under the GPL-3.0 license.", source: "Source code", docs: "Documentation", extensions: "Extensions", notes: "Release notes", security: "Report a security problem" },
   },
   pt: {
-    features: {"tag": "Nova versão", "cards": [["upcoming", "Calendário de lançamentos", "Os episódios, capítulos e vídeos do que você segue aparecem por dia, inclusive o que sai uma vez por mês.", true], ["translate", "Tradução no aparelho", "Traduz títulos, descrições e legendas sem o texto sair do aparelho. Você escolhe o que traduzir e quando.", true], ["voice", "Ditado por voz", "Fale para preencher as caixas de texto. A voz é reconhecida no aparelho.", true], ["player", "Player", "Legendas e áudio ficam num painel só, com os seus idiomas primeiro. Cada série lembra as suas escolhas.", false], ["torrents", "Torrents", "Abre links magnet e toca enquanto baixa, com o aviso de que o seu IP fica visível. Não disponível no iPhone.", false], ["uses", "O que cada extensão usa", "Mostra os endereços que ela acessa, o que usou nos últimos 30 dias e se está lenta ou falhando.", true]]},
+    features: {"title": "O que ele faz de diferente", "previous": "Anterior", "next": "Próximo", "tag": "Nova versão", "cards": [["translate", "Tradução no aparelho", "Títulos, descrições e legendas, sem o texto sair dele.", true], ["together", "Assistir junto", "Na mesma rede ou VPN, sem servidor no meio.", false], ["sources", "Uma obra, várias fontes", "A mesma série de fontes diferentes vira uma só.", false], ["calendar", "Calendário de lançamentos", "O que você segue, no dia em que costuma sair.", true], ["torrents", "Torrents", "Toca enquanto baixa. Não disponível no iPhone.", false], ["voice", "Ditado por voz", "Fale em qualquer caixa de texto, reconhecido no aparelho.", true], ["uses", "O que cada extensão usa", "Os endereços que ela acessa e o que usou.", true]]},
     title: "Tyba: tudo o que você segue, num só feed",
     description: "Um app gratuito e de código aberto para vídeos, lives, podcasts, quadrinhos, livros e audiolivros. Para Android, iOS, Linux, Windows e macOS, sem conta.",
     nav: { features: "Recursos", sources: "Fontes", download: "Baixar" },
@@ -149,7 +149,7 @@ export const texts: Record<Lang, Texts> = {
       title: "Ele lembra onde você parou",
       text: "Continuar abre a página, o episódio ou o minuto exato. As obras ficam em listas como Em andamento, Planejado e Concluído, ou nas listas que você criar, por regras ou descrevendo o que quer para a IA.",
       facts: [
-        ["Uma obra, várias fontes", "A mesma série em várias fontes vira uma só, com o progresso junto. Ligue também a série ao quadrinho dela."],
+        ["Uma página por história", "Ligue uma série ao quadrinho dela, ou junte todos os canais de um criador."],
         ["Suas listas em outros sites", "Entre no AniList ou no MyAnimeList e seu progresso também vai para lá."],
         ["Pronto para a viagem", "Baixe vídeos, capítulos, livros e audiolivros para usar sem internet."],
       ],
