@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -197,8 +199,8 @@ private fun PostImage(url: String, source: String, blurred: Boolean, whole: Bool
     val description = stringResource(SubscriptionsRes.string.channel_post_image)
     val shape = MaterialTheme.shapes.medium
     if (blurred) {
-        Box(Modifier.testTag("post-image").clip(shape)) {
-            MaskedArt(art, modifier.mediaCorrection(), description, sized = whole)
+        Box(modifier.testTag("post-image").clip(shape)) {
+            MaskedArt(art, (if (whole) Modifier.fillMaxHeight() else Modifier.fillMaxSize()).mediaCorrection(), description, sized = whole)
             SfwCover()
         }
     } else {
