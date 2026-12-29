@@ -64,7 +64,10 @@ internal suspend fun verifyInstalledExtension(dao: io.gitlab.marcosfariasdev.tyb
     throw ExtensionUnloadable(ext.id, e.errorText(), e)
 }
 
-/** The session of one runtime. Once [cleared] says that the person cleared the browser data since it opened, it forgets what it held and saves nothing more. */
+/**
+ * The session of one runtime. [clears] counts how often the extension's session was removed: at each one this forgets what it held, and it saves
+ * nothing once the count is past [openedAt], the one from when the stored session was read.
+ */
 internal class DbWebViewSessionStore(
     private val extensionId: String,
     initialCookies: List<WebViewCookie>,
@@ -72,19 +75,23 @@ internal class DbWebViewSessionStore(
     private val settings: SettingsDao,
     private val prefs: PrefStore,
     private val writes: StoreWrites,
-    private val cleared: () -> Boolean = { false },
+    private val openedAt: Int = 0,
+    private val clears: () -> Int = { 0 },
 ) : WebViewSessionStore {
     private val memory = MemoryWebViewSessionStore(initialCookies, initialUserAgent)
     private val lock = newLock()
     private val cookiesPref = webViewCookiesPref(extensionId)
     private val uaPref = webViewUserAgentPref(extensionId)
 
-    private var forgotten = false
+    private var forgottenAt = openedAt
 
-    private fun forgetIfCleared() {
-        if (forgotten || !cleared()) return
-        forgotten = true
+    /** Forgets the session when it was removed since the last look; true when it was. */
+    private fun forgetIfCleared(): Boolean {
+        val now = clears()
+        if (now == forgottenAt) return false
+        forgottenAt = now
         memory.clear()
+        return true
     }
 
     override fun snapshot(): WebViewSessionSnapshot = lock.withLock {
@@ -94,7 +101,8 @@ internal class DbWebViewSessionStore(
 
     override fun replace(cookies: List<WebViewCookie>, userAgent: String?) {
         lock.withLock {
-            forgetIfCleared()
+            // why: a load that ran through the clear started with the cookies from before it
+            if (forgetIfCleared()) return@withLock
             memory.replace(cookies, userAgent)
             persist(cookies, userAgent)
         }
@@ -123,7 +131,7 @@ internal class DbWebViewSessionStore(
         val ua = userAgent?.takeIf { it.isNotBlank() }
         writes.trySend {
             // why: asked in the write's turn, since the clear waits in the same queue and this one may be behind it
-            if (cleared()) return@trySend
+            if (clears() != openedAt) return@trySend
             try {
                 if (encoded.isEmpty()) settings.delete(cookiesPref.key) else prefs.secrets.put(cookiesPref.key, encoded)
             } finally {

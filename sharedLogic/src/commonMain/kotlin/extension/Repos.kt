@@ -121,11 +121,11 @@ public class StoreWrites(scope: CoroutineScope) {
         channel.trySend(write)
     }
 
-    /** Runs [write] in its turn behind the writes already waiting and returns once it is done, failing as it does. */
-    internal suspend fun run(write: suspend () -> Unit) {
-        val done = CompletableDeferred<Unit>()
+    /** Runs [write] in its turn behind the writes already waiting and returns its result, failing as it does. It runs to its end even when the caller is cancelled. */
+    internal suspend fun <T> inTurn(write: suspend () -> T): T {
+        val done = CompletableDeferred<T>()
         channel.send { done.completeWith(runCatchingContained { write() }) }
-        done.await()
+        return done.await()
     }
 
     /** Returns once every write queued before the call is in the database. */

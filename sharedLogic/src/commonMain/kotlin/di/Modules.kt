@@ -170,6 +170,7 @@ public val repositoryModule: Module get() = module {
             clock = get(Clock),
             webViewProxies = get(),
             usage = get<ExtensionUsageRepository>(),
+            backgroundScope = get(BackgroundScope),
         )
     }
     single<BookmarkRepository> { RoomBookmarkRepository(get(), get(), get(), get(Clock)) }

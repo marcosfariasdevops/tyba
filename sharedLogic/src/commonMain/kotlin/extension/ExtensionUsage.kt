@@ -61,7 +61,11 @@ internal class StoredExtensionUsage(private val dao: ExtensionUsageDao, private 
     override fun record(extensionId: String, host: String, uses: Set<ExtensionUse>) {
         val at = clock()
         val day = localDateOf(at, systemTimeZone()).toString()
-        writes.trySend { dao.record(extensionId, day, uses, host, at, firstDay(at)) }
+        writes.trySend {
+            // why: a background refresh on Android runs extensions before the app has started
+            prefs.setIf(UsageSincePref, null, at)
+            dao.record(extensionId, day, uses, host, at, firstDay(at))
+        }
     }
 
     // why: the first day is that of the page that opens, not of the start of the app
