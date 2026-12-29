@@ -194,9 +194,12 @@ suspend fun record(
     // why: a secret setting must not land in a file that is committed; replay is given it on the command line (ADR 0003)
     val secrets = settings.filterKeys { k -> ext.manifest.settings.any { it.key == k && it.type == SETTING_SECRET } }
     val kept = settings - secrets.keys
-    // why: the given cookies are a person's signed-in session, and so is what the server replaces them with
+    // why: the given cookies are a person's signed-in session, and so is every value the server replaces them with on the way
     val given = cookies.map { it.name }.toSet()
-    val signedIn = (cookies + jar.filter { it.name in given }).distinctBy { it.name to it.value }
+    val carried = exchanges.flatMap { e -> e.response.setCookies.map { it.substringBefore(';') } + e.request.headers.filterKeys { it.equals("Cookie", ignoreCase = true) }.values.flatMap { it.split(';') } }
+    val fromHttp = carried.filter { it.substringBefore('=').trim() in given }.map { it.substringAfter('=', "").trim() }
+    val fromJars = (cookies + jar + wvExchanges.flatMap { it.outcome.cookies }).filter { it.name in given }.map { it.value }
+    val signedIn = (fromJars + fromHttp).distinct()
     fun hide(text: String) = hideCookies(redact(text, secrets), signedIn)
     val savedOutput = json.parseToJsonElement(hide(json.encodeToString(output)))
     return Recording(
@@ -273,11 +276,13 @@ private fun redact(text: String, secrets: Map<String, String>): String = secrets
 // why: a shorter value is no token, and replacing it everywhere would mangle the recording
 private const val MIN_HIDDEN_COOKIE_CHARS = 6
 
+// why: the placeholder is of characters no URL encoding touches, so a replay that encodes it still finds the recorded request
+
 /** Swaps each cookie value in [text] for a placeholder, which replay keeps as the value, so it needs none of them. */
-private fun hideCookies(text: String, cookies: List<WebViewCookie>): String = cookies.withIndex()
-    .filter { it.value.value.length >= MIN_HIDDEN_COOKIE_CHARS }
-    .sortedByDescending { it.value.value.length }
-    .fold(text) { t, (i, cookie) -> encodings(cookie.value).fold(t) { acc, (_, form) -> acc.replace(form, "{{cookie:${cookie.name}:$i}}") } }
+private fun hideCookies(text: String, values: List<String>): String = values.withIndex()
+    .filter { it.value.length >= MIN_HIDDEN_COOKIE_CHARS }
+    .sortedByDescending { it.value.length }
+    .fold(text) { t, (i, value) -> encodings(value).fold(t) { acc, (_, form) -> acc.replace(form, "tyba-cookie-$i") } }
 
 private val PLACEHOLDER = Regex("""\{\{secret:[^}]*}}""")
 

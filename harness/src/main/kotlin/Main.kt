@@ -31,7 +31,8 @@ private const val USAGE = """usage: tyba-harness <command>
                                             the recording before you commit it
                                             --cookies and --user-agent give the session of a browser signed in to the site, for an
                                             extension with webview; "@env:NAME" after the host reads the cookies from a variable.
-                                            Cookie values of 6 characters or more are not saved
+                                            Values of 6 characters or more that those cookie names take are not saved
+                                            as they are; a derived form, or a cookie the server adds under another name, is
   record-chat [--grant=<host>]... [--source=<id>] [--seconds=<n>] [--frames=<file>] <ext-dir> <name> <item-id>
                                             connect to the item's chat and record what arrives for n seconds (default 30),
                                             or parse the frames in <file> instead (one per line, a blank line ends a batch;
@@ -148,6 +149,7 @@ internal fun cookiesOf(opts: List<String>, env: (String) -> String? = System::ge
     val host = spec.substringBefore(':', "")
     require(host.isNotEmpty() && '=' !in host) { "--cookies takes <host>:<name>=<value>" }
     val rest = spec.substringAfter(':')
+    require(!rest.startsWith("//")) { "--cookies takes a host, not an address" }
     val header = if (rest.startsWith("@env:")) requireNotNull(env(rest.removePrefix("@env:"))) { "environment variable ${rest.removePrefix("@env:")} is not set" } else rest
     header.split(';').map { it.trim() }.filter { it.isNotEmpty() }.map {
         require('=' in it) { "--cookies: a cookie is <name>=<value>" }
