@@ -92,4 +92,27 @@ class FirstRunViewModelTest : UiTest() {
         vm.open.first { !it }
         assertEquals(FirstRun.SEEN, lib.prefs.prefValue(FirstRunPref))
     }
+
+    @Test fun theStepSurvivesTheProcessAndStartsOverTheNextTime() = runTest {
+        val lib = testGraph()
+        lib.prefs.set(FirstRunPref, FirstRun.SEEN)
+        val handle = SavedStateHandle()
+        val vm = viewModel(lib, handle)
+        vm.reopen()
+        vm.turned(2)
+        assertEquals(2, viewModel(lib, handle).step.value)
+        vm.close()
+        vm.reopen()
+        assertEquals(0, vm.step.value)
+    }
+
+    @Test fun puttingItAwayMarksItSeen() = runTest {
+        val lib = testGraph()
+        lib.prefs.set(FirstRunPref, FirstRun.DUE)
+        val vm = viewModel(lib)
+        vm.open.first { it }
+        vm.putAway()
+        vm.open.first { !it }
+        assertEquals(FirstRun.SEEN, lib.prefs.prefValue(FirstRunPref))
+    }
 }

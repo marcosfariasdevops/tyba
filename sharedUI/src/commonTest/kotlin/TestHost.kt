@@ -150,6 +150,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.telegramScreensModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.torrentsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
@@ -395,17 +396,18 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
 }
 
 /**
- * [App] on an isolated Koin graph of [graph] and [player], so tests never share the global one; each of [pairLinks] arrives as a link the platform opened.
+ * [App] on an isolated Koin graph of [graph] and [player], so tests never share the global one; each of [pairLinks] arrives as a link the platform opened, and so does [torrent].
  * The introduction counts as seen, or with [firstRun] the start-up decides it as on a device.
  */
 @Composable
-internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, pairLinks: Flow<PairRequest>? = null, firstRun: Boolean = false) {
+internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, pairLinks: Flow<PairRequest>? = null, torrent: TorrentRequest? = null, firstRun: Boolean = false) {
     remember(graph) { if (!firstRun) runBlocking { graph.prefs.set(FirstRunPref, FirstRun.SEEN) } }
     val pairLink = remember { MutableStateFlow<PairRequest?>(null) }
+    val torrentRequest = remember { MutableStateFlow(torrent) }
     LaunchedEffect(pairLinks) { pairLinks?.collect { pairLink.value = it } }
     val koin = remember(graph, player) { koinApplication { modules(testAppModule(graph, player)) } }
     DisposableEffect(koin) { onDispose { koin.close() } }
-    KoinIsolatedContext(koin) { App(desktop = desktop, lock = lock, pairLink = pairLink) }
+    KoinIsolatedContext(koin) { App(desktop = desktop, lock = lock, pairLink = pairLink, torrentRequest = torrentRequest) }
 }
 
 /** A shell for one screen under test: the bottom bar on a compact window, or with [rail] the collapsed rail on an expanded one ([large] for the large class; [expanded] takes the expanded window with the bottom bar, for two-pane Settings). */
