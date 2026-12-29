@@ -1,0 +1,32 @@
+name: translation-models
+
+# Publishes the model files on-device translation downloads (scripts/release/translation-models.sh), when the pinned files change.
+
+on:
+  push:
+    branches: [dev, feat/2339-translation-model-release]
+    paths:
+      - sharedLogic/src/commonMain/kotlin/translation/device/ModelManifest.kt
+      - scripts/release/translation-models.sh
+      - .github/workflows/translation-models.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: translation-models
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh scripts/release/translation-models.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
