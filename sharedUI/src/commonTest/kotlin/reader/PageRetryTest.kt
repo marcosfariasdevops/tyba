@@ -20,6 +20,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlin.test.Test
 
 /** Retry on a page that failed asks for the address it has after the renewal (docs/reader.md). */
@@ -30,7 +33,8 @@ class PageRetryTest : UiTest() {
     @Test fun aSpreadPageIsAskedAtItsNewAddress() = retryAsksTheNewAddress(spread = true)
 
     private fun retryAsksTheNewAddress(spread: Boolean) = runComposeUiTest(width = 800, height = 600) {
-        val asked = mutableListOf<String>()
+        // why: Coil's threads add to it
+        val asked = MutableStateFlow(emptyList<String>())
         var pages by mutableStateOf(Pages(listOf(PageImage("https://example.com/old/1.png"), PageImage("https://example.com/old/2.png"))))
         val renewed = Pages(listOf(PageImage("https://example.com/new/1.png"), PageImage("https://example.com/new/2.png")))
         setContent {
@@ -40,7 +44,7 @@ class PageRetryTest : UiTest() {
                     add(
                         Fetcher.Factory<Uri> { data, _, _ ->
                             Fetcher {
-                                asked += data.toString()
+                                asked.update { it + data.toString() }
                                 error("expired")
                             }
                         },
@@ -68,11 +72,12 @@ class PageRetryTest : UiTest() {
                 )
             }
         }
-        waitUntil { onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
+        // why: the fetch fails on a thread of Coil's own
+        waitFor { onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
         onAllNodesWithText("Retry").onFirst().performClick()
         waitForIdle()
         // why: the new addresses reach the screen through the ViewModel's flow, which may be after Retry has already asked again
         runOnIdle { pages = renewed }
-        waitUntil { "https://example.com/new/1.png" in asked }
+        waitFor { "https://example.com/new/1.png" in asked.value }
     }
 }
