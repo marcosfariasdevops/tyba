@@ -141,6 +141,22 @@ class CollectionViewsTest : UiTest() {
         assertEquals(emptyList(), state.rows.orEmpty().collection(state.filter(all)))
     }
 
+    @Test fun aTagThatIsGoneIsRemovedFromTheViewAndFromTheList() = runTest {
+        seed()
+        save("film", ContentType.VIDEO, "Calm")
+        val vm = viewModel()
+        vm.filterBy(COZY)
+        vm.filterBy(COZY.copy(id = "Calm"))
+        val id = vm.saved("Quiet")
+        vm.deleteTag("Cozy")
+        val lost = vm.savedViews.first { it.active?.whole == false && !it.blocked }.active!!.removable
+        assertEquals(listOf("Cozy"), lost.map { it.id })
+        vm.viewEvents.remove(id, lost)
+        val views = vm.savedViews.first { it.active?.whole == true && !it.changed }
+        assertFalse(views.blocked)
+        assertEquals(setOf(COZY.copy(id = "Calm")), vm.uiState.first { COZY !in it.picks.facets.included[FacetKind.WORK_TAG].orEmpty() }.picks.facets.included[FacetKind.WORK_TAG])
+    }
+
     @Test fun aRenamedTagIsRenamedInTheViewAndInWhatTheListShows() = runTest {
         seed()
         val vm = viewModel()

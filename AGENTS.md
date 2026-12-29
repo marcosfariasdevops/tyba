@@ -10,6 +10,7 @@
 - Skills live in `.agents/skills/`. Load the skill for the task.
   - Workflow: `tyba-flow`, `parallel-issues`, `project-cleanup`, `create-readme`, `ci-optimization`, `kotlin-standards`.
   - UI and packaging: `verify-tyba`, `m3-compliance`, `flatpak-compliance`.
+  - Decisions: `design-principles`, `project-goals`, `empirical-research` (read the first before choosing between options or working unattended).
   - Design: `improve-codebase-architecture`, `codebase-design`, `domain-modeling`, `grilling`, `grill-me`, `grill-with-docs`.
   - Replies: `caveman`, `ultracave`, `megacave`.
 - Delegation is optional. See [roles and delegation](.agents/skills/tyba-flow/SKILL.md#agents-and-delegation) for generated files, role boundaries and cross-tool handoffs.

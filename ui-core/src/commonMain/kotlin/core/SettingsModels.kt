@@ -5,7 +5,6 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lan
@@ -133,7 +132,7 @@ enum class SettingsCategory(val icon: ImageVector, val title: StringResource, va
     LIBRARY(Icons.Outlined.Home, CoreRes.string.settings_cat_library, CoreRes.string.settings_cat_library_hint, CategoryGroup.CONTENT),
     CONTENT(Icons.Outlined.VisibilityOff, CoreRes.string.settings_cat_content, CoreRes.string.settings_cat_content_hint, CategoryGroup.CONTENT),
     NOTIFICATIONS(Icons.Outlined.Notifications, CoreRes.string.settings_cat_notifications, CoreRes.string.settings_cat_notifications_hint, CategoryGroup.CONTENT),
-    SOURCES(Icons.Outlined.Extension, CoreRes.string.settings_cat_sources, CoreRes.string.settings_cat_sources_hint, CategoryGroup.CONTENT),
+    SOURCES(PuzzleIcon, CoreRes.string.settings_cat_sources, CoreRes.string.settings_cat_sources_hint, CategoryGroup.CONTENT),
     INTEGRATIONS(Icons.Outlined.Sync, CoreRes.string.settings_cat_integrations, CoreRes.string.settings_cat_integrations_hint, CategoryGroup.CONTENT, CoreRes.string.settings_pages_integrations),
     AI(Icons.Outlined.Memory, CoreRes.string.ai_section, CoreRes.string.ai_section_hint, CategoryGroup.CONTENT),
     DOWNLOADS(Icons.Outlined.Download, CoreRes.string.settings_cat_downloads, CoreRes.string.settings_cat_downloads_hint, CategoryGroup.DATA),

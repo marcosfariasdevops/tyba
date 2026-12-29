@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -70,9 +72,11 @@ class PrepareSubtitlesTest {
     }
 
     @Test fun hungTracksHoldTheStartForOneTimeoutInAll() = runBlocking {
+        // why: the four handlers run at once, and appends to a list from them are lost
+        val asked = AtomicInt(0)
         val hung = HttpClient(
             MockEngine {
-                requests += it
+                asked.incrementAndFetch()
                 awaitCancellation()
             },
         )
@@ -80,7 +84,7 @@ class PrepareSubtitlesTest {
         // why: long enough for the first four to reach the engine on a loaded runner
         assertEquals(subs, prepareSubtitles(subs, emptyMap(), vtt, hung, dir(), timeoutMillis = 3_000))
         // why: the four that were asked for used up the wait, so the other eight are not asked for at all
-        assertEquals(4, requests.size)
+        assertEquals(4, asked.load())
     }
 
     @Test fun secondCallUsesCache() = runBlocking {

@@ -11,9 +11,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/** One saved view as its list offers it: the picks of it that are [gone], and whether this version can read it. */
+/** One saved view as its list offers it: the picks of it that are [gone], the ones of those it can lose for good ([removable]), and whether this version can read it. */
 @Immutable
-data class SavedViewEntry(val id: String, val name: String, val gone: List<ViewFacet> = emptyList(), val readable: Boolean = true) {
+data class SavedViewEntry(val id: String, val name: String, val gone: List<ViewFacet> = emptyList(), val readable: Boolean = true, val removable: List<ViewFacet> = emptyList()) {
     /** Whether the view shows all it was saved with. */
     val whole: Boolean get() = readable && gone.isEmpty()
 }
@@ -43,7 +43,7 @@ class StoredViews(val views: List<SavedView>, val start: String?, val active: St
  */
 fun savedViewsUi(stored: StoredViews, fit: (SavedView) -> ViewFit, shows: (SavedView?) -> Boolean, picks: List<ViewFacet>, canSave: Boolean, search: String): SavedViewsUi {
     val fits = stored.views.associate { it.id to fit(it) }
-    val entries = stored.views.map { SavedViewEntry(it.id, it.name, fits.getValue(it.id).gone, readable = !fits.getValue(it.id).unreadable) }
+    val entries = stored.views.map { view -> fits.getValue(view.id).let { SavedViewEntry(view.id, view.name, it.gone, readable = !it.unreadable, it.removable) } }
     val active = stored.views.firstOrNull { it.id == stored.active }
     val now = active?.let { fits.getValue(it.id) }
     // why: what the user picked since counts, so a view whose group is gone shows items again once another group is picked
@@ -74,6 +74,9 @@ abstract class SavedViewsEvents(private val repo: SavedViewRepository, private v
     /** Marks the view [id] as the one the list shows, which it does already. */
     protected abstract fun shown(id: String)
 
+    /** Takes the picks [gone], which name nothing here, off what the list shows. */
+    protected abstract fun lift(gone: FacetSelection)
+
     /** The stored view [id]; null once it is deleted. */
     protected fun view(id: String): SavedView? = stored.value.firstOrNull { it.id == id }
 
@@ -90,6 +93,12 @@ abstract class SavedViewsEvents(private val repo: SavedViewRepository, private v
         // why: a source that is gone has no name here, and the view keeps the one it was saved with
         val named = query.facets.map { f -> f.copy(name = f.name ?: view.query.facets.firstOrNull { it.kind == f.kind && it.id == f.id }?.name) }
         scope.launch { repo.update(surface, id, query.copy(facets = named)) }
+    }
+
+    /** Takes the picks [gone] out of the view [id] for good, and off the list, which shows that view. */
+    fun remove(id: String, gone: List<ViewFacet>) {
+        lift(gone.toFacetSelection())
+        scope.launch { repo.removeFacets(surface, id, gone) }
     }
 
     fun rename(id: String, name: String) {
@@ -115,6 +124,11 @@ abstract class SavedViewsEvents(private val repo: SavedViewRepository, private v
 fun FacetSelection.toViewFacets(name: (FacetValue) -> String? = { null }): List<ViewFacet> = included.values.flatten().map { it.toViewFacet(excluded = false, name(it)) } + excluded.values.flatten().map { it.toViewFacet(excluded = true, name(it)) }
 
 private fun FacetValue.toViewFacet(excluded: Boolean, name: String?) = ViewFacet(kind.name, id, excluded, name, scope)
+
+/** These picks without those of [gone], each as it is in it: a value left out there stays when it is included here. */
+fun FacetSelection.without(gone: FacetSelection): FacetSelection = FacetSelection(included.without(gone.included), excluded.without(gone.excluded))
+
+private fun Map<FacetKind, Set<FacetValue>>.without(gone: Map<FacetKind, Set<FacetValue>>) = mapValues { (kind, values) -> values - gone[kind].orEmpty() }.filterValues { it.isNotEmpty() }
 
 /** The picks these facets of a saved view stand for; one of no [FacetKind] is left out. */
 fun List<ViewFacet>.toFacetSelection(): FacetSelection {

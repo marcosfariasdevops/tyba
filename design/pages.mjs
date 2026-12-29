@@ -14,6 +14,7 @@ import { sources } from "./screens/sources.mjs";
 import { suggestions } from "./screens/suggestions.mjs";
 import { status } from "./screens/status.mjs";
 import { lists } from "./screens/lists.mjs";
+import { missingPicks } from "./screens/missing-picks.mjs";
 import { aiSettings } from "./screens/ai-settings.mjs";
 import { aiHistory } from "./screens/ai-history.mjs";
 import { aiContent } from "./screens/ai-content.mjs";
@@ -35,6 +36,7 @@ export const pages = [
   ["Same-work suggestions", suggestions],
   ["Status", status],
   ["Lists", lists],
+  ["Missing picks of a saved view", missingPicks],
   ["AI settings", aiSettings],
   ["AI translation history", aiHistory],
   ["AI translation in content", aiContent],

@@ -473,6 +473,49 @@ class SyncStoreTest {
         }
     }
 
+    @Test fun onlyADeletionThatAMergeByNameCouldOvertakeWaitsForTheLastPage() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val playlists = a.library.db.playlists()
+        playlists.insert(Playlist(id = 1, name = "From the source", remoteSource = "yt", remoteId = "r"))
+        playlists.insert(Playlist(id = 2, name = "Liked", builtin = BuiltinPlaylist.LIKED))
+        playlists.insert(Playlist(id = 3, name = "Mix"))
+        a.library.db.groups().insert(Group(id = 4, name = "Category", position = 0, autoCategory = "Music"))
+        a.library.db.groups().insert(Group(id = 5, name = "Mine", position = 1))
+        pull(b, a)
+        listOf(1L, 2L, 3L).forEach { playlists.delete(it) }
+        listOf(4L, 5L).forEach { a.library.db.groups().delete(it) }
+
+        val held = b.store.apply(a.store.after(b.cursors.getValue("a"), "b"), last = false).held
+
+        assertEquals(listOf("playlists" to "[3]", "user_groups" to "[5]"), held.map { it.table to it.pk }.sortedBy { it.first })
+        assertEquals(listOf(3L), b.library.db.playlists().list().map { it.id })
+        assertEquals(listOf(5L), b.library.db.groups().list().map { it.id })
+    }
+
+    @Test fun aPlaylistDeletedAndMadeAgainBeforeThePeerConnectsIsTheNewOneThere() = runBlocking<Unit> {
+        // why: the new one's id is random, and whether it is smaller than the old one's decides how the merge by name goes
+        for ((old, new) in listOf(1L to 2L, 2L to 1L)) {
+            val a = device("a")
+            val b = device("b")
+            a.library.db.playlists().insert(Playlist(id = old, name = "Mix"))
+            listOf("v1", "v2", "v3").forEach { a.library.playlistRepository.addToPlaylist(old, item(it)) }
+            pull(b, a)
+            a.library.playlistRepository.deletePlaylist(old)
+            a.library.db.playlists().insert(Playlist(id = new, name = "Mix"))
+            listOf("v5", "v4").forEach { a.library.playlistRepository.addToPlaylist(new, item(it)) }
+
+            pullPaged(b, a)
+            both(a, b)
+            both(a, b)
+
+            for (d in listOf(a, b)) {
+                assertEquals(listOf(new), d.userPlaylists("Mix").map { it.id }, "${d.id}: $old then $new")
+                assertEquals(listOf("v5", "v4"), d.entries(new), "${d.id}: $old then $new")
+            }
+        }
+    }
+
     @Test fun anEntryAddedToAPlaylistDeletedElsewhereGoes() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")

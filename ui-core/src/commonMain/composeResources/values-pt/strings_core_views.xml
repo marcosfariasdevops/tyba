@@ -15,6 +15,17 @@
     <string name="views_start">Abrir primeiro: %1$s</string>
     <string name="views_order_hint">A visualização fixada abre primeiro neste dispositivo.</string>
     <string name="views_gone">Não existe mais aqui: %1$s</string>
+    <string name="views_gone_remove">Remover</string>
+    <string name="views_gone_title">Remover de “%1$s”?</string>
+    <string name="views_gone_body">Os filtros marcados saem da visualização, também nos seus dispositivos sincronizados. Desmarque o que ainda existir em outro dispositivo.</string>
+    <string name="views_gone_group_shown">Grupo · mostrado</string>
+    <string name="views_gone_group_hidden">Grupo · oculto</string>
+    <string name="views_gone_category_shown">Categoria · mostrada</string>
+    <string name="views_gone_category_hidden">Categoria · oculta</string>
+    <string name="views_gone_source_shown">Fonte · mostrada</string>
+    <string name="views_gone_source_hidden">Fonte · oculta</string>
+    <string name="views_gone_tag_shown">Tag · mostrada</string>
+    <string name="views_gone_tag_hidden">Tag · oculta</string>
     <string name="views_incomplete">Parte desta visualização não existe mais aqui</string>
     <string name="views_newer">Uma versão mais nova do Tyba salvou esta visualização. Atualize o Tyba para usá-la.</string>
     <string name="views_blocked">Esta visualização mostra só o que não existe mais aqui: %1$s</string>
