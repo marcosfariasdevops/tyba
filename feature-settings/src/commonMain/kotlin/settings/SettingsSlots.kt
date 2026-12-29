@@ -14,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 @Stable
 class SettingsSlots(
     val readAbout: suspend (String) -> String,
+    /** About & diagnostics › First steps: shows the introduction again, over the app (the onboarding feature's). */
+    val onShowIntroduction: () -> Unit,
     /** Reading: the reader defaults, every section under its header when `shown` is null, or `shown` alone (the reader's). */
     val readerDefaults: @Composable (model: SettingsModel, shown: SettingsSection?) -> Unit,
     /** Sources: the extensions page, opened on `section` (one of the Sources category's sections) or on its first for null (the extension feature's). */

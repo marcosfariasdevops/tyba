@@ -82,7 +82,7 @@ private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES, DIAGNOSTICS }
 private fun aboutFile(name: String, readAbout: suspend (String) -> String): String? = produceState<String?>(null, name, readAbout) { value = runCatchingContained { readAbout(name) }.getOrDefault("") }.value
 
 @Composable
-fun AboutSettings(shown: SettingsSection?, readAbout: suspend (String) -> String, ioDispatcher: CoroutineDispatcher) {
+fun AboutSettings(shown: SettingsSection?, readAbout: suspend (String) -> String, onShowIntroduction: () -> Unit, ioDispatcher: CoroutineDispatcher) {
     var page by rememberSaveable { mutableStateOf<AboutPage?>(null) }
     val uri = LocalUriHandler.current
     val version = aboutFile("version.txt", readAbout)?.trim().orEmpty()
@@ -98,6 +98,7 @@ fun AboutSettings(shown: SettingsSection?, readAbout: suspend (String) -> String
         SubPage(stringResource(CoreRes.string.about_changelog), { page = null }) { ChangelogView(aboutFile("CHANGELOG.md", readAbout).orEmpty()) }
         return
     }
+    Section(SettingsSection.FIRST_STEPS, shown) { SettingRow(Setting.firstStepsIntro, onClick = onShowIntroduction) { OpensIcon() } }
     Section(SettingsSection.ABOUT, shown) {
         Column(Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.lg)) {
             Text("tyba", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)

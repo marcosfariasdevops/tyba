@@ -56,6 +56,7 @@
     <string name="settings_words_wireguard">隐私与网络、VPN、隧道、Proton、Mullvad、Windscribe、服务器</string>
     <string name="settings_words_app_lock">隐私与网络、PIN、密码、指纹、生物识别、安全</string>
     <string name="settings_words_search_privacy">隐私与网络、搜索建议、自动补全、最近搜索、搜索记录</string>
+    <string name="settings_words_first_steps">介绍、欢迎、教程、入门、新手引导</string>
     <string name="settings_words_about">版本、开源、GitHub、支持、帮助、许可证</string>
     <string name="settings_words_mode">深色、浅色、夜间、dark</string>
     <string name="settings_words_pause_history">无痕、隐身、私密模式、incognito</string>

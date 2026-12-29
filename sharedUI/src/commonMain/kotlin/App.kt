@@ -50,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -210,6 +211,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.OsAuth
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunFlow
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreen
@@ -265,6 +269,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -371,6 +376,17 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         restore = { Navigator(navState, overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::of)) },
                     ),
                 ) { Navigator(navState, overlays) }
+                val intro = koinViewModel<FirstRunViewModel>()
+                val introOpen by intro.open.collectAsStateWithLifecycle()
+                val introReopened by intro.reopened.collectAsStateWithLifecycle()
+                val introStep by intro.step.collectAsStateWithLifecycle()
+                // why: the introduction stands in place of the pages, so one that opens meanwhile (an added torrent, the tray, a notice) takes its place instead of opening unseen
+                // why: above the lock, since a request that waited for the unlock moves the pages before the introduction is back
+                LaunchedEffect(introOpen) {
+                    if (!introOpen) return@LaunchedEffect
+                    snapshotFlow { navState.moves }.drop(1).first()
+                    intro.putAway()
+                }
                 // why: ADR 0012, a tray request or a notice that arrives while locked waits for the unlock instead of being dropped
                 var pairFromTray by remember { mutableStateOf(false) }
                 val untilShown: suspend () -> Unit = { lock?.state?.first { it == LockState.OPEN } }
@@ -466,7 +482,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val request = pairLink?.collectAsStateWithLifecycle()?.value
                 if (pairLink != null && request != null) {
                     DisposableEffect(request) {
-                        navigator.openSettings(SettingsSection.PAIRED_DEVICES)
+                        // why: the dialog alone answers the link, so a new device that is being paired keeps its introduction
+                        if (!introOpen) navigator.openSettings(SettingsSection.PAIRED_DEVICES)
                         onDispose {}
                     }
                     val pairing by pairingUi.uiState.collectAsStateWithLifecycle()
@@ -488,9 +505,10 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
 
                 // why: ADR 0013, one filter at the window root so images and the video drawn in Compose are corrected too
                 Box(
-                    modifier.fillMaxSize().mouseNavigation(navigator).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
+                    modifier.fillMaxSize().mouseNavigation(navigator, forward = !introOpen).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
                         // why: a focused field or an open player panel may be taking text, so only the Ctrl shortcuts act there; the player owns plain keys while it is expanded
-                        if (KeyRecording.active) return@onPreviewKeyEvent false
+                        // why: the introduction stands in place of the pages, so a shortcut would move what nobody sees
+                        if (KeyRecording.active || introOpen) return@onPreviewKeyEvent false
                         // why: with no header, Ctrl+K is Browse's field: it opens Browse and focuses the field, even from another field
                         if (e.type == KeyEventType.KeyDown && e.key == Key.K && (e.isCtrlPressed || e.isMetaPressed)) {
                             overlays.closeAll()
@@ -606,7 +624,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                             }
                             TranslationHistoryScreen(koinViewModel(parameters = translationHistoryParameters(route)), onBack = back, links = links)
                         }
-                        entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.setEnteringLink(true) }, focus = settingFocus) } }
+                        entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi, intro::reopen) { watchUi.setEnteringLink(true) }, focus = settingFocus) } }
                     }
                     // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap
                     val shownEntries = rememberShownEntries(navState, pages)
@@ -636,42 +654,47 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
                     CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalSfwSwitch provides SfwSwitch(SfwToggle(sfwModeOffered(gate.max), gate.sfwMode), shell::setSfwMode), LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalMetadataTranslator provides translator.takeIf { translates }, LocalPlayingNow provides playingNow) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
-                        NavigationSuiteScaffold(
-                            navigationItems = {
-                                for (d in Destination.entries) {
+                        // why: in place of the pages rather than over them, so neither the keyboard nor a screen reader reaches what it covers; their saved state is held above
+                        if (introOpen) {
+                            FirstRunFlow(FirstRunEvents(onLeave = { intro.leave(navigator::select) }, onImported = intro::imported, onClose = if (introReopened) intro::close else null, onStep = intro::turned), step = introStep)
+                        } else {
+                            NavigationSuiteScaffold(
+                                navigationItems = {
+                                    for (d in Destination.entries) {
+                                        NavigationSuiteItem(
+                                            selected = navigator.highlighted(d),
+                                            onClick = { navigator.select(d) },
+                                            icon = { icon(d) },
+                                            label = { label(stringResource(d.label)) },
+                                            navigationSuiteType = suite,
+                                        )
+                                    }
                                     NavigationSuiteItem(
-                                        selected = navigator.highlighted(d),
-                                        onClick = { navigator.select(d) },
-                                        icon = { icon(d) },
-                                        label = { label(stringResource(d.label)) },
+                                        selected = inSettings,
+                                        onClick = navigator::selectSettings,
+                                        icon = { SettingsNavIcon(inSettings) },
+                                        label = { label(stringResource(CoreRes.string.nav_settings)) },
                                         navigationSuiteType = suite,
                                     )
-                                }
-                                NavigationSuiteItem(
-                                    selected = inSettings,
-                                    onClick = navigator::selectSettings,
-                                    icon = { SettingsNavIcon(inSettings) },
-                                    label = { label(stringResource(CoreRes.string.nav_settings)) },
-                                    navigationSuiteType = suite,
-                                )
-                            },
-                            navigationSuiteType = suite,
-                            navigationSuiteColors = NavigationSuiteDefaults.colors(
-                                shortNavigationBarContainerColor = chrome,
-                                wideNavigationRailColors = WideNavigationRailDefaults.colors(containerColor = chrome),
-                            ),
-                            containerColor = chrome,
-                            // why: the destinations and Settings sit as one group in the middle of the rail
-                            navigationItemVerticalArrangement = Arrangement.Center,
-                        ) {
-                            // why: docs/ui.md, with a rail the desktop window buttons sit in the chrome above the card, without a title bar
-                            ShellFrame(rail, header = {
-                                when {
-                                    !rail -> WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
-                                    desktop?.window != null -> WindowButtonStrip()
-                                    else -> Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(Spacing.sm))
-                                }
-                            }, content = content)
+                                },
+                                navigationSuiteType = suite,
+                                navigationSuiteColors = NavigationSuiteDefaults.colors(
+                                    shortNavigationBarContainerColor = chrome,
+                                    wideNavigationRailColors = WideNavigationRailDefaults.colors(containerColor = chrome),
+                                ),
+                                containerColor = chrome,
+                                // why: the destinations and Settings sit as one group in the middle of the rail
+                                navigationItemVerticalArrangement = Arrangement.Center,
+                            ) {
+                                // why: docs/ui.md, with a rail the desktop window buttons sit in the chrome above the card, without a title bar
+                                ShellFrame(rail, header = {
+                                    when {
+                                        !rail -> WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
+                                        desktop?.window != null -> WindowButtonStrip()
+                                        else -> Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(Spacing.sm))
+                                    }
+                                }, content = content)
+                            }
                         }
                         // why: docs/reader.md, a comic chapter reads over the whole app, as the expanded player plays over it
                         ReaderScreen(player, together)

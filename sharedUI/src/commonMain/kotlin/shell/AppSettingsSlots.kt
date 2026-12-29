@@ -21,16 +21,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.updates.SmartUpdatesSection
 
 /**
  * The other features' pages and rows that Settings draws ([SettingsSlots]), built by the app frame so the settings package imports no other
- * feature. [lock] is App's app lock, null where the platform has none; [onJoinWatch] opens Watch together's link entry.
+ * feature. [lock] is App's app lock, null where the platform has none; [onJoinWatch] opens Watch together's link entry and
+ * [onShowIntroduction] the introduction.
  */
 @Composable
-internal fun rememberSettingsSlots(lock: LockUi?, onJoinWatch: () -> Unit): SettingsSlots {
+internal fun rememberSettingsSlots(lock: LockUi?, onShowIntroduction: () -> Unit = {}, onJoinWatch: () -> Unit): SettingsSlots {
     val joinWatch = rememberUpdatedState(onJoinWatch)
+    val showIntroduction = rememberUpdatedState(onShowIntroduction)
     return remember(lock) {
         // why: one callback for the slots' lifetime, so a new lambda from App does not rebuild them or the Devices events
         val join = { joinWatch.value() }
         SettingsSlots(
             readAbout = { Res.readBytes("files/about/$it").decodeToString() },
+            onShowIntroduction = { showIntroduction.value() },
             readerDefaults = { model, shown -> ReaderDefaultsSettings(model, shown) },
             sources = { section -> ExtensionSettingsScreen(section) },
             devices = { pages -> DevicesSettingsScreen(join, pages = pages) },

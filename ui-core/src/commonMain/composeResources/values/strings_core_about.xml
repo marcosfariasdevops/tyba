@@ -1,4 +1,7 @@
 <resources>
+    <string name="first_steps_title">First steps</string>
+    <string name="first_steps_intro">See the introduction again</string>
+    <string name="first_steps_intro_hint">What Tyba is and how to start, step by step</string>
     <string name="about_title">About</string>
     <string name="settings_about_hint">Version, what's new, licenses, diagnostics</string>
     <string name="about_changelog">What's new</string>
