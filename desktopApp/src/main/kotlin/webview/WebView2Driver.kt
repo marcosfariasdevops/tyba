@@ -55,6 +55,7 @@ internal object WebView2Driver {
         val pollScript: String,
         val extractScript: String,
         val hookScript: String,
+        val initScript: String,
     )
 
     internal fun requestData(command: HelperCommand, loader: String): RequestData = RequestData(
@@ -64,6 +65,7 @@ internal object WebView2Driver {
         command.waitForSelector?.let(::selectorPollScript).orEmpty(),
         extractPageScript(command.script, webViewScriptStateKey()),
         interceptHookScript(command),
+        initScriptOf(command).orEmpty(),
     )
 
     internal fun buildWebView2Script(): String {
@@ -381,6 +383,7 @@ internal object WebView2Driver {
                     private readonly string _pollScript;
                     private readonly string _extractScript;
                     private readonly string _hookScript;
+                    private readonly string _initScript;
                     private readonly string _headers;
                     private readonly List<Dictionary<string, object>> _intercepted = new List<Dictionary<string, object>>();
                     private readonly object _interceptLock = new object();
@@ -399,11 +402,11 @@ internal object WebView2Driver {
                         get { lock (_interceptLock) { return _intercepted.ToArray(); } }
                     }
 
-                    public Runner(Form form, string url, string proxyHost, int proxyPort, string proxyUser, string proxyPass, string[] domains, string[] exact, string[] intercept, bool headless, string pollScript, string extractScript, string hookScript, string headers) {
+                    public Runner(Form form, string url, string proxyHost, int proxyPort, string proxyUser, string proxyPass, string[] domains, string[] exact, string[] intercept, bool headless, string pollScript, string extractScript, string hookScript, string initScript, string headers) {
                         _form = form; _url = url; _proxyHost = proxyHost; _proxyPort = proxyPort;
                         _proxyUser = proxyUser; _proxyPass = proxyPass; _domains = domains; _exact = exact;
                         _intercept = intercept ?? new string[0];
-                        _headless = headless; _pollScript = pollScript; _extractScript = extractScript; _hookScript = hookScript;
+                        _headless = headless; _pollScript = pollScript; _extractScript = extractScript; _hookScript = hookScript; _initScript = initScript ?? "";
                         _headers = headers ?? "";
                     }
 
@@ -615,6 +618,7 @@ internal object WebView2Driver {
                             }
                         }
                         _wv.AddScriptToExecuteOnDocumentCreated(_hookScript, null);
+                        if (!string.IsNullOrEmpty(_initScript)) _wv.AddScriptToExecuteOnDocumentCreated(_initScript, null);
                         if (!string.IsNullOrEmpty(_headers)) {
                             var env2 = _env as ICoreWebView2Environment2;
                             var wv2 = _wv as ICoreWebView2_2;
@@ -742,7 +746,7 @@ internal object WebView2Driver {
             ${'$'}runner = [TybaWebView2Host+Runner]::new(
                 ${'$'}form, [string]${'$'}cmd['url'], [string]${'$'}cmd['proxyHost'], [int]${'$'}cmd['proxyPort'],
                 [string]${'$'}cmd['proxyUser'], [string]${'$'}cmd['proxyPassword'], ${'$'}domains, ${'$'}exact, ${'$'}intercept,
-                ${'$'}headless, [string]${'$'}request['pollScript'], [string]${'$'}request['extractScript'], [string]${'$'}request['hookScript'], ${'$'}headerText
+                ${'$'}headless, [string]${'$'}request['pollScript'], [string]${'$'}request['extractScript'], [string]${'$'}request['hookScript'], [string]${'$'}request['initScript'], ${'$'}headerText
             )
             if (-not ${'$'}headless) {
                 ${'$'}done = New-Object System.Windows.Forms.Button
@@ -765,7 +769,7 @@ internal object WebView2Driver {
             } elseif (${'$'}runner.Ok -and ${'$'}runner.ResultJson) {
                 ${'$'}payload = ${'$'}ser.DeserializeObject(${'$'}ser.DeserializeObject(${'$'}runner.ResultJson))
                 ${'$'}native = @(${'$'}runner.Intercepted)
-                Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; url = ${'$'}payload['url']; html = ${'$'}payload['html']; scriptResult = ${'$'}payload['scriptResult']; userAgent = ${'$'}payload['userAgent']; pageCookie = ${'$'}payload['pageCookie']; cookieJarRead = ${'$'}false; intercepted = @(${'$'}payload['intercepted']); nativeIntercepted = ${'$'}native }))
+                Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; url = ${'$'}payload['url']; html = ${'$'}payload['html']; scriptResult = ${'$'}payload['scriptResult']; scriptError = ${'$'}payload['scriptError']; userAgent = ${'$'}payload['userAgent']; pageCookie = ${'$'}payload['pageCookie']; cookieJarRead = ${'$'}false; intercepted = @(${'$'}payload['intercepted']); nativeIntercepted = ${'$'}native }))
             } else {
                 ${'$'}message = ${'$'}runner.Error
                 if (-not ${'$'}message) { ${'$'}message = 'WebView2 exited without a result' }

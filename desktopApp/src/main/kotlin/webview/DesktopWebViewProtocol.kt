@@ -7,7 +7,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopOsOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_STATE_KEY
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewExtractPageScript
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewInitScript
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewInterceptHookScript
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewPageReadyScript
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.BufferedReader
@@ -33,6 +35,7 @@ internal data class HelperCommand(
     val script: String? = null,
     val intercept: List<String> = emptyList(),
     val captureResponseBody: Boolean = false,
+    val initScript: String? = null,
     val timeoutMillis: Long? = null,
     val cookies: List<WebViewCookie> = emptyList(),
     val storageDir: String,
@@ -47,6 +50,7 @@ internal data class HelperResult(
     val url: String = "",
     val html: String = "",
     val scriptResult: String? = null,
+    val scriptError: String? = null,
     val intercepted: List<InterceptedRequest> = emptyList(),
     val cookies: List<WebViewCookie> = emptyList(),
     val userAgent: String? = null,
@@ -79,10 +83,10 @@ internal fun BufferedReader.readHelperFrame(): String? {
     }
 }
 
-internal fun selectorPollScript(selector: String): String {
-    val quoted = helperJson.encodeToString(selector)
-    return "Boolean(document.querySelector($quoted))"
-}
+internal fun selectorPollScript(selector: String): String = webViewPageReadyScript(selector)
+
+/** The command's `initScript` as a document-start script; a sign-in window, where the person types, never gets one. */
+internal fun initScriptOf(command: HelperCommand): String? = command.initScript?.takeIf { command.mode == "headless" && it.isNotBlank() }?.let(::webViewInitScript)
 
 internal fun extractPageScript(userScript: String?, stateKey: String = WEBVIEW_SCRIPT_STATE_KEY): String = webViewExtractPageScript(userScript, stateKey)
 
