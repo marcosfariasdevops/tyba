@@ -47,11 +47,11 @@ val LocalCoverColours = staticCompositionLocalOf { true }
 internal val ColumnBackdrop = 480.dp
 internal val ContentsBackdrop = 420.dp
 
-/** How much of the colour is left at each share of the way down: it eases out, so no line shows where it ends. */
-private val FADE = listOf(0f to 1f, 0.2f to 0.84f, 0.4f to 0.58f, 0.6f to 0.32f, 0.8f to 0.12f, 1f to 0f)
+/** How much of the colour is left at even steps down the way: it eases out, so no line shows where it ends. */
+private val FADE = listOf(1f, 0.84f, 0.58f, 0.32f, 0.12f, 0f)
 
 /** [top] fading out from [startY] to [endY]. */
-private fun fade(top: Color, startY: Float, endY: Float) = Brush.verticalGradient(*FADE.map { (at, left) -> at to top.copy(alpha = top.alpha * left) }.toTypedArray(), startY = startY, endY = endY)
+private fun fade(top: Color, startY: Float, endY: Float) = Brush.verticalGradient(FADE.map { top.copy(alpha = top.alpha * it) }, startY = startY, endY = endY)
 
 /** The most of the cover's colour the backdrop shows, where the text over it allows as much. */
 private const val STRONGEST = 0.55f
