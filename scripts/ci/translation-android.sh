@@ -1,20 +1,21 @@
 #!/bin/sh
-# Translates a sentence with the translation library of each Android ABI in Android's own Java, on an emulator it makes. The image of
-# Android 11 runs all four: x86_64 and x86 as they are, and the two of ARM through its translator. For .github/workflows/translation-library.yml,
-# on a Linux runner with KVM and the Android SDK in ANDROID_HOME; it changes the runner's KVM rights.
+# Translates a sentence on Android with the translation library of each ABI, on an emulator it makes. The PC's two run in Android's own Java
+# (scripts/package/TranslationSmoke.java). The image of Android 11 runs ARM's programs through a translator, but takes ARM's libraries only
+# into an app, so of those two the crate's own tests run. For .github/workflows/translation-library.yml, on a Linux runner with KVM, jq, Rust,
+# the SDK in ANDROID_HOME and the NDK in ANDROID_NDK_HOME; it changes the runner's KVM rights.
 # Usage: sh scripts/ci/translation-android.sh <folder of translation.sh android> <folder of translation.sh models>
 set -eu
 [ $# -eq 2 ] || { echo "usage: $0 <libraries> <models>" >&2; exit 2; }
 libraries=$(cd "$1" && pwd)
 models=$(cd "$2" && pwd)
 cd "$(dirname "$0")/../.."
-: "${ANDROID_HOME:?set ANDROID_HOME to the Android SDK}"
+: "${ANDROID_HOME:?set ANDROID_HOME to the Android SDK}" "${ANDROID_NDK_HOME:?set ANDROID_NDK_HOME to the Android NDK}"
 image='system-images;android-30;google_apis;x86_64'
 sdk=$ANDROID_HOME/cmdline-tools/latest/bin
 adb=$ANDROID_HOME/platform-tools/adb
 work=$(mktemp -d)
 emulator=
-trap '[ -z "$emulator" ] || kill "$emulator" 2>/dev/null || true; rm -rf "$work"' EXIT
+trap '[ -z "$emulator" ] || { "$adb" emu kill >/dev/null 2>&1; wait "$emulator"; } || true; rm -rf "$work"' EXIT
 
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
 sudo udevadm control --reload-rules
@@ -47,12 +48,21 @@ device=/data/local/tmp/translation
 "$adb" push "$libraries" "$device/libraries" >/dev/null
 "$adb" push "$models" "$device/models" >/dev/null
 main=io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.TranslationSmoke
-for abi in x86_64 x86 arm64-v8a armeabi-v7a; do
-    case $abi in *64*) java=app_process64 ;; *) java=app_process32 ;; esac
-    # why: the translator says that the processor has the instructions the PC's flags happen to name in ARM's list, and dies at the first one, so
-    # there the library calculates without them. The arm64 runners of Linux and macOS try those
-    case $abi in arm64*) kernel=f32 ;; *) kernel= ;; esac
-    # why: adb gives the exit status of the last command, and the smoke test's own line is what shows that it ran
-    "$adb" shell "TINYTRANSLATE_KERNEL=$kernel CLASSPATH=$device/smoke.jar timeout 600 $java -Djava.io.tmpdir=$device / $main $device/libraries/$abi $device/models" 2>&1 | tee "$work/said"
+for java in 64 32; do
+    case $java in 64) abi=x86_64 ;; *) abi=x86 ;; esac
+    # why: the smoke test's own last line is what shows that it ran to its end
+    "$adb" shell "CLASSPATH=$device/smoke.jar timeout 600 app_process$java -Djava.io.tmpdir=$device / $main $device/libraries/$abi $device/models" 2>&1 | tee "$work/said"
     grep -q ' works on ' "$work/said" || { echo "$abi: the library did not translate" >&2; "$adb" logcat -d -b crash | tail -30 >&2; exit 1; }
+done
+
+clang=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$clang/aarch64-linux-android29-clang"
+export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$clang/armv7a-linux-androideabi29-clang"
+for target in aarch64-linux-android armv7-linux-androideabi; do
+    test=$(cd sharedLogic/translation && cargo test -q --release --locked --no-run --target "$target" --test translate --message-format=json | jq -r '.executable // empty')
+    "$adb" push "$test" "$device/$target" >/dev/null
+    # why: the translator hands the PC's processor flags to a program that reads them as ARM's, so TinyTranslate finds instructions the
+    # translator lacks; f32 keeps it from them. The arm64 runners of Linux and macOS run those
+    case $target in aarch64*) kernel=f32 ;; *) kernel= ;; esac
+    "$adb" shell "cd $device && chmod 755 $target && TMPDIR=$device TINYTRANSLATE_KERNEL=$kernel TYBA_TRANSLATION_MODELS=$device/models timeout 900 ./$target --include-ignored"
 done
