@@ -253,7 +253,7 @@ globalThis.extension = {
         }
     }
 
-    @Test fun theHeadingOrganizesAndDownloadsFromAMediumWidth() = runComposeUiTest(1300, 1400) {
+    @Test fun theHeadingOrganizesAndDownloadsAtEveryWidth() = runComposeUiTest(1300, 1400) {
         val lib = seededGraph()
         var width by mutableIntStateOf(420)
         setContent {
@@ -262,8 +262,7 @@ globalThis.extension = {
             }
         }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
-        onNodeWithTag("group-organize").assertDoesNotExist()
-        for (w in listOf(620, 1300)) {
+        for (w in listOf(420, 620, 1300)) {
             width = w
             waitUntilAtLeastOneExists(hasTestTag("group-organize"), 5_000)
             waitForIdle()
@@ -512,9 +511,7 @@ globalThis.extension = {
     @Test fun theGroupSizesCountInTheSourcesTerm() = runComposeUiTest(420, 2000) {
         show(seededGraph(arcsCode))
         waitUntilAtLeastOneExists(hasContentDescription("Arc options"), 5_000)
-        onNode(hasContentDescription("Arc options")).performClick()
-        waitUntilAtLeastOneExists(hasTestTag("volume-organize"), 5_000)
-        onNodeWithTag("volume-organize").performClick()
+        onNodeWithTag("group-organize").performClick()
         waitUntilAtLeastOneExists(hasText("Organize arcs"), 5_000)
         waitUntilAtLeastOneExists(hasText("Default · 2 arcs, 1 chapter each", substring = true), 5_000)
     }
