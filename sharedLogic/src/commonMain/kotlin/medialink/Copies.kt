@@ -25,9 +25,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.SourceEntries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.copiesInWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.inOneWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.matchEntries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.newestRelease
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.rematchWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workMarks
 import kotlinx.coroutines.FlowPreview
@@ -44,21 +48,25 @@ public data class MemberItems(val key: MemberKey, val type: ContentType?, val it
 /**
  * The copies among [members]' items (ADR 0006 "Copies"): groups of two or more items that are one thing on several sources, at most one
  * item per source. Channel members on different sources match videos by [matchGroups] (docs/library.md). Series members of the same content type
- * on different sources match entries by their non-null [io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef.number], sections ignored; a
- * source with two entries of one number gives only its newest. Members on one source, a channel and a series, or two series of different
- * types never match.
+ * on different sources match entries by section and non-null [io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef.number], as the sources of a work do
+ * ([matchEntries]): an entry without a section matches the only section that has its number, and stays alone when several do. A source with
+ * two entries of one place gives only its newest. Members on one source, a channel and a series, or two series of different types never match.
  */
 public fun copyGroups(members: List<MemberItems>): List<List<FeedItem>> {
     val videos = matchGroups(members.filter { it.key.kind == SubscriptionKind.CHANNEL }.flatMap { it.items }.distinctBy { it.source to it.itemId })
-    val newest = compareBy<FeedItem>({ it.publishedAtMillis ?: Long.MIN_VALUE }, { it.fetchedAtMillis }, { it.itemId })
     val entries = members.filter { it.key.kind == SubscriptionKind.SERIES }
-        .flatMap { m -> m.items.mapNotNull { i -> i.entry?.number?.let { n -> Triple(m.type ?: i.type, n, i) } } }
-        .groupBy({ it.first to it.second }, { it.third })
-        .values.mapNotNull { same ->
-            val one = same.distinctBy { it.source to it.itemId }.groupBy { it.source }.values.map { it.maxWith(newest) }
-            if (one.size >= 2) one.sortedWith(compareBy({ it.source }, { it.itemId })) else null
-        }
+        .flatMap { m -> m.items.filter { it.entry?.number != null }.map { (m.type ?: it.type) to it } }
+        .groupBy({ it.first }, { it.second })
+        .values.flatMap(::entryCopies)
     return videos + entries
+}
+
+/** The groups of the numbered entries [items], all of one type. */
+private fun entryCopies(items: List<FeedItem>): List<List<FeedItem>> {
+    val byId = items.groupBy { it.source }.mapValues { (_, own) -> own.associateBy { it.itemId } }
+    val listed = byId.map { (source, own) -> SourceEntries(source, own.values.map { WorkEntry(it.itemId, it.entry?.section, it.entry?.number) }) }
+    return matchEntries(listed).filter { it.items.size >= 2 }
+        .map { row -> row.items.map { (source, ids) -> ids.map(byId.getValue(source)::getValue).maxWith(newestRelease) }.sortedBy { it.source } }
 }
 
 // why: copies are published within days of each other, so the newest uploads of each member are enough to find one
@@ -75,7 +83,7 @@ private fun followedMembers(members: List<MediaLinkMember>, kinds: Map<SubKey, S
 
 /**
  * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
- * number) gets only a finished mark, as a row at position 0 when it has none, and [recount] is told its work, or the film a finished video copy may be. An episode on another source of the
+ * section and number) gets only a finished mark, as a row at position 0 when it has none, and [recount] is told its work, or the film a finished video copy may be. An episode on another source of the
  * same work (ADR 0030) is one video, so it gets the position too. What was begun there is finished with it, whether the feed has it or not. The history
  * repository and [Copies] both run it.
  */
@@ -202,7 +210,7 @@ internal class Copies(
 
     /**
      * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
-     * number) gets only a finished mark, as a row at position 0 when it has none.
+     * section and number) gets only a finished mark, as a row at position 0 when it has none.
      */
     suspend fun shareWithCopies(entry: HistoryEntry): Unit = shareHistoryWithCopies(entry, db, tracking::recountTracked)
 

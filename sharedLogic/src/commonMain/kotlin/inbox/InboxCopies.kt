@@ -20,8 +20,8 @@ internal typealias EntriesOfCreator = suspend (source: String, creatorId: String
 /**
  * The copies of an item (docs/library.md): the releases of its numbered entry in the feed of [creatorId], the match groups of all of
  * them, and the releases of each matched entry. A match group holds only the newest release of a number per source (copyGroups), so
- * the group of one release alone misses the others. copyGroups matches by number alone, so a match in another section is no copy; the entries of a
- * work's sources ([copiesInWork]) are matched by section and by the places set by hand, so theirs always is.
+ * the group of one release alone misses the others. The entries of a
+ * work's sources ([copiesInWork]) are matched by the places set by hand too.
  */
 internal suspend fun logicalEntry(
     db: TybaDatabase,
@@ -54,7 +54,6 @@ internal suspend fun logicalEntry(
         val key = ItemKey(match.source, match.itemId)
         if (key in baseKeys) continue
         val copy = db.feed().get(key.source, key.itemId) ?: continue
-        if (match.linkId != null && inDifferentSections(entry, copy.entry)) continue
         add(key, copy.creatorId, copy.entry)
     }
     // why: every copy must give the same key, so the group is picked by its own order and not by the copy the search began at
