@@ -138,8 +138,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.updates.ChannelsList
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.health_title
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_rate_limit
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_recovery_browser_error
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_recovery_sign_in
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_recovery_verify
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
@@ -154,16 +157,31 @@ private val TwoColumns = 600.dp
 internal fun ExtensionHealthPage(
     viewModel: ExtensionHealthViewModel,
     installed: List<InstalledExtension>,
-    onVerify: suspend (String) -> Boolean,
+    onVerify: suspend (String, String?) -> Boolean,
     onSettings: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     val health by viewModel.health.collectAsStateWithLifecycle()
     val openId by viewModel.open.collectAsStateWithLifecycle()
     val open = health?.firstOrNull { it.source == openId }
-    var verifying by remember { mutableStateOf<String?>(null) }
+    var verifying by remember { mutableStateOf<ExtensionHealth?>(null) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    val verify = { h: ExtensionHealth ->
+        failed = null
+        verifying = h
+    }
     VerifyEffect(verifying, onVerify) { source, passed ->
-        if (passed) viewModel.verified(source)
+        when (passed) {
+            true -> viewModel.verified(source)
+
+            // why: the banner on its page says the browser did not open
+            null -> {
+                failed = source
+                viewModel.open(source)
+            }
+
+            false -> Unit
+        }
         verifying = null
     }
     if (open == null) {
@@ -172,28 +190,28 @@ internal fun ExtensionHealthPage(
             if (list == null) {
                 LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
             } else {
-                HealthList(list, installed, { verifying = it }, viewModel::open)
+                HealthList(list, installed, verify, viewModel::open)
             }
         }
     } else {
         val name = sourceLabel(open.source, installed)
         SubPage(name, { viewModel.open(null) }) {
-            HealthDetail(viewModel, open, name, installed.any { it.id == open.source }, { verifying = open.source }, { onSettings(open.source) })
+            HealthDetail(viewModel, open, name, installed.any { it.id == open.source }, failed == open.source, { verify(open) }, { onSettings(open.source) })
         }
     }
 }
 
+/** Opens the browser for [asked]; [onDone] gets whether the person finished it, null when it did not open. */
 @Composable
-private fun VerifyEffect(source: String?, onVerify: suspend (String) -> Boolean, onDone: (String, Boolean) -> Unit) {
-    if (source == null) return
-    LaunchedEffect(source) {
-        val passed = runCatchingExceptions { onVerify(source) }.getOrDefault(false)
-        onDone(source, passed)
+private fun VerifyEffect(asked: ExtensionHealth?, onVerify: suspend (String, String?) -> Boolean, onDone: (String, Boolean?) -> Unit) {
+    if (asked == null) return
+    LaunchedEffect(asked.source) {
+        onDone(asked.source, runCatchingExceptions { onVerify(asked.source, asked.challengeUrl) }.getOrNull())
     }
 }
 
 @Composable
-private fun HealthList(list: List<ExtensionHealth>, installed: List<InstalledExtension>, onVerify: (String) -> Unit, onOpen: (String) -> Unit) {
+private fun HealthList(list: List<ExtensionHealth>, installed: List<InstalledExtension>, onVerify: (ExtensionHealth) -> Unit, onOpen: (String) -> Unit) {
     if (list.isEmpty()) {
         SettingsGroup { SettingNote(stringResource(Res.string.health_empty)) }
         return
@@ -205,7 +223,7 @@ private fun HealthList(list: List<ExtensionHealth>, installed: List<InstalledExt
 }
 
 @Composable
-private fun HealthGroup(title: StringResource, list: List<ExtensionHealth>, installed: List<InstalledExtension>, onVerify: (String) -> Unit, onOpen: (String) -> Unit) {
+private fun HealthGroup(title: StringResource, list: List<ExtensionHealth>, installed: List<InstalledExtension>, onVerify: (ExtensionHealth) -> Unit, onOpen: (String) -> Unit) {
     if (list.isEmpty()) return
     SectionHeader(stringResource(title), GroupInset)
     SettingsGroup {
@@ -214,23 +232,26 @@ private fun HealthGroup(title: StringResource, list: List<ExtensionHealth>, inst
             val icon = remember(installed, h.source) { installed.firstOrNull { it.id == h.source }?.iconBytes() }
             SettingRow(
                 name,
-                stateLine(h),
+                if (h.source == RSS_SOURCE && h.state == HealthState.WORKING) stringResource(Res.string.health_follows, count(h.subscriptions)) else stateLine(h),
                 Modifier.testTag("health-${h.source}"),
                 onClick = { onOpen(h.source) },
                 leading = { ExtensionIcon(name, icon, 40.dp) },
                 supporting = {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                         StateChip(h.state)
-                        Text(
-                            "${count(h.calls.calls)} ${stringResource(Res.string.health_requests_label)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        // why: feeds are not fetched through the pacers, so nothing counts them
+                        if (h.source != RSS_SOURCE) {
+                            Text(
+                                "${count(h.calls.calls)} ${stringResource(Res.string.health_requests_label)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 },
             ) {
-                if (h.state == HealthState.VERIFY || h.state == HealthState.SIGN_IN) {
-                    FilledTonalButton({ onVerify(h.source) }) { Text(stringResource(h.state.label)) }
+                if (h.browser && (h.state == HealthState.VERIFY || h.state == HealthState.SIGN_IN)) {
+                    FilledTonalButton({ onVerify(h) }) { Text(stringResource(h.state.label)) }
                 }
                 OpensIcon()
             }
@@ -291,7 +312,7 @@ private fun stateLine(h: ExtensionHealth): String = when (h.state) {
     HealthState.NOT_ANSWERING -> stringResource(Res.string.health_line_not_answering)
 
     HealthState.FAILING -> if (h.failedChannels > 0) {
-        stringResource(Res.string.health_line_failing_channels, count(h.failedChannels))
+        pluralStringResource(Res.plurals.health_line_failing_channels, h.failedChannels, count(h.failedChannels))
     } else {
         stringResource(Res.string.health_line_failing, count(h.calls.failures), count(h.calls.calls))
     }
@@ -313,20 +334,20 @@ private fun pace(h: ExtensionHealth): String = when (val l = h.limit) {
 }
 
 @Composable
-private fun HealthDetail(viewModel: ExtensionHealthViewModel, h: ExtensionHealth, name: String, isExtension: Boolean, onVerify: () -> Unit, onSettings: () -> Unit) {
+private fun HealthDetail(viewModel: ExtensionHealthViewModel, h: ExtensionHealth, name: String, isExtension: Boolean, browserFailed: Boolean, onVerify: () -> Unit, onSettings: () -> Unit) {
     Row(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         StateChip(h.state)
         if (isExtension) FilledTonalButton(onSettings, Modifier.testTag("health-settings")) { Text(stringResource(Res.string.health_extension_settings)) }
     }
-    Banner(h, onVerify, viewModel::refresh)
+    Banner(h, browserFailed, viewModel.now(), onVerify, viewModel::refresh)
     val cards = buildList<@Composable () -> Unit> {
         if (h.state == HealthState.SLOW || h.waits.waits.isNotEmpty()) add { VideoCard(h) }
-        add { RequestsCard(h) }
+        if (h.source != RSS_SOURCE) add { RequestsCard(h) }
         if (h.subscriptions > 0) {
-            add { RefreshCard(h) }
+            add { RefreshCard(h, viewModel.now()) }
             add { FollowsCard(viewModel, h, name) }
         }
-        if (isExtension) add { SettingsGroup { NavRow(stringResource(CoreRes.string.updates_rate_limit), pace(h), onSettings) } }
+        if (isExtension) add { SettingsGroup { NavRow(Setting.updatesRateLimit, pace(h), onSettings) } }
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth < TwoColumns) {
@@ -341,27 +362,28 @@ private fun HealthDetail(viewModel: ExtensionHealthViewModel, h: ExtensionHealth
 }
 
 @Composable
-private fun Banner(h: ExtensionHealth, onVerify: () -> Unit, onRefresh: () -> Unit) {
+private fun Banner(h: ExtensionHealth, browserFailed: Boolean, now: Long, onVerify: () -> Unit, onRefresh: () -> Unit) {
     val title: StringResource
     val text: String
     when (h.state) {
         HealthState.VERIFY -> {
             title = Res.string.health_banner_verify
-            text = stringResource(Res.string.health_banner_verify_text)
+            text = browserText(h, browserFailed, Res.string.health_banner_verify_text, CoreRes.string.source_recovery_verify)
         }
 
         HealthState.SIGN_IN -> {
             title = Res.string.health_banner_sign_in
-            text = stringResource(Res.string.health_banner_sign_in_text)
+            text = browserText(h, browserFailed, Res.string.health_banner_sign_in_text, CoreRes.string.source_recovery_sign_in)
         }
 
         HealthState.LIMITED -> {
             title = Res.string.health_banner_limited
-            val retry = h.stats.retryAtMillis
+            val retry = h.stats.retryAtMillis?.takeIf { it > now }
+            val refusals = h.calls.refusals
             text = if (retry == null) {
-                stringResource(Res.string.health_banner_limited_text, count(h.calls.refusals))
+                pluralStringResource(Res.plurals.health_banner_limited_text, refusals, count(refusals))
             } else {
-                stringResource(Res.string.health_banner_limited_retry, count(h.calls.refusals), clockTime(retry))
+                pluralStringResource(Res.plurals.health_banner_limited_retry, refusals, count(refusals), clockTime(retry))
             }
         }
 
@@ -391,13 +413,22 @@ private fun Banner(h: ExtensionHealth, onVerify: () -> Unit, onRefresh: () -> Un
                 Text(text, style = MaterialTheme.typography.bodyMedium)
             }
             when (h.state) {
-                HealthState.VERIFY, HealthState.SIGN_IN -> FilledTonalButton(onVerify) { Text(stringResource(h.state.label)) }
+                HealthState.VERIFY, HealthState.SIGN_IN -> if (h.browser) FilledTonalButton(onVerify) { Text(stringResource(h.state.label)) }
                 HealthState.LIMITED, HealthState.NOT_ANSWERING, HealthState.FAILING -> if (h.subscriptions > 0) FilledTonalButton(onRefresh) { Text(stringResource(Res.string.health_try_now)) }
                 HealthState.SLOW, HealthState.WORKING -> Unit
             }
         }
     }
 }
+
+@Composable
+private fun browserText(h: ExtensionHealth, failed: Boolean, pass: StringResource, without: StringResource): String = stringResource(
+    when {
+        failed -> CoreRes.string.source_recovery_browser_error
+        h.browser -> pass
+        else -> without
+    },
+)
 
 @Composable
 private fun HealthCard(title: String, tag: String, content: @Composable () -> Unit) {
@@ -488,12 +519,12 @@ private fun VideoCard(h: ExtensionHealth) {
 }
 
 @Composable
-private fun RefreshCard(h: ExtensionHealth) {
+private fun RefreshCard(h: ExtensionHealth, now: Long) {
     HealthCard(stringResource(Res.string.health_refresh), "health-refresh") {
         Fact(stringResource(Res.string.health_last_full), h.stats.lastFullRefreshMillis?.let { dateTime(it) } ?: stringResource(Res.string.updates_never))
         Fact(stringResource(Res.string.health_failed), count(h.failedChannels), if (h.failedChannels > 0) MaterialTheme.colorScheme.error else Color.Unspecified)
         Fact(stringResource(Res.string.health_skipped), count(h.stats.skippedByCadence))
-        Fact(stringResource(Res.string.health_next_try), h.stats.retryAtMillis?.let { clockTime(it) } ?: stringResource(Res.string.health_not_needed))
+        Fact(stringResource(Res.string.health_next_try), h.stats.retryAtMillis?.takeIf { it > now }?.let { clockTime(it) } ?: stringResource(Res.string.health_not_needed))
         Fact(stringResource(Res.string.health_thumbnails), stringResource(if (h.stats.heavy) Res.string.health_thumbnails_lower else Res.string.health_thumbnails_set))
     }
 }

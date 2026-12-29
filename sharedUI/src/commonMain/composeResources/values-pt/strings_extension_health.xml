@@ -15,7 +15,10 @@
     <string name="health_line_sign_in">Pede que você entre na conta</string>
     <string name="health_line_limited">O site pediu para ir mais devagar</string>
     <string name="health_line_not_answering">O site não respondeu na última atualização</string>
-    <string name="health_line_failing_channels">%1$s canais falharam na última atualização</string>
+    <plurals name="health_line_failing_channels">
+        <item quantity="one">%1$s canal falhou na última atualização</item>
+        <item quantity="other">%1$s canais falharam na última atualização</item>
+    </plurals>
     <string name="health_line_failing">%1$s de %2$s requisições falharam</string>
     <string name="health_line_slow">Os vídeos demoram a começar · espera até %1$s s</string>
     <string name="health_banner_verify">O site pede uma verificação</string>
@@ -23,8 +26,14 @@
     <string name="health_banner_sign_in">O site pede que você entre na conta</string>
     <string name="health_banner_sign_in_text">Entre pelo navegador e a extensão volta a responder.</string>
     <string name="health_banner_limited">O site pediu ao Tyba para ir mais devagar</string>
-    <string name="health_banner_limited_text">%1$s requisições foram recusadas. O Tyba as está espaçando.</string>
-    <string name="health_banner_limited_retry">%1$s requisições foram recusadas. O Tyba tenta o resto às %2$s.</string>
+    <plurals name="health_banner_limited_text">
+        <item quantity="one">%1$s requisição foi recusada. O Tyba as está espaçando.</item>
+        <item quantity="other">%1$s requisições foram recusadas. O Tyba as está espaçando.</item>
+    </plurals>
+    <plurals name="health_banner_limited_retry">
+        <item quantity="one">%1$s requisição foi recusada. O Tyba tenta o resto às %2$s.</item>
+        <item quantity="other">%1$s requisições foram recusadas. O Tyba tenta o resto às %2$s.</item>
+    </plurals>
     <string name="health_banner_not_answering">O site não está respondendo</string>
     <string name="health_banner_not_answering_text">A última atualização ficou sem resposta.</string>
     <string name="health_banner_failing">Alguma coisa está falhando</string>

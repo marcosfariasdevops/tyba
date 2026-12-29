@@ -15,7 +15,10 @@
     <string name="health_line_sign_in">Asks you to sign in</string>
     <string name="health_line_limited">The site asked to slow down</string>
     <string name="health_line_not_answering">The site did not answer the last refresh</string>
-    <string name="health_line_failing_channels">%1$s channels failed in the last refresh</string>
+    <plurals name="health_line_failing_channels">
+        <item quantity="one">%1$s channel failed in the last refresh</item>
+        <item quantity="other">%1$s channels failed in the last refresh</item>
+    </plurals>
     <string name="health_line_failing">%1$s of %2$s requests failed</string>
     <string name="health_line_slow">Videos take long to start · waits up to %1$s s</string>
     <string name="health_banner_verify">The site asks for a check</string>
@@ -23,8 +26,14 @@
     <string name="health_banner_sign_in">The site asks you to sign in</string>
     <string name="health_banner_sign_in_text">Sign in in the browser and this extension answers again.</string>
     <string name="health_banner_limited">The site asked Tyba to slow down</string>
-    <string name="health_banner_limited_text">%1$s requests were refused. Tyba spaces them out.</string>
-    <string name="health_banner_limited_retry">%1$s requests were refused. Tyba tries the rest at %2$s.</string>
+    <plurals name="health_banner_limited_text">
+        <item quantity="one">%1$s request was refused. Tyba spaces them out.</item>
+        <item quantity="other">%1$s requests were refused. Tyba spaces them out.</item>
+    </plurals>
+    <plurals name="health_banner_limited_retry">
+        <item quantity="one">%1$s request was refused. Tyba tries the rest at %2$s.</item>
+        <item quantity="other">%1$s requests were refused. Tyba tries the rest at %2$s.</item>
+    </plurals>
     <string name="health_banner_not_answering">The site is not answering</string>
     <string name="health_banner_not_answering_text">The last refresh got no answer.</string>
     <string name="health_banner_failing">Something is failing</string>

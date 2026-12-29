@@ -276,7 +276,7 @@ internal class ExtensionsViewModel(
     }
 
     /** Opens [id]'s sign-in WebView and waits for it to close; true when the session was kept, false when it was cancelled. */
-    suspend fun openWebView(id: String): Boolean = !extensions.openInteractiveWebView(id).cancelled
+    suspend fun openWebView(id: String, url: String? = null): Boolean = !extensions.openInteractiveWebView(id, url).cancelled
 
     suspend fun clearWebView(id: String) = extensions.clearWebViewSession(id)
 

@@ -100,7 +100,7 @@ public class Pacers(internal val now: () -> Long = { pacerOrigin.elapsedNow().in
     private val map = concurrentMap<Pair<String, String>, Pacer>()
     private val counts = concurrentMap<String, CallCount>()
     private val locks = concurrentMap<String, Mutex>()
-    private val challenges = concurrentMap<String, ChallengeKind>()
+    private val challenges = concurrentMap<String, Pair<ChallengeKind, String?>>()
     private val version = MutableStateFlow(0L)
 
     /** Moves each time a count or a challenge does, so a screen knows to read them again. */
@@ -117,13 +117,16 @@ public class Pacers(internal val now: () -> Long = { pacerOrigin.elapsedNow().in
     }
 
     /** What [extensionId]'s server asks the person to do in a browser before it answers again; null when nothing. */
-    public fun challenge(extensionId: String): ChallengeKind? = challenges[extensionId]
+    public fun challenge(extensionId: String): ChallengeKind? = challenges[extensionId]?.first
+
+    /** The page that asked for it, where the browser should open; null when unknown. */
+    public fun challengeUrl(extensionId: String): String? = challenges[extensionId]?.second
 
     /** Notes that [extensionId] was asked for a check or a sign-in, or with a null [kind] that it answers again. */
-    public fun challenged(extensionId: String, kind: ChallengeKind?) {
-        val before = challenges[extensionId]
-        if (kind == before) return
-        if (kind == null) challenges.remove(extensionId) else challenges[extensionId] = kind
+    public fun challenged(extensionId: String, kind: ChallengeKind?, url: String? = null) {
+        val asked = kind?.let { it to url }
+        if (asked == challenges[extensionId]) return
+        if (asked == null) challenges.remove(extensionId) else challenges[extensionId] = asked
         version.update { it + 1 }
     }
 

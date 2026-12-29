@@ -46,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RoomFeedShares
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RssFeeds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RoomGroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.DefaultExtensionHealthRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.ExtensionHealthRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
@@ -253,7 +254,7 @@ public val repositoryModule: Module get() = module {
     single { FeedReads(get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(), get(Clock), get()) }
-    single { ExtensionHealthRepository(get(), get(), get(), get(), get(), get(Clock)) }
+    single<ExtensionHealthRepository> { DefaultExtensionHealthRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<FeedRepository> { RoomFeedRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<FeedShares> { RoomFeedShares(get(), get()) }
     single<FeedHighlights> { RoomFeedHighlights(get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }

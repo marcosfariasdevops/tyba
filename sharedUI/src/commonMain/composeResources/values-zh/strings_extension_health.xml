@@ -15,7 +15,9 @@
     <string name="health_line_sign_in">需要登录</string>
     <string name="health_line_limited">网站要求放慢速度</string>
     <string name="health_line_not_answering">上次刷新时网站没有响应</string>
-    <string name="health_line_failing_channels">上次刷新有 %1$s 个频道失败</string>
+    <plurals name="health_line_failing_channels">
+        <item quantity="other">上次刷新有 %1$s 个频道失败</item>
+    </plurals>
     <string name="health_line_failing">%2$s 次请求中有 %1$s 次失败</string>
     <string name="health_line_slow">视频起播较慢 · 最多等待 %1$s 秒</string>
     <string name="health_banner_verify">网站要求验证</string>
@@ -23,8 +25,12 @@
     <string name="health_banner_sign_in">网站要求登录</string>
     <string name="health_banner_sign_in_text">在浏览器中登录后，扩展即可继续响应。</string>
     <string name="health_banner_limited">网站要求 Tyba 放慢速度</string>
-    <string name="health_banner_limited_text">有 %1$s 次请求被拒绝。Tyba 正在拉开间隔。</string>
-    <string name="health_banner_limited_retry">有 %1$s 次请求被拒绝。Tyba 将在 %2$s 重试其余部分。</string>
+    <plurals name="health_banner_limited_text">
+        <item quantity="other">有 %1$s 次请求被拒绝。Tyba 正在拉开间隔。</item>
+    </plurals>
+    <plurals name="health_banner_limited_retry">
+        <item quantity="other">有 %1$s 次请求被拒绝。Tyba 将在 %2$s 重试其余部分。</item>
+    </plurals>
     <string name="health_banner_not_answering">网站没有响应</string>
     <string name="health_banner_not_answering_text">上次刷新没有得到回应。</string>
     <string name="health_banner_failing">有些请求失败了</string>

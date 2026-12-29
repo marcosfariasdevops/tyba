@@ -336,7 +336,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 SearchKeysSection(null, state.sources.browseSources, state.keys, viewModel::setSearchTrigger)
             }
 
-            ExtPage.HEALTH -> ExtensionHealthPage(health, installed, viewModel::openWebView, viewModel::openExtension, leave)
+            ExtPage.HEALTH -> ExtensionHealthPage(health, installed, { id, url -> viewModel.openWebView(id, url) }, viewModel::openExtension, leave)
 
             ExtPage.INSTALLED -> SubPage(stringResource(CoreRes.string.ext_installed_title), leave) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {

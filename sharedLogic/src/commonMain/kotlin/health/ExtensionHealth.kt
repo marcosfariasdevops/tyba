@@ -42,6 +42,9 @@ public data class ExtensionHealth(
     val tiers: Map<WatchTier, Int>,
     val failedChannels: Int,
     val waits: VideoWaits,
+    /** Whether this device can open a browser for it, at [challengeUrl]. */
+    val browser: Boolean,
+    val challengeUrl: String?,
 )
 
 /** A source fails when more than a fifth of at least this many calls did. */

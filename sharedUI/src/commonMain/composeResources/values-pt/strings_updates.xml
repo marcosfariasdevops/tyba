@@ -1,20 +1,8 @@
 <resources>
-    <string name="updates_section_sources">Fontes</string>
     <string name="updates_tier_frequent">Frequentes</string>
     <string name="updates_tier_occasional">Ocasionais</string>
     <string name="updates_tier_rare">Raros</string>
-    <string name="updates_no_sources">Nenhuma inscrição ainda.</string>
-    <string name="updates_source_tiers">%1$s inscrições: %2$s frequentes, %3$s ocasionais, %4$s raras</string>
-    <string name="updates_stat_calls">%1$s chamadas em 24 h</string>
-    <string name="updates_stat_refused">%1$s recusadas</string>
-    <string name="updates_pace_full">Ritmo atual: velocidade máxima</string>
-    <string name="updates_pace_gap">Ritmo atual: uma chamada a cada %1$s s</string>
-    <string name="updates_pace_fixed">Ritmo atual: %1$d chamadas por minuto</string>
-    <string name="updates_pace_off">Ritmo atual: sem limite</string>
-    <string name="updates_last_full">Última atualização completa: %1$s</string>
     <string name="updates_never">nunca</string>
-    <string name="updates_last_round">Última rodada: %1$s falharam, %2$s puladas pela frequência de envios</string>
-    <string name="updates_heavy">Carga alta: atualizando devagar, mais assistidos primeiro</string>
     <string name="updates_channel_cadence">%1$s · posta a cada ~%2$s, próxima verificação %3$s</string>
     <string name="updates_channel_no_cadence">%1$s · poucos envios para saber, próxima verificação %2$s</string>
     <string name="updates_channel_slot">%1$s · posta %2$s por volta das %3$s, próxima verificação %4$s</string>
