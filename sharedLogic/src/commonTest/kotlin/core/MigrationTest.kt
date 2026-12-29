@@ -947,4 +947,22 @@ class MigrationTest {
             file.deleteQuietly()
         }
     }
+
+    @Test fun v60To61AddsTheUsageOfExtensionsAndKeepsTheInstalledOnes() = runBlocking<Unit> {
+        val file = fileAt(60) {
+            execSQL("INSERT INTO repos (url, publicKey, addedAtMillis) VALUES ('r', 'k', 1)")
+            execSQL("INSERT INTO extensions (id, repoUrl, name, version, manifest, code, signature, installedAtMillis) VALUES ('e', 'r', 'E', '1.0.0', '{}', 'code', 's', 1)")
+            execSQL("INSERT INTO extension_store (extensionId, `key`, value) VALUES ('e', 'k', 'v')")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        try {
+            assertEquals("code", db.extensions().installed("e")?.code)
+            assertEquals(listOf("k"), db.extensions().storeKeys("e"))
+        } finally {
+            db.close()
+        }
+        assertEquals(emptyList(), rowsAt(file, "SELECT * FROM extension_usage"))
+        assertEquals(listOf("extensionId", "day", "kind", "host"), rowsAt(file, "SELECT name FROM pragma_table_info('extension_usage') WHERE pk > 0 ORDER BY pk").map { it.single() })
+        file.deleteQuietly()
+    }
 }
