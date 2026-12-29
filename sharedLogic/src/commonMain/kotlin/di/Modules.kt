@@ -97,6 +97,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistori
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationSender
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.StoredDeviceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
@@ -105,6 +107,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
+import okio.Path
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -121,6 +124,11 @@ public val repositoryModule: Module get() = module {
     single<TranslationHistories> { StoredTranslationHistories(get(), get()) }
     single<TranslationUsage> { StoredTranslationUsage(get(), get(), get(Clock)) }
     single<AiAssistant> { StoredAiAssistant(get(), get()) }
+    single<DeviceModels> {
+        // why: beside the books, never inside their folder, which prune() cleans, and not in the cache, which the system may empty
+        val books = get<Path>(BooksDir)
+        StoredDeviceModels(get(MediaHttpClient), get(), (books.parent ?: books) / "translation-models", get(BackgroundScope), get(IoDispatcher))
+    }
     single { MetadataTranslator(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<HistoryRepository> {
         RoomHistoryRepository(
