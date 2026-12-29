@@ -67,7 +67,8 @@ class PlaybackHintTest {
 
         suspend fun awaitLoads(n: Int) = withTimeout(10_000) { while (engine.loaded.size < n || controller.nowPlaying.value?.loading != false) delay(5) }
 
-        fun breaks() = engine.state.update { it.copy(loaded = true, error = "broke") }
+        // why: a message of its own each time, so that the state is a new one even to a collector that missed the load in between
+        fun breaks() = engine.state.update { it.copy(loaded = true, error = "broke ${engine.loaded.size}") }
     }
 
     private fun player(block: suspend Fixture.() -> Unit) = runTest {
@@ -115,6 +116,14 @@ class PlaybackHintTest {
         assertEquals(listOf("server0", "server1"), loaded)
         assertNull(controller.nowPlaying.value?.error)
         assertEquals(true, """"failedUrls":["https://e/server0"]""" in told.last(), told.last())
+    }
+
+    @Test fun aPausedItemIsAskedForAgainAndStaysPaused() = player {
+        main.run { controller.prepare(PlayItem(EXT, "a", ContentType.VIDEO, "Ta", "https://e/a")) }
+        awaitLoads(1)
+        breaks()
+        awaitLoads(2)
+        assertEquals(false, engine.state.value.playing)
     }
 
     @Test fun aSecondFailureIsAnErrorWhoseRetryStillSaysWhatFailed() = player {

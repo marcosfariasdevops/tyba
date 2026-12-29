@@ -102,7 +102,8 @@ private val PRELUDE = """
     contentLanguage: { value: String(h.contentLanguage()) },
     keptLanguages: { value: Object.freeze(JSON.parse(h.keptLanguages())) },
     // why: set per call, as only streams has one
-    playback: { get: () => JSON.parse(h.playback()) },
+    // why: configurable, so a bundle that declares a playback of its own at the top level still loads
+    playback: { get: () => JSON.parse(h.playback()), configurable: true },
     // why: a refresh runs every followed series of a source through one runtime, so the list has to be read per call
     readingLanguages: { get: () => Object.freeze(JSON.parse(h.readingLanguages())) },
     contentRatings: { value: Object.freeze(JSON.parse(h.contentRatings())) },

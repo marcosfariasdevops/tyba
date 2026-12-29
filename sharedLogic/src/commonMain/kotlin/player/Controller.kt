@@ -227,7 +227,7 @@ public class PlayerController internal constructor(
     private var session: PlaybackSession? = null
 
     /** What a start loads: [partIndex] of [item] with its detail in [reuse], at [startMillis] instead of its resume point, with [captions] that have no language. */
-    private class Start(var item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false, val captions: UnnamedCaptions? = null, val failedUrls: List<String> = emptyList(), val askedAgain: Boolean = false) {
+    private class Start(var item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false, val captions: UnnamedCaptions? = null, val failedUrls: List<String> = emptyList(), val askedAgain: Boolean = false, val quality: Quality? = null) {
         /** The server is still to change for this item, a new one. */
         var changesServer = false
 
@@ -271,6 +271,12 @@ public class PlayerController internal constructor(
 
     /** Whether the item being loaded plays once it is ready: as it was opened, or as [setPlaying] asked since. A failed start keeps it for its retry. */
     private var playWhenLoaded = true
+
+    /** Whether the loaded item is meant to be playing, for an engine that does not tell ([EngineState.playWhenReady]) once it has failed. */
+    private var meantToPlay = true
+
+    /** Another item, or none, has been asked for and is not on yet. */
+    private var switching = false
     private var segmentsJob: Job? = null
     private var extrasJob: Job? = null
     private val _loop = MutableStateFlow(false)
@@ -461,12 +467,14 @@ public class PlayerController internal constructor(
     private fun launchLoad(block: suspend () -> Unit): Job {
         val prev = loadJob
         prev?.cancel()
+        switching = true
         segmentsJob?.cancel()
         // why: the previous load finishes its non-cancellable move before this one reads the playing item or the queue
         return scope.launch {
             prev?.cancelAndJoin()
             block()
             finishLoad()
+            switching = false
         }.also { loadJob = it }
     }
 
@@ -632,6 +640,7 @@ public class PlayerController internal constructor(
 
     private suspend fun load(from: Start) {
         val item = from.item
+        switching = false
         // why: the server must change before the stream URL is resolved, because the URL may be bound to the exit IP; parts and reloads of the same item keep the server
         if (from.changesServer) tunnelControl.beforeNewVideo()
         from.changesServer = false
@@ -643,7 +652,7 @@ public class PlayerController internal constructor(
             // why: a load that was cancelled and taken up again left the detail of its first try
             dropLateDetail()
             // why: everyone in a watch session starts the same part, so there the detail comes first
-            val ask: PlaybackAsk = { detail -> playbackHint(item, detail, from.failedUrls) }
+            val ask: PlaybackAsk = { detail -> playbackHint(item, detail, from) }
             val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse, later = scope.takeIf { watchControl == null }, playback = ask)
             s.askedAgain = from.askedAgain
             s.failedUrls = from.failedUrls
@@ -651,7 +660,8 @@ public class PlayerController internal constructor(
             index = r.partIndex
             r.arriving?.let(::follow)
             // why: a clip is watched where its picture would be, so it has one whatever the player is set to
-            val playback = prefs.playbackPrefs(device.metered.value, seriesKey(item, r.detail)).let { if (from.clip) it.copy(audioOnly = false, musicAudioOnly = false) else it }
+            val playback = prefs.playbackPrefs(device.metered.value, seriesKey(item, r.detail)).let { if (from.quality != null) it.copy(quality = from.quality) else it }
+                .let { if (from.clip) it.copy(audioOnly = false, musicAudioOnly = false) else it }
             val wanted = captionLanguages(playback, systemLanguage(), keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), systemLanguage()))
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles + r.arriving?.subtitles().orEmpty(), r.streams.playerHeaders, wanted))
             r.arriving?.arrival?.value?.failure?.let { throw it }
@@ -693,16 +703,16 @@ public class PlayerController internal constructor(
         }
     }
 
-    private suspend fun playbackHint(item: PlayItem, detail: Detail?, failedUrls: List<String>): PlaybackHint {
+    private suspend fun playbackHint(item: PlayItem, detail: Detail?, from: Start): PlaybackHint {
         val playback = prefs.playbackPrefs(device.metered.value, seriesKey(item, detail))
         val system = systemLanguage()
         val read = keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), system)
         return PlaybackHint(
-            maxHeight = (playback.quality as? Quality.Max)?.height,
+            maxHeight = ((from.quality ?: playback.quality) as? Quality.Max)?.height,
             // why: what the original is spoken in is known only from the streams
             audioLanguage = (playback.savedAudio ?: system).takeIf { it != ORIGINAL_AUDIO },
             subtitleLanguages = captionLanguages(playback, system, read).distinct(),
-            failedUrls = failedUrls,
+            failedUrls = from.failedUrls,
         )
     }
 
@@ -771,7 +781,8 @@ public class PlayerController internal constructor(
         s.playedUrls = listOfNotNull(source.url, source.audioUrl)
         engine.load(source.copy(relay = s.relay, servedBy = arriving?.server))
         engine.setSpeed(s.speed)
-        if (play && !following) engine.play() else engine.pause()
+        meantToPlay = play && !following
+        if (meantToPlay) engine.play() else engine.pause()
     }
 
     private suspend fun saveSession() {
@@ -815,7 +826,10 @@ public class PlayerController internal constructor(
             // why: until the load ends the engine holds the item before this one
             np?.loading == true -> playWhenLoaded = playing
 
-            !playing -> engine.pause()
+            !playing -> {
+                meantToPlay = false
+                engine.pause()
+            }
 
             np?.error != null -> {
                 playWhenLoaded = true
@@ -825,6 +839,7 @@ public class PlayerController internal constructor(
             else -> {
                 // why: both engines stay at the end they reached until something seeks, and Play there means the item again
                 if (engine.state.value.ended && np?.live != true) startOver()
+                meantToPlay = true
                 engine.play()
             }
         }
@@ -1254,7 +1269,10 @@ public class PlayerController internal constructor(
 
     public suspend fun close() {
         loadJob?.cancel()
+        // why: the saves suspend, and a failure that comes meanwhile must not start the item again
+        switching = true
         shut()
+        switching = false
     }
 
     private suspend fun shut() {
@@ -1280,6 +1298,8 @@ public class PlayerController internal constructor(
     internal suspend fun onState(es: EngineState) {
         val np = _nowPlaying.value ?: return
         if (np.loading || np.error != null) return
+        // why: a pause from outside the app's own buttons, such as the sleep timer's, is only told here
+        if (es.error == null && es.loaded && es.started && !es.ended) meantToPlay = es.playWhenReady ?: es.playing
         val failure = es.error
         if (failure != null && es.loaded) {
             if (es.started) record(np, es.positionMillis, es.durationMillis)
@@ -1338,7 +1358,8 @@ public class PlayerController internal constructor(
     /** [np] failed with [message] while it played: [retry] and Play start it again at its part, where [es] left it. */
     private suspend fun stopped(np: NowPlaying, es: EngineState, message: String) {
         // why: the engine and a file that arrives can both say that the same item ended, and it is told once
-        if (_nowPlaying.value?.let { it.playId == np.playId && it.error != null } == true) return
+        // why: the callers save the place first, which suspends, and another item may have been opened or this one closed meanwhile
+        if (_nowPlaying.value?.let { it.playId == np.playId && !it.loading && it.error == null } != true) return
         // why: a live item starts at its edge, and one that failed at its very end has nothing left to go on with, so those start as an open does;
         // until the engine starts its position says nothing, so the place is the one it was to start at
         val left = when {
@@ -1349,16 +1370,15 @@ public class PlayerController internal constructor(
         // why: the engine only knows that its connection ended, and the file knows why
         val cause = np.arriving?.arrival?.value?.failure
         val s = session
-        val again = s != null && asksAgain(np, s)
+        val again = !switching && s != null && asksAgain(np, s)
         // why: what failed before a long stretch that played says nothing about the source now
         val earlier = s?.takeIf { it.watchedMillis < PLAYED_WELL_MILLIS }?.failedUrls.orEmpty()
         val failedUrls = (earlier + s?.playedUrls.orEmpty()).distinct()
-        val next = Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, np.clip, s?.unnamedCaptions, failedUrls, askedAgain = again || s?.askedAgain == true)
+        val next = Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, np.clip, s?.unnamedCaptions, failedUrls, askedAgain = again || s?.askedAgain == true, quality = np.quality.takeIf { again })
         if (again) {
-            val autoplay = es.playWhenReady ?: true
-            // why: loading first, so the load saves no place from an engine that is giving up, and then the engine must be done with the address that failed
+            val autoplay = es.playWhenReady ?: meantToPlay
+            // why: the load saves no place of an item that is loading, so none from an engine that is giving up
             _nowPlaying.value = np.copy(loading = true)
-            engine.stop()
             launchLoad { start(next, push = false, autoplay = autoplay) }
             return
         }
