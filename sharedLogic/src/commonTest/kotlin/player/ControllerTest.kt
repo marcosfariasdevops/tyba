@@ -1295,6 +1295,33 @@ class ControllerTest {
         }
     }
 
+    private suspend fun FakeEngine.opened(c: PlayerController, item: PlayItem, tracks: List<Track>) {
+        c.play(item)
+        state.update { it.copy(loaded = true, subtitleTracks = tracks, selectedSubtitle = null) }
+        c.onState(state.value)
+    }
+
+    @Test fun aSeriesKeepsWhichOfALanguagesCaptionsWasPicked() = runTest {
+        withSeries { l, e, c ->
+            fun german(vararg labels: String?) = labels.mapIndexed { i, label -> Track("$i", label, "de") }
+            e.opened(c, entry("e11", 1), german(null, null, null))
+            c.selectSubtitle("1")
+            l.stored("subtitles", "de")
+            l.db.settings().observe("player.series.se.ext.sr.subtitleTrack").await { it != null }
+            e.opened(c, entry("e12", 1), german(null, null, null))
+            assertEquals("1", e.state.value.selectedSubtitle)
+            e.opened(c, entry("e11", 1), german("Full", "Signs"))
+            c.selectSubtitle("1")
+            l.db.settings().observe("player.series.se.ext.sr.subtitleTrack").await { it?.endsWith("Signs") == true }
+            // by its label, wherever the next episode lists it
+            e.opened(c, entry("e12", 1), german("Signs", "Full"))
+            assertEquals("0", e.state.value.selectedSubtitle)
+            // and the first of the language when the episode has no such one
+            e.opened(c, entry("e11", 1), german("Other"))
+            assertEquals("0", e.state.value.selectedSubtitle)
+        }
+    }
+
     @Test fun aSeriesKeepsItsCaptionsSpeedAndAudioWhateverIsPickedElsewhere() = runTest {
         withSeries { l, e, c ->
             e.opened(c, entry("e11", 1))

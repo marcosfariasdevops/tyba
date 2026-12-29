@@ -383,7 +383,7 @@ internal fun SeriesScreen(
                                     WorkLanguagesAction(s, settings.workLanguages, settings.readingLanguages) { tags -> viewModel.pickLanguages(s, tags) }
                                 }
                                 if (!body.shelved && !body.audio) ViewAction(LayoutScreen.SERIES, settings.density, width, viewModel::setDensity)
-                                if (bar.beside && !isBook) ShelfTools(body, volumeActions, bar.rating) { scope.launch { page.contentsGrid.animateScrollToItem(0) } }
+                                if (bar.beside && !isBook && !body.shelved) ShelfTools(body, bar.rating) { scope.launch { page.contentsGrid.animateScrollToItem(0) } }
                                 bar.actions()
                             }
                         }

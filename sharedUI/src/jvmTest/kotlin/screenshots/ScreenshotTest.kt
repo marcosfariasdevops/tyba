@@ -592,6 +592,8 @@ class ScreenshotTest {
         openAll()
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("tracked-card") and hasContentDescription(title)).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasTestTag("tracked-card") and hasContentDescription(title)).performScrollTo().performClick()
+        // why: the pointer stays where the card was, over one of the page's tiles, and whether that shows as hovered differs between runs
+        parkPointer()
         waitForIdle()
     }
 

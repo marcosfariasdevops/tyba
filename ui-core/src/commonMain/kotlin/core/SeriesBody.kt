@@ -312,7 +312,7 @@ fun LazyGridScope.seriesBody(
     open: (PlayItem) -> Unit,
 ) {
     val b = body.ratedBy(rating)
-    if (b.shelved) return shelfVolumes(b, layout, open, volumeActions, barTools)
+    if (b.shelved) return shelfVolumes(b, layout, open, volumeActions)
     val section = b.section
     val page = b.page
     val terms = b.terms

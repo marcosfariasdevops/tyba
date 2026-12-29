@@ -244,13 +244,13 @@ private fun playlistActions(playlist: Playlist, items: List<PlayItem>?, state: P
     return DetailActions(
         primary = playlistPrimary(items, state.resume, items?.size, play),
         secondary = playlistSecondary(items, state.resume != null, play) + listOfNotNull(
-            DetailAction(stringResource(Res.string.playlists_download_all), Icons.Default.Download, state.toDownload.isNotEmpty(), dialog(PlaylistDialog.Download(playlist))),
-            if (playlist.synced) DetailAction(stringResource(Res.string.playlists_sync_now), Icons.Default.Sync, !state.syncing, events.onSync) else null,
+            DetailAction(stringResource(Res.string.playlists_download_all), Icons.Default.Download, state.toDownload.isNotEmpty(), onClick = dialog(PlaylistDialog.Download(playlist))),
+            if (playlist.synced) DetailAction(stringResource(Res.string.playlists_sync_now), Icons.Default.Sync, !state.syncing, onClick = events.onSync) else null,
             if (playlist.smart) DetailAction(stringResource(Res.string.smart_edit), Icons.Default.Tune) { events.onEditRules(playlist) } else null,
         ),
         overflow = listOfNotNull(
             tools,
-            DetailAction(stringResource(Res.string.playlists_clone), Icons.Default.ContentCopy, !items.isNullOrEmpty(), dialog(PlaylistDialog.Clone(playlist))),
+            DetailAction(stringResource(Res.string.playlists_clone), Icons.Default.ContentCopy, !items.isNullOrEmpty(), onClick = dialog(PlaylistDialog.Clone(playlist))),
             DetailAction(stringResource(Res.string.folders_pick), Icons.Default.Folder, onClick = dialog(PlaylistDialog.PickFolders(playlist))),
             if (playlist.builtin == null && !playlist.synced && !playlist.smart) DetailAction(stringResource(Res.string.playlists_rename), Icons.Default.Edit, onClick = dialog(PlaylistDialog.Rename(playlist))) else null,
             if (playlist.builtin == null) DetailAction(stringResource(Res.string.playlists_delete), Icons.Default.Delete, onClick = dialog(PlaylistDialog.Delete(playlist))) else null,

@@ -37,7 +37,9 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -51,6 +53,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
@@ -132,6 +135,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.StartupNotice
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAction
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
@@ -366,6 +370,36 @@ fun OverflowAction(round: Boolean = false, colors: IconButtonColors = pageAction
     val label = stringResource(CoreRes.string.common_more_options)
     if (round) RoundAction(Icons.Default.MoreVert, label, { open = true }, colors = colors) else BarAction(Icons.Default.MoreVert, label, { open = true })
     DropdownMenu(open, { open = false }) { items { open = false } }
+}
+
+/** The overflow of [actions] as Material's grouped menu: the rows of one [DetailAction.group] stand together under its name, in the order they first come. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun GroupedOverflowAction(actions: List<DetailAction>, round: Boolean = false, colors: IconButtonColors = pageActionColors()) = Box {
+    var open by remember { mutableStateOf(false) }
+    val label = stringResource(CoreRes.string.common_more_options)
+    if (round) RoundAction(Icons.Default.MoreVert, label, { open = true }, colors = colors) else BarAction(Icons.Default.MoreVert, label, { open = true })
+    DropdownMenuPopup(open, { open = false }) {
+        val groups = actions.groupBy { it.group }.entries.toList()
+        groups.forEachIndexed { index, (name, rows) ->
+            DropdownMenuGroup(MenuDefaults.groupShape(index, groups.size), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                name?.let { MenuDefaults.Label { Text(it, color = MaterialTheme.colorScheme.primary) } }
+                rows.forEachIndexed { i, a ->
+                    DropdownMenuItem(
+                        {
+                            open = false
+                            a.onClick()
+                        },
+                        { Text(a.label) },
+                        MenuDefaults.itemShape(i, rows.size).shape,
+                        leadingIcon = { Icon(a.icon, null) },
+                        enabled = a.enabled,
+                    )
+                }
+            }
+            if (index < groups.lastIndex) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+        }
+    }
 }
 
 /** One row of an [OverflowAction] menu. */

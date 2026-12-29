@@ -213,10 +213,15 @@ class AutoplayTest {
             controller.play(work("film"))
             controller.playPart(1)
             controller.nowPlaying.await { it?.partIndex == 1 }
+            // why: the source is asked once more by itself, so the error is shown when that fails too
             engine.state.update { it.copy(error = "the network went away", playing = false) }
+            engine.loadCount.await { it == 3 }
+            controller.nowPlaying.await { it?.loading == false }
+            // why: another message, so that the state is a new one even to a collector that missed the load in between
+            engine.state.update { it.copy(error = "the network is still away", playing = false) }
             controller.nowPlaying.await { it?.error != null }
             again()
-            engine.loadCount.await { it == 3 }
+            engine.loadCount.await { it == 4 }
             assertEquals("p2", loaded)
             controller.nowPlaying.await { it?.loading == false && it.error == null }
             assertEquals(1, controller.nowPlaying.value?.partIndex)

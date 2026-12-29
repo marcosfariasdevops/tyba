@@ -336,9 +336,8 @@ fun ChapterRowSkeleton(modifier: Modifier = Modifier) {
 
 /**
  * A shelved series' volumes as one page at every width: the shelf in a row, also of a single volume, then the chosen one's heading and entries.
- * With [barTools] the page draws the [ShelfTools] in its bar.
  */
-fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?, barTools: Boolean = false) {
+fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val st = b.shelfState
     if (b.info == null || st == null) {
         shelfSkeleton(layout)
@@ -356,7 +355,7 @@ fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayIte
     } else {
         item(key = "shelf", span = { GridItemSpan(maxLineSpan) }, contentType = "shelf") { VolumeShelf(b, st, layout, actions) }
     }
-    volumeChapters(b, st, layout, open, actions, barTools)
+    volumeChapters(b, st, layout, open, actions)
 }
 
 private fun LazyGridScope.shelfSkeleton(layout: GridLayout) = item(key = "shelf-skeleton", span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton") {
@@ -497,9 +496,9 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
 }
 
 /** The chosen volume's heading, then its entries; a source volume's pull the next page as the end comes into view. */
-private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?, barTools: Boolean) {
+private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val v = st.open ?: return
-    item(key = "volume-head", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { GroupHeading(b, st, v, layout, actions, barTools) }
+    item(key = "volume-head", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { GroupHeading(b, st, v, layout, actions) }
     b.work?.let { work -> item(key = "source-filter", span = { GridItemSpan(maxLineSpan) }, contentType = "tools") { SourceChips(work, layout.inset) } }
     val tools = b.tools
     // why: a wide page of chapters has room for the filters at all times
@@ -583,9 +582,10 @@ internal fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit {
  * The menu of volume [v], the same from its three-dots button, a right click on its cover or name and a long press on its cover: View cover (null
  * [viewCover] leaves it out, on a page the content gate blurs), then, with [actions] and once the volumes are walked, its download, an own volume's Rename,
  * Change chapters (neither on a blurred page, since their form opens on the name), Change cover and Delete, Organize (disabled until the source's groups are known) and New volume.
+ * A [headed] menu is beside the heading's buttons, so it leaves the download and Organize to them.
  */
 @Composable
-internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, dismiss: () -> Unit, viewCover: (() -> Unit)?, pickCover: () -> Unit) {
+internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, dismiss: () -> Unit, viewCover: (() -> Unit)?, pickCover: () -> Unit, headed: Boolean = false) {
     val item = @Composable { label: String, icon: ImageVector, tag: String, onClick: () -> Unit ->
         VolumeMenuItem(label, icon, tag) {
             dismiss()
@@ -595,7 +595,7 @@ internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, acti
     if (viewCover != null) item(stringResource(CoreRes.string.series_cover_view), Icons.Default.Image, "volume-view-cover", viewCover)
     // why: until every chapter is walked the volumes are provisional, and an action on one would act on the wrong volume
     if (actions == null || st.walk == ShelfWalk.WALKING) return
-    item(stringResource(b.words.download), Icons.Default.Download, "volume-download") { actions.download(v.volume) }
+    if (!headed) item(stringResource(b.words.download), Icons.Default.Download, "volume-download") { actions.download(v.volume) }
     val show = actions.show ?: return
     val custom = v.custom
     if (custom != null) {
@@ -606,9 +606,11 @@ internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, acti
         item(stringResource(CoreRes.string.series_volume_change_cover), Icons.Default.Image, "volume-change-cover", pickCover)
         item(stringResource(b.words.delete), Icons.Default.Delete, "volume-delete") { actions.delete(custom) }
     }
-    VolumeMenuItem(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, "volume-organize", st.groupsKnown) {
-        dismiss()
-        show(VolumeDialog.Organize)
+    if (!headed) {
+        VolumeMenuItem(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, "volume-organize", st.groupsKnown) {
+            dismiss()
+            show(VolumeDialog.Organize)
+        }
     }
     item(stringResource(b.words.new), Icons.Default.Add, "volume-menu-new") { show(VolumeDialog.Create()) }
 }
