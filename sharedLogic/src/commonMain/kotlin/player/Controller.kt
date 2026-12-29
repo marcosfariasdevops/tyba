@@ -305,8 +305,7 @@ public class PlayerController internal constructor(
             if (c == null || np == null) null else playerOptions(np, c, l, s, skip, norm, engine.audioFilters)
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    /** [STALL_MILLIS]; a test waits less. */
-    internal var stallMillis: Long = STALL_MILLIS
+    internal val patience = StallPatience(prefs)
 
     init {
         scope.launch { prefs.pref(SkipSilencePref).collect { engine.setSkipSilence(it) } }
@@ -317,7 +316,7 @@ public class PlayerController internal constructor(
                 .collect { engine.setSubtitleAppearance(it) }
         }
         scope.launch { engine.state.collect { guarded { onState(it) } } }
-        scope.launch { stalls(nowPlaying, engine.state) { stallMillis }.collect { guarded { onStall() } } }
+        scope.launch { patience.stalls(nowPlaying, engine.state).collect { guarded { onStall() } } }
         scope.launch { engine.events.collect { guarded { onEvent(it) } } }
         scope.launch { combine(nowPlaying, engine.state) { np, s -> np != null && !s.ended }.distinctUntilChanged().collect { tunnelControl.playbackActive(it) } }
         scope.launch { streamRepository.segmentActions().collect { actions = it } }
