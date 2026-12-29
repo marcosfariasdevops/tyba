@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlin.test.Test
 
 /** Retry on a page that failed asks for the address it has after the renewal (docs/reader.md). */
+// why: on the desktop only, as zoomimage asks for Android's main thread and the host run resumes it off that thread
 @OptIn(ExperimentalTestApi::class)
 class PageRetryTest : UiTest() {
     @Test fun aSinglePageIsAskedAtItsNewAddress() = retryAsksTheNewAddress(spread = false)
