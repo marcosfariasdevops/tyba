@@ -5,6 +5,7 @@ import coil3.network.NetworkHeaders
 import coil3.network.NetworkRequest
 import coil3.network.NetworkResponse
 import coil3.network.NetworkResponseBody
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.leavesHttps
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readOrThrow
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -33,6 +34,7 @@ private val REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
  * Coil network client for [HttpClient] without automatic redirects: it follows each redirect itself and resolves the owning extension's
  * allowlisted WebView session headers for every hop, so session Cookie/User-Agent never cross to a host the extension does not allow.
  * Explicit request headers (including extension-provided ones) stay on every hop.
+ * A redirect that [leavesHttps] fails the request.
  */
 class SessionSafeNetworkClient(
     http: HttpClient,
@@ -99,6 +101,7 @@ class SessionSafeNetworkClient(
                 @Suppress("UNCHECKED_CAST")
                 return hop as T
             }
+            if (leavesHttps(currentUrl, next)) throw IOException("redirect from HTTPS to HTTP refused from $currentUrl")
             if (++redirects > MAX_IMAGE_REDIRECTS) throw IOException("too many redirects from ${request.url}")
             currentUrl = next
             currentMethod = nextMethod

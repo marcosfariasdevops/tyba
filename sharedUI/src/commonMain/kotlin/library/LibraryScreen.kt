@@ -230,7 +230,8 @@ internal fun LibraryScreen(
                             MyListsScreen(lists, collection, bar, listEvents)
                         } else {
                             BackHandler { viewModel.setTag(null) }
-                            TrackingScreen(CollectionList(tag = tag, rules = rules), width, SectionBar(bar.title) { viewModel.setTag(null) }, onPlay, viewModel::setTag)
+                            // why: the page closes once its list is gone, so it has to read the lists and the state they were made of as one
+                            TrackingScreen(CollectionList(tag = tag, rules = rules), width, SectionBar(bar.title) { viewModel.setTag(null) }, onPlay, viewModel::setTag, stored = collection, rules = lists?.firstOrNull { it.id == rules })
                         }
 
                         LibrarySection.SUGGESTIONS -> SuggestionsScreen(width, bar)

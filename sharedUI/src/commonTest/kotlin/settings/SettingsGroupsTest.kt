@@ -32,7 +32,7 @@ class SettingsGroupsTest : UiTest() {
             SettingsCategory.LIBRARY to listOf(SettingsSection.FEED, SettingsSection.LIBRARY, SettingsSection.SUBSCRIPTIONS, SettingsSection.TRACKING, SettingsSection.HISTORY),
             SettingsCategory.CONTENT to listOf(SettingsSection.RATING, SettingsSection.READING, SettingsSection.TITLES, SettingsSection.DISTRACTIONS),
             SettingsCategory.NOTIFICATIONS to listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD),
-            SettingsCategory.SOURCES to listOf(SettingsSection.SEARCH_KEYS, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL),
+            SettingsCategory.SOURCES to listOf(SettingsSection.SEARCH_KEYS, SettingsSection.HEALTH, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL),
             SettingsCategory.INTEGRATIONS to listOf(SettingsSection.TRACKERS, SettingsSection.TELEGRAM, SettingsSection.SPONSORBLOCK, SettingsSection.DEARROW, SettingsSection.RYD, SettingsSection.ANISKIP),
             SettingsCategory.AI to listOf(SettingsSection.AI),
             SettingsCategory.DOWNLOADS to listOf(SettingsSection.ARCHIVE, SettingsSection.MANUAL, SettingsSection.CHAPTERS, SettingsSection.LOCATION, SettingsSection.IMAGES, SettingsSection.METERED, SettingsSection.TORRENTS),

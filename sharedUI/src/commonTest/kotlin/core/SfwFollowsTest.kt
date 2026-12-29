@@ -312,7 +312,7 @@ class SfwFollowsTest : UiTest() {
 
     @Test fun suggestedLinksLeaveOut() = leavesOut(openMatches, suggestions)
 
-    private val cadences: @Composable () -> Unit = { ChannelsList(remember { testSettingsModel(graph) }, "hub", "Hub") {} }
+    private val cadences: @Composable () -> Unit = { remember { testSettingsModel(graph) }.let { ChannelsList("hub", "Hub", it::channelUpdates, it::now) {} } }
 
     @Test fun theChannelsOfASourcesUpdatesMask() = masks(content = cadences)
 

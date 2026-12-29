@@ -37,7 +37,9 @@ public fun ImagePrefs.underHeavyLoad(): ImagePrefs = copy(quality = quality + (I
 
 /** Calls and refusals counted in one hour, starting at [hour] (epoch millis). */
 @Serializable
-public data class HourCount(val hour: Long, val calls: Int, val refusals: Int)
+public data class HourCount(val hour: Long, val calls: Int, val refusals: Int, val failures: Int = 0, val answerMillis: Long = 0) {
+    public fun toCallCount(): CallCount = CallCount(calls, refusals, failures, answerMillis)
+}
 
 /** What did not answer when a round asked a source and heard nothing: the [SOURCE], or either it or the device's own connection ([UNSURE]). */
 @Serializable
@@ -69,12 +71,13 @@ public fun SourceStats.withCalls(count: CallCount, now: Long): SourceStats {
     val kept = hours.filter { it.hour > now - DAY_MILLIS }
     if (count == CallCount()) return copy(hours = kept)
     val current = kept.firstOrNull { it.hour == hour } ?: HourCount(hour, 0, 0)
-    val merged = current.copy(calls = current.calls + count.calls, refusals = current.refusals + count.refusals)
+    val sum = current.toCallCount() + count
+    val merged = HourCount(hour, sum.calls, sum.refusals, sum.failures, sum.answerMillis)
     return copy(hours = (kept.filter { it.hour != hour } + merged).sortedBy { it.hour })
 }
 
 /** Calls and refusals in the 24 h before [now]. */
-public fun SourceStats.last24h(now: Long): CallCount = hours.filter { it.hour > now - DAY_MILLIS }.fold(CallCount()) { acc, h -> acc + CallCount(h.calls, h.refusals) }
+public fun SourceStats.last24h(now: Long): CallCount = hours.filter { it.hour > now - DAY_MILLIS }.fold(CallCount()) { acc, h -> acc + h.toCallCount() }
 
 // why: stats describe this device's traffic, so they carry the device prefix and backups leave them out
 public fun sourceStatsPref(source: String): Pref<SourceStats> = Pref(

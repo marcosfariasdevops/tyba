@@ -61,7 +61,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The pages of the Extensions category below its entry page; each opens in place with a back arrow, like an extension's own page. */
-internal enum class ExtPage { INSTALLED, SOURCE_ORDER, REPOS, ADD }
+internal enum class ExtPage { HEALTH, INSTALLED, SOURCE_ORDER, REPOS, ADD }
 
 /** A paired device an extension's calls can go through (the relay route). */
 internal data class RelayDevice(val id: String, val name: String)
@@ -276,7 +276,7 @@ internal class ExtensionsViewModel(
     }
 
     /** Opens [id]'s sign-in WebView and waits for it to close; true when the session was kept, false when it was cancelled. */
-    suspend fun openWebView(id: String): Boolean = !extensions.openInteractiveWebView(id).cancelled
+    suspend fun openWebView(id: String, url: String? = null): Boolean = !extensions.openInteractiveWebView(id, url).cancelled
 
     suspend fun clearWebView(id: String) = extensions.clearWebViewSession(id)
 

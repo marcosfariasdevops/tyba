@@ -21,6 +21,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.Path
 import okio.Path.Companion.toPath
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * [subs] made readable for [readable]: a track whose declared or URL format is readable passes through untouched (format filled in);
@@ -39,12 +41,14 @@ public suspend fun prepareSubtitles(
     io: CoroutineDispatcher = Dispatchers.IO,
 ): List<Subtitle> {
     val gate = Semaphore(parallelism)
+    // why: the timeouts below end together, and the one that frees a permit first must not let a late track start
+    val deadline = TimeSource.Monotonic.markNow() + timeoutMillis.milliseconds
     return coroutineScope {
         subs.map { s ->
             async {
                 val known = resolveSubtitleFormat(s.format, s.url, null)?.takeIf { it in readable }
                 known?.let { s.withFormat(it) }
-                    ?: withTimeoutOrNull(timeoutMillis) { gate.withPermit { withContext(io) { prepareOne(s, headers, readable, http, dir) } } }
+                    ?: withTimeoutOrNull(timeoutMillis) { gate.withPermit { if (deadline.hasPassedNow()) null else withContext(io) { prepareOne(s, headers, readable, http, dir) } } }
                     ?: s
             }
         }.awaitAll()

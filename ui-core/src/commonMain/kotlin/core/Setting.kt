@@ -373,6 +373,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_volume
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_volume_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_volume_scope
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_volume_scope_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.health_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.health_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_words_hint
@@ -856,15 +858,16 @@ class Setting private constructor(
         val autoloadSearch = add(SettingsSection.AUTOLOAD, CoreRes.string.autoload_search, searchOnly = CoreRes.string.autoload_hint, pref = autoloadPref(AutoloadList.SEARCH))
         val autoloadChannel = add(SettingsSection.AUTOLOAD, CoreRes.string.autoload_channel, searchOnly = CoreRes.string.autoload_hint, pref = autoloadPref(AutoloadList.CHANNEL))
         val autoloadExplore = add(SettingsSection.AUTOLOAD, CoreRes.string.autoload_explore, searchOnly = CoreRes.string.autoload_hint, pref = autoloadPref(AutoloadList.EXPLORE))
-        val updatesChannels = add(SettingsSection.UPDATES_SMART, CoreRes.string.updates_channels, CoreRes.string.updates_channels_hint, note = CoreRes.string.settings_shows_once_followed)
         val cacheReusePages = add(SettingsSection.UPDATES_SMART, CoreRes.string.cache_reuse_pages, CoreRes.string.cache_reuse_pages_hint, pref = ReusePagesPref)
         val cacheReuseHeaders = add(SettingsSection.UPDATES_SMART, CoreRes.string.cache_reuse_headers, CoreRes.string.cache_reuse_headers_hint, pref = ReuseHeadersPref)
 
-        // why: each extension stores its own limit under its id, and all of them have the one scope
-        val updatesRateLimit = add(SettingsSection.UPDATES_SMART, CoreRes.string.updates_rate_limit, CoreRes.string.updates_rate_limit_hint, note = CoreRes.string.settings_shows_once_followed, scope = rateLimitPref("").scope)
-
         val searchKeysTitle = add(SettingsSection.SEARCH_KEYS, CoreRes.string.search_keys_title, CoreRes.string.search_keys_summary)
         val searchKeysTrigger = add(SettingsSection.SEARCH_KEYS, CoreRes.string.search_keys_trigger, pref = SearchTriggerPref)
+        val extHealthTitle = add(SettingsSection.HEALTH, CoreRes.string.health_title, CoreRes.string.health_hint)
+        val updatesChannels = add(SettingsSection.HEALTH, CoreRes.string.updates_channels, CoreRes.string.updates_channels_hint, note = CoreRes.string.settings_shows_once_followed)
+
+        // why: each extension stores its own limit under its id, and all of them have the one scope
+        val updatesRateLimit = add(SettingsSection.HEALTH, CoreRes.string.updates_rate_limit, CoreRes.string.updates_rate_limit_hint, note = CoreRes.string.settings_shows_once_followed, scope = rateLimitPref("").scope)
         val extInstalledTitle = add(SettingsSection.INSTALLED, CoreRes.string.ext_installed_title)
 
         // why: a search key is edited on its extension's page, so a search for it opens the Installed list

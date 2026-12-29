@@ -40,7 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentAccess
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerSignIns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.SourceOverview
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -166,8 +165,6 @@ class SettingsViewModel(
     }
 
     override fun stopRefresh() = feed.stopRefresh()
-
-    override fun updateOverview(): Flow<List<SourceOverview>> = feed.updateOverview()
 
     override suspend fun channelUpdates(source: String): List<ChannelUpdate> = feed.channelUpdates(source)
 }

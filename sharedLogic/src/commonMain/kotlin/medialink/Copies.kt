@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.HistoryWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.SourceEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
@@ -87,10 +88,9 @@ private fun followedMembers(members: List<MediaLinkMember>, kinds: Map<SubKey, S
  * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
  * section and number) gets only a finished mark, as a row at position 0 when it has none, and [recount] is told its work, or the film a finished video copy may be. An episode on another source of the
  * same work (ADR 0030) is one video, so it gets the position too. What was begun there is finished with it, whether the feed has it or not. The history
- * repository and [Copies] both run it.
+ * repository and [Copies] both run it; one that shares many entries in a transaction gives the [history] it writes them through.
  */
-internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, db: TybaDatabase, recount: suspend (source: String, seriesId: String) -> Unit) {
-    val history = db.history()
+internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, db: TybaDatabase, recount: suspend (source: String, seriesId: String) -> Unit, history: HistoryWrites = HistoryWrites(db)) {
     val own = entry.entry
     for (c in db.matches().copiesOf(entry.source, entry.itemId)) {
         val ref = c.entry
@@ -101,14 +101,14 @@ internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, db: TybaDatabas
             continue
         }
         if (!entry.finished) continue
-        val row = history.get(c.source, c.itemId)
+        val row = db.history().get(c.source, c.itemId)
         if (row?.finished == true) continue
         history.upsert(row?.copy(finished = true) ?: entry.forCopy(c).copy(positionMillis = 0, finished = true))
         recount(c.source, ref.seriesId)
     }
     if (own == null || !entry.finished) return
-    for (begun in workMarks(db, entry.source, own.seriesId)?.of(entry.source, entry.itemId, own).orEmpty().filter { !it.finished }) {
-        history.get(begun.source, begun.itemId)?.let { history.upsert(it.copy(finished = true)) }
+    for (begun in history.marksOf(entry.source, own.seriesId)?.of(entry.source, entry.itemId, own).orEmpty().filter { !it.finished }) {
+        db.history().get(begun.source, begun.itemId)?.let { history.upsert(it.copy(finished = true)) }
     }
 }
 
