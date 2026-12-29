@@ -48,16 +48,23 @@ public class CommentMoment(public val ms: Long, public val comments: List<Commen
 
 /**
  * The moments of the video that comments point at, in time order: comments naming 1 or 2 times, grouped into [slots] slots of the video;
- * a slot sits at its most named time (the earlier one on a tie) and lists its comments by likes. Times past [durationMillis] are left out.
+ * a slot sits at its most named time (the earlier one on a tie) and lists its comments by likes. A moment less than a slot after the one before it
+ * joins it, so that no two are closer than a slot. Times past [durationMillis] are left out.
  */
 public fun commentMoments(comments: List<Comment>, durationMillis: Long, slots: Int): List<CommentMoment> {
     if (durationMillis <= 0 || slots <= 0) return emptyList()
     val hits = comments.flatMap { c -> momentTimes(c).map { it * 1000 }.filter { it < durationMillis }.map { it to c } }
     val size = (durationMillis / slots).coerceAtLeast(1000)
-    return hits.groupBy { it.first / size }.map { (_, group) ->
+    val moments = hits.groupBy { it.first / size }.map { (_, group) ->
         val at = group.groupingBy { it.first }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<Long, Int>> { it.value }.thenBy { it.key }).first().key
-        CommentMoment(at, group.map { it.second }.distinctBy { it.id }.sortedByDescending { it.likes ?: 0 })
+        CommentMoment(at, group.map { it.second })
     }.sortedBy { it.ms }
+    val apart = mutableListOf<CommentMoment>()
+    moments.forEach { m ->
+        val last = apart.lastOrNull()
+        if (last != null && m.ms - last.ms < size) apart[apart.lastIndex] = CommentMoment(last.ms, last.comments + m.comments) else apart += m
+    }
+    return apart.map { m -> CommentMoment(m.ms, m.comments.distinctBy { it.id }.sortedByDescending { it.likes ?: 0 }) }
 }
 
 /** A comment's chapters standing in for an item's, for this playback only: whose they are and the list. */
