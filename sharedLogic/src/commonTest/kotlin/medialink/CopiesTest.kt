@@ -63,10 +63,36 @@ class CopiesTest {
 
     // ---- copyGroups, pure
 
-    @Test fun seriesMatchByNumberAcrossSections() {
+    @Test fun seriesMatchByNumberInTheSameSection() {
         val a = series(mangaA, ContentType.COMIC, entry(mangaA, "a3", 3.0, section = 1), entry(mangaA, "a4", 4.0, section = 1), entry(mangaA, "a5", 5.0, section = 1))
-        val b = series(mangaB, ContentType.COMIC, entry(mangaB, "b3", 3.0, section = 2), entry(mangaB, "b5", 5.0))
-        assertEquals(setOf(setOf("a3", "b3"), setOf("a5", "b5")), members(a, b).ids())
+        val b = series(mangaB, ContentType.COMIC, entry(mangaB, "b3", 3.0, section = 1), entry(mangaB, "b4", 4.0, section = 2))
+        assertEquals(setOf(setOf("a3", "b3")), members(a, b).ids())
+    }
+
+    @Test fun anEpisodeNeverMatchesTheOneOfAnotherSeason() {
+        val a = series(animeA, ContentType.VIDEO, entry(animeA, "a11", 1.0, section = 1, type = ContentType.VIDEO), entry(animeA, "a21", 1.0, section = 2, type = ContentType.VIDEO, at = t0 + day))
+        val b = series(animeB, ContentType.VIDEO, entry(animeB, "b11", 1.0, section = 1, type = ContentType.VIDEO))
+        assertEquals(setOf(setOf("a11", "b11")), members(a, b).ids())
+    }
+
+    @Test fun anEntryOfASourceWithoutSectionsMatchesTheOnlySectionWithItsNumber() {
+        val a = series(mangaA, ContentType.COMIC, entry(mangaA, "a1", 1.0, section = 1), entry(mangaA, "a5", 5.0, section = 2), entry(mangaA, "a21", 1.0, section = 2))
+        val b = series(mangaB, ContentType.COMIC, entry(mangaB, "b1", 1.0), entry(mangaB, "b5", 5.0))
+        // why: number 1 is in two sections, and nothing says which of them b1 is
+        assertEquals(setOf(setOf("a5", "b5")), members(a, b).ids())
+    }
+
+    // why: the feed holds only part of a series, so season 1 may be missing here
+    @Test fun anEpisodeWithoutASeasonIsNoCopyOfALaterSeasonAlone() {
+        val a = series(animeA, ContentType.VIDEO, entry(animeA, "a21", 1.0, section = 2, type = ContentType.VIDEO))
+        val b = series(animeB, ContentType.VIDEO, entry(animeB, "b1", 1.0, type = ContentType.VIDEO))
+        assertEquals(emptyList(), members(a, b))
+    }
+
+    @Test fun aPodcastEpisodeWithoutASeasonIsNoCopyOfALaterSeasonAlone() {
+        val a = series(animeA, ContentType.PODCAST, entry(animeA, "a21", 1.0, section = 2, type = ContentType.PODCAST))
+        val b = series(animeB, ContentType.PODCAST, entry(animeB, "b1", 1.0, type = ContentType.PODCAST))
+        assertEquals(emptyList(), members(a, b))
     }
 
     @Test fun aNumberOnOneSideOnlyStaysAlone() {
@@ -93,7 +119,7 @@ class CopiesTest {
             mangaB,
             ContentType.COMIC,
             entry(mangaB, "b3old", 3.0, at = t0),
-            entry(mangaB, "b3new", 3.0, section = 2, at = t0 + day),
+            entry(mangaB, "b3new", 3.0, at = t0 + day),
         )
         assertEquals(setOf(setOf("a3", "b3new")), members(a, b).ids())
     }
@@ -166,7 +192,7 @@ class CopiesTest {
 
     @Test fun seriesCopiesAreStoredAsFeedMatchesAndTheFeedKeepsOne() = runTest {
         val (lib, id) = seriesLink()
-        lib.feedWrites.store(listOf(entry(mangaA, "a3", 3.0, section = 1), entry(mangaB, "b3", 3.0, section = 2), entry(mangaB, "b4", 4.0)))
+        lib.feedWrites.store(listOf(entry(mangaA, "a3", 3.0, section = 1), entry(mangaB, "b3", 3.0, section = 1), entry(mangaB, "b4", 4.0)))
         val rows = lib.db.matches().list().filter { it.linkId == id }
         assertEquals(setOf("a3", "b3"), rows.map { it.itemId }.toSet())
         assertEquals(1, rows.map { it.groupKey }.toSet().size)
@@ -287,7 +313,7 @@ class CopiesTest {
     @Test fun markingAComicCopyFinishedGivesTheOtherAHistoryRowAtPositionZero() = runTest {
         val (lib, _) = seriesLink()
         val a3 = entry(mangaA, "a3", 3.0, section = 1)
-        val b3 = entry(mangaB, "b3", 3.0, section = 2)
+        val b3 = entry(mangaB, "b3", 3.0, section = 1)
         lib.feedWrites.store(listOf(a3, b3))
         lib.history.markWatched(b3.toPlayItem())
         val copy = lib.db.history().get(mangaA.source, "a3")!!
@@ -324,9 +350,18 @@ class CopiesTest {
     @Test fun aFreshEntryThatCopiesAKnownOneIsNotNews() = runTest {
         val (lib, _) = seriesLink()
         lib.feedWrites.store(listOf(entry(mangaA, "a3", 3.0, section = 1)))
-        val b3 = entry(mangaB, "b3", 3.0, section = 2)
+        val b3 = entry(mangaB, "b3", 3.0, section = 1)
         val b4 = entry(mangaB, "b4", 4.0)
         assertEquals(listOf(b4), lib.copies.onlyFirstCopies(listOf(b3, b4)))
+    }
+
+    @Test fun aFreshEpisodeOfALaterSeasonIsNewsBesideOneWithoutASeason() = runTest {
+        val lib = testGraph()
+        lib.db.subscriptions().insertIgnore(listOf(animeA, animeB))
+        lib.mediaLinkRepository.newMediaLink(animeA.asMember(), animeB.asMember())
+        lib.feedWrites.store(listOf(entry(animeB, "b1", 1.0, type = ContentType.VIDEO)))
+        val a21 = entry(animeA, "a21", 1.0, section = 2, type = ContentType.VIDEO)
+        assertEquals(listOf(a21), lib.copies.onlyFirstCopies(listOf(a21)))
     }
 
     @Test fun aFreshVideoCopiedInAnotherLinkOfItsChannelIsNotNews() = runTest {

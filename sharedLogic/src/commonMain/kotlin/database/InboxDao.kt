@@ -117,6 +117,20 @@ public interface InboxDao {
     @Query("SELECT * FROM inbox_events WHERE source = :source AND itemId IN (:itemIds)")
     public suspend fun among(source: String, itemIds: List<String>): List<InboxEvent>
 
+    /** The pending events of [source]'s [itemIds] in the current generation of a follow the Inbox hides. */
+    @Query(
+        "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE e.source = :source AND e.itemId IN (:itemIds) AND e.ackAtMillis IS NULL AND NOT ($SHOWN_ROW)",
+    )
+    public suspend fun pendingOfHidden(source: String, itemIds: List<String>): List<InboxEvent>
+
+    /** The feed rows that another follow delivered last of the items whose pending event the follow [subSource], [subCreatorId] has. */
+    @Query(
+        "SELECT i.* FROM inbox_events e JOIN feed_items i ON i.source = e.source AND i.itemId = e.itemId " +
+            "WHERE e.ackAtMillis IS NULL AND e.subSource = :subSource AND e.subCreatorId = :subCreatorId AND i.creatorId != e.subCreatorId",
+    )
+    public suspend fun pendingDeliveredByOthers(subSource: String, subCreatorId: String): List<FeedItem>
+
     @Query("SELECT * FROM inbox_events ORDER BY firstSeenAtMillis DESC, source, itemId")
     public suspend fun list(): List<InboxEvent>
 

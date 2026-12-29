@@ -238,7 +238,10 @@ internal class RoomSubscriptionRepository(
 
     override suspend fun setNotify(sub: Subscription, mode: NotifyMode): Unit = onWork(sub.key) { db.subscriptions().setNotify(it.source, it.creatorId, mode) }
 
-    override suspend fun setShowInInbox(sub: Subscription, shown: Boolean): Unit = onWork(sub.key) { db.subscriptions().setShowInInbox(it.source, it.creatorId, shown) }
+    override suspend fun setShowInInbox(sub: Subscription, shown: Boolean): Unit = onWork(sub.key) {
+        db.subscriptions().setShowInInbox(it.source, it.creatorId, shown)
+        if (!shown) inbox.hidden(it.source, it.creatorId)
+    }
 
     override suspend fun setAlwaysArchive(key: SubKey, on: Boolean) {
         val since = if (on) clock() else null
