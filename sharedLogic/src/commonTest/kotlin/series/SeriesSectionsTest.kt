@@ -60,9 +60,9 @@ private class Rig(
             progressAsks += ids
             flowOf(emptyMap())
         },
-        shelfOf = { s, _, series, _ ->
+        shelfOf = { s, _, series, chosen ->
             shelfScopes += s
-            library.seriesRepository.shelf(s, SECTIONS_SRC, series)
+            library.seriesRepository.shelf(s, SECTIONS_SRC, series, chosen)
         },
     )
 
@@ -314,6 +314,23 @@ class SeriesSectionsTest {
             assertEquals(2, shelfScopes.size)
             assertFalse(shelfScopes[0].isActive)
             assertTrue(shelfScopes[1].isActive)
+        }
+    }
+
+    @Test
+    fun aVolumePickedAsTheShelfIsReplacedStaysChosen() {
+        Rig().run {
+            val comic = show.copy(type = ContentType.COMIC)
+            holder.show(comic)
+            val first = until { it.shelf != null }.shelf!!
+            // why: nothing suspends between these, as when a work's listing arrives right after a tap
+            first.open("s2")
+            holder.show(comic.copy(contentRating = ContentRating.EROTICA))
+            val second = holder.state.value.shelf!!
+            assertEquals("s2", second.state.value.chosen)
+            // why: the page draws the replaced shelf until its next frame, so a tap can still land there
+            first.open("s1")
+            assertEquals("s1", withTimeout(5_000) { second.state.first { it.chosen == "s1" } }.chosen)
         }
     }
 

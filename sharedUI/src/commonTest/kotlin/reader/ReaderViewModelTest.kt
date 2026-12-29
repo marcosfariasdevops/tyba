@@ -233,22 +233,24 @@ globalThis.extension = {
 
     @Test fun leavingTheChapterStopsItsLookups() = runTest {
         val lib = seededGraph()
-        var stopped = 0
         val started = List(2) { CompletableDeferred<Unit>() }
+        val stopped = List(2) { CompletableDeferred<Unit>() }
         suspend fun endlessly(side: Int): Nothing = try {
             started[side].complete(Unit)
             awaitCancellation()
         } finally {
-            stopped++
+            stopped[side].complete(Unit)
         }
         val vm = testReaderViewModel(lib, chapter(2), series = Beside(lib.seriesRepository, { endlessly(0) }) { endlessly(1) }).also { made += it }
         val screen = backgroundScope.launch { vm.uiState.collect {} }
         started.awaitAll()
-        assertEquals(0, stopped)
+        assertTrue(stopped.none { it.isCompleted })
         screen.cancel()
         advanceTimeBy(LEFT_MILLIS)
         runCurrent()
-        assertEquals(2, stopped)
+        // why: a lookup runs on the thread that answered the database and says it started before it suspends, so its cancellation can still be on its way
+        // there. The thread is blocked for it, since a suspension would let the virtual clock run on to a stop that comes later than the one asserted
+        runBlocking { withTimeout(WAIT_MILLIS) { stopped.awaitAll() } }
     }
 
     @Test fun aChapterOutsideAWorkNeedsNoLookups() = runTest {

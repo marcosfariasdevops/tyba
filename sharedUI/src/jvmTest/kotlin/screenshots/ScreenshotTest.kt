@@ -38,6 +38,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -615,6 +616,8 @@ class ScreenshotTest {
         openAll()
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("tracked-card") and hasContentDescription(title)).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasTestTag("tracked-card") and hasContentDescription(title)).performScrollTo().performClick()
+        // why: the pointer stays where the card was, over one of the page's tiles, and whether that shows as hovered differs between runs
+        parkPointer()
         waitForIdle()
     }
 
@@ -956,10 +959,11 @@ class ScreenshotTest {
     }
 
     // why: a phone's page starts with the header, so the entries below it are not composed until the page scrolls to them
+    private val seriesPage = hasScrollToNodeAction() and (hasAnyDescendant(hasTestTag("detail-header")) or hasAnyDescendant(hasTestTag("volume-shelf")))
+
     private fun ComposeUiTest.scrollPageTo(m: SemanticsMatcher) {
-        val page = hasScrollToNodeAction() and (hasAnyDescendant(hasTestTag("detail-header")) or hasAnyDescendant(hasTestTag("volume-shelf")))
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(page).fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(page).onFirst().performScrollToNode(m)
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(seriesPage).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(seriesPage).onFirst().performScrollToNode(m)
         waitForIdle()
     }
 
@@ -1067,6 +1071,8 @@ class ScreenshotTest {
         val sources = hasTestTag("detail-sources-chip") or hasTestTag("detail-sources")
         waitUntil(timeoutMillis = 10_000) { onAllNodes(sources).fetchSemanticsNodes().isNotEmpty() }
         showTool(hasTestTag("source-filter"))
+        // why: on a phone the filter is below the screen, and the way to it takes the header and its sources chip off the page
+        onAllNodes(seriesPage).onFirst().performScrollToIndex(0)
         waitForIdle()
     }
 

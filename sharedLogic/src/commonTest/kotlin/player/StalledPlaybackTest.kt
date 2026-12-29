@@ -12,6 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -23,15 +24,19 @@ import kotlin.test.assertNull
 class StalledPlaybackTest {
     private val threads = TestThreads()
 
+    // why: the player has one thread, as in the app. On several, a test reads the error it was just told before the line that stops the engine has run, and
+    // retries while that line can still stop the retry
+    private val player = threads.dispatcher.limitedParallelism(1)
+
     @AfterTest
     fun closeThreads() = threads.close()
 
     private fun stalled(block: suspend (PlayerController, FakeEngine) -> Unit) = runTest {
         val engine = FakeEngine()
-        val scope = CoroutineScope(threads.dispatcher + Job())
+        val scope = CoroutineScope(player + Job())
         try {
             val graph = testGraph()
-            threads.run {
+            withContext(player) {
                 val controller = PlayerController(graph, engine, scope)
                 controller.patience.floor = 400
                 controller.patience.ceiling = 2_000

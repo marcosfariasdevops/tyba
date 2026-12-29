@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.detail
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
@@ -113,17 +115,34 @@ fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier =
                     } else {
                         SectionHeader(stringResource(CoreRes.string.error_details), inset = 0.dp)
                     }
-                    facts.forEach { if (cards && it.kind == about.tagKind && it.values.all { tag -> tag.onOpen != null }) TagChips(it) else FactRow(it) }
+                    facts.forEach {
+                        if (cards && it.kind == about.tagKind && it.values.all { tag -> tag.onOpen != null }) {
+                            TagChips(it)
+                        } else if (it.kind == DetailFactKind.SOURCE && about.onOpenSource != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) { FactRow(it) }
+                                // why: the button is as tall as a target and the row stays as tall as its neighbours, so the facts keep one spacing
+                                Box(Modifier.height(RowHeight).wrapContentHeight(unbounded = true)) {
+                                    IconAction(Icons.AutoMirrored.Filled.OpenInNew, stringResource(CoreRes.string.feed_open_in_browser), about.onOpenSource)
+                                }
+                            }
+                        } else {
+                            FactRow(it)
+                        }
+                    }
                 }
                 about.libraryEntry?.let { entry ->
-                    SectionHeader(stringResource(CoreRes.string.detail_library_entry), inset = 0.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionHeader(stringResource(CoreRes.string.detail_library_entry), inset = 0.dp) }
+                        about.editEntry?.let { IconAction(it.icon, it.label, it.onClick) }
+                    }
                     entry()
                 }
                 if (about.myTags.isNotEmpty()) {
                     SectionHeader(stringResource(CoreRes.string.detail_my_tags), inset = 0.dp)
                     Text(about.myTags.joinToString(", "), Modifier.padding(vertical = Spacing.xs), style = MaterialTheme.typography.bodyMedium)
                 }
-                about.onOpenSource?.let { open ->
+                about.onOpenSource?.takeIf { facts.none { it.kind == DetailFactKind.SOURCE } }?.let { open ->
                     Row(Modifier.padding(top = Spacing.lg)) { HeaderButton(Icons.AutoMirrored.Filled.OpenInNew, stringResource(CoreRes.string.feed_open_in_browser), open) }
                 }
             }
@@ -136,7 +155,7 @@ fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier =
 private fun AboutBlock(cards: Boolean, tag: String, content: @Composable ColumnScope.() -> Unit) {
     if (!cards) return Column(content = content)
     Surface(Modifier.fillMaxWidth().testTag(tag), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs), content = content)
+        Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), content = content)
     }
 }
 

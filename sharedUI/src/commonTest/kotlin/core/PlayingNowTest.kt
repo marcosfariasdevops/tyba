@@ -130,9 +130,13 @@ globalThis.extension = {
         until { it.holds(film) && it.state == PlayingState.PLAYING }
         ui.controller.playPart(1)
         withTimeout(10_000) { ui.controller.nowPlaying.first { it?.partIndex == 1 } }
+        // why: the source is asked once more by itself, so the failure is shown when that fails too
         engine.state.update { it.copy(error = "gone", playing = false) }
-        until { it.state == PlayingState.FAILED }.press(film)
         withTimeout(10_000) { engine.loadCount.first { it == 3 } }
+        withTimeout(10_000) { ui.controller.nowPlaying.first { it?.loading == false } }
+        engine.state.update { it.copy(error = "still gone", playing = false) }
+        until { it.state == PlayingState.FAILED }.press(film)
+        withTimeout(10_000) { engine.loadCount.first { it == 4 } }
         assertEquals("https://t.test/p2", engine.loaded.last().url)
         assertFalse(ui.expanded)
     }

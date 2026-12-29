@@ -87,6 +87,17 @@ class PrepareSubtitlesTest {
         assertEquals(4, asked.load())
     }
 
+    @Test fun theWantedLanguagesArePreparedFirstAndTheOrderIsKept() = runBlocking {
+        // why: only the wanted tracks are answered, so any other one asked for before them holds its permit to the end
+        val slow = HttpClient(MockEngine { if (it.url.encodedPath.startsWith("/wanted")) respond(bcc) else awaitCancellation() })
+        val others = List(5) { Subtitle("https://e/other$it", "en", format = "bcc") }
+        val subs = others + Subtitle("https://e/wanted-de", "de", format = "bcc") + Subtitle("https://e/wanted-pt", "pt-BR", format = "bcc")
+        val out = prepareSubtitles(subs, emptyMap(), vtt, slow, dir(), timeoutMillis = 3_000, first = listOf("pt", "de"))
+        assertEquals(subs.map { it.language }, out.map { it.language })
+        assertEquals(others, out.take(5))
+        assertEquals(listOf("vtt", "vtt"), out.drop(5).map { it.format })
+    }
+
     @Test fun secondCallUsesCache() = runBlocking {
         val d = dir()
         val http = client()

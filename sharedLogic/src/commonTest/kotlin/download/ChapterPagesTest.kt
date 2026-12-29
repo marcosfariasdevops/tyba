@@ -227,6 +227,25 @@ class ChapterPagesTest {
         assertEquals(2, server.pages().count { it == "c2" })
     }
 
+    // why: with two chapters in the queue a page is always on its way, so the source is never asked for nothing before both are done
+    @Test fun twoChaptersGoBackToFourAtOnceAfterACutConnection() = bounded {
+        val server = PageServer()
+        val gate = PageGate()
+        val dirs = listOf("a", "b").associateWith { folder() }
+        val both = async { coroutineScope { dirs.map { (chapter, dir) -> async { fetch(server, pages(12, chapter), dir, gate) } }.awaitAll() } }
+        server.next(4).forEach { it.answer.completeExceptionally(okio.IOException("cut")) }
+        repeat(4) { server.next().also { assertEquals(1, it.atOnce) }.ok() }
+        val together = server.next(4)
+        assertEquals(4, together.maxOf { it.atOnce })
+        together.forEach { it.ok() }
+        val rest = server.serve(this)
+        both.await()
+        rest.cancel()
+        dirs.forEach { (chapter, dir) -> assertEquals((1..12).map { "$chapter$it" }, contents(dir, 12)) }
+        // why: each page once, and the four that were cut once more
+        assertEquals(28, server.asked.value.size)
+    }
+
     @Test fun aPageWithNothingBesideItFailsAtOnce() = bounded {
         val server = PageServer()
         val rest = server.serve(this) { it.refuse(HttpStatusCode.Forbidden) }

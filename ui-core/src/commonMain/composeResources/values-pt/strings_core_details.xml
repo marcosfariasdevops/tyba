@@ -7,6 +7,8 @@
     <string name="detail_watch_again">Assistir de novo</string>
     <string name="detail_listen_again">Ouvir de novo</string>
     <string name="detail_read">Ler</string>
+    <string name="detail_alerts">Avisos</string>
+    <string name="detail_save_short">Salvar</string>
     <string name="detail_save">Adicionar à biblioteca</string>
     <string name="detail_follow">Seguir</string>
     <string name="detail_following">Seguindo</string>

@@ -44,8 +44,14 @@ import kotlinx.coroutines.withContext
 val LocalCoverColours = staticCompositionLocalOf { true }
 
 /** How far down the page's cover colour reaches: under the header of one column and over the contents beside it. */
-internal val ColumnBackdrop = 320.dp
-internal val ContentsBackdrop = 220.dp
+internal val ColumnBackdrop = 480.dp
+internal val ContentsBackdrop = 420.dp
+
+/** How much of the colour is left at even steps down the way: it eases out, so no line shows where it ends. */
+private val FADE = listOf(1f, 0.84f, 0.58f, 0.32f, 0.12f, 0f)
+
+/** [top] fading out from [startY] to [endY]. */
+private fun fade(top: Color, startY: Float, endY: Float) = Brush.verticalGradient(FADE.map { top.copy(alpha = top.alpha * it) }, startY = startY, endY = endY)
 
 /** The most of the cover's colour the backdrop shows, where the text over it allows as much. */
 private const val STRONGEST = 0.55f
@@ -141,7 +147,17 @@ fun Backdrop(colour: () -> Color, height: Dp, modifier: Modifier = Modifier, off
         modifier.fillMaxWidth().height(height).testTag("detail-backdrop").drawBehind {
             val up = offset() ?: return@drawBehind
             val top = colour()
-            drawRect(Brush.verticalGradient(listOf(top, top.copy(alpha = 0f)), startY = -up.toFloat(), endY = size.height - up))
+            drawRect(fade(top, -up.toFloat(), size.height - up))
         },
     )
+}
+
+/** What is left of the cover's colour at the foot of the pane's header card. */
+private const val CARD_FOOT = 0.15f
+
+/** The cover's [colour] over [surface] on the pane's header card: strongest at the top and still there at the foot, so the card keeps its edge. */
+internal fun Modifier.cardBackdrop(colour: () -> Color, surface: Color): Modifier = drawBehind {
+    val top = colour()
+    // why: the colour is as strong as the text allows over the surface, so it goes over that and not over the card's container
+    if (top.alpha > 0f) drawRect(Brush.verticalGradient(listOf(top.compositeOver(surface), top.copy(alpha = top.alpha * CARD_FOOT).compositeOver(surface))))
 }

@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "2.5.0"
+public const val API_VERSION: String = "2.6.0"
 
 @Serializable
 public enum class Capability {
@@ -663,6 +663,19 @@ public data class Subtitle(
 )
 
 public val SUBTITLE_FORMATS: List<String> = listOf("vtt", "srt", "ass", "ttml", "bcc")
+
+/**
+ * What the player will do with the streams it asks for (API 2.6.0), read by a script as the `playback` global while `streams` runs. A hint: the answer still
+ * holds every variant, since a change of quality asks for nothing. [maxHeight] is the tallest picture that will play (null: the tallest there is),
+ * [audioLanguage] and [subtitleLanguages] are what the user wants most first, and [failedUrls] are the addresses of this item that did not play.
+ */
+@Serializable
+public data class PlaybackHint(
+    val maxHeight: Int? = null,
+    val audioLanguage: String? = null,
+    val subtitleLanguages: List<String> = emptyList(),
+    val failedUrls: List<String> = emptyList(),
+)
 
 @Serializable
 public data class Streams(

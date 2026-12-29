@@ -8,6 +8,8 @@
     <string name="feed_playing_next">将接着播放</string>
     <string name="feed_failed_show">查看</string>
     <string name="item_menu_audio_only">仅音频</string>
+    <string name="item_menu_later_short">稍后</string>
+    <string name="item_menu_queue_short">队列</string>
     <string name="item_menu_original_file">原始文件</string>
     <string name="feed_view">视图</string>
     <string name="feed_start">动态打开时显示</string>
