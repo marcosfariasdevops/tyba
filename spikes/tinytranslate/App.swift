@@ -8,6 +8,16 @@ let samples: [(lang: String, text: String)] = [
     ("ja", "魔王を倒した勇者一行の後日譚。エルフの魔法使いフリーレンは、人間の寿命の短さを知り、人を知るための旅に出る。"),
 ]
 
+/// Short lines as subtitles have them; an episode of 24 minutes has about 360.
+let subtitleLines = [
+    "Did you hear that?", "It comes from under the pier.", "We should not be here.", "Wait, I think someone followed us.",
+    "I told you this was a bad idea.", "Keep your voice down.", "What are you talking about?", "She never said anything about a key.",
+    "If we leave now, we can still make the last train.", "You don't understand.", "My father built this place before I was born.",
+    "That was a long time ago.", "Then why is the light still on?", "Run!", "I'm not leaving without you.",
+    "Tell me the truth, just this once.", "He knew it would end like this.", "Give me a minute.", "Are you sure about that?",
+    "Tomorrow, everything changes.",
+]
+
 func memoryMB() -> Int {
     var info = task_vm_info_data_t()
     var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
@@ -74,11 +84,46 @@ final class Model: ObservableObject {
         }
     }
 
+    /// An episode's worth of subtitle lines, one call each, as a player would ask for them.
+    func measureSubtitles() {
+        running = true
+        report = "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)\n"
+        let engine = engine
+        Task.detached(priority: .userInitiated) {
+            let (translator, loadMs, error) = engine.translator("en")
+            guard let translator else {
+                await self.add("Falhou ao carregar: \(error)\n")
+                await self.done()
+                return
+            }
+            if loadMs > 0 { await self.add("Carregar en→pt: \(loadMs) ms\n") }
+            let lines = 360
+            for beam: UInt32 in [4, 1] {
+                var times: [Int] = []
+                var peak = 0
+                var first = ""
+                for index in 0..<lines {
+                    let line = subtitleLines[index % subtitleLines.count]
+                    let (out, ms) = engine.translate(translator, line, beam: beam)
+                    times.append(ms)
+                    peak = max(peak, memoryMB())
+                    if index < subtitleLines.count { first += "\(line) → \(out)\n" }
+                }
+                let total = times.reduce(0, +)
+                times.sort()
+                await self.add("\n\(beam == 1 ? "Rápido" : "Melhor"): \(lines) falas em \(total / 1000) s; fala do meio \(times[lines / 2]) ms, mais lenta \(times[lines - 1]) ms; pico \(peak) MB; calor \(Self.heat())\n")
+                if beam == 4 { await self.add(first) }
+            }
+            await self.done()
+        }
+    }
+
+    private static func heat() -> String { ["normal", "morno", "quente", "crítico"][min(ProcessInfo.processInfo.thermalState.rawValue, 3)] }
+
     private func add(_ line: String) { report += line }
 
     private func done() {
-        let heat = ["normal", "morno", "quente", "crítico"]
-        report += "\nTemperatura no fim: \(heat[min(ProcessInfo.processInfo.thermalState.rawValue, 3)])\n"
+        report += "\nTemperatura no fim: \(Self.heat())\n"
         running = false
     }
 }
@@ -103,6 +148,8 @@ struct ContentView: View {
                         model.measure(text.isEmpty ? samples : [(lang, text)])
                     }
                     .disabled(model.running)
+                    Button(model.running ? "Medindo…" : "Medir legendas (um episódio)") { model.measureSubtitles() }
+                        .disabled(model.running)
                     if !model.report.isEmpty {
                         Button("Copiar resultado") { UIPasteboard.general.string = model.report }
                     }
