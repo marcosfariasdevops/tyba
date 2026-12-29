@@ -158,6 +158,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivingMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
@@ -503,6 +504,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                         if (n != null && comments.mode == CommentsMode.OVERLAY && (comments.track != null || comments.chat != null)) {
                             CommentsOverlay(comments.track, comments.chat, es, Modifier.fillMaxSize())
                         }
+                        val waits = n != null && n.error == null && waitsForMedia(n, es)
+                        // why: the waiting logo bounces all over the video, so the controls are drawn over it
+                        if (waits && n.arriving == null) PlayerLoading()
                         MaterialTheme(colorScheme = hudDarkColorScheme()) {
                             Box(Modifier.matchParentSize()) {
                                 // why: each bar sits on the side away from the finger that drags it, so the hand never covers it
@@ -625,8 +629,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                 s.seekBadge?.let { SeekBadge(it, Modifier.align(if (it > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 48.dp)) }
                             }
                         }
-                        // why: drawn over the picture and its controls, so a slow open or seek never looks like a frozen frame
-                        if (n != null && n.error == null && waitsForMedia(n, es)) PlayerWait(n, started = !n.loading && es.started)
+                        // why: drawn over the picture and its controls, so a file still on its way never looks like a frozen frame
+                        n?.arriving?.takeIf { waits }?.let { ArrivalWait(it, started = !n.loading && es.started) }
                         if (n != null) PlaybackFailure(n, controller, extensions, device, Modifier.fillMaxSize())
                     }
                 }
@@ -761,10 +765,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     }
 }
 
-/** The wait for [n]: how its file arrives when it still does, else the plain indicator. */
+/** The wait for a file that still arrives: how far it is. */
 @Composable
-private fun PlayerWait(n: NowPlaying, started: Boolean) {
-    val arriving = n.arriving ?: return PlayerLoading()
+private fun ArrivalWait(arriving: ArrivingMedia, started: Boolean) {
     val arrival by arriving.arrival.collectAsStateWithLifecycle()
     // why: over the picture it is dark in every theme, as the controls are
     MaterialTheme(colorScheme = hudDarkColorScheme()) {

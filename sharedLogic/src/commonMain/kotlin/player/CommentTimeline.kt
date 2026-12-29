@@ -2,8 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
-import kotlin.math.ceil
-import kotlin.math.exp
 
 // why: CJK text often runs straight into a link with no space, so a URL stops at the first wide character
 /** A web link in free text: `http(s)://` or a bare `www.`, before trailing punctuation is trimmed. */
@@ -44,46 +42,6 @@ public fun chaptersInComment(text: String): List<Chapter>? {
 
 /** The times a comment points at the video with: one or two. Three or more make it a chapter list, which marks no moment. */
 private fun momentTimes(c: Comment): List<Long> = commentTimes(c.text).takeIf { it.size in 1..2 }.orEmpty()
-
-/**
- * How many comments name each part of the video: [bins] bins from the start to the end, a comment counted in the bin of each time it names.
- * Comments that name 3 or more times (chapter lists) and times at or past [durationMillis] count for nothing.
- */
-public fun commentHeat(comments: List<Comment>, durationMillis: Long, bins: Int): FloatArray {
-    val heat = FloatArray(bins.coerceAtLeast(0))
-    if (durationMillis <= 0 || heat.isEmpty()) return heat
-    comments.forEach { c ->
-        momentTimes(c).map { it * 1000 }.filter { it < durationMillis }.forEach { heat[binOf(it, durationMillis, heat.size)] += 1f }
-    }
-    return heat
-}
-
-/** The bin of [ms] among [bins] spread from 0 to [durationMillis], the last bin standing at the end. */
-public fun binOf(ms: Long, durationMillis: Long, bins: Int): Int = (ms.coerceIn(0, durationMillis).toDouble() / durationMillis * (bins - 1)).toInt().coerceIn(0, bins - 1)
-
-/** Fewer comments naming a time than this draw no heat curve, only the moments (#251). */
-public const val HEAT_MIN_COMMENTS: Int = 3
-
-/** [heat] smoothed with a Gaussian of [sigmaBins] bins (cut at 3 sigma), the same length; a single spike becomes one wide hump. */
-public fun smoothHeat(heat: FloatArray, sigmaBins: Float): FloatArray {
-    val radius = ceil(3 * sigmaBins).toInt()
-    val kernel = FloatArray(2 * radius + 1) { exp(-((it - radius) * (it - radius)) / (2 * sigmaBins * sigmaBins)) }
-    return FloatArray(heat.size) { i ->
-        var sum = 0f
-        for (j in kernel.indices) sum += heat.getOrElse(i + j - radius) { 0f } * kernel[j]
-        sum
-    }
-}
-
-/**
- * The heat curve for [bins] bins: [commentHeat] smoothed with sigma = max(3 bins, 1.75 % of [bins]);
- * null when fewer than [HEAT_MIN_COMMENTS] comments name a time before [durationMillis].
- */
-public fun heatCurve(comments: List<Comment>, durationMillis: Long, bins: Int): FloatArray? {
-    val naming = comments.count { c -> momentTimes(c).any { it * 1000 < durationMillis } }
-    if (naming < HEAT_MIN_COMMENTS) return null
-    return smoothHeat(commentHeat(comments, durationMillis, bins), maxOf(3f, bins * 0.0175f))
-}
 
 /** The comments that name a time near [ms]: the most named time of a slot of the video, and the slot's comments, most liked first. */
 public class CommentMoment(public val ms: Long, public val comments: List<Comment>)

@@ -3,10 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class CommentTimelineTest {
     private fun c(id: String, text: String, likes: Long? = null) = Comment(id, text, likes = likes)
@@ -44,66 +42,6 @@ class CommentTimelineTest {
         assertNull(chaptersInComment("0:00 Intro\n1:00 Next"))
         assertNull(chaptersInComment("0:00 Intro\n1:00 Next\nno time here"))
         assertNull(chaptersInComment("0:00 Intro 1:00 Next 2:00 Last"))
-    }
-
-    @Test fun heatCountsCommentsPerBin() {
-        val heat = commentHeat(listOf(c("a", "lol 0:00"), c("b", "same 0:00"), c("c", "0:50 and 1:40")), 100_000, 11)
-        assertContentEquals(floatArrayOf(2f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f), heat)
-    }
-
-    @Test fun heatLeavesChapterListsAndTimesPastTheEndOut() {
-        val list = c("l", "0:10 a\n0:20 b\n0:30 c")
-        val three = c("t", "0:10 0:20 0:30")
-        val past = c("p", "2:00 and 0:50")
-        val heat = commentHeat(listOf(list, three, past), 100_000, 11)
-        assertEquals(1f, heat.sum())
-        assertEquals(1f, heat[5])
-    }
-
-    @Test fun aCommentNamingATimeTwiceCountsOnce() {
-        assertEquals(1f, commentHeat(listOf(c("a", "0:10 yes 0:10")), 100_000, 11).sum())
-    }
-
-    @Test fun heatOfNothingIsFlat() {
-        assertEquals(0f, commentHeat(emptyList(), 100_000, 8).sum())
-        assertEquals(0, commentHeat(listOf(c("a", "0:10")), 0, 8).sum().toInt())
-    }
-
-    private fun peaks(a: FloatArray) = a.indices.count { i -> a[i] > 0f && a[i] > a.getOrElse(i - 1) { 0f } && a[i] >= a.getOrElse(i + 1) { 0f } }
-
-    @Test fun aSingleSpikeBecomesOneWideHump() {
-        val s = smoothHeat(FloatArray(160).also { it[80] = 1f }, 3f)
-        assertEquals(160, s.size)
-        assertEquals(80, s.indices.maxByOrNull { s[it] })
-        for (k in 1..6) {
-            assertTrue(s[80 + k] > 0f && s[80 + k] < s[80 + k - 1])
-            assertTrue(s[80 - k] > 0f && s[80 - k] < s[80 - k + 1])
-        }
-        assertEquals(1, peaks(s))
-    }
-
-    @Test fun twoCloseCommentsMergeIntoOneHump() {
-        val s = smoothHeat(
-            FloatArray(160).also {
-                it[78] = 1f
-                it[82] = 1f
-            },
-            3f,
-        )
-        assertEquals(1, peaks(s))
-        assertEquals(80, s.indices.maxByOrNull { s[it] })
-    }
-
-    @Test fun fewCommentsDrawNoCurve() {
-        assertNull(heatCurve(listOf(c("a", "0:10"), c("b", "0:20")), 100_000, 160))
-        assertEquals(160, heatCurve(listOf(c("a", "0:10"), c("b", "0:20"), c("c", "0:30")), 100_000, 160)?.size)
-        assertNull(heatCurve(listOf(c("a", "0:10"), c("b", "0:20"), c("l", "0:10 a\n0:20 b\n0:30 c")), 100_000, 160))
-    }
-
-    @Test fun theCurveScalesWithTheBar() {
-        val curve = heatCurve(listOf(c("a", "0:50"), c("b", "0:50"), c("c", "0:50")), 100_000, 160)!!
-        val peak = curve.max()
-        assertTrue(curve.count { it >= peak / 2 } >= 7)
     }
 
     @Test fun momentsGroupBySlotAtTheMostNamedTime() {

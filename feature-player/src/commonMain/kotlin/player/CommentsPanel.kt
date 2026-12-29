@@ -173,7 +173,7 @@ fun commentsModeLabel(m: CommentsMode) = when (m) {
     CommentsMode.OVERLAY -> PlayerRes.string.comments_overlay
 }
 
-/** The comments below the item for the seek bar's heat; their first page loads with the player, not only once the page scrolls to them. */
+/** The comments below the item for the seek bar's dots; their first page loads with the player, not only once the page scrolls to them. */
 @Composable
 fun rememberTimedBelow(comments: CommentsUi): List<Comment> {
     val state by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsStateWithLifecycle()

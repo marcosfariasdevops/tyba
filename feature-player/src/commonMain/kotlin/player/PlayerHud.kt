@@ -212,7 +212,7 @@ private const val GROUND_ALPHA = 0.92f
 @ReadOnlyComposable
 internal fun hudGround(): Color = MaterialTheme.colorScheme.surfaceContainer.let { if (LocalAccessibility.current.highContrast) it else it.copy(alpha = GROUND_ALPHA) }
 
-// why: a Surface would clip the seek bar's frames, moment cards and comment heat, which draw above the bar
+// why: a Surface would clip the seek bar's frames, moment cards, which draw above the bar
 @Composable
 internal fun Modifier.floats(shape: Shape): Modifier = background(hudGround(), shape).pointerHoverIcon(PointerIcon.Default).pointerInput(Unit) { detectTapGestures {} }
 

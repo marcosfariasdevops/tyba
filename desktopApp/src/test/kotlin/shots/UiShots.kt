@@ -898,7 +898,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             }
         }
         if (sizeName == "desktop") {
-            shot("player-seek-heat") { e ->
+            shot("player-seek-dots") { e ->
                 fcOpen(e, "up1", CommentsMode.PANEL, atTwo)
                 waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Comments"), useUnmergedTree = true).fetchSemanticsNodes().any { it.boundsInRoot.top > 400 } }
                 settle(1000)
