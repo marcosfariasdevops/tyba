@@ -1,0 +1,13 @@
+<resources>
+    <string name="onboarding_welcome_title">看的、听的、读的，尽在一个应用</string>
+    <string name="onboarding_no_account">无需账号</string>
+    <string name="onboarding_no_account_hint">打开即用。</string>
+    <string name="onboarding_no_algorithm">没有推荐算法</string>
+    <string name="onboarding_no_algorithm_hint">关注什么由你决定。</string>
+    <string name="onboarding_own_data">数据属于你自己</string>
+    <string name="onboarding_own_data_hint">只保存在你的设备上。</string>
+    <string name="onboarding_continue">继续</string>
+    <string name="onboarding_finish">完成</string>
+    <string name="onboarding_skip">跳过</string>
+    <string name="onboarding_step">第 %1$d 步，共 %2$d 步</string>
+</resources>

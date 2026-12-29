@@ -127,6 +127,27 @@ What AI translated says so wherever it shows, and the original is one press away
 - **`AdaptiveDialog`** (`ui-core/src/commonMain/kotlin/core/AdaptiveDialog.kt`): a dialog from medium, a bottom sheet on compact (Manage shelves keeps its own split). At most 560 dp tall (`DialogMaxHeight`), the body scrolls, title and actions pinned; a titled form with a pinned header and trailing buttons, and a custom-content form 560 dp wide. Every list and choice dialog uses it; none sets its own height. Material has no list dialog with a pinned header and body, so the app has exactly this one and `LanguagePicker`. The save-to-playlist dialog is a `BasicAlertDialog` (a three-column grid with its own title and search).
 - **`LanguagePicker`**, single or multiple choice, on `AdaptiveDialog`: each entry has the flag, the name in the app's language and the native name; a search field appears past 12 entries (name, native name without accents, or tag); picked languages first, then 20 common ones, then the rest by name; non-language choices (Auto, Off, Original, a source's default) above. Content pickers (audio, captions, titles global and per source, reading languages, a work's languages) offer every ISO 639-1 language plus pt-BR, pt-PT, es-419, zh-Hans and zh-Hant (`languageCovers`; es-la counts as es-419). Reading languages are one row opening a multiple-choice picker with the priority order (grip, Move up and Move down; the order rests while searching). App language lists only shipped translations. The player's machine-translation targets use the picker; its audio and subtitle track menus stay in the options surface.
 
+## The introduction
+
+A new library opens with the introduction (`FirstRunFlow` in `sharedUI/src/commonMain/kotlin/onboarding`), in place of the pages, the bar and the rail.
+
+- **Steps** are the lines of `FirstRunSteps`, each a page that scrolls by itself between the flow's bar and its button. The welcome says what Tyba is for, in a mosaic of the kinds of media, and what it does without: an account, a recommendation algorithm, and anyone else holding the data.
+- **Moving**: Continue goes to the next step, and reads Finish on the last. Back (the arrow, the system's, Escape or the mouse's) goes to the previous step. Skip leaves the whole introduction, from any step. The bar between them shows the step, once there is more than one.
+- **Layout**: the whole window on compact, where a swipe turns the page too; from medium a pane of at most 720 by 736 dp in the middle. The desktop's window buttons stay.
+- **Who sees it**: `FirstRunPref` (`device.firstRun`, on this device only, so neither a backup nor sync carries it). The first start-up decides it before it writes anything, in `decideFirstRun`: the introduction is due only when the library has no extension repository, none was removed and nothing is followed. Every start-up adds the official repository, so a library an earlier version used always has one or the mark that it was removed, and an update never shows the introduction. It stays due until it is finished or skipped, so an app closed in the middle opens with it again.
+- **Leaving** goes to the Feed after a step brought something in (`FirstRunPage.onImported`), else to Browse when an extension is installed, else to the Feed.
+- **Again**: Settings > About & diagnostics > First steps > See the introduction again. There, Back from the first step returns to Settings.
+- The app's shortcuts rest while it shows, and a dialog that a link opens and the player draw over it.
+
+```mermaid
+stateDiagram-v2
+    [*] --> UNDECIDED
+    UNDECIDED --> DUE: first start-up, new library
+    UNDECIDED --> SEEN: first start-up, library already used
+    DUE --> SEEN: finished or skipped
+    SEEN --> SEEN: seen again from Settings
+```
+
 ## Watch together
 
 The player and both readers offer **Watch together** in their overflow menus, and **Settings > Devices, sync & backup > Join a watch session** joins one by link. The invite sheet, the join dialogs, the session chip and the participants sheet are in [Using a session](watch-together.md#using-a-session).
@@ -148,7 +169,7 @@ Fourteen categories, one per intent, in four groups (App experience: 1 to 3; Con
 11. **Devices, sync & backup**: this device, paired devices, what syncs, connection; pages Backup and Import and export under Backup and files.
 12. **Network**: proxy and DNS-over-HTTPS; the WireGuard page, whose tile says whether the tunnel is on.
 13. **Privacy & security**: app lock and saved secrets, search privacy, and a link to the content rating in Content & languages.
-14. **About & diagnostics**: version, What's new, license, open source projects, diagnostics, source code.
+14. **About & diagnostics**: First steps (see [the introduction](#the-introduction) again); About: version, What's new, license, open source projects, diagnostics, source code.
 
 - On one pane (under 840 dp) the categories come first; on two panes the list, under the search bar, and the picked category's page sit side by side. The list shows a category's icon, name and what it holds. Crossing that width keeps the open page and its scroll; Back to the list returns to its scroll.
 - **Notifications, refresh, the Inbox and follows are four things**, each with its own words and its own effect. *Notifications*: New uploads (off by default) decides only whether a new item posts an OS notification, and Notify for picks channels while it is on. *Refresh*: Background refresh (on by default) turns the periodic refresh on or off, and Check every sets its 30 min to 12 h interval, disabled while it is off; neither depends on notifications. *Each follow*: the bell and Show in Inbox are choices of that follow, so the settings hold only a link to Subscriptions.

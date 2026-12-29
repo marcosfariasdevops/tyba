@@ -1,4 +1,7 @@
 <resources>
+    <string name="first_steps_title">入门</string>
+    <string name="first_steps_intro">重新查看介绍</string>
+    <string name="first_steps_intro_hint">逐步了解 Tyba 是什么以及如何开始</string>
     <string name="about_title">关于</string>
     <string name="settings_about_hint">版本、更新内容、许可证、诊断</string>
     <string name="about_changelog">更新内容</string>
