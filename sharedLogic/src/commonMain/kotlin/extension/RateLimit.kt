@@ -1,11 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.ktor.http.Url
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.Volatile
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.TimeSource
 
 public sealed interface RateLimit {
@@ -76,28 +82,60 @@ public class Pacer(private val now: () -> Long) {
     }
 }
 
-/** Calls an extension made and how many of them the server refused (429 or 503). */
-public data class CallCount(val calls: Int = 0, val refusals: Int = 0) {
-    public operator fun plus(o: CallCount): CallCount = CallCount(calls + o.calls, refusals + o.refusals)
+/**
+ * Calls an extension made: how many the server refused (429 or 503), how many failed (no answer, or a server error) and how long the
+ * answered ones took together.
+ */
+public data class CallCount(val calls: Int = 0, val refusals: Int = 0, val failures: Int = 0, val answerMillis: Long = 0) {
+    public operator fun plus(o: CallCount): CallCount = CallCount(calls + o.calls, refusals + o.refusals, failures + o.failures, answerMillis + o.answerMillis)
+
+    /** How long an answer took on average; null when none came. */
+    public val typicalAnswerMillis: Long? get() = (calls - failures).takeIf { it > 0 }?.let { answerMillis / it }
 }
 
 // why: one origin for the default clock, so timestamps from different pacers compare
 private val pacerOrigin = TimeSource.Monotonic.markNow()
 
 // why: runtimes are opened per call, so the pace lives here, one pacer per (extension, host, route), for the app's lifetime
-public class Pacers(private val now: () -> Long = { pacerOrigin.elapsedNow().inWholeMilliseconds }) {
+public class Pacers(internal val now: () -> Long = { pacerOrigin.elapsedNow().inWholeMilliseconds }) {
     private val map = concurrentMap<Pair<String, String>, Pacer>()
     private val counts = concurrentMap<String, CallCount>()
     private val locks = concurrentMap<String, Mutex>()
+    private val challenges = concurrentMap<String, Pair<ChallengeKind, String?>>()
+    private val version = MutableStateFlow(0L)
+
+    /** Moves each time a count or a challenge does, so a screen knows to read them again. */
+    public val changes: StateFlow<Long> = version.asStateFlow()
 
     public fun of(extensionId: String, host: String, route: String? = null): Pacer = map.getOrCreate(extensionId to (route?.let { "$host via $it" } ?: host)) { Pacer(now) }
 
     // why: runtimes open per call, so the per-extension WebView lock lives here with the pace
     internal fun extensionLock(extensionId: String): Mutex = locks.getOrCreate(extensionId) { Mutex() }
 
-    internal fun count(extensionId: String, refused: Boolean) {
-        counts.mergeValue(extensionId, CallCount(1, if (refused) 1 else 0), CallCount::plus)
+    internal fun count(extensionId: String, call: CallCount) {
+        counts.mergeValue(extensionId, call, CallCount::plus)
+        version.update { it + 1 }
     }
+
+    /** What [extensionId]'s server asks the person to do in a browser before it answers again; null when nothing. */
+    public fun challenge(extensionId: String): ChallengeKind? = challenges[extensionId]?.first
+
+    /** The page that asked for it, where the browser should open; null when unknown. */
+    public fun challengeUrl(extensionId: String): String? = challenges[extensionId]?.second
+
+    /** Notes that [extensionId] was asked for a check or a sign-in, or with a null [kind] that it answers again. */
+    public fun challenged(extensionId: String, kind: ChallengeKind?, url: String? = null) {
+        val asked = kind?.let { it to url }
+        if (asked == challenges[extensionId]) return
+        if (asked == null) challenges.remove(extensionId) else challenges[extensionId] = asked
+        version.update { it + 1 }
+    }
+
+    /** The calls counted for [extensionId] since the last drain, without starting the count again. */
+    public fun pending(extensionId: String): CallCount = counts[extensionId] ?: CallCount()
+
+    /** The extensions with calls counted since the last drain. */
+    public fun counted(): Set<String> = counts.keys.toSet()
 
     /** The calls counted for [extensionId] since the last drain; the count starts again from zero. */
     public fun drain(extensionId: String): CallCount = counts.remove(extensionId) ?: CallCount()
@@ -122,17 +160,27 @@ public class RateLimitedHttp(
     private val route: suspend () -> String? = { null },
 ) : HttpFetcher {
     override suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse {
-        if (limit == RateLimit.Off) return inner.fetchWithoutRedirects(request).also { pacers.count(extensionId, it.refused()) }
+        if (limit == RateLimit.Off) return counted(request)
         val host = Url(request.url).host.lowercase()
         val pacer = pacers.of(extensionId, host, route())
         var attempt = 0
         while (true) {
             pacer.acquire(limit, host)
-            val res = inner.fetchWithoutRedirects(request)
-            pacers.count(extensionId, res.refused())
+            val res = counted(request)
             val wait = pacer.waitAskedBy(limit, res) ?: return res
             // why: only Auto retries, and only a short wait, so a call still fits the 30 s call timeout; only a safe method, since a POST may already have taken effect
             if (limit != RateLimit.Auto || !request.method.isRetryable() || attempt++ >= RETRIES || wait > MAX_RETRY_WAIT_MILLIS) return res
         }
+    }
+
+    private suspend fun counted(request: HttpRequest): HttpResponse {
+        val start = pacers.now()
+        val res = runCatchingExceptions { inner.fetchWithoutRedirects(request) }
+            .onFailure { pacers.count(extensionId, CallCount(calls = 1, failures = 1)) }
+            .getOrThrow()
+        val refused = res.refused()
+        val failed = !refused && res.status >= 500
+        pacers.count(extensionId, CallCount(1, if (refused) 1 else 0, if (failed) 1 else 0, if (failed) 0 else pacers.now() - start))
+        return res
     }
 }

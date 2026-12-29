@@ -45,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_installed_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_manual_section
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_repos_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.health_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_reading_section
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_titles_section
@@ -185,6 +186,7 @@ enum class SettingsSection(val category: SettingsCategory, val title: StringReso
 
     // why: the first section of a category is the page that opens with it, so the entry page (the search trigger) comes first and each sub-page after it
     SEARCH_KEYS(SettingsCategory.SOURCES, CoreRes.string.search_keys_title),
+    HEALTH(SettingsCategory.SOURCES, CoreRes.string.health_title),
     INSTALLED(SettingsCategory.SOURCES, CoreRes.string.ext_installed_title),
     SOURCE_ORDER(SettingsCategory.SOURCES, CoreRes.string.source_order_title),
     REPOS(SettingsCategory.SOURCES, CoreRes.string.ext_repos_title),

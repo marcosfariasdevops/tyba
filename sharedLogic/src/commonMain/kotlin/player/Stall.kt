@@ -50,6 +50,16 @@ internal fun stallLimit(waits: List<Long>, floor: Long, ceiling: Long): Long = (
 // why: a slow source is one for this device's network, so it neither syncs nor goes into backups
 internal fun waitsPref(source: String): Pref<String> = stringPref("device.player.waits.$source", PrefScope.DEVICE)
 
+/** The waits of a source's recent playbacks that ended well, and the limit they give it; [slow] when that is over the shortest one. */
+public data class VideoWaits(val waits: List<Long>, val limitMillis: Long) {
+    val slow: Boolean get() = limitMillis > STALL_MILLIS
+}
+
+public suspend fun PrefStore.videoWaits(source: String): VideoWaits {
+    val waits = prefValue(waitsPref(source)).split(',').mapNotNull { it.toLongOrNull() }
+    return VideoWaits(waits, stallLimit(waits, STALL_MILLIS, LONGEST_STALL_MILLIS))
+}
+
 /**
  * How long each source may keep a playback waiting. A source that is slow but works is not cut off at the shortest limit: the waits that
  * ended well are kept, and one that did stall gets the longest limit when it is retried, which is how a slow one is learned.
