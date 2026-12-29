@@ -33,7 +33,7 @@ jobs:
             libs=$(sed -n 's/^TYBA_MPV_LIBS = //p; s/^TYBA_MPV_FRAMEWORKS = //p; s/^TYBA_MPV_SYSTEM = //p' iosApp/Tyba/libmpv.xcconfig | sed "s#\$(SRCROOT)#iosApp#g; s#\$(PLATFORM_NAME)#$sdk#g" | tr -d '"')
             flags=; for l in $libs; do flags="$flags -Xlinker $l"; done
             xcrun --sdk $sdk swiftc -O -target $2 -import-objc-header trial/bridge.h -I iosApp/build/translation/$sdk/include -Xcc -IiosApp/build/translation/$sdk/include \
-              trial/main.swift trial/LinkedTinyTranslate.swift -L iosApp/build/libmpv/$sdk -L $3 $flags -Xlinker -ltybatranslation -Xlinker -dead_strip -Xlinker -weak_framework -Xlinker OpenGLES -o $4 2>&1 | tail -40
+              trial/main.swift trial/LinkedTinyTranslate.swift -L iosApp/build/libmpv/$sdk -L $3 $flags -Xlinker -ltybatranslation -Xlinker -dead_strip -Xlinker -framework -Xlinker UIKit -Xlinker -weak_framework -Xlinker OpenGLES -o $4 2>&1 | tail -40
             ls -l $4
           }
           one() { # <sdk> <target>: one object that shows only the app's calls
