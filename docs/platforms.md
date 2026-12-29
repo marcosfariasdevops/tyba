@@ -104,7 +104,7 @@ While something plays or a chapter is open, the playback keep-awake setting hold
 | System | Through | Permission |
 |---|---|---|
 | Android | `AudioRecord`, which converts by itself | `RECORD_AUDIO`; the microphone is not a required feature |
-| Desktop | Java Sound; a card without 16 kHz mono opens at 48 or 44.1 kHz and `VoiceResampler` converts | macOS asks when the microphone first opens (`NSMicrophoneUsageDescription`, `desktopApp/build.gradle.kts`) and gives silence until the answer; Windows has switches in its settings; on Linux the Flatpak's PulseAudio socket carries it, with no question |
+| Desktop | Java Sound; a card without 16 kHz mono opens at 48 or 44.1 kHz and `VoiceResampler` converts | macOS asks when the microphone first opens (`NSMicrophoneUsageDescription` in `desktopApp/build.gradle.kts`, and `packaging/macos/tyba.entitlements`) and gives silence until the answer; Windows has switches in its settings; on Linux the Flatpak's PulseAudio socket carries it, with no question |
 | iOS | `AVAudioEngine`, converted by `VoiceResampler`; a video that plays goes on | `NSMicrophoneUsageDescription` |
 
 ## Known limits
