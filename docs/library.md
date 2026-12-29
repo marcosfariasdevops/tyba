@@ -236,3 +236,17 @@ Translation history shows the original and translated text, language pair, sourc
 The provider in use also turns the description of a new list into its rules (`AiAssistant`, `DescribedRules.kt`), only when the user presses the button for it. The request counts toward the same daily budget and usage; the sentence and the answer are not kept. It holds the sentence, the kinds of rule with the media, statuses and scores they take, and the current year; never a title, a tag, a genre of the library or the name of the list. The answer is not trusted: it must be a JSON object, a genre or a tag counts only if a work that the content gate lets show has it, and whatever else no rule holds is left out and named in the dialog. Nothing is saved until the user creates the list.
 
 The screens reach all of this through four interfaces of `sharedLogic/src/commonMain/kotlin/translation`: `AiAssistant` (one request that is no translation), `TranslationProviders` (the saved providers, their keys, consent, test and health), `TranslationHistories` (the entries, their filters and the saved text) and `TranslationUsage` (the requests of today and of up to 90 days before, by provider and model). `testing` has a fake of each of the last three.
+
+### Models on this device
+
+`DeviceModels` (`sharedLogic/src/commonMain/kotlin/translation/device/DeviceModels.kt`) keeps the files that translation on this device loads. A pair of languages needs five: the core, which every pair shares, one file for each of the two languages, one that reads the source and one that writes the target. English to Portuguese is 46.7 MB to download. Nothing is fetched until the person asks, and only what is missing.
+
+- **Addresses.** Each file is asked of the app's own release `translation-models-1` ([platforms](platforms.md)), then of its author's repository at a pinned commit, through the app's network and its proxy or tunnel.
+- **Check.** Each file must have the size and the SHA-256 in `ModelManifest.kt`. One that does not is deleted, and the next address is asked. A file is unpacked and gets its final name only after the check, so what has its name is ready to load. The manifest and the folder go by one release: a version of the app with other models needs them fetched again, and deletes the old ones at its first download or import.
+- **Going on.** One pair is fetched at a time, on whatever screen the person is. A download that stopped goes on from the same byte the next time; cancelling deletes the file it was at, unless another download goes on from it, and keeps those that arrived whole.
+- **Metered connections.** The download does not start, or stops halfway, unless the person allows it for that download.
+- **Problems** have one of four reasons: the connection is metered, the download stopped, the file does not match, or the device could not store it.
+- **Import.** A file the person picks goes through the same check, and its content says which file it is, so its name does not matter. It has to be the packed `.ttpack.gz`; an unpacked one is refused.
+- **Removal** goes by language, and the core goes with the last one.
+
+The files are beside the books in the app's data folder, in no backup: iOS is told to leave the folder out of iCloud's, and Android's is off for the whole app.

@@ -35,7 +35,8 @@ internal class HttpStatusException(message: String, val status: Int, val retryAf
 /** The file on this device could not be written, which asking the server again would not mend. */
 internal class LocalFileException(message: String?, cause: Throwable?) : IOException(message, cause)
 
-private inline fun <T> onDisk(block: () -> T): T = try {
+/** [block]'s result, with an IOException of it as a [LocalFileException]. */
+internal inline fun <T> onDisk(block: () -> T): T = try {
     block()
 } catch (e: IOException) {
     throw LocalFileException(e.message, e)
