@@ -42,4 +42,7 @@ public fun optionalStringPref(key: String, scope: PrefScope): Pref<String?> = Pr
 
 public inline fun <reified E : Enum<E>> enumPref(key: String, scope: PrefScope, default: E): Pref<E> = Pref(key, scope, default, { it.name }) { v -> enumValues<E>().firstOrNull { it.name == v } }
 
+/** A set of [E], stored as its names; a name an older or newer version stored is left out. */
+public inline fun <reified E : Enum<E>> enumSetPref(key: String, scope: PrefScope): Pref<Set<E>> = Pref(key, scope, emptySet(), { set -> set.joinToString(",") { it.name } }) { v -> enumValues<E>().filter { it.name in v.split(",") }.toSet() }
+
 public val Pref<*>.deviceOnly: Boolean get() = scope == PrefScope.DEVICE

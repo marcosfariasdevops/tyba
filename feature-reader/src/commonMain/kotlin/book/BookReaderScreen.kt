@@ -781,7 +781,7 @@ private fun BookReaderReady(
             }
         }
         TapZonesOverlay(zonesHint, prefs.zones, tapMode)
-        Box(Modifier.matchParentSize().padding(end = beside)) { ReaderPlayer(player, rememberPref(actions.prefs, ReaderPlayerTuckPref), chrome) }
+        Box(Modifier.matchParentSize().padding(end = beside)) { ReaderPlayer(player, rememberPref(actions.prefs, ReaderPlayerTuckPref), chrome, teach = !zonesHint.visible) }
         if (searchOpen) {
             BookSearch(
                 doc,

@@ -350,6 +350,8 @@ private fun ReaderChapter(
                 { info = true },
                 stringResource(terms.entry.titleRes()),
                 openChapters,
+                // why: the tap-zones overlay is a hint of its own, and only one is on screen
+                teach = !zonesHint.visible,
             ) { panel = ComicPanel.SETTINGS.takeIf { it != panel } }
 
             load is ChapterLoad.Unsupported -> Centered { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(ReaderRes.string.reader_cannot_open)) }
@@ -428,6 +430,7 @@ private fun Pages(
     openInfo: () -> Unit,
     chaptersLabel: String,
     openChapters: (() -> Unit)?,
+    teach: Boolean,
     openSettings: () -> Unit,
 ) {
     val actions = player.platform.pageActions
@@ -756,7 +759,7 @@ private fun Pages(
                 PageProgress(slider, sliderMax, count, rtl, spread, pagesAt) { s -> moves.go(pagesAt(s).first) }
             }
         }
-        Box(Modifier.matchParentSize().padding(end = beside)) { ReaderPlayer(player, rememberPref(prefs, ReaderPlayerTuckPref), chrome) }
+        Box(Modifier.matchParentSize().padding(end = beside)) { ReaderPlayer(player, rememberPref(prefs, ReaderPlayerTuckPref), chrome, teach) }
     }
 }
 

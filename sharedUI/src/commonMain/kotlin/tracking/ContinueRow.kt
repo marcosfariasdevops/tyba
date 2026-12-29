@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.Hint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.WorkInfo
@@ -51,7 +52,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.workInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AiMarked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardIndicator
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HintTip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalHints
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
@@ -69,6 +72,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyMeta
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_continue
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_continue_after
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_continue_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_continue_hint_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import org.jetbrains.compose.resources.stringResource
@@ -84,6 +89,7 @@ internal val ContinueItem.id: String get() = work?.let { "work/${it.source}/${it
 @Composable
 internal fun ContinueRow(items: List<ContinueItem>, covers: Map<Pair<String, String>, KeptImage>, blurred: (ContinueItem) -> Boolean, info: (ContinueItem) -> WorkInfo, opening: String?, inset: Dp, onContinue: (ContinueItem) -> Unit) {
     val row = rememberLazyListState()
+    val hints = LocalHints.current
     Column(
         Modifier.testTag("continue-row").layout { measurable, constraints ->
             val over = inset.roundToPx()
@@ -99,7 +105,10 @@ internal fun ContinueRow(items: List<ContinueItem>, covers: Map<Pair<String, Str
             HorizontalScrollFrame(row) {
                 LazyRow(state = row, contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(cardGap())) {
                     items(items, key = { it.id }) { c ->
-                        ContinueCard(c, c.work?.let { covers[it.source to it.seriesId] }, blurred(c), info(c), opening == c.id, Modifier.width(width)) { onContinue(c) }
+                        ContinueCard(c, c.work?.let { covers[it.source to it.seriesId] }, blurred(c), info(c), opening == c.id, c.id == items.first().id, Modifier.width(width)) {
+                            hints?.close(Hint.LIBRARY_CONTINUE)
+                            onContinue(c)
+                        }
                     }
                 }
             }
@@ -109,7 +118,7 @@ internal fun ContinueRow(items: List<ContinueItem>, covers: Map<Pair<String, Str
 
 /** One card: the work's poster, or the item's own square art, then its name, where it stopped, how far that is and the button that goes on, which a tap anywhere on the card does too. */
 @Composable
-private fun ContinueCard(c: ContinueItem, custom: KeptImage?, blurred: Boolean, info: WorkInfo, opening: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ContinueCard(c: ContinueItem, custom: KeptImage?, blurred: Boolean, info: WorkInfo, opening: Boolean, teaches: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val work = c.work
     val name = if (work == null) rememberCardText(remember(c.last) { c.last.toPlayItem() }, c.last.title) else rememberSavedText(work, info, blurred)
     val title = name.title
@@ -154,10 +163,13 @@ private fun ContinueCard(c: ContinueItem, custom: KeptImage?, blurred: Boolean, 
                 }
             }
             // why: the card is the one control for a keyboard and a screen reader, since the button does the same
-            Box(Modifier.clearAndSetSemantics { testTag = "continue-action" }) {
-                Tip(stringResource(Res.string.tracking_continue)) {
-                    FilledTonalIconButton(onClick, Modifier.focusProperties { canFocus = false }) {
-                        Icon(if (c.last.type.readable) Icons.AutoMirrored.Outlined.MenuBook else Icons.Outlined.PlayArrow, null)
+            // why: the first card alone, so the row has one hint
+            HintTip(Hint.LIBRARY_CONTINUE, stringResource(Res.string.tracking_continue_hint_title), stringResource(Res.string.tracking_continue_hint), enabled = teaches) {
+                Box(Modifier.clearAndSetSemantics { testTag = "continue-action" }) {
+                    Tip(stringResource(Res.string.tracking_continue)) {
+                        FilledTonalIconButton(onClick, Modifier.focusProperties { canFocus = false }) {
+                            Icon(if (c.last.type.readable) Icons.AutoMirrored.Outlined.MenuBook else Icons.Outlined.PlayArrow, null)
+                        }
                     }
                 }
             }

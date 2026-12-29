@@ -2,4 +2,6 @@
     <string name="reader_player_show">显示播放器</string>
     <string name="reader_player_tuck">收起播放器</string>
     <string name="reader_player_toolbar">正在播放：%1$s</string>
+    <string name="reader_player_hint_title">声音在这里继续播放</string>
+    <string name="reader_player_hint">点按封面打开播放器。向一侧拖动可将它收到屏幕边缘。</string>
 </resources>

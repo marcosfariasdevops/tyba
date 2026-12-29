@@ -137,7 +137,7 @@ A new library opens with the introduction (`FirstRunFlow` in `sharedUI/src/commo
 - **Layout**: the whole window on compact, where a swipe turns the page too; from medium a pane of at most 720 by 736 dp in the middle. The desktop's window buttons stay.
 - **Who sees it**: `FirstRunPref` (`device.firstRun`, on this device only, so neither a backup nor sync carries it). The first start-up decides it before it writes anything, in `decideFirstRun`: the introduction is due only when the library has no extension repository, none was removed and nothing is followed. Every start-up adds the official repository, so a library an earlier version used always has one or the mark that it was removed, and an update never shows the introduction. It stays due until it is finished or skipped, so an app closed in the middle opens with it again. The step stays when the window changes size, and after the app lock or picture-in-picture.
 - **Leaving** goes to the Feed after a step brought something in (`FirstRunPage.onImported`), else to Browse when an extension is installed, else to the Feed.
-- **Again**: Settings > About & diagnostics > First steps > See the introduction again. There, Back from the first step returns to Settings.
+- **Again**: Settings > About & diagnostics > First steps > See the introduction again. There, Back from the first step returns to Settings. The same group brings back the [one-time hints](#one-time-hints).
 - The app's shortcuts and the mouse's forward button rest while it shows, and a dialog that a link opens and the player draw over it. A page that opens meanwhile (a torrent added from its link, the tray's devices) takes its place, and it counts as seen.
 
 ```mermaid
@@ -166,6 +166,35 @@ stateDiagram-v2
     Installed --> SetUp: your server
 ```
 
+## One-time hints
+
+A feature is taught where it is used, not up front: a Material rich tooltip by its control (`HintTip` in `ui-core`), with Got it.
+
+| Hint | Control | Shows when |
+|---|---|---|
+| Filters and groups | the Feed's filter button | the Feed has follows |
+| Pick up where you left off | the first Continue card of a list of saved works | there is something to continue |
+| The sound goes on here | the reader's floating player | the tap-zones overlay is not up |
+
+- At most one is on screen (`HintHost`). It goes on Got it, a tap elsewhere, Back, a press of its control or leaving the page, and counts as seen as soon as it shows.
+- A hint of the pages waits while a reader, the player or the media viewer covers them, and the reader's waits while the player is over the reader.
+- What was shown is `HintsSeenPref` (`device.hintsSeen`, on this device only). **Show the hints again** in Settings > About & diagnostics > First steps empties it.
+- Keep the list short: a new one is a value of `Hint`.
+
+## Asking for notifications
+
+Android 13+ shows no notification without `POST_NOTIFICATIONS`. It is not asked at start-up or in the introduction, but when something first notifies (`notificationNeeds` in `sharedLogic`):
+
+| Reason | What happens |
+|---|---|
+| New uploads | New uploads is turned on, or, while it is on, something is followed or a bell is set to always |
+| Download | a download runs |
+| Sync | Keep this device reachable is turned on |
+
+The app first says why in a sheet on a phone, a dialog on a wider window (`NotificationRationale`): Allow notifications opens Android's question, Not now does not. Either refusal leaves the action running and says so in a snackbar whose Settings button opens Notifications & refresh. Each reason is given once per device (`device.notify.asked`), and waits while the introduction or the app lock is up. There the Android notifications row allows it later: Allow asks again, or opens the system's settings once Android no longer asks.
+
+The other runtime permissions are asked from a press that needs them: the camera when the scanner opens, location from the Wi-Fi name button.
+
 ## Watch together
 
 The player and both readers offer **Watch together** in their overflow menus, and **Settings > Devices, sync & backup > Join a watch session** joins one by link. The invite sheet, the join dialogs, the session chip and the participants sheet are in [Using a session](watch-together.md#using-a-session).
@@ -187,11 +216,11 @@ Fourteen categories, one per intent, in four groups (App experience: 1 to 3; Con
 11. **Devices, sync & backup**: this device, paired devices, what syncs, connection; pages Backup and Import and export under Backup and files.
 12. **Network**: proxy and DNS-over-HTTPS; the WireGuard page, whose tile says whether the tunnel is on.
 13. **Privacy & security**: app lock and saved secrets, search privacy, and a link to the content rating in Content & languages.
-14. **About & diagnostics**: First steps (see [the introduction](#the-introduction) again); About: version, What's new, license, open source projects, diagnostics, source code.
+14. **About & diagnostics**: First steps (see [the introduction](#the-introduction) again, show the [hints](#one-time-hints) again); About: version, What's new, license, open source projects, diagnostics, source code.
 
 - On one pane (under 840 dp) the categories come first; on two panes the list, under the search bar, and the picked category's page sit side by side. The list shows a category's icon, name and what it holds. Crossing that width keeps the open page and its scroll; Back to the list returns to its scroll.
 - **Notifications, refresh, the Inbox and follows are four things**, each with its own words and its own effect. *Notifications*: New uploads (off by default) decides only whether a new item posts an OS notification, and Notify for picks channels while it is on. *Refresh*: Background refresh (on by default) turns the periodic refresh on or off, and Check every sets its 30 min to 12 h interval, disabled while it is off; neither depends on notifications. *Each follow*: the bell and Show in Inbox are choices of that follow, so the settings hold only a link to Subscriptions.
-- **What the system allows** is said where it matters, from `BackgroundReach` (Android), `SystemChecks` (iOS) and `LocalDesktopNotifications` (desktop). Android: a row says whether notifications are allowed or not, with a button to the system's settings, and Battery limits says whether checks run on time, can be delayed or are stopped by a restriction (`BackgroundLimit`), with the way to lift it. iOS: with New uploads on, a note says when notifications are not allowed; with Background refresh on, another says that iOS decides when it runs, or that it is off for the app; each leads to the system's settings where the person can allow it there. With New uploads on and Background refresh off, a note says that only a refresh that finishes while the person is away from the app can notify. Desktop: with New uploads on, a note says when no notification service answers on the session bus, so notifications come only from the tray icon of a hidden window, or not at all; with Background refresh on, another says when closing the window ends the checks.
+- **What the system allows** is said where it matters, from `BackgroundReach` (Android), `SystemChecks` (iOS) and `LocalDesktopNotifications` (desktop). Android: a row says whether notifications are allowed or not, with Allow while the permission is missing ([asking](#asking-for-notifications)) and a button to the system's settings otherwise, and Battery limits says whether checks run on time, can be delayed or are stopped by a restriction (`BackgroundLimit`), with the way to lift it. iOS: with New uploads on, a note says when notifications are not allowed; with Background refresh on, another says that iOS decides when it runs, or that it is off for the app; each leads to the system's settings where the person can allow it there. With New uploads on and Background refresh off, a note says that only a refresh that finishes while the person is away from the app can notify. Desktop: with New uploads on, a note says when no notification service answers on the session bus, so notifications come only from the tray icon of a hidden window, or not at all; with Background refresh on, another says when closing the window ends the checks.
 - **Global policies and a view's own choice**: Hide finished in Recent (`feed.hideWatched`) is where the Feed's list starts, unless a saved view holds its own choice; the Feed's filter editor says below its switch whether the view is the same as Settings or differs, and never writes the setting. The Hide switches and hidden words hold in Recent and the Inbox alike, and a view's filters never bring back what they hide; a note above them says so.
 - A page is a column of at most 720 dp of **groups** (`SettingsGroup`): each row its own tile, 2 dp apart, the group's outer corners 20 dp and the inner ones 4 dp. A row that opens a page or a dialog ends in a chevron (`OpensIcon`); an icon starts a row only when it stands for a thing (an extension, a device).
 - **Theme** shows each choice in the colors it gives the app, with the palette and the color correction in force (`ThemePicker`): four cards in a row, two by two when narrow. High contrast is stored apart (`HighContrastPref`, synced, while the mode and the palette stay on the device): picking it keeps the mode, picking a mode turns it off on every device, and a line under the cards says so.

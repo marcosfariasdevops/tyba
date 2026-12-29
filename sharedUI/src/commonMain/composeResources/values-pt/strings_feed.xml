@@ -135,4 +135,6 @@
         <item quantity="one">%1$d grupo com itens mais antigos em Pendentes</item>
         <item quantity="other">%1$d grupos com itens mais antigos em Pendentes</item>
     </plurals>
+    <string name="feed_filters_hint_title">Filtros e grupos</string>
+    <string name="feed_filters_hint">Veja só um tipo, uma fonte ou um grupo seu, e salve a combinação.</string>
 </resources>

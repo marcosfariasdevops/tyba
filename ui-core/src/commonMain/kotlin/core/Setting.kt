@@ -353,6 +353,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_start_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.firewall_search_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.firewall_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.first_steps_hints
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.first_steps_hints_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.first_steps_intro
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.first_steps_intro_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_brightness
@@ -534,6 +536,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_autoplay
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_diagnostics
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_doh
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_first_steps_hints
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_hidden_words
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_hide_finished
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_keep_awake
@@ -993,6 +996,7 @@ class Setting private constructor(
         val shortcutsResetAll = add(SettingsSection.SHORTCUTS, CoreRes.string.shortcuts_reset_all, CoreRes.string.shortcuts_reset_all_hint, scope = ShortcutsPref.scope)
 
         val firstStepsIntro = add(SettingsSection.FIRST_STEPS, CoreRes.string.first_steps_intro, CoreRes.string.first_steps_intro_hint, scope = PrefScope.DEVICE)
+        val firstStepsHints = add(SettingsSection.FIRST_STEPS, CoreRes.string.first_steps_hints, CoreRes.string.first_steps_hints_hint, scope = PrefScope.DEVICE, words = CoreRes.string.settings_words_first_steps_hints)
         val aboutChangelog = add(SettingsSection.ABOUT, CoreRes.string.about_changelog, CoreRes.string.about_changelog_hint, words = CoreRes.string.settings_words_changelog)
         val aboutLicense = add(SettingsSection.ABOUT, CoreRes.string.about_license, CoreRes.string.about_license_hint)
         val aboutLibraries = add(SettingsSection.ABOUT, CoreRes.string.about_libraries, CoreRes.string.about_libraries_hint)
