@@ -101,6 +101,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.StoredDeviceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.StoredVoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.ListedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkRepository
@@ -130,6 +132,7 @@ public val repositoryModule: Module get() = module {
     single<TranslationUsage> { StoredTranslationUsage(get(), get(), get(Clock)) }
     single<AiAssistant> { StoredAiAssistant(get(), get()) }
     single<DeviceModels> { StoredDeviceModels(get(MediaHttpClient), get(), modelsFolder("translation-models"), get(BackgroundScope), get(IoDispatcher)) }
+    single<VoiceModels> { StoredVoiceModels(get(MediaHttpClient), get(), modelsFolder("voice-models"), get(BackgroundScope), get(IoDispatcher)) }
     single { MetadataTranslator(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<HistoryRepository> {
         RoomHistoryRepository(
