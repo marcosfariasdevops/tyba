@@ -254,11 +254,12 @@ private val OneLineBar = 1000.dp
 private val TightBar = 480.dp
 
 /**
- * The Feed destination (docs/ui.md): [viewModel]'s Recent and Inbox, and Upcoming, the release calendar beside them, which keeps a state of its own. An item's tap and a
+ * The Feed destination (docs/ui.md): Recent and the Inbox, and Upcoming, the release calendar beside them, which keeps a state of its own. An item's tap and a
  * copy's Play on go to [onPlay].
  */
 @Composable
-internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}, viewModel: FeedViewModel = koinViewModel()) {
+internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}) {
+    val viewModel: FeedViewModel = koinViewModel()
     val mode by viewModel.shownMode.collectAsStateWithLifecycle()
     val pending by viewModel.inboxBadge.collectAsStateWithLifecycle(0)
     val nav = LocalShell.current.nav
@@ -268,25 +269,26 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val modes: @Composable () -> Unit = { FeedModeButtons(mode, pending, viewModel::selectMode, focus) }
     val held = rememberSaveableStateHolder()
     if (mode == FeedMode.UPCOMING) {
-        held.SaveableStateProvider("upcoming") { UpcomingScreen(koinViewModel<UpcomingViewModel>(), onPlay, onOpenSubscriptions, modifier, modes) }
+        held.SaveableStateProvider("upcoming") { UpcomingScreen(onPlay, onOpenSubscriptions, modifier, modes = modes) }
     } else {
-        held.SaveableStateProvider("lists") { FeedLists(onPlay, onOpenSubscriptions, onSearchSources, viewModel, pending, modifier, modes) }
+        held.SaveableStateProvider("lists") { FeedLists(onPlay, onOpenSubscriptions, onSearchSources, modifier, modes = modes) }
     }
 }
 
-/** Recent and the Inbox: the subscriptions' items by day, filtered by the media chips, the filter editor and the search, beside the Inbox of [pending] groups, all [viewModel]'s. */
+/** Recent and the Inbox: the subscriptions' items by day, filtered by the media chips, the filter editor and the search, beside the Inbox, all [viewModel]'s. Their bar starts with [modes]. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-private fun FeedLists(
+internal fun FeedLists(
     onPlay: (PlayItem) -> Unit,
     onOpenSubscriptions: () -> Unit,
     onSearchSources: (String) -> Unit,
-    viewModel: FeedViewModel,
-    pending: Int,
     modifier: Modifier = Modifier,
+    // why: the destination's ViewModel again, from the same owner
+    viewModel: FeedViewModel = koinViewModel(),
     modes: @Composable () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val pending by viewModel.inboxBadge.collectAsStateWithLifecycle(0)
     val failures by viewModel.failures.collectAsStateWithLifecycle()
     val extensions = koinInject<ExtensionRepository>()
     val device = koinInject<DeviceState>()

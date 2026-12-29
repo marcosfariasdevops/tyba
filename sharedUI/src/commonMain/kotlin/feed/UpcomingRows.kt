@@ -262,6 +262,19 @@ internal fun groupedShape(index: Int, count: Int): Shape {
 @ReadOnlyComposable
 internal fun datesBeside(width: Dp): Boolean = width >= BESIDE_WIDTH * LocalDensity.current.fontScale
 
+/** What the label of a row tells: when a release is expected, or what became of one that came out. */
+private sealed interface RowLabel {
+    data class When(val release: Expected, val dated: Boolean) : RowLabel
+
+    data class State(val release: Released) : RowLabel
+}
+
+@Composable
+private fun RowPill(label: RowLabel) = when (label) {
+    is RowLabel.When -> WhenPill(label.release, label.dated)
+    is RowLabel.State -> StatePill(label.release)
+}
+
 @Composable
 private fun ReleaseRow(
     title: String,
@@ -270,13 +283,13 @@ private fun ReleaseRow(
     cover: ReleaseCover,
     shape: Shape,
     beside: Boolean,
+    label: RowLabel,
     onClick: () -> Unit,
     tag: String,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     slot: Boolean = true,
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
-    pill: @Composable () -> Unit,
 ) {
     val row: @Composable (Modifier) -> Unit = { context ->
         Surface(
@@ -291,9 +304,9 @@ private fun ReleaseRow(
                 Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                     GatedTitle(title, blurred, MaterialTheme.typography.titleMedium)
                     MaskedText(line, blurred = false, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                    if (!beside) Box(Modifier.padding(top = Spacing.xs)) { pill() }
+                    if (!beside) Box(Modifier.padding(top = Spacing.xs)) { RowPill(label) }
                 }
-                if (beside) pill()
+                if (beside) RowPill(label)
                 if (beside && menu != null) OverflowAction(items = menu)
             }
         }
@@ -319,13 +332,14 @@ internal fun ExpectedRow(release: Expected, look: UpcomingLook, events: Upcoming
         remember(release, look.art) { release.cover(look.art) },
         shape,
         beside,
+        RowLabel.When(release, dated),
         { events.onOpen(release) },
         "upcoming-expected-${follow.source}/${follow.creatorId}/${release.occurrence.date}",
         modifier,
         selected,
         slot,
         menu = { close -> ReleaseMenu(release, look, events, close) },
-    ) { WhenPill(release, dated) }
+    )
 }
 
 @Composable
@@ -370,11 +384,12 @@ internal fun ReleasedRow(release: Released, look: UpcomingLook, events: Upcoming
         remember(release, look.art) { release.cover(look.art) },
         shape,
         beside,
+        RowLabel.State(release),
         { events.onPlay(item) },
         "upcoming-released-${item.source}/${item.itemId}",
         modifier,
         slot = slot,
-    ) { StatePill(release) }
+    )
 }
 
 /** The one row of the [count] follows that post about every day, which lists them while [open]. */

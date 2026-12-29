@@ -50,6 +50,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedMonthDay
@@ -116,6 +118,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.AppliedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.AppliedFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterState
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetPanel
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
@@ -162,9 +165,12 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 private const val SKELETON_GROUPS = 3
 private const val TAG = "upcoming"
@@ -178,12 +184,13 @@ private val FilterInBar = 600.dp
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-internal fun UpcomingScreen(viewModel: UpcomingViewModel, onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, modes: @Composable () -> Unit) {
+internal fun UpcomingScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, viewModel: UpcomingViewModel = koinViewModel(), modes: @Composable () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val shell = LocalShell.current
     val nav = shell.nav
     val expanded = shell.window.atLeastExpanded
-    val events = rememberUpcomingEvents(viewModel, onPlay)
+    val actions = remember(viewModel) { viewModel.actions() }
+    val events = rememberUpcomingEvents(actions, onPlay)
     val look = remember(state.sources, state.art, state.newUploads) { UpcomingLook(state.sources.installed.orEmpty(), state.art, state.newUploads) }
     val name = rememberFacetNames(look.installed)
     val filtersOpen = state.filters.draft != null
@@ -202,7 +209,7 @@ internal fun UpcomingScreen(viewModel: UpcomingViewModel, onPlay: (PlayItem) -> 
         modifier.fillMaxSize().background(if (beside) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface),
         main = {
             Surface(Modifier.fillMaxSize(), shape = paneShape) {
-                UpcomingMain(viewModel, state, look, events, name, aside.takeIf { expanded }, onOpenSubscriptions, modes)
+                UpcomingMain(actions, state, look, events, name, aside.takeIf { expanded }, onOpenSubscriptions, modes)
             }
         },
         side = {
@@ -231,22 +238,43 @@ internal fun UpcomingScreen(viewModel: UpcomingViewModel, onPlay: (PlayItem) -> 
     }
 }
 
+/** What the list, the month and their bar do through [viewModel], and the words of its search. */
+@Stable
+private class UpcomingActions(private val viewModel: UpcomingViewModel) {
+    val query: String get() = viewModel.query
+    val filters: FacetFilters = viewModel.filters
+    val hiddenBy: Flow<HiddenBy?> = viewModel.hiddenBy
+    val search: (String) -> Unit = viewModel::search
+    val show: (UpcomingView) -> Unit = viewModel::show
+    val turn: (Int) -> Unit = viewModel::turn
+    val showToday: () -> Unit = viewModel::showToday
+    val pickDay: (LocalDate) -> Unit = viewModel::pickDay
+    val open: (Expected) -> Unit = viewModel::open
+    val setNotify: (Subscription, Boolean) -> Unit = viewModel::setNotify
+    val setShown: (Subscription, Boolean) -> Unit = viewModel::setShown
+    val clearFilters: () -> Unit = viewModel::clearFilters
+    val showEverything: () -> Unit = viewModel::showEverything
+    val turnSfwOff: () -> Unit = viewModel::turnSfwOff
+}
+
+private fun UpcomingViewModel.actions() = UpcomingActions(this)
+
 @Composable
-private fun rememberUpcomingEvents(viewModel: UpcomingViewModel, onPlay: (PlayItem) -> Unit): UpcomingEvents {
+private fun rememberUpcomingEvents(actions: UpcomingActions, onPlay: (PlayItem) -> Unit): UpcomingEvents {
     val nav = LocalShell.current.nav
     val notices = LocalNotices.current
     val hidden = stringResource(Res.string.feed_upcoming_hidden_done)
     val undo = stringResource(CoreRes.string.player_undo)
-    return remember(viewModel, onPlay, nav, notices, hidden, undo) {
+    return remember(actions, onPlay, nav, notices, hidden, undo) {
         UpcomingEvents(
-            onOpen = viewModel::open,
+            onOpen = actions.open,
             onPlay = { onPlay(it.toPlayItem()) },
             onWork = nav::openSubscription,
-            onNotify = viewModel::setNotify,
+            onNotify = actions.setNotify,
             onNotifySettings = { nav.openSettings(SettingsSection.NOTIFICATIONS) },
             onHide = { follow ->
-                viewModel.setShown(follow, false)
-                notices.showLatest("upcoming-hidden", hidden, undo) { viewModel.setShown(follow, true) }
+                actions.setShown(follow, false)
+                notices.showLatest("upcoming-hidden", hidden, undo) { actions.setShown(follow, true) }
             },
         )
     }
@@ -294,7 +322,7 @@ private fun FilterSwitch(label: String, on: Boolean, tag: String, onSet: (Boolea
 
 @Composable
 private fun UpcomingMain(
-    viewModel: UpcomingViewModel,
+    actions: UpcomingActions,
     state: UpcomingUiState,
     look: UpcomingLook,
     events: UpcomingEvents,
@@ -305,14 +333,14 @@ private fun UpcomingMain(
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val width = maxWidth
     val margin = LocalShell.current.window.windowMargin
-    val search = rememberBarSearch(viewModel.query, viewModel::search)
+    val search = rememberBarSearch(actions.query, actions.search)
     val searching = rememberSearchToggle(search)
     val scroll = rememberBarScroll(if (searching.open) BarKind.Search else BarKind.Small, FeedRoute)
     val chips = state.narrowing.let { if (it.quickFamily == null) it else it.clear(FacetKind.MEDIA) }
     val names = (chips.included.values + chips.excluded.values).flatten().associateWith { name(it) }
     val applied = chips.summary { names.getValue(it) }.map { AppliedFilter(it.value, it.value.slug, it.label, it.polarity == Polarity.EXCLUDE) }
     val filterInBar = width >= FilterInBar
-    val filterAction: @Composable () -> Unit = { FilterAction(applied.size, state.filters.draft != null, TAG, viewModel.filters::toggleEditor) }
+    val filterAction: @Composable () -> Unit = { FilterAction(applied.size, state.filters.draft != null, TAG, actions.filters::toggleEditor) }
     var showHidden by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         AppBar(
@@ -325,13 +353,13 @@ private fun UpcomingMain(
                         Box(Modifier.weight(1f)) {
                             val families = state.filters.offers[FacetKind.MEDIA].orEmpty().mapNotNull { it.family }
                             if (families.isNotEmpty()) {
-                                MediaChips(families, state.filters.picks.quickFamily, custom = FacetKind.MEDIA in chips.included || FacetKind.MEDIA in chips.excluded, TAG, viewModel.filters::pickMedia, viewModel.filters::toggleEditor, shownMedia = chips.shownMedia, startMargin = margin)
+                                MediaChips(families, state.filters.picks.quickFamily, custom = FacetKind.MEDIA in chips.included || FacetKind.MEDIA in chips.excluded, TAG, actions.filters::pickMedia, actions.filters::toggleEditor, shownMedia = chips.shownMedia, startMargin = margin)
                             }
                         }
-                        ViewButtons(state.view, viewModel::show)
+                        ViewButtons(state.view, actions.show)
                         if (!filterInBar) filterAction()
                     }
-                    AppliedFilters(applied, TAG, viewModel.filters::remove, viewModel::clearFilters)
+                    AppliedFilters(applied, TAG, actions.filters::remove, actions.clearFilters)
                 }
             },
             search = search.spec(stringResource(Res.string.feed_upcoming_search), toggle = searching),
@@ -351,14 +379,14 @@ private fun UpcomingMain(
         Box(Modifier.fillMaxSize().barScroll(scroll)) {
             when {
                 state.following == false -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
-                state.view == UpcomingView.MONTH -> MonthPage(viewModel, state, look, events, width)
+                state.view == UpcomingView.MONTH -> MonthPage(actions, state, look, events, width)
                 state.calendar == null -> AgendaSkeleton(margin, datesBeside(width))
-                state.agenda.isEmpty() -> NothingUpcoming(viewModel, applied.isNotEmpty() || state.filters.picks.quickFamily != null)
+                state.agenda.isEmpty() -> NothingUpcoming(actions, applied.isNotEmpty() || state.filters.picks.quickFamily != null)
                 else -> Agenda(state, look, events, datesBeside(width - margin * 2), margin, selected)
             }
         }
     }
-    if (showHidden) HiddenDialog(state.hidden, look.installed, { viewModel.setShown(it, true) }) { showHidden = false }
+    if (showHidden) HiddenDialog(state.hidden, look.installed, { actions.setShown(it, true) }) { showHidden = false }
 }
 
 /** The agenda or the month, as two connected icon buttons. */
@@ -445,28 +473,28 @@ private fun AgendaSkeleton(margin: Dp, beside: Boolean) {
 
 /** Why the agenda has nothing: the search, the filters, the content gate, or nothing that has a date yet. */
 @Composable
-private fun NothingUpcoming(viewModel: UpcomingViewModel, narrowed: Boolean) {
-    val searched = viewModel.query.trim()
+private fun NothingUpcoming(actions: UpcomingActions, narrowed: Boolean) {
+    val searched = actions.query.trim()
     when {
         searched.isNotEmpty() -> EmptyState(Icons.Default.Search, stringResource(Res.string.feed_upcoming_search_empty, searched))
 
-        narrowed -> NoMatchState(Icons.Default.FilterList, viewModel::showEverything)
+        narrowed -> NoMatchState(Icons.Default.FilterList, actions.showEverything)
 
-        else -> GateOrEmpty(viewModel.hiddenBy.collectAsStateWithLifecycle(null).value, viewModel::turnSfwOff) {
+        else -> GateOrEmpty(actions.hiddenBy.collectAsStateWithLifecycle(null).value, actions.turnSfwOff) {
             EmptyState(Icons.Outlined.CalendarMonth, stringResource(Res.string.feed_upcoming_empty), title = stringResource(Res.string.feed_upcoming_empty_title))
         }
     }
 }
 
 @Composable
-private fun MonthPage(viewModel: UpcomingViewModel, state: UpcomingUiState, look: UpcomingLook, events: UpcomingEvents, width: Dp) {
+private fun MonthPage(actions: UpcomingActions, state: UpcomingUiState, look: UpcomingLook, events: UpcomingEvents, width: Dp) {
     val window = LocalShell.current.window
     val margin = window.windowMargin
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = margin, end = margin, bottom = Spacing.xl)) {
-            MonthBar(state, viewModel::turn, viewModel::showToday, Modifier.padding(vertical = Spacing.xs))
-            MonthGrid(state, width - margin * 2, viewModel::pickDay)
+            MonthBar(state, actions.turn, actions.showToday, Modifier.padding(vertical = Spacing.xs))
+            MonthGrid(state, width - margin * 2, actions.pickDay)
             if (!window.atLeastExpanded) {
                 ReleaseHeading(weekdayDate(state.day))
                 DayReleases(state, look, events, datesBeside(width - margin * 2), slot = true)
