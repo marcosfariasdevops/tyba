@@ -50,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -268,6 +269,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -374,6 +376,17 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         restore = { Navigator(navState, overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::of)) },
                     ),
                 ) { Navigator(navState, overlays) }
+                val intro = koinViewModel<FirstRunViewModel>()
+                val introOpen by intro.open.collectAsStateWithLifecycle()
+                val introReopened by intro.reopened.collectAsStateWithLifecycle()
+                val introStep by intro.step.collectAsStateWithLifecycle()
+                // why: the introduction stands in place of the pages, so one that opens meanwhile (an added torrent, the tray, a notice) takes its place instead of opening unseen
+                // why: above the lock, since a request that waited for the unlock moves the pages before the introduction is back
+                LaunchedEffect(introOpen) {
+                    if (!introOpen) return@LaunchedEffect
+                    snapshotFlow { navState.moves }.drop(1).first()
+                    intro.putAway()
+                }
                 // why: ADR 0012, a tray request or a notice that arrives while locked waits for the unlock instead of being dropped
                 var pairFromTray by remember { mutableStateOf(false) }
                 val untilShown: suspend () -> Unit = { lock?.state?.first { it == LockState.OPEN } }
@@ -453,9 +466,6 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     Diagnostics.mark("screen $screen")
                     onDispose {}
                 }
-                val intro = koinViewModel<FirstRunViewModel>()
-                val introOpen by intro.open.collectAsStateWithLifecycle()
-                val introReopened by intro.reopened.collectAsStateWithLifecycle()
                 val inSettings = navigator.inSettings
                 var showHelp by remember { mutableStateOf(false) }
                 var typing by remember { mutableStateOf(false) }
@@ -472,7 +482,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val request = pairLink?.collectAsStateWithLifecycle()?.value
                 if (pairLink != null && request != null) {
                     DisposableEffect(request) {
-                        navigator.openSettings(SettingsSection.PAIRED_DEVICES)
+                        // why: the dialog alone answers the link, so a new device that is being paired keeps its introduction
+                        if (!introOpen) navigator.openSettings(SettingsSection.PAIRED_DEVICES)
                         onDispose {}
                     }
                     val pairing by pairingUi.uiState.collectAsStateWithLifecycle()
@@ -494,7 +505,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
 
                 // why: ADR 0013, one filter at the window root so images and the video drawn in Compose are corrected too
                 Box(
-                    modifier.fillMaxSize().mouseNavigation(navigator).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
+                    modifier.fillMaxSize().mouseNavigation(navigator, forward = !introOpen).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
                         // why: a focused field or an open player panel may be taking text, so only the Ctrl shortcuts act there; the player owns plain keys while it is expanded
                         // why: the introduction stands in place of the pages, so a shortcut would move what nobody sees
                         if (KeyRecording.active || introOpen) return@onPreviewKeyEvent false
@@ -645,7 +656,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         // why: in place of the pages rather than over them, so neither the keyboard nor a screen reader reaches what it covers; their saved state is held above
                         if (introOpen) {
-                            FirstRunFlow(FirstRunEvents(onLeave = { intro.leave(navigator::select) }, onImported = intro::imported, onClose = if (introReopened) intro::close else null))
+                            FirstRunFlow(FirstRunEvents(onLeave = { intro.leave(navigator::select) }, onImported = intro::imported, onClose = if (introReopened) intro::close else null, onStep = intro::turned), step = introStep)
                         } else {
                             NavigationSuiteScaffold(
                                 navigationItems = {

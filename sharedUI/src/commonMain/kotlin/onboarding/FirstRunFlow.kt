@@ -31,7 +31,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -55,12 +59,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_skip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_step
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** What the introduction tells the app: [onLeave] when it is finished or skipped, [onImported] when a step brought something in, and [onClose] for Back from the first step, null where there is nowhere to go back to. */
+/** What the introduction tells the app: [onLeave] when it is finished or skipped, [onImported] when a step brought something in, [onClose] for Back from the first step, null where there is nowhere to go back to, and [onStep] when it turns to a step. */
 @Immutable
-internal class FirstRunEvents(val onLeave: () -> Unit, val onImported: () -> Unit, val onClose: (() -> Unit)? = null)
+internal class FirstRunEvents(val onLeave: () -> Unit, val onImported: () -> Unit, val onClose: (() -> Unit)? = null, val onStep: (Int) -> Unit = {})
 
 /** What a step draws with: whether it sits in the [wide] pane rather than on a phone's whole window, and [onImported] to say it brought something in. */
 @Immutable
@@ -77,9 +82,14 @@ internal val FirstRunSteps: List<FirstRunStep> = listOf(
 // why: the approved frame's pane, which a taller window leaves in the middle
 private val PaneHeight = 736.dp
 
-/** The introduction over the whole app (docs/ui.md): [steps] one after the other, on the whole of a compact window and in a pane in the middle of a wider one. */
+/** The introduction over the whole app (docs/ui.md): [steps] one after the other, on the whole of a compact window and in a pane in the middle of a wider one. It opens at [step]. */
 @Composable
-internal fun FirstRunFlow(events: FirstRunEvents, modifier: Modifier = Modifier, steps: List<FirstRunStep> = FirstRunSteps) {
+internal fun FirstRunFlow(events: FirstRunEvents, modifier: Modifier = Modifier, step: Int = 0, steps: List<FirstRunStep> = FirstRunSteps) {
+    // why: above the two layouts, so a window that changes size stays at its step, also in the middle of a turn
+    val pager = rememberPagerState(step.coerceIn(steps.indices)) { steps.size }
+    val scope = rememberCoroutineScope()
+    val onStep by rememberUpdatedState(events.onStep)
+    LaunchedEffect(pager) { snapshotFlow { pager.targetPage }.collect { onStep(it) } }
     val window = LocalShell.current.window
     val wide = window.atLeastMedium
     val c = MaterialTheme.colorScheme
@@ -90,19 +100,17 @@ internal fun FirstRunFlow(events: FirstRunEvents, modifier: Modifier = Modifier,
                 // why: a phone held sideways is this wide too, and has no height to spare
                 val margin = if (window.windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)) Spacing.xl else Spacing.sm
                 Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(margin), Alignment.Center) {
-                    Surface(Modifier.widthIn(max = Sizes.formMax).heightIn(max = PaneHeight).fillMaxSize(), shape = MaterialTheme.shapes.extraLarge) { Steps(events, steps, wide = true) }
+                    Surface(Modifier.widthIn(max = Sizes.formMax).heightIn(max = PaneHeight).fillMaxSize(), shape = MaterialTheme.shapes.extraLarge) { Steps(events, steps, pager, scope, wide = true) }
                 }
             } else {
-                Steps(events, steps, wide = false, Modifier.weight(1f))
+                Steps(events, steps, pager, scope, wide = false, Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun Steps(events: FirstRunEvents, steps: List<FirstRunStep>, wide: Boolean, modifier: Modifier = Modifier) {
-    val pager = rememberPagerState { steps.size }
-    val scope = rememberCoroutineScope()
+private fun Steps(events: FirstRunEvents, steps: List<FirstRunStep>, pager: PagerState, scope: CoroutineScope, wide: Boolean, modifier: Modifier = Modifier) {
     val reduce = reduceMotion()
     val turn: (Int) -> Unit = { to -> scope.launch { if (reduce) pager.scrollToPage(to) else pager.animateScrollToPage(to) } }
     // why: the target, not the page still sliding away, so the bar and the button say where a press already led, and a second press goes on from there

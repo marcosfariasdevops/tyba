@@ -134,17 +134,17 @@ A new library opens with the introduction (`FirstRunFlow` in `sharedUI/src/commo
 - **Steps** are the lines of `FirstRunSteps`, each a page that scrolls by itself between the flow's bar and its button. The welcome says what Tyba is for, in a mosaic of the kinds of media, and what it does without: an account, a recommendation algorithm, and anyone else holding the data.
 - **Moving**: Continue goes to the next step, and reads Finish on the last. Back (the arrow, the system's, Escape or the mouse's) goes to the previous step. Skip leaves the whole introduction, from any step. The bar between them shows the step, once there is more than one.
 - **Layout**: the whole window on compact, where a swipe turns the page too; from medium a pane of at most 720 by 736 dp in the middle. The desktop's window buttons stay.
-- **Who sees it**: `FirstRunPref` (`device.firstRun`, on this device only, so neither a backup nor sync carries it). The first start-up decides it before it writes anything, in `decideFirstRun`: the introduction is due only when the library has no extension repository, none was removed and nothing is followed. Every start-up adds the official repository, so a library an earlier version used always has one or the mark that it was removed, and an update never shows the introduction. It stays due until it is finished or skipped, so an app closed in the middle opens with it again.
+- **Who sees it**: `FirstRunPref` (`device.firstRun`, on this device only, so neither a backup nor sync carries it). The first start-up decides it before it writes anything, in `decideFirstRun`: the introduction is due only when the library has no extension repository, none was removed and nothing is followed. Every start-up adds the official repository, so a library an earlier version used always has one or the mark that it was removed, and an update never shows the introduction. It stays due until it is finished or skipped, so an app closed in the middle opens with it again. The step stays when the window changes size, and after the app lock or picture-in-picture.
 - **Leaving** goes to the Feed after a step brought something in (`FirstRunPage.onImported`), else to Browse when an extension is installed, else to the Feed.
 - **Again**: Settings > About & diagnostics > First steps > See the introduction again. There, Back from the first step returns to Settings.
-- The app's shortcuts rest while it shows, and a dialog that a link opens and the player draw over it.
+- The app's shortcuts and the mouse's forward button rest while it shows, and a dialog that a link opens and the player draw over it. A page that opens meanwhile (a torrent added from its link, the tray's devices) takes its place, and it counts as seen.
 
 ```mermaid
 stateDiagram-v2
     [*] --> UNDECIDED
     UNDECIDED --> DUE: first start-up, new library
     UNDECIDED --> SEEN: first start-up, library already used
-    DUE --> SEEN: finished or skipped
+    DUE --> SEEN: finished, skipped or left for a page that opened
     SEEN --> SEEN: seen again from Settings
 ```
 

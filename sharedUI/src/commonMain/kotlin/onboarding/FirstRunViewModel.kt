@@ -30,6 +30,14 @@ internal class FirstRunViewModel(
     val open: StateFlow<Boolean> = combine(due, reopened) { state, again -> state == FirstRun.DUE || again }
         .stateIn(viewModelScope, SharingStarted.Eagerly, due.value == FirstRun.DUE || reopened.value)
 
+    /** The step showing, kept here since the flow leaves the composition while the app is locked or in picture-in-picture. */
+    val step: StateFlow<Int> = handle.getStateFlow(STEP, 0)
+
+    /** The person turned to [step]. */
+    fun turned(step: Int) {
+        handle[STEP] = step
+    }
+
     /** Shows it again, from Settings. */
     fun reopen() {
         handle[REOPENED] = true
@@ -38,6 +46,12 @@ internal class FirstRunViewModel(
     /** Puts it away without going anywhere: Back to the Settings that opened it. */
     fun close() {
         handle[REOPENED] = false
+        handle[STEP] = 0
+    }
+
+    /** Puts it away for good without going anywhere, as a page the person asked for opened in the meantime. */
+    fun putAway() {
+        viewModelScope.launch { seen() }
     }
 
     /** A step brought something in from outside, which the Feed shows. */
@@ -50,14 +64,19 @@ internal class FirstRunViewModel(
         viewModelScope.launch {
             val imported = handle.get<Boolean>(IMPORTED) == true
             land(if (!imported && extensions.installed().first().isNotEmpty()) Destination.Browse else Destination.Feed)
-            handle[IMPORTED] = false
-            prefs.set(FirstRunPref, FirstRun.SEEN)
-            close()
+            seen()
         }
+    }
+
+    private suspend fun seen() {
+        handle[IMPORTED] = false
+        prefs.set(FirstRunPref, FirstRun.SEEN)
+        close()
     }
 
     private companion object {
         const val REOPENED = "reopened"
         const val IMPORTED = "imported"
+        const val STEP = "step"
     }
 }
