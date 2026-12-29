@@ -38,6 +38,12 @@ class AndroidWebViewHelpersTest {
         assertEquals(emptyList(), parseCookieHeader("a=1", ""))
     }
 
+    @Test fun aLoadHandsOnWhatThePageSaidOfTheScript() {
+        val result = pageLoadResult(WebViewPagePayload(html = "<p>", scriptError = "boom"), "https://example.org/", emptyList(), "UA/1")
+        assertEquals("boom", result.scriptError)
+        assertEquals("<p>", result.html)
+    }
+
     @Test fun unquoteHelperHandlesJsonStrings() {
         assertNull(unquoteEvalResult(null))
         assertNull(unquoteEvalResult("null"))

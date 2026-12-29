@@ -46,6 +46,20 @@ class WebViewDiagnosticsTest {
         }
     }
 
+    // why: a load says nothing about being signed in, since a sign-in wall is not looked for on it
+    @Test fun aWebViewLoadKeepsANotedSignInAndClearsANotedCheck() = runTest {
+        val ext = extension("""await webview.load("https://example.org/app"); return { items: [] };""")
+        val pacers = Pacers { 0 }
+        ExtensionRuntime.load(ext, { error("unused") }, MemoryStore(), webView = backend(WebViewResult(url = "https://example.org/app")), webViewProxies = proxies, pacers = pacers).use { rt ->
+            pacers.challenged(ext.manifest.id, ChallengeKind.SIGN_IN, "https://example.org/login")
+            rt.search("q")
+            assertEquals(ChallengeKind.SIGN_IN, pacers.challenge(ext.manifest.id))
+            pacers.challenged(ext.manifest.id, ChallengeKind.VERIFY, "https://example.org/app")
+            rt.search("q")
+            assertNull(pacers.challenge(ext.manifest.id))
+        }
+    }
+
     @Test fun theScriptGetsItsErrorTheResponseHeadersAndTheInitScriptReachesTheBackend() = runTest {
         val result = WebViewResult(
             url = "https://example.org/app",

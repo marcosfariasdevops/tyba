@@ -104,7 +104,7 @@ class WebViewScriptsTest {
     @Test fun aPageIsReadyOnItsSelectorOrOnABrowserCheckThatStaysInQuickJs() = runTest {
         val js = quickJs()
         try {
-            js.evaluate<Any?>("globalThis.__now = 0; Date.now = () => __now; globalThis.__found = null; globalThis.document = { querySelector: () => __found, getElementById: () => null };", "prelude.js")
+            js.evaluate<Any?>("globalThis.__now = 0; Date.now = () => __now; globalThis.__found = null; globalThis.document = { querySelector: (s) => s === "#player" ? __found : null };", "prelude.js")
             val ready = webViewPageReadyScript("#player", checkMillis = 10_000)
             assertEquals("false", js.evalString("String($ready)"))
             js.evaluate<Any?>("globalThis._cf_chl_opt = {};", "check.js")
