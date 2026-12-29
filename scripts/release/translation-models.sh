@@ -29,15 +29,16 @@ if ! gh release view "$tag" >/dev/null 2>&1; then
     gh release create "$tag" --prerelease --latest=false --title "On-device translation models" --notes \
         "Model files that Tyba downloads to translate on the device, not a version of the app. TinyTranslate (https://github.com/dkaraush/tinytranslate, commit $commit), Apache-2.0, unchanged."
 fi
-gh release view "$tag" --json assets --jq '.assets[] | select(.state == "uploaded") | "\(.name) \(.size)"' > "$work/published"
+# why: a release still empty of assets is read the same way, and GitHub gives each finished asset the SHA-256 of its bytes
+gh api "repos/$GH_REPO/releases/tags/$tag" --jq '.assets[] | select(.state == "uploaded") | "\(.name) \(.digest)"' > "$work/published"
 
 set -- "$work/upstream/LICENSE"
 ! grep -q '^LICENSE ' "$work/published" || set --
-while read -r name size _; do
+while read -r name _ sha; do
     published=$(awk -v n="$name" '$1 == n { print $2 }' "$work/published")
     if [ -z "$published" ]; then
         set -- "$@" "$work/upstream/models/$name"
-    elif [ "$published" -ne "$size" ]; then
+    elif [ "$published" != "sha256:$sha" ]; then
         echo "$tag already holds another $name; publish new models under a new release name" >&2
         exit 1
     fi

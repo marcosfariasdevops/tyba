@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device
 
 /**
  * The model files of on-device translation: TinyTranslate's (Apache-2.0) at the pinned commit, one line each with the file name, its size
- * in bytes and its SHA-256. A file that does not match its line is never loaded. `scripts/release/translation-models.sh` reads these
+ * in bytes and its SHA-256. The app accepts a downloaded file only when it matches its line. `scripts/release/translation-models.sh` reads these
  * lines to publish the same files, so a new model means new lines here and a new [MODEL_RELEASE].
  */
 internal const val MODEL_COMMIT = "7a5531ca12c0712394664dd7dc9f94d888c9a6c5"
