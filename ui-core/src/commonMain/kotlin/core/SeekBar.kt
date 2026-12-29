@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -67,7 +65,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.heatCurve
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_seek_state
@@ -90,12 +87,18 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-private val HEAT_HEIGHT = 38.dp
-private val HEAT_REACH = 12.dp
-private const val HEAT_BINS = 160
-private const val HEAT_SLOTS = 120
-private const val HEAT_MILLIS = 150
-private const val HEAT_PLAYED_ALPHA = 0.55f
+/** A comment moment's dot: how far above the track's middle it sits, its size, and the size under the pointer. */
+private val DOT_LIFT = 12.dp
+private val DOT_RADIUS = 2.5.dp
+private val DOT_RADIUS_NEAR = 4.5.dp
+
+/** The least room between two dots, and the most dots a bar draws. */
+private val DOT_GAP = 8.dp
+private const val DOTS_MAX = 120
+private const val DOT_ALPHA = 0.85f
+
+/** How close to a dot, along the bar, the pointer opens its comments. */
+private val MOMENT_REACH = 12.dp
 private val CARD_MAX_WIDTH = 320.dp
 private val FRAME_WIDTH = 160.dp
 private val FRAME_MAX_HEIGHT = 120.dp
@@ -149,7 +152,7 @@ fun nearestMoment(moments: List<CommentMoment>, fraction: Float, widthPx: Float,
 private fun MomentCard(moment: CommentMoment, fraction: Float, widthPx: Int, modifier: Modifier = Modifier, source: String? = null) {
     val density = LocalDensity.current
     val maxWidth = with(density) { CARD_MAX_WIDTH.roundToPx() }
-    val lift = with(density) { (HEAT_HEIGHT - 10.dp).roundToPx() }
+    val lift = with(density) { 4.dp.roundToPx() }
     Surface(
         modifier.testTag("seek-moment").layout { measurable, constraints ->
             // why: the bar is 32 dp tall; the card opens above it and takes the height its comments need
@@ -252,7 +255,7 @@ fun SeekBar(
     compact: Boolean = false,
     segmentColors: Map<SegmentCategory, Long> = emptyMap(),
     marks: List<Long> = emptyList(),
-    /** The item's comments: while the bar is hovered or dragged, the times they name rise out of the track as a heat curve. Ignored when [compact]. */
+    /** The item's comments: each moment of the video they name is a dot above the track, and hovering or dragging near one shows its comments. Ignored when [compact]. */
     comments: List<Comment> = emptyList(),
     /** Frames of the buffered part: hovering or dragging over a buffered time shows its frame above the label. Ignored when [compact]. */
     preview: SeekPreview<ImageBitmap>? = null,
@@ -278,6 +281,7 @@ fun SeekBar(
     val inactive = LocalContentColor.current.copy(alpha = 0.28f)
     val buffered = LocalContentColor.current.copy(alpha = 0.52f)
     val played = MaterialTheme.colorScheme.primary
+    val dotColor = LocalContentColor.current.copy(alpha = DOT_ALPHA)
     val markColor = MaterialTheme.colorScheme.tertiary
     val loopColor = MaterialTheme.colorScheme.secondary
     val desc = stringResource(CoreRes.string.seekbar_description)
@@ -285,13 +289,10 @@ fun SeekBar(
 
     val accessibility = LocalAccessibility.current
     val density = LocalDensity.current
-    val reachPx = with(density) { HEAT_REACH.toPx() }
-    val heat = remember(comments, end, compact, enabled) {
-        if (compact || !enabled) null else heatCurve(comments, end, HEAT_BINS)
-    }
-    val moments = remember(comments, end, compact, enabled) { if (compact || !enabled) emptyList() else commentMoments(comments, end, HEAT_SLOTS) }
-    val using = dragFraction != null || hoverFraction != null
-    val rise by animateFloatAsState(if (using && (heat != null || moments.isNotEmpty())) 1f else 0f, tween(if (accessibility.reduceMotion) 0 else HEAT_MILLIS), label = "seek heat")
+    val reachPx = with(density) { MOMENT_REACH.toPx() }
+    // why: a narrow bar holds fewer dots, so that they stay dots and do not run into a line
+    val slots = (widthPx / with(density) { DOT_GAP.toPx() }).toInt().coerceAtMost(DOTS_MAX)
+    val moments = remember(comments, end, compact, enabled, slots) { if (compact || !enabled) emptyList() else commentMoments(comments, end, slots) }
     fun near(f: Float, widthPx: Float) = nearestMoment(moments, f, widthPx, reachPx, ::frac)
 
     val gestures = if (compact) {
@@ -311,7 +312,7 @@ fun SeekBar(
         }
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
             .pointerInput(enabled, moments) {
-                // why: a mouse that sees the heat clicks near a peak to land on it; a touch tap has no heat shown, so it lands where it hit
+                // why: a mouse shows which dot it is near, so its click lands on that moment; a finger has no hover, so its tap lands where it hit
                 if (enabled) {
                     detectTapGestures {
                         val f = it.x / size.width
@@ -359,30 +360,6 @@ fun SeekBar(
             val hover = dragFraction ?: hoverFraction
             val spans = if (enabled) chapterSpans(chapters.map { frac((it.startSeconds * 1000).toLong()) }) else listOf(0f to 1f)
             val gapPx = 4.dp.toPx()
-            // why: the curve stands on the track's resting top edge and is drawn first, so the track covers its foot and the heat grows out of it
-            if (heat != null && rise > 0.001f) {
-                val top = maxOf(1f, heat.max())
-                val step = w / (heat.size - 1)
-                val base = size.height / 2 - trackHeight.toPx() / 2
-                val amp = HEAT_HEIGHT.toPx() * rise
-                val curve = Path().apply {
-                    moveTo(0f, base)
-                    // why: each bin is a control point and the midpoints are the knots, so the curve is smooth with no corner per bin
-                    for (i in heat.indices) {
-                        val x = i * step
-                        val y = base - heat[i] / top * amp
-                        if (i == heat.size - 1) {
-                            quadraticTo(x, y, x, y)
-                        } else {
-                            quadraticTo(x, y, (x + (i + 1) * step) / 2, (y + base - heat[i + 1] / top * amp) / 2)
-                        }
-                    }
-                    lineTo(w, base)
-                    close()
-                }
-                drawPath(curve, inactive.copy(alpha = inactive.alpha * rise))
-                clipRect(0f, -HEAT_HEIGHT.toPx() - 2.dp.toPx(), shown * w, size.height) { drawPath(curve, played.copy(alpha = HEAT_PLAYED_ALPHA * rise)) }
-            }
             val drawTrack: DrawScope.() -> Unit = {
                 spans.forEachIndexed { i, (a, b) ->
                     // why: the chapter playing stands out from the others, and the hovered one grows, so the span a click lands in is plain before it is clicked
@@ -451,6 +428,13 @@ fun SeekBar(
                     drawRoundRect(markColor, Offset(x - 1.5.dp.toPx(), size.height / 2 - 7.dp.toPx()), Size(3.dp.toPx(), 14.dp.toPx()), CornerRadius(1.5.dp.toPx()))
                 }
             }
+            // why: over the bookmarks and under the handle, and empty on a compact or disabled bar
+            val pointedMoment = hover?.let { near(it, w) }
+            moments.forEach {
+                val radius = (if (it === pointedMoment) DOT_RADIUS_NEAR else DOT_RADIUS).toPx()
+                val x = (frac(it.ms) * w).coerceIn(radius, (w - radius).coerceAtLeast(radius))
+                drawCircle(if (it === pointedMoment) played else dotColor, radius, Offset(x, size.height / 2 - DOT_LIFT.toPx()))
+            }
             if (enabled && !compact) {
                 val handle = (if (large) HANDLE_LARGE else HANDLE).toSize()
                 // why: kept whole at both ends of the bar
@@ -466,7 +450,7 @@ fun SeekBar(
         }
         val noFrame = remember { MutableStateFlow<ImageBitmap?>(null) }
         val frame by (preview?.frame ?: noFrame).collectAsStateWithLifecycle()
-        val card = if (d != null && rise > 0.5f) near(d, widthPx.toFloat()) else null
+        val card = d?.let { near(it, widthPx.toFloat()) }
         if (card != null && widthPx > 0) {
             MomentCard(card, frac(card.ms), widthPx, Modifier.align(Alignment.TopStart), source)
         } else if (d != null && widthPx > 0) {

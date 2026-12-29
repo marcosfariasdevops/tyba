@@ -38,10 +38,10 @@ class NearestMomentTest {
 }
 
 @OptIn(ExperimentalTestApi::class)
-class SeekHeatTest : UiTest() {
+class SeekMomentTest : UiTest() {
     private val comments = listOf(Comment("a", "best part 0:50", CreatorRef("UC1", "@alice"), likes = 3))
 
-    @Test fun hoveringNearAPeakShowsItsComments() = runComposeUiTest {
+    @Test fun hoveringNearADotShowsItsComments() = runComposeUiTest {
         setContent { TestHost(testGraph()) { SeekBar(0, 100_000, 0, emptyList(), emptyList(), {}, Modifier.width(400.dp), comments = comments) } }
         onNodeWithContentDescription("Seek bar").performMouseInput { moveTo(center) }
         waitUntil { runCatching { onNodeWithTag("seek-moment").assertExists() }.isSuccess }
@@ -50,7 +50,7 @@ class SeekHeatTest : UiTest() {
         onNodeWithText("best part 0:50").assertExists()
     }
 
-    @Test fun awayFromAPeakItKeepsTheTimeLabel() = runComposeUiTest {
+    @Test fun awayFromADotItKeepsTheTimeLabel() = runComposeUiTest {
         setContent { TestHost(testGraph()) { SeekBar(0, 100_000, 0, emptyList(), emptyList(), {}, Modifier.width(400.dp), comments = comments) } }
         onNodeWithContentDescription("Seek bar").performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(40f, 10f)) }
         waitForIdle()
@@ -58,7 +58,7 @@ class SeekHeatTest : UiTest() {
         onNodeWithText("0:10").assertExists()
     }
 
-    @Test fun aCompactBarHasNoHeat() = runComposeUiTest {
+    @Test fun aCompactBarHasNoMoments() = runComposeUiTest {
         setContent { TestHost(testGraph()) { SeekBar(0, 100_000, 0, emptyList(), emptyList(), {}, Modifier.width(400.dp), compact = true, comments = comments) } }
         waitForIdle()
         onNodeWithTag("seek-moment").assertDoesNotExist()
