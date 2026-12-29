@@ -173,9 +173,10 @@ public interface SeriesRepository {
 
     /**
      * A chapter's page images: the downloaded pages first (file URIs, ADR 0010) unless [forDownload], else from the cache while fresh
-     * (docs/network.md, [ReusePagesPref]), else from the source and stored. Throws [PagesUnsupported] for a source without `pages`.
+     * (docs/network.md, [ReusePagesPref]), else from the source and stored. [fresh] and [forDownload] skip the cache and replace it, since a
+     * source's image addresses may have expired (docs/reader.md). Throws [PagesUnsupported] for a source without `pages`.
      */
-    public suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean = false): Pages
+    public suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean = false, fresh: Boolean = false): Pages
 
     /**
      * Opens a chapter to read it: the pages of [chapterPages], or those of a source's comic file, which is fetched whole first ([onProgress], in
@@ -612,11 +613,11 @@ internal class RoomSeriesRepository(
 
     override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String, further: Boolean): Item? = previousEntry(source, ref, currentId, readerVisit(source, ref.seriesId), pagesOf(further))
 
-    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages {
+    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean, fresh: Boolean): Pages {
         if (!forDownload) streams.localPages(source, itemId)?.let { return it }
-        val pages = sourceCalls.cachedOrFetch(CacheEntry.pages(source, itemId)) {
-            sourceCalls.callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
-        }
+        val entry = CacheEntry.pages(source, itemId)
+        val ask = suspend { sourceCalls.callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) } }
+        val pages = if (fresh || forDownload) ask().also { sourceCalls.write(entry, it) } else sourceCalls.cachedOrFetch(entry, ask)
         // why: merge after the cache so clearing the session never resurrects cookies or a User-Agent from long-lived cached pages
         val headers = sourceCalls.webViewHeaders(source, pages.headers, pages.images.map { it.url })
         return if (headers === pages.headers) pages else pages.copy(headers = headers)
