@@ -77,7 +77,7 @@ class ExtensionHealthTest {
         )
         repeat(3) { http.fetchWithoutRedirects(HttpRequest("https://a.example/")) }
         val calls = pacers.pending("ext")
-        assertEquals(CallCount(3, 0, 1, 400), calls)
+        assertEquals(CallCount(3, 0, 1, 400), calls.copy(addresses = emptyMap()))
         assertEquals(200, calls.typicalAnswerMillis)
     }
 
@@ -85,7 +85,7 @@ class ExtensionHealthTest {
         val pacers = Pacers { currentTime }
         val http = RateLimitedHttp({ error("no network") }, "ext", RateLimit.Auto, pacers)
         assertFailsWith<IllegalStateException> { http.fetchWithoutRedirects(HttpRequest("https://a.example/")) }
-        assertEquals(CallCount(1, failures = 1), pacers.pending("ext"))
+        assertEquals(CallCount(1, failures = 1), pacers.pending("ext").copy(addresses = emptyMap()))
         assertNull(pacers.pending("ext").typicalAnswerMillis)
     }
 

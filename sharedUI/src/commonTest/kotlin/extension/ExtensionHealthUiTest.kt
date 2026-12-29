@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.withCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Address
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChallengeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
@@ -117,5 +118,23 @@ class ExtensionHealthUiTest : UiTest() {
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-banner")).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasText(str(Res.string.health_verify)) and hasClickAction()).assertDoesNotExist()
         onNodeWithText(str(CoreRes.string.source_recovery_verify)).assertExists()
+    }
+
+    @Test
+    fun aServersRowOpensItsPaths() = runComposeUiTest {
+        val graph = testFixture(newGraph = { d, _ -> coreTestGraph(db = d, clock = { NOW }) }).graph
+        val browse = Address("api.a.example", "/browse")
+        runBlocking {
+            graph.subscriptions.importAll(listOf(Subscription("yt", "a", "A")))
+            withTimeout(10_000) { graph.prefs.pref(sourceStatsPref("yt")).first { it.lastRoundMillis != null } }
+            withTimeout(10_000) { graph.feed.updates.first { !it.running } }
+            graph.prefs.set(sourceStatsPref("yt"), SourceStats().withCalls(CallCount(7, addresses = mapOf(browse to CallCount(7))), NOW))
+        }
+        show(graph)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-yt")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("health-yt").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-host-api.a.example")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("health-host-api.a.example").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("/browse")).fetchSemanticsNodes().isNotEmpty() }
     }
 }

@@ -106,7 +106,7 @@ class RateLimitTest {
         val statuses = mutableListOf(429, 200, 503)
         val h = RateLimitedHttp({ req -> HttpResponse(req.url, statuses.removeFirstOrNull() ?: 200, emptyMap(), "") }, "ext", RateLimit.Off, pacers)
         repeat(4) { h.fetchWithoutRedirects(HttpRequest("https://a.example/")) }
-        assertEquals(CallCount(4, 2), pacers.drain("ext"))
+        assertEquals(CallCount(4, 2), pacers.drain("ext").copy(addresses = emptyMap()))
         assertEquals(CallCount(), pacers.drain("ext"))
         assertEquals(CallCount(), pacers.drain("other"))
     }
