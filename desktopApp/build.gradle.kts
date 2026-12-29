@@ -202,8 +202,17 @@ val fetchNatives = natives[hostTarget].orEmpty().mapIndexed { i, (archive, sha, 
         into = layout.buildDirectory.dir("natives/$hostTarget-$i")
     }
 }
+// why: ADR 0031, the translation library has no prebuilt release, so each package builds it for its own machine
+val translationLibrary = tasks.register<BuildTranslationLibrary>("translationLibrary") {
+    target = "desktop"
+    crate = layout.settingsDirectory.dir("sharedLogic/translation")
+    script = layout.settingsDirectory.file("scripts/package/translation.sh")
+    into = layout.buildDirectory.dir("translation-library")
+}
 val appResources = tasks.register<Sync>("appResources") {
     fetchNatives.forEach { from(it.flatMap { task -> task.into }) }
+    from(translationLibrary.flatMap { it.into })
+    from(layout.settingsDirectory.file("docs/licenses/tinytranslate.txt")) { rename { "TinyTranslate-LICENSE.txt" } }
     into(layout.buildDirectory.dir("app-resources/$hostTarget"))
 }
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(appResources) }

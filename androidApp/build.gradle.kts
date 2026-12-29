@@ -58,6 +58,15 @@ val fetchJlibtorrent = Jlibtorrent.ANDROID.map { (abi, artifact) ->
     }
 }
 
+// why: ADR 0031, the translation library has no prebuilt release, so the app builds it for its four ABIs
+val translationLibrary = tasks.register<BuildTranslationLibrary>("translationLibrary") {
+    target = "android"
+    crate = layout.settingsDirectory.dir("sharedLogic/translation")
+    script = layout.settingsDirectory.file("scripts/package/translation.sh")
+    androidSdk = androidComponents.sdkComponents.sdkDirectory
+    into = layout.buildDirectory.dir("generated/translation")
+}
+
 // why: CI signs with the release key from its secrets (TYBA_APK_KS, TYBA_APK_PASS, TYBA_APK_ALIAS); a local release build
 // falls back to the debug key, so it installs for a test but never passes for a published APK
 // why: a provider keeps the signing secrets and host home unread until a release build needs them
@@ -138,6 +147,7 @@ androidComponents {
             }
         }
         (fetchWireproxy + fetchJlibtorrent).forEach { variant.sources.jniLibs?.addGeneratedSourceDirectory(it, FetchArchive::into) }
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(translationLibrary, BuildTranslationLibrary::into)
         // why: each split APK needs its own code, and a device-specific APK may replace the universal one of the same release
         variant.outputs.forEach { out ->
             val abi = out.filters.firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }?.identifier
