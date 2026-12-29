@@ -306,7 +306,8 @@ internal class SeriesViewModel(
     }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }
         .combine(same.onStart { emit(null) }) { state, asked -> state.copy(same = asked) }
         .combine(library.onStart { emit(null) }) { state, saved -> state.copy(library = saved) }
-        .combine(next.onStart { emit(null) }) { state, expected -> state.copy(next = expected) }
+        // why: a follow with nothing in the feed yet has no type of its own, and the page knows what its entries are called
+        .combine(next.onStart { emit(null) }) { state, expected -> state.copy(next = expected?.copy(type = expected.type ?: state.info?.series?.type)) }
         .combine(work.state) { state, work -> state.copy(work = work, refreshing = state.refreshing || work.refreshing) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
 
     // why: one for each creator, so that a reading and its failure are still there when the page is opened again after its flows stopped
