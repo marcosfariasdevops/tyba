@@ -65,13 +65,13 @@ public interface DeviceModels {
     /** The size on this device of each file that is here and ready, by [ModelFile.name]. */
     public val installed: StateFlow<Map<String, Long>>
 
-    /** The downloads that run and those that failed; one that ended well is no longer in it. */
+    /** The downloads that run and those that failed; one that ended well, or whose files came another way, is no longer in it. */
     public val downloads: StateFlow<Map<ModelPair, ModelDownload>>
 
     /** The pair that translates the language of [sourceTag] to that of [targetTag], whatever their region or script; null without a model for one of them, or when they are one language. */
     public fun pair(sourceTag: String, targetTag: String): ModelPair?
 
-    /** The files [pair] needs, here or not; those not in [installed] are what [download] fetches. */
+    /** The files [pair], of two of the [languages], needs, here or not; those not in [installed] are what [download] fetches. */
     public fun files(pair: ModelPair): List<ModelFile>
 
     /** Where the files of [pair] are; null while one is missing. */
@@ -83,7 +83,7 @@ public interface DeviceModels {
      */
     public fun download(pair: ModelPair, overMetered: Boolean = false)
 
-    /** Ends the download of [pair] and deletes the file it was at, or forgets that it failed. The files that arrived whole stay. */
+    /** Ends the download of [pair], or forgets that it failed, and deletes the file it was at unless another download goes on from it. The files that arrived whole stay. */
     public fun cancel(pair: ModelPair)
 
     /** Takes in a file the person picked, packed as it is published, and closes [input]. The content says which file it is, not its name. */

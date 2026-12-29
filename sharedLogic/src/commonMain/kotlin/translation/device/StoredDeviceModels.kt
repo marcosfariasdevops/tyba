@@ -100,8 +100,8 @@ internal class StoredDeviceModels(
     }
 
     override fun files(pair: ModelPair): List<ModelFile> {
-        require(pair.source in languages && pair.target in languages) { "no models for $pair" }
-        return listOf(CORE_MODEL, pair.source, pair.source + INPUT_SUFFIX, pair.target, pair.target + OUTPUT_SUFFIX).distinct().map { byName.getValue(it + PACKED_SUFFIX) }
+        require(pair.source in languages && pair.target in languages && pair.source != pair.target) { "no models for $pair" }
+        return listOf(CORE_MODEL, pair.source, pair.source + INPUT_SUFFIX, pair.target, pair.target + OUTPUT_SUFFIX).map { byName.getValue(it + PACKED_SUFFIX) }
     }
 
     override fun paths(pair: ModelPair): ModelPaths? {
@@ -127,7 +127,9 @@ internal class StoredDeviceModels(
                 lock.withLock {
                     if (jobs[pair] === self) {
                         jobs -= pair
-                        _downloads.update { if (problem == null) it - pair else it + (pair to ModelDownload.Failed(problem)) }
+                        // why: a file the person picked may have completed the pair just as its download failed
+                        val failed = problem?.takeIf { missing(pair).isNotEmpty() }
+                        _downloads.update { if (failed == null) it - pair else it + (pair to ModelDownload.Failed(failed)) }
                     }
                 }
             }
@@ -138,19 +140,28 @@ internal class StoredDeviceModels(
     }
 
     override fun cancel(pair: ModelPair) {
-        val failed = _downloads.value[pair] is ModelDownload.Failed
         end { it == pair }
-        // why: a download that runs puts its own file away as it ends; of one that failed only the file is left, and no other pair may be at it
-        if (failed) scope.launch(ioDispatcher) { turn.withLock { missing(pair).forEach(::deletePart) } }
     }
 
     /** Ends the downloads of [which] pairs and forgets those that failed; the jobs still have their files to put away. */
-    private fun end(which: (ModelPair) -> Boolean): List<Job> = lock.withLock {
-        val ending = jobs.filterKeys(which)
-        ending.values.forEach { it.cancel() }
-        jobs -= ending.keys
-        _downloads.update { it.filterKeys { pair -> !which(pair) } }
-        ending.values.toList()
+    private fun end(which: (ModelPair) -> Boolean): List<Job> {
+        val (stopped, pairs) = lock.withLock {
+            val running = jobs.filterKeys(which)
+            val known = _downloads.value.keys.filter(which)
+            running.values.forEach { it.cancel() }
+            jobs -= running.keys
+            _downloads.update { it - known.toSet() }
+            running.values.toList() to known
+        }
+        // why: a download that runs puts its own file away, but one that failed, or waits for its turn, may have left one from an earlier try
+        if (pairs.isNotEmpty()) scope.launch(ioDispatcher) { turn.withLock { deletePartsOf(pairs) } }
+        return stopped
+    }
+
+    /** Deletes what arrived of the files [pairs] lack, but for those another download goes on from; under [turn]. */
+    private fun deletePartsOf(pairs: List<ModelPair>) {
+        val wanted = _downloads.value.keys.flatMap(::files).toSet()
+        pairs.flatMap(::missing).filter { it !in wanted }.forEach(::deletePart)
     }
 
     /** Fetches what [pair] lacks in [job]; the result is what went wrong. */
@@ -208,7 +219,11 @@ internal class StoredDeviceModels(
                     }
                     withContext(ioDispatcher) {
                         if (onDisk { sha256Of(part) } != file.sha256) throw MismatchException()
-                        disk.withLock { install(part, file) }
+                        disk.withLock {
+                            // why: the lock is taken without a pause when it is free, and a file must not come back after it was removed
+                            currentCoroutineContext().ensureActive()
+                            install(part, file)
+                        }
                         deletePart(file)
                     }
                 }.exceptionOrNull()
@@ -271,6 +286,7 @@ internal class StoredDeviceModels(
             }
         }
         _installed.update { it + (file.name to target.size()) }
+        lock.withLock { _downloads.update { all -> all.filterNot { (pair, state) -> state is ModelDownload.Failed && missing(pair).isEmpty() } } }
     }
 
     override suspend fun import(input: Source): ModelImport = withContext(ioDispatcher) {
