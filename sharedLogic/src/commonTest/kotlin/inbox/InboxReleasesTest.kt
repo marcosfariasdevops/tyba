@@ -160,6 +160,18 @@ class InboxReleasesTest {
         assertEquals(1, lib.inbox.pendingGroupCount().first())
     }
 
+    @Test fun theSameNumberOfASectionReadOnTheLinkedSourceIsStillNews() = runTest {
+        val lib = linkedSeries()
+        val firstSeason = chapter(other, "s1e1", hour = 1, number = 1.0)
+        val secondSeason = chapter(preferred, "s2e1", hour = 2, number = 1.0).let { it.copy(entry = it.entry?.copy(sectionId = "s2", section = 2)) }
+        lib.read(firstSeason)
+
+        lib.round(firstSeason, secondSeason)
+
+        assertEquals(listOf("s2e1"), lib.db.inbox().list().map { it.itemId })
+        assertTrue(lib.db.matches().list().isEmpty())
+    }
+
     /** Each follow has one event of the chapter under the preferred key, and the Inbox shows the chapter once, under the preferred series. */
     private suspend fun TestGraph.assertOneEntryOfBothFollows(message: String? = null) {
         val events = db.inbox().list()
