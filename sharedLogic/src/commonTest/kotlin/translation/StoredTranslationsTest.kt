@@ -83,6 +83,17 @@ class StoredTranslationsTest {
         graph.end()
     }
 
+    @Test fun theSearchIgnoresTheCaseOfAnyLetter() = runTest {
+        val graph = testGraph()
+        val school = video.copy(id = "school", titleReference = "École [1]?", sourceText = "Ночной дозор", result = "Vigília *")
+        graph.db.translationHistory().record(school, school.id)
+        val found = mapOf("école" to 1, "ÉCOLE [1]?" to 1, "ночной Д" to 1, "ДОЗОР" to 1, "VIGÍLIA *" to 1, "ecole" to 0, "дозор ночной" to 0, "[2]" to 0, "éc?le" to 0, "vig*" to 0)
+        for (histories in listOf(graph.get<TranslationHistories>(), FakeTranslationHistories(listOf(school)))) {
+            for ((text, count) in found) assertEquals(count, histories.count(TranslationFilter(text = text)).first(), text)
+        }
+        graph.end()
+    }
+
     @Test fun theFacetsAndTheSummarySayWhatThereIs() = runTest {
         val graph = graph()
         val histories = graph.get<TranslationHistories>()

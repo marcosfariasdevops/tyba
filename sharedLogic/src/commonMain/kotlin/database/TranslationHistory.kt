@@ -81,7 +81,7 @@ public interface TranslationHistoryDao {
     @Query("SELECT h.* FROM translation_history h INNER JOIN translation_cache c ON c.historyId = h.id WHERE c.cacheKey = :cacheKey")
     public suspend fun cached(cacheKey: String): TranslationHistory?
 
-    /** The filters of [page]; one that is null, false or true for [anyType] lets everything through. [series] is whether to keep whole series and their entries, or only the rest. [title] is searched in the name of the work and in both texts of a title. */
+    /** The filters of [page]; one that is null, false or true for [anyType] lets everything through. [series] is whether to keep whole series and their entries, or only the rest. [titlePattern], the `caseGlob` of what is searched, is matched against the name of the work and both texts of a title. */
     @Query("SELECT * FROM translation_history WHERE $HISTORY_FILTER ORDER BY CASE WHEN :oldestFirst THEN createdAtMillis ELSE -createdAtMillis END, id DESC LIMIT :limit OFFSET :offset")
     public suspend fun page(
         providerId: String? = null,
@@ -89,7 +89,7 @@ public interface TranslationHistoryDao {
         model: String? = null,
         credentialAlias: String? = null,
         keyless: Boolean = false,
-        title: String? = null,
+        titlePattern: String? = null,
         series: Boolean? = null,
         anyType: Boolean = true,
         types: List<String> = emptyList(),
@@ -108,7 +108,7 @@ public interface TranslationHistoryDao {
         model: String? = null,
         credentialAlias: String? = null,
         keyless: Boolean = false,
-        title: String? = null,
+        titlePattern: String? = null,
         series: Boolean? = null,
         anyType: Boolean = true,
         types: List<String> = emptyList(),
@@ -204,7 +204,7 @@ public interface TranslationUsageDao {
 
 private const val HISTORY_FILTER = "(:providerId IS NULL OR providerId = :providerId) AND (:field IS NULL OR field = :field) AND (:model IS NULL OR model = :model) " +
     "AND (:credentialAlias IS NULL OR credentialAlias = :credentialAlias) AND (NOT :keyless OR credentialAlias IS NULL) " +
-    "AND (:title IS NULL OR instr(lower(titleReference), lower(:title)) > 0 " +
-    "OR (field = 'title' AND (instr(lower(sourceText), lower(:title)) > 0 OR instr(lower(result), lower(:title)) > 0))) " +
+    "AND (:titlePattern IS NULL OR titleReference GLOB :titlePattern " +
+    "OR (field = 'title' AND (sourceText GLOB :titlePattern OR result GLOB :titlePattern))) " +
     "AND (:series IS NULL OR (workKind = 'series' OR episode IS NOT NULL) = :series) AND (:anyType OR workType IN (:types)) " +
     "AND (:afterMillis IS NULL OR createdAtMillis >= :afterMillis) AND (:beforeMillis IS NULL OR createdAtMillis <= :beforeMillis)"

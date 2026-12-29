@@ -1,20 +1,8 @@
 <resources>
-    <string name="updates_section_sources">来源</string>
     <string name="updates_tier_frequent">常看</string>
     <string name="updates_tier_occasional">偶尔看</string>
     <string name="updates_tier_rare">很少看</string>
-    <string name="updates_no_sources">还没有订阅。</string>
-    <string name="updates_source_tiers">%1$s 个订阅：%2$s 个常看，%3$s 个偶尔看，%4$s 个很少看</string>
-    <string name="updates_stat_calls">24 小时内 %1$s 次请求</string>
-    <string name="updates_stat_refused">%1$s 次被拒绝</string>
-    <string name="updates_pace_full">当前节奏：全速</string>
-    <string name="updates_pace_gap">当前节奏：每 %1$s 秒一次请求</string>
-    <string name="updates_pace_fixed">当前节奏：每分钟 %1$d 次请求</string>
-    <string name="updates_pace_off">当前节奏：不限</string>
-    <string name="updates_last_full">上次完整刷新：%1$s</string>
     <string name="updates_never">从未</string>
-    <string name="updates_last_round">上一轮：%1$s 个失败，%2$s 个因上传频率跳过</string>
-    <string name="updates_heavy">高负载：正在慢速更新，常看的优先</string>
     <string name="updates_channel_cadence">%1$s · 约每 %2$s 发布一次，下次检查%3$s</string>
     <string name="updates_channel_no_cadence">%1$s · 上传太少无法判断，下次检查%2$s</string>
     <string name="updates_channel_slot">%1$s · %2$s %3$s 左右发布，下次检查%4$s</string>

@@ -21,11 +21,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.Path
 import okio.Path.Companion.toPath
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * [subs] made readable for [readable]: a track whose declared or URL format is readable passes through untouched (format filled in);
  * any other is read (local path, `file://`, or HTTP GET with [headers]), converted by forEngine and written to [dir] as
- * `<sha1(url)>.<ext>` (reused when it exists); on any failure the original track passes through. At most [parallelism] at a time, [timeoutMillis] each.
+ * `<sha1(url)>.<ext>` (reused when it exists); on any failure the original track passes through. At most [parallelism] at a time, and
+ * [timeoutMillis] for all of them: playback waits for this, so a track not ready by then passes through.
  */
 public suspend fun prepareSubtitles(
     subs: List<Subtitle>,
@@ -34,12 +37,21 @@ public suspend fun prepareSubtitles(
     http: HttpClient,
     dir: Path,
     parallelism: Int = 4,
-    timeoutMillis: Long = 10_000,
+    timeoutMillis: Long = 5_000,
     io: CoroutineDispatcher = Dispatchers.IO,
 ): List<Subtitle> {
     val gate = Semaphore(parallelism)
+    // why: the timeouts below end together, and the one that frees a permit first must not let a late track start
+    val deadline = TimeSource.Monotonic.markNow() + timeoutMillis.milliseconds
     return coroutineScope {
-        subs.map { s -> async { gate.withPermit { withContext(io) { prepareOne(s, headers, readable, http, dir, timeoutMillis) } } } }.awaitAll()
+        subs.map { s ->
+            async {
+                val known = resolveSubtitleFormat(s.format, s.url, null)?.takeIf { it in readable }
+                known?.let { s.withFormat(it) }
+                    ?: withTimeoutOrNull(timeoutMillis) { gate.withPermit { if (deadline.hasPassedNow()) null else withContext(io) { prepareOne(s, headers, readable, http, dir) } } }
+                    ?: s
+            }
+        }.awaitAll()
     }
 }
 
@@ -57,32 +69,28 @@ private suspend fun prepareOne(
     readable: Set<SubtitleFormat>,
     http: HttpClient,
     dir: Path,
-    timeoutMillis: Long,
 ): Subtitle {
-    resolveSubtitleFormat(s.format, s.url, null)?.takeIf { it in readable }?.let { return s.withFormat(it) }
     val fs = systemFileSystem()
     val cached = dir / (sha1(s.url) + ".vtt")
     if (fs.metadataOrNull(cached)?.isRegularFile == true) return s.copy(url = cached.toString(), format = "vtt")
     // why: user-triggered (a video playing); a track that cannot be read, converted or stored plays as it is, whatever the server or the parser throws on it
     return runCatchingExceptions {
-        withTimeoutOrNull(timeoutMillis) {
-            val text = read(s.url, headers, http)
-            val sniffed = resolveSubtitleFormat(s.format, s.url, text)
-            if (sniffed != null && sniffed in readable) {
-                s.withFormat(sniffed)
-            } else {
-                fs.createDirectories(dir)
-                // why: an interrupted write must never leave a truncated file that the cache check would reuse
-                val tmp = dir / (cached.name + ".tmp")
-                try {
-                    fs.write(tmp) { writeUtf8(forEngine(text, s.format, s.url, readable).text) }
-                    fs.atomicMove(tmp, cached)
-                } finally {
-                    runCatching { fs.delete(tmp, mustExist = false) }
-                }
-                s.copy(url = cached.toString(), format = "vtt")
+        val text = read(s.url, headers, http)
+        val sniffed = resolveSubtitleFormat(s.format, s.url, text)
+        if (sniffed != null && sniffed in readable) {
+            s.withFormat(sniffed)
+        } else {
+            fs.createDirectories(dir)
+            // why: an interrupted write must never leave a truncated file that the cache check would reuse
+            val tmp = dir / (cached.name + ".tmp")
+            try {
+                fs.write(tmp) { writeUtf8(forEngine(text, s.format, s.url, readable).text) }
+                fs.atomicMove(tmp, cached)
+            } finally {
+                runCatching { fs.delete(tmp, mustExist = false) }
             }
-        } ?: s
+            s.copy(url = cached.toString(), format = "vtt")
+        }
     }.getOrDefault(s)
 }
 

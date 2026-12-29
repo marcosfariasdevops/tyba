@@ -36,8 +36,9 @@ private fun mayArriveAlone(failure: Throwable): Boolean = failure !is LocalFileE
 
 /**
  * The pages one source is asked for at once, by all its chapters together: [PAGES_AT_ONCE] until a page fails beside others or the source says
- * that it is busy (429, 503), then one at a time for as long as this lasts. A page that failed beside others is asked once more, alone, after
- * every request made before that has ended and the pause is over.
+ * that it is busy (429, 503), then one at a time. A page that failed beside others is asked once more, alone, after every request made before
+ * that has ended and the pause is over. One at a time lasts as long as this does after an answer from the server; after a lost connection or a
+ * timeout it ends once the gate has no page on its way.
  */
 internal class PageGate {
     /** One for each page on its way. */
@@ -45,37 +46,56 @@ internal class PageGate {
     private val alone = Mutex()
     private val state = MutableStateFlow(State())
 
-    /** [openAt]: when the source may be asked again, null while requests go beside each other; [beside]: how many do; [asked]: how many ever did. */
-    private data class State(val openAt: TimeSource.Monotonic.ValueTimeMark? = null, val beside: Int = 0, val asked: Long = 0)
+    /**
+     * [openAt]: when the source may be asked again, null while requests go beside each other; [refused]: whether the server said so, which lasts;
+     * [inside]: how many pages are in [fetch]; [beside]: how many of them go beside each other; [asked]: how many ever did.
+     */
+    private data class State(
+        val openAt: TimeSource.Monotonic.ValueTimeMark? = null,
+        val refused: Boolean = false,
+        val inside: Int = 0,
+        val beside: Int = 0,
+        val asked: Long = 0,
+    )
 
     suspend fun <T> fetch(page: suspend () -> T): T {
-        val before = state.getAndUpdate { if (it.openAt == null) it.copy(beside = it.beside + 1, asked = it.asked + 1) else it }
-        if (before.openAt == null) {
-            try {
-                val first = runCatchingExceptions { page() }
-                val failure = first.exceptionOrNull() ?: return first.getOrThrow()
-                // why: a chapter that is stopped says nothing about the server, whatever its requests end with
-                currentCoroutineContext().ensureActive()
-                val pause = busyMillis(failure)
-                if (pause != null) hold(pause)
-                // why: with nothing beside it, this is what one page at a time would have met
-                val hadCompany = before.beside > 0 || state.value.asked > before.asked + 1
-                if (!hadCompany || !mayArriveAlone(failure) || (pause ?: 0) > MAX_BUSY_PAUSE_MILLIS) throw failure
-                hold(0)
-            } finally {
-                state.update { it.copy(beside = it.beside - 1) }
-            }
+        val before = state.getAndUpdate {
+            val inside = it.copy(inside = it.inside + 1)
+            if (it.openAt == null) inside.copy(beside = it.beside + 1, asked = it.asked + 1) else inside
         }
-        return alone.withLock {
-            val now = state.first { it.beside == 0 }
-            now.openAt?.let { delay(-it.elapsedNow()) }
-            runCatchingExceptions { page() }.onFailure { e -> busyMillis(e)?.let(::hold) }.getOrThrow()
+        try {
+            if (before.openAt == null) {
+                try {
+                    val first = runCatchingExceptions { page() }
+                    val failure = first.exceptionOrNull() ?: return first.getOrThrow()
+                    // why: a chapter that is stopped says nothing about the server, whatever its requests end with
+                    currentCoroutineContext().ensureActive()
+                    val pause = busyMillis(failure)
+                    if (pause != null) hold(pause, refused = true)
+                    // why: with nothing beside it, this is what one page at a time would have met
+                    val hadCompany = before.beside > 0 || state.value.asked > before.asked + 1
+                    if (!hadCompany || !mayArriveAlone(failure) || (pause ?: 0) > MAX_BUSY_PAUSE_MILLIS) throw failure
+                    hold(0, refused = failure is HttpStatusException)
+                } finally {
+                    state.update { it.copy(beside = it.beside - 1) }
+                }
+            }
+            return alone.withLock {
+                val now = state.first { it.beside == 0 }
+                now.openAt?.let { delay(-it.elapsedNow()) }
+                runCatchingExceptions { page() }.onFailure { e -> busyMillis(e)?.let { hold(it, refused = true) } }.getOrThrow()
+            }
+        } finally {
+            state.update {
+                val left = it.copy(inside = it.inside - 1)
+                if (left.inside == 0 && !left.refused) left.copy(openAt = null) else left
+            }
         }
     }
 
     /** Stops requests from going beside each other, and asks nothing for [millis]. */
-    private fun hold(millis: Long) {
+    private fun hold(millis: Long, refused: Boolean) {
         val until = TimeSource.Monotonic.markNow() + minOf(millis, MAX_BUSY_PAUSE_MILLIS).milliseconds
-        state.update { it.copy(openAt = maxOf(it.openAt ?: until, until)) }
+        state.update { it.copy(openAt = maxOf(it.openAt ?: until, until), refused = it.refused || refused) }
     }
 }

@@ -656,6 +656,12 @@ private class Round(
             )
             t?.retryAt?.let { retryAt(source, it) }
         }
+        // why: an extension nothing is followed from still made calls, which its health shows
+        if (complete) {
+            for (source in refresh.pacers.counted() - all.mapTo(HashSet()) { it.source }) {
+                refresh.prefs.set(sourceStatsPref(source), refresh.prefs.prefValue(sourceStatsPref(source)).withCalls(refresh.pacers.drain(source), now))
+            }
+        }
         // why: a round where nothing was fetched (offline after a long break) must not age out the whole feed
         if (tallies.values.any { it.attempted > it.failed }) refresh.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
         refresh.mediaLinkRepository.rematchAll()

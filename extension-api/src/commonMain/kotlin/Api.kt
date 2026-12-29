@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "2.4.0"
+public const val API_VERSION: String = "2.5.0"
 
 @Serializable
 public enum class Capability {

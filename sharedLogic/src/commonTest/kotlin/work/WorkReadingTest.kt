@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
@@ -16,7 +17,11 @@ import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
@@ -91,6 +96,58 @@ class WorkReadingTest {
         l.history.markUnwatched(A, "ca1.1")
         assertFalse(assertNotNull(l.db.history().get(B, "cb1.1")).finished)
         assertEquals(emptyMap(), l.seriesRepository.progress(A, ids).first())
+    }
+
+    /** The progress given of the entries [ids] of A while [block] runs, by whether each is finished; [block] takes every one. */
+    private suspend fun TestGraph.watching(ids: List<String>, block: suspend (next: suspend () -> Map<String, Boolean>) -> Unit) = coroutineScope {
+        val given = Channel<Map<String, Boolean>>(Channel.UNLIMITED)
+        val page = launch { seriesRepository.progress(A, ids).collect { rows -> given.send(rows.mapValues { it.value.finished }) } }
+        block { withTimeout(10_000) { given.receive() } }
+        page.cancelAndJoin()
+        assertNull(given.tryReceive().getOrNull(), "an answer nobody asked for")
+    }
+
+    /** History writes of what the page of the work has nothing of: a video, a chapter of another series of the source A, and a page that device sync brought. */
+    private suspend fun TestGraph.writeElsewhere() {
+        now += 1_000
+        history.recordProgress(PlayItem("yt", "film", ContentType.VIDEO, "Film", ""), now, 6_000_000, live = false)
+        history.markWatched(PlayItem(A, "other1", ContentType.COMIC, "E1", "", entry = EntryRef("other", "Other", "s1", 1, 1.0)))
+        db.history().insertAll((1..20).map { HistoryEntry("yt", "synced$it", ContentType.VIDEO, "Synced", "", lastWatchedAtMillis = now) })
+    }
+
+    @Test fun onlyAWriteOfTheWorkGivesItsProgressAgain() = runBlocking<Unit> {
+        val l = graph("c")
+        l.watching(l.list("ca")) { next ->
+            assertEquals(emptyMap(), next())
+            l.writeElsewhere()
+            l.read(PlayItem(A, "ca1.1", ContentType.COMIC, "E1", "", entry = EntryRef("ca", "Show", "s1", 1, 1.0)))
+            assertEquals(mapOf("ca1.1" to true), next(), "read here")
+            l.writeElsewhere()
+            l.read(onB("c", 1, 2))
+            assertEquals(mapOf("ca1.1" to true, "ca1.2" to true), next(), "read on another source")
+            l.writeElsewhere()
+            val synced = onB("c", 2, 1)
+            l.db.history().insertAll(listOf(HistoryEntry("yt", "film2", ContentType.VIDEO, "Film", "", lastWatchedAtMillis = now), HistoryEntry(B, synced.itemId, synced.type, "E1", "", lastWatchedAtMillis = now, finished = true, entry = synced.entry)))
+            assertEquals(mapOf("ca1.1" to true, "ca1.2" to true, "ca2.1" to true), next(), "a page that device sync brought")
+            l.writeElsewhere()
+            l.history.markUnwatched(A, "ca1.1")
+            assertEquals(mapOf("ca1.2" to true, "ca2.1" to true), next(), "marked unread")
+            l.writeElsewhere()
+        }
+    }
+
+    @Test fun onlyAWriteOfEntriesNobodyListedGivesTheirProgressAgain() = runBlocking<Unit> {
+        val l = graph("c")
+        val entry = PlayItem(A, "ca1.1", ContentType.COMIC, "E1", "", entry = EntryRef("ca", "Show", "s1", 1, 1.0))
+        l.watching(listOf(entry.itemId)) { next ->
+            assertEquals(emptyMap(), next())
+            l.writeElsewhere()
+            l.history.recordPageProgress(entry, 3, 20)
+            assertEquals(mapOf("ca1.1" to false), next())
+            l.writeElsewhere()
+            l.read(entry)
+            assertEquals(mapOf("ca1.1" to true), next())
+        }
     }
 
     @Test fun theShelfOfThePageCountsWhatWasReadElsewhere() = runBlocking<Unit> {

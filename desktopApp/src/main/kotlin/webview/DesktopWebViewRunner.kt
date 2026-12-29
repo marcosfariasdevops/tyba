@@ -218,15 +218,21 @@ internal class ProcessDesktopWebViewRunner(
                 input.write(helperJson.encodeToString(HelperCommand.serializer(), command))
                 input.write("\n")
                 input.flush()
-                output.readHelperFrame() ?: throw ExtensionRejected("WebView helper exited before replying")
+                output.readHelperFrame() ?: throw pipeEnded("WebView helper exited before replying")
             } catch (_: IOException) {
-                throw ExtensionRejected("WebView helper connection closed")
+                throw pipeEnded("WebView helper connection closed")
             }
             return try {
                 helperJson.decodeFromString(HelperResult.serializer(), frame)
             } catch (_: SerializationException) {
                 throw ExtensionRejected("WebView helper sent an invalid response")
             }
+        }
+
+        // why: a pipe ends before its process does, and the failure note reads the error output of an ended one
+        private fun pipeEnded(message: String): ExtensionRejected {
+            child.awaitExit()
+            return ExtensionRejected(message)
         }
 
         fun stop() {

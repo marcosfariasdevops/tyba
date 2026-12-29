@@ -22,6 +22,7 @@ private const val FORMATS = "aac,ac3,aiff,amr,ape,asf,ass,av1,avi,caf,dash,eac3,
 // why: port 9 answers nobody, so an address that mpv opens before a load named its proxy fails instead of going out directly
 private const val NO_PROXY_YET = "http://127.0.0.1:9"
 private const val PREVIEW_WIDTH = 256
+internal const val NETWORK_TIMEOUT_SECONDS = 20
 
 /** The options a libmpv that lives in the app starts with: every connection waits for the proxy of a load. The platform adds its video and audio outputs. */
 public fun mpvOptions(): Map<String, String> = mapOf(
@@ -36,12 +37,21 @@ public fun mpvOptions(): Map<String, String> = mapOf(
     "demuxer-max-bytes" to "${64L * 1024 * 1024}",
     "demuxer-max-back-bytes" to "${16L * 1024 * 1024}",
     "keep-open" to "yes",
+    // why: mpv waits 60 s by default for a server that sends nothing
+    "network-timeout" to "$NETWORK_TIMEOUT_SECONDS",
     "screenshot-format" to "png",
     "volume-max" to "200",
     "http-proxy" to NO_PROXY_YET,
     "stream-lavf-o" to "request_size=$CHUNK_BYTES,protocol_whitelist=[$PROTOCOLS]",
     "demuxer-lavf-o" to demuxerOptions(),
 )
+
+/**
+ * What a libmpv that draws with OpenGL ES adds. ES takes the chroma of a hardware decoded frame only as luminance and alpha, and mpv's
+ * separable scalers, lanczos by default, keep its first two channels, the first one twice: the picture turns green and magenta (#2255).
+ * The bilinear one samples the planes where mpv reads alpha as the second channel.
+ */
+public fun openGlEsOptions(): Map<String, String> = mapOf("cscale" to "bilinear")
 
 /** The options of a [PreviewMpv]: small pictures of local clips, with no connection anywhere, no sound and little memory. */
 public fun previewOptions(): Map<String, String> = mapOf(

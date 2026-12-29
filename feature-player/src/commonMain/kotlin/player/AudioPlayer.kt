@@ -73,7 +73,6 @@ import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
@@ -198,6 +197,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatEndsAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatRemainingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneDirective
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playingMasked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
@@ -292,7 +292,7 @@ fun AudioPlayer(
     failure: @Composable () -> Unit = {},
 ) {
     val window = currentWindowAdaptiveInfoV2()
-    val directive = calculatePaneScaffoldDirective(window)
+    val directive = paneDirective(window)
     val beside = audioPanelBeside(window, directive)
     val framed = !window.compactHeight && !window.compactWidth
     val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, n.detail?.item, n.detail, kept)

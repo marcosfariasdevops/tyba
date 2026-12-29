@@ -52,6 +52,19 @@ class PlaybackSessionTest {
         assertFalse(s.at(st(true, subs = listOf(inside, late)).copy(selectedSubtitle = "1"), 400).pickCaptions)
     }
 
+    @Test fun aPickTheAppMadeIsMadeAgainWhenMoreTracksComeAndTheUsersIsLeftAlone() {
+        val second = listOf(Track("1", "Português (Portugal)", "pt"))
+        val both = listOf(Track("2", "Português (Brasil)", "pt"), Track("1", "Português (Portugal)", "pt"))
+        val s = session()
+        assertTrue(s.at(st(true, subs = second), 0).pickCaptions)
+        s.autoPicked = "1"
+        assertTrue(s.at(st(true, subs = both).copy(selectedSubtitle = "1"), 100).pickCaptions)
+        s.loaded()
+        s.at(st(true, subs = second), 200)
+        s.autoPicked = null
+        assertFalse(s.at(st(true, subs = both).copy(selectedSubtitle = "1"), 300).pickCaptions)
+    }
+
     @Test fun nothingIsRecordedOrSkippedUntilTheVideoStarts() {
         val s = session()
         val t = s.at(st(true, pos = 12_000, started = false), 6_000)

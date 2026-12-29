@@ -23,4 +23,6 @@
     <string name="cache_reuse_headers">Reaproveitar cabeçalhos por</string>
     <string name="cache_reuse_headers_hint">Cabeçalhos de canal e seções do Explorar, que mudam pouco.</string>
     <string name="updates_retry">Limite da fonte, tentando de novo às %1$s</string>
+    <string name="health_title">Saúde das extensões</string>
+    <string name="health_hint">Como vai cada extensão: requisições, velocidade e problemas</string>
 </resources>

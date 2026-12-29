@@ -85,7 +85,12 @@ class MpvEngine internal constructor(
     /** The subtitles added to the loaded source since its load, and the ones of them that mpv has yet to be told of; changed under [stateLock]. */
     @Volatile private var addedSubtitles = emptyList<Subtitle>()
 
-    @Volatile private var unsentSubtitles = emptyList<Subtitle>()
+    @Volatile private var unsentSubtitles = emptyList<String>()
+
+    /** The tracks that were in use when the file was opened again, until they are there to be picked. */
+    @Volatile private var keptSubtitle: MpvTrack? = null
+
+    @Volatile private var keptAudio: String? = null
 
     @Volatile private var maxHeight: Int? = null
     private var loggedTracks: String? = null
@@ -189,6 +194,8 @@ class MpvEngine internal constructor(
             openElapsedMillis = 0
             addedSubtitles = emptyList()
             unsentSubtitles = emptyList()
+            keptSubtitle = null
+            keptAudio = null
             _state.value = EngineState(
                 loaded = true,
                 live = source.live,
@@ -241,10 +248,12 @@ class MpvEngine internal constructor(
         set("user-agent", ua ?: "")
         cmd("change-list http-header-fields clr \"\"")
         others.forEach { cmd("change-list http-header-fields append ${quoted(it)}") }
+        // why: a server the app runs may take long to send a byte of a file that is still arriving
+        set("network-timeout", if (source.servedBy == null) "20" else "60")
         set("alang", source.audioLanguage ?: "")
         set("sid", "no")
         set("vid", if (source.audioOnly) "no" else "auto")
-        listSubtitles()
+        synchronized(stateLock) { unsentSubtitles = subtitleOrigins.keys.toList() + addedSubtitles.map(::addressOf) }
         // why: mpv refuses an empty start and keeps the one of the load before (#1659)
         set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "none")
         set("demuxer-lavf-o", demuxerOptions())
@@ -295,12 +304,6 @@ class MpvEngine internal constructor(
                 if (this@MpvEngine.source === source) window = w
             }
         }
-    }
-
-    /** Sets the subtitles that mpv opens with the next file. */
-    private fun listSubtitles() {
-        cmd("change-list sub-files clr \"\"")
-        (subtitleOrigins.keys + addedSubtitles.map(::addressOf)).forEach { cmd("change-list sub-files append ${quoted(it)}") }
     }
 
     // why: a file the app serves is plain http from its own server, which is mpv's proxy and refuses every other address
@@ -354,12 +357,38 @@ class MpvEngine internal constructor(
             pendingMillis = target
             staleEntry = prop("playlist/0/id")
             _state.value = _state.value.copy(started = false, buffering = true, positionMillis = target)
-            // why: a file opened again keeps only the subtitles it opens with
-            if (addedSubtitles.isNotEmpty()) listSubtitles()
-            unsentSubtitles = emptyList()
+            // why: a file opened again has none of the subtitles added to it before
+            unsentSubtitles = subtitleOrigins.keys.toList() + addedSubtitles.map(::addressOf)
+            keepTracks()
             prepare()
         }
         port.load(path)
+    }
+
+    // why: the added subtitles are not there when the file opens, so mpv picks its tracks anew and would not find the ones in use
+    private fun keepTracks() {
+        val tracks = parseTracks(::prop)
+        val sid = prop("sid")
+        keptSubtitle = tracks.firstOrNull { it.type == "sub" && it.id == sid } ?: keptSubtitle
+        keptAudio = prop("aid")?.takeIf { aid -> tracks.any { it.type == "audio" && it.id == aid } } ?: keptAudio
+        set("sid", "no")
+    }
+
+    private fun pickKeptTracks(tracks: List<MpvTrack>, generation: Int) = synchronized(stateLock) {
+        if (generation != loadGeneration) return@synchronized
+        keptSubtitle?.let { kept ->
+            val found = tracks.firstOrNull { it.type == "sub" && it.externalFilename == kept.externalFilename && (kept.externalFilename != null || it.id == kept.id) }
+            if (found != null) {
+                set("sid", found.id)
+                keptSubtitle = null
+            }
+        }
+        keptAudio?.let { kept ->
+            if (tracks.any { it.type == "audio" && it.id == kept }) {
+                set("aid", kept)
+                keptAudio = null
+            }
+        }
     }
 
     private fun reopenAtSize() {
@@ -400,6 +429,7 @@ class MpvEngine internal constructor(
             applyCap(tracks)
         }
         if (unsentSubtitles.isNotEmpty() && tracks.isNotEmpty()) sendSubtitles(generation)
+        if (keptSubtitle != null || keptAudio != null) pickKeptTracks(tracks, generation)
         val trackKey = tracks.filter { it.type == "video" || it.type == "audio" }.joinToString { it.id + it.type + it.height }
         if (trackKey != loggedTracks) {
             loggedTracks = trackKey
@@ -486,7 +516,7 @@ class MpvEngine internal constructor(
                 videoHeights = (variants.mapNotNull { it.height }.ifEmpty { v.mapNotNull { it.height } }).distinct().sortedDescending(),
                 audioTracks = tracksOf("audio").map { Track(it.id, it.title, it.lang) },
                 selectedAudio = prop("aid")?.takeIf { it != "no" },
-                subtitleTracks = tracksOf("sub").map { Track(it.id, label(it), it.lang ?: sub(it)?.language) },
+                subtitleTracks = inSourceOrder(tracksOf("sub"), subtitleOrigins.keys.toList() + addedSubtitles.map(::addressOf)).map { Track(it.id, label(it), if (it.externalFilename == null) it.lang else sub(it)?.language ?: it.lang) },
                 selectedSubtitle = prop("sid")?.takeIf { it != "no" },
                 stats = stats,
                 videoScaleMode = videoScaleMode,
@@ -512,14 +542,16 @@ class MpvEngine internal constructor(
     private fun sendSubtitles(generation: Int) = synchronized(stateLock) {
         // why: under the lock, so a load that begins meanwhile opens its file after this and not before
         if (generation != loadGeneration) return@synchronized
-        unsentSubtitles.forEach { cmd("sub-add ${quoted(addressOf(it))} auto") }
+        // why: mpv loads what sub-files lists before it plays the file, so one server that never answers would hold the video; and without
+        // "async" the command waits for the subtitle, with the lock held
+        unsentSubtitles.forEach { cmd("async sub-add ${quoted(it)} auto") }
         unsentSubtitles = emptyList()
     }
 
     override fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>) = synchronized(stateLock) {
         if (source == null) return@synchronized
         addedSubtitles += track
-        unsentSubtitles += track
+        unsentSubtitles += addressOf(track)
     }
 
     private fun secs(name: String): Long? = prop(name)?.toDoubleOrNull()?.let { (it * 1000).toLong() }
@@ -671,8 +703,14 @@ class MpvEngine internal constructor(
         vodMaster?.let { m -> if (src != null) hlsOpenPath(m, src.url, rate, src.audioLanguage, src.audioOnly, ::allowedMediaUrl)?.let { loadedPath = it } }
         reopenAtSize()
     }
-    override fun selectAudio(trackId: String) = set("aid", trackId)
-    override fun selectSubtitle(trackId: String?) = set("sid", trackId ?: "no")
+    override fun selectAudio(trackId: String) = synchronized(stateLock) {
+        keptAudio = null
+        set("aid", trackId)
+    }
+    override fun selectSubtitle(trackId: String?) = synchronized(stateLock) {
+        keptSubtitle = null
+        set("sid", trackId ?: "no")
+    }
     override fun frameStep(forward: Boolean) = cmd(if (forward) "frame-step" else "frame-back-step")
     override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) {}
     override fun release() {

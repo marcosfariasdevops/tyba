@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -23,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneDirective
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -102,7 +102,7 @@ fun FacetFilteredList(
     var tap by rememberFilterTap(open)
     val editor: @Composable ColumnScope.() -> Unit = { state.draft?.let { FacetPanel(state.offers, it, tap, tag, filters::edit, chipModifier, name) } }
     SidePaneScaffold(
-        calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = if (wide) 2 else 1),
+        paneDirective(paneAdaptiveInfo(width), partitions = if (wide) 2 else 1),
         if (wide && (open || pane != null)) SidePaneBeside else SidePaneMainOnly,
         tag,
         if (open) "$tag-filter-pane" else paneTag,

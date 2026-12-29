@@ -32,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -92,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneDirective
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
@@ -292,19 +292,17 @@ internal fun CollectionContinue(items: List<ContinueItem>, state: TrackingUiStat
  * The saved works of [list] (docs/library.md): a Continue row of what was opened last, over a poster grid, both as the content gate leaves them. The search, the filters (media, status, tag and source, each
  * offered when it has something to choose), a sort and Statistics work on the saved works alone. An entry to continue goes to [onPlay]. One of the user's
  * lists, which is a tag, is also pinned, renamed and deleted here; [onTag] moves to the renamed one, or away (null) once it is gone. A list its rules fill finds its works by them, says so under its
- * title, and keeps a sort of its own. With [startSearch] the list opens on its search, and [onSearchStarted] says it did.
+ * title, and keeps a sort of its own: it is [rules], as My lists found it in [stored], or null once it is gone. With [startSearch] the list opens on its search, and [onSearchStarted] says it did.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, onPlay: (PlayItem) -> Unit, onTag: (String?) -> Unit, startSearch: Boolean = false, onSearchStarted: () -> Unit = {}, viewModel: TrackingViewModel = koinViewModel()) {
-    val stored by viewModel.uiState.collectAsStateWithLifecycle()
+internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, onPlay: (PlayItem) -> Unit, onTag: (String?) -> Unit, startSearch: Boolean = false, onSearchStarted: () -> Unit = {}, viewModel: TrackingViewModel = koinViewModel(), stored: TrackingUiState = viewModel.uiState.collectAsStateWithLifecycle().value, rules: WorkList? = null) {
     val rows = stored.rows
     val gate = LocalContentGate.current
     // why: the list, its chips, its counts and Statistics all start from what the gate leaves, so none tells of a hidden work
     val state = remember(stored, gate) { stored.shown(gate) }
     val tag = list.tag
     val onTagNow by rememberUpdatedState(onTag)
-    val rules = if (list.rules == null) null else rememberAllLists(stored, gate)?.firstOrNull { it.id == list.rules }
     val gone = rows != null && if (tag != null) !stored.hasList(tag) else list.rules != null && rules == null
     DisposableEffect(gone) {
         if (gone) onTagNow(null)
@@ -451,7 +449,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
         val body: @Composable () -> Unit = { Box(Modifier.fillMaxSize().barScroll(scroll)) { works() } }
         if (wide) {
             SidePaneScaffold(
-                calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2),
+                paneDirective(paneAdaptiveInfo(width), partitions = 2),
                 if (draft == null) SidePaneMainOnly else SidePaneBeside,
                 COLLECTION_TAG,
                 "$COLLECTION_TAG-filter-pane",

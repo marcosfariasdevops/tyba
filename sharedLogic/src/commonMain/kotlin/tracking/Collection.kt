@@ -29,7 +29,7 @@ public fun List<TrackedWork>.inOrder(sort: TrackSort): List<TrackedWork> = when 
 }
 
 /**
- * The collection (docs/library.md): the saved [works], each once under its home source (ADR 0030), last updated first, with the entry count their source lists now, the largest where a work has several, the age [ratings] known of
+ * The collection (docs/library.md): the saved [works], each once under its home source (ADR 0030), last updated first, with the entry count their source lists now, the largest where a work has several (none where the work may be longer), the age [ratings] known of
  * them by source and work id, what to continue, the last opened first, and in [reading] the entry opened last of each work started and not completed, by source
  * and work id. [bySeries] has the work of every source and work id it goes by, its joined sources included, and [sources] how many each work has, by its home, where there are several.
  * [genres] are the ones the source lists for a work, else its tags there, for each work with some, and [today] is the day the works were read on.

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
 import androidx.compose.runtime.Immutable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TextSearch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
@@ -32,15 +33,22 @@ internal data class CollectionFilter(val list: CollectionList = CollectionList()
 /** What each facet of the collection supports: several values, included or excluded. */
 internal val collectionFacets = FacetCapabilities(exclude = true)
 
-/** The works that fit every part of [by], in the order of [sort]. */
-internal fun List<TrackedWork>.collection(by: CollectionFilter, sort: TrackSort = TrackSort.UPDATED): List<TrackedWork> {
+/** What each saved work has of every facet of the collection, by [facts]; each is worked out once, for lists that ask the same works many things. One state's works alone go through it, since it knows a work by its source and id. */
+internal class WorkFacets(private val facts: CollectionFacts) {
+    private val known = HashMap<SubKey, Map<FacetKind, Set<FacetValue>>>()
+
+    fun of(work: TrackedWork): Map<FacetKind, Set<FacetValue>> = known.getOrPut(SubKey(work.source, work.seriesId)) { facets(work.family, work.source, work.status, work.tagList) + facts.facetsOf(work) }
+}
+
+/** The works that fit every part of [by], in the order of [sort]; [facets] are theirs by the facts of [by]. */
+internal fun List<TrackedWork>.collection(by: CollectionFilter, sort: TrackSort = TrackSort.UPDATED, facets: WorkFacets = WorkFacets(by.facts)): List<TrackedWork> {
     val search = TextSearch(by.query)
     val narrowed = by.facets != FacetSelection()
     return filter { w ->
         (by.list.status == null || w.status == by.list.status) &&
             (by.list.tag == null || by.list.tag in w.tagList) &&
             (by.list.family == null || w.family == by.list.family) &&
-            (!narrowed || by.facets.matches(facets(w.family, w.source, w.status, w.tagList) + by.facts.facetsOf(w))) &&
+            (!narrowed || by.facets.matches(facets.of(w))) &&
             search.matches(w.tagList + w.title)
     }.inOrder(sort)
 }

@@ -10,6 +10,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
+import io.ktor.http.isSecure
 import io.ktor.http.takeFrom
 import okio.IOException
 
@@ -18,9 +19,13 @@ private val SAFE_REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
 
 internal fun resolveRedirectUrl(current: String, location: String): String? = runCatching { URLBuilder(Url(current)).takeFrom(location).buildString() }.getOrNull()
 
+/** Whether a redirect [from] an HTTPS address would go on [to] an unencrypted one, which a client that follows redirects by hand refuses as Ktor does. */
+public fun leavesHttps(from: String, to: String): Boolean = Url(from).protocol.isSecure() && !Url(to).protocol.isSecure()
+
 /**
  * Performs a request following at most [maxRedirects] redirects by hand, asking [headersFor] for the headers of every hop: session-derived
  * headers are re-resolved per URL and never forwarded across authorities, while explicit headers from [headersFor] stay for each hop.
+ * A redirect that [leavesHttps] fails the request.
  */
 internal suspend fun <T> HttpClient.followRedirects(
     url: String,
@@ -65,6 +70,7 @@ internal suspend fun <T> HttpClient.followRedirects(
                 @Suppress("UNCHECKED_CAST")
                 return result as T
             }
+            if (leavesHttps(currentUrl, next)) throw IOException("redirect from HTTPS to HTTP refused from $currentUrl")
             if (++redirects > maxRedirects) throw IOException("too many redirects from $url")
             currentUrl = next
             currentMethod = nextMethod

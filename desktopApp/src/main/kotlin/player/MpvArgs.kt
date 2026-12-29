@@ -135,5 +135,15 @@ private const val MPV_FORMATS = "aac,ac3,aiff,amr,ape,asf,ass,av1,avi,caf,dash,e
 /** The `demuxer-lavf-o` value: the formats FFmpeg may read, and how many segments before the edge a live playlist opens ([liveBack]). */
 internal fun demuxerOptions(liveBack: Int? = null): String = "format_whitelist=[$MPV_FORMATS]" + liveBack?.let { ",live_start_index=-$it" }.orEmpty()
 
+/**
+ * [tracks] with the added ones in the order of their [addresses]: they are added without waiting, so they come in the order their servers
+ * answer. A track of the file itself keeps its place.
+ */
+internal fun inSourceOrder(tracks: List<MpvTrack>, addresses: List<String>): List<MpvTrack> {
+    val place = addresses.withIndex().associate { (at, address) -> address to at }
+    val added = tracks.filter { it.externalFilename != null }.sortedBy { place[it.externalFilename] ?: addresses.size }.iterator()
+    return tracks.map { if (it.externalFilename == null) it else added.next() }
+}
+
 /** mpv command-line quoting. */
 internal fun quoted(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
