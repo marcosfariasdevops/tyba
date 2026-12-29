@@ -14,6 +14,7 @@
     <string name="ext_update">更新</string>
     <string name="ext_approve_title">批准域名</string>
     <string name="ext_approve_text">此扩展将能够访问：</string>
+    <string name="ext_approve_named">%1$s 将能够访问：</string>
     <string name="ext_approve">批准</string>
     <string name="ext_uninstall">卸载</string>
     <string name="ext_uninstall_title">卸载扩展？</string>

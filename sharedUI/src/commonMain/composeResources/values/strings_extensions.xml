@@ -14,6 +14,7 @@
     <string name="ext_update">Update</string>
     <string name="ext_approve_title">Approve domains</string>
     <string name="ext_approve_text">This extension will be able to reach:</string>
+    <string name="ext_approve_named">%1$s will be able to reach:</string>
     <string name="ext_approve">Approve</string>
     <string name="ext_uninstall">Uninstall</string>
     <string name="ext_uninstall_title">Uninstall extension?</string>

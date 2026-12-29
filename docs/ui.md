@@ -131,7 +131,8 @@ What AI translated says so wherever it shows, and the original is one press away
 
 A new library opens with the introduction (`FirstRunFlow` in `sharedUI/src/commonMain/kotlin/onboarding`), in place of the pages, the bar and the rail.
 
-- **Steps** are the lines of `FirstRunSteps`, each a page that scrolls by itself between the flow's bar and its button. The welcome says what Tyba is for, in a mosaic of the kinds of media, and what it does without: an account, a recommendation algorithm, and anyone else holding the data. Then:
+- **Steps** are the lines of `FirstRunSteps`, each a page that scrolls by itself between the flow's bar and its button. The welcome says what Tyba is for, in a mosaic of the kinds of media, and what it does without: an account, a recommendation algorithm, and anyone else holding the data. Then come the other steps:
+    - **Sources** (`SourcesScreen`) lists the official repo's extensions in three groups that `Manifest.sourceGroup` tells apart by what the manifest asks for: open collections (no address of the person's own), your servers (`userDomains` and a secret setting), and channels and feeds (`userDomains` without one). A row shows the icon, the media types, every site the extension reaches, and Install, which approves those sites ([extensions](extensions.md#official-repo)); several install at once. Nothing is installed without a press. Installed, a feed shows a field for its address below its row, and a server a Set up button that opens the settings it declares in a dialog, filled until an address or a secret is stored. *Add another repository* asks for the address, then for trust in the fingerprint; that repo's extensions follow under its host, and installing one asks to approve its domains. A list that fails says so with Try again, and a removed official repo can be added back. An install goes on when its page or the introduction is left, and what it has to ask shows over whatever page is open. The questions come one at a time, each naming the extension and its repo, and take an answer only a moment after they appear, so a double tap never answers the next one. A failed install reads the offers again before Try again.
     - **Bring what you have** (`BringScreen`): pair with another device, restore a Tyba backup, import a Mihon backup or an OPML file. Each opens the dialog Settings has for it (`PairDialog`, `FileImports`) and comes back here, and what worked is checked and says what came of it. A file opens alike from any of the three ([restore](backup.md#restore)), so the row checked is the one of what the file turned out to be. A file that brings nothing says why under the list.
     - **Preferences** (`PreferencesScreen`), all optional, each chip showing the setting's value: the languages read, which are written as the reading languages and as the languages titles and descriptions are kept in; the language of titles in other languages; and the age limit ([library.md](library.md)). Only what is picked is written.
 - **Moving**: Continue goes to the next step, and reads Finish on the last. Back (the arrow, the system's, Escape or the mouse's) goes to the previous step. Skip leaves the whole introduction, from any step. The bar between them shows the step, once there is more than one.
@@ -148,6 +149,23 @@ stateDiagram-v2
     UNDECIDED --> SEEN: first start-up, library already used
     DUE --> SEEN: finished, skipped or left for a page that opened
     SEEN --> SEEN: seen again from Settings
+```
+
+A row of the sources step:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Offered
+    Offered --> Installing: Install, approves the sites on the row
+    Installing --> Asking: another repo, or a site the row did not name
+    Asking --> Installing: approved
+    Asking --> Offered: cancelled
+    Installing --> Failed
+    Failed --> Installing: Try again
+    Installing --> Installed
+    Installed --> [*]: open collection
+    Installed --> AddressField: channel or feed
+    Installed --> SetUp: your server
 ```
 
 ## Watch together
