@@ -5,7 +5,7 @@ description: How success is measured for Tyba as a whole and for each subsystem,
 
 # Project goals
 
-**The goal** [inferred from the [PRD](../../../docs/PRD.md); the owner to confirm]: one app where a person finds, follows and plays or reads all their media on every platform, without a server or an account, and trusts it not to lose what they saved.
+**The goal** [owner, from the [PRD](../../../docs/PRD.md)]: one app where a person finds, follows and plays or reads all their media on every platform, without a server or an account, and trusts it not to lose what they saved.
 
 A goal counts only with a measure. **[owner]** marks a target the owner set, **[repo]** one the repository enforces, **[proposed]** one an agent suggests that nobody has agreed to. Report a figure with its date, commit and how many runs it comes from. When a figure cannot be had, write "not measured", never an estimate.
 
@@ -47,4 +47,4 @@ Closed as not planned, with the owner's yes: Windows on ARM (#625 to #628), and 
 
 ## Choosing work
 
-With no instruction from the owner, take in this order [inferred, from the order used since the backlog review of 2026-12-25]: failures and security, then screens, then tests and upkeep, then new features by milestone. Data loss and "the app does not start" go before all of it.
+With no instruction from the owner, take in this order [owner]: failures and security, then screens, then tests and upkeep, then new features by milestone. Data loss and "the app does not start" go before all of it.

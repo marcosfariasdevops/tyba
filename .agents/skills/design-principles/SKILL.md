@@ -46,10 +46,20 @@ Material 3 rules are in [m3-compliance](../m3-compliance/SKILL.md). These are th
 The owner decides, every time [owner]:
 
 - a new or changed look: draw it in Penpot beside the current screen ([docs/design.md](../../../docs/design.md)) and wait for the yes. A bug fix or behaviour with nothing to draw does not wait;
-- merging into `master`, and releasing. An agent never approves the release environment;
-- merging into `dev`, wherever they have asked agents for their yes first. Elsewhere [tyba-flow](../tyba-flow/SKILL.md#merging) merges an approved, green pull request [repo];
+- merging into `master`, and releasing: any new version. An agent never approves the release environment;
+- merging into `dev` any change that is not low risk (below);
+- merging into `dev`, whatever its risk, a change to screens or to data;
 - closing issues as not planned, dropping agreed scope, and anything that cannot be undone;
 - money, credentials and new outside accounts.
+
+An agent merges into `dev` without asking [owner] when all of these hold, and then says what it merged:
+
+- the reviewer's verdict on the head says `risk low` (a two-way door with a narrow blast radius; unsure is `high`), or the [review tier](../tyba-flow/SKILL.md#review) is `skip`;
+- CI is green on that head;
+- it changes no screen: nothing the user sees, its texts included [inferred];
+- it changes no data: the database, the sync or backup format, stored settings, or what gets deleted or sent off the device [inferred].
+
+When in doubt whether a change is one of these, ask. `scripts/dev/finish.sh` does not check this list, so check it before running it.
 
 An agent decides and says what it chose [inferred]: filing an issue, branching, opening a pull request, measuring, fixing a bug, running a reversible query, and reading an ambiguous ask the most likely way.
 
