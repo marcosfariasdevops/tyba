@@ -372,7 +372,6 @@ private fun AddRepoDialog(events: RepoEvents, onDismiss: () -> Unit, onFirstUse:
     var refused by remember { mutableStateOf<StringResource?>(null) }
     val r = rememberActionRunner()
     val focus = remember { FocusRequester() }
-    SideEffect(focus) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("add-repo"),
@@ -396,6 +395,8 @@ private fun AddRepoDialog(events: RepoEvents, onDismiss: () -> Unit, onFirstUse:
                 )
                 if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             }
+            // why: the dialog composes its content after the effects outside it have run, so the field has a node only here
+            SideEffect(focus) { focus.requestFocus() }
         },
         confirmButton = {
             ConfirmButton(
