@@ -309,6 +309,25 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasText("The tide goes out"), 5_000)
     }
 
+    @Test fun aVideoWhoseSourceSaysNoLanguageIsTranslatedOnlyOnAPress() = runComposeUiTest(900, 1600) {
+        val graph = graph()
+        val item = Item("v", ContentType.VIDEO, "Low water", "https://c.test/v")
+        val playing = NowPlaying(PlayItem("c.ext", "v", ContentType.VIDEO, "Low water", "https://c.test/v"), loading = false, detail = Detail(item))
+        setContent { TestHost(graph) { OpenVideoDetails(graph, playing) } }
+        waitForIcon("Change the title language")
+        // why: longer than a title has to stay on screen before it is sent
+        mainClock.advanceTimeBy(2_000)
+        waitForIdle()
+        assertEquals(emptyList(), asked.toList())
+        onNodeWithTag("translate-action").performClick()
+        onAllNodes(hasText("und", ignoreCase = true) and hasAnyAncestor(hasTestTag("translate-menu"))).assertCountEquals(0)
+        onNodeWithText("Translate with AI").performClick()
+        waitUntilAtLeastOneExists(hasText("Low water PT"), 10_000)
+        pick("Original")
+        waitUntilDoesNotExist(hasText("Low water PT"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Low water"), 5_000)
+    }
+
     @Test fun theAudioPageHasTheIconBesideItsTitle() = runComposeUiTest(1280, 900) {
         val graph = graph()
         val item = Item("v", ContentType.MUSIC, "Low water", "https://c.test/v", textLanguage = "en")

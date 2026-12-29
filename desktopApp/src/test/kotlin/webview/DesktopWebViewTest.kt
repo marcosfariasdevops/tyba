@@ -101,6 +101,8 @@ class DesktopWebViewTest {
         )
         assertTrue("example.org" in configured && "nas" in configured && ".m3u8" in configured)
         assertTrue("captureBodies = true" in configured && "XMLHttpRequest" in configured && "response.clone" in configured)
+        assertTrue("-Dtyba.webview2=C:\\Tyba\\WebView2Loader.dll" in helperProcessCommand("/bin/java", "app.jar", "C:\\Tyba\\WebView2Loader.dll"))
+        assertTrue(helperProcessCommand("/bin/java", "app.jar", null).none { "tyba.webview2" in it })
         assertTrue(helperProcessCommand("/bin/java", "app.jar").contains("io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewHelperKt"))
         assertEquals(
             listOf(WebViewCookie("a", "1", "example.org"), WebViewCookie("b", "2=3", "example.org")),
@@ -151,7 +153,9 @@ class DesktopWebViewTest {
         assertEquals("http://tyba:proxy-secret@127.0.0.1:9999", WebKitGtkDriver.webKitProxyUri(cmd))
         assertEquals(listOf("webkitgtk-6.0", "webkit2gtk-4.1"), WebKitGtkDriver.webKitLibraryCandidates().map { it.webkit })
 
-        assertEquals("--proxy-server=http://127.0.0.1:9999 --proxy-bypass-list=<-loopback>", WebView2Driver.webView2BrowserArgs("127.0.0.1", 9999))
+        val windowsArgs = "--proxy-server=http://127.0.0.1:9999 --proxy-bypass-list=<-loopback> " +
+            "--force-webrtc-ip-handling-policy=disable_non_proxied_udp --webrtc-ip-handling-policy=disable_non_proxied_udp"
+        assertEquals(windowsArgs, WebView2Driver.webView2BrowserArgs("127.0.0.1", 9999))
         assertTrue(WebView2Driver.isWindowsLoopbackAuth("http://127.0.0.1:9999", "127.0.0.1", 9999))
         assertFalse(WebView2Driver.isWindowsLoopbackAuth("https://example.org:9999", "127.0.0.1", 9999))
         assertFalse(WebView2Driver.isWindowsLoopbackAuth(null, "127.0.0.1", 9999))
@@ -164,9 +168,10 @@ class DesktopWebViewTest {
             intercept = listOf(".m3u8"),
             captureResponseBody = true,
         )
-        val winData = WebView2Driver.requestData(windowsCommand)
+        val winData = WebView2Driver.requestData(windowsCommand, "C:\\Tyba\\WebView2Loader.dll")
         assertTrue("CreateCoreWebView2EnvironmentWithOptions" in winScript)
-        assertTrue("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS" in winScript)
+        assertTrue("new Options(arguments)" in winScript, "the proxy goes in the environment's options")
+        assertFalse("env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS =" in winScript)
         assertTrue("[Console]::ReadLine()" in winScript)
         assertTrue("-OutputAssembly" in winScript)
         assertTrue("Add-Type -Path \$assembly" in winScript)
@@ -182,7 +187,8 @@ class DesktopWebViewTest {
             assertFalse(requestValue in winScript, requestValue)
         }
         assertEquals(windowsCommand, winData.command)
-        assertEquals("--proxy-server=http://127.0.0.1:9999 --proxy-bypass-list=<-loopback>", winData.browserArgs)
+        assertEquals("C:\\Tyba\\WebView2Loader.dll", winData.loader)
+        assertEquals(windowsArgs, winData.browserArgs)
         assertTrue("#ready" in winData.pollScript)
         assertTrue("1+1" in winData.extractScript)
         assertTrue("XMLHttpRequest" in winData.hookScript && "setRequestHeader" in winData.hookScript && "response.clone" in winData.hookScript)
@@ -202,7 +208,11 @@ class DesktopWebViewTest {
         )
         assertTrue("nw_proxy_config_create_http_connect" in macScript)
         assertTrue("WKWebsiteDataStore" in macScript)
-        assertTrue("decidePolicyForNavigationAction" in macScript)
+        assertTrue("ObjC.bindFunction('nw_proxy_config_create_http_connect'" in macScript)
+        assertFalse(Regex("(decisionHandler|completionHandler):'").containsMatchIn(macScript), "JXA refuses a delegate method that takes a block")
+        assertTrue("addContentRuleList" in macScript && "ignore-previous-rules" in macScript)
+        assertEquals(listOf("/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny lsopen)", "/usr/bin/osascript"), WkWebViewDriver.hostCommand().take(4))
+        assertTrue("PeerConnectionEnabled" in macScript && "AVFoundationEnabled" in macScript)
         assertTrue("allHTTPHeaderFields" in macScript)
         assertTrue("cmd.headers" in macScript)
         assertTrue("__tybaScriptPending" in macScript)
@@ -214,7 +224,7 @@ class DesktopWebViewTest {
         assertFalse(WkWebViewDriver.isAvailable() && DesktopOs.current() == DesktopOs.LINUX)
     }
 
-    @Test fun processRunnerExchangesJsonLinesAndDiscardsStderr() = runTest(timeout = 10.seconds) {
+    @Test fun processRunnerExchangesJsonLinesAndKeepsStderrForTheDiagnostics() = runTest(timeout = 10.seconds) {
         val cmd = helperLoad()
         val okRunner = ProcessDesktopWebViewRunner(
             commandLine = { listOf("sh", "-c", "IFS= read -r line || exit 1; printf '%s\\n' '{\"ok\":true,\"url\":\"https://example.org\",\"html\":\"<b>ok</b>\"}'") },
@@ -223,11 +233,22 @@ class DesktopWebViewTest {
         assertTrue(ok.ok)
         assertEquals("<b>ok</b>", ok.html)
 
+        val noted = mutableListOf<String>()
         val errRunner = ProcessDesktopWebViewRunner(
-            commandLine = { listOf("sh", "-c", "IFS= read -r line || exit 1; printf '%s\\n' 'boom <html>secret</html>' >&2; head -c 300000 /dev/zero >&2; exit 2") },
+            commandLine = { listOf("sh", "-c", "IFS= read -r line || exit 1; head -c 300000 /dev/zero | tr '\\0' x >&2; printf '\\nboom at https://example.org/a?k=1 pw\\n' >&2; exit 2") },
+            onFailure = noted::add,
         )
         val err = assertFailsWith<ExtensionRejected> { errRunner.run(cmd, 5_000L) }
         assertEquals("WebView helper exited before replying", err.message)
+        val note = noted.single()
+        assertEquals("WebView helper exited before replying: boom at <address> <login>", note)
+
+        val failedRunner = ProcessDesktopWebViewRunner(
+            commandLine = { listOf("sh", "-c", "IFS= read -r line || exit 1; printf '%s\\n' '{\"ok\":false,\"error\":\"no page\",\"detail\":\"engine said\"}'") },
+            onFailure = noted::add,
+        )
+        assertFalse(failedRunner.run(cmd, 5_000L).ok)
+        assertEquals("no page: engine said", noted.last())
 
         // A page larger than the pipe buffer still comes back instead of stalling the helper
         val bigRunner = ProcessDesktopWebViewRunner(
@@ -245,6 +266,33 @@ class DesktopWebViewTest {
             },
         )
         assertEquals(300_000, bigRunner.run(cmd, 5_000L).html.length)
+    }
+
+    // The reply pipe ends before the process does, so the error output is not all there yet
+    @Test fun processRunnerKeepsStderrWrittenAfterTheHelperClosedItsReplyPipe() = runTest(timeout = 10.seconds) {
+        val noted = mutableListOf<String>()
+        val runner = ProcessDesktopWebViewRunner(
+            commandLine = { listOf("sh", "-c", "IFS= read -r line || exit 1; exec >&-; sleep 0.2; printf 'boom\\n' >&2; exit 2") },
+            onFailure = noted::add,
+        )
+        assertFailsWith<ExtensionRejected> { runner.run(helperLoad(), 5_000L) }
+        assertEquals("WebView helper exited before replying: boom", noted.single())
+    }
+
+    @Test fun webViewFailureTakesPrivatePartsOutBeforeItCuts() {
+        val cmd = helperLoad().copy(proxyPassword = "proxy-secret")
+        val home = "C:\\Users\\Ana Lima"
+        assertEquals(
+            "no page: <home>\\AppData\\W.ps1 | <home>/x <home>/y <home>\\z <login>",
+            webViewFailure(cmd, "no page", "c:\\users\\ana lima\\AppData\\W.ps1\r\n/Users/ana/x /home/ana/y C:\\Users\\ANALIM~1\\z proxy-secret\n", home),
+        )
+        for (secret in listOf("proxy-secret", "https://example.org/a?k=1", home)) {
+            for (kept in 1_970..2_000) {
+                val note = webViewFailure(cmd, null, secret + " " + "x".repeat(kept), home)
+                assertTrue(note.length <= 2_000, "${note.length}")
+                assertTrue(listOf("secret", "example", "k=1", "Ana", "Lima").none { it in note }, note.take(60))
+            }
+        }
     }
 
     @Test fun processRunnerReusesWorkerWithFreshRequestFields() = withHelperWorker { runner ->

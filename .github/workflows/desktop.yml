@@ -21,8 +21,10 @@ on:
   workflow_dispatch:
   # why: a pull request into a milestone branch runs the light gate (ADR 0024); the milestone's pull request into dev builds the packages
   # when the milestone changed the packaging
+  # why: none on the pull request from dev into master either: the release needs a green run on dev's head and the tag builds the packages
+  # again, so it only held the scarce macOS runners a third time (#2240)
   pull_request:
-    branches-ignore: ['milestone/**']
+    branches-ignore: ['milestone/**', master]
     # why: ready_for_review builds what the draft of a milestone left out (the package job's condition)
     types: [opened, synchronize, reopened, ready_for_review]
     # why: only what decides how a package is made. macOS runners are scarce, none of the first 32 red runs came from a Kotlin change, and
@@ -194,7 +196,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends xvfb xauth x11-utils libgl1 libegl1 libwebkitgtk-6.0-4 >/dev/null
           sh scripts/package/appimage-smoke.sh dist/*.AppImage
       # why: #1624, an extension's WebView starts with the java inside the package, so this looks into the installer itself. It fails when
-      # the helper does not answer; whether the runner's own web engine showed the page is only printed
+      # the helper does not answer or the runner's own web engine does not show the page
       - name: webview-smoke
         if: ${{ runner.os != 'Linux' }}
         env:

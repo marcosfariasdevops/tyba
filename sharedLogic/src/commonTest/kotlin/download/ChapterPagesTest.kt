@@ -73,6 +73,11 @@ private class PageServer {
 
 private const val WAIT_MILLIS = 10_000L
 
+private const val TEST_MILLIS = 30_000L
+
+// why: a gate that stops letting pages go fails the test instead of hanging the job
+private fun bounded(test: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(TEST_MILLIS) { test() } }
+
 private fun pages(n: Int, chapter: String = "c") = Pages(List(n) { PageImage("http://img/$chapter${it + 1}") })
 
 private suspend fun fetch(server: PageServer, pages: Pages, dir: Path, gate: PageGate?, done: MutableList<Int> = mutableListOf()) = fetchChapter(server.http, pages, dir, { null }, gate) { done += it }
@@ -82,7 +87,7 @@ class ChapterPagesTest {
 
     private fun contents(dir: Path, n: Int) = (1..n).map { (dir / "${it.toString().padStart(3, '0')}.img").readText() }
 
-    @Test fun fourPagesAreFetchedAtOnceAndNamedInOrder() = runBlocking {
+    @Test fun fourPagesAreFetchedAtOnceAndNamedInOrder() = bounded {
         val server = PageServer()
         val gate = PageGate()
         val dir = folder()
@@ -100,7 +105,7 @@ class ChapterPagesTest {
         assertEquals(4, server.asked.value.maxOf { it.atOnce })
     }
 
-    @Test fun twoChaptersOfOneSourceShareTheFour() = runBlocking {
+    @Test fun twoChaptersOfOneSourceShareTheFour() = bounded {
         val server = PageServer()
         val gate = PageGate()
         val both = async { coroutineScope { listOf("a", "b").map { async { fetch(server, pages(8, it), folder(), gate) } }.awaitAll() } }
@@ -114,7 +119,7 @@ class ChapterPagesTest {
         assertEquals(4, server.asked.value.maxOf { it.atOnce })
     }
 
-    @Test fun withoutAGateOnePageIsFetchedAtATime() = runBlocking {
+    @Test fun withoutAGateOnePageIsFetchedAtATime() = bounded {
         val server = PageServer()
         val rest = server.serve(this)
         fetch(server, pages(4), folder(), null)
@@ -122,7 +127,7 @@ class ChapterPagesTest {
         assertEquals(listOf(1, 1, 1, 1), server.asked.value.map { it.atOnce })
     }
 
-    @Test fun aBusyServerIsAskedForOnePageAtATimeFromThenOn() = runBlocking {
+    @Test fun aBusyServerIsAskedForOnePageAtATimeFromThenOn() = bounded {
         for (status in listOf(HttpStatusCode.TooManyRequests, HttpStatusCode.ServiceUnavailable)) {
             val server = PageServer()
             val gate = PageGate()
@@ -143,7 +148,7 @@ class ChapterPagesTest {
         }
     }
 
-    @Test fun aServerThatStaysBusyFailsTheChapter() = runBlocking {
+    @Test fun aServerThatStaysBusyFailsTheChapter() = bounded {
         val server = PageServer()
         val result = async { runCatching { fetch(server, pages(12), folder(), PageGate()) } }
         val (c1, c2, c3, c4) = server.next(4)
@@ -157,7 +162,7 @@ class ChapterPagesTest {
         assertTrue("c12" !in server.pages())
     }
 
-    @Test fun aLongRetryAfterFailsAtOnce() = runBlocking {
+    @Test fun aLongRetryAfterFailsAtOnce() = bounded {
         val server = PageServer()
         val result = async { runCatching { fetch(server, pages(12), folder(), PageGate()) } }
         val (c1, c2, c3, c4) = server.next(4)
@@ -169,7 +174,7 @@ class ChapterPagesTest {
         assertEquals(1, server.pages().count { it == "c1" })
     }
 
-    @Test fun theFirstFailingPageIsReportedAndThePagesAskedForAreKept() = runBlocking {
+    @Test fun theFirstFailingPageIsReportedAndThePagesAskedForAreKept() = bounded {
         val server = PageServer()
         val dir = folder()
         val result = async { runCatching { fetch(server, pages(12), dir, PageGate()) } }
@@ -189,7 +194,7 @@ class ChapterPagesTest {
 
     // why: a server that takes one request at a time refuses the others while the first page is still on its way; PageGateTest holds the order of
     // the requests
-    @Test fun aRefusedPageIsAskedAgainAndTheChapterCompletes() = runBlocking {
+    @Test fun aRefusedPageIsAskedAgainAndTheChapterCompletes() = bounded {
         for (status in listOf(HttpStatusCode.TooManyRequests, HttpStatusCode.Forbidden)) {
             val server = PageServer()
             val dir = folder()
@@ -208,7 +213,7 @@ class ChapterPagesTest {
         }
     }
 
-    @Test fun aCutConnectionBesideOthersIsTriedAgainAlone() = runBlocking {
+    @Test fun aCutConnectionBesideOthersIsTriedAgainAlone() = bounded {
         val server = PageServer()
         val done = mutableListOf<Int>()
         val job = launch { fetch(server, pages(10), folder(), PageGate(), done) }
@@ -222,7 +227,7 @@ class ChapterPagesTest {
         assertEquals(2, server.pages().count { it == "c2" })
     }
 
-    @Test fun aPageWithNothingBesideItFailsAtOnce() = runBlocking {
+    @Test fun aPageWithNothingBesideItFailsAtOnce() = bounded {
         val server = PageServer()
         val rest = server.serve(this) { it.refuse(HttpStatusCode.Forbidden) }
         assertFailsWith<okio.IOException> { fetch(server, pages(1), folder(), PageGate()) }
@@ -231,7 +236,7 @@ class ChapterPagesTest {
     }
 
     // why: a folder where the part file goes stands for a disk that takes no more
-    @Test fun aPageThatCannotBeWrittenIsNotAskedForAgain() = runBlocking {
+    @Test fun aPageThatCannotBeWrittenIsNotAskedForAgain() = bounded {
         val server = PageServer()
         val dir = folder()
         (dir / "002.img.part").mkdirs()
@@ -242,7 +247,7 @@ class ChapterPagesTest {
         assertEquals(1, server.pages().count { it == "c2" })
     }
 
-    @Test fun aChapterWithAPageMissingIsNotDone() = runBlocking {
+    @Test fun aChapterWithAPageMissingIsNotDone() = bounded {
         val server = PageServer()
         val rest = server.serve(this) { if (it.page == "c2") it.answer.completeExceptionally(CancellationException("not the chapter's own")) else it.ok() }
         val result = runCatching { fetch(server, pages(8), folder(), PageGate()) }
@@ -250,7 +255,7 @@ class ChapterPagesTest {
         assertTrue(result.isFailure)
     }
 
-    @Test fun aFolderWithAGapGetsOnlyTheMissingPages() = runBlocking {
+    @Test fun aFolderWithAGapGetsOnlyTheMissingPages() = bounded {
         val server = PageServer()
         val dir = folder()
         listOf(1, 2, 4).forEach { (dir / "00$it.img").writeText("kept$it") }
@@ -263,7 +268,7 @@ class ChapterPagesTest {
         assertEquals(listOf("kept1", "kept2", "c3", "kept4", "c5", "c6"), names.map { (dir / it).readText() })
     }
 
-    @Test fun aCancelledChapterGivesItsPlacesBack() = runBlocking {
+    @Test fun aCancelledChapterGivesItsPlacesBack() = bounded {
         val server = PageServer()
         val gate = PageGate()
         repeat(3) {

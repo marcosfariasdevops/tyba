@@ -54,7 +54,12 @@ internal data class HelperResult(
     // why: WebView2 is driven without its cookie manager, so it reports the page's document.cookie and cookieJarRead = false
     val pageCookie: String? = null,
     val cookieJarRead: Boolean = true,
+    // why: what the engine wrote to its error output, for the diagnostics only: it can name pages, so it stays out of error
+    val detail: String? = null,
 )
+
+/** A failed result with [output], what the engine wrote to its error output. */
+internal fun HelperResult.withDetail(output: String): HelperResult = if (ok) this else copy(detail = output)
 
 internal val helperJson: Json = Json { ignoreUnknownKeys = true }
 
@@ -109,14 +114,36 @@ internal fun csharpStringLiteral(value: String): String = buildString {
 internal fun helperProcessCommand(
     javaBin: String = defaultJavaBinary(),
     classpath: String = System.getProperty("java.class.path").orEmpty(),
-): List<String> = listOf(
+    webView2Loader: String? = System.getProperty(WEBVIEW2_LOADER),
+): List<String> = listOfNotNull(
     javaBin,
     "--enable-native-access=ALL-UNNAMED",
     "-Xmx256m",
+    webView2Loader?.let { "-D$WEBVIEW2_LOADER=$it" },
     "-cp",
     classpath,
     "io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewHelperKt",
 )
+
+private val ADDRESS = Regex("""\b[a-z][a-z0-9+.-]*://\S+""", RegexOption.IGNORE_CASE)
+private val LINE_ENDS = Regex("""\s*[\r\n]+\s*""")
+
+// why: a home folder names the person; the pattern catches one written another way than this process knows it
+private val HOME = Regex("""([a-z]:)?[\\/]+(users|home)[\\/]+[^\\/\s:"']+""", RegexOption.IGNORE_CASE)
+private const val FAILURE_CHARS = 2_000
+
+/**
+ * One line about a failed load for the diagnostics the person can copy: [error] and the end of the engine's own [output], without addresses, the
+ * proxy's login or the person's [home] folder. What is private is taken out before the text is cut, so no half of it stays.
+ */
+internal fun webViewFailure(command: HelperCommand, error: String?, output: String?, home: String = System.getProperty("user.home").orEmpty()): String = listOfNotNull(error, output?.let { withoutPrivateParts(it, command, home).trim().takeLast(FAILURE_CHARS) }?.takeIf { it.isNotEmpty() })
+    .joinToString(": ") { withoutPrivateParts(it, command, home) }
+    .replace(LINE_ENDS, " | ")
+
+private fun withoutPrivateParts(text: String, command: HelperCommand, home: String): String = listOf(command.proxyPassword to "<login>", home to "<home>")
+    .filter { (secret, _) -> secret.length > 1 }
+    .fold(text.replace(ADDRESS, "<address>")) { left, (secret, name) -> left.replace(secret, name, ignoreCase = true) }
+    .replace(HOME, "<home>")
 
 /**
  * Removes the JVM options the Linux launcher (`packaging/flatpak/tyba.sh`) hands the app through the environment: with them the helper would

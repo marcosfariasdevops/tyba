@@ -20,7 +20,6 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +64,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneDirective
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLanguageName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_history
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_usage
@@ -148,7 +149,7 @@ private fun HistoryPanes(width: Dp, filtering: Boolean, main: @Composable () -> 
     val card = MaterialTheme.shapes.large
     val colours = MaterialTheme.colorScheme
     SidePaneScaffold(
-        calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2, horizontalPartitionSpacerSize = Spacing.sm),
+        paneDirective(paneAdaptiveInfo(width), partitions = 2, spacer = Spacing.sm),
         SidePaneBeside,
         "history",
         "history-side-pane",
@@ -199,7 +200,7 @@ private fun ClearDialog(total: Int, onClear: () -> Unit, onDismiss: () -> Unit) 
 @Composable
 private fun DeleteDialog(entry: TranslationHistory, onDelete: () -> Unit, onDismiss: () -> Unit) = ConfirmDialog(
     title = stringResource(SettingsRes.string.ai_history_delete_confirm),
-    text = stringResource(if (entry.isTitle) SettingsRes.string.ai_history_delete_title_body else SettingsRes.string.ai_history_delete_description_body, languageName(entry.sourceLanguage)),
+    text = stringResource(if (entry.isTitle) SettingsRes.string.ai_history_delete_title_body else SettingsRes.string.ai_history_delete_description_body, sourceLanguageName(entry.sourceLanguage)),
     confirmLabel = stringResource(SettingsRes.string.ai_history_delete),
     onConfirm = onDelete,
     onDismiss = onDismiss,

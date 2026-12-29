@@ -180,6 +180,26 @@ class WebView2DriverTest {
         assertEquals(MAX_WEBVIEW_INTERCEPTED - 1, bounded.count { it.url.contains("/native-") })
     }
 
+    /** A ComImport interface starts its own table, so one that extends another would call the wrong method of the engine. */
+    @Test fun webView2InterfacesReserveTheMethodsOfTheVersionsBeforeThem() {
+        val script = WebView2Driver.buildWebView2Script()
+
+        fun slotOf(type: String, method: String): Int {
+            val body = script.substringAfter("public interface $type {").substringBefore("\n    }")
+            return Regex("""\b(\w+)\(""").findAll(body).map { it.groupValues[1] }.filter { it != "MarshalAs" }.indexOf(method) + 1
+        }
+
+        // The places in WebView2.h of the SDK the loader comes from.
+        assertEquals(6, slotOf("ICoreWebView2Environment2", "CreateWebResourceRequest"))
+        assertEquals(27, slotOf("ICoreWebView2", "ExecuteScript"))
+        assertEquals(53, slotOf("ICoreWebView2", "add_WebResourceRequested"))
+        assertEquals(61, slotOf("ICoreWebView2_2", "NavigateWithWebResourceRequest"))
+        assertEquals(95, slotOf("ICoreWebView2_10", "add_BasicAuthenticationRequested"))
+        assertEquals(4, slotOf("ICoreWebView2HttpRequestHeaders", "SetHeader"))
+        assertFalse(Regex("""public interface \w+ : """).containsMatchIn(script))
+        assertFalse(Regex("""UnmanagedType\.IUnknown\)\] object (eventHandler|environmentCreatedHandler)""").containsMatchIn(script))
+    }
+
     @Test fun wkWebViewStaysOnFetchAndXhrHookOnly() {
         val script = WkWebViewDriver.buildWkWebViewScript(command())
 

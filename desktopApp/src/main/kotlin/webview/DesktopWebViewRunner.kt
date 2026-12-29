@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.webview
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -42,6 +43,7 @@ internal class ProcessDesktopWebViewRunner(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val commandLine: () -> List<String> = { helperProcessCommand() },
     private val idleMillis: Long = 60_000L,
+    private val onFailure: (String) -> Unit = { Diagnostics.fact("last webview failure", it) },
 ) : DesktopWebViewRunner {
     private val entries = mutableMapOf<String, ExtensionWorker>()
     private val workerScope = CoroutineScope(ioDispatcher + SupervisorJob())
@@ -101,6 +103,18 @@ internal class ProcessDesktopWebViewRunner(
     }
 
     private suspend fun exchange(worker: Worker, command: HelperCommand, timeoutMillis: Long?): HelperResult {
+        try {
+            val result = answer(worker, command, timeoutMillis)
+            if (!result.ok) onFailure(webViewFailure(command, result.error, result.detail?.ifBlank { null } ?: worker.errorOutput()))
+            return result
+        } catch (e: ExtensionRejected) {
+            // why: a helper the app cleared did not fail
+            if (!worker.stopped.isCompleted) onFailure(webViewFailure(command, e.message, worker.errorOutput()))
+            throw e
+        }
+    }
+
+    private suspend fun answer(worker: Worker, command: HelperCommand, timeoutMillis: Long?): HelperResult {
         // Pipe I/O runs outside the caller's job. Teardown kills the writers before the caller releases the request lock.
         val read = CompletableDeferred<HelperResult>()
         Thread.startVirtualThread {
@@ -197,20 +211,28 @@ internal class ProcessDesktopWebViewRunner(
         val isAlive: Boolean get() = child.process.isAlive
         val stopped = CompletableDeferred<Unit>()
 
+        fun errorOutput(): String = child.errorOutput()
+
         fun exchange(command: HelperCommand): HelperResult {
             val frame = try {
                 input.write(helperJson.encodeToString(HelperCommand.serializer(), command))
                 input.write("\n")
                 input.flush()
-                output.readHelperFrame() ?: throw ExtensionRejected("WebView helper exited before replying")
+                output.readHelperFrame() ?: throw pipeEnded("WebView helper exited before replying")
             } catch (_: IOException) {
-                throw ExtensionRejected("WebView helper connection closed")
+                throw pipeEnded("WebView helper connection closed")
             }
             return try {
                 helperJson.decodeFromString(HelperResult.serializer(), frame)
             } catch (_: SerializationException) {
                 throw ExtensionRejected("WebView helper sent an invalid response")
             }
+        }
+
+        // why: a pipe ends before its process does, and the failure note reads the error output of an ended one
+        private fun pipeEnded(message: String): ExtensionRejected {
+            child.awaitExit()
+            return ExtensionRejected(message)
         }
 
         fun stop() {

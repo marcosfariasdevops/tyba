@@ -417,6 +417,7 @@ class ArchitectureTest {
         "com.materialkolor" to listOf("ui-core/src/commonMain/kotlin/core/Theme.kt", "ui-core/src/commonMain/kotlin/detail/DetailBackdrop.kt"),
         "com.mikepenz.aboutlibraries" to listOf("feature-settings/src/commonMain/kotlin/settings/AboutSettings.kt"),
         "com.sun.jna" to listOf(
+            "desktopApp/src/main/kotlin/awake/",
             "desktopApp/src/main/kotlin/DesktopDiagnostics.kt",
             "desktopApp/src/main/kotlin/Main.kt",
             "desktopApp/src/main/kotlin/player/",
@@ -462,6 +463,19 @@ class ArchitectureTest {
     )
 
     private fun String.within(prefix: String) = this == prefix || startsWith("$prefix.")
+
+    /** `paneDirective` is Material's directive with the focus it moves to a page turned off where that would open the keyboard (docs/ui.md). */
+    @Test fun paneScaffoldsDoNotOpenTheKeyboard() {
+        // why: Material's builder, constructor, default and copy leave that focus on, and so does a navigator given no directive
+        val turnsFocusOn = Regex(
+            """calculatePaneScaffoldDirective|PaneScaffoldDirective(\.Default\b|\()|[dD]irective(\([^\n]*\))?\s*\.copy\(""" +
+                """|remember(ListDetail|Supporting)PaneScaffoldNavigator(<[^>]*>)?\((?!\s*scaffoldDirective\s*=)""",
+        )
+        val found = project.files.filter { f -> mainSets.any { f.path.contains(it) } && f.name != "AdaptiveLayout" }
+            .filter { turnsFocusOn.containsMatchIn(it.text.replace(commentsAndStrings, "")) }
+            .map { it.name }
+        assertNone("build and change the directive of a pane scaffold with paneDirective", found)
+    }
 
     @Test fun outsideLibrariesStayInTheirAdapters() {
         val apps = listOf("androidApp", "desktopApp", "iosApp", "sharedLogic", "sharedUI", "ui-core", "feature-reader", "feature-player", "feature-subscriptions", "feature-settings", "extension-api", "harness")

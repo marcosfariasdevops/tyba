@@ -48,6 +48,22 @@ private const val BASE = "aaaaaaaaacccccddeeeeeeeeegggghhiiiiiiiiijklllllnnnnooo
     "aaaaaaaaaaaaeeeeeeeeiiooooooooooooouuuuuuuuyyyy" +
     "aaaaaaaabbbcdddddeeeeeeeefggghhhhhhhiiiiijkkkkllllmmmnnnnnooooooooooooopprrrrrrssssssttttttuuuuuuuuuuuuvvwwwwwwxxyyyzzz"
 
+// why: a GLOB pattern takes 50,000 bytes at most, and the class of a letter's cases is up to about 10
+private const val MAX_PHRASE = 4_000
+
+/** The SQLite GLOB pattern of a text that holds [text] as it is but for case, of any letter, where `lower` and `LIKE` fold ASCII alone. */
+internal fun caseGlob(text: String): String = text.take(MAX_PHRASE).map { c ->
+    val forms = linkedSetOf(c, c.lowercaseChar(), c.uppercaseChar(), c.uppercaseChar().lowercaseChar())
+    globClass(forms, c)
+}.joinToString(separator = "", prefix = "*", postfix = "*")
+
+/** [forms] as one class of a GLOB pattern, or [c] alone, a wildcard taken literally. */
+private fun globClass(forms: Set<Char>, c: Char): String = when {
+    forms.size > 1 -> forms.joinToString(separator = "", prefix = "[", postfix = "]")
+    c in GLOB_WILDCARDS -> "[$c]"
+    else -> c.toString()
+}
+
 /** [text] in lower case without diacritics, for a match that ignores both. */
 internal fun foldText(text: String): String = buildString(text.length) {
     for (c in text.lowercase()) {
@@ -68,11 +84,7 @@ private fun globOf(c: Char): String {
     }
     // why: the one capital whose lower case is two chars, so no table pairs it with its base letter
     if (c == 'i') forms += 'İ'
-    return when {
-        forms.size > 1 -> forms.joinToString(separator = "", prefix = "[", postfix = "]")
-        c in GLOB_WILDCARDS -> "[$c]"
-        else -> c.toString()
-    }
+    return globClass(forms, c)
 }
 
 private const val GLOB_WILDCARDS = "*?["

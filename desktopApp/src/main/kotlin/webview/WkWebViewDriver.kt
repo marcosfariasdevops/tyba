@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.webview
 import com.sun.jna.NativeLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_PENDING
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewRules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewScriptStateKey
 import java.io.File
 import java.security.MessageDigest
@@ -10,6 +11,13 @@ import java.util.UUID
 
 internal object WkWebViewDriver {
     private const val PROCESS_GRACE_MILLIS = 5_000L
+    private const val SANDBOX = "/usr/bin/sandbox-exec"
+
+    // why: with no navigation handler, which JXA cannot give, WebKit opens every address it cannot load (mailto:, an app's own scheme) in
+    // another app, also from a frame or a page nobody sees. In this sandbox the system refuses to open anything for the process
+    private const val OPENS_NO_APP = "(version 1)(allow default)(deny lsopen)"
+
+    internal fun hostCommand(): List<String> = listOf(SANDBOX, "-p", OPENS_NO_APP, "/usr/bin/osascript", "-l", "JavaScript", "-")
 
     internal fun macDataStoreUuid(extensionId: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(extensionId.encodeToByteArray())
@@ -34,7 +42,8 @@ internal object WkWebViewDriver {
     fun isAvailable(): Boolean {
         if (DesktopOs.current() != DesktopOs.MACOS) return false
         if (!isMacOS14OrLater(System.getProperty("os.version").orEmpty())) return false
-        return File("/usr/bin/osascript").canExecute() &&
+        return File(SANDBOX).canExecute() &&
+            File("/usr/bin/osascript").canExecute() &&
             canLoad("/System/Library/Frameworks/WebKit.framework/WebKit") &&
             canLoad("/System/Library/Frameworks/Network.framework/Network")
     }
@@ -45,10 +54,8 @@ internal object WkWebViewDriver {
     }.getOrDefault(false)
 
     internal fun buildWkWebViewScript(command: HelperCommand): String {
-        val storeUuid = macDataStoreUuid(command.extensionId)
         val pollScript = command.waitForSelector?.let(::selectorPollScript)
         val extractScript = extractPageScript(command.script, webViewScriptStateKey())
-        val hookScript = interceptHookScript(command)
         val pendingLiteral = helperJson.encodeToString(WEBVIEW_SCRIPT_PENDING)
         return """
             ObjC.import('Cocoa');
@@ -57,10 +64,25 @@ internal object WkWebViewDriver {
             ObjC.import('Network');
             ObjC.import('stdlib');
 
-            function run() {
-              const env = $.NSProcessInfo.processInfo.environment;
-              const cmdRaw = ObjC.unwrap(env.objectForKey('TYBA_WV_CMD'));
-              const cmd = JSON.parse(cmdRaw);
+            const isNil = (value) => value === null || value === undefined || (typeof value.isNil === 'function' && value.isNil());
+            const errorText = (error) => String(ObjC.unwrap(error.localizedDescription));
+            const report = (text) => $.NSFileHandle.fileHandleWithStandardError.writeData($(text + '\n').dataUsingEncoding($.NSUTF8StringEncoding));
+            let ended = false;
+            const finishWith = (obj) => {
+              if (ended) return;
+              ended = true;
+              const data = $(JSON.stringify(obj) + '\n').dataUsingEncoding($.NSUTF8StringEncoding);
+              $.NSFileHandle.fileHandleWithStandardOutput.writeData(data);
+              $.exit(0);
+            };
+            const fail = (error) => finishWith({ ok: false, error: error });
+            // An exception inside a callback would leave the app running until the timeout.
+            const guard = (action) => function () {
+              try { return action.apply(this, arguments); } catch (e) { report(String(e)); fail('WKWebView failed: ' + e); }
+            };
+
+            guard(() => {
+              const cmd = JSON.parse(ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey('TYBA_WV_CMD')));
               const domains = (cmd.domains || []).map(d => String(d).toLowerCase());
               const exactHosts = (cmd.exactHosts || []).map(h => String(h).toLowerCase());
               const isHostAllowed = (host) => {
@@ -69,36 +91,36 @@ internal object WkWebViewDriver {
                 if (exactHosts.includes(h)) return true;
                 return domains.some(d => h === d || h.endsWith('.' + d));
               };
-              const isUrlAllowed = (raw) => {
-                try {
-                  const u = $.NSURL.URLWithString(String(raw));
-                  const scheme = ObjC.unwrap(u.scheme || '').toLowerCase();
-                  if (scheme !== 'http' && scheme !== 'https') return false;
-                  if (ObjC.unwrap(u.user) || ObjC.unwrap(u.password)) return false;
-                  return isHostAllowed(ObjC.unwrap(u.host));
-                } catch (_) { return false; }
-              };
 
+              // These C functions are in no BridgeSupport file, so JXA learns their types here.
+              ObjC.bindFunction('nw_endpoint_create_host', ['id', ['char *', 'char *']]);
+              ObjC.bindFunction('nw_proxy_config_create_http_connect', ['id', ['id', 'id']]);
+              ObjC.bindFunction('nw_proxy_config_set_username_and_password', ['void', ['id', 'char *', 'char *']]);
               const endpoint = $.nw_endpoint_create_host(cmd.proxyHost, String(cmd.proxyPort));
-              const proxyCfg = $.nw_proxy_config_create_http_connect(endpoint, null);
-              if (!proxyCfg) {
-                return JSON.stringify({ ok: false, error: 'macOS 14+ Network.framework proxy configuration is required for fail-closed WebView routing' });
-              }
+              const proxyCfg = $.nw_proxy_config_create_http_connect(endpoint, $());
+              if (isNil(proxyCfg)) return fail('macOS 14+ Network.framework proxy configuration is required for fail-closed WebView routing');
               $.nw_proxy_config_set_username_and_password(proxyCfg, cmd.proxyUser, cmd.proxyPassword);
 
-              const uuid = $.NSUUID.alloc.initWithUUIDString(${helperJson.encodeToString(storeUuid)});
-              const store = $.WKWebsiteDataStore.respondsToSelector('dataStoreForIdentifier:')
-                ? $.WKWebsiteDataStore.dataStoreForIdentifier(uuid)
-                : $.WKWebsiteDataStore.nonPersistentDataStore;
-              if (!store.respondsToSelector('setProxyConfigurations:')) {
-                return JSON.stringify({ ok: false, error: 'macOS 14+ WKWebsiteDataStore.proxyConfigurations is required for fail-closed WebView routing' });
-              }
+              const uuid = $.NSUUID.alloc.initWithUUIDString(${helperJson.encodeToString(macDataStoreUuid(command.extensionId))});
+              const store = $.WKWebsiteDataStore.dataStoreForIdentifier(uuid);
+              if (!store.respondsToSelector('setProxyConfigurations:')) return fail('macOS 14+ WKWebsiteDataStore.proxyConfigurations is required for fail-closed WebView routing');
               store.proxyConfigurations = $.NSArray.arrayWithObject(proxyCfg);
 
               const cfg = $.WKWebViewConfiguration.alloc.init;
               cfg.websiteDataStore = store;
               cfg.preferences.javaScriptCanOpenWindowsAutomatically = false;
-              const userScript = $.WKUserScript.alloc.initWithSourceInjectionTimeForMainFrameOnly(${helperJson.encodeToString(hookScript)}, $.WKUserScriptInjectionTimeAtDocumentStart, false);
+              cfg.preferences.fraudulentWebsiteWarningEnabled = false;
+              // WebKit sends these past the proxy, and only its own list of features turns them off (as on iOS, WebKitFeatures.kt).
+              const features = $.WKPreferences._features;
+              const known = {};
+              for (let i = 0; i < features.count; i++) known[ObjC.unwrap(features.objectAtIndex(i).key)] = features.objectAtIndex(i);
+              for (const key of ['PeerConnectionEnabled', 'AVFoundationEnabled', 'WebTransportEnabled', 'DNSPrefetchingEnabled']) {
+                const feature = known[key];
+                if (feature) cfg.preferences._setEnabledForFeature(false, feature);
+                const optional = key === 'WebTransportEnabled' || key === 'DNSPrefetchingEnabled';
+                if (feature ? cfg.preferences._isEnabledForFeature(feature) : !optional) return fail('this macOS cannot keep a web view to its proxy: ' + key);
+              }
+              const userScript = $.WKUserScript.alloc.initWithSourceInjectionTimeForMainFrameOnly(${helperJson.encodeToString(interceptHookScript(command))}, $.WKUserScriptInjectionTimeAtDocumentStart, false);
               cfg.userContentController.addUserScript(userScript);
 
               const cookieStore = store.httpCookieStore;
@@ -111,170 +133,130 @@ internal object WkWebViewDriver {
                 props.setObjectForKey(c.path || '/', $.NSHTTPCookiePath);
                 if (c.secure) props.setObjectForKey('TRUE', $.NSHTTPCookieSecure);
                 const cookie = $.NSHTTPCookie.cookieWithProperties(props);
-                if (cookie) cookieStore.setCookieCompletionHandler(cookie, null);
+                if (!isNil(cookie)) cookieStore.setCookieCompletionHandler(cookie, () => {});
               });
 
               const app = $.NSApplication.sharedApplication;
               app.setActivationPolicy(cmd.mode === 'interactive' ? $.NSApplicationActivationPolicyRegular : $.NSApplicationActivationPolicyAccessory);
               const frame = $.NSMakeRect(0, 0, 1024, 720);
-              const webView = $.WKWebView.alloc.initWithFrameConfiguration(frame, cfg);
+              const after = (seconds, action) => $.NSTimer.scheduledTimerWithTimeIntervalRepeatsBlock(seconds, false, guard(action));
+              let webView = null;
 
-              let resultJson = null;
-              const finishWith = (obj) => {
-                if (resultJson !== null) return;
-                resultJson = JSON.stringify(obj);
-                app.stop(null);
-              };
-              const extractPayload = (target, onPayload) => {
-                if (resultJson !== null) return;
-                target.evaluateJavaScriptCompletionHandler(${helperJson.encodeToString(extractScript)}, (res, err) => {
-                  if (resultJson !== null) return;
-                  if (err) { onPayload(null); return; }
-                  const raw = (res === null || res === undefined) ? "" : ObjC.unwrap(res);
-                  const text = (raw === null || raw === undefined) ? "" : String(raw);
-                  if (text !== $pendingLiteral) { onPayload(text); return; }
-                  $.NSTimer.scheduledTimerWithTimeIntervalRepeatsBlock(0.05, false, (timer) => {
-                    extractPayload(target, onPayload);
-                  });
+              const evaluate = (script, onText) => webView.evaluateJavaScriptCompletionHandler(script, guard((res) => {
+                onText(isNil(res) ? null : String(ObjC.unwrap(res)));
+              }));
+              const extract = () => evaluate(${helperJson.encodeToString(extractScript)}, (text) => {
+                if (text === $pendingLiteral) { after(0.05, extract); return; }
+                let payload = {};
+                if (text) {
+                  try { payload = JSON.parse(text); } catch (_) {}
+                }
+                cookieStore.getAllCookies(guard((nsCookies) => {
+                  const outCookies = [];
+                  for (let i = 0; i < nsCookies.count; i++) {
+                    const c = nsCookies.objectAtIndex(i);
+                    const dom = ObjC.unwrap(c.domain).replace(/^\./, '');
+                    if (isHostAllowed(dom)) {
+                      outCookies.push({ name: ObjC.unwrap(c.name), value: ObjC.unwrap(c.value), domain: dom, path: ObjC.unwrap(c.path) || '/', secure: Boolean(c.isSecure), httpOnly: Boolean(c.isHTTPOnly) });
+                    }
+                  }
+                  finishWith({ ok: true, url: payload.url || cmd.url, html: payload.html || '', scriptResult: payload.scriptResult === undefined ? null : payload.scriptResult, intercepted: payload.intercepted || [], cookies: outCookies, userAgent: payload.userAgent || null });
+                }));
+              });
+              const poll = ${helperJson.encodeToString(pollScript)};
+              const waitThenExtract = () => {
+                if (!poll) { extract(); return; }
+                evaluate(poll, (found) => {
+                  if (found === 'true' || found === '1') extract(); else after(0.15, waitThenExtract);
                 });
               };
+              let loaded = false;
+              const loadFailed = (error) => {
+                if (cmd.mode !== 'headless') return;
+                const domain = ObjC.unwrap(error.domain);
+                // A page that moves on before it finished ends its first load this way, and the next one tells how it went.
+                if (domain === 'NSURLErrorDomain' && Number(error.code) === -999) return;
+                fail('the web view did not load the page: ' + errorText(error));
+              };
 
+              // JXA refuses a delegate method that takes a block (decisionHandler), so the content rules below keep each page to the
+              // allowlist, the sandbox this runs in (hostCommand) keeps it from opening other apps, and the store's proxy configuration
+              // holds the proxy's login.
               ObjC.registerSubclass({
                 name: 'TybaWkNavDelegate',
                 superclass: 'NSObject',
                 protocols: ['WKNavigationDelegate', 'NSWindowDelegate'],
                 methods: {
-                  'webView:decidePolicyForNavigationAction:decisionHandler:': {
-                    types: ['void', ['id', 'id', 'id', 'id']],
-                    implementation: function(wv, action, handler) {
-                      const targetUrl = ObjC.unwrap(action.request.URL.absoluteString);
-                      const allow = targetUrl === 'about:blank' || isUrlAllowed(targetUrl);
-                      handler(allow ? $.WKNavigationActionPolicyAllow : $.WKNavigationActionPolicyCancel);
-                    }
-                  },
-                  'webView:didReceiveAuthenticationChallenge:completionHandler:': {
-                    types: ['void', ['id', 'id', 'id']],
-                    implementation: function(wv, challenge, handler) {
-                      const space = challenge.protectionSpace;
-                      const host = ObjC.unwrap(space.host);
-                      if (host === cmd.proxyHost && space.port === cmd.proxyPort) {
-                        const cred = $.NSURLCredential.credentialWithUserPasswordPersistence(cmd.proxyUser, cmd.proxyPassword, $.NSURLCredentialPersistenceNone);
-                        handler($.NSURLSessionAuthChallengeUseCredential, cred);
-                      } else {
-                        handler($.NSURLSessionAuthChallengeCancelAuthenticationChallenge, null);
-                      }
-                    }
-                  },
                   'webView:didFinishNavigation:': {
                     types: ['void', ['id', 'id']],
-                    implementation: function(wv, nav) {
-                      if (cmd.mode !== 'headless') return;
-                      const runExtract = () => {
-                        extractPayload(wv, (text) => {
-                          let payload = { url: cmd.url, html: '' };
-                          if (text) {
-                            try { payload = JSON.parse(text); } catch (_) {}
-                          }
-                          cookieStore.getAllCookies((nsCookies) => {
-                            const outCookies = [];
-                            for (let i = 0; i < nsCookies.count; i++) {
-                              const c = nsCookies.objectAtIndex(i);
-                              const dom = ObjC.unwrap(c.domain).replace(/^\./, '');
-                              if (isHostAllowed(dom)) {
-                                outCookies.push({ name: ObjC.unwrap(c.name), value: ObjC.unwrap(c.value), domain: dom, path: ObjC.unwrap(c.path) || '/', secure: Boolean(c.isSecure), httpOnly: Boolean(c.isHTTPOnly) });
-                              }
-                            }
-                            finishWith({ ok: true, url: isUrlAllowed(payload.url) ? payload.url : cmd.url, html: payload.html || '', scriptResult: payload.scriptResult === undefined ? null : payload.scriptResult, intercepted: payload.intercepted || [], cookies: outCookies, userAgent: payload.userAgent || null });
-                          });
-                        });
-                      };
-                      const poll = ${helperJson.encodeToString(pollScript)};
-                      if (!poll) { runExtract(); return; }
-                      const tick = $.NSTimer.scheduledTimerWithTimeIntervalRepeatsBlock(0.15, true, (timer) => {
-                        wv.evaluateJavaScriptCompletionHandler(poll, (found, _) => {
-                          if (found === true || String(found) === 'true' || String(found) === '1') {
-                            timer.invalidate;
-                            runExtract();
-                          }
-                        });
-                      });
-                    }
+                    implementation: guard(() => {
+                      if (cmd.mode !== 'headless' || loaded) return;
+                      loaded = true;
+                      waitThenExtract();
+                    })
+                  },
+                  'webView:didFailProvisionalNavigation:withError:': {
+                    types: ['void', ['id', 'id', 'id']],
+                    implementation: guard((wv, nav, error) => loadFailed(error))
+                  },
+                  'webView:didFailNavigation:withError:': {
+                    types: ['void', ['id', 'id', 'id']],
+                    implementation: guard((wv, nav, error) => loadFailed(error))
                   },
                   'doneClicked:': {
                     types: ['void', ['id']],
-                    implementation: function(_) {
-                      extractPayload(webView, (text) => {
-                        let payload = { url: cmd.url, html: '' };
-                        if (text) {
-                          try { payload = JSON.parse(text); } catch (_) {}
-                        }
-                        cookieStore.getAllCookies((nsCookies) => {
-                          const outCookies = [];
-                          for (let i = 0; i < nsCookies.count; i++) {
-                            const c = nsCookies.objectAtIndex(i);
-                            const dom = ObjC.unwrap(c.domain).replace(/^\./, '');
-                            if (isHostAllowed(dom)) {
-                              outCookies.push({ name: ObjC.unwrap(c.name), value: ObjC.unwrap(c.value), domain: dom, path: ObjC.unwrap(c.path) || '/', secure: Boolean(c.isSecure), httpOnly: Boolean(c.isHTTPOnly) });
-                            }
-                          }
-                          finishWith({ ok: true, url: isUrlAllowed(payload.url) ? payload.url : cmd.url, html: payload.html || '', scriptResult: payload.scriptResult === undefined ? null : payload.scriptResult, intercepted: payload.intercepted || [], cookies: outCookies, userAgent: payload.userAgent || null, cancelled: false });
-                        });
-                      });
-                    }
+                    implementation: guard(() => extract())
                   },
                   'windowWillClose:': {
                     types: ['void', ['id']],
-                    implementation: function(_) {
-                      finishWith({ ok: true, cancelled: true });
-                    }
+                    implementation: guard(() => finishWith({ ok: true, cancelled: true }))
                   }
                 }
               });
-
               const delegate = $.TybaWkNavDelegate.alloc.init;
-              webView.navigationDelegate = delegate;
 
-              if (cmd.mode === 'interactive') {
-                const win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(frame, $.NSTitledWindowMask | $.NSClosableWindowMask | $.NSResizableWindowMask, $.NSBackingStoreBuffered, false);
-                win.title = cmd.title || cmd.extensionId;
-                win.delegate = delegate;
-                const container = $.NSView.alloc.initWithFrame(frame);
-                const doneBtn = $.NSButton.alloc.initWithFrame($.NSMakeRect(12, 682, 80, 28));
-                doneBtn.title = 'Done';
-                doneBtn.target = delegate;
-                doneBtn.action = 'doneClicked:';
-                webView.frame = $.NSMakeRect(0, 0, 1024, 676);
-                container.addSubview(doneBtn);
-                container.addSubview(webView);
-                win.contentView = container;
-                win.makeKeyAndOrderFront(null);
-                app.activateIgnoringOtherApps(true);
-              }
+              const open = () => {
+                webView = $.WKWebView.alloc.initWithFrameConfiguration(frame, cfg);
+                webView.navigationDelegate = delegate;
+                if (cmd.mode === 'interactive') {
+                  const win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(frame, $.NSTitledWindowMask | $.NSClosableWindowMask | $.NSResizableWindowMask, $.NSBackingStoreBuffered, false);
+                  win.title = cmd.title || cmd.extensionId;
+                  win.delegate = delegate;
+                  const container = $.NSView.alloc.initWithFrame(frame);
+                  const doneBtn = $.NSButton.alloc.initWithFrame($.NSMakeRect(12, 682, 80, 28));
+                  doneBtn.title = 'Done';
+                  doneBtn.target = delegate;
+                  doneBtn.action = 'doneClicked:';
+                  webView.frame = $.NSMakeRect(0, 0, 1024, 676);
+                  container.addSubview(doneBtn);
+                  container.addSubview(webView);
+                  win.contentView = container;
+                  win.makeKeyAndOrderFront(null);
+                  app.activateIgnoringOtherApps(true);
+                }
+                const req = $.NSMutableURLRequest.requestWithURL($.NSURL.URLWithString(cmd.url));
+                const requestHeaders = cmd.headers || {};
+                const headerKeys = Object.keys(requestHeaders);
+                if (headerKeys.length > 0) {
+                  const fields = $.NSMutableDictionary.alloc.init;
+                  for (const key of headerKeys) fields.setObjectForKey(String(requestHeaders[key]), String(key));
+                  req.allHTTPHeaderFields = fields;
+                }
+                webView.loadRequest(req);
+              };
 
               if (cmd.mode === 'headless' && cmd.timeoutMillis) {
-                $.NSTimer.scheduledTimerWithTimeIntervalRepeatsBlock(cmd.timeoutMillis / 1000.0, false, () => {
-                  finishWith({ ok: false, error: 'WKWebView timed out after ' + cmd.timeoutMillis + 'ms' });
-                });
+                after(cmd.timeoutMillis / 1000.0, () => fail('WKWebView timed out after ' + cmd.timeoutMillis + 'ms'));
               }
-
-              const req = $.NSMutableURLRequest.requestWithURL($.NSURL.URLWithString(cmd.url));
-              const requestHeaders = cmd.headers || {};
-              const headerKeys = Object.keys(requestHeaders);
-              if (headerKeys.length > 0) {
-                const fields = $.NSMutableDictionary.alloc.init;
-                for (const key of headerKeys) fields.setObjectForKey(String(requestHeaders[key]), String(key));
-                req.allHTTPHeaderFields = fields;
-              }
-              webView.loadRequest(req);
+              // WebKit reaches this device's own addresses past the proxy, so nothing loads before it has taken the allowlist.
+              $.WKContentRuleListStore.defaultStore.compileContentRuleListForIdentifierEncodedContentRuleListCompletionHandler('tyba-' + ObjC.unwrap(uuid.UUIDString), ${helperJson.encodeToString(WebViewRules(command.toPolicy()).contentRules())}, guard((list, error) => {
+                if (isNil(list)) return fail('the web view did not take its allowlist: ' + errorText(error));
+                cfg.userContentController.addContentRuleList(list);
+                open();
+              }));
               app.run;
-              webView.stopLoading;
-              webView.navigationDelegate = null;
-              const outText = resultJson || JSON.stringify({ ok: false, error: 'WKWebView exited without result' });
-              const data = $(outText + '\n').dataUsingEncoding($.NSUTF8StringEncoding);
-              $.NSFileHandle.fileHandleWithStandardOutput.writeData(data);
-              $.exit(0);
-            }
-            run();
+              fail('WKWebView exited without a result');
+            })();
         """.trimIndent()
     }
 
@@ -283,16 +265,19 @@ internal object WkWebViewDriver {
             return HelperResult(ok = false, error = "WkWebViewDriver runs on macOS only")
         }
         if (!isAvailable()) {
-            return HelperResult(ok = false, error = "macOS 14+ WebKit.framework / Network.framework / osascript is unavailable")
+            return HelperResult(ok = false, error = "macOS 14+ WebKit.framework / Network.framework / osascript / sandbox-exec is unavailable")
+        }
+        if (!WebViewRules(command.toPolicy()).allows(command.url)) {
+            return HelperResult(ok = false, error = "a web view on macOS does not open an address of this device or its network")
         }
         val script = buildWkWebViewScript(command)
-        val builder = ProcessBuilder("/usr/bin/osascript", "-l", "JavaScript", "-")
+        val builder = ProcessBuilder(hostCommand())
             .apply { environment()["TYBA_WV_CMD"] = helperJson.encodeToString(HelperCommand.serializer(), command) }
         val run = runCaptured(builder, script, command.timeoutMillis?.plus(PROCESS_GRACE_MILLIS))
         return when {
-            run.timedOut -> HelperResult(ok = false, error = "WKWebView timed out after ${command.timeoutMillis}ms")
-            run.exitCode != 0 || run.stdout.isEmpty() -> HelperResult(ok = false, error = "WKWebView exited with code ${run.exitCode}")
-            else -> helperJson.decodeFromString(HelperResult.serializer(), run.stdout)
+            run.timedOut -> HelperResult(ok = false, error = "WKWebView timed out after ${command.timeoutMillis}ms", detail = run.stderr)
+            run.exitCode != 0 || run.stdout.isEmpty() -> HelperResult(ok = false, error = "WKWebView exited with code ${run.exitCode}", detail = run.stderr)
+            else -> helperJson.decodeFromString(HelperResult.serializer(), run.stdout).withDetail(run.stderr)
         }
     }
 }

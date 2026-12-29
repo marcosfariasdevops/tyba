@@ -123,6 +123,10 @@ internal fun hlsRateOf(variants: List<HlsVariant>, maxHeight: Int?): String {
 // tcp, tls and httpproxy stay out: a playlist can name httpproxy too, and it dials the host it is given
 internal const val MPV_PROTOCOLS = "http,https,crypto,data"
 
+// why: without curl FFmpeg opens http itself, over tcp. https stays out, since FFmpeg needs tls and httpproxy for it: the app makes those
+// requests (SessionMediaBridge), as on iOS (MpvRules.kt). No format below opens tcp for a playlist
+internal const val MPV_PROTOCOLS_WITHOUT_CURL = "http,tcp,crypto,data"
+
 // why: FFmpeg's RTSP, RTP and SDP readers are formats, not protocols, so MPV_PROTOCOLS does not stop them: only formats that read through a
 // protocol are here
 private const val MPV_FORMATS = "aac,ac3,aiff,amr,ape,asf,ass,av1,avi,caf,dash,eac3,flac,flv,h264,hevc,hls,live_flv,loas,m4v,matroska,mov,mp3," +
@@ -130,6 +134,16 @@ private const val MPV_FORMATS = "aac,ac3,aiff,amr,ape,asf,ass,av1,avi,caf,dash,e
 
 /** The `demuxer-lavf-o` value: the formats FFmpeg may read, and how many segments before the edge a live playlist opens ([liveBack]). */
 internal fun demuxerOptions(liveBack: Int? = null): String = "format_whitelist=[$MPV_FORMATS]" + liveBack?.let { ",live_start_index=-$it" }.orEmpty()
+
+/**
+ * [tracks] with the added ones in the order of their [addresses]: they are added without waiting, so they come in the order their servers
+ * answer. A track of the file itself keeps its place.
+ */
+internal fun inSourceOrder(tracks: List<MpvTrack>, addresses: List<String>): List<MpvTrack> {
+    val place = addresses.withIndex().associate { (at, address) -> address to at }
+    val added = tracks.filter { it.externalFilename != null }.sortedBy { place[it.externalFilename] ?: addresses.size }.iterator()
+    return tracks.map { if (it.externalFilename == null) it else added.next() }
+}
 
 /** mpv command-line quoting. */
 internal fun quoted(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""

@@ -82,6 +82,7 @@ private val PRELUDE = """
     async fetch(url, opts = {}) {
       const req = { url: String(url), method: opts.method ?? "GET", headers: opts.headers ?? {}, body: opts.body ?? null };
       if (opts.binary === true) req.binary = true;
+      if (typeof opts.timeoutMillis === "number") req.timeoutMillis = Math.trunc(opts.timeoutMillis);
       return JSON.parse(h.takeResponse(await h.fetch(JSON.stringify(req))));
     },
     get(url, opts = {}) { return http.fetch(url, { ...opts, method: "GET" }); },

@@ -125,6 +125,33 @@ class CollectionTest {
         assertEquals(mapOf(SubKey("x", "a") to 2), saved.sources)
     }
 
+    private suspend fun TestGraph.join(home: String, other: String) {
+        fun info(id: String) = WorkSourceInfo(WorkKey("x", id), id, "u", null, ContentType.VIDEO)
+        get<WorkSourceRepository>().join(info(home), info(other))
+    }
+
+    /** The total and whether it continues, of a work joined from "a" and "b" that list [a] and [b] entries, with [progress] finished. */
+    private fun joined(progress: Int, a: Int?, b: Int?) = runBlocking {
+        val graph = testGraph()
+        graph.seed(listOf(work("a", progress = progress), work("b")), listOf(opened("a", 1, at = 1, finished = true)))
+        graph.cache("a", entries = a)
+        graph.cache("b", entries = b)
+        graph.join("a", "b")
+        val saved = graph.tracking.savedWorks().first()
+        saved.works.single { it.seriesId == "a" }.total to saved.continuing.isNotEmpty()
+    }
+
+    @Test fun aJoinedWorkReadPastItsLongestSourceHasNoKnownTotalAndContinues() {
+        assertEquals(null to true, joined(progress = 14, a = 13, b = 13))
+    }
+
+    @Test fun aJoinedWorkReadToTheLongestCountHasNoKnownTotalWhileASourceGivesNone() {
+        assertEquals(null to true, joined(progress = 13, a = 13, b = null))
+        assertEquals(null to true, joined(progress = 13, a = null, b = 13))
+        assertEquals(13 to true, joined(progress = 12, a = 13, b = null))
+        assertEquals(13 to false, joined(progress = 13, a = 13, b = 7))
+    }
+
     @Test fun musicPodcastsAndAudiobooksOfNoSavedWorkContinueWhereTheyStopped() {
         listened.forEach { type ->
             val item = continuing(emptyList(), listOf(heard("item", type))).single()
