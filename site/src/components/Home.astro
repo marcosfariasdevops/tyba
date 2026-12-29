@@ -170,6 +170,20 @@ const links = [
           }
         </div>
       </section>
+      {t.news && (
+        <section class="wrap news">
+          <div class="heading"><h2>{t.news.title}</h2><p>{t.news.text}</p></div>
+          <div class="cards">
+            {t.news.cards.map(([key, title, text]) => (
+              <div>
+                <Image src={shot(`news-${key}`)} alt={title} widths={[540, 1080]} sizes="540px" />
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <section class="library">
         <div class="wrap">
           <div>

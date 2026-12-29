@@ -21,6 +21,7 @@ interface Texts {
   shots: { feed: string; phone: string; work: string; network: string };
   kinds: string;
   tiles: Record<"video" | "podcast" | "book" | "comic" | "live" | "audio", [title: string, text: string, progress: string]>;
+  news?: { title: string; text: string; cards: [key: string, title: string, text: string][] };
   library: { title: string; text: string; facts: Fact[] };
   sources: { title: string; text: string; rows: Fact[] };
   privacy: { title: string; text: string; facts: Fact[] };
@@ -118,6 +119,7 @@ export const texts: Record<Lang, Texts> = {
     footer: { license: "Tyba is free software under the GPL-3.0 license.", source: "Source code", docs: "Documentation", extensions: "Extensions", notes: "Release notes", security: "Report a security problem" },
   },
   pt: {
+    news: {"title": "Novidades", "text": "O que chegou nas últimas versões.", "cards": [["upcoming", "O que vem por aí", "Um calendário com os próximos episódios, capítulos e vídeos do que você segue, mesmo o que sai uma vez por mês."], ["translate", "Tradução no próprio aparelho", "Títulos, descrições e legendas. Com a tradução no aparelho, o texto não sai dele. Você escolhe o que traduzir, quem traduz e quando."], ["voice", "Fale em vez de digitar", "Dite nas caixas de texto. A voz é reconhecida no aparelho."], ["player", "Um player novo", "Legendas e áudio num painel só, com os seus idiomas primeiro. Cada série lembra as suas escolhas."], ["torrents", "Torrents", "Abra um link magnet e assista enquanto baixa. O Tyba avisa que o seu IP fica visível. Ainda não no iPhone."], ["uses", "Veja o que cada extensão faz", "Os endereços que ela acessa, o que usou nos últimos 30 dias e se está lenta ou falhando."]]},
     title: "Tyba: tudo o que você segue, num só feed",
     description: "Um app gratuito e de código aberto para vídeos, lives, podcasts, quadrinhos, livros e audiolivros. Para Android, iOS, Linux, Windows e macOS, sem conta.",
     nav: { features: "Recursos", sources: "Fontes", download: "Baixar" },
@@ -145,9 +147,9 @@ export const texts: Record<Lang, Texts> = {
     },
     library: {
       title: "Ele lembra onde você parou",
-      text: "Continuar abre a página, o episódio ou o minuto exato. As obras ficam em listas como Em andamento, Planejado e Concluído.",
+      text: "Continuar abre a página, o episódio ou o minuto exato. As obras ficam em listas como Em andamento, Planejado e Concluído, ou nas listas que você criar, por regras ou descrevendo o que quer para a IA.",
       facts: [
-        ["Uma página por história", "Ligue uma série ao quadrinho dela, ou junte todos os canais de um criador."],
+        ["Uma obra, várias fontes", "A mesma série em várias fontes vira uma só, com o progresso junto. Ligue também a série ao quadrinho dela."],
         ["Suas listas em outros sites", "Entre no AniList ou no MyAnimeList e seu progresso também vai para lá."],
         ["Pronto para a viagem", "Baixe vídeos, capítulos, livros e audiolivros para usar sem internet."],
       ],
@@ -158,7 +160,8 @@ export const texts: Record<Lang, Texts> = {
       rows: [
         ["Seus próprios servidores", "Jellyfin, Plex, Navidrome, Komga, Kavita, Calibre-Web"],
         ["Acervos abertos", "Project Gutenberg, Standard Ebooks, Internet Archive, LibriVox, Wikimedia Commons, NASA"],
-        ["Canais e feeds", "Podcasts pelo endereço, PeerTube, Owncast"],
+        ["Canais e feeds", "Podcasts pelo endereço, PeerTube, Owncast, canais do Telegram (com a sua própria chave de API)"],
+        ["Links que você já tem", "Torrents e links magnet"],
         ["O que você já segue", "Importe do YouTube Takeout, NewPipe, FreeTube, Mihon ou de um arquivo OPML"],
       ],
     },
@@ -169,6 +172,7 @@ export const texts: Record<Lang, Texts> = {
         ["Sincronização direta", "Pareie dois aparelhos com um QR code. Inscrições, histórico, progresso e playlists vão direto de um para o outro."],
         ["Suas regras de rede", "Passe feeds, extensões, imagens, reprodução e downloads por um proxy, DNS criptografado ou túnel WireGuard integrado. Se o túnel cair, eles param. A sincronização entre seus aparelhos continua direta."],
         ["Bloqueio do app", "Proteja o app inteiro com o bloqueio do celular no Android e no iOS, ou com PIN ou senha nos outros sistemas."],
+        ["Modo SFW", "Um filtro esconde ou borra o que é adulto nas telas."],
       ],
     },
     get: {

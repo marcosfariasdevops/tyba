@@ -318,6 +318,29 @@ dt {
   color: var(--ink);
 }
 
+.news {
+  padding-block: 0 128px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 40px 24px;
+}
+.cards img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 20px;
+  margin-bottom: 16px;
+}
+.cards h3 {
+  color: var(--ink);
+  font: 600 22px/30px var(--display);
+  margin-bottom: 4px;
+}
+
 .library {
   background: var(--haze);
   overflow: hidden;
