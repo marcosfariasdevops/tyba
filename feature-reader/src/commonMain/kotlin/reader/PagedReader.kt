@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_n
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 val PageFit.scale: ContentScale get() = when (this) {
@@ -124,6 +126,7 @@ private fun SinglePage(pages: Pages, page: Int, region: PageRegion, size: PageSi
     var attempt by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<Throwable?>(null) }
     var loading by remember(attempt) { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
     val image = pages.images[page]
     val zoom = rememberCoilZoomState(persistentListOf(OnlyStillPagesSubsample))
     Box(Modifier.fillMaxSize().testTag("reader-screen-$page")) {
@@ -154,8 +157,11 @@ private fun SinglePage(pages: Pages, page: Int, region: PageRegion, size: PageSi
         if (loading && error == null) PagePlaceholder(size?.let { it.width.toFloat() / it.height } ?: PORTRAIT_RATIO, Modifier.align(Alignment.Center))
         error?.let {
             PageError(it, image.url) {
-                error = null
-                attempt++
+                scope.launch {
+                    drawing.renew()
+                    error = null
+                    attempt++
+                }
             }
         }
     }
@@ -181,6 +187,7 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
                     var attempt by remember { mutableIntStateOf(0) }
                     var error by remember { mutableStateOf<Throwable?>(null) }
                     var loading by remember(attempt) { mutableStateOf(true) }
+                    val scope = rememberCoroutineScope()
                     Box(Modifier.weight(ratios[i]).fillMaxHeight()) {
                         AsyncImage(
                             model = remember(page, attempt, drawing.crop, source) {
@@ -206,8 +213,11 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
                         if (loading && error == null) PagePlaceholder(ratios[i], Modifier.fillMaxSize())
                         error?.let {
                             PageError(it, pages.images[page].url) {
-                                error = null
-                                attempt++
+                                scope.launch {
+                                    drawing.renew()
+                                    error = null
+                                    attempt++
+                                }
                             }
                         }
                     }
@@ -222,6 +232,8 @@ class PageDrawing(
     val crop: CropAxes?,
     val colorFilter: ColorFilter?,
     val watch: WatchReader? = null,
+    /** Retry on a failed page: the chapter's addresses are asked again before the page is. */
+    val renew: suspend () -> Unit = {},
     val scanned: (Int, PageScan) -> Unit,
 )
 
