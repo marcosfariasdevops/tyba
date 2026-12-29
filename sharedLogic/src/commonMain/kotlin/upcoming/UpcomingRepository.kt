@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -139,9 +140,12 @@ internal class RoomUpcomingRepository(
     // why: the forecasts read every follow, and the calendar, its filters and a series page all pick from them
     private val forecasts = SharedRead(
         backgroundScope,
-        combine(stored(), feed.familiesByFollow(), gatekeeper.followGate(), prefs.distractions(), ticks()) { stored, held, gate, rules, now -> forecastsOf(stored, held, gate, rules, now) }
+        combine(stored(), feed.familiesByFollow(), ratedGate(), prefs.distractions(), ticks()) { stored, held, gate, rules, now -> forecastsOf(stored, held, gate, rules, now) }
             .distinctUntilChanged().flowOn(defaultDispatcher),
     )
+
+    // why: until the ratings are read a series counts as the strictest, and a forecast made then would leave out ones that show a moment later
+    private fun ratedGate(): Flow<ContentGate> = gatekeeper.followGate().filter { it.followRatings != null }
 
     private fun ticks(): Flow<Long> = flow {
         while (true) {
