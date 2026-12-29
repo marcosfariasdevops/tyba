@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -98,10 +101,13 @@ class FeedSkeletonTest : UiTest() {
         )
     }
 
+    @Composable
+    private fun TestLists(vm: FeedViewModel) = FeedLists({}, {}, {}, viewModel = vm) { FeedModeButtons(vm.shownMode.collectAsState().value, 0, vm::selectMode, remember { ModeFocus() }) }
+
     @Test fun theComicsTabLoadsWithComicWorkSkeletons() = runComposeUiTest(400, 800) {
         val lib = seeded(FeedKind.COMICS, ContentType.COMIC)
         val vm = slowFeedViewModel(lib)
-        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, viewModel = vm) } }
+        setContent { TestHost(lib) { TestLists(vm) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("comic-work-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodesWithTag("comic-work-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
@@ -109,7 +115,7 @@ class FeedSkeletonTest : UiTest() {
     @Test fun theMusicTabLoadsWithTheMusicShelvesSkeleton() = runComposeUiTest(400, 800) {
         val lib = seeded(FeedKind.MUSIC, ContentType.MUSIC)
         val vm = slowFeedViewModel(lib)
-        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, viewModel = vm) } }
+        setContent { TestHost(lib) { TestLists(vm) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("music-shelves-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodesWithTag("music-shelves-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
@@ -117,7 +123,7 @@ class FeedSkeletonTest : UiTest() {
     @Test fun theDynamicFeedLoadsWithMediaCardsNotWorkGroupSkeletons() = runComposeUiTest(400, 800) {
         val lib = seeded(FeedKind.DYNAMIC, ContentType.COMIC)
         val vm = slowFeedViewModel(lib)
-        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, viewModel = vm) } }
+        setContent { TestHost(lib) { TestLists(vm) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue(onAllNodesWithTag("work-group-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
@@ -126,7 +132,7 @@ class FeedSkeletonTest : UiTest() {
     @Test fun theInboxTabLoadsWithCardSkeletons() = runComposeUiTest(400, 800) {
         val lib = seeded(FeedKind.DYNAMIC, ContentType.COMIC)
         val vm = slowFeedViewModel(lib, slowInbox(lib))
-        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, viewModel = vm) } }
+        setContent { TestHost(lib) { TestLists(vm) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
         onNodeWithTag("feed-mode-inbox").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("feed-inbox-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
