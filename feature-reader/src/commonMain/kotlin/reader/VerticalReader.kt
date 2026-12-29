@@ -183,7 +183,7 @@ private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnP
     var indicatorShift by remember { mutableFloatStateOf(0f) }
     val image = pages.images[item.page]
     val ratio = size?.let { it.width.toFloat() / (it.height.toFloat() / item.count) } ?: PORTRAIT_RATIO
-    val model = remember(image, item, columnPx, attempt, drawing.crop, source) { columnRequest(context, image, pages.headers, item, columnPx, drawing.crop, attempt, source) { drawing.scanned(item.page, it) } }
+    val model = remember(image, pages.headers, item, columnPx, attempt, drawing.crop, source) { columnRequest(context, image, pages.headers, item, columnPx, drawing.crop, attempt, source) { drawing.scanned(item.page, it) } }
     // why: a slice of a tall strip is taller than the window, so its own centre can be off screen; the indicator goes to the centre of the part that shows
     val followScreen = if (loading && error == null) {
         Modifier.onGloballyPositioned {

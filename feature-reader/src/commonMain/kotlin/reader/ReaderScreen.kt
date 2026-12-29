@@ -638,7 +638,7 @@ private fun Pages(
             moves.turn = { d -> if (d > 0 && atEnd && canOpen) openNext() else scope.launch { list.animateScrollBy(viewport * d) } }
             slider = page
             sliderMax = count - 1
-            LaunchedEffect(list, column, shown, drawing, colPx, imagesBlocked) {
+            LaunchedEffect(list, pages, column, shown, drawing, colPx, imagesBlocked) {
                 if (imagesBlocked) return@LaunchedEffect
                 snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull { it.index >= LEAD }?.index?.minus(LEAD) ?: 0 }.collect { last ->
                     columnPreloads(context, pages, column, last, shown, drawing, colPx, chapter.source).forEach { loader.preload(it) }
@@ -698,7 +698,7 @@ private fun Pages(
                     scope.launch { watchNow.movePaged(pager, layoutNow, target, animate = true) }
                 }
             }
-            LaunchedEffect(pager, layout, shown, drawing, rtl, fit, imagesBlocked) {
+            LaunchedEffect(pager, pages, layout, shown, drawing, rtl, fit, imagesBlocked) {
                 if (imagesBlocked) return@LaunchedEffect
                 // why: the pager's measured page, not the outer constraints, is the size the drawn request resolves to; nothing is preloaded before it is measured
                 snapshotFlow { (pager.settledPage - LEAD) to pager.pageViewport() }.collect { (settled, viewport) ->
