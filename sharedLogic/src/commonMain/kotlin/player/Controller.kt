@@ -218,7 +218,7 @@ public class PlayerController internal constructor(
 
     /** The controls' state; null while nothing plays. */
     public val controls: StateFlow<ControlState?> =
-        combine(nowPlaying, engine.state, prefs.prefState(KeptLanguagesPref).map { keptLanguagesFor(it, systemLanguage()) }) { np, s, read -> np?.let { controlState(it, s, read) } }
+        combine(nowPlaying, engine.state, prefs.prefState(KeptLanguagesPref).map { keptLanguagesFor(it, systemLanguage()) }, prefs.prefState(OpenSubtitleGroupsPref)) { np, s, read, open -> np?.let { controlState(it, s, read).copy(openSubtitleGroups = open) } }
             .stateIn(scope, SharingStarted.Eagerly, null)
 
     private val navigation = Navigation(navigationSource)
@@ -226,8 +226,8 @@ public class PlayerController internal constructor(
         private set
     private var session: PlaybackSession? = null
 
-    /** What a start loads: [partIndex] of [item] with its detail in [reuse], at [startMillis] instead of its resume point, with [captions] that have no language. */
-    private class Start(var item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false, val captions: UnnamedCaptions? = null, val failedUrls: List<String> = emptyList(), val askedAgain: Boolean = false, val quality: Quality? = null) {
+    /** What a start loads: [partIndex] of [item] with its detail in [reuse], at [startMillis] instead of its resume point, with [captions] picked in the session. */
+    private class Start(var item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false, val captions: CaptionsPick? = null, val failedUrls: List<String> = emptyList(), val askedAgain: Boolean = false, val quality: Quality? = null) {
         /** The server is still to change for this item, a new one. */
         var changesServer = false
 
@@ -646,7 +646,8 @@ public class PlayerController internal constructor(
         from.changesServer = false
         var entry: EntryRef? = null
         val s = PlaybackSession(item, clock()).also { session = it }
-        s.unnamedCaptions = from.captions
+        // why: a load that fails before its plan is retried with the pick it came with
+        s.captions = from.captions
         var index: Int? = null
         runCatchingExceptions {
             // why: a load that was cancelled and taken up again left the detail of its first try
@@ -669,6 +670,7 @@ public class PlayerController internal constructor(
             val start = from.startMillis ?: if (part != null) history.resumePartPosition(item, part.id) else history.resumePosition(item)
             val p = plan(item, r.copy(streams = streams), playback, systemLanguage(), start, translatedLabel)
             s.subtitleLanguage = p.subtitleLanguage
+            s.captions = from.captions ?: playback.seriesSubtitleTrack?.let(CaptionsPick::decode)
             val translation = p.translation?.let { prepared(listOf(it), streams.playerHeaders).single() }
             s.translation = translation
             val relay = if (r.local != null || r.arriving != null || item.source == RSS_SOURCE) null else sourceRelay.proxyFor(item.source)
@@ -728,7 +730,7 @@ public class PlayerController internal constructor(
             lateDetail?.restart = scope.launch {
                 // why: whoever asked for something else meanwhile goes first, and what they ask for may keep this item
                 while (loadJob?.isActive == true) loadJob?.join()
-                if (session === s) launchLoad { start(Start(from.item, reuse = detail, startMillis = from.startMillis, clip = from.clip, captions = s.unnamedCaptions, failedUrls = s.failedUrls, askedAgain = s.askedAgain), push = false, autoplay = engine.state.value.let { it.playWhenReady ?: it.playing }) }
+                if (session === s) launchLoad { start(Start(from.item, reuse = detail, startMillis = from.startMillis, clip = from.clip, captions = s.captions, failedUrls = s.failedUrls, askedAgain = s.askedAgain), push = false, autoplay = engine.state.value.let { it.playWhenReady ?: it.playing }) }
             }
             return
         }
@@ -1108,14 +1110,16 @@ public class PlayerController internal constructor(
         val track = tracks.firstOrNull { it.id == trackId }
         val language = track?.language.orEmpty()
         s.subtitleLanguage = language
-        s.unnamedCaptions = track?.takeIf { language.isEmpty() }?.let { UnnamedCaptions.of(it, tracks) }
+        s.captions = track?.let { CaptionsPick.of(it, tracks) }
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
         // why: "" keeps captions off in every episode, so it takes someone turning them off: a track without a language, or an episode without captions, is not that
         val turnedOff = trackId == null && tracks.isNotEmpty()
         if (language.isNotEmpty() || turnedOff) {
             keepForSeries(::seriesSubtitlesPref, language)
+            keepForSeries(::seriesSubtitleTrackPref, s.captions?.takeIf { language.isNotEmpty() }?.encode())
         } else if (trackId != null) {
             keepForSeries(::seriesSubtitlesPref, null)
+            keepForSeries(::seriesSubtitleTrackPref, null)
         }
     }
 
@@ -1131,9 +1135,10 @@ public class PlayerController internal constructor(
         if (own != null && np.subtitleTranslation != language) return selectSubtitle(own.id)
         if (translatedSubtitle(streams, language, null) == null) return
         s.subtitleLanguage = language
-        s.unnamedCaptions = null
+        s.captions = null
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
         keepForSeries(::seriesSubtitlesPref, language)
+        keepForSeries(::seriesSubtitleTrackPref, null)
         if (np.subtitleTranslation == language) {
             own?.let { engine.selectSubtitle(it.id) }
             return
@@ -1158,11 +1163,13 @@ public class PlayerController internal constructor(
         val want = primary(language.orEmpty()).orEmpty().ifEmpty { return null }
         val matches = s.subtitleTracks.filter { primary(it.language) == want }
         // why: the translated track is added last; once loaded it is the one asked for
-        return if (_nowPlaying.value?.subtitleTranslation?.let(::primary) == want) matches.lastOrNull() else matches.firstOrNull()
+        if (_nowPlaying.value?.subtitleTranslation?.let(::primary) == want) return matches.lastOrNull()
+        return session?.captions?.takeIf { primary(it.language) == want }?.among(matches)
+            ?: matches.firstOrNull { it.language == language } ?: matches.firstOrNull()
     }
 
     /** The captions without a language picked in this session, after a reload or a retry. */
-    private fun unnamedTrack(s: EngineState): Track? = session?.unnamedCaptions?.among(s.subtitleTracks)
+    private fun unnamedTrack(s: EngineState): Track? = session?.captions?.takeIf { it.language.isEmpty() }?.among(s.subtitleTracks)
 
     public fun acceptSkip(segment: Segment): Unit = seekTo((segment.endSeconds * 1000).toLong())
     public fun undoSkip(segment: Segment): Unit = seekTo((segment.startSeconds * 1000).toLong())
@@ -1374,7 +1381,7 @@ public class PlayerController internal constructor(
         // why: what failed before a long stretch that played says nothing about the source now
         val earlier = s?.takeIf { it.watchedMillis < PLAYED_WELL_MILLIS }?.failedUrls.orEmpty()
         val failedUrls = (earlier + s?.playedUrls.orEmpty()).distinct()
-        val next = Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, np.clip, s?.unnamedCaptions, failedUrls, askedAgain = again || s?.askedAgain == true, quality = np.quality.takeIf { again })
+        val next = Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, np.clip, s?.captions, failedUrls, askedAgain = again || s?.askedAgain == true, quality = np.quality.takeIf { again })
         if (again) {
             val autoplay = es.playWhenReady ?: meantToPlay
             // why: the load saves no place of an item that is loading, so none from an engine that is giving up

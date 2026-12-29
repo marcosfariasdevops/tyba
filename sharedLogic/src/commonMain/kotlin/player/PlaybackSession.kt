@@ -22,14 +22,28 @@ internal data class Tick(
     val skip: SkipDecision = SkipDecision.None,
 )
 
-/** Captions without a language: the ones called [label], and the [place] among those of that name, since two files of an item can share one. */
-internal data class UnnamedCaptions(val label: String?, val place: Int) {
-    fun among(tracks: List<Track>): Track? = tracks.called(label).let { it.getOrNull(place) ?: it.firstOrNull() }
+/** The captions picked: in [language] ("" when they name none), the ones called [label], and the [place] among those, since two can share a name. */
+internal data class CaptionsPick(val language: String, val label: String?, val place: Int) {
+    /** The pick among [tracks]: by its name, in its own language before another variant of it, else at its place. */
+    fun among(tracks: List<Track>): Track? {
+        val called = tracks.filter { it.label == label }
+        val same = called.filter { it.language.orEmpty() == language }.ifEmpty { if (language.isEmpty()) emptyList() else called }
+        return same.getOrNull(place) ?: same.firstOrNull()
+    }
+
+    fun encode(): String = "$place|$language|${label.orEmpty()}"
 
     companion object {
-        fun of(track: Track, tracks: List<Track>): UnnamedCaptions = UnnamedCaptions(track.label, tracks.called(track.label).indexOfFirst { it.id == track.id }.coerceAtLeast(0))
+        fun of(track: Track, tracks: List<Track>): CaptionsPick {
+            val same = tracks.filter { it.label == track.label && it.language.orEmpty() == track.language.orEmpty() }
+            return CaptionsPick(track.language.orEmpty(), track.label, same.indexOfFirst { it.id == track.id }.coerceAtLeast(0))
+        }
 
-        private fun List<Track>.called(label: String?) = filter { it.language.isNullOrEmpty() && it.label == label }
+        fun decode(stored: String): CaptionsPick? {
+            val fields = stored.split('|', limit = 3)
+            val place = fields.first().toIntOrNull()
+            return if (place == null || fields.size < 3) null else CaptionsPick(fields[1], fields[2].ifEmpty { null }, place)
+        }
     }
 }
 
@@ -54,8 +68,8 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     /** The captions language to pick from the tracks ("" = off). */
     var subtitleLanguage: String = ""
 
-    /** The captions picked that have no language, for a reload to find; null when they have one or are off. */
-    var unnamedCaptions: UnnamedCaptions? = null
+    /** The captions picked, for a reload or the series to find the same ones again; null when off. */
+    var captions: CaptionsPick? = null
 
     /** The machine-translated track, already made readable by the engine; a reload reuses it. */
     var translation: Subtitle? = null
