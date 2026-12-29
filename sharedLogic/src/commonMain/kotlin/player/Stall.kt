@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -39,7 +41,8 @@ private fun waitOf(np: NowPlaying?, es: EngineState): Wait? {
     return Wait(np.playId, np.item.source, es.positionMillis, es.bufferedMillis, es.started)
 }
 
-private fun seen(np: NowPlaying?, es: EngineState) = Seen(waitOf(np, es), np?.playId, es.started, np != null && !np.loading && np.error == null && es.started && !es.buffering)
+// why: the engine tells its error before the item does, and a wait that ended in one did not end well
+private fun seen(np: NowPlaying?, es: EngineState) = Seen(waitOf(np, es), np?.playId, es.started, np != null && !np.loading && np.error == null && es.error == null && es.started && !es.buffering)
 
 /** The limit of a source whose recent playbacks that ended well waited for [waits]: twice the worst, from [floor] to [ceiling]. */
 internal fun stallLimit(waits: List<Long>, floor: Long, ceiling: Long): Long = (2 * (waits.maxOrNull() ?: 0)).coerceIn(floor, ceiling)
@@ -62,13 +65,16 @@ internal class StallPatience(private val prefs: PrefStore) {
     /** The longest wait so far of the playback [opening], which has not started. */
     private var longest = 0L
     private var opening: String? = null
+
+    /** The playback whose wait is the last one kept. */
+    private var lastKept: String? = null
     private var stalled: String? = null
 
     /** Emits each time the playing item has waited for its source's limit with neither its position nor its buffer moving. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun stalls(playing: Flow<NowPlaying?>, engine: Flow<EngineState>): Flow<Unit> = combine(playing, engine, ::seen).distinctUntilChanged().onEach(::note).map { it.wait }.distinctUntilChanged().transformLatest { wait ->
+    fun stalls(playing: Flow<NowPlaying?>, engine: Flow<EngineState>): Flow<Unit> = combine(playing, engine, ::seen).distinctUntilChanged().onEach { contained { note(it) } }.map { it.wait }.distinctUntilChanged().transformLatest { wait ->
         if (wait != null) {
-            delay(limit(wait))
+            delay(contained { limit(wait) } ?: floor)
             stalled = wait.playId
             emit(Unit)
         }
@@ -94,11 +100,21 @@ internal class StallPatience(private val prefs: PrefStore) {
         }
         longest = if (opening == before.playId) maxOf(longest, took) else took
         opening = before.playId
-        if (state.started) keep(before, longest)
+        if (state.started) {
+            opening = null
+            keep(before, longest)
+        }
     }
+
+    // why: a settings read or write that fails must not end the watch for stalls, nor take the app down
+    private suspend fun <T> contained(block: suspend () -> T): T? = runCatchingContained { block() }.onFailure { CrashReports.error("player", it) }.getOrNull()
 
     private suspend fun keep(wait: Wait, took: Long) {
         if (stalled == wait.playId) stalled = null
-        prefs.set(waitsPref(wait.source), (kept(wait.source) + took).takeLast(KEPT_WAITS).joinToString(","))
+        val waits = kept(wait.source)
+        // why: one entry a playback, its longest, so one that stopped often does not push the others out
+        val next = if (lastKept == wait.playId && waits.isNotEmpty()) waits.dropLast(1) + maxOf(took, waits.last()) else waits + took
+        lastKept = wait.playId
+        prefs.set(waitsPref(wait.source), next.takeLast(KEPT_WAITS).joinToString(","))
     }
 }
