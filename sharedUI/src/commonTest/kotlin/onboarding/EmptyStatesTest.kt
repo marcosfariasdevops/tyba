@@ -68,7 +68,8 @@ class EmptyStatesTest : UiTest() {
 
     private fun ComposeUiTest.app(graph: TestGraph = testGraph()) = setContent { TestApp(graph, testPlayerUi(graph)) }
 
-    private fun withASource() = testGraph().also { runBlocking {
+    private fun withASource() = testGraph().also {
+        runBlocking {
             it.db.extensions().insertRepos(listOf(Repo(LOCAL_REPO, "")))
             it.db.extensions().upsertInstalled(InstalledExtension("harbor.shows", LOCAL_REPO, "Harbor Shows", "1", "{}", "", "sig", 0))
         }

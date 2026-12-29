@@ -166,6 +166,19 @@ stateDiagram-v2
     Installed --> SetUp: your server
 ```
 
+## Empty screens
+
+A screen nothing was put in yet says what is missing and what goes there, and offers one primary (filled) and one secondary (text) next step (`EmptyState` with two `EmptyAction`s in `ui-core`): an icon, a title, a line of body, then the buttons, side by side where both fit and one under the other where not.
+
+| Screen | When | Primary | Secondary |
+|---|---|---|---|
+| Feed, Recent and Inbox | nothing followed, no extension installed | Install extensions (Settings > Sources & extensions, what the repositories offer) | Import subscriptions (Settings' import) |
+| Feed, Recent and Inbox | nothing followed, an extension installed | Search in Browse | Import subscriptions |
+| Library's tiles (as a card under them) and All works | no saved or kept work, nothing played, no torrent and no Telegram channel | Search in Browse | Restore backup (Settings' backup) |
+| Browse | no extension installed | Install extensions | Add repository (Settings' repositories) |
+
+A failure is not an empty screen: no network and a source's error keep their cause and their retry, and a list that a search, a filter or the content gate emptied keeps its own message and way out.
+
 ## Watch together
 
 The player and both readers offer **Watch together** in their overflow menus, and **Settings > Devices, sync & backup > Join a watch session** joins one by link. The invite sheet, the join dialogs, the session chip and the participants sheet are in [Using a session](watch-together.md#using-a-session).
