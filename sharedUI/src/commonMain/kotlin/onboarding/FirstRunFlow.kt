@@ -77,6 +77,8 @@ internal typealias FirstRunStep = @Composable (FirstRunPage) -> Unit
 /** The steps in order; a new one is a line here. */
 internal val FirstRunSteps: List<FirstRunStep> = listOf(
     { WelcomeStep(it) },
+    { BringScreen(it) },
+    { PreferencesScreen(it) },
 )
 
 // why: the approved frame's pane, which a taller window leaves in the middle
