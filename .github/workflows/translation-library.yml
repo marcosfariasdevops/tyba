@@ -1,0 +1,141 @@
+name: translation-library
+
+# Builds the library of on-device translation for every platform the app runs on, and translates a sentence with real model files on each
+# one a runner can run (docs/translation.md, Building it). Outside the gate, since only a change to the library can break it: the packages
+# build it again (desktop.yml, release.yml, ios.yml).
+on:
+  pull_request:
+    paths:
+      - 'sharedLogic/translation/**'
+      - 'sharedLogic/src/jvmSharedMain/kotlin/translation/device/**'
+      - 'sharedLogic/src/jvmTest/kotlin/translation/device/**'
+      - 'scripts/package/translation.sh'
+      - 'scripts/package/TranslationSmoke.java'
+      - '.github/workflows/translation-library.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: translation-library-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # why: the crate's own checks, and the Kotlin tests the gate skips because they need the library (JniTinyTranslateTest)
+  crate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+      - name: source
+        run: |
+          sh scripts/package/translation.sh source
+          sh scripts/package/translation.sh models build/translation/models
+      - name: checks
+        working-directory: sharedLogic/translation
+        run: |
+          rustup component add rustfmt clippy
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+      - name: test
+        working-directory: sharedLogic/translation
+        env:
+          TYBA_TRANSLATION_MODELS: ${{ github.workspace }}/build/translation/models
+        run: cargo test --release --locked -- --include-ignored
+      - name: kotlin
+        run: |
+          sh scripts/package/translation.sh desktop build/translation/desktop
+          ./gradlew --console=plain :sharedLogic:jvmTest --tests '*.translation.device.*' \
+            -PtranslationLibrary="$PWD/build/translation/desktop/libtybatranslation.so" -PtranslationModels="$PWD/build/translation/models"
+
+  desktop:
+    name: desktop-${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # why: the runners that build the packages (desktop.yml)
+        include:
+          - { target: windows-x64, runner: windows-2025 }
+          - { target: macos-arm64, runner: macos-15 }
+          - { target: macos-x64, runner: macos-15-intel }
+          - { target: linux-x64, runner: ubuntu-24.04 }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # why: Windows runners check out with CRLF line ends, which sh cannot run
+      - name: line-ends
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # why: the Java the packages carry
+      - name: jdk
+        run: |
+          file="$RUNNER_TEMP/jdk.tar.gz"
+          [ "$RUNNER_OS" = Windows ] && file="$RUNNER_TEMP/jdk.zip"
+          echo "JDK_FILE=$file" >> "$GITHUB_ENV"
+          sh scripts/ci/jdk.sh "$file"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: jdkfile
+          jdk-file: ${{ env.JDK_FILE }}
+          java-version: '25'
+      - name: build
+        run: |
+          sh scripts/package/translation.sh desktop build/translation/desktop
+          ls -l build/translation/desktop
+      - name: translate
+        run: |
+          sh scripts/package/translation.sh models build/translation/models
+          sh scripts/package/translation.sh check build/translation/desktop build/translation/models
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build
+        run: |
+          sh scripts/package/translation.sh android build/translation/android
+          sh scripts/package/translation.sh models build/translation/models
+          ls -l build/translation/android/*
+      - name: translate
+        run: sh scripts/ci/translation-android.sh build/translation/android build/translation/models
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # why: the app builds with Xcode 26 (ios.yml)
+      - name: xcode
+        run: sudo xcode-select -s "$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)"
+      - name: build
+        run: |
+          for sdk in iphoneos iphonesimulator; do sh scripts/package/translation.sh "$sdk" "build/translation/$sdk"; done
+          sh scripts/package/translation.sh models build/translation/models
+          ls -l build/translation/iphone*
+      - name: translate
+        working-directory: sharedLogic/translation
+        env:
+          SIMCTL_CHILD_TYBA_TRANSLATION_MODELS: ${{ github.workspace }}/build/translation/models
+          IPHONEOS_DEPLOYMENT_TARGET: '17.0'
+        run: |
+          udid=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices | to_entries[] | select(.key | test("SimRuntime.iOS-")) | .value[] | select(.name | startswith("iPhone")) | .udid] | last')
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" >/dev/null
+          CARGO_TARGET_AARCH64_APPLE_IOS_SIM_RUNNER="xcrun simctl spawn $udid" \
+            cargo test --release --locked --target aarch64-apple-ios-sim --test translate -- --include-ignored
