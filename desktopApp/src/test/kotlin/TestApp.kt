@@ -62,7 +62,12 @@ import org.koin.dsl.module
  * What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player].
  * The [default] dispatcher runs inline, as Main does in the shots and the journey, so a click shows what it changed without a wait.
  */
-internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
+internal fun desktopTestAppModule(
+    graph: TestGraph,
+    player: PlayerUi,
+    default: CoroutineDispatcher = Dispatchers.Unconfined,
+    extensions: ExtensionRepository = graph.extensions,
+): Module = module {
     // why: included modules load after the outer one, so the graph bindings sit in a module included after uiModule to override its PlayerUi
     includes(
         uiModule,
@@ -70,7 +75,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single<StreamRepository> { graph.streams }
             single<HistoryRepository> { graph.history }
             single<BrowseRepository> { graph.browse }
-            single<ExtensionRepository> { graph.extensions }
+            single<ExtensionRepository> { extensions }
             single<FeedRepository> { graph.feed }
             single<FeedHighlights> { graph.get() }
             single<InboxRepository> { graph.inbox }
@@ -138,16 +143,19 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
     )
 }
 
-/** [App] on an isolated Koin graph of [graph] and [player] (ADR 0002), for the shots and the journey, with the introduction and the one-time hints seen. */
+/**
+ * [App] on an isolated Koin graph of [graph] and [player] (ADR 0002), for the shots and the journey, with the introduction and the
+ * one-time hints seen. A [newUser] gets the introduction and the hints instead.
+ */
 @Composable
-internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null) {
+internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, newUser: Boolean = false, extensions: ExtensionRepository = graph.extensions) {
     remember(graph) {
         runBlocking {
-            graph.prefs.set(FirstRunPref, FirstRun.SEEN)
-            graph.prefs.set(HintsSeenPref, Hint.entries.toSet())
+            graph.prefs.set(FirstRunPref, if (newUser) FirstRun.DUE else FirstRun.SEEN)
+            graph.prefs.set(HintsSeenPref, if (newUser) emptySet() else Hint.entries.toSet())
         }
     }
-    val koin = remember(graph, player) { koinApplication { modules(desktopTestAppModule(graph, player)) } }
+    val koin = remember(graph, player) { koinApplication { modules(desktopTestAppModule(graph, player, extensions = extensions)) } }
     DisposableEffect(koin) { onDispose { koin.close() } }
     KoinIsolatedContext(koin) { App(desktop = desktop) }
 }

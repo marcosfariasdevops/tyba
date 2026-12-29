@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.OfflineOfficialRepo
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
@@ -217,7 +218,7 @@ class Journey {
         val header = steps.takeWhile { (_, l) -> l.startsWith("size ") || l.startsWith("seed ") }.associate { (_, l) -> l.substringBefore(' ') to l.substringAfter(' ').trim() }
         val size = sizes[header["size"] ?: "desktop"] ?: error("size must be one of ${sizes.keys}")
         val seed = header["seed"] ?: "showcase"
-        require(seed in setOf("showcase", "showcase+chapter", "showcase+bulk", "empty")) { "seed must be showcase, showcase+chapter, showcase+bulk or empty" }
+        require(seed in setOf("showcase", "showcase+chapter", "showcase+bulk", "empty", "first-run")) { "seed must be showcase, showcase+chapter, showcase+bulk, empty or first-run" }
         log("journey ${file.path} size=${header["size"] ?: "desktop"} seed=$seed")
 
         val scheduler = TestCoroutineScheduler()
@@ -241,7 +242,7 @@ class Journey {
             newGraph = { d, clock -> TestGraph(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work.toOkioPath()) },
         )
         val showcase = Showcase(Thumbs(File(work, "thumbs")))
-        if (seed != "empty") runBlocking { fixture.seed(showcase.all(fixtures, File(work, "comic")) + Showcase.stableLook) }
+        if (seed.startsWith("showcase")) runBlocking { fixture.seed(showcase.all(fixtures, File(work, "comic")) + Showcase.stableLook) }
         // why: forty uploads fit in a few screens; the frame timings of a long scroll need a feed as long as a real one
         if (seed == "showcase+bulk") {
             runBlocking {
@@ -253,6 +254,8 @@ class Journey {
             }
         }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
+        // why: a new library is empty but for the official repo, which the start-up below never adds; an offline stand-in answers for it
+        val official = if (seed == "first-run") OfflineOfficialRepo(fixture.graph, fixtures).also { runBlocking { it.add() } } else null
         // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
         fixture.graph.startup.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
         val ui = PlayerUi(fixture.graph.watchTogether, fixture.controller, platform, fixture.downloads)
@@ -267,7 +270,7 @@ class Journey {
                         override val lifecycle: Lifecycle get() = reg
                     }
                     val start = System.nanoTime()
-                    setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { TestApp(fixture.graph, ui, desktop = if (size.desktop) DesktopUi() else null) } }
+                    setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { TestApp(fixture.graph, ui, desktop = if (size.desktop) DesktopUi() else null, newUser = official != null, extensions = official ?: fixture.graph.extensions) } }
                     waitForIdle()
                     startup = (System.nanoTime() - start) / NANOS_PER_MICRO
                     log("      startup: first composition ${startup / MICROS_PER_MILLI} ms")

@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_restor
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -56,7 +57,7 @@ class BringScreenTest : UiTest() {
             .forEach { onNodeWithText(s(it)).assertExists() }
     }
 
-    @Test fun pairingOpensItsDialog() = runComposeUiTest(400, 800) {
+    @Test fun pairingOpensItsDialog() = runComposeUiTest(textDialogWidth, 800) {
         step()
         press(Res.string.onboarding_bring_pair)
         waitUntil(timeoutMillis = 20_000) { onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
