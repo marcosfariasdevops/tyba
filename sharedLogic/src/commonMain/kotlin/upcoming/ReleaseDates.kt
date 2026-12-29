@@ -23,11 +23,17 @@ internal val ReleaseDate.follow: SubKey get() = SubKey(source, creatorId)
 private val furthest: Comparator<ReleaseDate> = compareBy({ it.section ?: Int.MIN_VALUE }, { it.number ?: Double.NEGATIVE_INFINITY }, { it.publishedAtMillis }, { it.itemId })
 
 /**
- * What an answer of a follow's source says of the dates it lacks: it has every date from [from] on, of the section numbered [section] alone when [oneSection]. An
- * announced date among those that is not in the answer was called off.
+ * What an answer of a follow's source says of the dates it lacks: it has every date from [from] on, of the section [sectionId], numbered [section], alone when
+ * [oneSection]. An announced date among those that is not in the answer was called off.
  */
-internal data class Listed(val from: Long = Long.MIN_VALUE, val section: Int? = null, val oneSection: Boolean = false) {
+internal data class Listed(val from: Long = Long.MIN_VALUE, val section: Int? = null, val sectionId: String? = null, val oneSection: Boolean = false) {
     fun has(date: ReleaseDate): Boolean = date.publishedAtMillis >= from && (!oneSection || date.section == section)
+
+    fun has(item: FeedItem): Boolean {
+        val at = item.publishedAtMillis ?: return false
+        // why: a feed row always has its section's id, while its number is only there when the source gave it
+        return at >= from && (!oneSection || item.entry?.sectionId == sectionId)
+    }
 }
 
 /** What this first page of a source's list says of the dates it lacks, null when they may be on a later page. */

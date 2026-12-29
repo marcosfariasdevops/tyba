@@ -112,7 +112,7 @@ internal class SeriesFeed(
     /** What [page] says of the dates it lacks: those of its [section] alone when [series] has others, which need a number to be told apart. */
     private fun listedIn(series: Series, section: Section, page: Page<Item>): Listed? {
         if (series.sections.size == 1) return page.listed()
-        return section.number?.let { page.listed()?.copy(section = it, oneSection = true) }
+        return section.number?.let { page.listed()?.copy(section = it, sectionId = section.id, oneSection = true) }
     }
 
     /**

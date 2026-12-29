@@ -91,9 +91,12 @@ internal class FeedWrites(
         releases.mapTo(there) { ItemKey(it.source, it.itemId) }
         val gone = db.feed().announced(clock()).filter { row ->
             val said = listed[SubKey(row.source, row.creatorId)]
-            said != null && ItemKey(row.source, row.itemId) !in there && row.releaseDate()?.let(said::has) == true
+            said != null && ItemKey(row.source, row.itemId) !in there && said.has(row)
         }
         for (chunk in gone.chunked(SAVEPOINT_ROWS)) db.feed().deleteAll(chunk)
+        for ((source, rows) in gone.groupBy { it.source }) {
+            for (ids in rows.map { it.itemId }.chunked(SAVEPOINT_ROWS)) db.inbox().deletePendingItems(source, ids)
+        }
     }
 
     private suspend fun upsert(items: List<FeedItem>, at: Long, snapshot: InboxStoreSnapshot) {
