@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.onboarding
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,17 +18,28 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OfficialOffers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRun
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRunPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_book
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_already_added
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_named
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_from_origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_skip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_sources_feeds
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_sources_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_sources_open
@@ -36,8 +49,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_sources_reac
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_sources_servers
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
+import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -57,11 +73,17 @@ class SourcesScreenTest : UiTest() {
 
     private fun s(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
-    private fun graph(official: Boolean = true): TestGraph = testFixture(testDatabase(), newGraph = { d, clock -> coreTestGraph(db = d, clock = clock, http = reposClient { up }, defaultDispatcher = Dispatchers.Unconfined) }).graph
+    private fun graph(official: Boolean = true, bundle: CompletableDeferred<Unit>? = null): TestGraph = testFixture(testDatabase(), newGraph = { d, clock -> coreTestGraph(db = d, clock = clock, http = reposClient(bundle) { up }, defaultDispatcher = Dispatchers.Unconfined) }).graph
         .also { if (official) runBlocking { it.extensions.seedOfficialRepo() } }
 
-    private fun ComposeUiTest.show(graph: TestGraph, installs: PressedInstalls = PressedInstalls(graph)) {
-        setContent { TestHost(graph) { SourcesScreen(FirstRunPage(wide = false, onImported = {}), viewModel = remember { SourcesViewModel(installs, graph.prefs) }) } }
+    private fun ComposeUiTest.show(graph: TestGraph, installs: PressedInstalls = PressedInstalls(graph), gate: ContentGate = ContentGate()) {
+        setContent {
+            TestHost(graph) {
+                val model = remember { SourcesViewModel(installs, graph.prefs) }
+                CompositionLocalProvider(LocalContentGate provides gate) { SourcesScreen(FirstRunPage(wide = false, onImported = {}), viewModel = model) }
+                SourceApprovals(model)
+            }
+        }
     }
 
     private fun ComposeUiTest.await(tag: String, there: Boolean = true) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() == there }
@@ -71,6 +93,15 @@ class SourcesScreenTest : UiTest() {
         onNodeWithTag(tag).performScrollTo().performClick()
         waitForIdle()
     }
+
+    /** Presses Approve once the question takes an answer. */
+    private fun ComposeUiTest.approve() {
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText(s(Res.string.ext_approve)) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(s(Res.string.ext_approve)).performClick()
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.awaitText(text: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
     private fun ComposeUiTest.assertRowSays(id: String, text: String) {
         assertTrue(onAllNodes(hasText(text, substring = true) and (hasTestTag("source-$id") or hasAnyAncestor(hasTestTag("source-$id")))).fetchSemanticsNodes().isNotEmpty(), "source-$id does not say: $text")
@@ -117,7 +148,7 @@ class SourcesScreenTest : UiTest() {
         await("approve-domains")
         onNodeWithText("extra.example.org").assertExists()
         assertNull(runBlocking { graph.db.extensions().installed("open-films") })
-        onNodeWithText(s(Res.string.ext_approve)).performClick()
+        approve()
         await("source-install-open-films", there = false)
         assertEquals(all, installs.approved["open-films"])
     }
@@ -198,7 +229,7 @@ class SourcesScreenTest : UiTest() {
         press("source-install-elsewhere")
         await("approve-domains")
         assertEquals(emptySet(), installs.approved["elsewhere"])
-        onNodeWithText(s(Res.string.ext_approve)).performClick()
+        approve()
         await("source-install-elsewhere", there = false)
         assertTrue(installs.shown.isEmpty())
     }
@@ -228,5 +259,86 @@ class SourcesScreenTest : UiTest() {
         press("official-repo-add")
         await("source-open-books")
         onNodeWithTag("source-open-books").assertIsDisplayed()
+    }
+
+    @Test fun oneGestureNeverAnswersTwoQuestions() = runComposeUiTest(400, 1600) {
+        val graph = graph()
+        val installs = PressedInstalls(graph)
+        installs.result = { entry, approved -> if ("late.${entry.id}.org" in approved) InstallResult.Installed else InstallResult.NeedsApproval(setOf("late.${entry.id}.org")) }
+        val both = CompletableDeferred<Unit>()
+        installs.hold["open-books"] = both
+        installs.hold["open-films"] = both
+        show(graph, installs)
+        press("source-install-open-books")
+        press("source-install-open-films")
+        both.complete(Unit)
+        awaitText(s(Res.string.ext_approve_named, openBooks.name))
+        onNodeWithText("late.open-books.org").assertExists()
+        approve()
+        awaitText(s(Res.string.ext_approve_named, openFilms.name))
+        // why: the second press of a double tap, which lands on the next question
+        onNodeWithText(s(Res.string.ext_approve)).assertIsNotEnabled().performClick()
+        onNodeWithText(s(CoreRes.string.common_cancel)).performClick()
+        waitForIdle()
+        onNodeWithText("late.open-films.org").assertExists()
+        assertEquals(setOf("open-books"), installs.approved.keys)
+        approve()
+        await("source-install-open-films", there = false)
+        assertEquals(setOf("late.open-films.org"), installs.approved["open-films"])
+    }
+
+    @Test fun theQuestionNamesTheRepoOfAnotherRepo() = runComposeUiTest(400, 1800) {
+        val graph = graph()
+        runBlocking { graph.extensions.trustRepo(graph.extensions.previewRepo(OTHER_REPO)) }
+        val installs = PressedInstalls(graph)
+        installs.result = { _, _ -> InstallResult.NeedsApproval(setOf("elsewhere.example.org")) }
+        show(graph, installs)
+        press("source-install-elsewhere")
+        awaitText(s(Res.string.ext_approve_named, "Elsewhere"))
+        onNodeWithText(s(Res.string.ext_from_origin, "other.test")).assertExists()
+    }
+
+    @Test fun aFailedInstallReadsTheOffersAgain() = runComposeUiTest(400, 1600) {
+        val graph = graph()
+        val installs = PressedInstalls(graph, officialFixture)
+        installs.result = { _, _ -> error("not found") }
+        show(graph, installs)
+        await("source-open-books")
+        installs.offers = OfficialOffers(officialFixture.offers.map { if (it.entry.id == "open-books") ExtensionOffer(it.entry.copy(version = "1.1.0"), it.manifest.copy(domains = listOf("moved.example.org"))) else it }, unread = 0)
+        press("source-install-open-books")
+        awaitText(s(CoreRes.string.common_failed, "not found"))
+        assertRowSays("open-books", s(Res.string.onboarding_sources_reaches, "moved.example.org"))
+        installs.result = { _, _ -> InstallResult.Installed }
+        press("source-install-open-books")
+        await("source-install-open-books", there = false)
+        assertEquals(setOf("moved.example.org"), installs.shown["open-books"])
+        assertEquals(2, installs.asked)
+    }
+
+    @Test fun theSignedManifestsAudienceHidesAnAdultSource() = runComposeUiTest(400, 1600) {
+        val graph = graph()
+        val adult = OfficialOffers(officialFixture.offers.map { if (it.entry.id == "open-films") it.copy(manifest = it.manifest.copy(audience = Audience.ADULT)) else it }, unread = 0)
+        show(graph, PressedInstalls(graph, adult), ContentGate(sfwMode = true))
+        await("source-open-books")
+        onNodeWithTag("source-open-films").assertDoesNotExist()
+    }
+
+    @Test fun aQuestionThatComesAfterTheIntroductionIsStillAsked() = runComposeUiTest(textDialogWidth, 1800) {
+        val bundle = CompletableDeferred<Unit>()
+        val graph = graph(official = false, bundle)
+        runBlocking { graph.extensions.trustRepo(graph.extensions.previewRepo(OTHER_REPO)) }
+        runBlocking { graph.prefs.set(FirstRunPref, FirstRun.DUE) }
+        setContent { TestApp(graph, testPlayerUi(graph), firstRun = true) }
+        await("first-run-next")
+        onNodeWithTag("first-run-next").performClick()
+        press("source-install-elsewhere")
+        onNodeWithText(s(Res.string.onboarding_skip)).performClick()
+        await("first-run", there = false)
+        onNodeWithTag("approve-domains").assertDoesNotExist()
+        bundle.complete(Unit)
+        await("approve-domains")
+        approve()
+        waitUntil(timeoutMillis = 15_000) { runBlocking { graph.db.extensions().installed("elsewhere") } != null }
+        await("approve-domains", there = false)
     }
 }

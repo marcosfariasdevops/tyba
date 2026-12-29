@@ -182,4 +182,14 @@ class OfficialRepoTest {
         assertFailsWith<ExtensionRejected> { l.extensions.installOfficial(entry, setOf("example.org")) }
         assertNull(l.db.extensions().installed("test.ext"))
     }
+
+    @Test fun aSignedManifestOfAnotherExtensionIsRefused() = runBlocking<Unit> {
+        val keys = Keys()
+        val public = Base64.encode(keys.public)
+        val l = offering(keys, public, "named" to json("test.ext"))
+        l.db.extensions().insertRepos(listOf(Repo(OFFICIAL_REPO_URL, public)))
+        val entry = l.extensions.previewRepo(OFFICIAL_REPO_URL).index.extensions.single()
+        assertFailsWith<ExtensionRejected> { l.extensions.installOfficial(entry, setOf("example.org")) }
+        assertNull(l.db.extensions().installed("test.ext"))
+    }
 }
