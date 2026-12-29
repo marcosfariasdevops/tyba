@@ -37,6 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExpandedPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyboardMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -56,9 +58,10 @@ private const val WAIT = 10_000L
 
 /** #1864: the ad over a video in fullscreen, where it sits and what its service hears of it. */
 @OptIn(ExperimentalTestApi::class)
-class VideoAdTest {
+class VideoAdTest : UiTest() {
     private lateinit var ui: PlayerUi
     private val opened = mutableListOf<String>()
+    private val keyboard = KeyboardMode()
 
     private fun open(ad: Ad, width: Int = 1280, height: Int = 720, fullscreen: Boolean = true, closesAfter: Duration = ZERO, goesAfter: Duration = 5.minutes, block: ComposeUiTest.() -> Unit) = runComposeUiTest(width, height) {
         val source = FakeBuiltInSources("@own").apply {
@@ -75,6 +78,7 @@ class VideoAdTest {
             }
         }
         setContent {
+            keyboard.Capture()
             CompositionLocalProvider(LocalUriHandler provides uri) {
                 PlayerTestHost(graph, desktop = true) { base ->
                     ui = base
@@ -213,6 +217,7 @@ class VideoAdTest {
 
     @Test fun thePlayerHasTheKeysAgainOnceItCloses() = open(FakeAd()) {
         awaitAd()
+        keyboard.use()
         onNodeWithContentDescription("Close ad").requestFocus()
         onNodeWithContentDescription("Close ad").performKeyInput { pressKey(Key.Enter) }
         waitUntilDoesNotExist(hasTestTag("video-ad"), WAIT)
