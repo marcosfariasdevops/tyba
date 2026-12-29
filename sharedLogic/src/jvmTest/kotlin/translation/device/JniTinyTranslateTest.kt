@@ -32,10 +32,11 @@ class JniTinyTranslateTest {
     }
 
     @Test fun `files that hold no model say why`() = runBlocking<Unit> {
+        val library = library()
         val directory = tempDirectory("no-models")
         modelFiles(toPortuguese).forEach { systemFileSystem().writeText(directory / it, "TTPACK03 and nothing of a model") }
 
-        val e = assertFailsWith<DeviceTranslationException> { TinyTranslateAdapter(library()).load(directory, toPortuguese) }
+        val e = assertFailsWith<DeviceTranslationException> { TinyTranslateAdapter(library).load(directory, toPortuguese) }
 
         assertTrue(e.message!!.isNotBlank() && e.message != "The model did not load", e.message)
     }

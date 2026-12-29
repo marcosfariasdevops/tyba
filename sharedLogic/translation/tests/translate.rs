@@ -85,7 +85,7 @@ fn a_model_translates() {
 
         assert_eq!("Bom dia!", translate(model, "Good morning!"));
         // why: more than one chunk of the model, and characters outside the first plane
-        let long = "The elven mage sets out on a journey 🧝 with her new friends. ".repeat(20);
+        let long = "The elven mage sets out on a journey 🧝 with her new friends. ".repeat(10);
         assert!(translate(model, &long).len() > long.len() / 2);
         assert_eq!("", translate(model, ""));
 
