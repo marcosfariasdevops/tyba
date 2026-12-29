@@ -1,9 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.voice
 
 /**
- * The model files of voice typing: TinyASR's (Apache-2.0) at the pinned revision of its Hugging Face repository, one line each with the file
- * name, its size in bytes and its SHA-256. The app accepts a downloaded file only when it matches its line. `scripts/release/voice-models.sh`
- * reads these lines to publish the same files, so a changed model means new lines here and a new [VOICE_RELEASE].
+ * The model files of voice typing: TinyASR's (Apache-2.0) and Silero's voice detector (MIT), both at the pinned revision of TinyASR's Hugging
+ * Face repository, one line each with the file name, its size in bytes and its SHA-256. The app accepts a downloaded file only when it matches
+ * its line. `scripts/release/voice-models.sh` reads these lines to publish the same files, so a changed model means new lines here and a new
+ * [VOICE_RELEASE].
  */
 // why: the hashes are Hugging Face's, since the author's GitHub repository has other bytes under some of the same names
 internal const val VOICE_COMMIT = "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239"

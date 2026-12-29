@@ -15,8 +15,19 @@ import kotlinx.coroutines.flow.StateFlow
 import okio.Path
 import okio.Source
 
-/** Sorani Kurdish, whose file goes by the code of Kurdish; the file has both. */
-private const val SORANI = "ckb"
+/** Chinese of Hong Kong or Macau, whatever its script. */
+private val cantoneseRegion = Regex("""zh[-_](.*[-_])?(hk|mo)""", RegexOption.IGNORE_CASE)
+
+/** The code the file of the language of [tag] goes by. */
+private fun speechCode(tag: String): String = when {
+    // why: what a person speaks there is Cantonese, though they write what the tag calls Chinese
+    cantoneseRegion.matches(tag.trim()) -> "yue"
+
+    // why: the file of Kurdish has Sorani too
+    languageCode(tag) == "ckb" -> "ku"
+
+    else -> languageCode(tag)
+}
 
 /** [VoiceModels] over a [ModelStore] in [root]. */
 internal class StoredVoiceModels(
@@ -46,7 +57,7 @@ internal class StoredVoiceModels(
     override val downloads: StateFlow<Map<VoiceModel, ModelDownload>> = store.downloads
 
     override fun model(tag: String): VoiceModel? {
-        val code = languageCode(tag).let { if (it == SORANI) "ku" else it }
+        val code = speechCode(tag)
         return models.find { code in it.languages }
     }
 

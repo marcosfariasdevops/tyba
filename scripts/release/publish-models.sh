@@ -5,7 +5,7 @@
 # gh takes the token from GH_TOKEN and the repository from GH_REPO.
 
 # read_manifest <manifest>: sets $commit and $tag from its constants and lists its files in $work/files, as "name size sha256"; the caller
-# then puts them in $work/upstream/models, and the licence beside that folder
+# then puts them in $work/upstream/models, and the licences beside that folder, each in a file LICENSE*
 read_manifest() {
     manifest=$1
     commit=$(sed -n 's/^internal const val [A-Z]*_COMMIT = "\([0-9a-f]*\)"$/\1/p' "$manifest")
@@ -33,8 +33,10 @@ publish_models() {
     # why: a release still empty of assets is read the same way, and GitHub gives each finished asset the SHA-256 of its bytes
     gh api "repos/$GH_REPO/releases/tags/$tag" --jq '.assets[] | select(.state == "uploaded") | "\(.name) \(.digest)"' > "$work/published"
 
-    set -- "$work/upstream/LICENSE"
-    ! grep -q '^LICENSE ' "$work/published" || set --
+    set --
+    for licence in "$work"/upstream/LICENSE*; do
+        grep -q "^${licence##*/} " "$work/published" || set -- "$@" "$licence"
+    done
     while read -r name _ sha; do
         published=$(awk -v n="$name" '$1 == n { print $2 }' "$work/published")
         if [ -z "$published" ]; then
