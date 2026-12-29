@@ -16,6 +16,7 @@ import io.ktor.http.encodedPath
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.completeWith
 import kotlinx.coroutines.launch
 
 public fun normalizeRepoUrl(input: String): String {
@@ -118,6 +119,13 @@ public class StoreWrites(scope: CoroutineScope) {
     /** Queues [write] behind the writes already waiting. */
     internal fun trySend(write: suspend () -> Unit) {
         channel.trySend(write)
+    }
+
+    /** Runs [write] in its turn behind the writes already waiting and returns once it is done, failing as it does. */
+    internal suspend fun run(write: suspend () -> Unit) {
+        val done = CompletableDeferred<Unit>()
+        channel.send { done.completeWith(runCatchingContained { write() }) }
+        done.await()
     }
 
     /** Returns once every write queued before the call is in the database. */

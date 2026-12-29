@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SourceHosts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.mihonIndexUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.parseMihonIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressLogPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
@@ -37,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
+import io.ktor.http.Url
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -114,10 +116,16 @@ public interface ExtensionRepository {
     /** Observes how many cookies and whether a `User-Agent` are stored for [extensionId]. */
     public fun observeWebViewSession(extensionId: String): Flow<WebViewSessionSummary>
 
-    /** Opens an interactive browser session for [extensionId] at [url] (or its manifest/domain default) and persists synced cookies and UA. */
-    public suspend fun openInteractiveWebView(extensionId: String, url: String? = null): WebViewSessionSnapshot
+    /**
+     * Opens an interactive browser session for [extensionId] at [url] (or its manifest/domain default) and persists synced cookies and UA.
+     * [challenge] is what the source asked for, null when the person opened it unasked; a finished check is counted ([ExtensionUse.BROWSER_CHECK]).
+     */
+    public suspend fun openInteractiveWebView(extensionId: String, url: String? = null, challenge: ChallengeKind? = null): WebViewSessionSnapshot
 
-    /** Clears saved cookies, `User-Agent`, and native WebView storage for [extensionId]. */
+    /**
+     * Clears saved cookies, `User-Agent`, and native WebView storage for [extensionId], after a page load or window of it that is open now.
+     * A call that is running saves no session any more. What the extension used ([ExtensionUsageRepository]) stays.
+     */
     public suspend fun clearWebViewSession(extensionId: String)
 
     /**
@@ -169,7 +177,10 @@ public class RoomExtensionRepository(
     private val clock: () -> Long,
     /** The loopback proxy of each WebView session. */
     private val webViewProxies: WebViewProxies,
+    private val usage: ExtensionUsageRecorder,
 ) : ExtensionRepository {
+    // why: a runtime keeps the session it opened with in memory, so what it holds from before a clear is told apart by the count it opened at
+    private val sessionClears = concurrentMap<String, Int>()
 
     override fun installed(): Flow<List<InstalledExtension>> = db.extensions().observeInstalled()
 
@@ -323,6 +334,8 @@ public class RoomExtensionRepository(
             throw ExtensionUnloadable(extensionId, e.errorText(), e)
         }
         val webViewSession = if (Capability.WEBVIEW in verified.manifest.capabilities) {
+            // why: read before the stored cookies are, so a clear between the two outdates this session and never leaves it with the old ones
+            val openedAt = sessionClears[extensionId]
             DbWebViewSessionStore(
                 extensionId,
                 prefs.prefValue(webViewCookiesPref(extensionId)),
@@ -330,6 +343,7 @@ public class RoomExtensionRepository(
                 db.settings(),
                 prefs,
                 storeWrites,
+                cleared = { sessionClears[extensionId] != openedAt },
             )
         } else {
             null
@@ -363,6 +377,7 @@ public class RoomExtensionRepository(
             pacers = pacers,
             rateLimit = rateLimit,
             sourceRelay = sourceRelay,
+            usage = usage,
         )
     }
 
@@ -393,7 +408,7 @@ public class RoomExtensionRepository(
         WebViewSessionSummary(cookieCount = cookies.size, hasUserAgent = !ua.isNullOrBlank())
     }
 
-    override suspend fun openInteractiveWebView(extensionId: String, url: String?): WebViewSessionSnapshot {
+    override suspend fun openInteractiveWebView(extensionId: String, url: String?, challenge: ChallengeKind?): WebViewSessionSnapshot {
         storeWrites.await()
         val dao = db.extensions()
         val ext = dao.installed(extensionId) ?: throw notInstalled(extensionId)
@@ -414,6 +429,7 @@ public class RoomExtensionRepository(
                 backend.openInteractive(policy, proxy, startUrl, manifest.name, existingCookies, webViewStorageDir(extensionId))
             }
             if (!snapshot.cancelled) {
+                if (challenge == ChallengeKind.VERIFY) usage.record(extensionId, Url(startUrl).host.lowercase(), setOf(ExtensionUse.BROWSER_CHECK))
                 // why: replace the full cookie list so deletions or clears made inside the interactive WebView propagate to http.fetch
                 val filtered = snapshot.cookies.filter(policy::isCookieAllowed)
                 prefs.set(cookiesPref, filtered)
@@ -424,12 +440,18 @@ public class RoomExtensionRepository(
     }
 
     override suspend fun clearWebViewSession(extensionId: String) {
-        storeWrites.await()
-        prefs.set(webViewCookiesPref(extensionId), emptyList())
-        prefs.set(webViewUserAgentPref(extensionId), null)
-        val storageDir = webViewStorageDir(extensionId)
-        device.webView?.clearStorage(extensionId, storageDir)
-        storageDir.deleteTree()
+        // why: a load or window that is open saves its cookies when it ends and uses the storage until then
+        pacers.extensionLock(extensionId).withLock {
+            // why: in the queue of the sessions' writes, so none of them falls between the removal and the count that outdates it
+            storeWrites.run {
+                prefs.set(webViewCookiesPref(extensionId), emptyList())
+                prefs.set(webViewUserAgentPref(extensionId), null)
+                sessionClears.mergeValue(extensionId, 1, Int::plus)
+            }
+            val storageDir = webViewStorageDir(extensionId)
+            device.webView?.clearStorage(extensionId, storageDir)
+            storageDir.deleteTree()
+        }
     }
 
     override suspend fun webViewSessionFor(extensionId: String): WebViewSessionRequest? = runCatchingExceptions {

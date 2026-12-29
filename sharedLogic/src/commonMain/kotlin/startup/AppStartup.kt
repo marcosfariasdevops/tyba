@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
@@ -105,6 +106,7 @@ public class AppStartup internal constructor(
     private val deviceSync: SyncService,
     private val titles: TitlesReload,
     private val torrents: TorrentPlayback,
+    private val extensionUsage: ExtensionUsageRepository,
 ) {
     private val started = AtomicBoolean(false)
     private val channel = Channel<StartupNotice>(Channel.UNLIMITED)
@@ -129,6 +131,7 @@ public class AppStartup internal constructor(
         scope.launch {
             while (true) {
                 attempt { history.prune(clock()) }
+                attempt { extensionUsage.startAndPrune() }
                 attempt { pruneCaches(channelCache, textVariants, cacheDir, ioDispatcher, clock()) }
                 delay(1.days)
             }
@@ -229,6 +232,7 @@ public val startupModule: Module get() = module {
             deviceSync = get(),
             titles = get(),
             torrents = get(),
+            extensionUsage = get(),
         )
     }
 }

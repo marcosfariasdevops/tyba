@@ -315,6 +315,7 @@ internal object Tables {
         Table("custom_volumes", BackupRole.Mapped(setOf("source", "seriesId", "id", "title", "position", "fromNumber", "toNumber", "itemIds", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),
         Table("series_grouping", BackupRole.Mapped(setOf("source", "seriesId", "blockSize", "overSource", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),
         Table("extension_store", BackupRole.Mapped(setOf("extensionId", "key", "value")), SyncRole.Local("an extension's private state on this device")),
+        Table("extension_usage", BackupRole.Left("what extensions used on this device"), SyncRole.Local("what extensions used on this device")),
         Table("sync_log", BackupRole.Left("device sync's change log; a restore is logged as new changes"), SyncRole.Local("the change log itself")),
         Table("sync_state", BackupRole.Left("this device's sync identity and clock"), SyncRole.Local("this device's sync identity and clock")),
         Table("sync_peers", BackupRole.Left("how this device reaches the others"), SyncRole.Local("how this device reaches the others, with its cursors")),

@@ -64,6 +64,7 @@ internal suspend fun verifyInstalledExtension(dao: io.gitlab.marcosfariasdev.tyb
     throw ExtensionUnloadable(ext.id, e.errorText(), e)
 }
 
+/** The session of one runtime. Once [cleared] says that the person cleared the browser data since it opened, it forgets what it held and saves nothing more. */
 internal class DbWebViewSessionStore(
     private val extensionId: String,
     initialCookies: List<WebViewCookie>,
@@ -71,16 +72,29 @@ internal class DbWebViewSessionStore(
     private val settings: SettingsDao,
     private val prefs: PrefStore,
     private val writes: StoreWrites,
+    private val cleared: () -> Boolean = { false },
 ) : WebViewSessionStore {
     private val memory = MemoryWebViewSessionStore(initialCookies, initialUserAgent)
     private val lock = newLock()
     private val cookiesPref = webViewCookiesPref(extensionId)
     private val uaPref = webViewUserAgentPref(extensionId)
 
-    override fun snapshot(): WebViewSessionSnapshot = lock.withLock { memory.snapshot() }
+    private var forgotten = false
+
+    private fun forgetIfCleared() {
+        if (forgotten || !cleared()) return
+        forgotten = true
+        memory.clear()
+    }
+
+    override fun snapshot(): WebViewSessionSnapshot = lock.withLock {
+        forgetIfCleared()
+        memory.snapshot()
+    }
 
     override fun replace(cookies: List<WebViewCookie>, userAgent: String?) {
         lock.withLock {
+            forgetIfCleared()
             memory.replace(cookies, userAgent)
             persist(cookies, userAgent)
         }
@@ -88,6 +102,7 @@ internal class DbWebViewSessionStore(
 
     override fun applySetCookies(requestUrl: Url, headers: List<String>, policy: WebViewPolicy, nowMillis: Long) {
         lock.withLock {
+            forgetIfCleared()
             val snap = memory.snapshot()
             val before = snap.cookies
             memory.applySetCookies(requestUrl, headers, policy, nowMillis)
@@ -107,6 +122,8 @@ internal class DbWebViewSessionStore(
         val encoded = cookiesPref.encode(cookies)
         val ua = userAgent?.takeIf { it.isNotBlank() }
         writes.trySend {
+            // why: asked in the write's turn, since the clear waits in the same queue and this one may be behind it
+            if (cleared()) return@trySend
             try {
                 if (encoded.isEmpty()) settings.delete(cookiesPref.key) else prefs.secrets.put(cookiesPref.key, encoded)
             } finally {
