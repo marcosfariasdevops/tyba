@@ -272,7 +272,10 @@ private fun MenuHeader(item: PlayItem, creator: String?, blurred: Boolean) {
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Box(Modifier.height(HEADER_ART).aspectRatio(item.cardShape.aspect).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-            shown.thumbnail?.let { AsyncImage(sourceImageModel(context, it, item.source), null, Modifier.fillMaxSize().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop) }
+            shown.thumbnail?.let {
+                val art = sourceImageModel(context, it, item.source)
+                if (blurred) MaskedArt(art, Modifier.fillMaxSize()) else AsyncImage(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
             if (blurred) Box(Modifier.matchParentSize().background(sfwScrim()))
         }
         Column(Modifier.weight(1f)) {

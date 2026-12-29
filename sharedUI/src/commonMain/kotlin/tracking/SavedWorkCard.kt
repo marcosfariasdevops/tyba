@@ -77,9 +77,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MaskedArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SFW_BADGE
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwCover
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
@@ -89,7 +90,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberWorkText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_add
@@ -246,11 +246,8 @@ private fun progressWords(work: TrackedWork, progress: WorkProgress): String = w
 internal fun WorkPoster(w: TrackedWork, custom: KeptImage?, blurred: Boolean, modifier: Modifier, shape: Shape = MaterialTheme.shapes.medium, aspect: CardShape = CardShape.PORTRAIT, overlay: @Composable BoxScope.() -> Unit = {}) {
     val context = LocalPlatformContext.current
     Box(modifier.aspectRatio(aspect.aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-        (custom?.let { keptImageModel(context, it) } ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop) }
-        if (blurred) {
-            Box(Modifier.matchParentSize().background(sfwScrim()))
-            BadgeBox(Modifier.align(Alignment.Center)) { Text(SFW_BADGE, style = MaterialTheme.typography.labelLarge, color = OnScrim) }
-        }
+        (custom?.let { keptImageModel(context, it) } ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { if (blurred) MaskedArt(it, Modifier.fillMaxSize().mediaCorrection()) else AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
+        if (blurred) SfwCover()
         overlay()
     }
 }

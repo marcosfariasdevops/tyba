@@ -45,4 +45,14 @@ class BackdropBlurTest {
         val img = IntArray(4) { it * 0x111111 or (0xFF shl 24) }
         assertContentEquals(img, boxBlur(img, 2, 2, radius = 0))
     }
+
+    @Test fun aMirroredBlurWiderThanThePictureTendsToItsMeanColour() {
+        val w = 12
+        // why: one white edge of 12 columns; repeated beyond the border it would count for half of a wide window
+        val edge = IntArray(w * w) { if (it % w == 0) white else black }
+        val repeated = boxBlur(edge, w, w, radius = 40)
+        val mirrored = boxBlur(edge, w, w, radius = 40, mirrored = true)
+        assertTrue(repeated.all { red(it) > 100 })
+        assertTrue(mirrored.all { red(it) in 255 / w - 4..255 / w + 4 }, "${mirrored.map(::red).distinct()}")
+    }
 }
