@@ -16,6 +16,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /** docs/player.md, "Start failures and recovery": a playback that waits for data for too long ends in an error. */
@@ -80,6 +81,17 @@ class StalledPlaybackTest {
         engine.waits()
         delay(900)
         assertNull(controller.nowPlaying.value?.error)
+    }
+
+    @Test fun aWaitThatEndsInAnEnginesErrorDoesNotBuyASourceMoreTime() = stalled { controller, engine ->
+        engine.state.update { it.copy(playing = true, buffering = true) }
+        delay(350)
+        engine.state.update { it.copy(buffering = false, playing = false, error = "broke") }
+        controller.failed()
+        controller.play(PlayItem(RSS_SOURCE, "b", ContentType.PODCAST, "Tb", "https://x/b"))
+        engine.waits()
+        delay(550)
+        assertNotNull(controller.nowPlaying.value?.error)
     }
 
     @Test fun aWaitInWhichDataArrivesGoesOn() = stalled { controller, engine ->
