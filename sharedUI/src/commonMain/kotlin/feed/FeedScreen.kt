@@ -198,8 +198,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_show
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_all_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_filtered
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_open_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_recent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip_open
@@ -606,7 +604,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             // why: the badge counts every pending group, so an empty list with a count above zero is the search's or the filters' doing
                             when {
                                 subs != null && subs.isEmpty() ->
-                                    EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
+                                    FeedFirstRun(hasSources = state.installed.isNotEmpty())
 
                                 pending > 0 && searched.isNotEmpty() ->
                                     EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched))
@@ -682,7 +680,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 }
 
                                 FeedView.NO_SUBSCRIPTIONS ->
-                                    EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
+                                    FeedFirstRun(hasSources = state.installed.isNotEmpty())
 
                                 FeedView.FILTERED_EMPTY -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.turnSfwOff() }) {
                                     if (searched.isNotEmpty()) {

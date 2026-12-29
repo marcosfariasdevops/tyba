@@ -1,13 +1,11 @@
 <resources>
     <string name="feed_stop">Stop</string>
     <string name="feed_refresh">Refresh</string>
-    <string name="feed_empty_no_subs">No subscriptions yet. Add some in Subscriptions, or import them in Settings › Devices, sync &amp; backup.</string>
     <plurals name="feed_empty_recent">
         <item quantity="one">Nothing new in the last %1$d day.</item>
         <item quantity="other">Nothing new in the last %1$d days.</item>
     </plurals>
     <string name="feed_empty_filtered">Nothing matches these filters.</string>
-    <string name="feed_empty_open_subscriptions">Go to Subscriptions</string>
     <string name="feed_progress">Updating %1$d / %2$d</string>
     <string name="feed_hide_watched">Hide finished</string>
     <string name="feed_hide_watched_help">Hides what you watched or read to the end. Only changes this view.</string>
