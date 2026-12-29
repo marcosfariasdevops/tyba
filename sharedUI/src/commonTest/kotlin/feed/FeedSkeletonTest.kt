@@ -102,7 +102,7 @@ class FeedSkeletonTest : UiTest() {
     }
 
     @Composable
-    private fun TestLists(vm: FeedViewModel) = FeedLists({}, {}, {}, viewModel = vm) { FeedModeButtons(vm.shownMode.collectAsState().value, 0, vm::selectMode, remember { ModeFocus() }) }
+    private fun TestLists(vm: FeedViewModel) = FeedListsScreen({}, {}, {}, viewModel = vm) { FeedModeButtons(vm.shownMode.collectAsState().value, 0, vm::selectMode, remember { ModeFocus() }) }
 
     @Test fun theComicsTabLoadsWithComicWorkSkeletons() = runComposeUiTest(400, 800) {
         val lib = seeded(FeedKind.COMICS, ContentType.COMIC)

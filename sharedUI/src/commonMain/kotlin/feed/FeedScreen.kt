@@ -271,14 +271,14 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     if (mode == FeedMode.UPCOMING) {
         held.SaveableStateProvider("upcoming") { UpcomingScreen(onPlay, onOpenSubscriptions, modifier, modes = modes) }
     } else {
-        held.SaveableStateProvider("lists") { FeedLists(onPlay, onOpenSubscriptions, onSearchSources, modifier, modes = modes) }
+        held.SaveableStateProvider("lists") { FeedListsScreen(onPlay, onOpenSubscriptions, onSearchSources, modifier, modes = modes) }
     }
 }
 
 /** Recent and the Inbox: the subscriptions' items by day, filtered by the media chips, the filter editor and the search, beside the Inbox, all [viewModel]'s. Their bar starts with [modes]. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-internal fun FeedLists(
+internal fun FeedListsScreen(
     onPlay: (PlayItem) -> Unit,
     onOpenSubscriptions: () -> Unit,
     onSearchSources: (String) -> Unit,
