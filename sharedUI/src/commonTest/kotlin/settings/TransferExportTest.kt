@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -56,6 +57,13 @@ class TransferExportTest : UiTest() {
         onNode(hasText("Close")).performClick()
         waitForIdle()
         onNodeWithTag("mihon-export-list").assertDoesNotExist()
+    }
+
+    @Test fun aBlurredComicIsListedWithoutItsTitle() = runComposeUiTest(900, 1200) {
+        setContent { TestHost(testGraph()) { MihonNotExportedDialog(listOf(NotExported("Night", "Newcomer", NotExportedReason.NO_SOURCE, blurred = true))) {} } }
+        onNode(hasText("Newcomer", substring = true)).assertExists()
+        onNode(hasContentDescription("Adult content, blurred")).assertExists()
+        onNode(hasText("Night", substring = true)).assertDoesNotExist()
     }
 
     @Test fun theListsOfMihonHaveTheNamesTheyHaveHere() = runComposeUiTest {

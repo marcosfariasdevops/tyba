@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
@@ -14,6 +15,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
@@ -149,6 +154,17 @@ class MihonExportTest {
         assertTrue(b.categories.isNotEmpty() && b.sources.size == 2)
     }
 
+    @OptIn(ExperimentalSerializationApi::class)
+    @Test
+    fun whatMihonNeedsIsWrittenAlsoWhenItIsEmpty() {
+        val backup = MBackup(listOf(MManga(chapters = listOf(MChapter()), tracking = listOf(MTracking()))), listOf(MCategory()), sources = listOf(MSource()))
+        val raw = GzipSource(Buffer().write(encodeMihonBackup(backup))).buffer().use { it.readByteArray() }
+        val b = ProtoBuf.decodeFromByteArray(StrictBackup.serializer(), raw)
+        assertEquals(0L to "", b.manga.single().source to b.manga.single().url)
+        assertEquals("", b.categories.single().name)
+        assertEquals(0L, b.sources.single().sourceId)
+    }
+
     @Test fun aWorkFoundHereGetsTheAddressMihonHasForIt() = runTest {
         val l = imported()
         // why: a source may show a work at another address than the one Mihon's extension keeps
@@ -188,6 +204,60 @@ class MihonExportTest {
         assertEquals(2, export.works)
         assertEquals(setOf(NotExported("New", "Newcomer", NotExportedReason.NO_SOURCE), NotExported("Gone", "gone.ext", NotExportedReason.NO_SOURCE)), export.notExported.toSet())
         assertEquals(setOf("Alpha", "Beta"), export.read().manga.map { it.title }.toSet())
+    }
+
+    /** A comic that is left out and one that is not, both rated for adults, beside one left out that anyone may see. */
+    private suspend fun withAdultWorks(style: SfwStyle?, max: ContentRating = ContentRating.PORNOGRAPHIC): MihonExport {
+        val l = imported()
+        l.db.tracked().insertAll(
+            listOf(
+                comic("nr.ext", "n", "New", "https://nr.test/manga/n"),
+                comic("nr.ext", "x", "Night", "https://nr.test/manga/x"),
+                comic("ms.ext", "gamma", "Gamma", "https://mangasite.test/manga/gamma"),
+            ),
+        )
+        l.db.history().insertAll(
+            listOf(
+                chapter("nr.ext", "x", "x1", 1.0, "https://nr.test/c/1").copy(contentRating = ContentRating.EROTICA),
+                chapter("ms.ext", "gamma", "g1", 1.0, "https://mangasite.test/chapter/g1").copy(contentRating = ContentRating.EROTICA),
+            ),
+        )
+        l.prefs.set(MaxContentRatingPref, max)
+        l.prefs.set(SfwModePref, style != null)
+        l.prefs.set(SfwStylePref, style ?: SfwStyle.BLUR)
+        return l.exported()
+    }
+
+    private fun MihonExport.listed() = notExported.map { it.title to it.blurred }
+
+    @Test fun whatTheGateHidesIsInTheFileAndNotInTheList() = runTest {
+        for (export in listOf(withAdultWorks(SfwStyle.HIDE), withAdultWorks(null, max = ContentRating.SUGGESTIVE))) {
+            assertEquals(listOf("New" to false), export.listed())
+            assertEquals(setOf("Alpha", "Beta", "Gamma"), export.read().manga.map { it.title }.toSet())
+        }
+    }
+
+    @Test fun whatTheGateBlursIsListedAsBlurred() = runTest {
+        val export = withAdultWorks(SfwStyle.BLUR)
+        assertEquals(listOf("New" to false, "Night" to true), export.listed())
+        assertEquals(3, export.works)
+        assertEquals(listOf("New" to false, "Night" to false), withAdultWorks(null).listed())
+    }
+
+    @Test fun aLoginInAnAddressStaysOutOfTheFile() = runTest {
+        val l = imported()
+        // why: an import learns a source without a base when it writes its addresses whole
+        l.prefs.set(MihonSourcesPref, listOf(MihonSourceLink(9, "Home server", "nr.ext", 1, null)))
+        l.db.tracked().upsert(comic("nr.ext", "n", "New", "https://ann:pass@nr.test/manga/n").copy(poster = "https://ann:pass@nr.test/n.png"))
+        l.db.history().upsert(chapter("nr.ext", "n", "n1", 1.0, "https://ann:pass@nr.test/c/1"))
+        val new = l.exported().read().work("New")
+        assertEquals(listOf("https://nr.test/manga/n", "https://nr.test/n.png", "https://nr.test/c/1"), listOf(new.url, new.thumbnailUrl, new.chapters.single().url))
+    }
+
+    @Test fun onlyTheLoginLeavesAnAddress() {
+        assertEquals("https://a.test/m", withoutUserInfo("https://ann:p@ss@a.test/m"))
+        assertEquals("https://a.test?q=1", withoutUserInfo("https://ann@a.test?q=1"))
+        for (url in listOf("https://a.test/@ann", "https://a.test?mail=a@b", "https://a.test#a@b", "/@ann/1", "a@b", "")) assertEquals(url, withoutUserInfo(url))
     }
 
     @Test fun aWorkGoesByWhicheverOfItsSourcesMihonHas() = runTest {
@@ -285,5 +355,6 @@ class MihonExportTest {
         val pref = MihonSourcesPref
         assertEquals(old, pref.decode(pref.encode(old)))
         assertNull(pref.decode("{"))
+        assertEquals(old, pref.decode(pref.encode(old).replace("{", "{\"later\":true,")), "a device with a later version syncs a field this one does not know")
     }
 }
