@@ -326,6 +326,27 @@ class ForeignImportsTest {
         assertEquals(rows, l.db.history().list())
     }
 
+    @Test fun aPlaceTheFileHasNoTimeOrOrderForGoesUnderTheHistory() = runTest {
+        val l = testGraph()
+        l.install("video", "video.test")
+        l.db.history().insertAll(listOf(here.copy(itemId = "b")))
+        val p = preview(ForeignLibrary(history = listOf(ForeignWatch(item("a"), null)), progress = listOf("c", "a", "b", "d").map { ForeignProgress(item(it), 400_000) }))
+        l.imports.apply(p)
+        val rows = l.db.history().list()
+        assertEquals(listOf("a", "b", "c", "d"), rows.map { it.itemId }, "newest first")
+        assertEquals(listOf(1_000_000L, 500L), rows.take(2).map { it.lastWatchedAtMillis })
+        assertEquals(listOf(400_000L, 400_000L), rows.drop(2).map { it.positionMillis })
+        l.imports.apply(p)
+        assertEquals(rows, l.db.history().list())
+    }
+
+    @Test fun placesWithoutTimesGoUnderTheDatedHistoryOfTheirFile() = runTest {
+        val l = testGraph()
+        l.install("video", "video.test")
+        l.imports.apply(preview(ForeignLibrary(history = listOf(ForeignWatch(item("a"), 300)), progress = listOf(ForeignProgress(item("c"), 400_000)))))
+        assertEquals(listOf("a", "c"), l.db.history().list().map { it.itemId })
+    }
+
     @Test fun theQueueGetsWhatItLacksAtItsEnd() = runTest {
         val l = testGraph()
         l.install("video", "video.test")

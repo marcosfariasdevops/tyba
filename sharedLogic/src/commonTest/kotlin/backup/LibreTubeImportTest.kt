@@ -75,6 +75,14 @@ class LibreTubeImportTest {
         assertEquals(ForeignApp.LIBRETUBE to listOf("One"), old.first to old.second.subscriptions.map { it.name })
     }
 
+    @Test fun anEmptyListDoesNotHideTheOneUnderItsOtherName() {
+        val filled = """"subscriptions":[{"url":"https://www.youtube.com/channel/UC1","name":"One"}],"channelGroups":[{"name":"Music","channels":["UC1"]}]"""
+        for (empty in listOf("null", "[]")) {
+            val library = read("""{"localSubscriptions":$empty,"groups":$empty,$filled}""").second
+            assertEquals(listOf("One") to listOf("Music"), library.subscriptions.map { it.name } to library.groups.map { it.name }, empty)
+        }
+    }
+
     @Test fun theSubscriptionsOnlyExportIsRead() {
         val library = read("""{"app_version":"","app_version_int":0,"subscriptions":[{"service_id":0,"url":"https://www.youtube.com/channel/UC1","name":"One"}]}""").second
         assertEquals(listOf<Any>(SubKey(YOUTUBE_SOURCE, "UC1")), library.subscriptions.map { it.link.identity })
