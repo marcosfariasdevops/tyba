@@ -7,7 +7,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityOptionsCompat
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -39,11 +39,11 @@ class AndroidMicrophoneAccessTest {
 
     @Test fun withoutAnActivityNobodyIsAsked() = runBlocking { assertFalse(access.request()) }
 
-    @Test fun theAnswerIsThatOfThePerson() = runBlocking(Dispatchers.Unconfined) {
+    @Test fun theAnswerIsThatOfThePerson() = runBlocking {
         val asks = Asks()
         access.asks = asks
-        val first = async { access.request() }
-        val second = async { access.request() }
+        val first = async(start = CoroutineStart.UNDISPATCHED) { access.request() }
+        val second = async(start = CoroutineStart.UNDISPATCHED) { access.request() }
         assertFalse(first.await())
         access.answered(true)
         assertTrue(second.await())
