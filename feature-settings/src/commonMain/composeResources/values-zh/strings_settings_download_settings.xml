@@ -39,4 +39,7 @@
     <plurals name="dlset_ahead_value">
         <item quantity="other">%1$d 章</item>
     </plurals>
+    <string name="dlset_subtitles_mine">我的语言和原语言</string>
+    <string name="dlset_subtitles_all">全部</string>
+    <string name="dlset_subtitles_chosen">选择语言</string>
 </resources>

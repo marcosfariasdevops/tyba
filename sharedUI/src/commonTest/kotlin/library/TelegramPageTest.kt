@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -21,6 +22,9 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
@@ -50,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -222,6 +227,7 @@ class TelegramPageTest : UiTest() {
         graph.inbox,
         graph.subscriptions,
         sectionKeptMedia(graph),
+        graph.prefs,
         sectionItemStatus(graph),
         sectionDensity(graph),
         sectionItemActions(graph),
@@ -232,5 +238,21 @@ class TelegramPageTest : UiTest() {
 
     private companion object {
         const val ACCOUNT = 7L
+    }
+
+    @Test fun aPartOfCardsHasTheLayoutOfTheLibrarysVideos() = runComposeUiTest(1300, 900) {
+        val graph = seeded(channels = 1, kept = some)
+        open(graph)
+        waitFor("shelf-VIDEOS")
+        onNode(hasContentDescription("View")).assertDoesNotExist()
+        onNodeWithTag("telegram-part-MUSIC").performClick()
+        waitFor("telegram-songs")
+        onNode(hasContentDescription("View")).assertDoesNotExist()
+        onNodeWithTag("telegram-part-VIDEOS").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("View"), 10_000)
+        onNode(hasContentDescription("View")).performClick()
+        waitFor("view-options")
+        onNode(hasText("Grid") and hasClickAction()).performClick()
+        waitUntil(timeoutMillis = 10_000) { runBlocking { graph.prefs.density(LayoutScreen.LIBRARY_VIDEOS).first() } == FeedDensity.AUTO }
     }
 }

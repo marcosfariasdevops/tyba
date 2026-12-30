@@ -80,4 +80,5 @@
     <string name="settings_words_health">saúde estado lenta limite requisições erros chamadas recusadas</string>
     <string name="settings_words_voice">ditado, ditar, fala, voz para texto, reconhecimento de voz, microfone, teclado, TinyASR</string>
     <string name="settings_words_first_steps_hints">dicas, ajuda, balões</string>
+    <string name="settings_words_download_subtitles">Downloads, legendas, idiomas, offline</string>
 </resources>

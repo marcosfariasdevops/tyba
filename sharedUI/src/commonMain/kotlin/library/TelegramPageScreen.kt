@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
@@ -57,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SongRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
@@ -162,7 +164,12 @@ internal fun TelegramPageScreen(title: String, onSfwOff: () -> Unit, width: Dp, 
             search = if (nothing) null else search.spec(stringResource(Res.string.tracking_search, title), toggle = searching),
             scroll = scroll,
             under = chips.takeIf { !nothing && !beside },
-        ) { if (!nothing) MediaSortAction(state.sort, viewModel::sortBy) }
+        ) {
+            if (!nothing) {
+                MediaSortAction(state.sort, viewModel::sortBy)
+                if (state.part.hasCards && body.of(state.part).isNotEmpty()) ViewAction(LayoutScreen.LIBRARY_VIDEOS, state.density, width, viewModel::setDensity)
+            }
+        }
         Box(Modifier.fillMaxSize().barScroll(scroll)) {
             when {
                 shelf == null || kept == null -> Unit
@@ -172,6 +179,9 @@ internal fun TelegramPageScreen(title: String, onSfwOff: () -> Unit, width: Dp, 
         }
     }
 }
+
+/** Whether this part is a grid or a list of cards, whose layout there is to pick. */
+private val TelegramPart.hasCards: Boolean get() = this != TelegramPart.ALL && this != TelegramPart.CHANNELS && this != TelegramPart.MUSIC
 
 /** What of the app's settings hides all that [part] has of the channels and of what is [kept], if that is why it shows nothing. */
 private fun ContentGate.emptied(part: TelegramPart, shelf: TelegramShelf, kept: KeptFrom): HiddenBy? {
