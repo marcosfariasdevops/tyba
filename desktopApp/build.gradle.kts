@@ -202,8 +202,23 @@ val fetchNatives = natives[hostTarget].orEmpty().mapIndexed { i, (archive, sha, 
         into = layout.buildDirectory.dir("natives/$hostTarget-$i")
     }
 }
+// why: ADR 0031 and ADR 0032, these libraries have no prebuilt release, so each package builds them for its own machine
+val deviceLibraries = listOf("translation", "speech").map { name ->
+    tasks.register<BuildDeviceLibrary>("${name}Library") {
+        library = name
+        target = "desktop"
+        crate = layout.settingsDirectory.dir("sharedLogic/$name")
+        script = layout.settingsDirectory.file("scripts/package/device-library.sh")
+        into = layout.buildDirectory.dir("$name-library")
+    }
+}
+// why: both may have to install the same Rust compiler first, which rustup cannot do twice at once
+deviceLibraries.zipWithNext { first, next -> next.configure { mustRunAfter(first) } }
 val appResources = tasks.register<Sync>("appResources") {
     fetchNatives.forEach { from(it.flatMap { task -> task.into }) }
+    deviceLibraries.forEach { from(it.flatMap { task -> task.into }) }
+    from(layout.settingsDirectory.file("docs/licenses/tinytranslate.txt")) { rename { "TinyTranslate-LICENSE.txt" } }
+    from(layout.settingsDirectory.file("docs/licenses/tinyasr.txt")) { rename { "TinyASR-LICENSE.txt" } }
     into(layout.buildDirectory.dir("app-resources/$hostTarget"))
 }
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(appResources) }

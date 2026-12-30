@@ -36,7 +36,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.JlibtorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.JniTinyTranslate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.TinyTranslateAdapter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.JniTinyAsr
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.MicrophoneRecorder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.SpeechRecognizer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.TinyAsrAdapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.trackers.SignInRedirects
@@ -79,6 +85,8 @@ internal val androidModule: Module get() = module {
     single<FileServer> { Media3Files() }
     single<Tunnel> { androidTunnel(androidContext(), get()) }
     single<TorrentEngine> { JlibtorrentEngine(get(IoDispatcher)) { StatFs(it.path).availableBytes } }
+    single<DeviceTranslator> { TinyTranslateAdapter(JniTinyTranslate { System.loadLibrary("tybatranslation") }, get(IoDispatcher)) }
+    single<SpeechRecognizer> { TinyAsrAdapter(JniTinyAsr { System.loadLibrary("tybaspeech") }, get(IoDispatcher)) }
     single {
         AndroidStart(
             context = androidContext(),
