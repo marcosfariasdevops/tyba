@@ -77,6 +77,19 @@ class FilmsTest {
         assertEquals(false, row.ongoing)
     }
 
+    @Test fun aNewRowOfAFilmHasWhatHistoryKnowsAndIsNotStored() = runBlocking {
+        val g = graph()
+        g.watch(0.5)
+        val row = g.tracking.newFilm(film)
+        assertEquals(TrackStatus.CURRENT, row.status)
+        assertEquals(key, SubKey(row.source, row.seriesId))
+        assertNull(g.row())
+        g.tracking.saveFilm(film)
+        g.tracking.save(row.copy(score = 80))
+        assertEquals(80, g.row()?.score)
+        assertEquals("c", g.kept()?.creatorId)
+    }
+
     @Test fun aSeriesIsNoFilmWhateverItsSourceCallsIt() {
         val series = TrackedWork("x", "film:v1", ContentType.VIDEO, "Show", addedAtMillis = 1, updatedAtMillis = 1)
         assertFalse(series.isFilm)

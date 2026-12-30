@@ -113,6 +113,30 @@ class ReaderRoutingTest : UiTest() {
         assertNull(ui.controller.nowPlaying.value)
     }
 
+    @Test fun theCardOfAFilmOpensItsPageAndWatchTherePlaysIt() {
+        val ui = testPlayerUi(testGraph())
+        val shown = mutableListOf<PlayItem>()
+        ui.showFilm = { shown += it }
+        val film = video.copy(kind = ItemKind.WORK)
+        ui.openCard(film)
+        assertEquals(listOf(film), shown)
+        assertNull(ui.controller.nowPlaying.value)
+        ui.open(film)
+        assertEquals(1, shown.size)
+        assertEquals("v1", ui.controller.nowPlaying.value?.item?.itemId)
+    }
+
+    @Test fun theCardOfAnythingElseOpensAsEver() {
+        val ui = testPlayerUi(testGraph())
+        val shown = mutableListOf<PlayItem>()
+        ui.showFilm = { shown += it }
+        ui.openCard(chapter)
+        assertEquals(chapter, ui.reading)
+        ui.openCard(video)
+        assertEquals("v1", ui.controller.nowPlaying.value?.item?.itemId)
+        assertTrue(shown.isEmpty())
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun tappingASeriesCardOpensThePage() = runComposeUiTest {
