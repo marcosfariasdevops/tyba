@@ -16,13 +16,14 @@ import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundLimit
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.backgroundLimit
-import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -33,9 +34,9 @@ import org.koin.core.component.get
 
 /** Runs [SyncKeepAliveService] while sync is on and "Keep this device reachable" is on (ADR 0007). */
 object Reachable {
-    fun attach(context: Context, prefs: PrefStore) {
+    fun attach(context: Context, prefs: PrefStore, scope: CoroutineScope) {
         val app = context.applicationContext
-        MainScope().launch {
+        scope.launch {
             combine(prefs.pref(SyncOnPref), prefs.pref(SyncReachablePref)) { on, reachable -> on && reachable }.distinctUntilChanged().collect { run ->
                 if (run) SyncKeepAliveService.start(app) else SyncKeepAliveService.stop(app)
             }
@@ -131,7 +132,7 @@ class BootReceiver :
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val pending = goAsync()
-        MainScope().launch {
+        get<CoroutineScope>(AppScope).launch {
             try {
                 get<AndroidStart>()
                 val prefs = get<PrefStore>()

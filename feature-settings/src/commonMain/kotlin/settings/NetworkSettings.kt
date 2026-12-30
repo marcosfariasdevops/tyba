@@ -329,7 +329,7 @@ fun WireGuardRows(model: SettingsModel) {
     val usable = (source == TunnelSource.FILES && servers.isNotEmpty()) || (source == TunnelSource.PROVIDER && account != null)
 
     SectionScopeLine(SettingsSection.WIREGUARD)
-    SectionHeader(stringResource(SettingsRes.string.net_wireguard_tunnel), GroupInset, help = stringResource(SettingsRes.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
+    SectionHeader(stringResource(SettingsRes.string.net_wireguard_tunnel), inset = GroupInset, help = stringResource(SettingsRes.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
     SettingsGroup {
         Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, model.prefs, enabled = !unavailable && usable, supporting = tunnelWarning) }
         if (unavailable) SettingNote(stringResource(SettingsRes.string.net_tunnel_unavailable))
@@ -411,7 +411,7 @@ fun WireGuardRows(model: SettingsModel) {
         }
     }
 
-    SectionHeader(stringResource(SettingsRes.string.net_wireguard_server), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.net_wireguard_server), inset = GroupInset)
     SettingsGroup {
         if (account != null) {
             val anywhere = stringResource(SettingsRes.string.net_tunnel_anywhere)
@@ -449,7 +449,7 @@ fun WireGuardRows(model: SettingsModel) {
         if (account == null && servers.isEmpty()) SettingNote(stringResource(SettingsRes.string.net_wireguard_server_empty))
     }
 
-    SectionHeader(stringResource(SettingsRes.string.net_tunnel_rotation), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.net_tunnel_rotation), inset = GroupInset)
     SettingsGroup {
         Box(Modifier.testTag("tunnel-rotate-video")) { SwitchRow(Setting.netTunnelRotateVideo, model.prefs, enabled = !unavailable) }
         val every = listOf(

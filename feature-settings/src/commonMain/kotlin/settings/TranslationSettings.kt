@@ -116,17 +116,17 @@ internal fun AiSection(model: SettingsModel) {
 
         loaded.providers.isEmpty() -> {
             FirstProvider()
-            SectionHeader(stringResource(SettingsRes.string.ai_panel_until), GroupInset)
+            SectionHeader(stringResource(SettingsRes.string.ai_panel_until), inset = GroupInset)
             TranslationRows(model, ready = false)
             KeptHistory(loaded.history)
         }
 
         else -> {
-            SectionHeader(stringResource(SettingsRes.string.ai_panel_translation), GroupInset)
+            SectionHeader(stringResource(SettingsRes.string.ai_panel_translation), inset = GroupInset)
             TranslationRows(model, ready = true)
-            SectionHeader(stringResource(CoreRes.string.ai_provider), GroupInset)
+            SectionHeader(stringResource(CoreRes.string.ai_provider), inset = GroupInset)
             SettingsGroup { ProviderRow(loaded.inUse) }
-            SectionHeader(stringResource(SettingsRes.string.ai_panel_activity), GroupInset)
+            SectionHeader(stringResource(SettingsRes.string.ai_panel_activity), inset = GroupInset)
             ActivityRows(model, loaded)
         }
     }
@@ -185,7 +185,7 @@ private fun Explained(icon: ImageVector, title: StringResource, text: StringReso
 @Composable
 private fun KeptHistory(history: HistorySummary) {
     if (history.count == 0) return
-    SectionHeader(stringResource(SettingsRes.string.ai_panel_kept), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.ai_panel_kept), inset = GroupInset)
     SettingsGroup { HistoryRow(historyLabel(history)) }
 }
 

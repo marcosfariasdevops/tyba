@@ -138,7 +138,7 @@ private fun fontStyle(
 )
 
 @Composable
-private fun bookFontFamily(
+private fun rememberBookFontFamily(
     regular: FontResource,
     bold: FontResource,
     italic: FontResource? = null,
@@ -158,35 +158,35 @@ fun BookFont.toFontFamily(): FontFamily = when (this) {
 
     BookFont.SANS -> FontFamily.SansSerif
 
-    BookFont.LITERATA -> bookFontFamily(
+    BookFont.LITERATA -> rememberBookFontFamily(
         ReaderRes.font.literata_regular,
         ReaderRes.font.literata_bold,
         ReaderRes.font.literata_italic,
         ReaderRes.font.literata_bold_italic,
     )
 
-    BookFont.SOURCE_SERIF -> bookFontFamily(
+    BookFont.SOURCE_SERIF -> rememberBookFontFamily(
         ReaderRes.font.source_serif_4_regular,
         ReaderRes.font.source_serif_4_bold,
         ReaderRes.font.source_serif_4_italic,
         ReaderRes.font.source_serif_4_bold_italic,
     )
 
-    BookFont.INTER -> bookFontFamily(
+    BookFont.INTER -> rememberBookFontFamily(
         ReaderRes.font.inter_regular,
         ReaderRes.font.inter_bold,
         ReaderRes.font.inter_italic,
         ReaderRes.font.inter_bold_italic,
     )
 
-    BookFont.ATKINSON -> bookFontFamily(
+    BookFont.ATKINSON -> rememberBookFontFamily(
         ReaderRes.font.atkinson_hyperlegible_next_regular,
         ReaderRes.font.atkinson_hyperlegible_next_bold,
         ReaderRes.font.atkinson_hyperlegible_next_italic,
         ReaderRes.font.atkinson_hyperlegible_next_bold_italic,
     )
 
-    BookFont.LEXEND -> bookFontFamily(
+    BookFont.LEXEND -> rememberBookFontFamily(
         ReaderRes.font.lexend_regular,
         ReaderRes.font.lexend_bold,
     )

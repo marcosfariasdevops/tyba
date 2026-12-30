@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.window.ComposeUIViewController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DarwinNetworkEngine
@@ -24,9 +25,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.deviceIdOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -83,7 +83,7 @@ internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewControlle
     check(Platform.isDebugBinary) { "only a debug build proves device sync" }
     return ComposeUIViewController {
         LaunchedEffect(Unit) {
-            withContext(Dispatchers.IO) {
+            withContext(koin.get<CoroutineDispatcher>(IoDispatcher)) {
                 prove("links") { proveLinks() }
                 prove("discovery") { proveDiscovery() }
                 prove("sockets") { proveSockets() }

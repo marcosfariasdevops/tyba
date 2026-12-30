@@ -200,7 +200,7 @@ private fun TorrentList(state: TorrentsUiState, query: String, events: TorrentsE
     Column(Modifier.fillMaxSize()) {
         AppBar(bar.title, bar.onBack, search = search.spec(stringResource(Res.string.torrents_section_search)), scroll = scroll)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
-            if (state.shelves.size > 1) ShelfChips(state, Modifier.padding(horizontal = margin), events.pick)
+            if (state.shelves.size > 1) ShelfChips(state, margin, events.pick)
             if (shown.isEmpty()) {
                 NoMatchState(MagnetIcon, {
                     events.search("")
@@ -220,8 +220,8 @@ private fun TorrentList(state: TorrentsUiState, query: String, events: TorrentsE
 }
 
 @Composable
-private fun ShelfChips(state: TorrentsUiState, modifier: Modifier, onPick: (TorrentShelf?) -> Unit) = Row(
-    Modifier.horizontalScroll(rememberScrollState()).then(modifier).selectableGroup(),
+private fun ShelfChips(state: TorrentsUiState, margin: Dp, onPick: (TorrentShelf?) -> Unit) = Row(
+    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = margin).selectableGroup(),
     horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
 ) {
     (listOf(null) + state.shelves).forEach { shelf ->

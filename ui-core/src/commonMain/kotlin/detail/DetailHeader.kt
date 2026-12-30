@@ -340,7 +340,7 @@ private fun DetailArtwork(art: DetailArt, identity: DetailIdentity, size: ArtSiz
         }
 
         // why: an initial or a face would name a blurred creator, and a mosaic shows its covers, so a blurred page draws neither
-        is DetailArt.Portrait -> Avatar(if (blurred) "" else identity.title, art.imageUrl.takeUnless { blurred }, size.avatar, art.source ?: identity.source, onArt)
+        is DetailArt.Portrait -> Avatar(if (blurred) "" else identity.title, art.imageUrl.takeUnless { blurred }, size = size.avatar, source = art.source ?: identity.source, onLoaded = onArt)
 
         is DetailArt.Collage -> Box(Modifier.size(size.square).clip(shape).testTag("detail-collage")) {
             val thumbnails = if (blurred) emptyList() else art.thumbnails

@@ -125,7 +125,7 @@ private fun SectionStart(section: SettingsSection, shown: SettingsSection?) {
         // why: an entry titled as its section has no row, so a search hit on it lands here
         Box(Modifier.bringIntoViewRequester(requester).then(if (entry == null) Modifier else Modifier.landsOn(entry))) {
             // why: a category with one section would only repeat the page's title
-            if (headed) SectionHeader(stringResource(section.title), GroupInset, entry?.help?.let { stringResource(it) }, trailing = if (scope == null) null else ({ ScopeLabel(scope) }))
+            if (headed) SectionHeader(stringResource(section.title), inset = GroupInset, help = entry?.help?.let { stringResource(it) }, trailing = if (scope == null) null else ({ ScopeLabel(scope) }))
         }
     }
     if (!headed) SectionScopeLine(section)

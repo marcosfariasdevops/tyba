@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.ios.player.floatingProofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.player.proofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.scan.CameraScanner
 import io.gitlab.marcosfariasdev.tyba.ios.webview.IosWebViewBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
@@ -39,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.playingTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,7 +103,7 @@ public fun MainViewController(): UIViewController {
 internal val links = AppLinks()
 
 // why: made with the app's own screen, so that a proof is not asked about notifications
-private val systemChecks by lazy { IosSystemChecks().also { MainScope().askToNotify(KoinPlatform.getKoin(), it::read) } }
+private val systemChecks by lazy { IosSystemChecks().also { KoinPlatform.getKoin().run { get<CoroutineScope>(AppScope).askToNotify(this, it::read) } } }
 
 /** What joins files, which [useRemuxer] sets. */
 internal lateinit var appRemuxer: Remuxer
@@ -168,7 +170,7 @@ private fun start(): AppLock {
     val device = UIDevice.currentDevice
     reportUncaught(CrashReports.open(dataDir()) { CrashEnvironment(knownVersion, "${device.systemName} ${device.systemVersion}", device.model) })
     val koin = startKoin { modules(listOf(iosModule(scope, network) { version.await() }) + sharedLogicModules + uiModule) }.koin
-    koin.get<DeviceState>().webView = IosWebViewBackend
+    koin.get<DeviceState>().webView = IosWebViewBackend()
     val syncHost = koin.get<SyncHost>()
     followNetwork(koin.get(), syncHost)
     followBattery(koin.get())

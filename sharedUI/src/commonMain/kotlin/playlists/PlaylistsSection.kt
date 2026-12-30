@@ -419,7 +419,7 @@ internal fun CollectionCard(
 fun CollectionCardSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
     Column(modifier.testTag("collection-card-skeleton").clearAndSetSemantics {}.padding(Spacing.sm)) {
-        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, CardShape.LANDSCAPE.aspect)
+        ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.fillMaxWidth(), CardShape.LANDSCAPE.aspect)
         Row(Modifier.padding(top = Spacing.sm)) {
             Column(Modifier.weight(1f)) {
                 SkeletonLines(type.titleMedium, Modifier, 1f)
@@ -440,7 +440,7 @@ fun CollectionRowSkeleton(modifier: Modifier = Modifier) {
         headlineContent = { SkeletonLines(type.titleMedium, Modifier, 1f) },
         modifier = modifier.testTag("collection-row-skeleton").clearAndSetSemantics {}.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
         supportingContent = { SkeletonLines(type.bodySmall, Modifier, 0.6f) },
-        leadingContent = { ThumbnailSkeleton(Modifier.width(Sizes.rowThumbnail), MaterialTheme.shapes.medium, CardShape.LANDSCAPE.aspect) },
+        leadingContent = { ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.width(Sizes.rowThumbnail), CardShape.LANDSCAPE.aspect) },
         trailingContent = { Box(Modifier.offset(x = Spacing.md)) { SkeletonBlock(Modifier.size(40.dp), CircleShape) } },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )

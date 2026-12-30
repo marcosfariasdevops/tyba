@@ -26,7 +26,7 @@ private fun EmptyStatePreview() = TybaTheme {
 private fun RowsPreview() = TybaTheme(colors = TybaLight) {
     Surface {
         Column(Modifier.padding(16.dp)) {
-            Avatar("Tyba")
+            Avatar("Tyba", null)
             SkeletonCard()
         }
     }

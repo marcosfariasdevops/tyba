@@ -181,7 +181,7 @@ private val ChannelPicture = 48.dp
 private fun ChannelNames(row: ChannelRowUi, events: TelegramChannelsEvents) {
     val details by produceState<TelegramChannelDetails?>(null, row.id) { value = events.detailsOf(row.id) }
     val picture = remember(details) { details?.photo?.toByteArray() }
-    PictureAvatar(row.title, picture, ChannelPicture)
+    PictureAvatar(row.title, picture, size = ChannelPicture)
     Column {
         Text(row.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // why: the line is there before the count arrives, so the rows below do not move

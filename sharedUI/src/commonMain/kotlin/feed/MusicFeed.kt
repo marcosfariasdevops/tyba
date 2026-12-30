@@ -224,12 +224,12 @@ internal fun MusicArtistCard(artist: MusicArtist, onClick: () -> Unit) {
 internal fun ArtistCard(name: String, avatar: String?, source: String, blurred: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shown = if (blurred) name.masked() else name
     Column(
-        Modifier.width(ARTIST_WIDTH).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(Spacing.xs)
-            .semantics(mergeDescendants = true) { contentDescription = shown }.then(modifier),
+        modifier.width(ARTIST_WIDTH).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(Spacing.xs)
+            .semantics(mergeDescendants = true) { contentDescription = shown },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // why: an initial or a face would name a blurred artist
-        Box(Modifier.size(ARTIST_AVATAR).testTag("music-artist-avatar")) { Avatar(if (blurred) "" else name, avatar.takeUnless { blurred }, ARTIST_AVATAR, source = source) }
+        Avatar(if (blurred) "" else name, avatar.takeUnless { blurred }, Modifier.testTag("music-artist-avatar"), ARTIST_AVATAR, source)
         Text(
             shown,
             Modifier.padding(top = Spacing.xs).sfwBlur(blurred),
@@ -246,7 +246,7 @@ internal fun ArtistCard(name: String, avatar: String?, source: String, blurred: 
 fun MusicCardSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
     Column(modifier.clearAndSetSemantics {}.width(COVER + Spacing.sm * 2).padding(Spacing.sm)) {
-        ThumbnailSkeleton(Modifier.width(COVER), MaterialTheme.shapes.medium, CardShape.SQUARE.aspect)
+        ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.width(COVER), CardShape.SQUARE.aspect)
         SkeletonLines(type.titleSmall, Modifier.padding(top = Spacing.xs), 1f, 0.6f)
         SkeletonLines(type.bodySmall, Modifier, 0.5f)
     }

@@ -24,7 +24,7 @@ fun ExtensionIcon(name: String, icon: ByteArray?, size: Dp = Sizes.avatar, label
     var failed by remember(icon) { mutableStateOf(false) }
     val mod = if (label) Modifier.semantics { contentDescription = description } else Modifier.clearAndSetSemantics {}
     if (icon == null || failed) {
-        androidx.compose.foundation.layout.Box(mod) { Avatar(name, null, size) }
+        Avatar(name, null, mod, size)
     } else {
         AsyncImage(icon, null, mod.size(size).clip(if (size < 32.dp) MaterialTheme.shapes.extraSmall else MaterialTheme.shapes.small).mediaCorrection(), contentScale = ContentScale.Fit, onError = { failed = true })
     }

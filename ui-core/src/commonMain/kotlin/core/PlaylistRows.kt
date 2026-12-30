@@ -114,7 +114,7 @@ private fun PlaylistRowSkeleton(layout: GridLayout) = Row(
     Modifier.padding(horizontal = layout.rowInset, vertical = Spacing.xs).fillMaxWidth().testTag("playlist-skeleton").clearAndSetSemantics {}.heightIn(min = PLAYLIST_HEIGHT).padding(start = Spacing.sm, end = Sizes.touchTarget),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    ThumbnailSkeleton(Modifier.width(PLAYLIST_THUMBNAIL), MaterialTheme.shapes.small)
+    ThumbnailSkeleton(MaterialTheme.shapes.small, Modifier.width(PLAYLIST_THUMBNAIL))
     Column(Modifier.weight(1f).padding(start = PLAYLIST_GAP)) {
         SkeletonLines(if (layout.wide) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall, Modifier, 0.8f)
         SkeletonLines(MaterialTheme.typography.bodySmall, Modifier, 0.4f)

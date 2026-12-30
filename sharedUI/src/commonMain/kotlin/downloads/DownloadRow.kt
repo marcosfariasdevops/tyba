@@ -435,7 +435,7 @@ internal fun DownloadRowSkeleton(modifier: Modifier = Modifier) = Row(
     modifier.fillMaxWidth().heightIn(min = 80.dp).background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.large).padding(horizontal = Spacing.md, vertical = Spacing.sm),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    ThumbnailSkeleton(Modifier.width(COVER), MaterialTheme.shapes.small, CardShape.SQUARE.aspect)
+    ThumbnailSkeleton(MaterialTheme.shapes.small, Modifier.width(COVER), CardShape.SQUARE.aspect)
     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
         SkeletonLines(MaterialTheme.typography.titleSmall, Modifier, 0.5f)
         SkeletonLines(MaterialTheme.typography.bodySmall, Modifier.padding(top = 2.dp), 0.3f)

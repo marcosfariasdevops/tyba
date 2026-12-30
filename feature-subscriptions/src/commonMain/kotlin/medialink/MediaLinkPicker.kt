@@ -329,8 +329,8 @@ private fun ColumnScope.LinkStep(state: LinkPickerState, member: NewMember, othe
                 if (other == null || adds == null) link.name else stringResource(SubscriptionsRes.string.media_link_add_other, gate.nameOf(adds), link.name),
                 if (adds == null) stringResource(SubscriptionsRes.string.media_link_already_in) else null,
                 Modifier.testTag("link-picker-link"),
-                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar, source = link.avatarMember?.source) } },
-                icons = { MemberIcons(link.members.map { it.key to it.member.type }, state.sources, 14.dp) },
+                leading = { Avatar(link.name, link.avatar, Modifier.clearAndSetSemantics {}, source = link.avatarMember?.source) },
+                icons = { MemberIcons(link.members.map { it.key to it.member.type }, state.sources, size = 14.dp) },
                 enabled = adds != null,
             ) { if (adds != null) onAdd(c.link.id, adds) }
         }
@@ -409,8 +409,8 @@ private fun ColumnScope.NewLinkStep(
                 shown.name,
                 null,
                 Modifier.testTag("link-picker-sub"),
-                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(shown.name, shown.avatar, source = s.source) } },
-                icons = { MemberIcons(listOf(m.key to type), state.sources, 14.dp) },
+                leading = { Avatar(shown.name, shown.avatar, Modifier.clearAndSetSemantics {}, source = s.source) },
+                icons = { MemberIcons(listOf(m.key to type), state.sources, size = 14.dp) },
             ) { onPick(m) }
         }
         item(key = "found") { SectionHeader(stringResource(SubscriptionsRes.string.media_link_found), inset = 0.dp) }
@@ -421,8 +421,8 @@ private fun ColumnScope.NewLinkStep(
                 name,
                 null,
                 Modifier.testTag("link-picker-found"),
-                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(name, m.avatar.takeIf { name == m.name }, source = m.key.source) } },
-                icons = { MemberIcons(listOf(m.key to m.type), state.sources, 14.dp) },
+                leading = { Avatar(name, m.avatar.takeIf { name == m.name }, Modifier.clearAndSetSemantics {}, source = m.key.source) },
+                icons = { MemberIcons(listOf(m.key to m.type), state.sources, size = 14.dp) },
             ) { onPick(m) }
         }
         if (found.isEmpty() && !st.loading && st.error == null && st.results != null) item(key = "found-none") { Note(stringResource(SubscriptionsRes.string.media_link_found_none)) }

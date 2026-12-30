@@ -54,21 +54,21 @@ internal fun TelegramAccountPage(page: TelegramPage.Account, state: TelegramUiSt
     var reading by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     SettingsGroup {
-        SettingRow(page.name, stringResource(Res.string.telegram_account_here), Modifier.testTag("telegram-account"), leading = { Avatar(page.name, size = AccountPicture) })
+        SettingRow(page.name, stringResource(Res.string.telegram_account_here), Modifier.testTag("telegram-account"), leading = { Avatar(page.name, null, size = AccountPicture) })
         refusalText(state)?.let { SettingNote(it, color = MaterialTheme.colorScheme.error) }
         if (state.plainText) SettingNote(stringResource(Res.string.telegram_plain_text), color = MaterialTheme.colorScheme.error)
     }
-    SectionHeader(stringResource(Res.string.telegram_account_channels), GroupInset)
+    SectionHeader(stringResource(Res.string.telegram_account_channels), inset = GroupInset)
     SettingsGroup {
         NavRow(stringResource(Res.string.telegram_choose), if (page.picked == 0) stringResource(Res.string.telegram_none_chosen) else pluralStringResource(Res.plurals.telegram_chosen, page.picked, page.picked), onChooseChannels)
     }
-    SectionHeader(stringResource(Res.string.telegram_account), GroupInset)
+    SectionHeader(stringResource(Res.string.telegram_account), inset = GroupInset)
     SettingsGroup {
         NavRow(stringResource(Res.string.telegram_reads), stringResource(Res.string.telegram_reads_hint)) { reading = true }
         SettingRow(stringResource(Res.string.telegram_sign_out), stringResource(Res.string.telegram_sign_out_hint), Modifier.testTag("telegram-sign-out"), onClick = { leaving = true }, enabled = !state.busy)
     }
     if (page.keyId != null) {
-        SectionHeader(stringResource(Res.string.telegram_api_key), GroupInset)
+        SectionHeader(stringResource(Res.string.telegram_api_key), inset = GroupInset)
         SettingsGroup { NavRow(stringResource(Res.string.telegram_key_title), stringResource(Res.string.telegram_api_key_hint, page.keyId.toString()), events.onEditKey) }
     }
     if (reading) {

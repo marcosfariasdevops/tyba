@@ -308,7 +308,7 @@ fun VolumeShelfSkeleton(modifier: Modifier = Modifier, cover: Dp = SHELF_COVER, 
     ) {
         items(4) {
             Column(Modifier.width(cover + Spacing.sm * 2).padding(Spacing.sm)) {
-                ThumbnailSkeleton(Modifier.width(cover), MaterialTheme.shapes.small, CardShape.PORTRAIT.aspect)
+                ThumbnailSkeleton(MaterialTheme.shapes.small, Modifier.width(cover), CardShape.PORTRAIT.aspect)
                 SkeletonLines(type.labelLarge, Modifier.padding(top = Spacing.xs), 1f)
                 SkeletonLines(type.bodySmall, Modifier, 0.6f)
             }
@@ -623,7 +623,7 @@ internal class EntryRow(val ui: MediaItemUi, val menu: ItemMenuEvents, val new: 
 
 /** An entry's row over all its releases: read or downloaded in any of them is read or downloaded, whichever release [play] opens, and its menu marks the entry. */
 @Composable
-internal fun entryRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, play: PlayItem): EntryRow {
+internal fun rememberEntryRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, play: PlayItem): EntryRow {
     val ui = b.ui(play)
     val new = entry.itemIds.any { it in b.pending }
     if (entry.translations.size == 1) return EntryRow(ui, b.items.menu, new)

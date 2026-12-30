@@ -34,7 +34,7 @@ fun JointChannelCard(channel: MediaChannel, source: String, follow: Subscription
     Card({ nav.openChannel(channel.route(source)) }, modifier.fillMaxWidth().testTag("joint-channel"), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Row(Modifier.heightIn(min = CARD).padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
             // why: the initial is a picture of the name the card already reads
-            Box(Modifier.clearAndSetSemantics {}) { Avatar(name, channel.avatar.takeIf { !channel.blurred }, AVATAR, source = source) }
+            Avatar(name, channel.avatar.takeIf { !channel.blurred }, Modifier.clearAndSetSemantics {}, size = AVATAR, source = source)
             Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                 Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (follow != null) FollowStatusText(followStatus(SubscriptionRow.Single(follow), news, emptyList()), null)

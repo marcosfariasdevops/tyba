@@ -2,6 +2,7 @@
 
 package io.gitlab.marcosfariasdev.tyba.ios
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
@@ -96,7 +97,7 @@ public fun registerBackgroundWork() {
 
 private fun workIn(task: BGTask) {
     startOffScreen()
-    val work = MainScope().launch {
+    val work = KoinPlatform.getKoin().get<CoroutineScope>(AppScope).launch {
         atWork.value = true
         try {
             offScreen.work()

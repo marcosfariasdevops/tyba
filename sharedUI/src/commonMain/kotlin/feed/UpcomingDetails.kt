@@ -77,7 +77,7 @@ internal fun UpcomingDetails(release: Expected, look: UpcomingLook, events: Upco
     val cover = remember(release, look.art) { release.cover(look.art) }
     Column(modifier.fillMaxWidth().testTag("upcoming-details"), horizontalAlignment = Alignment.CenterHorizontally) {
         CoverImage(cover, if (cover.shape == CardShape.PORTRAIT) COVER_LARGE else COVER_LARGE * 2 / 3)
-        val name = release.item?.title?.takeIf { follow.kind != SubscriptionKind.SERIES } ?: followName(follow, release.type, blurred)
+        val name = release.item?.title?.takeIf { follow.kind != SubscriptionKind.SERIES } ?: rememberFollowName(follow, release.type, blurred)
         GatedTitle(name, blurred, MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center), Modifier.padding(top = Spacing.lg).semantics { heading() }, maxLines = 3)
         Text(
             listOf(release.releaseText(), sourceLabel(follow.source, look.installed)).joinToString(" · "),
