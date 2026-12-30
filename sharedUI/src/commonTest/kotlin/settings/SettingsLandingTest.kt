@@ -94,6 +94,7 @@ class SettingsLandingTest : UiTest() {
         lockRows = lockRows,
         mihonImport = mihonImport,
         mihonNotImported = mihonNotImported,
+        comicListName = comicListName,
         historyRows = historyRows,
         historySourcesPage = historySourcesPage,
         notifications = notifications,
