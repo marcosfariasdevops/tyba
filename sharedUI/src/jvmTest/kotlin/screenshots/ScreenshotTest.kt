@@ -77,6 +77,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
@@ -95,12 +96,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramStep
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.FakeDeviceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.FakeDeviceTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.ModelPair
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.FakeSpeechRecognizer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.FakeVoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.FakeVoiceRecorder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.SpeechRecognizer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
@@ -142,6 +154,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunFlow
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunStep
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunSteps
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.OnDeviceScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.PressedInstalls
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.SourcesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.SourcesViewModel
@@ -166,6 +179,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.testRemotePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_device_note_ready
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_device_note_running
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_device_translation_ready
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_add_from
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_match_episodes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_source_add
@@ -218,6 +234,7 @@ import okio.Buffer
 import okio.ByteString.Companion.toByteString
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.getString
+import org.koin.dsl.module
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
@@ -1492,6 +1509,70 @@ class ScreenshotTest {
         val page: FirstRunStep = { SourcesScreen(it, viewModel = model) }
         FirstRunFlow(FirstRunEvents(onLeave = {}, onImported = {}), step = 1, steps = List(4) { page })
     }
+
+    /** The introduction's last step, for what runs on the device (docs/ui.md), as the fifth of five: nothing downloaded, translation coming, translation here and both here. */
+    @Test fun onDevice() = onDeviceShot("on-device") { _, _ -> }
+
+    @Test fun onDeviceDownloading() = onDeviceShot("on-device-downloading") { translation, _ ->
+        pressDownload("device-translation")
+        translation.progress(ModelPair("en", "pt"), 18_000_000)
+        waitForText(s(Res.string.onboarding_device_note_running))
+    }
+
+    @Test fun onDeviceTranslationReady() = onDeviceShot("on-device-translation-ready") { translation, _ ->
+        pressDownload("device-translation")
+        translation.arrive(ModelPair("en", "pt"))
+        waitForText(s(Res.string.onboarding_device_translation_ready))
+    }
+
+    @Test fun onDeviceReady() = onDeviceShot("on-device-ready") { translation, dictation ->
+        pressDownload("device-translation")
+        translation.arrive(ModelPair("en", "pt"))
+        pressDownload("device-dictation")
+        dictation.arrive(dictation.models.first())
+        waitForText(s(Res.string.onboarding_device_note_ready))
+    }
+
+    private fun onDeviceShot(name: String, steps: ComposeUiTest.(FakeDeviceModels, FakeVoiceModels) -> Unit) {
+        // why: each shot of the scene has a graph, and so downloads, of its own
+        var translation = FakeDeviceModels()
+        var dictation = FakeVoiceModels()
+        sceneShot(
+            name,
+            seed = { graph, _ ->
+                translation = FakeDeviceModels()
+                dictation = FakeVoiceModels()
+                graph.koin.loadModules(
+                    listOf(
+                        module {
+                            single<DeviceModels> { translation }
+                            single<DeviceTranslator> { FakeDeviceTranslator(available = true) }
+                            single<VoiceModels> { dictation }
+                            single<SpeechRecognizer> { FakeSpeechRecognizer(available = true) }
+                            single<VoiceRecorder> { FakeVoiceRecorder() }
+                        },
+                    ),
+                )
+                graph.prefs.set(OtherLanguagesPref, "pt-BR")
+            },
+            steps = {
+                // why: what the device can do is read off the main thread, which waitForIdle does not see
+                waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("device-translation-download").fetchSemanticsNodes().isNotEmpty() }
+                steps(translation, dictation)
+                parkPointer()
+            },
+        ) { _, _ ->
+            val page: FirstRunStep = { OnDeviceScreen(it) }
+            FirstRunFlow(FirstRunEvents(onLeave = {}, onImported = {}), step = 4, steps = List(5) { page })
+        }
+    }
+
+    private fun ComposeUiTest.pressDownload(tag: String) {
+        onNodeWithTag("$tag-download").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("$tag-cancel").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun ComposeUiTest.waitForText(text: String) = waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun changelog() = every("settings-changelog") {
         open(s(CoreRes.string.nav_settings))
