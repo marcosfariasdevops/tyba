@@ -1,0 +1,4 @@
+<resources>
+    <string name="first_steps_hints_show">显示</string>
+    <string name="first_steps_hints_done">提示将再次显示</string>
+</resources>

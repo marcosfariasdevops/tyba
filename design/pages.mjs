@@ -17,6 +17,7 @@ import { upcoming } from "./screens/upcoming.mjs";
 import { status } from "./screens/status.mjs";
 import { lists } from "./screens/lists.mjs";
 import { missingPicks } from "./screens/missing-picks.mjs";
+import { extensionUses } from "./screens/extension-uses.mjs";
 import { aiSettings } from "./screens/ai-settings.mjs";
 import { aiHistory } from "./screens/ai-history.mjs";
 import { aiContent } from "./screens/ai-content.mjs";
@@ -41,6 +42,7 @@ export const pages = [
   ["Status", status],
   ["Lists", lists],
   ["Missing picks of a saved view", missingPicks],
+  ["What an extension uses", extensionUses],
   ["AI settings", aiSettings],
   ["AI translation history", aiHistory],
   ["AI translation in content", aiContent],

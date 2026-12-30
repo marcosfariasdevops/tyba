@@ -13,6 +13,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChallengeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionChallengeException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeWebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
@@ -21,8 +23,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -40,6 +45,11 @@ private val withoutWebView = """
      "domains":["example.org"],"capabilities":["search"]}
 """.trimIndent()
 
+/** The kinds of use noted for the extension, once they fit [ready]. */
+private fun TestGraph.used(ready: (Set<ExtensionUse>) -> Boolean = { true }): Set<ExtensionUse> = runBlocking {
+    withTimeout(WAIT_MILLIS) { get<ExtensionUsageRepository>().usage(CHALLENGE_EXT).map { it.hosts.keys }.first(ready) }
+}
+
 @OptIn(ExperimentalTestApi::class)
 class SourceRecoveryTest : UiTest() {
     private fun recoveryTest(
@@ -47,7 +57,7 @@ class SourceRecoveryTest : UiTest() {
         manifest: String = withWebView,
         webView: FakeWebViewBackend = FakeWebViewBackend(),
         retry: () -> Unit = {},
-        block: ComposeUiTest.() -> Unit,
+        block: ComposeUiTest.(TestGraph) -> Unit,
     ) = runComposeUiTest(400, 800) {
         val db = testDatabase()
         val graph = testGraph(db).apply { device.webView = webView }
@@ -57,7 +67,7 @@ class SourceRecoveryTest : UiTest() {
             graph.extensions.installed().first()
         }
         setContent { TestHost(graph) { SourceRecovery(error, retry, graph.extensions, graph.device) } }
-        block()
+        block(graph)
     }
 
     @Test
@@ -68,7 +78,7 @@ class SourceRecoveryTest : UiTest() {
             error = ExtensionChallengeException(CHALLENGE_EXT, SECRET_URL, ChallengeKind.VERIFY),
             webView = fake,
             retry = { retries++ },
-        ) {
+        ) { graph ->
             waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodesWithText("Verify in browser").fetchSemanticsNodes().isNotEmpty() }
             assertTrue(onAllNodes(hasText("top-secret", substring = true)).fetchSemanticsNodes().isEmpty())
             onNodeWithText("Verify in browser").performClick()
@@ -78,6 +88,7 @@ class SourceRecoveryTest : UiTest() {
             val call = fake.interactiveCalls.single()
             assertEquals(CHALLENGE_EXT, call.policy.extensionId)
             assertEquals(SECRET_URL, call.url)
+            assertEquals(setOf(ExtensionUse.BROWSER_CHECK), graph.used { it.isNotEmpty() })
         }
     }
 
@@ -89,7 +100,7 @@ class SourceRecoveryTest : UiTest() {
             error = ExtensionChallengeException(CHALLENGE_EXT, SECRET_URL, ChallengeKind.SIGN_IN),
             webView = fake,
             retry = { retries++ },
-        ) {
+        ) { graph ->
             waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodesWithText("Sign in").fetchSemanticsNodes().isNotEmpty() }
             assertTrue(onAllNodesWithText("Verify in browser").fetchSemanticsNodes().isEmpty())
             onNodeWithText("Sign in").performClick()
@@ -99,6 +110,7 @@ class SourceRecoveryTest : UiTest() {
             val call = fake.interactiveCalls.single()
             assertEquals(CHALLENGE_EXT, call.policy.extensionId)
             assertEquals(SECRET_URL, call.url)
+            assertEquals(emptySet(), graph.used())
         }
     }
 

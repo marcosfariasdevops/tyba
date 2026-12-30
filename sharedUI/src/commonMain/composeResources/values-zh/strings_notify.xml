@@ -50,4 +50,20 @@
     <string name="notify_ios_blocked">iOS 不允许，因此不会显示通知。刷新和“待看”照常工作。</string>
     <string name="refresh_ios_decides">iOS 主要根据你打开 Tyba 的频率决定何时检查，因此新内容可能比这里设置的时间晚到</string>
     <string name="refresh_ios_off">iOS 不允许 Tyba 在后台刷新，因此不会在后台检查。打开应用时仍会刷新。</string>
+    <string name="notify_ask_allow">允许通知</string>
+    <string name="notify_ask_later">以后再说</string>
+    <string name="notify_ask_uploads_title">有新内容时通知你？</string>
+    <string name="notify_ask_uploads_with">开启通知后，你关注的内容一发布，Tyba 就会告诉你。</string>
+    <string name="notify_ask_uploads_without">不开启的话，内容仍会照常出现在“最近”和收件箱中。</string>
+    <string name="notify_ask_download_title">要跟踪下载进度吗？</string>
+    <string name="notify_ask_download_with">开启通知后，即使不在应用内，也能看到进度并知道何时完成。</string>
+    <string name="notify_ask_download_without">不开启的话，下载照常进行。</string>
+    <string name="notify_ask_sync_title">同步时显示通知？</string>
+    <string name="notify_ask_sync_with">应用关闭后，Tyba 同步时 Android 会显示一条通知。</string>
+    <string name="notify_ask_sync_without">不开启的话，同步照常进行，只是没有提示。</string>
+    <string name="notify_refused_uploads">已关注，但没有通知</string>
+    <string name="notify_refused_download">正在下载，但没有通知</string>
+    <string name="notify_refused_sync">正在同步，但没有通知</string>
+    <string name="notify_system_allow">允许</string>
+    <string name="notify_system_missing">未获允许。新内容、下载和同步照常进行，只是不会通知。</string>
 </resources>

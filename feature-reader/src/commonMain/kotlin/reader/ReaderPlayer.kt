@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
@@ -51,12 +52,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.ReaderRes
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_player_hint
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_player_hint_title
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_player_show
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_player_toolbar
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_player_tuck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.Hint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HintTip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingCovered
@@ -86,7 +91,7 @@ import kotlin.math.roundToInt
  * ([ReaderPlayerTuckPref]).
  */
 @Composable
-fun BoxScope.ReaderPlayer(player: PlayerUi, tuckPref: PrefState<ReaderPlayerTuck>, chrome: Boolean) {
+fun BoxScope.ReaderPlayer(player: PlayerUi, tuckPref: PrefState<ReaderPlayerTuck>, chrome: Boolean, teach: Boolean = true) {
     val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value ?: return
     val tuck = tuckPref.value
     val named = rememberPlayingNames(np)
@@ -97,7 +102,12 @@ fun BoxScope.ReaderPlayer(player: PlayerUi, tuckPref: PrefState<ReaderPlayerTuck
     val align = if (tuck == ReaderPlayerTuck.START) Alignment.BottomStart else Alignment.BottomEnd
     Box(Modifier.matchParentSize().windowInsetsPadding(WindowInsets.systemBars)) {
         if (tuck == ReaderPlayerTuck.SHOWN) {
-            Toolbar(player, cover, label, { tuckPref.set(it) }, Modifier.align(Alignment.BottomEnd).padding(end = Spacing.lg, bottom = lift))
+            // why: the tooltip box takes its child's place, so the alignment from the reader goes on a box around it
+            Box(Modifier.align(Alignment.BottomEnd).padding(end = Spacing.lg, bottom = lift)) {
+                HintTip(Hint.READER_PLAYER, stringResource(ReaderRes.string.reader_player_hint_title), stringResource(ReaderRes.string.reader_player_hint), position = TooltipAnchorPosition.Above, enabled = teach) {
+                    Toolbar(player, cover, label) { tuckPref.set(it) }
+                }
+            }
         } else {
             TuckedHandle(player, cover, tuck, { tuckPref.set(ReaderPlayerTuck.SHOWN) }, Modifier.align(align).padding(bottom = lift))
         }
@@ -108,13 +118,13 @@ fun BoxScope.ReaderPlayer(player: PlayerUi, tuckPref: PrefState<ReaderPlayerTuck
 private class Cover(val url: String?, val source: String, val masked: Boolean)
 
 @Composable
-private fun Toolbar(player: PlayerUi, cover: Cover, label: String, onTuck: (ReaderPlayerTuck) -> Unit, modifier: Modifier) {
+private fun Toolbar(player: PlayerUi, cover: Cover, label: String, onTuck: (ReaderPlayerTuck) -> Unit) {
     var dx by remember { mutableFloatStateOf(0f) }
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val tuckLabel = stringResource(ReaderRes.string.reader_player_tuck)
     val open = stringResource(CoreRes.string.shell_open_player)
     Surface(
-        modifier
+        Modifier
             .offset { IntOffset(dx.roundToInt(), 0) }
             .testTag("reader-player")
             .semantics {

@@ -151,6 +151,89 @@ What AI translated says so wherever it shows, and the original is one press away
 - **`AdaptiveDialog`** (`ui-core/src/commonMain/kotlin/core/AdaptiveDialog.kt`): a dialog from medium, a bottom sheet on compact (Manage shelves keeps its own split). At most 560 dp tall (`DialogMaxHeight`), the body scrolls, title and actions pinned; a titled form with a pinned header and trailing buttons, and a custom-content form 560 dp wide. Every list and choice dialog uses it; none sets its own height. Material has no list dialog with a pinned header and body, so the app has exactly this one and `LanguagePicker`. The save-to-playlist dialog is a `BasicAlertDialog` (a three-column grid with its own title and search).
 - **`LanguagePicker`**, single or multiple choice, on `AdaptiveDialog`: each entry has the flag, the name in the app's language and the native name; a search field appears past 12 entries (name, native name without accents, or tag); picked languages first, then 20 common ones, then the rest by name; non-language choices (Auto, Off, Original, a source's default) above. Content pickers (audio, captions, titles global and per source, reading languages, a work's languages) offer every ISO 639-1 language plus pt-BR, pt-PT, es-419, zh-Hans and zh-Hant (`languageCovers`; es-la counts as es-419). Reading languages are one row opening a multiple-choice picker with the priority order (grip, Move up and Move down; the order rests while searching). App language lists only shipped translations. The player's machine-translation targets use the picker; its audio and subtitle track menus stay in the options surface.
 
+## The introduction
+
+A new library opens with the introduction (`FirstRunFlow` in `sharedUI/src/commonMain/kotlin/onboarding`), in place of the pages, the bar and the rail.
+
+- **Steps** are the lines of `FirstRunSteps`, each a page that scrolls by itself between the flow's bar and its button. The welcome says what Tyba is for, in a mosaic of the kinds of media, and what it does without: an account, a recommendation algorithm, and anyone else holding the data. Then come the other steps:
+    - **Sources** (`SourcesScreen`) lists the official repo's extensions in three groups that `Manifest.sourceGroup` tells apart by what the manifest asks for: open collections (no address of the person's own), your servers (`userDomains` and a secret setting), and channels and feeds (`userDomains` without one). A row shows the icon, the media types, every site the extension reaches, and Install, which approves those sites but not the hidden browser, for which it asks ([extensions](extensions.md#official-repo)); several install at once. Nothing is installed without a press. Installed, a feed shows a field for its address below its row, and a server a Set up button that opens the settings it declares in a dialog, filled until an address or a secret is stored. *Add another repository* asks for the address, then for trust in the fingerprint; that repo's extensions follow under its host, and installing one asks to approve its domains and the hidden browser. A list that fails says so with Try again, and a removed official repo can be added back. An install goes on when its page or the introduction is left, and what it has to ask shows over whatever page is open. The questions come one at a time, each naming the extension and its repo, and take an answer only a moment after they appear, so a double tap never answers the next one. A failed install reads the offers again before Try again.
+    - **Bring what you have** (`BringScreen`): pair with another device, restore a Tyba backup, import a Mihon backup or an OPML file. Each opens the dialog Settings has for it (`PairDialog`, `FileImports`) and comes back here, and what worked is checked and says what came of it. A file opens alike from any of the three ([restore](backup.md#restore)), so the row checked is the one of what the file turned out to be. A file that brings nothing says why under the list.
+    - **Preferences** (`PreferencesScreen`), all optional, each chip showing the setting's value: the languages read, which are written as the reading languages and as the languages titles and descriptions are kept in; the language of titles in other languages; and the age limit ([library.md](library.md)). Only what is picked is written.
+- **Moving**: Continue goes to the next step, and reads Finish on the last. Back (the arrow, the system's, Escape or the mouse's) goes to the previous step. Skip leaves the whole introduction, from any step. The bar between them shows the step, once there is more than one.
+- **Layout**: the whole window on compact, where a swipe turns the page too; from medium a pane of at most 720 by 736 dp in the middle. The desktop's window buttons stay.
+- **Who sees it**: `FirstRunPref` (`device.firstRun`, on this device only, so neither a backup nor sync carries it). The first start-up decides it before it writes anything, in `decideFirstRun`: the introduction is due only when the library has no extension repository, none was removed and nothing is followed. Every start-up adds the official repository, so a library an earlier version used always has one or the mark that it was removed, and an update never shows the introduction. It stays due until it is finished or skipped, so an app closed in the middle opens with it again. The step stays when the window changes size, and after the app lock or picture-in-picture.
+- **Leaving** goes to the Feed after a step brought something in (`FirstRunPage.onImported`), else to Browse when an extension is installed, else to the Feed.
+- **Again**: Settings > About & diagnostics > First steps > See the introduction again. There, Back from the first step returns to Settings. The same group brings back the [one-time hints](#one-time-hints).
+- The app's shortcuts and the mouse's forward button rest while it shows, and a dialog that a link opens and the player draw over it. A page that opens meanwhile (a torrent added from its link, the tray's devices) takes its place, and it counts as seen.
+
+```mermaid
+stateDiagram-v2
+    [*] --> UNDECIDED
+    UNDECIDED --> DUE: first start-up, new library
+    UNDECIDED --> SEEN: first start-up, library already used
+    DUE --> SEEN: finished, skipped or left for a page that opened
+    SEEN --> SEEN: seen again from Settings
+```
+
+A row of the sources step:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Offered
+    Offered --> Installing: Install, approves the sites on the row
+    Installing --> Asking: another repo, or a site the row did not name
+    Asking --> Installing: approved
+    Asking --> Offered: cancelled
+    Installing --> Failed
+    Failed --> Installing: Try again
+    Installing --> Installed
+    Installed --> [*]: open collection
+    Installed --> AddressField: channel or feed
+    Installed --> SetUp: your server
+```
+
+## Empty screens
+
+A screen nothing was put in yet says what is missing and what goes there, and offers one primary (filled) and one secondary (text) next step (`EmptyState` with two `EmptyAction`s in `ui-core`): an icon, a title, a line of body, then the buttons, side by side where both fit and one under the other where not.
+
+| Screen | When | Primary | Secondary |
+|---|---|---|---|
+| Feed: Recent, Inbox and Upcoming | nothing followed, no extension installed | Install extensions (Settings > Sources & extensions, what the repositories offer) | Import subscriptions (Settings' import) |
+| Feed: Recent, Inbox and Upcoming | nothing followed, an extension installed | Search in Browse | Import subscriptions |
+| Library's tiles (as a card under them) and All works | no saved or kept work, nothing played, no torrent and no Telegram channel | Search in Browse | Restore backup (Settings' backup) |
+| Browse | no extension installed | Install extensions | Add repository (Settings' repositories) |
+
+A failure is not an empty screen: no network and a source's error keep their cause and their retry, and a list that a search, a filter or the content gate emptied keeps its own message and way out.
+
+## One-time hints
+
+A feature is taught where it is used, not up front: a Material rich tooltip by its control (`HintTip` in `ui-core`), with Got it.
+
+| Hint | Control | Shows when |
+|---|---|---|
+| Filters and groups | the Feed's filter button | the Feed has follows |
+| Pick up where you left off | the first Continue card of a list of saved works | there is something to continue |
+| The sound goes on here | the reader's floating player | the tap-zones overlay is not up |
+
+- At most one is on screen (`HintHost`). It goes on Got it, a tap elsewhere, Back, a press of its control or leaving the page, and counts as seen as soon as it shows.
+- A hint of the pages waits while a reader, the player or the media viewer covers them, and the reader's waits while the player is over the reader.
+- What was shown is `HintsSeenPref` (`device.hintsSeen`, on this device only). **Show the hints again** in Settings > About & diagnostics > First steps empties it.
+- Keep the list short: a new one is a value of `Hint`.
+
+## Asking for notifications
+
+Android 13+ shows no notification without `POST_NOTIFICATIONS`. It is not asked at start-up or in the introduction, but when something first notifies (`notificationNeeds` in `sharedLogic`):
+
+| Reason | What happens |
+|---|---|
+| New uploads | New uploads is turned on, or, while it is on, something is followed or a bell is set to always |
+| Download | a download runs |
+| Sync | Keep this device reachable is turned on |
+
+The app first says why in a sheet on a phone, a dialog on a wider window (`NotificationRationale`): Allow notifications opens Android's question, Not now does not. Either refusal leaves the action running and says so in a snackbar whose Settings button opens Notifications & refresh. Each reason is given once per device (`device.notify.asked`), and waits while the introduction or the app lock is up. There the Android notifications row allows it later: Allow asks again, or opens the system's settings once Android no longer asks.
+
+The other runtime permissions are asked from a press that needs them: the camera when the scanner opens, location from the Wi-Fi name button.
+
 ## Watch together
 
 The player and both readers offer **Watch together** in their overflow menus, and **Settings > Devices, sync & backup > Join a watch session** joins one by link. The invite sheet, the join dialogs, the session chip and the participants sheet are in [Using a session](watch-together.md#using-a-session).
@@ -172,11 +255,11 @@ Fourteen categories, one per intent, in four groups (App experience: 1 to 3; Con
 11. **Devices, sync & backup**: this device, paired devices, what syncs, connection; pages Backup and Import and export under Backup and files.
 12. **Network**: proxy and DNS-over-HTTPS; the WireGuard page, whose tile says whether the tunnel is on.
 13. **Privacy & security**: app lock and saved secrets, search privacy, and a link to the content rating in Content & languages.
-14. **About & diagnostics**: version, What's new, license, open source projects, diagnostics, source code.
+14. **About & diagnostics**: First steps (see [the introduction](#the-introduction) again, show the [hints](#one-time-hints) again); About: version, What's new, license, open source projects, diagnostics, source code.
 
 - On one pane (under 840 dp) the categories come first; on two panes the list, under the search bar, and the picked category's page sit side by side. The list shows a category's icon, name and what it holds. Crossing that width keeps the open page and its scroll; Back to the list returns to its scroll.
 - **Notifications, refresh, the Inbox and follows are four things**, each with its own words and its own effect. *Notifications*: New uploads (off by default) decides only whether a new item posts an OS notification, and Notify for picks channels while it is on. *Refresh*: Background refresh (on by default) turns the periodic refresh on or off, and Check every sets its 30 min to 12 h interval, disabled while it is off; neither depends on notifications. *Each follow*: the bell and Show in Inbox are choices of that follow, so the settings hold only a link to Subscriptions.
-- **What the system allows** is said where it matters, from `BackgroundReach` (Android), `SystemChecks` (iOS) and `LocalDesktopNotifications` (desktop). Android: a row says whether notifications are allowed or not, with a button to the system's settings, and Battery limits says whether checks run on time, can be delayed or are stopped by a restriction (`BackgroundLimit`), with the way to lift it. iOS: with New uploads on, a note says when notifications are not allowed; with Background refresh on, another says that iOS decides when it runs, or that it is off for the app; each leads to the system's settings where the person can allow it there. With New uploads on and Background refresh off, a note says that only a refresh that finishes while the person is away from the app can notify. Desktop: with New uploads on, a note says when no notification service answers on the session bus, so notifications come only from the tray icon of a hidden window, or not at all; with Background refresh on, another says when closing the window ends the checks.
+- **What the system allows** is said where it matters, from `BackgroundReach` (Android), `SystemChecks` (iOS) and `LocalDesktopNotifications` (desktop). Android: a row says whether notifications are allowed or not, with Allow while the permission is missing ([asking](#asking-for-notifications)) and a button to the system's settings otherwise, and Battery limits says whether checks run on time, can be delayed or are stopped by a restriction (`BackgroundLimit`), with the way to lift it. iOS: with New uploads on, a note says when notifications are not allowed; with Background refresh on, another says that iOS decides when it runs, or that it is off for the app; each leads to the system's settings where the person can allow it there. With New uploads on and Background refresh off, a note says that only a refresh that finishes while the person is away from the app can notify. Desktop: with New uploads on, a note says when no notification service answers on the session bus, so notifications come only from the tray icon of a hidden window, or not at all; with Background refresh on, another says when closing the window ends the checks.
 - **Global policies and a view's own choice**: Hide finished in Recent (`feed.hideWatched`) is where the Feed's list starts, unless a saved view holds its own choice; the Feed's filter editor says below its switch whether the view is the same as Settings or differs, and never writes the setting. The Hide switches and hidden words hold in Recent and the Inbox alike, and a view's filters never bring back what they hide; a note above them says so.
 - A page is a column of at most 720 dp of **groups** (`SettingsGroup`): each row its own tile, 2 dp apart, the group's outer corners 20 dp and the inner ones 4 dp. A row that opens a page or a dialog ends in a chevron (`OpensIcon`); an icon starts a row only when it stands for a thing (an extension, a device).
 - **Theme** shows each choice in the colors it gives the app, with the palette and the color correction in force (`ThemePicker`): four cards in a row, two by two when narrow. High contrast is stored apart (`HighContrastPref`, synced, while the mode and the palette stay on the device): picking it keeps the mode, picking a mode turns it off on every device, and a line under the cards says so.
@@ -188,7 +271,10 @@ Fourteen categories, one per intent, in four groups (App experience: 1 to 3; Con
 - **Where a setting applies** comes from its `PrefScope`. A section says it once, at the end of its header or, with no header, in a line over its rows: "Synced", or "Only this device" when nothing in it syncs. A row says "Only this device" only inside a synced section; a setting that syncs in a section that does not is left out of it and its page says so (`apart`: High contrast). A section that stores nothing says nothing, nor does This device.
 - A link into Settings can name a section (`Navigator.openSettings(section)`): the page opens scrolled to its header. The saved state holds the section's enum name, so a section keeps its name when it moves; a removed one is an alias in `SettingsSection.of`.
 - **Extension health** (`ExtensionHealthPage.kt`) says how each installed or followed source did on this device in the last 24 h. Its row on the entry page counts the ones that need a look and the slow ones. The list groups them as Needs attention (a browser check or sign-in asked, with its button; refused for asking too often; not answering; failing), Slow, but working (videos take long enough to start that the player waits more than the shortest limit) and Working. A source's page has what is wrong, video start times, requests, refusals and typical answer time with a bar per hour, the same per server (opening one lists its paths, ids read as … and nothing after ? kept; images and video are not counted), the pace, the last refresh, and the channels followed there with each one's update frequency and the source's request limit; it is two columns from 600 dp. While it is open, requests bring new counts at most once a second, and a check asked for or passed shows at once; the list fills over frames, a screenful first. The counts are per device and never synced.
-- **Sources** is an entry page of tiles: Extension health, Installed (count, updates), Source order, Repositories (count), Add extension. Installed lists extensions as tiles (icon, name, version, origin, audience label when applicable, Update button) opening the extension's page: grouped tiles Settings (search key per source in a dialog, request limit, relay route, comments, declared settings), Instances, Can reach, and a destructive Uninstall at the end. The installed row and extension page show "Adult" if any browse source is adult, or "Mixed content" if at least one is mixed and the extension has no adult sources. Source order is reordered by dragging a grip, with "Move up" and "Move down" custom actions for screen readers and keyboards.
+- **Sources** is an entry page of tiles: Extension health, Installed (count, updates), Source order, Repositories (count), Add extension. Installed lists extensions as tiles (icon, name, version, origin, audience label when applicable, Update button) opening the extension's page: what it used, Addresses it may reach, Settings (search key per source in a dialog, request limit, relay route, comments, declared settings), and a destructive Uninstall at the end. The installed row and extension page show "Adult" if any browse source is adult, or "Mixed content" if at least one is mixed and the extension has no adult sources. Source order is reordered by dragging a grip, with "Move up" and "Move down" custom actions for screen readers and keyboards.
+- **What an extension used**, on its page, is shown only for one that declares `webview`. The heading is "What it used, since <date>" until 30 days were counted, then the last 30 days. A row stands for a thing that happened: Hidden browser, Browser checks, Cookies and sign-in, Code before a page loads. "Ask Tyba to record a page's requests and answers" waits under "It can also, but has not" and joins the rows once it was asked. Hidden browser and Cookies and sign-in open one dialog with the pages opened per host, what the hidden browser may open and "Clear cookies and sign-in". From 520 dp the counts stand at the row's end, below that under its title.
+- **Addresses it may reach** marks each host "From the extension" or "Added by you" (the host of a saved `server` setting too, and a host the user added that the manifest also lists); one the user added there has a remove button, and "Add instance" ends the group when the manifest takes them. With `webview`, a note under it says that Tyba shows what the extension asked it to do and cannot tell why it asked.
+- **Approval** before an install or an update is one dialog (`ApproveInstallDialog`), from a repo, by hand and in the introduction. It takes an answer only a moment after it appears and names the repo. It has the addresses, what "It uses a hidden browser" means when that needs approval, and Install or Update. An update lists only what is new. A manual install lists everything after the unsigned warning.
 - **Add extension** shows available repo offers. The repositories are asked together, four at a time: each one's offers show as it answers, below those already listed, so no row moves under the finger (errors come below them too), and "nothing to add" is said only once all have answered. Their version and origin line includes "Mixed content" or "Adult" when the repo index reports that audience. Adult offers appear only when the age limit is Erotica or higher and SFW mode is off. Mixed, general, and unlabelled offers stay visible under every content setting.
 - Long lists are pages: Archive > Removed from archive (hint, Restore all with confirmation, filter by title, channel or source, newest first, 50 at a time with "Show N more", Restore each) and History > Per source (the installed sources with what each records and keeps, filtered by name past eight; a source opens Record history, Keep for, Clear).
 - **What's new** opens in place: one card per version (the newest open), entries grouped by type (Breaking, Added, Changed, Performance, Fixed, Removed, Deprecated, Security) with a badge and icon, the `area:` prefix as a chip, filter chips by type, inline code and links rendered.

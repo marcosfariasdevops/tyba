@@ -36,4 +36,4 @@ Preconditions:
 ## Gotchas
 
 - `Refresh` and the start-up refresh would reach the network. In a journey they do nothing useful, so a new-uploads claim needs the live path.
-- The empty Feed ("No subscriptions yet", "Go to Subscriptions") needs `seed empty`.
+- The empty Feed ("You don't follow anything yet" or "Your feed starts with a source") needs `seed empty`.

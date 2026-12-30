@@ -324,6 +324,8 @@ internal fun BrowseScreen(session: BrowseViewModel, onView: (MediaViewing) -> Un
         when {
             channelsOf != null -> JointChannels(joint, session.shelvesOf(channelsOf), env, JointEvents(session.menu, session.links, onPlay, onView, session::turnSfwOff), jointGrid)
 
+            searchable.isEmpty() && feedable.isEmpty() && state.sources.installed.isNullOrEmpty() -> NoSources()
+
             searchable.isEmpty() && feedable.isEmpty() -> EmptyState(
                 Icons.Default.Explore,
                 stringResource(Res.string.browse_no_extensions),

@@ -136,8 +136,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.shownMedia
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.slug
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.summary
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_open_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_upcoming_daily_each
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_upcoming_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_upcoming_empty_title
@@ -378,7 +376,7 @@ private fun UpcomingMain(
         }
         Box(Modifier.fillMaxSize().barScroll(scroll)) {
             when {
-                state.following == false -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
+                state.following == false -> FeedFirstRun(hasSources = !state.sources.installed.isNullOrEmpty())
                 state.view == UpcomingView.MONTH -> MonthPage(actions, state, look, events, width)
                 state.calendar == null -> AgendaSkeleton(margin, datesBeside(width))
                 state.agenda.isEmpty() -> NothingUpcoming(actions, applied.isNotEmpty() || state.filters.picks.quickFamily != null)

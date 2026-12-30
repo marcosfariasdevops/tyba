@@ -35,6 +35,7 @@ class TabSwitchBenchmark {
         setupBlock = {
             pressHome()
             startActivityAndWait()
+            skipIntroduction()
             device.wait(Until.hasObject(By.desc("Feed")), 10_000)
         },
     ) {
