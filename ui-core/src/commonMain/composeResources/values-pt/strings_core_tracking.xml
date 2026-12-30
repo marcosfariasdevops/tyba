@@ -9,9 +9,9 @@
     <string name="tracking_scale_book">Livros</string>
     <string name="tracking_scale_hint">Como as notas aparecem e são dadas, para cada tipo de mídia</string>
     <string name="tracking_export_anime">Exportar lista de animes para o MyAnimeList</string>
-    <string name="tracking_export_anime_hint">Um arquivo XML dos vídeos salvos vinculados ao MyAnimeList, que o AniList e o Kitsu também importam</string>
+    <string name="tracking_export_anime_hint">Um arquivo XML dos vídeos salvos vinculados ao MyAnimeList; o AniList e o Kitsu também o importam. Importar altera entradas que já estão na sua lista</string>
     <string name="tracking_export_manga">Exportar lista de mangás para o MyAnimeList</string>
-    <string name="tracking_export_manga_hint">Um arquivo XML dos quadrinhos salvos vinculados ao MyAnimeList, que o AniList e o Kitsu também importam</string>
+    <string name="tracking_export_manga_hint">Um arquivo XML dos quadrinhos salvos vinculados ao MyAnimeList; o AniList e o Kitsu também o importam. Importar altera entradas que já estão na sua lista</string>
     <string name="library_all_works">Todas as obras</string>
     <string name="tracking_current">Em andamento</string>
 </resources>

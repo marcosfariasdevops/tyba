@@ -9,9 +9,9 @@
     <string name="tracking_scale_book">Books</string>
     <string name="tracking_scale_hint">How scores show and are entered, for each kind of media</string>
     <string name="tracking_export_anime">Export anime list for MyAnimeList</string>
-    <string name="tracking_export_anime_hint">An XML file of the saved videos linked to MyAnimeList, which AniList and Kitsu import too</string>
+    <string name="tracking_export_anime_hint">An XML file of the saved videos linked to MyAnimeList; AniList and Kitsu import it too. Importing changes entries already on your list</string>
     <string name="tracking_export_manga">Export manga list for MyAnimeList</string>
-    <string name="tracking_export_manga_hint">An XML file of the saved comics linked to MyAnimeList, which AniList and Kitsu import too</string>
+    <string name="tracking_export_manga_hint">An XML file of the saved comics linked to MyAnimeList; AniList and Kitsu import it too. Importing changes entries already on your list</string>
     <string name="library_all_works">All works</string>
     <string name="tracking_current">In progress</string>
 </resources>
