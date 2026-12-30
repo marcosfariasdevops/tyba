@@ -1,7 +1,7 @@
 #!/bin/sh
 # Publishes the model files of on-device translation: takes them from TinyTranslate's repository at the commit the app pins, checks
 # each against its line in ModelManifest.kt, and uploads them to the pre-release the app downloads from, made when there is none.
-# A file already on the release is never replaced, since installed apps expect its bytes: one of another size stops the run.
+# A file already on the release is never replaced, since installed apps expect its bytes: one with other bytes stops the run.
 # gh takes the token from GH_TOKEN and the repository from GH_REPO.
 #   GH_TOKEN=<token> GH_REPO=<owner>/<repo> sh scripts/release/translation-models.sh
 set -eu

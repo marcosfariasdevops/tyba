@@ -9,7 +9,7 @@ public class JniTinyTranslate(loadNative: () -> Unit) : TinyTranslateLibrary {
             loadNative()
             true
         } catch (_: UnsatisfiedLinkError) {
-            // why: a run from source without Rust and a processor the app is not built for have no library, and the rest of the app works
+            // why: the hot run, the tests and a processor the app is not built for have no library, and the rest of the app works
             false
         }
     }
