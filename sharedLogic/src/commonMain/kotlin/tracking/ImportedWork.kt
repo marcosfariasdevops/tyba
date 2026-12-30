@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.finishedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
@@ -75,6 +76,22 @@ internal suspend fun saveImported(db: TybaDatabase, key: WorkKey, work: Imported
     val oldRecords = db.trackerRecords().forWork(home.source, home.seriesId)
     db.trackerRecords().upsertAll(records)
     return SavedImport(row, old, marks.filterIndexed { i, _ -> written[i] != NOT_WRITTEN }, ids, oldRecords, records)
+}
+
+/** This work without the marks of entries that the work of the series [key] has finished already, on any of its sources, so linking or importing it there counts none twice. */
+internal suspend fun ImportedWork.withoutFinished(db: TybaDatabase, key: WorkKey): ImportedWork {
+    if (marks.isEmpty()) return this
+    val read = db.history().marksOfAnySource(key.source, key.seriesId).filter { it.finished }.mapNotNull { mark -> mark.entry.number?.let { it to mark.entry.section } }
+    val waiting = db.pendingProgress().ofAnySource(key.source, key.seriesId).filter { it.finished }.mapNotNull { mark -> mark.number?.let { it to mark.section } }
+    return copy(marks = marks.notAmong((read + waiting).groupBy({ it.first }, { it.second }), type.readable))
+}
+
+/** The marks whose entry is not one of [finished], which holds the sections each number is finished in. A mark with no number always stays, since only its link names its entry. */
+internal fun List<PendingProgress>.notAmong(finished: Map<Double, List<Int?>>, readable: Boolean): List<PendingProgress> = filter { mark ->
+    mark.number?.let(finished::get).orEmpty().none { section ->
+        // why: as matchPending: an episode with no season is of the first, and chapters count on through the volumes, so one with no volume is the one of its number
+        if (readable) section == null || mark.section == null || section == mark.section else (section ?: 1) == (mark.section ?: 1)
+    }
 }
 
 /** Counts the finished entries of [written] again, now that all their marks are, and returns each work once, as it is then. */

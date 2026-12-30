@@ -21,20 +21,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.linkDomain
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toQueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.NewWaiting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.addWaiting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.placeWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.waitingId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ExternalRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.recountImported
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.saveImported
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -321,13 +315,7 @@ private class ForeignMerge(private val db: TybaDatabase, private val links: Mapp
 
     /** Fills in the saved works that have an id of one of [works], and puts the others on the list of works without a source. */
     suspend fun works(kind: ForeignKind, works: List<ForeignWork>, app: String) {
-        val here = db.externalIds().listTracked().groupBy { it.localKey }
-        // why: MyAnimeList numbers anime and manga apart, so one id can be of both
-        val saved = db.tracked().works().filter { it.type.readable == (kind == ForeignKind.COMICS) }
-            .flatMap { row -> here[LocalKeys.tracked(row.source, row.seriesId)].orEmpty().map { ExternalRef(it.scheme, it.id) to WorkKey(row.source, row.seriesId) } }.toMap()
-        val (known, unknown) = works.map { w -> w to w.work.ids.firstNotNullOfOrNull { (scheme, id) -> saved[ExternalRef(scheme, id)] } }.partition { (_, home) -> home != null }
-        recountImported(db, known.mapNotNull { (w, home) -> home?.let { saveImported(db, it, w.work, now).row } })
-        val added = addWaiting(db, unknown.map { (w, _) -> NewWaiting(waitingId(app, kind.name, w.ref), app, w.link) { w.work } }, now)
+        val added = placeWorks(db, works.map { w -> NewWaiting(waitingId(app, kind.name, w.ref), app, w.work.type, w.work.ids, w.link) { w.work } }, now).added
         counts[kind] = KindCount(merged = works.size - added, toLink = added)
     }
 

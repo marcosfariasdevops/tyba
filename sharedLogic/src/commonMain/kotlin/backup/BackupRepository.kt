@@ -38,7 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.NewWaiting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.addWaiting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.placeWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.takeOffList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.recountImported
@@ -344,8 +344,7 @@ internal class RoomBackupRepository(
         val sourceNames = preview.sources.associate { it.id to it.name }
         val zone = systemTimeZone()
         val now = clock()
-        val notImported = mutableListOf<NotImported>()
-        val waiting = mutableListOf<NewWaiting>()
+        val left = mutableListOf<Pair<NewWaiting, NotImported>>()
         val resolved = mutableListOf<ResolvedWork>()
         for (work in preview.backup.works) {
             val m = work.entry
@@ -364,8 +363,8 @@ internal class RoomBackupRepository(
                 }.getOrNull()
             }
             if (id == null || link == null || ext == null) {
-                notImported += NotImported(m.displayTitle(), name, if (ext == null) NotImportedReason.NO_SOURCE else NotImportedReason.NOT_RECOGNISED)
-                waiting += NewWaiting(preview.waitingIdOf(work), preview.app.label, link) { work.imported(preview, mapping, "", zone, now) }
+                val waiting = NewWaiting(preview.waitingIdOf(work), preview.app.label, work.type, work.catalogueIds(), link) { work.imported(preview, mapping, "", zone, now) }
+                left += waiting to NotImported(m.displayTitle(), name, if (ext == null) NotImportedReason.NO_SOURCE else NotImportedReason.NOT_RECOGNISED)
             } else {
                 resolved += ResolvedWork(ext.id, id, link, work)
             }
@@ -374,8 +373,7 @@ internal class RoomBackupRepository(
         var added = 0
         var merged = 0
         var pendingChapters = 0
-        var toLink = 0
-        db.useWriterConnection { tx ->
+        val placed = db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 // why: made when they are written and not kept, since a library can have hundreds of thousands of chapters
                 val written = resolved.map { w ->
@@ -387,7 +385,7 @@ internal class RoomBackupRepository(
                 recountImported(db, written)
                 // why: a source mapped now may be the one a work of an earlier import waits for
                 takeOffList(db, resolved.map { preview.waitingIdOf(it.work) })
-                toLink = addWaiting(db, waiting, now)
+                placeWorks(db, left.map { (waiting, _) -> waiting }, now)
             }
         }
 
@@ -405,6 +403,7 @@ internal class RoomBackupRepository(
         } else {
             0
         }
-        return MihonImportResult(added, merged, followed, pendingChapters, notImported, toLink)
+        val notImported = left.filter { (waiting, _) -> waiting.id !in placed.filled }.map { (_, why) -> why }
+        return MihonImportResult(added, merged + placed.filled.size, followed, pendingChapters + placed.marks, notImported, placed.added)
     }
 }

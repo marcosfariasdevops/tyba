@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SAVEPOINT_ROWS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
@@ -10,7 +11,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagsText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ExternalRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ImportedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.notAmong
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.placeLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.recountImported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.saveImported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withoutFinished
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 
 private const val ID_LENGTH = 32
 
@@ -28,8 +35,32 @@ private fun idsText(ids: Map<String, String>): String = ids.map { (scheme, id) -
 /** The line of [PendingWork.refused] for a series. */
 internal fun refusedLine(extensionId: String, seriesId: String): String = "$extensionId|$seriesId"
 
-/** A work of [app] on its way to the list as [id]. [link]: its page in the other app. [read] is called once, when it is written. */
-internal class NewWaiting(val id: String, val app: String, val link: String?, val read: () -> ImportedWork)
+/** A work of [app] with no source here, on its way to the list as [id]. [ids]: its ids in other catalogues. [link]: its page in the other app. [read] is called once, when it is written. */
+internal class NewWaiting(val id: String, val app: String, val type: ContentType, val ids: Map<String, String>, val link: String?, val read: () -> ImportedWork)
+
+/** What [placeWorks] did: [filled] are the ids of the works that a saved one took in, with how many [marks] it took, and [added] the works new on the list. */
+internal class PlacedWorks(val filled: Set<String>, val marks: Int, val added: Int)
+
+/**
+ * Finds a place for the [works] of another app that no source here has, in the caller's transaction: one with a catalogue id of a saved work fills
+ * in what that one lacks, and the others go on the list.
+ */
+internal suspend fun placeWorks(db: TybaDatabase, works: List<NewWaiting>, now: Long): PlacedWorks {
+    if (works.isEmpty()) return PlacedWorks(emptySet(), 0, 0)
+    val refs = db.externalIds().listTracked().groupBy { it.localKey }
+    // why: MyAnimeList numbers anime and manga apart, so one id can be of both
+    val homes = db.tracked().works().flatMap { row ->
+        refs[LocalKeys.tracked(row.source, row.seriesId)].orEmpty().map { (row.type.readable to ExternalRef(it.scheme, it.id)) to WorkKey(row.source, row.seriesId) }
+    }.toMap()
+    val placed = works.map { new -> new to new.ids.firstNotNullOfOrNull { (scheme, id) -> homes[new.type.readable to ExternalRef(scheme, id)] } }
+    val saved = placed.mapNotNull { (new, home) -> home?.let { saveImported(db, it, new.read().withoutFinished(db, it), now) } }
+    recountImported(db, saved.map { it.row })
+    val (waits, known) = placed.partition { (_, home) -> home == null }
+    // why: a work that waited since an earlier import and was saved by hand since
+    val filled = known.map { (new, _) -> new.id }
+    takeOffList(db, filled)
+    return PlacedWorks(filled.toSet(), saved.sumOf { it.marks.size }, addWaiting(db, waits.map { (new, _) -> new }, now))
+}
 
 /**
  * Puts [works] on the list, in the caller's transaction, and returns how many are new there. One that waits already, by its id or by an id in a
@@ -52,14 +83,25 @@ internal suspend fun addWaiting(db: TybaDatabase, works: List<NewWaiting>, now: 
         val work = new.read()
         val row = new.toRow(work, now)
         val old = byId[new.id] ?: row.keys().firstNotNullOfOrNull { byRef[it] }?.let(byId::get)
-        val next = old?.filledFrom(row) ?: row
+        val here = if (old == null) emptyList() else db.pendingProgress().forWork(WAITING_SOURCE, old.id)
+        val marks = work.marks.map { it.copy(source = WAITING_SOURCE, seriesId = old?.id ?: row.id) }.newBeside(here, work.type.readable)
+        val next = old?.filledFrom(row)?.countedWith(here, marks) ?: row
         keep(if (old != null && next != old) next.copy(updatedAtMillis = now) else next)
-        db.pendingProgress().insertIgnore(work.marks.map { it.copy(source = WAITING_SOURCE, seriesId = next.id) })
+        db.pendingProgress().insertAll(marks)
         db.trackerRecords().upsertAll(work.records.map { it.copy(source = WAITING_SOURCE, seriesId = next.id) })
     }
     byId.values.filter { it != here[it.id] }.chunked(SAVEPOINT_ROWS).forEach { db.pendingWorks().upsertAll(it) }
     return byId.size - here.size
 }
+
+/** The marks that say more than those [here], so an entry two files have is there once: a new one, or a finished one in the place of one begun. */
+private fun List<PendingProgress>.newBeside(here: List<PendingProgress>, readable: Boolean): List<PendingProgress> {
+    val finished = here.filter { it.finished }.mapNotNull { mark -> mark.number?.let { it to mark.section } }.groupBy({ it.first }, { it.second })
+    val byLink = here.associateBy { it.chapterUrl }
+    return notAmong(finished, readable).filter { mark -> byLink[mark.chapterUrl]?.let { mark.finished && !it.finished } ?: true }
+}
+
+private fun PendingWork.countedWith(here: List<PendingProgress>, marks: List<PendingProgress>) = copy(progress = maxOf(progress, (here + marks).filter { it.finished }.distinctBy { it.chapterUrl }.size))
 
 private fun NewWaiting.toRow(work: ImportedWork, now: Long) = PendingWork(
     id = id, app = app, type = work.type, title = work.title, link = link, poster = work.poster, externalIds = idsText(work.ids), status = work.status, score = work.score,

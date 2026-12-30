@@ -112,11 +112,17 @@ internal fun siteOf(url: String): String = url.substringBefore("://") + "://" + 
 /** What the list of works without a source calls [work]: its source in the other app and its address there. */
 internal fun MihonPreview.waitingIdOf(work: BackupWork): String = waitingId(app.label, work.type.name, work.entry.source.toString(), work.entry.url)
 
+/** Its ids in the catalogues of the trackers it is on, by scheme. */
+internal fun BackupWork.catalogueIds(): Map<String, String> {
+    val linked = entry.tracking.mapNotNull { t -> trackerScheme(t.syncId)?.let { scheme -> t.remoteId?.let { scheme to it } } }
+    // why: of two entries of one tracker the first counts
+    return linked.asReversed().toMap()
+}
+
 /** This work as [mapping] says to save it, with its page here at [url]. A date counts from the start of its day in [zone]. */
 internal fun BackupWork.imported(preview: MihonPreview, mapping: MihonMapping, url: String, zone: TimeZone, now: Long): ImportedWork {
     val chapters = this.chapters
     val targets = preview.categories.filter { it.order in categories }.map { mapping.categories[it.order] }
-    val linked = entry.tracking.mapNotNull { t -> trackerScheme(t.syncId)?.let { scheme -> t.remoteId?.let { scheme to it } } }
     return ImportedWork(
         type, entry.displayTitle(), url, entry.thumbnailUrl,
         status = targets.firstNotNullOfOrNull { (it as? CategoryTarget.Status)?.status }
@@ -128,8 +134,7 @@ internal fun BackupWork.imported(preview: MihonPreview, mapping: MihonMapping, u
         finishedOn = entry.tracking.firstNotNullOfOrNull { trackerDate(it.finishedReadingDate, zone) },
         addedAtMillis = if (entry.dateAdded > 0) entry.dateAdded else now,
         marks = chapters.filter { (it.read || it.lastPageRead > 0) && it.url.isNotBlank() }.map { it.mark(now) },
-        // why: of two entries of one tracker the first counts
-        ids = linked.asReversed().toMap(),
+        ids = catalogueIds(),
         records = entry.tracking.map { it.record(zone, now) },
     )
 }
