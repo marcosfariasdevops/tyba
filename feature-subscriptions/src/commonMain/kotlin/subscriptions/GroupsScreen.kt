@@ -786,10 +786,11 @@ fun GroupEditor(
             val channelItems: LazyListScope.() -> Unit = {
                 if (!draft.allChannels) {
                     item {
+                        val selected = members.count { it.key !in hidden }
                         Row(Modifier.fillMaxWidth().padding(end = Spacing.gutter), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { SectionHeader(stringResource(CoreRes.string.groups_channels)) }
                             Text(
-                                pluralStringResource(SubscriptionsRes.plurals.groups_selected_count, members.count { it.key !in hidden }, members.count { it.key !in hidden }),
+                                pluralStringResource(SubscriptionsRes.plurals.groups_selected_count, selected, selected),
                                 Modifier.testTag("selected-count"),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

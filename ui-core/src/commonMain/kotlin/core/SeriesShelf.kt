@@ -259,6 +259,7 @@ private val WIDE_SHELF_COVER = 88.dp
 
 /** A tile is as wide as its cover and holds its name under it, so the cover grows with the font, up to half again, for "Season 1" to stay whole. */
 @Composable
+@ReadOnlyComposable
 private fun grown(cover: Dp): Dp = cover * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
 
 /** The least width of an episode's card in a grid, with the room around it. */
@@ -411,7 +412,7 @@ private fun NewVolumeTile(words: ShelfWords, width: Dp, enabled: Boolean, onClic
             Modifier.width(width).aspectRatio(CardShape.PORTRAIT.aspect).clip(MaterialTheme.shapes.small).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Text(stringResource(words.new), Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(words.new), Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
