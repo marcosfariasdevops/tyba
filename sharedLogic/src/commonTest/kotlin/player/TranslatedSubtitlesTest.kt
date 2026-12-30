@@ -33,6 +33,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -309,6 +310,31 @@ class TranslatedSubtitlesTest {
         held.complete(Unit)
         made.await(FieldStatus.DONE)
         assertEquals(ContentRating.EROTICA, graph.db.translationHistory().page(limit = 10, offset = 0).single { "Verse" in it.sourceText }.contentRating)
+        graph.end()
+    }
+
+    // why: SFW mode turned on later goes by the rating the entry was kept with
+    @Test fun whatIsLeftHalfwayIsKeptUnderTheRatingOfItsPage() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val here = FakeDeviceTranslator { text, languages ->
+            if (text == "Line 1") {
+                started.complete(Unit)
+                awaitCancellation()
+            }
+            "$text ${languages.target}"
+        }
+        val graph = deviceGraph(TranslatedField.SUBTITLE, automatic = true, FakeDeviceModels(), here, ModelPair("en", "pt"))
+        follow(graph)
+        wanted = "pt"
+        play(english)
+        started.await()
+        pageSays(ContentRating.EROTICA)
+        nowPlaying.value = null
+        val history = graph.db.translationHistory()
+        history.total().first { it == 1 }
+        val kept = history.page(limit = 10, offset = 0).single()
+        assertEquals(listOf("Line 0 pt-BR", "", ""), kept.result.lines())
+        assertEquals(ContentRating.EROTICA, kept.contentRating)
         graph.end()
     }
 

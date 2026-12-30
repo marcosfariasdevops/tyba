@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UNKNOWN_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TELEGRAM_SOURCE
@@ -133,6 +135,21 @@ class SubtitleTranslatorTest {
         graph.end()
     }
 
+    // why: a model that loses count now and then keeps it in most lists of the full length, and shorter ones cost more requests
+    @Test fun aListThatIsKeptMakesUpForTheOnesThatWereNot() = runTest {
+        var full = 0
+        val server = ModelServer(this) { text ->
+            val lines = if (text.startsWith("[")) Json.decodeFromString<List<String>>(text) else emptyList()
+            if (lines.size == 25 && ++full % 2 == 1) Json.encodeToString(lines.drop(1)) else inPortuguese(text)
+        }
+        val graph = server.graph(TranslatedField.SUBTITLE, automatic = true)
+        var lines = emptyList<String?>()
+        assertNull(graph.make(track(200)) { lines = it })
+        assertEquals(List(200) { "Line $it pt" }, lines)
+        assertEquals(8, full)
+        graph.end()
+    }
+
     @Test fun whatThePersonDeletesMeanwhileStaysDeleted() = runTest {
         val server = ModelServer(this)
         val graph = server.graph(TranslatedField.SUBTITLE, automatic = true)
@@ -181,6 +198,36 @@ class SubtitleTranslatorTest {
         assertEquals(25, seen.first().count { it != null })
         assertEquals(listOf("Line 25", "Line 26", "Line 27", "Line 28", "Line 29"), Json.decodeFromString<List<String>>(server.asked.last()))
         assertEquals(1, graph.db.translationHistory().page(limit = 10, offset = 0).size)
+        graph.end()
+    }
+
+    // why: SFW mode goes by the rating the entry was kept with, and the page that gives it can come after the lines did
+    @Test fun theStricterRatingOfTheWorkStaysWithWhatIsKept() = runTest {
+        val held = CompletableDeferred<Unit>()
+        val server = ModelServer(this)
+        server.reply = { text ->
+            if (server.asked.size == 2) {
+                held.complete(Unit)
+                awaitCancellation()
+            }
+            inPortuguese(text)
+        }
+        val graph = server.graph(TranslatedField.SUBTITLE, automatic = true)
+        val history = graph.db.translationHistory()
+        suspend fun kept() = history.page(limit = 10, offset = 0).single().contentRating
+        var rating: ContentRating? = ContentRating.SAFE
+        val text = track(30).copy(work = { WorkInfo(ContentType.VIDEO, rating = rating) })
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { graph.make(text) }
+        held.await()
+        assertEquals(ContentRating.SAFE, kept())
+        rating = ContentRating.EROTICA
+        job.cancel()
+        job.join()
+        assertEquals(ContentRating.EROTICA, kept())
+        // it goes on before its page is there
+        rating = ContentRating.SAFE
+        assertNull(graph.make(text))
+        assertEquals(ContentRating.EROTICA, kept())
         graph.end()
     }
 
