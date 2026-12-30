@@ -8,7 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -103,7 +103,7 @@ class DesktopDownloadHostTest {
             throw IOException("nothing there")
         }
         val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg.path, probe.path, threads.dispatcher)
-        val fetch = async(threads.dispatcher + RelayContext(relay) + SupervisorJob()) {
+        val fetch = CoroutineScope(threads.dispatcher + RelayContext(relay)).async {
             host.manifests.fetch("https://h.example/m.m3u8", emptyMap(), null, false, File(dir, "o.mkv").toOkioPath()) {}
         }
         withTimeout(10_000) { while (!File(dir, "proxy").exists()) delay(20) }
@@ -143,7 +143,7 @@ class DesktopDownloadHostTest {
         val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg = script.path, ioDispatcher = threads.dispatcher)
         repeat(30) {
             val failure = CompletableDeferred<Throwable?>()
-            val job = launch(threads.dispatcher + SupervisorJob()) {
+            val job = CoroutineScope(threads.dispatcher).launch {
                 host.mux("v".toPath(), "a".toPath(), File(dir, "out.mkv").toOkioPath())
                 failure.complete(null)
             }
