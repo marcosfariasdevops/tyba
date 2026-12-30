@@ -177,12 +177,13 @@ class TrackerImportScreenTest : UiTest() {
     @Test fun aSignInMadeWhileTheDialogIsNotOnScreenReadsNothingUntilItIs() = runComposeUiTest(900, 1200) {
         val graph = testGraph()
         val lists = ScriptedLists({ ReadLists.Ready(graph.newPipePreview()) })
-        dialog(graph, lists)
+        val viewModel = dialog(graph, lists)
         onNodeWithTag("lists-account-mal").performScrollTo().performClick()
         waitFor { shows("lists-go") }
         covered = true
         waitFor { !shows("lists-import-dialog") }
         signedIn(graph, TrackerService.MAL)
+        waitFor { TrackerService.MAL in viewModel.uiState.value.users }
         waitForIdle()
         assertTrue(lists.asked.isEmpty())
         covered = false

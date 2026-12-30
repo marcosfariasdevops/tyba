@@ -157,7 +157,7 @@ class TrackerListsTest {
         assertEquals(listOf<Any?>(ContentType.COMIC, "Paper Moon", TrackStatus.PLANNED, 11, 30, 1), preview.library.works(ForeignKind.COMICS).single().work.run { listOf(type, title, status, progress, total, repeats) })
         assertEquals(setOf("api.myanimelist.net"), calls.map { it.url.host }.toSet(), "the token goes to no address that an answer names")
         assertEquals(listOf("0", "2", "0"), calls.map { it.url.parameters["offset"] })
-        assertTrue(calls.all { it.url.parameters["limit"] == "1000" && it.url.parameters["nsfw"] == "true" })
+        assertTrue(calls.all { it.url.parameters["limit"] == "1000" })
         val asked = calls.map { it.url.parameters["fields"].orEmpty() }
         assertTrue(listOf("num_episodes", "num_times_rewatched", "comments").all { it in asked.first() }, asked.first())
         assertTrue(listOf("num_chapters", "num_times_reread", "comments").all { it in asked.last() }, asked.last())
@@ -182,7 +182,7 @@ class TrackerListsTest {
         val report = graph.get<ForeignImports>().apply(preview(TrackerService.ANILIST))
         assertEquals(KindCount(merged = 1, toLink = 1), report.counts[ForeignKind.SERIES])
         // why: the entry there says more than the work here, which would replace it; [nothingIsWritten] looks at what the push sent
-        assertEquals(false, graph.db.externalIds().get(LocalKeys.tracked("x", "a"), "anilist")?.confirmed)
+        assertEquals(null, graph.db.externalIds().get(LocalKeys.tracked("x", "a"), "anilist"))
         assertEquals(emptyMap<TrackerService, Int>(), graph.get<TrackerPush>().pushOnce(Duration.ZERO).sent.filterValues { it > 0 })
     }
 

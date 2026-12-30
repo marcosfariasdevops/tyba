@@ -49,6 +49,7 @@ class TrackerPushTest {
     private var duringAniList: suspend () -> Unit = {}
     private var failingWith: (String) -> Throwable? = { null }
     private var duringToken: suspend () -> Unit = {}
+    private var duringMalSave: suspend () -> Unit = {}
 
     private val library: TestGraph = testGraph(
         http = HttpClient(
@@ -67,7 +68,10 @@ class TrackerPushTest {
                         respond("""{"access_token":"new","refresh_token":"newr","expires_in":3600}""", HttpStatusCode.OK, json)
                     }
 
-                    req.url.encodedPath.endsWith("/my_list_status") -> respond("{}", malPatch, json)
+                    req.url.encodedPath.endsWith("/my_list_status") -> {
+                        duringMalSave()
+                        respond("{}", malPatch, json)
+                    }
 
                     else -> respond("", HttpStatusCode.NotFound)
                 }
@@ -219,6 +223,18 @@ class TrackerPushTest {
         calls.clear()
         push()
         assertTrue(calls.isEmpty())
+    }
+
+    @Test fun aTokenThatAnImportRenewedMeanwhileIsNotRenewedAgain() = runBlocking {
+        signIn(mal)
+        work("a")
+        link("a", "mal", "5")
+        malPatch = HttpStatusCode.Unauthorized
+        val renewed = TrackerAccount("new", "newr", now + 10 * 86_400_000L, "Ann", "cid")
+        duringMalSave = { library.prefs.set(trackerAccountPref(mal), renewed) }
+        assertEquals(emptySet(), push().failed)
+        assertEquals(renewed, library.prefs.prefValue(trackerAccountPref(mal)))
+        assertEquals(listOf("PATCH"), calls.map { it.method.value })
     }
 
     private fun refusing(mediaId: String, status: HttpStatusCode): (String) -> HttpStatusCode = { body -> if (body.contains("\"mediaId\":$mediaId,")) status else HttpStatusCode.OK }
