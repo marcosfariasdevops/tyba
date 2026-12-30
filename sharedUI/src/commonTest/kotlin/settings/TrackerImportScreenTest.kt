@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -80,9 +80,9 @@ class TrackerImportScreenTest : UiTest() {
             TestHost(graph, shell = testShell(expanded = true)) {
                 CompositionLocalProvider(LocalUriHandler provides browser) {
                     val imports = rememberFileImports(model) {}
-                    LaunchedEffect(Unit) { viewModel.open() }
+                    SideEffect(Unit) { imports.askLists() }
                     ForeignImportScreen(imports, viewModel = remember { ForeignImportViewModel(graph.get<ForeignImports>()) })
-                    TrackerImportScreen(imports, viewModel, { files += Unit }, { ids += it })
+                    TrackerImportScreen(imports, { files += Unit }, { ids += it }, viewModel)
                 }
             }
         }

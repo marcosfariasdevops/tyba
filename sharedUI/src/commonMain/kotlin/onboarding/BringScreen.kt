@@ -75,7 +75,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ForeignImportScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ImportKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerImportScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerImportViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerKeyScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.rememberFileImports
 import org.jetbrains.compose.resources.StringResource
@@ -141,7 +140,6 @@ internal fun BringScreen(page: FirstRunPage, modifier: Modifier = Modifier, pick
     }
     val brought by intro.brought.collectAsStateWithLifecycle()
     val choose = pick(imports::open)
-    val lists = koinViewModel<TrackerImportViewModel>()
     // why: the introduction covers the app's own pages, so the page of the Client ID shows in its place; saved, since its sign-in is in the browser
     var clientIdOf by rememberSaveable { mutableStateOf<String?>(null) }
     var pairing by rememberSaveable { mutableStateOf(false) }
@@ -163,12 +161,12 @@ internal fun BringScreen(page: FirstRunPage, modifier: Modifier = Modifier, pick
         Shortcuts(brought.done, !imports.busy) {
             when (it) {
                 Shortcut.PAIR -> pairing = true
-                Shortcut.TRACKERS -> lists.open()
+                Shortcut.TRACKERS -> imports.askLists()
                 else -> choose()
             }
         }
         ForeignImportScreen(imports)
-        TrackerImportScreen(imports, lists, choose) { clientIdOf = it.scheme }
+        TrackerImportScreen(imports, choose, { clientIdOf = it.scheme })
         brought.message?.let { Text(it, Modifier.testTag("bring-message"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
         Text(
             stringResource(if (Shortcut.RESTORE in brought.done) Res.string.onboarding_bring_restored else Res.string.onboarding_bring_note),

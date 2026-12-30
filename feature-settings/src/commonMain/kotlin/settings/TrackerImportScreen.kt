@@ -21,7 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,20 +68,28 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** What the person can do from each step of the dialog of [TrackerImportScreen]. */
 private class ListsActions(val fromAccount: (TrackerService) -> Unit, val connect: (TrackerService) -> Unit, val useFile: () -> Unit)
 
 /**
- * The dialog that imports the lists of a tracking service (docs/backup.md), from the choice to what was read, which goes to [imports] as an opened file
- * does. [onFile] asks for a file, and [onClientId] leads to where the person's own Client ID of a service is entered (ADR 0005).
+ * The dialog that imports the lists of a tracking service (docs/backup.md), from [FileImports.askLists] to what was read, which goes to [imports] as an opened
+ * file does. [onFile] asks for a file, and [onClientId] leads to where the person's own Client ID of a service is entered (ADR 0005).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun TrackerImportScreen(imports: FileImports, viewModel: TrackerImportViewModel, onFile: () -> Unit, onClientId: (TrackerService) -> Unit) {
+fun TrackerImportScreen(imports: FileImports, onFile: () -> Unit, onClientId: (TrackerService) -> Unit, viewModel: TrackerImportViewModel = koinViewModel()) {
+    val asked = imports.lists
+    SideEffect(asked) {
+        if (asked != null) {
+            if (asked.service == null) viewModel.open() else viewModel.fromAccount(asked.service)
+            imports.lists = null
+        }
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val browser = LocalUriHandler.current
-    LaunchedEffect(state.ready) {
+    SideEffect(state.ready) {
         state.ready?.let {
             imports.foreign = it
             viewModel.taken()

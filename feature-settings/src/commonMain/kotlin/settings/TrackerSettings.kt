@@ -76,7 +76,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.settingHint
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 
 // why: one row per tracker, signing in via the browser (ADR 0005).
 @Composable
@@ -147,15 +146,14 @@ private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: S
 fun TrackersSection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) {
     val notices = LocalNotices.current
     val nav = LocalShell.current.nav
-    val lists = koinViewModel<TrackerImportViewModel>()
     val imports = rememberFileImports(model) { if (!it.read) notices.show(it.words) }
     val picker = rememberFilePickerLauncher(type = FileKitType.File()) { file -> if (file != null) imports.open(file.name) { file.readBytes() } }
     // why: a file asked for here can turn out to be of any kind
     FileImportDialogs(imports, model, slots.mihonImport, slots.mihonNotImported)
     if (imports.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     ForeignImportScreen(imports, Modifier.padding(horizontal = GroupInset, vertical = Spacing.xs), onFindExtensions = { nav.openSettings(SettingsSection.AVAILABLE) }, onOpenToLink = { nav.openLibrary(LibrarySection.TO_LINK) })
-    TrackerImportScreen(imports, lists, { picker.launch() }, nav::openTrackerKey)
-    Section(SettingsSection.TRACKERS, shown) { TrackerRows(model, lists::fromAccount) }
+    TrackerImportScreen(imports, { picker.launch() }, nav::openTrackerKey)
+    Section(SettingsSection.TRACKERS, shown) { TrackerRows(model, imports::askLists) }
 }
 
 /** Feed & library › Tracking: automatic tracking and the score scale of each type, which hold with or without a tracker. */

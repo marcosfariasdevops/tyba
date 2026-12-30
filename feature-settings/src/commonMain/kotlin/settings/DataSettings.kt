@@ -131,7 +131,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import kotlin.io.encoding.Base64
 import kotlin.math.roundToInt
 import kotlin.time.Instant
@@ -159,7 +158,6 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val imports = rememberFileImports(model) { if (!it.read) notices.show(it.words) }
-    val lists = koinViewModel<TrackerImportViewModel>()
     // why: saved, since the picker of the file can outlast the page on Android
     var pickedGroup by rememberSaveable { mutableStateOf<Long?>(null) }
     val userGroups by remember { model.userGroups() }.collectAsStateWithLifecycle(null)
@@ -255,7 +253,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     if (section != SettingsSection.SUBSCRIPTIONS) {
         val nav = LocalShell.current.nav
         ForeignImportScreen(imports, Modifier.padding(horizontal = GroupInset, vertical = Spacing.xs), onFindExtensions = { nav.openSettings(SettingsSection.AVAILABLE) }, onOpenToLink = { nav.openLibrary(LibrarySection.TO_LINK) })
-        TrackerImportScreen(imports, lists, { importer.launch() }, nav::openTrackerKey)
+        TrackerImportScreen(imports, { importer.launch() }, nav::openTrackerKey)
     }
     if (section == SettingsSection.SUBSCRIPTIONS) {
         Section(SettingsSection.SUBSCRIPTIONS, shown) {
@@ -330,7 +328,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
             ActionRow(Setting.dataBackup, stringResource(SettingsRes.string.data_backup_action), !imports.busy) { pickingBackup = true }
             ActionRow(Setting.dataRestore, stringResource(SettingsRes.string.data_choose_file), !imports.busy) { restorePicker.launch() }
             ActionRow(Setting.dataImportApp, stringResource(SettingsRes.string.data_choose_file), !imports.busy) { importer.launch() }
-            ActionRow(Setting.dataImportTracker, stringResource(SettingsRes.string.import_action), !imports.busy, onClick = lists::open)
+            ActionRow(Setting.dataImportTracker, stringResource(SettingsRes.string.import_action), !imports.busy) { imports.askLists() }
             val last = lastValue?.toLongOrNull()?.let { stringResource(SettingsRes.string.data_last_backup, localizedDateTime(Instant.fromEpochMilliseconds(it), systemTimeZone(), TextLength.MEDIUM, TextLength.MEDIUM)) }
             ActionRow(
                 Setting.dataAuto,
