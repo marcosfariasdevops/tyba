@@ -588,6 +588,10 @@ class MetadataTranslatorTest {
         graph.prefs.set(AiEnabledPref, false)
         assertEquals(refused, histories.translateAgain(id))
         graph.prefs.set(AiEnabledPref, true)
+        // with nobody chosen for titles, not even who translated them before is asked
+        graph.get<TranslationProviders>().choose(null, listOf(TranslatedField.TITLE))
+        assertEquals(refused, histories.translateAgain(id))
+        graph.prefs.set(AiTitlesPref, AI_MODE_AUTO)
         graph.prefs.set(AiDailyLimitPref, "1")
         assertEquals(Retranslation.Failed(TranslationFailure.LIMIT), histories.translateAgain(id))
         assertEquals(1, model.asked.size)

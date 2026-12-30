@@ -61,7 +61,7 @@ class TranslationProvidersTest {
         assertEquals(emptyList(), graph.providers.saved.first())
         val id = graph.save(home.copy(name = " Home ", baseUrl = home.baseUrl + " "))
         val saved = graph.provider(id)
-        assertEquals(SavedProvider(id, "Home", home.baseUrl, "m1", translates = TranslatedField.entries.toSet()), saved)
+        assertEquals(SavedProvider(id, "Home", home.baseUrl, "m1", translates = TranslatedField.entries.toSet(), assists = true), saved)
         assertTrue(saved.ready)
         assertEquals(SecretFailure.STORE_FAILED, graph.providers.keyStoreProblem())
         assertEquals(ProviderSave.Refused(DraftProblem.KEY_NOT_STORED), graph.providers.save(cloud))

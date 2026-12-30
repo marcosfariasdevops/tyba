@@ -81,6 +81,8 @@ class AiAssistantTest {
         // with everything off the server that is still there answers what the person asks
         providers.choose(null)
         assertEquals("Home", graph.assistant.provider.first { it == "Home" })
+        // the screens that say where text goes name it
+        assertEquals(listOf("Home" to false), providers.saved.first().filter { it.assists }.map { it.name to it.inUse })
         graph.end()
     }
 

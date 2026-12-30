@@ -52,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import org.koin.dsl.module
 import kotlin.test.Test
@@ -258,6 +259,26 @@ class AiSettingsTest : UiTest() {
         assertEquals(setOf(TranslatedField.TITLE), providers.saved.value.first().translates)
     }
 
+    @Test fun everythingGoesToAnOutsideServiceOnlyWithThePermission() = runComposeUiTest(390, 1200) {
+        // its permission was taken back while it translated titles
+        val service = SavedProvider("p", "Router", "https://example.org/v1", "m1", external = true, translates = setOf(TranslatedField.TITLE))
+        val providers = FakeTranslationProviders(listOf(service), clock = { 7 })
+        val graph = translating()
+        graph.koin.loadModules(listOf(module { single<TranslationProviders> { providers } }))
+        show(graph)
+        waitFor("What to translate")
+        open("What to translate")
+        waitFor("Set who and when in one go")
+        open("Same for everything")
+        waitForIdle()
+        onNode(hasText("Apply to everything") and hasClickAction()).assertIsNotEnabled()
+        tile("p").performClick()
+        waitForIdle()
+        answer("Allow")
+        answer("Apply to everything")
+        waitUntil { providers.saved.value.single() == service.copy(allowedAtMillis = 7, translates = TranslatedField.entries.toSet()) }
+    }
+
     @Test fun eachProviderThatTranslatesHasARowOfItsOwn() = runComposeUiTest(390, 1400) {
         val graph = translating()
         val home = SavedProvider("h", "Home server", "http://127.0.0.1:11434/v1", "m1", translates = setOf(TranslatedField.TITLE), health = ProviderHealth(ProviderProblem.UNREACHABLE, 0))
@@ -271,6 +292,10 @@ class AiSettingsTest : UiTest() {
         onNode(hasText("Privacy and saved text") and hasText("Text goes to example.org")).assertExists()
         runBlocking { providers.choose(null) }
         waitFor("None is chosen. Pick one in What to translate")
+        onNode(hasText("Privacy and saved text") and hasText("Text goes nowhere now")).assertExists()
+        // a server may still be asked for the rules of a list
+        providers.saved.update { all -> all.map { it.copy(assists = it.id == "p") } }
+        waitUntilAtLeastOneExists(hasText("Privacy and saved text") and hasText("Text goes to example.org"), 5_000)
         onNode(hasText("What to translate") and hasText("Titles: off · Descriptions: off")).assertExists()
     }
 
