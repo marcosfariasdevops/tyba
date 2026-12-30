@@ -17,7 +17,7 @@ internal const val NEWPIPE_DB: String = "newpipe.db"
 private const val NEWPIPE_LAST_VERSION = 9L
 private val pipePipeVersions = 900L..999L
 
-private const val YOUTUBE_SERVICE = 0
+internal const val YOUTUBE_SERVICE: Int = 0
 
 public fun parseNewPipeJson(json: String): ParsedImport = readNewPipeJson(json).toParsed()
 

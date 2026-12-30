@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.groupModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
@@ -99,7 +100,14 @@ public interface BackupRepository {
 
     public suspend fun importOpml(xml: String): ImportResult
 
-    public suspend fun exportOpml(): String
+    /** The subscriptions as OPML, with the groups as folders; only those of [group] when one is given. */
+    public suspend fun exportOpml(group: Long? = null): String
+
+    /** The YouTube channels among the subscriptions, or among those of [group], as the `subscriptions.csv` of YouTube Takeout. */
+    public suspend fun exportYouTubeCsv(group: Long? = null): SubscriptionsExport
+
+    /** The YouTube channels among the subscriptions, or among those of [group], as NewPipe's subscription file. */
+    public suspend fun exportNewPipeJson(group: Long? = null): SubscriptionsExport
 
     /**
      * Opens a file the user picked, whatever its kind: a Mihon backup by its name (.tachibk, .proto.gz) or content, an encrypted Tyba backup by its header,
@@ -122,6 +130,9 @@ public interface BackupRepository {
 
     /** Merges the library of [preview] into the tracked works as [mapping] says, without loading any chapter list (docs/backup.md). */
     public suspend fun importMihon(preview: MihonPreview, mapping: MihonMapping): MihonImportResult
+
+    /** The saved comics as a Mihon backup (docs/backup.md), those of each status in the category that [listNames] names. */
+    public suspend fun exportMihon(listNames: Map<TrackStatus, String>): MihonExport
 }
 
 /**
@@ -242,7 +253,21 @@ internal class RoomBackupRepository(
 
     override suspend fun importOpml(xml: String): ImportResult = parseOpmlImport(xml).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
 
-    override suspend fun exportOpml(): String = groupModel(db).let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
+    override suspend fun exportOpml(group: Long?): String = groupModel(db).let { m -> writeOpml(m.of(group), m.groups.filter { group == null || it.id == group }, m::membersOf) }
+
+    override suspend fun exportYouTubeCsv(group: Long?): SubscriptionsExport = youtubeCsv(groupModel(db).of(group))
+
+    override suspend fun exportNewPipeJson(group: Long?): SubscriptionsExport = newPipeJson(groupModel(db).of(group))
+
+    private fun GroupedSubscriptions.of(group: Long?): List<Subscription> = if (group == null) subscriptions else membersOf(group)
+
+    override suspend fun exportMihon(listNames: Map<TrackStatus, String>): MihonExport {
+        val known = prefs.prefValue(MihonSourcesPref)
+        return withContext(defaultDispatcher) {
+            // why: one read transaction, so a sync batch between the table reads cannot mix states
+            db.useReaderConnection { tx -> tx.deferredTransaction { mihonExport(db, known, listNames, systemTimeZone()) } }
+        }
+    }
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = runCatchingExceptions {
         val works = withContext(defaultDispatcher) { readWorksBackup(name, bytes) }
@@ -400,6 +425,10 @@ internal class RoomBackupRepository(
                 }
             }
         }
+
+        // why: the ids of Kotatsu's sources are made here, so they name nothing in Mihon
+        val learned = if (preview.app == ForeignApp.KOTATSU) emptyList() else mihonSourcesOf(resolved, sourceNames)
+        if (learned.isNotEmpty()) prefs.set(MihonSourcesPref, prefs.prefValue(MihonSourcesPref).learned(learned))
 
         // why: only the rows are written; the next refresh round loads each followed series, so the import never waits on a source
         val followed = if (mapping.follow && resolved.isNotEmpty()) {

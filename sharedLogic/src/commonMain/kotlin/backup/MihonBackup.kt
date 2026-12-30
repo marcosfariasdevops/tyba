@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hostAllowed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.linkDomain
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import kotlinx.datetime.TimeZone
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -20,6 +21,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.protobuf.ProtoBuf
 import kotlinx.serialization.protobuf.ProtoNumber
 import okio.Buffer
+import okio.GzipSink
 import okio.GzipSource
 import okio.IOException
 import okio.buffer
@@ -32,6 +34,7 @@ internal val MIHON_MAX_BYTES: Int = minOf(64L * 1024 * 1024, maxMemoryBytes() / 
 /**
  * Mihon's `Backup` message, with the anime that Aniyomi and Anikku add to it: only the fields the import needs. An anime, its episodes and its
  * trackers have the field numbers of a manga's, so they are read as those.
+ * An export writes the same messages; a field that Mihon cannot read a message without is written also when it is empty.
  * The numbers are those of Aniyomi's format (Apache-2.0), https://github.com/aniyomiorg/aniyomi
  */
 @OptIn(ExperimentalSerializationApi::class)
@@ -90,7 +93,7 @@ internal class MManga(
 @Serializable
 internal class MChapter(
     @ProtoNumber(1) val url: String = "",
-    @ProtoNumber(2) val name: String = "",
+    @EncodeDefault @ProtoNumber(2) val name: String = "",
     @ProtoNumber(4) val read: Boolean = false,
     @ProtoNumber(6) val lastPageRead: Long = 0,
     @ProtoNumber(9) val chapterNumber: Float = 0f,
@@ -109,7 +112,7 @@ internal class MCategory(
 @Serializable
 internal class MTracking(
     @ProtoNumber(1) val syncId: Int = 0,
-    @ProtoNumber(2) val libraryId: Long = 0,
+    @EncodeDefault @ProtoNumber(2) val libraryId: Long = 0,
     @ProtoNumber(3) val mediaIdInt: Int = 0,
     @ProtoNumber(4) val trackingUrl: String = "",
     @ProtoNumber(5) val title: String = "",
@@ -170,6 +173,14 @@ internal fun decodeMihonBackup(bytes: ByteArray, maxBytes: Int = MIHON_MAX_BYTES
     } catch (e: IllegalArgumentException) {
         throw BackupRejected("Not a Mihon backup", e)
     }
+}
+
+/** [backup] as a Mihon `.tachibk`. */
+@OptIn(ExperimentalSerializationApi::class)
+internal fun encodeMihonBackup(backup: MBackup): ByteArray {
+    val out = Buffer()
+    GzipSink(out).buffer().use { it.write(ProtoBuf.encodeToByteArray(MBackup.serializer(), backup)) }
+    return out.readByteArray()
 }
 
 // why: other apps use these field numbers for something else, which must not refuse a library that reads fine
@@ -237,6 +248,8 @@ internal fun chapterPath(url: String): String {
     return path + query
 }
 
+private const val UNKNOWN_TRACKER = "mihon-tracker-"
+
 /** Tyba's tracker service name for a Mihon tracker id. */
 internal fun trackerService(syncId: Int): String = when (syncId) {
     1 -> "mal"
@@ -250,7 +263,23 @@ internal fun trackerService(syncId: Int): String = when (syncId) {
     9 -> "suwayomi"
     101 -> "simkl"
     102 -> "jellyfin"
-    else -> "mihon-tracker-$syncId"
+    else -> "$UNKNOWN_TRACKER$syncId"
+}
+
+private val knownTrackers = ((1..9) + listOf(101, 102)).associateBy(::trackerService)
+
+/** Mihon's id of the tracker [service], as [trackerService] names it; null for one it does not have. */
+internal fun trackerSyncId(service: String): Int? = knownTrackers[service] ?: service.takeIf { it.startsWith(UNKNOWN_TRACKER) }?.removePrefix(UNKNOWN_TRACKER)?.toIntOrNull()
+
+/** The page of the comic [remoteId] on the tracker, empty without an id and for a tracker whose addresses do not follow from it. */
+internal fun trackerPage(syncId: Int, remoteId: String): String = if (remoteId.isEmpty()) {
+    ""
+} else {
+    when (syncId) {
+        1 -> "https://myanimelist.net/manga/$remoteId"
+        2 -> "https://anilist.co/manga/$remoteId"
+        else -> ""
+    }
 }
 
 /** The external id scheme of a tracker (ADR 0006); null for trackers without a known one. */
@@ -280,6 +309,40 @@ internal fun trackerStatus(syncId: Int, status: Int): TrackStatus? = when (syncI
 
     else -> null
 }
+
+/** Mihon's code of [status] for a comic on MyAnimeList (1), AniList (2) and MangaUpdates (7), the other way round from [trackerStatus]; null for any other tracker. */
+internal fun trackerCode(syncId: Int, status: TrackStatus): Int? = when (syncId) {
+    1 -> when (status) {
+        TrackStatus.CURRENT -> 1
+        TrackStatus.COMPLETED -> 2
+        TrackStatus.PAUSED -> 3
+        TrackStatus.DROPPED -> 4
+        TrackStatus.PLANNED -> 6
+        TrackStatus.REPEATING -> 7
+    }
+
+    2 -> when (status) {
+        TrackStatus.CURRENT -> 1
+        TrackStatus.COMPLETED -> 2
+        TrackStatus.PAUSED -> 3
+        TrackStatus.DROPPED -> 4
+        TrackStatus.PLANNED -> 5
+        TrackStatus.REPEATING -> 6
+    }
+
+    7 -> when (status) {
+        TrackStatus.CURRENT, TrackStatus.REPEATING -> 0
+        TrackStatus.PLANNED -> 1
+        TrackStatus.COMPLETED -> 2
+        TrackStatus.DROPPED -> 3
+        TrackStatus.PAUSED -> 4
+    }
+
+    else -> null
+}
+
+/** [points], a score on Tyba's 1..100 scale, as Mihon keeps it for the tracker, the other way round from [trackerScore]. */
+internal fun trackerPoints(syncId: Int, points: Int): Float = if (syncId == 2) points.toFloat() else points / 10f
 
 /** A Mihon score on Tyba's 1..100 scale; null for no score, NaN or infinity. */
 internal fun trackerScore(syncId: Int, score: Float): Int? {
