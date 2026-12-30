@@ -36,13 +36,13 @@ public class TestThreads(threads: Int = 8) : AutoCloseable {
 
 /** [pool], where a coroutine that comes back once it is closed is cancelled and ends elsewhere: the JVM's pool does so, and Kotlin/Native's throws, which ends the process. */
 @OptIn(ExperimentalCoroutinesApi::class)
-private class OwnedDispatcher(private val pool: CloseableCoroutineDispatcher) : CoroutineDispatcher() {
+private class OwnedDispatcher(private val pool: CloseableCoroutineDispatcher, private val elsewhere: CoroutineDispatcher = Dispatchers.Default) : CoroutineDispatcher() {
     override fun dispatch(context: CoroutineContext, block: Runnable) {
         try {
             pool.dispatch(context, block)
         } catch (closed: IllegalStateException) {
             context.cancel(CancellationException("The test's threads are closed", closed))
-            Dispatchers.Default.dispatch(context, block)
+            elsewhere.dispatch(context, block)
         }
     }
 }
