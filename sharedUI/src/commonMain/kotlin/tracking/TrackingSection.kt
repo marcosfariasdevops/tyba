@@ -544,7 +544,7 @@ private class ListActions(val pinned: Boolean, val onPin: (Boolean) -> Unit, val
 private enum class ViewPlace { BAR, CHIPS, OVERFLOW }
 
 /** The layout of a list of works, [density], in the [width] they have now, with where it is changed and what a pick does. */
-// why: the width is read where the options are, so a pane that opens or is dragged does not draw the whole page again at every step
+// why: the width is read where the button and its options are, so a pane that opens or is dragged does not draw the whole page again at every step
 private class WorksView(val density: FeedDensity, val width: () -> Dp, val place: ViewPlace, val onSet: (FeedDensity) -> Unit)
 
 @Composable
