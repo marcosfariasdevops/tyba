@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
@@ -13,7 +14,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toQueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.wireJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -32,6 +35,16 @@ class ItemRowTest {
             "wire" to item.toWire(),
         )
         for ((name, row) in rows) assertEquals(item, row.toPlayItem(), name)
+    }
+
+    @Test fun anItemKeepsItsKindOnItsWayToAnotherDevice() = ItemKind.entries.forEach { kind ->
+        val sent = wireJson.encodeToString(WireItem.serializer(), item.copy(kind = kind).toWire())
+        assertEquals(kind, wireJson.decodeFromString(WireItem.serializer(), sent).toPlayItem().kind)
+    }
+
+    @Test fun anItemFromADeviceThatSendsNoKindIsMedia() {
+        val sent = """{"source":"rss","itemId":"i1","type":"VIDEO","title":"T","url":"http://u"}"""
+        assertEquals(ItemKind.MEDIA, wireJson.decodeFromString(WireItem.serializer(), sent).toPlayItem().kind)
     }
 
     @Test fun aComicHistoryRowHasNoDuration() {

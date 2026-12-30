@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.markedBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.PlaybackAsk
@@ -689,7 +690,7 @@ public class PlayerController internal constructor(
             apply(s, source, playWhenLoaded)
             entry = if (r.partIndex == null && r.detail?.parts.isNullOrEmpty()) r.detail?.item?.entry ?: item.entry else null
             // why: history rows store the entry of the item; a source may name it in detail() only
-            val shown = if (entry != null && item.entry == null) item.copy(entry = entry) else item
+            val shown = item.markedBy(r.detail).let { if (entry != null && it.entry == null) it.copy(entry = entry) else it }
             failedStart = null
             _nowPlaying.value = NowPlaying(
                 item = shown, loading = false, error = null, errorCause = null, detail = r.detail, streams = streams, live = p.live,
@@ -745,7 +746,7 @@ public class PlayerController internal constructor(
         }
         val np = _nowPlaying.value ?: return
         val entry = detail.item.entry ?: np.item.entry
-        val shown = np.item.copy(entry = entry)
+        val shown = np.item.markedBy(detail).copy(entry = entry)
         _nowPlaying.value = np.copy(item = shown, detail = detail, entryRef = entry)
         updateNavigation()
         entry?.let { loadEntries(shown, it) }
