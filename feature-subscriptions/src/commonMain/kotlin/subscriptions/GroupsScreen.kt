@@ -245,6 +245,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -788,7 +789,7 @@ fun GroupEditor(
                         Row(Modifier.fillMaxWidth().padding(end = Spacing.gutter), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { SectionHeader(stringResource(CoreRes.string.groups_channels)) }
                             Text(
-                                stringResource(SubscriptionsRes.string.groups_selected_count, members.count { it.key !in hidden }),
+                                pluralStringResource(SubscriptionsRes.plurals.groups_selected_count, members.count { it.key !in hidden }, members.count { it.key !in hidden }),
                                 Modifier.testTag("selected-count"),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

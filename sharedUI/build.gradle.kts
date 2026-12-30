@@ -172,6 +172,12 @@ tasks.withType<Test>().named { it.startsWith("recordScreenshots") }.configureEac
 }
 val verifyScreenshots = screenshotTasks("verifyScreenshots", "verify")
 
+// why: a translation's words are longer than the goldens' English ones, so the same scenes are also laid out in Portuguese on a phone,
+// where a line is shortest. Nothing is compared to a picture: LayoutCheck reads the text on screen
+val verifyLayoutPt = screenshotPart("verifyLayoutPt", "verify") { includeTestsMatching("*.screenshots.*") }
+verifyLayoutPt.configure { systemProperty("layout.language", "pt-BR") }
+verifyScreenshots.configure { dependsOn(verifyLayoutPt) }
+
 // why: the captures the home page and the README show (docs/site.md). Every release records them from its own code (release.yml), in each
 // of the page's languages, so the language is the JVM's
 val captures = mapOf("en" to "US", "pt" to "BR", "zh" to "CN").mapValues { (language, country) ->

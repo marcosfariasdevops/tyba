@@ -187,6 +187,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volumes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.work_sources_all
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 // why: docs/library.md, a series' volumes or seasons are a row of covers over the chosen one's entries, all on the page's margin at every width
@@ -256,6 +257,10 @@ class ShelfWords(
 private val SHELF_COVER = 72.dp
 private val WIDE_SHELF_COVER = 88.dp
 
+/** A tile is as wide as its cover and holds its name under it, so the cover grows with the font, up to half again, for "Season 1" to stay whole. */
+@Composable
+private fun grown(cover: Dp): Dp = cover * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
 /** The least width of an episode's card in a grid, with the room around it. */
 private val EPISODE_CELL = 250.dp
 
@@ -301,14 +306,15 @@ class VolumeActions(val download: (Volume) -> Unit, val show: ((VolumeDialog) ->
 @Composable
 fun VolumeShelfSkeleton(modifier: Modifier = Modifier, cover: Dp = SHELF_COVER, inset: Dp = LocalGridMargin.current) {
     val type = MaterialTheme.typography
+    val width = grown(cover)
     LazyRow(
         modifier.testTag("volume-shelf-skeleton").fillMaxWidth().clearAndSetSemantics {},
         contentPadding = PaddingValues(horizontal = (inset - Spacing.sm).coerceAtLeast(0.dp), vertical = Spacing.sm),
         userScrollEnabled = false,
     ) {
         items(4) {
-            Column(Modifier.width(cover + Spacing.sm * 2).padding(Spacing.sm)) {
-                ThumbnailSkeleton(Modifier.width(cover), MaterialTheme.shapes.small, CardShape.PORTRAIT.aspect)
+            Column(Modifier.width(width + Spacing.sm * 2).padding(Spacing.sm)) {
+                ThumbnailSkeleton(Modifier.width(width), MaterialTheme.shapes.small, CardShape.PORTRAIT.aspect)
                 SkeletonLines(type.labelLarge, Modifier.padding(top = Spacing.xs), 1f)
                 SkeletonLines(type.bodySmall, Modifier, 0.6f)
             }
@@ -373,7 +379,7 @@ private fun VolumeShelf(b: SeriesBody, st: ShelfState, layout: GridLayout, actio
     // why: it opens with what comes before the chosen one in view, as finished volumes do; a narrow phone holds three covers
     val start = (chosen - 2).coerceAtLeast(0)
     val state = rememberLazyListState(start)
-    val cover = shelfCover(layout)
+    val cover = grown(shelfCover(layout))
     // why: the volume to read is known only after the shelf shows, and the list picks one far away; a tap on a volume in view moves nothing
     LaunchedEffect(chosen) {
         val shown = state.layoutInfo
@@ -488,9 +494,10 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
             Modifier.padding(top = Spacing.xs),
             style = MaterialTheme.typography.labelLarge,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            // why: a tile is as narrow as its cover, where "Season 1" in a longer language or a larger font takes two lines
+            maxLines = 2,
         )
-        state.label?.takeUnless { blurred }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        state.label?.takeUnless { blurred }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
     if (viewing && !blurred) CoverViewer(own?.let { keptImageModel(context, it) } ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
 }
@@ -664,7 +671,7 @@ class SelectionActions(val finish: (Boolean) -> Unit, val download: (() -> Unit)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChapterSelectionBar(words: ShelfWords, count: Int, onClear: () -> Unit, actions: SelectionActions) = TopAppBar(
-    title = { Text(stringResource(CoreRes.string.series_selected, count), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    title = { Text(pluralStringResource(CoreRes.plurals.series_selected, count, count), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     modifier = Modifier.testTag("chapter-selection"),
     navigationIcon = { IconAction(Icons.Default.Close, stringResource(CoreRes.string.series_selection_clear), onClear) },
     actions = {
