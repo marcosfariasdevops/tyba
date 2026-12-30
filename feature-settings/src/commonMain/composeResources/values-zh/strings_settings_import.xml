@@ -12,7 +12,6 @@
     <string name="import_lists_account">从你的账号</string>
     <string name="import_lists_connect_first">请先连接</string>
     <string name="import_lists_file">从文件</string>
-    <string name="import_lists_file_anilist">你在其设置中下载的数据</string>
     <string name="import_lists_file_mal">你在其网站上导出的列表</string>
     <string name="import_lists_connect">连接 %1$s 以读取你的列表</string>
     <string name="import_lists_connect_id">第一次需要在其网站上创建你自己的 ID。Tyba 会说明方法，然后回到这里。</string>

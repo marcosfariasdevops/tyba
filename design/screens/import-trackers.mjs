@@ -3,7 +3,7 @@ import { sectionList } from "./sections.mjs";
 
 const USER = "marina";
 const WAYS = [
-  ["AniList", `Signed in as ${USER}`, "The data you download in its settings"],
+  ["AniList", `Signed in as ${USER}`],
   ["MyAnimeList", "Connect it first", "The list you export on its site"],
 ];
 const KINDS = [
@@ -51,7 +51,7 @@ export function importTrackers(H) {
       ["Create backup", "Pick what goes in the file: titles, history, playlists, extensions and settings", "Back up"],
       ["Restore backup", "Pick a backup file, then what to restore from it", "Choose file"],
       ["Import from another app", "NewPipe, FreeTube, YouTube Takeout, Mihon or OPML. See what a file holds before it is added", "Choose file"],
-      ["Import from a tracking service", "Your AniList or MyAnimeList lists, from your account or a file", "Import"],
+      ["Import from a tracking service", "Your AniList or MyAnimeList lists, from your account, or a MyAnimeList file", "Import"],
       ["Automatic backup", "Off. Choose a folder to keep recent backups in it.", "Choose folder"],
     ]);
   const trackers = (p, x, y, w) => {
@@ -132,16 +132,15 @@ export function importTrackers(H) {
 
   const STATES = {
     choose(f, phone) {
-      const [d, w, top] = dialog(f, phone, phone ? 540 : 500, "Import your lists");
+      const [d, w, top] = dialog(f, phone, phone ? 470 : 430, "Import your lists");
       let y = note(d, "The import reads your lists once and sends nothing. It is not a sync: what changes there later does not come by itself.", w, top + 16);
       WAYS.forEach(([name, account, file]) => {
         head(d, name, 20, y);
         y += 28;
-        [
-          ["person", "From your account", account],
-          ["file", "From a file", file],
-        ].forEach(([icon, t, s], i) => {
-          const c = H.box(d, `${name}/${t}`, 16, y, w - 32, 68, "surfaceContainerHighest", corners(i, 2));
+        const ways = [["person", "From your account", account]];
+        if (file) ways.push(["file", "From a file", file]);
+        ways.forEach(([icon, t, s], i) => {
+          const c = H.box(d, `${name}/${t}`, 16, y, w - 32, 68, "surfaceContainerHighest", corners(i, ways.length));
           H.icon(c, icon, 16, 22, 24, "primary");
           H.text(c, t, 56, 12, 16, 500, "onSurface", { lh: 24 });
           H.text(c, s, 56, 36, 14, 400, "onSurfaceVariant", { lh: 20 });
@@ -183,13 +182,13 @@ export function importTrackers(H) {
       outlined(d, "Find extensions", w - 312, y, 144);
     },
     failed(f, phone) {
-      const [d, w, top] = dialog(f, phone, phone ? 212 : 192, "Import from AniList");
-      const y = note(d, "AniList did not answer, so its lists could not be read. Nothing was added.", w, top + 20, "error");
+      const [d, w, top] = dialog(f, phone, phone ? 212 : 192, "Import from MyAnimeList");
+      const y = note(d, "MyAnimeList did not answer, so its lists could not be read. Nothing was added.", w, top + 20, "error");
       buttons(d, w, y + 8, "Use a file", "Try again");
     },
     "signed out"(f, phone) {
-      const [d, w, top] = dialog(f, phone, phone ? 212 : 192, "Import from AniList");
-      const y = note(d, "AniList signed Tyba out, so its lists could not be read. Nothing was added.", w, top + 20, "error");
+      const [d, w, top] = dialog(f, phone, phone ? 212 : 192, "Import from MyAnimeList");
+      const y = note(d, "MyAnimeList signed Tyba out, so its lists could not be read. Nothing was added.", w, top + 20, "error");
       buttons(d, w, y + 8, "Use a file", "Connect again");
     },
   };

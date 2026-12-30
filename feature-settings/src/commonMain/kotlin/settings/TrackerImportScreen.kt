@@ -41,7 +41,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_lists_con
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_lists_empty
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_lists_failed
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_lists_file
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_lists_file_anilist
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_lists_file_free
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_lists_file_mal
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_lists_next
@@ -136,9 +135,9 @@ private val ListsStep.service: TrackerService? get() = when (this) {
     is ListsStep.Empty -> service
 }
 
-/** Where a file of each service comes from. */
-private val TrackerService.fileHint: StringResource get() = when (this) {
-    TrackerService.ANILIST -> SettingsRes.string.import_lists_file_anilist
+/** Where the file of a service comes from; null for one whose file the app does not read ([hasListFile]). */
+private val TrackerService.fileHint: StringResource? get() = when (this) {
+    TrackerService.ANILIST -> null
     TrackerService.MAL -> SettingsRes.string.import_lists_file_mal
 }
 
@@ -161,7 +160,7 @@ private fun Choose(users: Map<TrackerService, String>, actions: ListsActions) {
                 Tile(
                     stringResource(SettingsRes.string.import_lists_file),
                     Modifier.clickable(role = Role.Button, onClick = actions.useFile).testTag("lists-file-${service.scheme}"),
-                    stringResource(service.fileHint),
+                    service.fileHint?.let { stringResource(it) },
                     leading = { Icon(Icons.AutoMirrored.Outlined.Article, null, tint = MaterialTheme.colorScheme.primary) },
                     trailing = { OpensIcon() },
                 )

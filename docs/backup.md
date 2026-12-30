@@ -164,7 +164,7 @@ flowchart TD
 - **AniList:** `MediaListCollection` in parts of 500, by the user's id. An entry on more than one list counts once, and one hidden from the lists of its status is found on the user's own. It brings the MyAnimeList id that AniList has for it, so a work saved with either is found. A saved work found by its MyAnimeList id is not linked to AniList by this: the link would be pushed, and the state here would replace the entry there.
 - **MyAnimeList:** `/users/@me/animelist` and `mangalist`, 1,000 at a time, counted here: the address of the next page in a reply is not followed, since the request carries the token.
 - **Token:** a refused one is renewed once, unless the push renewed it meanwhile; a service that gives no new one signs the user out, as for the push.
-- The works of an account have the ids that the service's file gives them, so an account after a file, or the other way round, adds nothing twice.
+- The works of a MyAnimeList account have the ids that its file gives them, so an account after a file, or the other way round, adds nothing twice.
 
 ## Importing a Mihon backup
 - The app reads a Mihon `.tachibk` file (gzip protobuf), told by its name or its content, with its own reader; unknown fields are skipped and a file over 64 MiB unpacked (less where memory is small: an eighth of the heap) is refused.

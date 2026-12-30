@@ -10,7 +10,7 @@
     <string name="data_import_app">从其他应用导入</string>
     <string name="data_import_app_hint">NewPipe、LibreTube、FreeTube、YouTube Takeout、AntennaPod、Mihon、Aniyomi、Kotatsu、MyAnimeList 或 OPML。添加前先查看文件内容</string>
     <string name="data_import_tracker">从追踪服务导入</string>
-    <string name="data_import_tracker_hint">你的 AniList 或 MyAnimeList 列表，从账号或文件导入</string>
+    <string name="data_import_tracker_hint">你的 AniList 或 MyAnimeList 列表，从账号或 MyAnimeList 文件导入</string>
     <string name="data_auto">自动备份</string>
     <string name="data_section_subscriptions">订阅</string>
     <string name="data_section_backup">备份</string>

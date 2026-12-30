@@ -12,7 +12,6 @@
     <string name="import_lists_account">From your account</string>
     <string name="import_lists_connect_first">Connect it first</string>
     <string name="import_lists_file">From a file</string>
-    <string name="import_lists_file_anilist">The data you download in its settings</string>
     <string name="import_lists_file_mal">The list you export on its site</string>
     <string name="import_lists_connect">Connect %1$s to read your lists</string>
     <string name="import_lists_connect_id">The first time takes an ID of your own, made on its site. Tyba shows how, then comes back here.</string>
