@@ -133,17 +133,6 @@ The screen is `ForeignImportScreen` over `ForeignImportViewModel` (`feature-sett
   - the queue gets the items it lacks at its end, and what plays now stays;
   - a series or comic of a list of works (`ForeignWork`) joins the tracked work with one of its catalogue ids, which takes a score and dates only where it has none. Any other goes to [To link](library.md#works-that-wait-for-a-source); no extension is asked while the file is imported.
 - Playlists, the queue, works, history and progress are one transaction; the subscriptions follow it, since they start a refresh.
-
-### Importing the lists of a tracking service
-`TrackerLists.read(service)` reads the anime and manga lists of the signed-in account ([ADR 0005](adr/0005-opt-in-integrations.md)) into a `ForeignPreview`, and from there the import is that of a file: the same kinds, `apply` and report. It runs only when the user asks, once each time, and writes nothing on the service.
-
-`TrackerImportScreen` over `TrackerImportViewModel` (`feature-settings`) is the dialog before that preview. Settings > Backup > *Import from a tracking service* and the introduction open it on the choice: each service, from its account, or from a file where a format is known (`hasListFile`). The row under a signed-in service in Settings > Trackers goes straight to its account. Without a sign-in it says what one takes and starts, leads to the [Client ID](extensions.md#opt-in-integrations) or the browser, and goes on once the account is there. A service that could not be asked, or that ended the sign-in, is told with a way to try again.
-
-- **What comes:** id, title, status, score, entries done and in all, times repeated, dates and notes, as from a MyAnimeList file; a day known in part is none. Adult and private entries come too, since the lists are the user's own.
-- **AniList:** `MediaListCollection` in parts of 500, by the user's id. An entry on more than one list counts once, and one hidden from the lists of its status is found on the user's own. It brings the MyAnimeList id that AniList has for it, so a work saved with either is found.
-- **MyAnimeList:** `/users/@me/animelist` and `mangalist`, 1,000 at a time, counted here: the address of the next page in a reply is not followed, since the request carries the token.
-- **Token:** a refused one is renewed once, unless the push renewed it meanwhile; a service that gives no new one signs the user out, as for the push.
-- The works of an account have the ids that the service's file gives them, so an account after a file, or the other way round, adds nothing twice.
 - **Report** (`ForeignReport`): imported, merged, skipped and to link for each kind, which add up to the preview, and each skipped entry with its reason: `NO_SOURCE`, `NOT_RECOGNISED`, `FAILED` or `KEPT_HERE`. Applying the same preview again after installing an extension brings in what waited for it.
 - **Limits:** a text, or a zip entry read as one, has at most what a Mihon backup may unpack to; a SQLite database at most 256 MB, on the disk (`ImportFile`). A gzip of any format is unpacked first, up to the same limit as a text, and a damaged one is refused.
 - **A new format** is an `ImportFormat` in `ImportFormats.kt` (`recognises` and `read`, which gives a `ForeignLibrary`) and its line in `importFormats`; it touches no table and calls no extension.
@@ -165,6 +154,17 @@ flowchart TD
     S --> R["ForeignReport"]
     R -->|"Try again, after installing what needs names"| M
 ```
+
+### Importing the lists of a tracking service
+`TrackerLists.read(service)` reads the anime and manga lists of the signed-in account ([ADR 0005](adr/0005-opt-in-integrations.md)) into a `ForeignPreview`, and from there the import is that of a file: the same kinds, `apply` and report. It runs only when the user asks, once each time, and writes nothing on the service.
+
+`TrackerImportScreen` over `TrackerImportViewModel` (`feature-settings`) is the dialog before that preview. Settings > Backup > *Import from a tracking service* and the introduction open it on the choice: each service, from its account, or from a file where a format is known (`hasListFile`). The row under a signed-in service in Settings > Trackers goes straight to its account. Without a sign-in it says what one takes and starts, leads to the [Client ID](extensions.md#opt-in-integrations) or the browser, and goes on once the account is there. A service that could not be asked, or that ended the sign-in, is told with a way to try again.
+
+- **What comes:** id, title, status, score, entries done and in all, times repeated, dates and notes, as from a MyAnimeList file; a day known in part is none. Adult and private entries come too, since the lists are the user's own.
+- **AniList:** `MediaListCollection` in parts of 500, by the user's id. An entry on more than one list counts once, and one hidden from the lists of its status is found on the user's own. It brings the MyAnimeList id that AniList has for it, so a work saved with either is found. An id that a saved work gets this way stays unconfirmed: a confirmed one is pushed, and the state here would replace the entry on AniList.
+- **MyAnimeList:** `/users/@me/animelist` and `mangalist`, 1,000 at a time, counted here: the address of the next page in a reply is not followed, since the request carries the token.
+- **Token:** a refused one is renewed once, unless the push renewed it meanwhile; a service that gives no new one signs the user out, as for the push.
+- The works of an account have the ids that the service's file gives them, so an account after a file, or the other way round, adds nothing twice.
 
 ## Importing a Mihon backup
 - The app reads a Mihon `.tachibk` file (gzip protobuf), told by its name or its content, with its own reader; unknown fields are skipped and a file over 64 MiB unpacked (less where memory is small: an eighth of the heap) is refused.

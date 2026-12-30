@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Where the dialog that imports the lists of a tracking service is, until what it read is a preview like that of a file. */
@@ -61,6 +62,7 @@ class TrackerImportViewModel(private val lists: TrackerLists, private val prefs:
     private data class Dialog(val step: ListsStep? = null, val ready: ForeignPreview? = null)
 
     private val dialog = MutableStateFlow(Dialog())
+    private val shown = MutableStateFlow(false)
     private var running: Job? = null
 
     private val accounts = combine(TrackerService.entries.map { prefs.pref(trackerAccountPref(it)) }) { all ->
@@ -70,6 +72,11 @@ class TrackerImportViewModel(private val lists: TrackerLists, private val prefs:
     val uiState: StateFlow<TrackerImportUiState> = combine(dialog, accounts, signIns.current) { dialog, users, signIn ->
         TrackerImportUiState(dialog.step, users, signingIn = signIn?.takeIf { !it.failed }?.service, signInFailed = signIn?.takeIf { it.failed }?.service, ready = dialog.ready)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, TrackerImportUiState())
+
+    /** Whether the dialog is on screen, which it is not while the page of the Client ID covers it. */
+    fun shown(on: Boolean) {
+        shown.value = on
+    }
 
     /** Opens the dialog on the choice. */
     fun open() = show(ListsStep.Choose)
@@ -125,11 +132,12 @@ class TrackerImportViewModel(private val lists: TrackerLists, private val prefs:
         val account = prefs.pref(trackerAccountPref(service))
         account.first()?.takeUnless { it.needsLogin }?.let { return it }
         dialog.value = Dialog(ListsStep.Connect(service, refused))
-        return account.filterNotNull().first { !it.needsLogin }
+        // why: a sign-in made later for something else must not read the lists behind the person's back
+        return combine(account, shown) { now, shown -> now?.takeIf { shown && !it.needsLogin } }.filterNotNull().first()
     }
 
-    private fun progress(kind: ForeignKind, works: Int) {
-        val step = dialog.value.step as? ListsStep.Reading ?: return
-        dialog.value = Dialog(step.copy(read = step.read + (kind to works)))
+    private fun progress(kind: ForeignKind, works: Int) = dialog.update { now ->
+        val step = now.step as? ListsStep.Reading ?: return@update now
+        Dialog(step.copy(read = step.read + (kind to works)))
     }
 }

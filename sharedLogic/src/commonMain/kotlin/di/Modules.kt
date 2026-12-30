@@ -237,7 +237,7 @@ public val repositoryModule: Module get() = module {
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<ToLinkRepository> { RoomToLinkRepository(get(), get(Clock), get(), get(), get(), get(DefaultDispatcher)) }
     single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get(), get(), get(), get(), get(), get()) }
-    single<TrackerLists> { AccountLists(get(), get()) }
+    single<TrackerLists> { AccountLists(get(), get(), get(DefaultDispatcher)) }
     single<ForeignImports> { RoomForeignImports(get(), get(Clock), get(), get(), get(), get(DefaultDispatcher)) }
     single { RefreshState() }
     single {

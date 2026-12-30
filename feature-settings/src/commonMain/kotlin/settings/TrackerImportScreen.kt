@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -86,6 +87,10 @@ fun TrackerImportScreen(imports: FileImports, onFile: () -> Unit, onClientId: (T
             if (asked.service == null) viewModel.open() else viewModel.fromAccount(asked.service)
             imports.lists = null
         }
+    }
+    DisposableEffect(viewModel) {
+        viewModel.shown(true)
+        onDispose { viewModel.shown(false) }
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val browser = LocalUriHandler.current

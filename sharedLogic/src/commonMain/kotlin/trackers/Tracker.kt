@@ -1,6 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 
 /** What tyba asks of a tracker (ADR 0005, ADR 0027). The one place that knows a service's login, addresses and formats is the class behind this. */
@@ -57,5 +61,10 @@ internal class Trackers(http: HttpClient, clock: () -> Long) {
         }
     }
 
+    private val renewals = TrackerService.entries.associateWith { Mutex() }
+
     operator fun get(service: TrackerService): Tracker = byService.getValue(service)
+
+    /** Runs [block], which renews the token of [service] and stores it, whole and with no other renewal beside it: a service takes a refresh token only once. */
+    suspend fun <T> renewing(service: TrackerService, block: suspend () -> T): T = renewals.getValue(service).withLock { withContext(NonCancellable) { block() } }
 }

@@ -47,8 +47,10 @@ internal class SavedImport(val row: TrackedWork, val old: TrackedWork?, val mark
 /**
  * Saves [work] as the series [key], in the caller's transaction. A series saved already keeps what it has: only its tags are added to, and a
  * score or a date it lacks filled. The caller ends with [recountImported], since the marks count as progress.
+ *
+ * [picked] is false where the series was found by another id of the work and nobody chose it: an id it lacks is then kept unconfirmed.
  */
-internal suspend fun saveImported(db: TybaDatabase, key: WorkKey, work: ImportedWork, now: Long): SavedImport {
+internal suspend fun saveImported(db: TybaDatabase, key: WorkKey, work: ImportedWork, now: Long, picked: Boolean = true): SavedImport {
     val home = db.workSources().homeKey(key.source, key.seriesId)
     val old = db.tracked().get(home.source, home.seriesId)
     val row = if (old == null) {
@@ -68,7 +70,12 @@ internal suspend fun saveImported(db: TybaDatabase, key: WorkKey, work: Imported
 
     val localKey = LocalKeys.tracked(home.source, home.seriesId)
     val linked = db.externalIds().of(localKey).associate { it.scheme to it.id }
-    val ids = work.ids.filterKeys { it !in linked }.map { (scheme, id) -> ExternalId(localKey, scheme, id, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = now) }
+    val recorded = work.records.map { it.service }.toSet()
+    val ids = work.ids.filterKeys { it !in linked }.map { (scheme, id) ->
+        // why: a confirmed id is pushed (ADR 0005), and with no record of the service's own entry the push would put the state here over it
+        val confirmed = picked || scheme in recorded
+        ExternalId(localKey, scheme, id, if (confirmed) ExternalIdOrigin.USER else ExternalIdOrigin.SERVICE, confirmed, updatedAtMillis = now)
+    }
     ids.forEach { db.externalIds().put(it) }
 
     // why: a record of another title than the one the work is linked to would be sent to that one

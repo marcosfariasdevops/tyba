@@ -118,24 +118,27 @@ internal class MalClient(
 
     /** The list of the user [token] belongs to, anime or (for [comic]) manga; [onRead] gets how many so far. */
     suspend fun list(token: String, comic: Boolean, onRead: (Int) -> Unit): List<TrackerListed> {
-        val found = mutableListOf<TrackerListed>()
+        val found = LinkedHashMap<String, TrackerListed>()
+        var rows = 0
         while (true) {
             val text = authed {
                 http.get("$api/users/@me/${kind(comic)}list") {
                     parameter("fields", if (comic) MANGA_FIELDS else ANIME_FIELDS)
                     parameter("limit", LIST_PAGE)
                     // why: counted here and not taken from the address of the next page, which would send the token wherever a reply says
-                    parameter("offset", found.size)
+                    parameter("offset", rows)
                     // why: without it MyAnimeList leaves adult works out of the user's own list
                     parameter("nsfw", true)
                     header(HttpHeaders.Authorization, "Bearer $token")
                 }.bodyAsText()
             }
             val page = Json.parseToJsonElement(text).jsonObject
-            val rows = page["data"] as? JsonArray ?: JsonArray(emptyList())
-            rows.mapTo(found) { listed(it.jsonObject.getValue("node").jsonObject, it.jsonObject["list_status"] as? JsonObject, comic) }
+            val part = page["data"] as? JsonArray ?: JsonArray(emptyList())
+            rows += part.size
+            // why: a list that changes between two pages can give a title again
+            for (row in part) row.jsonObject.let { found.getOrPut(it.getValue("node").jsonObject.getValue("id").jsonPrimitive.content) { listed(it.getValue("node").jsonObject, it["list_status"] as? JsonObject, comic) } }
             onRead(found.size)
-            if (rows.isEmpty() || (page["paging"] as? JsonObject).text("next") == null) return found
+            if (part.isEmpty() || (page["paging"] as? JsonObject).text("next") == null) return found.values.toList()
         }
     }
 
