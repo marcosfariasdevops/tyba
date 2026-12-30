@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.listFamily
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterBar
@@ -44,7 +44,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The values the filters of a search's results know this result by. */
 private fun SourcedItem.facets(): List<FacetValue> = listOf(
-    familyFacet(item.type.feedKind(series = item.entry != null || item.kind == ItemKind.SERIES)),
+    familyFacet(item.type.listFamily(series = item.entry != null || item.kind == ItemKind.SERIES, item.kind)),
     FacetValue(FacetKind.SOURCE, key),
 )
 

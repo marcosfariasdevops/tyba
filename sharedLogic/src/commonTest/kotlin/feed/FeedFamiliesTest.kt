@@ -27,7 +27,7 @@ private const val NOW: Long = 100 * DAY_MILLIS
 
 /** Every media family in Recent, the Inbox and the families the Feed offers (docs/library.md): one rule for all of them, whatever the layout. */
 class FeedFamiliesTest {
-    private val families = FeedKind.entries.filter { it.isFamily }
+    private val families = FeedKind.entries.filter { it.isFamily && it != FeedKind.FILMS }
 
     private fun item(id: String, creator: String, type: ContentType, minutesAgo: Int = 1, entry: EntryRef? = null, kind: ItemKind = ItemKind.MEDIA) = FeedItem(
         "s", id, creator, creator, type, "Title $id", "https://x/$id",

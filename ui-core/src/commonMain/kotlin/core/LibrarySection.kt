@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Tv
@@ -26,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.downloads_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_audiobooks
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_books
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_comics
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_films
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_music
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_podcasts
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_series
@@ -50,6 +52,7 @@ enum class LibrarySection(val label: StringResource, val icon: ImageVector, val 
     WORKS(CoreRes.string.library_all_works, Icons.Outlined.VideoLibrary),
 
     VIDEOS(CoreRes.string.feed_kind_videos, Icons.Outlined.Videocam, FeedKind.VIDEOS),
+    FILMS(CoreRes.string.feed_kind_films, Icons.Outlined.Movie, FeedKind.FILMS),
     SERIES(CoreRes.string.feed_kind_series, Icons.Outlined.Tv, FeedKind.SERIES),
     COMICS(CoreRes.string.feed_kind_comics, Icons.Outlined.AutoAwesomeMosaic, FeedKind.COMICS),
     MUSIC(CoreRes.string.feed_kind_music, Icons.Outlined.MusicNote, FeedKind.MUSIC),

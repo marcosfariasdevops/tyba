@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -15,7 +16,11 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -46,6 +51,8 @@ class FilmsScreenTest : UiTest() {
 
     private fun film(id: String, title: String, rating: ContentRating? = null) = PlayItem("x", id, ContentType.VIDEO, title, "https://x.test/$id", contentRating = rating)
 
+    private val show = TrackedWork("x", "show", ContentType.VIDEO, "Night Bus", addedAtMillis = 1, updatedAtMillis = 1)
+
     private fun library(): TestGraph = testGraph().also { graph ->
         runBlocking {
             listOf(film("a", "Harbor", ContentRating.EROTICA), film("b", "Lantern")).forEach { item ->
@@ -55,12 +62,12 @@ class FilmsScreenTest : UiTest() {
         }
     }
 
-    private fun ComposeUiTest.open(graph: TestGraph, gate: ContentGate = ContentGate(), wide: Boolean = true, stack: NavState = NavState(), onPlay: (PlayItem) -> Unit = {}) {
+    private fun ComposeUiTest.open(graph: TestGraph, gate: ContentGate = ContentGate(), wide: Boolean = true, stack: NavState = NavState(), tile: String = "WORKS", found: SemanticsMatcher = card("Lantern"), onPlay: (PlayItem) -> Unit = {}) {
         setContent {
             TestHost(graph, shell = testShell(rail = wide, large = wide, stack = stack)) { CompositionLocalProvider(LocalContentGate provides gate) { LibraryScreen(onPlay = onPlay, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
         }
-        if (!wide) onNodeWithTag("library-tile-WORKS").performClick()
-        waitUntilAtLeastOneExists(card("Lantern"), 10_000)
+        if (!wide) onNodeWithTag("library-tile-$tile").performClick()
+        waitUntilAtLeastOneExists(found, 10_000)
     }
 
     private fun card(title: String) = hasTestTag("tracked-card") and hasContentDescription(title)
@@ -78,6 +85,34 @@ class FilmsScreenTest : UiTest() {
         val route = stack.shown.filterIsInstance<FilmRoute>().single()
         assertEquals(listOf("x", "b", "Lantern", "https://x.test/b"), listOf(route.source, route.itemId, route.title, route.url))
         assertTrue(played.isEmpty())
+    }
+
+    @Test fun theFilmsHaveAPageOfTheirOwn() = runComposeUiTest(390, 844) {
+        val graph = library()
+        runBlocking {
+            // why: the works are counted over the grid once there is something to continue
+            graph.history.recordProgress(film("b", "Lantern"), 2_400_000, 6_000_000, live = false)
+            graph.db.tracked().upsert(show)
+        }
+        open(graph, wide = false, tile = "FILMS")
+        waitUntilAtLeastOneExists(hasText("2 films"), 10_000)
+        onNode(card("Harbor")).assertExists()
+        onNode(card("Night Bus")).assertDoesNotExist()
+    }
+
+    @Test fun aTapOnAFilmsRowOpensItsPageToo() = runComposeUiTest(1300, 900) {
+        val graph = library()
+        runBlocking {
+            graph.db.tracked().upsert(show)
+            graph.prefs.set(LayoutScreen.LIBRARY.pref, FeedDensity.LIST)
+        }
+        val stack = NavState()
+        val row = hasTestTag("tracked-row") and hasContentDescription("Lantern")
+        open(graph, stack = stack, found = row)
+        // why: All mixes films with series, so each row says which it is
+        onNode(row and hasText("Film", substring = true)).performClick()
+        waitUntil(timeoutMillis = 10_000) { stack.shown.any { it is FilmRoute } }
+        assertEquals("b", stack.shown.filterIsInstance<FilmRoute>().single().itemId)
     }
 
     @Test fun anAdultFilmIsNeitherInTheLibraryNorInMyLists() {
