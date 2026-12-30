@@ -135,6 +135,7 @@ internal class DbusMenu(entries: List<MenuEntry>) :
         "IconThemePath" to Variant(emptyList<String>(), "as"),
     )
 
+    // why: D-Bus Properties.Get is generic and the caller picks A; the map holds each property with the type the interface declares
     @Suppress("UNCHECKED_CAST")
     override fun <A : Any?> Get(interfaceName: String, propertyName: String): A = all()[propertyName] as A
 

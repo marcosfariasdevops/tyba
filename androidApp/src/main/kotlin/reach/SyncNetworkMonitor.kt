@@ -91,6 +91,7 @@ object SyncNetworkMonitor {
         val raw = if (Build.VERSION.SDK_INT >= 31) {
             (caps.transportInfo as? WifiInfo)?.ssid
         } else {
+            // why: before API 31 NetworkCapabilities carries no WifiInfo, so the deprecated WifiManager.connectionInfo is the one way to the SSID
             @Suppress("DEPRECATION")
             runCatching { context.getSystemService(WifiManager::class.java)?.connectionInfo?.ssid }.getOrNull()
         }

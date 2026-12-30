@@ -150,6 +150,7 @@ public suspend fun checkModulePrefs(anchor: Class<*>, prefs: List<Pref<*>>, fami
     }
 }
 
+// why: the sample written through this view comes from the Pref's own default, so it has the Pref's type
 @Suppress("UNCHECKED_CAST")
 private fun Pref<*>.any(): Pref<Any?> = this as Pref<Any?>
 

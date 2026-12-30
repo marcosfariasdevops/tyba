@@ -269,6 +269,7 @@ private fun TranslateMenu(fields: List<AiField>, languages: TitleLanguageUi, ai:
     }
 }
 
+// why: the ColumnScope receiver keeps a menu line from being placed outside the menu's column
 @Suppress("UnusedReceiverParameter")
 @Composable
 private fun ColumnScope.TranslateMenuLine(line: TranslateLine, shape: Shape, onDismiss: () -> Unit) {
