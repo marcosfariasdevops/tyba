@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.film
 
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FilmRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
@@ -12,10 +13,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 
-/** The film page's ViewModel of [route] over [graph], as Koin builds it at the destination: the route is its Koin parameter, [handle] its entry's saved state. */
-internal fun testFilmViewModel(graph: TestGraph, route: FilmRoute, handle: SavedStateHandle = SavedStateHandle()): FilmViewModel = FilmViewModel(
+/** The film page's ViewModel of [route] over [graph], as Koin builds it at the destination: the route is its Koin parameter, [handle] its entry's saved state; [tracking] stands in for its library. */
+internal fun testFilmViewModel(graph: TestGraph, route: FilmRoute, handle: SavedStateHandle = SavedStateHandle(), tracking: TrackingRepository = graph.tracking): FilmViewModel = FilmViewModel(
     graph.browse,
-    graph.tracking,
+    tracking,
     graph.history,
     ItemStatusUseCase(graph.history, graph.artwork, graph.queueRepository),
     testItemActions(graph),

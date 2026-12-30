@@ -5,15 +5,22 @@ import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FilmRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -70,19 +77,30 @@ class FilmViewModelTest : UiTest() {
         assertEquals(ContentRating.EROTICA, graph.tracking.savedWorks().first { it.films[key]?.rating != null }.films[key]?.rating)
     }
 
-    @Test fun theEditorKeepsItsRowWhileNothingReadsThePage() = runTest {
-        val vm = testFilmViewModel(filmGraph(), harborRoute).also { made += it }
-        val shown = backgroundScope.launch { vm.uiState.collect {} }
+    @Test fun theEditorKeepsItsRowWhileThePageComesBack() = runTest {
+        val graph = filmGraph()
+        val answers = MutableStateFlow(true)
+        val library = object : TrackingRepository by graph.tracking {
+            override fun work(source: String, seriesId: String): Flow<TrackedWork?> = flow {
+                answers.first { it }
+                emitAll(graph.tracking.work(source, seriesId))
+            }
+        }
+        val vm = testFilmViewModel(graph, harborRoute, tracking = library).also { made += it }
+        val visit = launch(start = CoroutineStart.UNDISPATCHED) { vm.uiState.collect {} }
         vm.show(FilmDialog.EDIT)
         val row = assertNotNull(vm.uiState.first { it.editing != null && it.read }.editing)
-        shown.cancelAndJoin()
-        // why: longer than the page's flows go on with nobody reading them
-        advanceTimeBy(10_000)
+
+        visit.cancelAndJoin()
+        // why: the library is held, so the state after the return is the one made before it was read again
+        answers.value = false
+        // why: the page's flows feed each other, so each stops its own timeout after the one that reads it
+        advanceTimeBy(60_000)
         val states = mutableListOf<FilmUiState>()
-        backgroundScope.launch { vm.uiState.collect { states += it } }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { vm.uiState.collect { states += it } }
         advanceTimeBy(1_000)
         assertTrue(states.isNotEmpty())
-        assertTrue(states.all { it.editing == row && it.read })
+        assertTrue(states.all { it.editing == row && it.read }, "neither the editor nor what was read of the film goes away meanwhile")
     }
 
     @Test fun theSourceMarksAFilmTheUserSaved() = runTest {
