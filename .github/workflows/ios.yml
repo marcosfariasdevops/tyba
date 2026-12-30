@@ -101,9 +101,9 @@ jobs:
         # Intel runner with 14 GB (#1951); the simulator's app is arm64 and needs Apple silicon anyway
         # why: that link takes close to two hours and grows with the app (100 min on 2026-12-28, and 110 min left unfinished by the 120 min
         # limit the same day, #2253), so the device's job has three hours, and a pull request builds the simulator's app alone, the night both
-        include: ${{ fromJSON(inputs.upload && '[{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-15-intel","heap":"12g","timeout":330}]'
+        include: ${{ fromJSON(inputs.upload && '[{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-26","heap":"13g","timeout":330}]'
           || github.event_name == 'pull_request' && '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g","timeout":120}]'
-          || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g","timeout":120},{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-15-intel","heap":"12g","timeout":330}]') }}
+          || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g","timeout":120},{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-26","heap":"13g","timeout":330}]') }}
     defaults:
       run:
         shell: bash
