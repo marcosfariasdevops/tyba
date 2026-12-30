@@ -146,11 +146,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiCommentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDailyLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDescriptionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiLengthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiMeteredPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiSubtitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiTitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
@@ -175,6 +177,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_libraries_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_license
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_license_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_source
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_comments
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_comments_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_daily_limit
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_descriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_descriptions_hint
@@ -186,6 +190,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_max_length
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_metered
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_privacy
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_provider
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_subtitles
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_subtitles_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_titles
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_titles_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_usage
@@ -824,6 +830,8 @@ class Setting private constructor(
         val aiPrivacy = add(SettingsSection.AI, CoreRes.string.ai_privacy, under = aiUse)
         val aiTitles = add(SettingsSection.AI, CoreRes.string.ai_titles, CoreRes.string.ai_titles_hint, pref = AiTitlesPref, under = aiUse)
         val aiDescriptions = add(SettingsSection.AI, CoreRes.string.ai_descriptions, CoreRes.string.ai_descriptions_hint, pref = AiDescriptionsPref, under = aiUse)
+        val aiComments = add(SettingsSection.AI, CoreRes.string.ai_comments, CoreRes.string.ai_comments_hint, pref = AiCommentsPref, under = aiUse)
+        val aiSubtitles = add(SettingsSection.AI, CoreRes.string.ai_subtitles, CoreRes.string.ai_subtitles_hint, pref = AiSubtitlesPref, under = aiUse)
         val aiDailyLimit = add(SettingsSection.AI, CoreRes.string.ai_daily_limit, pref = AiDailyLimitPref)
         val aiMaxLength = add(SettingsSection.AI, CoreRes.string.ai_max_length, pref = AiLengthPref)
         val aiMetered = add(SettingsSection.AI, CoreRes.string.ai_metered, pref = AiMeteredPref)

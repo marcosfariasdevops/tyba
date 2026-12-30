@@ -14,6 +14,10 @@ How Tyba translates without sending the text anywhere: the interface the rest of
 
 A direction needs five files in the directory, unpacked: `core.ttpack`, `<source>.ttpack`, `<source>_in.ttpack`, `<target>.ttpack` and `<target>_out.ttpack` (`modelFiles`). The adapter checks that they are there. Whoever puts them there checks what they hold, since the library reads them as they are.
 
+Its search keeps the four best candidates of each word, the slower and better of the two settings that were measured ([#2343](https://github.com/marcosfariasdevops/tyba/issues/2343)).
+
+Its one caller is `DeviceTranslation` (`sharedLogic/src/commonMain/kotlin/translation/device/DeviceTranslation.kt`), which keeps the last direction loaded for 30 seconds. What the person sees of it is in [library.md](library.md#this-device).
+
 ## The library
 
 `TinyTranslateAdapter` is the only code that knows TinyTranslate. It speaks to `sharedLogic/translation`, a small Rust library around it.
@@ -42,6 +46,7 @@ flowchart LR
 | iOS | a build phase of `iosApp/Tyba.xcodeproj` | linked into the app, in one library with [speech recognition](speech-recognition.md#building-it) |
 
 - Compiling and testing the app need neither Rust nor the NDK. The hot run and the tests have no library, so there `available` is false.
-- `.github/workflows/device-libraries.yml` builds both libraries for every platform when one changes, and translates a sentence with real model files on each one: on the five desktop runners, on an Android emulator for each ABI and on an iOS simulator. The same workflow runs `JniTinyTranslateTest`, which the gate skips.
+- `.github/workflows/device-libraries.yml` builds both libraries for every platform when one changes, and translates a sentence with real model files on each one: on the five desktop runners, on an Android emulator and on an iOS simulator. The emulator loads the libraries of `x86_64` and `x86`; for the two ARM ABIs only the crate's own tests run there. The same workflow runs `JniTinyTranslateTest`, which the gate skips.
+- Each desktop package is checked where it is built, since a library that does not load only shows as unavailable: `device-library.sh translation check` loads the one inside it into Java. The Flatpak builds its own in the Fedora image, so `.github/actions/flatpak` runs the check in the sandbox, with the app's own Java.
 - By hand: `device-library.sh translation desktop build/translation/desktop`, `device-library.sh translation models build/translation/models`, then `device-library.sh translation check` with both folders.
 - To move to another commit, change it in the script and in `docs/licenses/tinytranslate.txt`. The model files are pinned to a commit too, and the two move together.

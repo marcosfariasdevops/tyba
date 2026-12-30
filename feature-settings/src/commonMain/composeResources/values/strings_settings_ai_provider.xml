@@ -1,6 +1,6 @@
 <resources>
     <string name="ai_provider_list">Providers</string>
-    <string name="ai_provider_intro">One provider translates at a time. The others wait here with their settings.</string>
+    <string name="ai_provider_intro">Set them up here, then pick one for each kind of text.</string>
     <string name="ai_provider_intro_empty">Where should text be translated? Nothing is translated until you add a provider.</string>
     <string name="ai_provider_add">Add provider</string>
     <string name="ai_provider_add_note">You can keep several and switch between them.</string>
@@ -8,7 +8,7 @@
     <string name="ai_provider_own_hint">Ollama, LM Studio or alike. Text stays on your network</string>
     <string name="ai_provider_outside">Outside service</string>
     <string name="ai_provider_outside_hint">Any API compatible with OpenAI, with your own key</string>
-    <string name="ai_provider_use">Translate with %1$s</string>
+    <string name="ai_provider_unused">Not used</string>
     <string name="ai_provider_state_connected">Connected, on your network</string>
     <string name="ai_provider_state_local">On your network</string>
     <string name="ai_provider_state_outside">Sends text to an outside service</string>
@@ -23,7 +23,7 @@
     <string name="ai_provider_state_hidden">Not asked while a proxy or tunnel is on</string>
     <string name="ai_provider_down_silent">%1$s does not answer</string>
     <string name="ai_provider_down_other">%1$s can't translate now</string>
-    <string name="ai_provider_down_text">Titles show in their original language for now. Nothing goes to another provider by itself.</string>
+    <string name="ai_provider_down_text">What it translates stays in the original language for now. Nothing goes to another provider by itself.</string>
     <string name="ai_provider_retry">Try again</string>
     <string name="ai_provider_edit">Edit</string>
     <string name="ai_provider_name">Name</string>

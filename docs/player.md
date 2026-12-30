@@ -35,6 +35,9 @@ sequenceDiagram
             Lib-->>PC: podcastExtras: chapters and transcript, each as it comes
             PC->>Eng: addSubtitles(track, lines) for the transcript
         end
+        opt subtitles that AI translates
+            PC->>Eng: addSubtitles(track, lines) with the first lines, then updateSubtitles(track, lines)
+        end
         Note over Eng: Media3 uses AppNetwork.okHttp with the relay; mpv resolves ExtensionRequestHeaders media through the loopback SessionMediaBridge (its only http-proxy), else sets http-proxy to the relay URL or ProxyBridge while AppNetwork.settings.routed
         Eng-->>PC: EngineState ticks (onState) and EngineEvent.Ended
         PC->>HR: recordProgress(item, positionMillis, durationMillis, live)
@@ -206,6 +209,27 @@ flowchart LR
 - A track's format is `Subtitle.format` (API 1.14.0), else the URL suffix, else sniffing. mpv reads vtt, srt and ass (ass untouched); Media3 reads vtt, srt and ttml. Anything else (bcc, ttml on desktop, ass on Android) is downloaded and converted to WebVTT; a failed conversion is passed through. Downloads keep vtt, srt and ass as they are.
 - Playback does not wait for subtitles. mpv gets each one after it has opened the video (`async sub-add`), so a server that does not answer costs that track alone, and the list keeps the source's order whatever order they arrive in. A better match that arrives later replaces the one the app picked, never the user's, and a file the engine opens again gets the tracks it had. A conversion (above) holds the start for 5 s at most (twice with a translated track); a track not ready by then passes through. Tracks in the caption language that would show, then those in *Languages I read*, are converted first; the list keeps the source's order.
 - Subtitles and audio languages are listed with the [flag](library.md#languages-and-titles) of their language, those in *Languages I read* first, in the user's order (by primary subtag), then the others in the source's order. The order changes neither the track that plays nor its label. Code: `controlState` in `Controls.kt`.
+
+### Subtitles by AI
+
+`TranslatedSubtitles` makes one more track of what plays with [the provider for subtitles](library.md#translation-providers), `controlState` tells the screens how it stands (`ControlState.ai`), and no list has the track itself.
+
+- **When.** The item has a subtitle file and none in the person's language: not of its own, not inside the video, and none that its source translates. Live items, and tracks inside a file alone, have nothing to translate, and what the content gate covers is [not sent](ui.md#text-translated-by-ai). The track it is made from is one the provider can translate now, in a known language, written rather than automatic, and in the language that is spoken, in that order.
+- **On demand** it waits for its row in the panel. **Automatic** starts it where captions are on, in the person's language or in one they do not read; captions that are off stay off, a subtitle picked by its name stays, and so does one in a language they read. A pick is remembered as the caption language, as any other.
+- **While it is made** the subtitles in use stay until the first line is there, and a line without a translation shows as it is said. The engine gets the lines anew when less than a minute of them is left (`PlayerEngine.updateSubtitles`). mpv reads the file again (`sub-reload`), which also shows it, so for a track that is not in use this waits until it is picked; Media3 draws added lines itself.
+- **In the panel** the row has the language, who translates and from what, and *3 min ahead* or *translating* until all is done. A failure says why, and a tap tries again. What this device lacks is [asked first](ui.md#text-translated-by-ai). The source's own rows say *From your source*, and *Translate with* opens the choice of Settings.
+- Turning AI or the provider off gives back the source's subtitles that were in use. `c` turns off the ones by AI and brings them back.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Offered: no subtitles in the person's language
+    Offered --> Running: picked, or automatic
+    Running --> Done: every line
+    Running --> Failed: the provider failed
+    Failed --> Running: tried again
+    Running --> Offered: others picked, or off
+    Done --> Offered: others picked, or off
+```
 
 ## Seek bar frames
 

@@ -9,7 +9,7 @@
 #        ... <library> android <out dir>                    <abi>/libtyba<library>.so for the four ABIs
 #        ... device iphoneos|iphonesimulator <out dir>      libtybadevice.a and the headers of both
 #        ... <library> check <folder> [<models>]            loads the desktop library somewhere in the folder into Java, and works with it when
-#                                                           the model files are given
+#                                                           the model files are given. TYBA_JAVA is the java to run instead of the PATH's
 #        ... <library> source                               only fetches the project, for a cargo command run by hand
 #        ... <library> models <out dir>                     the files the tests work with (55 MB for translation, 40 MB for speech)
 set -eu
@@ -47,11 +47,14 @@ PATH=$PATH:$HOME/.cargo/bin:/opt/homebrew/bin
 
 if [ "$kind" = check ]; then
     [ -n "${3:-}" ] || { echo "$usage" >&2; exit 2; }
-    classes=$(mktemp -d)
+    # why: in the tree, since the sandbox of the Flatpak has a /tmp of its own
+    mkdir -p "$work"
+    classes=$(mktemp -d "$work/check.XXXXXX")
     trap 'rm -rf "$classes"' EXIT
     # why: compiled first, since java runs a source file with a package only from a folder of that name, and the library asks for the package
     javac -d "$classes" "$root/scripts/package/${smoke##*.}.java"
-    java --enable-native-access=ALL-UNNAMED -cp "$classes" "$smoke" "$3" ${4:+"$4"}
+    # shellcheck disable=SC2086 # a command with its arguments
+    ${TYBA_JAVA:-java} --enable-native-access=ALL-UNNAMED -cp "$classes" "$smoke" "$3" ${4:+"$4"}
     exit
 fi
 [ "$kind" = source ] || [ -n "${3:-}" ] || { echo "$usage" >&2; exit 2; }
@@ -128,8 +131,8 @@ case $kind in
     android)
         ndk=${ANDROID_NDK_HOME:-}
         if [ ! -d "$ndk" ]; then ndk=$(find "${ANDROID_HOME:-$HOME/Android/Sdk}/ndk" -mindepth 1 -maxdepth 1 2>/dev/null | sort -V | tail -1); fi
-        bin=$(find "$ndk/toolchains/llvm/prebuilt" -mindepth 1 -maxdepth 1 2>/dev/null | head -1)/bin
-        [ -d "$bin" ] || { echo "device-library.sh: no Android NDK; set ANDROID_NDK_HOME or install one in the SDK (sdkmanager 'ndk;28.2.13676358')" >&2; exit 1; }
+        bin=$(find "$ndk/toolchains/llvm/prebuilt" -mindepth 2 -maxdepth 2 -name bin 2>/dev/null | head -1)
+        [ -n "$bin" ] || { echo "device-library.sh: no Android NDK; set ANDROID_NDK_HOME or install one in the SDK (sdkmanager 'ndk;28.2.13676358')" >&2; exit 1; }
         # why: Android 15 has devices whose memory pages are 16 KB, and an NDK before 28 aligns to 4
         flags="-C link-arg=-Wl,-z,max-page-size=16384"
         # why: RUSTFLAGS would replace what the crate's .cargo/config.toml asks for a target, and the variable of the target adds to it

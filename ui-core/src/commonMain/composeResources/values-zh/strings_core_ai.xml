@@ -3,7 +3,7 @@
     <string name="ai_section_hint">翻译、提供商、历史</string>
     <string name="ai_entry">来源没有译文时</string>
     <string name="ai_use">使用 AI</string>
-    <string name="ai_use_hint">翻译来源未提供译文的标题和简介。</string>
+    <string name="ai_use_hint">翻译来源未提供译文的标题、简介、评论和字幕。</string>
     <string name="ai_what">翻译内容</string>
     <string name="ai_languages">语言</string>
     <string name="ai_languages_hint">阅读语言和目标语言</string>
@@ -15,6 +15,10 @@
     <string name="ai_titles_hint">用于列表、搜索和页面</string>
     <string name="ai_descriptions">简介</string>
     <string name="ai_descriptions_hint">用于作品或视频的页面</string>
+    <string name="ai_comments">评论</string>
+    <string name="ai_comments_hint">视频下方</string>
+    <string name="ai_subtitles">字幕</string>
+    <string name="ai_subtitles_hint">用于播放器，根据来源已有的字幕翻译</string>
     <string name="ai_daily_limit">每日请求数</string>
     <string name="ai_max_length">最长文本</string>
     <string name="ai_metered">使用按流量计费的网络时</string>

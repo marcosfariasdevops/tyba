@@ -126,4 +126,11 @@
     </plurals>
     <string name="player_subtitle_in_use">%1$s · 正在使用 %2$s</string>
     <string name="player_subtitle_numbered">字幕 %1$d</string>
+    <string name="player_ai_from">%1$s，译自%2$s</string>
+    <string name="player_ai_ahead">已提前译好 %1$d 分钟</string>
+    <string name="player_ai_running">正在翻译</string>
+    <string name="player_ai_source">来自来源</string>
+    <string name="player_ai_unread">无法读取来源的字幕</string>
+    <string name="player_ai_with">翻译方</string>
+    <string name="player_ai_nobody">不翻译</string>
 </resources>
