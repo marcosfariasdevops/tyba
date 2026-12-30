@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -34,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FakeTranslationHis
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FakeTranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -54,7 +56,7 @@ class TranslationHistoryScreenTest : UiTest() {
     private val stack = NavState()
     private val played = mutableListOf<PlayItem>()
     private val settings = mutableListOf<Setting>()
-    private val saved = SavedProvider("p1", "Home server", "https://c.test/v1", "m1", key = ProviderKey("Personal", 2))
+    private val saved = SavedProvider("p1", "Home server", "https://c.test/v1", "m1", key = ProviderKey("Personal", 2), translates = TranslatedField.entries.toSet())
 
     private fun ComposeUiTest.show(histories: FakeTranslationHistories, wide: Boolean, entry: String? = null, gate: ContentGate = ContentGate(), provider: SavedProvider = saved) {
         val graph = testGraph()
@@ -134,6 +136,14 @@ class TranslationHistoryScreenTest : UiTest() {
         onNodeWithText("Translating again").assertIsDisplayed()
         onNodeWithText("Stop").performClick()
         onNodeWithText("Translating again").assertDoesNotExist()
+    }
+
+    @Test fun aKindOfTextThatNobodyTranslatesIsNotTranslatedAgain() = wide {
+        val histories = FakeTranslationHistories(listOf(entry(1), entry(2).copy(field = "description")))
+        show(histories, wide = true, entry = "1", provider = saved.copy(translates = setOf(TranslatedField.DESCRIPTION)))
+        onNodeWithText("Translate again").assertIsNotEnabled()
+        onNodeWithText("Original 2").performClick()
+        onNodeWithText("Translate again").assertIsEnabled()
     }
 
     @Test fun theFilterPaneCountsBeforeItApplies() = wide {

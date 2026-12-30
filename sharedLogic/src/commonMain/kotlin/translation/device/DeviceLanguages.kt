@@ -69,7 +69,7 @@ public interface DeviceLanguages {
     public fun state(target: String? = null): Flow<DeviceLanguagesState>
 
     /**
-     * Fetches what translating from [language] into [target] lacks, and puts this device in use where no provider is. On a metered connection it needs
+     * Fetches what translating from [language] into [target] lacks, and has this device translate every kind of text where no provider is chosen for any. On a metered connection it needs
      * [overMetered], unless the person lets translation use one as any other.
      */
     public fun download(language: String, target: String, overMetered: Boolean = false)
@@ -83,6 +83,6 @@ public interface DeviceLanguages {
     /** Deletes the files that translating into [target] does not use. */
     public suspend fun removeUnused(target: String)
 
-    /** Takes in a file the person picked, and puts this device in use where no provider is. It closes [file]. */
+    /** Takes in a file the person picked, and has this device translate where no provider does, as [download]. It closes [file]. */
     public suspend fun import(file: Source): ModelImport
 }

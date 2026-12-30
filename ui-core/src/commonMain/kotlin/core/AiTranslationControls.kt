@@ -361,7 +361,7 @@ private fun aiLines(fields: List<AiField>, ai: PageTranslator, onAbout: (Transla
     val done = fields.filter { it.state.status == FieldStatus.DONE && it.state.failure == null }
     return buildList {
         failed.groupBy { it.state.failure }.forEach { (reason, of) ->
-            if (reason != null) add(TranslateLine(stringResource(headline(of, fields)), Icons.Default.Warning, error = true, detail = failureText(reason, ai.translator), onClick = null))
+            if (reason != null) add(TranslateLine(stringResource(headline(of, fields)), Icons.Default.Warning, error = true, detail = failureText(reason, of.map { it.key.field }, ai.translator), onClick = null))
         }
         if (failed.isNotEmpty()) {
             add(TranslateLine(stringResource(CoreRes.string.error_try_again), Icons.Default.Refresh) { ai.translate(failed) })
@@ -383,20 +383,17 @@ private suspend fun Notices.switchSource(field: AiField, translator: MetadataTra
     if (value == AI_FOR_SOURCE_NEVER) showSuspending(getString(CoreRes.string.ai_text_stopped, field.sourceName), getString(CoreRes.string.player_undo)) { translator.setSource(field.key.source, before) }
 }
 
-/** Why a text was not translated, in words. */
+/** Why texts of the kinds in [fields] were not translated, in words. */
 @Composable
-private fun failureText(failure: TranslationFailure, translator: MetadataTranslator): String {
-    var id by remember { mutableStateOf<String?>(null) }
-    var name by remember { mutableStateOf("") }
-    LaunchedEffect(translator) {
-        id = translator.providerId()
-        name = translator.providerName()
-    }
+private fun failureText(failure: TranslationFailure, fields: List<TranslatedField>, translator: MetadataTranslator): String {
+    var providers by remember { mutableStateOf<List<Pair<String?, String>>>(emptyList()) }
+    LaunchedEffect(translator, fields) { providers = fields.map { translator.providerId(it) to translator.providerName(it) }.filter { (_, name) -> name.isNotEmpty() }.distinct() }
+    val names = providers.map { (id, name) -> translatorName(id, name) }.joinToString()
     return when (failure) {
         TranslationFailure.LIMIT -> stringResource(CoreRes.string.ai_text_limit)
         TranslationFailure.DEVICE -> stringResource(CoreRes.string.ai_device_failed)
         TranslationFailure.NOT_DOWNLOADED -> stringResource(CoreRes.string.ai_device_not_here)
-        TranslationFailure.NO_ANSWER -> if (name.isEmpty()) stringResource(CoreRes.string.ai_text_no_answer_unnamed) else stringResource(CoreRes.string.ai_text_no_answer, translatorName(id, name))
+        TranslationFailure.NO_ANSWER -> if (names.isEmpty()) stringResource(CoreRes.string.ai_text_no_answer_unnamed) else stringResource(CoreRes.string.ai_text_no_answer, names)
     }
 }
 

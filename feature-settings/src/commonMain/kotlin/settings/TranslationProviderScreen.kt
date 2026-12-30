@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -25,7 +24,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,10 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -65,7 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_outs
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_own
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_own_hint
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_retry
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_use
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_unused
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.providerHost
@@ -114,20 +110,19 @@ internal fun TranslationProviderScreen(vm: TranslationProviderViewModel, back: (
 @Composable
 private fun ProviderList(state: TranslationProviderState, actions: ProviderListActions, back: () -> Unit, onDevice: () -> Unit) {
     var adding by remember { mutableStateOf(false) }
-    var asking by remember { mutableStateOf<SavedProvider?>(null) }
     BackHandler { back() }
     Column {
         PageBack(back, stringResource(SettingsRes.string.ai_provider_list))
         if (state.loaded) {
             Column(Modifier.padding(horizontal = GroupInset), Arrangement.spacedBy(Spacing.lg)) {
-                state.inUse?.let { Unavailable(it, state.retrying, actions) }
+                state.failing.forEach { key(it.id) { Unavailable(it, state.retrying, actions) } }
                 Text(
                     stringResource(if (state.saved.isEmpty()) SettingsRes.string.ai_provider_intro_empty else SettingsRes.string.ai_provider_intro),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (state.saved.isNotEmpty()) {
-                    SavedProviders(state.saved, { if (it.device == null) actions.edit(it.id) else onDevice() }) { if (it.external && it.allowedAtMillis == null) asking = it else actions.use(it.id) }
+                    SavedProviders(state.saved, { if (it.device == null) actions.edit(it.id) else onDevice() })
                     AddButton { adding = true }
                 }
             }
@@ -151,31 +146,20 @@ private fun ProviderList(state: TranslationProviderState, actions: ProviderListA
             actions.add(external)
         }
     }
-    asking?.let { provider ->
-        ConsentDialog(
-            providerHost(provider.baseUrl).orEmpty(),
-            onAllow = {
-                asking = null
-                actions.allowAndUse(provider.id)
-            },
-            onRefuse = { asking = null },
-            onDismiss = { asking = null },
-        )
-    }
 }
 
-/** What shows over the list while the provider in use gives no translation. */
+/** What shows over the list while a [provider] that is chosen gives no translation. */
 @Composable
-private fun Unavailable(provider: SavedProvider, retrying: Boolean, actions: ProviderListActions) {
+private fun Unavailable(provider: SavedProvider, retrying: String?, actions: ProviderListActions) {
     val problem = provider.health?.problem ?: return
     ProviderNotice(
         Icons.Default.Warning,
         stringResource(if (problem == ProviderProblem.UNREACHABLE) SettingsRes.string.ai_provider_down_silent else SettingsRes.string.ai_provider_down_other, provider.name),
         stringResource(SettingsRes.string.ai_provider_down_text),
         NoticeTone.ERROR,
-        busy = retrying,
+        busy = retrying == provider.id,
     ) {
-        NoticeAction(stringResource(SettingsRes.string.ai_provider_retry), enabled = !retrying, onClick = actions::retry)
+        NoticeAction(stringResource(SettingsRes.string.ai_provider_retry), enabled = retrying == null) { actions.retry(provider.id) }
         NoticeAction(stringResource(SettingsRes.string.ai_provider_edit)) { actions.edit(provider.id) }
     }
 }
@@ -190,35 +174,32 @@ private fun AddButton(onClick: () -> Unit) = BoxWithConstraints {
     }
 }
 
-/** One tile for each provider: its radio puts it in use, and the rest of the tile opens its form. */
+/** One tile for each provider, with what it translates and how it stands; it opens the provider's own page. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SavedProviders(saved: List<SavedProvider>, onOpen: (SavedProvider) -> Unit, onUse: (SavedProvider) -> Unit) = Column(Modifier.selectableGroup(), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+private fun SavedProviders(saved: List<SavedProvider>, onOpen: (SavedProvider) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
     val scheme = MaterialTheme.colorScheme
     saved.forEachIndexed { index, provider ->
         key(provider.id) {
-            val name = translatorName(provider.id, provider.name)
-            val use = stringResource(SettingsRes.string.ai_provider_use, name)
-            val ink = if (provider.inUse) scheme.onSecondaryContainer else scheme.onSurfaceVariant
             SegmentedListItem(
                 { onOpen(provider) },
                 segmentShapes(index, saved.size),
                 Modifier.fillMaxWidth().testTag("ai-provider-${provider.id}"),
-                leadingContent = { RadioButton(provider.inUse, { if (!provider.inUse) onUse(provider) }, Modifier.semantics { contentDescription = use }) },
+                leadingContent = { ProviderIcon(provider) },
                 trailingContent = { OpensIcon() },
                 supportingContent = {
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        Text(providerSummary(provider), color = ink)
-                        StandingLine(provider, ink)
+                        Text(kindsLabel(provider))
+                        StandingLine(provider)
                     }
                 },
                 verticalAlignment = Alignment.CenterVertically,
                 colors = ListItemDefaults.segmentedColors(
-                    containerColor = if (provider.inUse) scheme.secondaryContainer else scheme.surfaceContainer,
-                    contentColor = if (provider.inUse) scheme.onSecondaryContainer else scheme.onSurface,
-                    trailingContentColor = ink,
+                    containerColor = scheme.surfaceContainer,
+                    supportingContentColor = scheme.onSurfaceVariant,
+                    trailingContentColor = scheme.onSurfaceVariant,
                 ),
-            ) { Text(name, fontWeight = FontWeight.Medium) }
+            ) { Text(translatorName(provider.id, provider.name), fontWeight = FontWeight.Medium) }
         }
     }
 }
@@ -228,17 +209,24 @@ private fun SavedProviders(saved: List<SavedProvider>, onOpen: (SavedProvider) -
 @Composable
 internal fun segmentShapes(index: Int, count: Int) = if (count == 1) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else ListItemDefaults.segmentedShapes(index, count)
 
+/** The kinds of text [provider] translates. */
+@Composable
+private fun kindsLabel(provider: SavedProvider): String {
+    val kinds = provider.translates.sorted().map { stringResource(it.setting.title) }
+    return if (kinds.isEmpty()) stringResource(SettingsRes.string.ai_provider_unused) else kinds.joinToString()
+}
+
 /** Where the provider runs, its model and the name of its key; of this device, its model and what it translates to. */
-private fun providerSummary(provider: SavedProvider): String {
+internal fun providerSummary(provider: SavedProvider): String {
     val device = provider.device
     val parts = if (device != null) listOf(provider.modelName, languageName(device.target)) else listOf(providerHost(provider.baseUrl).takeIf { !provider.external }, provider.modelName, provider.key?.alias)
     return parts.filterNotNull().joinToString(" · ")
 }
 
 @Composable
-private fun StandingLine(provider: SavedProvider, ink: Color) {
+private fun StandingLine(provider: SavedProvider) {
     val standing = providerStanding(provider)
-    val color = if (standing.wrong && !provider.inUse) MaterialTheme.colorScheme.error else ink
+    val color = if (standing.wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Icon(standing.icon, null, Modifier.size(StandingIcon), tint = color)
         Text(standing.text, style = MaterialTheme.typography.labelMedium, color = color)

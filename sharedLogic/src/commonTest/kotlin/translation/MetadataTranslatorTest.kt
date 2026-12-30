@@ -426,7 +426,7 @@ class MetadataTranslatorTest {
         val gone = show(graph, "2")
         started.await()
         gone.cancelAndJoin()
-        graph.get<TranslationProviders>().use(spare)
+        graph.get<TranslationProviders>().choose(spare)
         model.reply = ::translated
         gate.complete(Unit)
         // the title that scrolled past is not sent again
@@ -451,7 +451,7 @@ class MetadataTranslatorTest {
         val shown = show(graph, "1")
         translator.await(title("1"), FieldStatus.FAILED)
         model.reply = ::translated
-        providers.use(spare)
+        providers.choose(spare)
         assertEquals(spare, translator.await(title("1"), FieldStatus.DONE).entry?.providerId)
         // on demand, what one provider failed at is not said of the other
         graph.prefs.set(AiTitlesPref, "manual")
@@ -460,9 +460,68 @@ class MetadataTranslatorTest {
         translator.await(title("2"), FieldStatus.OFFERED)
         translator.translate(title("2"), "Title 2")
         translator.await(title("2"), FieldStatus.FAILED)
-        providers.use(home)
+        providers.choose(home)
         assertNull(translator.await(title("2"), FieldStatus.OFFERED).failure)
         listOf(shown, asked).forEach { it.cancel() }
+        graph.end()
+    }
+
+    private fun description(id: String) = title(id).copy(field = TranslatedField.DESCRIPTION)
+
+    private fun TestScope.showDescription(graph: TestGraph, id: String): Job = launch(UnconfinedTestDispatcher(testScheduler)) { graph.translator.watch(description(id)) { FieldText("About $id", "en") } }
+
+    @Test fun eachKindOfTextGoesToItsOwnProviderAndASlowOneHoldsUpNoOther() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val model = Model(this) {
+            if (it.startsWith("About")) gate.await()
+            translated(it)
+        }
+        val graph = graph(model)
+        val translator = graph.translator
+        val spare = graph.addSecond()
+        graph.get<TranslationProviders>().choose(spare, listOf(TranslatedField.DESCRIPTION), automatic = true)
+        val shown = listOf(showDescription(graph, "1"))
+        translator.await(description("1"), FieldStatus.RUNNING)
+        testScheduler.advanceTimeBy(1_000)
+        assertEquals(listOf("127.0.0.2"), model.hosts)
+        val title = show(graph, "1")
+        translator.await(title("1"), FieldStatus.DONE)
+        assertEquals(FieldStatus.RUNNING, translator.stateNow(description("1"))?.status)
+        gate.complete(Unit)
+        assertEquals(spare, translator.await(description("1"), FieldStatus.DONE).entry?.providerId)
+        assertEquals(listOf("127.0.0.2", "127.0.0.1"), model.hosts)
+        assertEquals(listOf("Home", "Spare"), TranslatedField.entries.map { translator.providerName(it) })
+        (shown + title).forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun aProviderThatFailsPausesOnlyItsOwnKindOfText() = runTest {
+        val model = Model(this) { text -> translated(text).takeUnless { text.startsWith("About") } }
+        val graph = graph(model)
+        val translator = graph.translator
+        graph.get<TranslationProviders>().choose(graph.addSecond(), listOf(TranslatedField.DESCRIPTION), automatic = true)
+        val shown = mutableListOf(showDescription(graph, "1"))
+        translator.await(description("1"), FieldStatus.FAILED)
+        shown += show(graph, "1")
+        translator.await(title("1"), FieldStatus.DONE)
+        // the success of one says nothing of the other, whose next text still waits
+        shown += showDescription(graph, "2")
+        translator.await(description("2"), FieldStatus.FAILED)
+        assertEquals(listOf("About 1", "Title 1"), model.asked)
+        shown.forEach { it.cancel() }
+        graph.end()
+    }
+
+    @Test fun aKindThatNobodyTranslatesIsNotSent() = runTest {
+        val model = Model(this)
+        val graph = graph(model)
+        graph.get<TranslationProviders>().choose(null, listOf(TranslatedField.TITLE))
+        val shown = listOf(show(graph, "1"), showDescription(graph, "1"))
+        graph.translator.await(description("1"), FieldStatus.OFFERED)
+        testScheduler.advanceUntilIdle()
+        assertNull(graph.translator.stateNow(title("1")))
+        assertTrue(model.asked.isEmpty())
+        shown.forEach { it.cancel() }
         graph.end()
     }
 
@@ -472,7 +531,7 @@ class MetadataTranslatorTest {
         val providers = graph.get<TranslationProviders>()
         assertTrue(graph.translator.available.first { it })
         val service = (providers.save(ProviderDraft(name = "Router", baseUrl = "https://example.org/v1", model = "m1", external = true)) as ProviderSave.Saved).id
-        providers.use(service)
+        providers.choose(service)
         assertFalse(graph.translator.available.first { !it })
         val shown = show(graph, "1")
         testScheduler.advanceUntilIdle()
@@ -480,7 +539,7 @@ class MetadataTranslatorTest {
         assertTrue(model.asked.isEmpty())
         providers.allow(service, true)
         assertEquals(service, graph.translator.await(title("1"), FieldStatus.DONE).entry?.providerId)
-        assertEquals("Router", graph.translator.providerName())
+        assertEquals("Router", graph.translator.providerName(TranslatedField.TITLE))
         shown.cancel()
         graph.end()
     }
@@ -529,6 +588,10 @@ class MetadataTranslatorTest {
         graph.prefs.set(AiEnabledPref, false)
         assertEquals(refused, histories.translateAgain(id))
         graph.prefs.set(AiEnabledPref, true)
+        // with nobody chosen for titles, not even who translated them before is asked
+        graph.get<TranslationProviders>().choose(null, listOf(TranslatedField.TITLE))
+        assertEquals(refused, histories.translateAgain(id))
+        graph.prefs.set(AiTitlesPref, AI_MODE_AUTO)
         graph.prefs.set(AiDailyLimitPref, "1")
         assertEquals(Retranslation.Failed(TranslationFailure.LIMIT), histories.translateAgain(id))
         assertEquals(1, model.asked.size)

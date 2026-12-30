@@ -1,6 +1,6 @@
 <resources>
     <string name="ai_provider_list">Provedores</string>
-    <string name="ai_provider_intro">Um provedor traduz por vez. Os outros esperam aqui com as configurações deles.</string>
+    <string name="ai_provider_intro">Configure cada um aqui e depois escolha um para cada tipo de texto.</string>
     <string name="ai_provider_intro_empty">Onde o texto deve ser traduzido? Nada é traduzido até você adicionar um provedor.</string>
     <string name="ai_provider_add">Adicionar provedor</string>
     <string name="ai_provider_add_note">Você pode manter vários e trocar entre eles.</string>
@@ -8,7 +8,7 @@
     <string name="ai_provider_own_hint">Ollama, LM Studio ou parecidos. O texto fica na sua rede</string>
     <string name="ai_provider_outside">Serviço externo</string>
     <string name="ai_provider_outside_hint">Qualquer API compatível com a OpenAI, com a sua chave</string>
-    <string name="ai_provider_use">Traduzir com %1$s</string>
+    <string name="ai_provider_unused">Sem uso</string>
     <string name="ai_provider_state_connected">Conectado, na sua rede</string>
     <string name="ai_provider_state_local">Na sua rede</string>
     <string name="ai_provider_state_outside">Envia texto a um serviço externo</string>
@@ -23,7 +23,7 @@
     <string name="ai_provider_state_hidden">Não é consultado com proxy ou túnel ligado</string>
     <string name="ai_provider_down_silent">%1$s não responde</string>
     <string name="ai_provider_down_other">%1$s não consegue traduzir agora</string>
-    <string name="ai_provider_down_text">Por enquanto, os títulos aparecem no idioma original. Nada vai para outro provedor sozinho.</string>
+    <string name="ai_provider_down_text">Por enquanto, o que ele traduz fica no idioma original. Nada vai para outro provedor sozinho.</string>
     <string name="ai_provider_retry">Tentar de novo</string>
     <string name="ai_provider_edit">Editar</string>
     <string name="ai_provider_name">Nome</string>

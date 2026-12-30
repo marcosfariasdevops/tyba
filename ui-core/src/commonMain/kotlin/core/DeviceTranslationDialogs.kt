@@ -139,18 +139,19 @@ private fun LanguageQuestion(state: DeviceLanguagesState, onDismiss: () -> Unit,
         Column(Modifier.selectableGroup().verticalScroll(rememberScrollState()), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             listed.forEachIndexed { i, language ->
                 val detail = if (language.ready) stringResource(CoreRes.string.ai_device_downloaded) else stringResource(CoreRes.string.ai_device_to_download, modelSize(language.missingBytes))
-                Choice(languageName(language.code), detail, i == 0 && language.ready, ListItemDefaults.segmentedShapes(i, rows), "device-language-${language.code}") { onPick(language) }
+                OptionTile(languageName(language.code), detail, i == 0 && language.ready, ListItemDefaults.segmentedShapes(i, rows), "device-language-${language.code}") { onPick(language) }
             }
             others.minOfOrNull { it.missingBytes }?.let { bytes ->
-                Choice(stringResource(CoreRes.string.ai_device_other), stringResource(CoreRes.string.ai_device_to_download, modelSize(bytes)), selected = false, ListItemDefaults.segmentedShapes(rows - 1, rows), "device-language-other", onOther)
+                OptionTile(stringResource(CoreRes.string.ai_device_other), stringResource(CoreRes.string.ai_device_to_download, modelSize(bytes)), selected = false, ListItemDefaults.segmentedShapes(rows - 1, rows), "device-language-other", onOther)
             }
         }
     }
 }
 
+/** One option of a dialog that asks for one of a few, with what to know of it in [detail]. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Choice(name: String, detail: String, selected: Boolean, shapes: ListItemShapes, tag: String, onClick: () -> Unit) = SegmentedListItem(
+fun OptionTile(name: String, detail: String, selected: Boolean, shapes: ListItemShapes, tag: String, onClick: () -> Unit) = SegmentedListItem(
     selected,
     onClick,
     shapes,

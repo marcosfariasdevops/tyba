@@ -69,7 +69,7 @@ globalThis.extension = {
         it.prefs.set(KeptLanguagesPref, "pt")
         it.prefs.set(OtherLanguagesPref, "pt-BR")
         here.forEach(models::arrive)
-        it.get<TranslationProviders>().use("device")
+        it.get<TranslationProviders>().choose("device")
         val manifest = """{"id":"c.ext","name":"Harbor","version":"1.0.0","minApi":"2.2.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         it.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code(language).encodeToByteArray()), approved = setOf("c.test"))
     }

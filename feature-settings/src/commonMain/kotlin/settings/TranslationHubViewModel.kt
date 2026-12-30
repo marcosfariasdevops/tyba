@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistorySummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ProviderUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
@@ -22,7 +23,14 @@ internal val translationHubModule: Module = module { viewModel { TranslationHubV
 
 /** What the AI section and its own pages sum up: the providers, the history, the requests of today and of the last 30 days. */
 data class TranslationHubState(val providers: List<SavedProvider> = emptyList(), val history: HistorySummary = HistorySummary(), val today: Int = 0, val usage: List<ProviderUsage> = emptyList()) {
-    val inUse: SavedProvider? get() = providers.firstOrNull { it.inUse }
+    /** The providers that translate something. */
+    val translating: List<SavedProvider> get() = providers.filter { it.inUse }
+
+    /** The providers that text goes to: those that translate, and the server that turns a sentence into a list. */
+    val asked: List<SavedProvider> get() = providers.filter { it.inUse || it.assists }
+
+    /** Whether all that is translated is translated on this device, which counts nothing. */
+    val onlyHere: Boolean get() = translating.isNotEmpty() && translating.all { it.device != null }
 }
 
 /** The AI section of Settings, with its pages for what is translated, usage and privacy. */
@@ -38,6 +46,14 @@ class TranslationHubViewModel(private val providers: TranslationProviders, priva
     /** Allows text to go to the outside service [id], or takes that back. */
     fun allow(id: String, allowed: Boolean) {
         viewModelScope.launch { providers.allow(id, allowed) }
+    }
+
+    /** Has the provider [id], or nobody for null, translate [fields] as they show when [automatic], else on demand; [allow] first lets text go to it. */
+    fun choose(id: String?, fields: Collection<TranslatedField>, automatic: Boolean, allow: Boolean = false) {
+        viewModelScope.launch {
+            if (allow && id != null) providers.allow(id, true)
+            providers.choose(id, fields, automatic)
+        }
     }
 
     fun clearSavedText() {

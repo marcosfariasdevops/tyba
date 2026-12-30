@@ -73,7 +73,7 @@ data class ProviderForm(val draft: ProviderDraft, val saved: SavedProvider? = nu
 
 /**
  * The saved providers and the [form] open over them; null shows the list. [test] is how far the test of the form is, [refused] why its last save was not taken,
- * [store] why the device can keep no key now, and [retrying] whether the provider in use is being asked again. [replacing] is whether the dialog for a new key is open.
+ * [store] why the device can keep no key now, and [retrying] the id of the one that is being asked again. [replacing] is whether the dialog for a new key is open.
  */
 data class TranslationProviderState(
     val saved: List<SavedProvider> = emptyList(),
@@ -83,10 +83,11 @@ data class TranslationProviderState(
     val refused: DraftProblem? = null,
     val store: SecretFailure? = null,
     val saving: Boolean = false,
-    val retrying: Boolean = false,
+    val retrying: String? = null,
     val replacing: Boolean = false,
 ) {
-    val inUse: SavedProvider? get() = saved.firstOrNull { it.inUse }
+    /** The providers that translate something and failed to the last time. */
+    val failing: List<SavedProvider> get() = saved.filter { it.inUse && it.health?.problem != null }
     val testing: Boolean get() = test is ProviderTest.AskingModels || test is ProviderTest.AskingModel
 
     /** What is wrong with the form, from its save or its test. */
@@ -103,13 +104,8 @@ interface ProviderListActions {
     /** Opens the form of the saved provider [id]. */
     fun edit(id: String)
 
-    fun use(id: String)
-
-    /** Puts the outside service [id] in use with the permission it did not have. */
-    fun allowAndUse(id: String)
-
-    /** Asks the provider in use again. */
-    fun retry()
+    /** Asks the provider [id] again. */
+    fun retry(id: String)
 }
 
 /** What the fields of the form change. */
@@ -246,17 +242,6 @@ class TranslationProviderViewModel(private val providers: TranslationProviders) 
         }
     }
 
-    override fun use(id: String) {
-        viewModelScope.launch { providers.use(id) }
-    }
-
-    override fun allowAndUse(id: String) {
-        viewModelScope.launch {
-            providers.allow(id, true)
-            providers.use(id)
-        }
-    }
-
     override fun delete(id: String) {
         close()
         viewModelScope.launch { providers.delete(id) }
@@ -281,13 +266,12 @@ class TranslationProviderViewModel(private val providers: TranslationProviders) 
         mutableState.update { it.copy(test = null) }
     }
 
-    override fun retry() {
-        val id = state.value.inUse?.id ?: return
-        if (state.value.retrying) return
-        mutableState.update { it.copy(retrying = true) }
+    override fun retry(id: String) {
+        if (state.value.retrying != null) return
+        mutableState.update { it.copy(retrying = id) }
         viewModelScope.launch {
             providers.retry(id)
-            mutableState.update { it.copy(retrying = false) }
+            mutableState.update { it.copy(retrying = null) }
         }
     }
 

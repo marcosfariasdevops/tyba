@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -16,6 +15,7 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderDraft
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslator
@@ -172,7 +172,7 @@ class DeviceTranslationScreenTest : UiTest() {
     @Test fun anotherLanguageIsAddedAndOneIsDeleted() = runComposeUiTest(390, 1200) {
         val graph = graph()
         models.arrive(english)
-        graph.get<TranslationProviders>().use("device")
+        graph.get<TranslationProviders>().choose("device")
         show(graph)
         openSaved()
         onNode(hasText("Add a language") and hasText("About 10 MB each")).performClick()
@@ -199,7 +199,7 @@ class DeviceTranslationScreenTest : UiTest() {
         val graph = graph()
         models.arrive(english)
         models.arrive(ModelPair("en", "fr"))
-        graph.get<TranslationProviders>().use("device")
+        graph.get<TranslationProviders>().choose("device")
         show(graph)
         openSaved()
         waitUntilAtLeastOneExists(hasText("Files that no language here uses") and hasText("10 MB"), 5_000)
@@ -208,7 +208,7 @@ class DeviceTranslationScreenTest : UiTest() {
         absent("Files that no language here uses")
     }
 
-    @Test fun amongTheProvidersItIsPutInUseAndSaysWhatItLacks() = runComposeUiTest(390, 1200) {
+    @Test fun amongTheProvidersItSaysWhatItTranslatesAndWhatItLacks() = runComposeUiTest(390, 1200) {
         val graph = graph()
         val providers = graph.get<TranslationProviders>()
         providers.save(ProviderDraft(name = "Home server", baseUrl = "http://127.0.0.1:11434/v1", model = "m1"))
@@ -217,8 +217,10 @@ class DeviceTranslationScreenTest : UiTest() {
         waitFor("Home server")
         onNode(hasText("Home server") and hasClickAction()).performScrollTo().performClick()
         waitFor("Ready. Text never leaves this device")
-        onNodeWithContentDescription("Translate with This device").performClick()
-        onNodeWithContentDescription("Translate with This device").assertIsSelected()
+        onNode(hasText("This device") and hasText("Not used")).assertExists()
+        providers.choose("device", listOf(TranslatedField.TITLE))
+        waitUntilAtLeastOneExists(hasText("This device") and hasText("Titles"), 5_000)
+        onNode(hasText("Home server") and hasText("Descriptions")).assertExists()
         // it has a tile, so the dialog does not offer it again
         press("Add provider")
         onAllNodes(hasText("No server and no key")).assertCountEquals(0)
@@ -246,7 +248,7 @@ class DeviceTranslationScreenTest : UiTest() {
     @Test fun usageAndPrivacySayThatNothingIsCountedOrSent() = runComposeUiTest(390, 1200) {
         val graph = graph()
         models.arrive(english)
-        graph.get<TranslationProviders>().use("device")
+        graph.get<TranslationProviders>().choose("device")
         show(graph)
         waitFor("Usage and limits")
         onNode(hasText("Usage and limits") and hasClickAction()).performScrollTo().performClick()
