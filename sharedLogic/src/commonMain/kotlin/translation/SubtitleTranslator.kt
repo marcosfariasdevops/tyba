@@ -23,8 +23,8 @@ import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-/** The [cues] of a subtitle track of a work, in [language] ([UNKNOWN_LANGUAGE] where nobody says it), and the [title] the work goes by in history, with the [work] itself. */
-internal data class SubtitleText(val source: String, val workId: String, val title: String, val work: WorkInfo?, val language: String, val cues: List<TranscriptCue>)
+/** The [cues] of a subtitle track of a work, in [language] ([UNKNOWN_LANGUAGE] where nobody says it), and the [title] the work goes by in history, with what is known of the [work] itself by then. */
+internal data class SubtitleText(val source: String, val workId: String, val title: String, val work: () -> WorkInfo?, val language: String, val cues: List<TranscriptCue>)
 
 /** Who translates the subtitles of a source to [target], nobody for a null [provider], and whether by themselves. [here] is what this device has while it is the one. */
 internal data class SubtitleRules(val target: String, val kept: List<String>, val provider: StoredProvider?, val automatic: Boolean, val here: DeviceHoldings?, val longest: Int, private val restart: Int)
@@ -93,9 +93,10 @@ public class SubtitleTranslator internal constructor(
                     position.first { run.wantsAt(it) }
                     continue
                 }
-                val chunk = run.chunk(next, rules.longest)
-                run.translate(chunk)?.let { return it }
+                // why: this device is slow enough for each line to count, and for a jump not to wait for the ones before it
+                val failure = run.translate(if (here) listOf(next) else run.chunk(next, rules.longest))
                 onLines(run.lines)
+                if (failure != null) return failure
                 if (!here) run.keep()
             }
         } finally {
@@ -107,7 +108,7 @@ public class SubtitleTranslator internal constructor(
     /** [TranslationHistories.translateAgain] for [entry], the lines of a whole track. */
     internal suspend fun translateAgain(entry: TranslationHistory, longest: Int): Retranslation {
         val lines = entry.sourceText.split('\n')
-        val run = Run(SubtitleText(entry.source, entry.workId, entry.titleReference, null, entry.sourceLanguage, lines.map { TranscriptCue(0, 0, it) }), entry.targetLanguage, entry)
+        val run = Run(SubtitleText(entry.source, entry.workId, entry.titleReference, { null }, entry.sourceLanguage, lines.map { TranscriptCue(0, 0, it) }), entry.targetLanguage, entry)
         while (!run.done) run.translate(run.chunk(checkNotNull(run.nextAfter(Long.MIN_VALUE)) { "lines are left" }, longest))?.let { return Retranslation.Failed(it) }
         return run.keep()?.let { Retranslation.Done(it) } ?: Retranslation.Failed(TranslationFailure.NO_ANSWER)
     }
@@ -119,6 +120,10 @@ public class SubtitleTranslator internal constructor(
         private val made = Array(sources.size) { i -> sources[i].takeIf { line -> line.none(Char::isLetter) } }
         private var entry: TranslationHistory? = null
         private var last: TranslationResult? = null
+
+        // how many lists came back with another number of lines, and how many lines one may have since
+        private var slips = 0
+        private var listSize = CHUNK
 
         val lines: List<String?> get() = made.toList()
         val done: Boolean get() = made.none { it == null }
@@ -143,7 +148,7 @@ public class SubtitleTranslator internal constructor(
             var length = sources[first].length
             for (i in first + 1..made.lastIndex) {
                 length += sources[i].length + QUOTES
-                if (made[i] != null || chunk.size == CHUNK || length > longest) break
+                if (made[i] != null || chunk.size == listSize || length > longest) break
                 chunk += i
             }
             return chunk
@@ -151,6 +156,7 @@ public class SubtitleTranslator internal constructor(
 
         /** Translates the lines at [chunk], or says why it did not. */
         suspend fun translate(chunk: List<Int>): TranslationFailure? {
+            if (chunk.size > listSize) return chunk.chunked(listSize).firstNotNullOfOrNull { translate(it) }
             // why: this device makes no requests, and its models would translate the brackets of a list too
             if (chunk.size > 1 && sender.translator(TranslatedField.SUBTITLE)?.onDevice != true) {
                 when (val answer = ask(Json.encodeToString(chunk.map { sources[it] }), list = true)) {
@@ -158,8 +164,7 @@ public class SubtitleTranslator internal constructor(
 
                     is TranslationAnswer.Translated -> {
                         val texts = textsOf(answer.result.text, chunk.size)
-                        // why: a small model may lose count in a long list, and keep it in a shorter one
-                        if (texts == null) return translate(chunk.take(chunk.size / 2)) ?: translate(chunk.drop(chunk.size / 2))
+                        if (texts == null) return inHalves(chunk)
                         last = answer.result
                         chunk.forEachIndexed { i, line -> made[line] = texts[i].oneLine() }
                         return null
@@ -180,6 +185,14 @@ public class SubtitleTranslator internal constructor(
             return null
         }
 
+        // why: a small model may lose count in a long list, and keep it in a shorter one; each list costs a request, so one that keeps losing count gets no more of that length
+        private suspend fun inHalves(chunk: List<Int>): TranslationFailure? {
+            val half = chunk.size / 2
+            slips++
+            if (slips >= SLIPS) listSize = half
+            return translate(chunk.take(half)) ?: translate(chunk.drop(half))
+        }
+
         /** Asks for [text], again after a while where no answer came. */
         private suspend fun ask(text: String, list: Boolean): TranslationAnswer {
             val request = TranslationRequest(text, this.text.language, target, list)
@@ -191,11 +204,13 @@ public class SubtitleTranslator internal constructor(
             return sender.attempt(request, TranslatedField.SUBTITLE)
         }
 
-        /** Keeps what was made since the last time, and gives the id it is kept under; null where nothing was, or could be. */
+        /** Keeps what was made since the last time, and gives the id it is kept under; null where nothing was, or could be, or the person deleted what was kept before. */
         suspend fun keep(): String? {
             val result = last ?: return null
             last = null
+            entry?.let { if (!saves.has(it.id)) return null }
             val before = entry ?: again
+            val work = text.work()
             val now = result.sign(
                 TranslationHistory(
                     id = entry?.id ?: newTranslationId(),
@@ -214,13 +229,13 @@ public class SubtitleTranslator internal constructor(
                     credentialVersion = null,
                     result = made.joinToString("\n") { it.orEmpty() },
                     providerId = "",
-                    workType = text.work?.type ?: before?.workType,
-                    workCover = text.work?.cover ?: before?.workCover,
-                    workUrl = text.work?.url ?: before?.workUrl,
-                    contentRating = text.work?.rating ?: before?.contentRating,
-                    entry = text.work?.entry ?: before?.entry,
-                    creatorId = text.work?.creatorId ?: before?.creatorId,
-                    creatorName = text.work?.creatorName ?: before?.creatorName,
+                    workType = work?.type ?: before?.workType,
+                    workCover = work?.cover ?: before?.workCover,
+                    workUrl = work?.url ?: before?.workUrl,
+                    contentRating = work?.rating ?: before?.contentRating,
+                    entry = work?.entry ?: before?.entry,
+                    creatorId = work?.creatorId ?: before?.creatorId,
+                    creatorName = work?.creatorName ?: before?.creatorName,
                 ),
             )
             entry = now
@@ -232,6 +247,9 @@ public class SubtitleTranslator internal constructor(
         /** How far ahead of what plays a server is asked. */
         val AHEAD = 5.minutes.inWholeMilliseconds
         const val CHUNK = 25
+
+        /** After this many lists that came back with another number of lines they get shorter. */
+        const val SLIPS = 3
 
         /** What a line of a list has around it. */
         const val QUOTES = 3

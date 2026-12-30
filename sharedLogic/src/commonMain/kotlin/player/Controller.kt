@@ -217,7 +217,7 @@ public class PlayerController internal constructor(
     public val notices: SharedFlow<PlayerNotice> = _notices
 
     private val translated = TranslatedSubtitles(
-        SubtitleHost(engine, nowPlaying, streamRepository::captionLines, wanted = { session?.takeIf { it.captions == null }?.subtitleLanguage }, onGone = ::showOwnSubtitles),
+        SubtitleHost(engine, nowPlaying, parts.gatekeeper.contentGate(), streamRepository::captionLines, wanted = { session?.takeIf { it.captions == null }?.subtitleLanguage }, onGone = ::showOwnSubtitles),
         parts.subtitles,
         subtitleDir,
         ioDispatcher,
@@ -1114,7 +1114,7 @@ public class PlayerController internal constructor(
     /** Shows captions [trackId] (null: off) and remembers its language for the next items. */
     public fun selectSubtitle(trackId: String?) {
         engine.selectSubtitle(trackId)
-        translated.leave()
+        leaveTranslated()
         val s = session ?: return
         s.autoPicked = null
         val tracks = engine.state.value.ownSubtitles
@@ -1145,6 +1145,7 @@ public class PlayerController internal constructor(
         val own = subtitleTrack(engine.state.value, language)
         if (own != null && np.subtitleTranslation != language) return selectSubtitle(own.id)
         if (translatedSubtitle(streams, language, null) == null) return
+        leaveTranslated()
         s.subtitleLanguage = language
         s.captions = null
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
@@ -1171,6 +1172,7 @@ public class PlayerController internal constructor(
     public fun translateSubtitlesWithAi(from: String? = null) {
         val s = session ?: return
         val language = translated.state.value?.target ?: return
+        s.translatedOff = false
         s.autoPicked = null
         s.subtitleLanguage = language
         s.captions = null
@@ -1182,13 +1184,21 @@ public class PlayerController internal constructor(
     }
 
     private fun showTranslated(s: PlaybackSession, track: Track) {
+        val es = engine.state.value
+        es.ownSubtitles.firstOrNull { it.id == es.selectedSubtitle }?.let { s.beforeTranslated = CaptionsPick.of(it, es.ownSubtitles) }
         s.translatedTrack = track.id
         engine.selectSubtitle(track.id)
     }
 
+    /** Other subtitles than the ones by AI are picked, or none. */
+    private fun leaveTranslated() {
+        translated.leave()
+        session?.translatedOff = false
+    }
+
     private fun showOwnSubtitles() {
         val es = engine.state.value
-        val own = subtitleTrack(es) ?: unnamedTrack(es)
+        val own = subtitleTrack(es) ?: session?.beforeTranslated?.among(es.ownSubtitles) ?: unnamedTrack(es)
         engine.selectSubtitle(own?.id)
         session?.autoPicked = own?.id
     }
@@ -1197,7 +1207,7 @@ public class PlayerController internal constructor(
     public fun toggleSubtitles() {
         val s = engine.state.value
         val on = s.selectedSubtitle != null || translated.selected
-        val again = !on && session?.translatedOff == true && translated.state.value?.need == null
+        val again = !on && session?.translatedOff == true && translated.state.value?.let { it.providerId != null && it.need == null } == true
         if (again) return translateSubtitlesWithAi()
         val byAi = translated.selected
         selectSubtitle(if (on) null else (subtitleTrack(s) ?: s.ownSubtitles.firstOrNull())?.id)

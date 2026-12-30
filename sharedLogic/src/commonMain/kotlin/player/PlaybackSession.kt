@@ -75,6 +75,9 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     var translatedTrack: String? = null
     var translatedOff: Boolean = false
 
+    /** The captions of what plays that were in use before the ones by AI. */
+    var beforeTranslated: CaptionsPick? = null
+
     /** The machine-translated track, already made readable by the engine; a reload reuses it. */
     var translation: Subtitle? = null
 

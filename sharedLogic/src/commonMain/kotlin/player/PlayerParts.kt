@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
@@ -28,6 +29,8 @@ public class PlayerParts(
     internal val sourceRelay: SourceRelay,
     internal val tunnelControl: TunnelControl,
     internal val watchTogether: WatchTogether,
+    /** What the content gate covers is not sent to be translated. */
+    internal val gatekeeper: ContentGatekeeper,
     /** Translates the subtitles of what plays. */
     internal val subtitles: SubtitleTranslator,
     internal val http: HttpClient,

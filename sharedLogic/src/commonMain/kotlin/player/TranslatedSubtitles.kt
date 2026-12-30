@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UNKNOWN_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
@@ -17,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SubtitleTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.workInfo
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +65,8 @@ internal val EngineState.ownSubtitles: List<Track> get() = subtitleTracks.filter
 internal class SubtitleHost(
     val engine: PlayerEngine,
     val nowPlaying: StateFlow<NowPlaying?>,
+    /** What may be sent of what plays (docs/ui.md). */
+    val gates: Flow<ContentGate>,
     /** The lines of a track of streams played with some headers. */
     val lines: suspend (Subtitle, Map<String, String>) -> List<TranscriptCue>,
     /** The captions language wanted, "" for none, or null while the person picked a track by its name. */
@@ -73,7 +77,8 @@ internal class SubtitleHost(
 
 /**
  * The subtitles by AI of what plays: one more track of the engine, written anew as its lines come. Until the first of them is there the subtitles in use stay, and a line
- * without a translation shows as it is said. What has subtitles in the person's language itself, or lets its source translate them, is offered none.
+ * without a translation shows as it is said. What has subtitles in the person's language itself, or lets its source translate them, is offered none, and neither is what the
+ * content gate covers.
  */
 internal class TranslatedSubtitles(private val host: SubtitleHost, private val translator: SubtitleTranslator, private val dir: Path, private val io: CoroutineDispatcher) {
     /** What the person asked for in this item: them or others, null for neither; [language] is the one they [named][pick] for what is said; each try counts. */
@@ -83,6 +88,8 @@ internal class TranslatedSubtitles(private val host: SubtitleHost, private val t
     private data class Media(val item: PlayItemKey, val streams: Streams)
 
     private data class PlayItemKey(val source: String, val playId: String)
+
+    private val NowPlaying.key get() = PlayItemKey(item.source, playId)
 
     /** The track the engine was given for the item, with the lines in it now. */
     private class Sent(val track: Subtitle, val lines: List<TranscriptCue>)
@@ -103,7 +110,11 @@ internal class TranslatedSubtitles(private val host: SubtitleHost, private val t
             return@collectLatest
         }
         val own = engine.state.map { es -> es.ownSubtitles.map { it.language } }.distinctUntilChanged()
-        combine(translator.rules(media.item.source), own, wish, ::Triple).distinctUntilChanged().collectLatest { (rules, tracks, wish) -> follow(media, rules, tracks, wish) }
+        val open = combine(host.nowPlaying, host.gates) { playing, gate -> playing != null && playing.key == media.item && gate.mayName(playing) }.distinctUntilChanged()
+        // why: an engine gets its tracks one by one after the load, and each of them would start a request over, so only what they change counts
+        combine(translator.rules(media.item.source), own, open, wish) { rules, tracks, isOpen, wish ->
+            rules?.takeIf { isOpen && !media.streams.has(it.target, tracks) } to wish
+        }.distinctUntilChanged().collectLatest { (rules, wish) -> follow(media, rules, wish) }
     }
 
     /** Another item plays, or none. */
@@ -127,10 +138,11 @@ internal class TranslatedSubtitles(private val host: SubtitleHost, private val t
         _state.update { it?.copy(selected = false) }
     }
 
-    private fun NowPlaying.media(): Media? = streams?.takeIf { !loading && error == null && !live && it.subtitles.isNotEmpty() }?.let { Media(PlayItemKey(item.source, playId), it) }
+    private fun NowPlaying.media(): Media? = streams?.takeIf { !loading && error == null && !live && it.subtitles.isNotEmpty() }?.let { Media(key, it) }
 
-    private suspend fun follow(media: Media, rules: SubtitleRules?, tracks: List<String?>, wish: Wish) {
-        val offer = rules?.takeUnless { media.streams.has(it.target, tracks) }?.let { offer(media.streams, it, wish) }
+    /** Offers or makes them by [rules], null for an item that is offered none. */
+    private suspend fun follow(media: Media, rules: SubtitleRules?, wish: Wish) {
+        val offer = rules?.let { offer(media.streams, it, wish) }
         _state.value = offer?.state
         if (offer?.state?.selected != true) {
             // why: the engine may still tell of the ones before a pick, which must not be taken back
@@ -173,10 +185,14 @@ internal class TranslatedSubtitles(private val host: SubtitleHost, private val t
     }
 
     private suspend fun translate(media: Media, rules: SubtitleRules, offer: Offer) {
-        val item = host.nowPlaying.value?.item ?: return
+        val playing = host.nowPlaying.value?.takeIf { it.key == media.item } ?: return
+        val item = playing.item
         val cues = host.lines(offer.track, media.streams.playerHeaders)
         if (cues.isEmpty()) return failed(null)
-        val text = SubtitleText(item.source, item.itemId, item.title, item.workInfo(), offer.state.from, cues)
+
+        // why: the page of an item, which may rate it higher, can come after it started
+        fun work() = (host.nowPlaying.value?.takeIf { it.key == media.item } ?: playing).rated().workInfo()
+        val text = SubtitleText(item.source, item.itemId, item.title, ::work, offer.state.from, cues)
         val position = engine.state.map { it.positionMillis }.distinctUntilChanged()
         val made = MutableStateFlow(List<String?>(cues.size) { null })
         val name = sha1Of("${media.item.source}\n${media.item.playId}".encodeToByteArray()).toHexString()
@@ -184,7 +200,8 @@ internal class TranslatedSubtitles(private val host: SubtitleHost, private val t
         coroutineScope {
             val showing = launch { show(track, cues, made, position) }
             val failure = translator.translate(text, rules, position) { made.value = it }
-            showing.cancel()
+            // why: it may be writing the same file
+            showing.cancelAndJoin()
             // why: a try that made nothing leaves the subtitles in use alone
             if (failure == null || sent?.track == track) write(track, cues, made.value)
             if (failure == null) _state.update { it?.copy(status = FieldStatus.DONE, aheadMillis = null) } else failed(failure)

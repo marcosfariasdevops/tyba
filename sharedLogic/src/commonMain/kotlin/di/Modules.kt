@@ -336,6 +336,7 @@ public val playerModule: Module get() = module {
             sourceRelay = get(),
             tunnelControl = get(),
             watchTogether = get(),
+            gatekeeper = get(),
             subtitles = get(),
             http = get(MediaHttpClient),
             ioDispatcher = get(IoDispatcher),

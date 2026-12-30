@@ -214,11 +214,11 @@ flowchart LR
 
 `TranslatedSubtitles` makes one more track of what plays with [the provider for subtitles](library.md#translation-providers), `controlState` tells the screens how it stands (`ControlState.ai`), and no list has the track itself.
 
-- **When.** The item has a subtitle file and none in the person's language: not of its own, not inside the video, and none that its source translates. Live items, and tracks inside a file alone, have nothing to translate. The track it is made from is one the provider can translate now, in a known language, written rather than automatic, and in the language that is spoken, in that order.
+- **When.** The item has a subtitle file and none in the person's language: not of its own, not inside the video, and none that its source translates. Live items, and tracks inside a file alone, have nothing to translate, and what the content gate covers is [not sent](ui.md#text-translated-by-ai). The track it is made from is one the provider can translate now, in a known language, written rather than automatic, and in the language that is spoken, in that order.
 - **On demand** it waits for its row in the panel. **Automatic** starts it where captions are on, in the person's language or in one they do not read; captions that are off stay off, a subtitle picked by its name stays, and so does one in a language they read. A pick is remembered as the caption language, as any other.
 - **While it is made** the subtitles in use stay until the first line is there, and a line without a translation shows as it is said. The engine gets the lines anew when less than a minute of them is left (`PlayerEngine.updateSubtitles`). mpv reads the file again (`sub-reload`), which also shows it, so for a track that is not in use this waits until it is picked; Media3 draws added lines itself.
 - **In the panel** the row has the language, who translates and from what, and *3 min ahead* or *translating* until all is done. A failure says why, and a tap tries again. What this device lacks is [asked first](ui.md#text-translated-by-ai). The source's own rows say *From your source*, and *Translate with* opens the choice of Settings.
-- Turning AI or the provider off gives the source's subtitles back. `c` turns off the ones by AI and brings them back.
+- Turning AI or the provider off gives back the source's subtitles that were in use. `c` turns off the ones by AI and brings them back.
 
 ```mermaid
 stateDiagram-v2

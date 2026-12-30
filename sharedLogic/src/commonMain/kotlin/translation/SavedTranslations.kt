@@ -19,6 +19,9 @@ internal class SavedTranslations(private val history: TranslationHistoryDao, pri
     /** The last translation of [text], one of [field], to [target]; null for none, or none that can be read. */
     suspend fun of(field: TranslatedField, text: String, target: String): TranslationHistory? = runCatchingExceptions { history.cached(cacheKey(field, text, target)) }.getOrNull()
 
+    /** Whether the entry with [id] is still there; one that cannot be read counts as there. */
+    suspend fun has(id: String): Boolean = runCatchingExceptions { history.byId(id) != null }.getOrDefault(true)
+
     /** Keeps [entry], in the place of the one with its id if there is one, and says whether it did. */
     suspend fun keep(field: TranslatedField, entry: TranslationHistory): Boolean {
         val kept = entry.result.isNotEmpty() && runCatchingExceptions { history.record(entry, cacheKey(field, entry.sourceText, entry.targetLanguage)) }.isSuccess
