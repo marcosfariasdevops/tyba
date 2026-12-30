@@ -37,7 +37,9 @@ def main() -> int:
     normal = BRANCH.match(head)
     milestone = MILESTONE.match(head)
     if normal:
-        if base != "dev" and not base.startswith("milestone/"):
+        # why: a patch release cannot go through dev, which may hold work that is not released yet, so a fix may target master
+        patch = normal.group(1) == "fix" and base == "master"
+        if base != "dev" and not base.startswith("milestone/") and not patch:
             return fail(f"{head} must target dev or a milestone/* branch, not {base}")
         issue = normal.group(2)
         found = {m.group(3) for m in CLOSE.finditer(body)}
