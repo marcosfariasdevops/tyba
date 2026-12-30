@@ -20,12 +20,14 @@ import java.net.URI
  * Multi-OS desktop [WebViewBackend] driving WebKitGTK (Linux), Edge WebView2 (Windows), and WKWebView (macOS)
  * inside a reusable helper JVM per extension behind [WebViewProxy] (ADR 0003).
  */
-internal class DesktopWebViewBackend(
+class DesktopWebViewBackend internal constructor(
     private val cacheDir: File,
-    private val osProvider: () -> DesktopOs = DesktopOs::current,
-    private val engineAvailable: (DesktopOs) -> Boolean = ::isNativeEngineAvailable,
-    private val runner: DesktopWebViewRunner = ProcessDesktopWebViewRunner(),
+    private val osProvider: () -> DesktopOs,
+    private val engineAvailable: (DesktopOs) -> Boolean,
+    private val runner: DesktopWebViewRunner,
 ) : WebViewBackend {
+    constructor(cacheDir: File) : this(cacheDir, DesktopOs::current, ::isNativeEngineAvailable, ProcessDesktopWebViewRunner())
+
     override val available: Boolean
         get() = engineAvailable(osProvider())
 
