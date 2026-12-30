@@ -5,17 +5,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -35,7 +39,9 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
@@ -63,6 +69,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** docs/voice-typing.md: the microphone of a text field, what it writes there and what it says while it does. */
@@ -357,6 +364,37 @@ class VoiceFieldTest : UiTest() {
         waitFor { recorder.open == 0 }
         onNodeWithTag("voice-stop").assertDoesNotExist()
         onNodeWithTag("voice-mic").assertDoesNotExist()
+    }
+
+    /** The words of [text] as they are laid out. */
+    private fun ComposeUiTest.laidOut(text: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        return results.single()
+    }
+
+    @Test fun theBarOfANarrowFieldSaysItsWordWhole() = runComposeUiTest(390, 800) {
+        models.arrive(group)
+        setContent { TestHost(graph()) { VoiceTextField(text, { text = it }, Modifier.width(230.dp)) } }
+        press()
+        hear()
+        onNodeWithTag("voice-language").assertIsDisplayed()
+        val word = laidOut("Listening")
+        assertEquals(1, word.lineCount)
+        assertFalse(word.multiParagraph.didExceedMaxLines)
+        assertTrue(word.getLineRight(0) <= word.size.width)
+    }
+
+    @Test fun aProblemKeepsItsWordsWholeAtALargeFont() = runComposeUiTest(390, 800) {
+        setContent { CompositionLocalProvider(LocalDensity provides Density(1f, 1.5f)) { TestHost(graph()) { VoiceTextField(text, { text = it }, Modifier.fillMaxWidth()) } } }
+        press()
+        press("voice-ask-download")
+        models.fail(group, ModelProblem.METERED)
+        val message = "The connection is metered"
+        waitUntilAtLeastOneExists(hasText(message), WAIT)
+        val words = laidOut(message)
+        for (line in 0 until words.lineCount - 1) assertEquals(' ', message[words.getLineEnd(line) - 1], "a word is split after line $line")
+        onNodeWithText("Download anyway").assertIsDisplayed()
     }
 
     @Test fun aDeviceWithoutTheLibraryHasNoMicrophone() = runComposeUiTest(390, 800) {
