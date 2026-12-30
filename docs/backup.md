@@ -1,6 +1,6 @@
 # Backup and restore
 
-What a backup file holds, how restore merges it, and how files of other apps are imported.
+What a backup file holds, how restore merges it, and how files of other apps are imported and written.
 
 ## Format
 - A backup lists the sections it holds and carries each table under its name. Only the current format version is read; any other is rejected with "Unsupported backup version". A table the reader does not know is ignored, and a known table that does not decode rejects the whole file before anything is written. A backup made before 0.14 keeps its unread updates in such an unknown table, so they are not restored.
@@ -26,7 +26,7 @@ What a backup file holds, how restore merges it, and how files of other apps are
 ## In code
 - `BackupTable` owns one table's name in the file, section, wire shape, export and restore. `BackupTables.all` lists them in restore order, parents first, and `backupSectionOf` routes every settings key to a section. A `RowsTable` can have any number of rows and passes them on a chunk at a time, an `ItemsTable` (the playlists) the items of each row too, and a `LateItemsTable` (the secrets) the stored values of the extensions, which are written once the extensions are installed again; a `WholeTable` is held whole.
 - Adding a table is one entry plus its `Tables.kt` row; the tests require its round trip in merge and replace.
-- Code: `BackupRepository.kt` in `sharedLogic/src/commonMain/kotlin/backup/`, built by Koin in `repositoryModule` from its DAOs, `PrefStore`, `SourceCalls`, `ExtensionRepository` and the playlist and subscription repositories (the table registry reaches every domain's rows through `BackupStores`: the database, `PrefStore` and `ExtensionRepository`), writes and reads a backup (`export`, `previewRestore`, `restore`), runs the auto-backup (`autoBackupIfDue`), opens a picked file (`openFile`, `importFile`, which take only the subscriptions of [another app's file](#importing-other-apps-files)), imports subscription files (`importOpml`, `importTakeout`, `importNewPipe`, `importFreeTube`) and exports OPML (`exportOpml`), and maps and merges a Mihon library (`previewMihon`, `matchMihonSources`, `importMihon`). The wire shapes sit in `backup/` too: `Backup.kt`, the file they go in and out of in `BackupFile.kt`, the tables in `BackupTables.kt`, the parsers in `Imports.kt`, `Opml.kt` and `MihonBackup.kt`, and the import pipeline from `ForeignImports.kt` down.
+- Code: `BackupRepository.kt` in `sharedLogic/src/commonMain/kotlin/backup/`, built by Koin in `repositoryModule` from its DAOs, `PrefStore`, `SourceCalls`, `ExtensionRepository` and the playlist and subscription repositories (the table registry reaches every domain's rows through `BackupStores`: the database, `PrefStore` and `ExtensionRepository`), writes and reads a backup (`export`, `previewRestore`, `restore`), runs the auto-backup (`autoBackupIfDue`), opens a picked file (`openFile`, `importFile`, which take only the subscriptions of [another app's file](#importing-other-apps-files)), imports subscription files (`importOpml`, `importTakeout`, `importNewPipe`, `importFreeTube`) [exports them for other apps](#exporting-for-other-apps) (`exportOpml`, `exportYouTubeCsv`, `exportNewPipeJson`), and maps and merges a Mihon library (`previewMihon`, `matchMihonSources`, `importMihon`) and [writes one](#exporting-to-mihon) (`exportMihon`). The wire shapes sit in `backup/` too: `Backup.kt`, the file they go in and out of in `BackupFile.kt`, the tables in `BackupTables.kt`, the parsers in `Imports.kt`, `Opml.kt` and `MihonBackup.kt`, the exports in `Opml.kt`, `SubscriptionsExport.kt` and `MihonExport.kt`, and the import pipeline from `ForeignImports.kt` down.
 
 ## Memory
 A library can be larger than the heap, so no step holds all of it.
@@ -199,6 +199,23 @@ A Kotatsu backup is a zip of JSON arrays named `favourites`, `categories`, `hist
 - Bookmarks are left out, since nothing says which chapter they are in, and so is the history of works that are not favourites. Rows that Kotatsu marks as deleted (`deleted_at`) are passed over. The mapping step says that the read marks are estimated and the bookmarks left out.
 - The field names are those that [mk-bkconv](https://github.com/galpt/mk-bkconv) and [kotatsu2mihon](https://github.com/RodrigoT/kotatsu2mihon) (both MIT) document.
 - In code: each reader gives a `WorksBackup` (`WorksBackup.kt`, `Kotatsu.kt`), which `MihonPreview` shows and `BackupRepository.importMihon` writes.
+
+## Exporting for other apps
+Settings > Import and export writes the subscriptions, all of them or those of one of the user's groups, as:
+- **OPML:** the feeds and the YouTube channels, with the groups as folders.
+- **YouTube CSV:** the `subscriptions.csv` of YouTube Takeout (`Channel Id,Channel Url,Channel Title`).
+- **NewPipe JSON:** NewPipe's own subscription export, all of service 0 (YouTube). Its version fields are empty, since NewPipe did not write it.
+
+The last two hold only what has a YouTube channel id: a followed YouTube channel, or the RSS feed of one, each once. The notice says how many channels are in the file and how many subscriptions were left out.
+
+## Exporting to Mihon
+*Export comics to Mihon*, on the same page, writes the saved comics as a `.tachibk` that Mihon restores. The messages are the ones the [import](#importing-a-mihon-backup) reads.
+- **Sources:** Mihon makes the id of a source from what only its own extension knows, so the export knows only the sources that a Mihon or Aniyomi import has mapped to an extension here. An import keeps them in the synced setting `import.mihonSources` (`MihonSourceLink`), with how the source writes its addresses. Of several sources mapped to one extension, the one that serves the address wins, then the one with the most works. A comic with [several sources](adr/0030-a-work-holds-several-sources.md) goes by the first that Mihon has.
+- **Left out:** a comic whose extension maps to no Mihon source, or whose address is not known, is listed with the reason after the export. Books and video are never in it.
+- **Address:** what stood around the work's id in the addresses of the import, with this work's id; else its page without the site's address.
+- **Categories:** one for the work's status, named as its list is here, and one for each of its lists.
+- **Chapters:** those read or begun, with their page. Mihon matches them by link when it loads the chapter list, and hands the read mark of a link it does not know to its new chapter of the same number. So what was read on another source of the work counts too.
+- **Trackers:** the confirmed links to MyAnimeList, AniList and MangaUpdates, and the records an import brought. Status, score and dates are those of the work here; the record fills in the rest.
 
 ## Where each kind of data goes
 Synced to paired devices, in a backup, both or neither, by the code that decides it: `backupSectionOf` for a settings key, the `Tables.kt` registry (`BackupRole`, `SyncRole`) for a table.

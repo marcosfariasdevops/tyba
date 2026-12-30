@@ -13,6 +13,14 @@
     <string name="data_section_subscriptions">Subscriptions</string>
     <string name="data_section_backup">Backup</string>
     <string name="data_export_hint">As an OPML file other apps can read</string>
+    <string name="data_export_group">Subscriptions to export</string>
+    <string name="data_export_group_hint">All of them, or the ones in one group</string>
+    <string name="data_export_csv">Export subscriptions as YouTube CSV</string>
+    <string name="data_export_csv_hint">YouTube channels only, for FreeTube, Grayjay, LibreTube and others</string>
+    <string name="data_export_newpipe">Export subscriptions as NewPipe JSON</string>
+    <string name="data_export_newpipe_hint">YouTube channels only, for NewPipe and apps that read its file</string>
+    <string name="data_export_comics">Export comics to Mihon</string>
+    <string name="data_export_comics_hint">A Mihon backup with your saved comics, their lists, read chapters and tracker links</string>
     <string name="data_backup_hint">Pick what goes in the file: titles, history, playlists, extensions and settings</string>
     <string name="data_auto_hint">Off. Choose a folder to keep recent backups in it.</string>
     <string name="data_category_mode">Categorize automatically</string>

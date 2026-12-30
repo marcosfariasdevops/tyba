@@ -4,4 +4,12 @@
         <item quantity="one">%1$d repository added</item>
         <item quantity="other">%1$d repositories added</item>
     </plurals>
+    <plurals name="mihon_exported">
+        <item quantity="one">%1$d comic exported</item>
+        <item quantity="other">%1$d comics exported</item>
+    </plurals>
+    <string name="mihon_exported_not">%1$d not exported</string>
+    <string name="mihon_not_exported_title">Comics not exported</string>
+    <string name="mihon_not_exported_no_source">No Mihon source is known for this extension. Importing a Mihon backup that uses it tells Tyba which one it is</string>
+    <string name="mihon_not_exported_no_link">It has no link</string>
 </resources>
