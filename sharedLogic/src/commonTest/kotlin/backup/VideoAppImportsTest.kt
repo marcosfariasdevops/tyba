@@ -64,6 +64,20 @@ class VideoAppImportsTest {
         assertEquals(A, titles { "$it angesehen" }.first())
     }
 
+    @Test fun aPostInAHistoryDoesNotChangeTheTitlesOfTheVideos() {
+        val videos = ('a'..'l').map { """{"header":"YouTube","title":"Você assistiu a $it","titleUrl":"${watch(it.toString().repeat(11))}","time":"2023-08-23T03:49:28Z"}""" }
+        val post = """{"header":"YouTube","title":"Você viu uma postagem","titleUrl":"https://www.youtube.com/post/Ugk1","time":"2023-08-23T03:49:28Z"}"""
+        val library = read("x.json", (videos + post).joinToString(",", "[", "]")).second
+        assertEquals(('a'..'l').map { it.toString() }, library.history.map { it.item.title })
+    }
+
+    @Test fun aTableOfPlaylistsAndAnEmptyPlaylistAreNoSubscriptions() {
+        val table = "Playlist ID,Playlist title (original),Playlist visibility\nPL1,Mine,Private\n"
+        val empty = "Playlist ID,Channel ID,Time Created,Time Updated,Title,Description,Visibility\nPL1,UC9,2020-01-01 13:37:00 UTC,2020-01-01 13:37:00 UTC,Mine,,Unlisted\n\nVideo ID,Time Added\n"
+        for (text in listOf(table, empty)) assertFailsWith<IllegalArgumentException> { read("playlists.csv", text) }
+        assertEquals(1, read("x.csv", subscriptions).second.subscriptions.size)
+    }
+
     @Test fun aTakeoutZipGivesAllItHolds() {
         val root = "Takeout/YouTube and YouTube Music"
         val (app, library) = read(
@@ -178,6 +192,13 @@ class VideoAppImportsTest {
         assertTrue(library.history.isEmpty())
         assertEquals(1, library.playlists.size)
         assertEquals(2 + 3, library.unreadable)
+    }
+
+    @Test fun aStreamsTableWithoutItsColumnsCountsAsUnreadable() {
+        val library = read("x.zip", backup("ALTER TABLE streams RENAME COLUMN title TO label")).second
+        assertTrue(library.history.isEmpty() && library.playlists.isEmpty() && library.progress.isEmpty())
+        assertEquals(2, library.subscriptions.size)
+        assertEquals(1 + 4, library.unreadable, "a subscription without a link and the four streams")
     }
 
     @Test fun aDatabaseOfAPipePipeForkIsReadAndANewerNewPipeOneIsNot() {
