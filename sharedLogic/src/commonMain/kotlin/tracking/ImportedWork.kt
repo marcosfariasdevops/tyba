@@ -1,0 +1,99 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.finishedEntries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.movedTo
+
+/**
+ * What another app's file says of a work, before or after a source here has it. [ids]: its ids in other catalogues, by scheme. The key of
+ * [marks] and [records] is not read: [saveImported] writes them under the series it is given.
+ */
+internal data class ImportedWork(
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val poster: String?,
+    val status: TrackStatus,
+    val score: Int?,
+    val tags: List<String>,
+    val startedOn: String?,
+    val finishedOn: String?,
+    val addedAtMillis: Long,
+    val total: Int? = null,
+    val repeats: Int = 0,
+    val notes: String = "",
+    /** The entries finished, for a file that only counts them; one with [marks] is counted by those. */
+    val progress: Int = 0,
+    val marks: List<PendingProgress> = emptyList(),
+    val ids: Map<String, String> = emptyMap(),
+    val records: List<TrackerRecord> = emptyList(),
+)
+
+/** What [saveImported] wrote: the [row], the one it took the place of, and what is new beside it. */
+internal class SavedImport(val row: TrackedWork, val old: TrackedWork?, val marks: List<PendingProgress>, val ids: List<ExternalId>, val oldRecords: List<TrackerRecord>, val records: List<TrackerRecord>)
+
+/**
+ * Saves [work] as the series [key], in the caller's transaction. A series saved already keeps what it has: only its tags are added to, and a
+ * score or a date it lacks filled. The caller ends with [recountImported], since the marks count as progress.
+ */
+internal suspend fun TybaDatabase.saveImported(key: WorkKey, work: ImportedWork, now: Long): SavedImport {
+    val home = workSources().homeKey(key.source, key.seriesId)
+    val old = tracked().get(home.source, home.seriesId)
+    val row = if (old == null) {
+        TrackedWork(
+            key.source, key.seriesId, work.type, work.title, work.url, work.poster, work.status, work.score, total = work.total, repeats = work.repeats,
+            startedOn = work.startedOn, finishedOn = work.finishedOn, notes = work.notes, addedAtMillis = work.addedAtMillis, updatedAtMillis = now,
+        ).let { new -> workSources().get(home.source, home.seriesId)?.let(new::movedTo) ?: new }.withTags(work.tags.distinct().sortedBy { it.lowercase() })
+    } else {
+        val next = old.withTags((old.tagList + work.tags).distinct().sortedBy { it.lowercase() })
+            .copy(score = old.score ?: work.score, startedOn = old.startedOn ?: work.startedOn, finishedOn = old.finishedOn ?: work.finishedOn)
+        if (next != old) next.copy(updatedAtMillis = now) else old
+    }
+    tracked().upsert(row)
+
+    val marks = work.marks.map { it.copy(source = key.source, seriesId = key.seriesId) }
+    val written = pendingProgress().insertIgnore(marks)
+
+    val localKey = LocalKeys.tracked(home.source, home.seriesId)
+    val linked = externalIds().of(localKey).associate { it.scheme to it.id }
+    val ids = work.ids.filterKeys { it !in linked }.map { (scheme, id) -> ExternalId(localKey, scheme, id, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = now) }
+    ids.forEach { externalIds().put(it) }
+
+    // why: a record of another title than the one the work is linked to would be sent to that one
+    val known = linked + ids.associate { it.scheme to it.id }
+    val records = work.records.filter { r -> home == key || known[r.service].let { it == null || it == r.remoteId } }.map { it.copy(source = home.source, seriesId = home.seriesId, updatedAtMillis = now) }
+    val oldRecords = trackerRecords().forWork(home.source, home.seriesId)
+    trackerRecords().upsertAll(records)
+    return SavedImport(row, old, marks.filterIndexed { i, _ -> written[i] != NOT_WRITTEN }, ids, oldRecords, records)
+}
+
+/** Counts the finished entries of [written] again, now that all their marks are, and returns each work once, as it is then. */
+internal suspend fun TybaDatabase.recountImported(written: List<TrackedWork>): List<TrackedWork> {
+    val rows = written.associateBy { WorkKey(it.source, it.seriesId) }.values
+    // why: one grouped count per source instead of a history scan per work
+    val joined = workSources().links().map { WorkKey(it.homeSource, it.homeSeriesId) }.toSet()
+    val counts = rows.map { it.source }.distinct().associateWith { source -> tracked().finishedEntriesBySeries(source).associate { it.seriesId to it.n } }
+    return rows.map { row ->
+        val work = WorkKey(row.source, row.seriesId)
+        val progress = if (work in joined) finishedEntries(this, work) else counts.getValue(row.source)[row.seriesId] ?: 0
+        if (progress == row.progress) row else row.copy(progress = progress).also { tracked().upsert(it) }
+    }
+}
+
+/** What Room gives for a row an insert ignored. */
+private const val NOT_WRITTEN = -1L
+
+// why: no chapter has such a link, so the mark finds its chapter by number only
+
+/** The key of a mark that knows only the [number] of its entry, counted from 1. */
+internal fun placeLink(number: Int): String = "place|$number"

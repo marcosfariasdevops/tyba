@@ -6,6 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkClaim
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ImportedWork
 
 /**
  * The address of something in another app. [claim]: what it is here, when the file alone says so (a feed's address, a YouTube channel id);
@@ -51,10 +53,16 @@ internal data class ForeignWatch(val item: ForeignItem, val atMillis: Long?)
  */
 internal data class ForeignProgress(val item: ForeignItem, val positionMillis: Long, val durationMillis: Long? = null, val finished: Boolean? = null, val atMillis: Long? = null)
 
+/** A work of the user's lists there. [ref]: what the app calls it, the same in every file; a watched and a read work can share one. [link]: its page there. */
+internal class ForeignWork(val ref: String, val work: ImportedWork, val link: String? = null)
+
 /** One thing the user can have imported or left out, of any [ForeignKind]. [targets]: what [link] must name for it to come in. */
 internal class ForeignEntry(val link: ForeignLink, val title: String, val targets: Set<UrlKind>)
 
 internal val BOOKMARK_TARGETS: Set<UrlKind> = setOf(UrlKind.PLAYLIST)
+
+/** The kinds that are works of the user's lists, which wait in Library › To link when no saved work is theirs. */
+internal val WORK_KINDS: Set<ForeignKind> = setOf(ForeignKind.SERIES, ForeignKind.COMICS)
 
 /**
  * What an [ImportFormat] read from a file, in the app's words and before anything is mapped or written. A repeated subscription counts once,
@@ -70,7 +78,10 @@ internal class ForeignLibrary(
     val unreadable: Int = 0,
     /** What is to play next, in that order. */
     val queue: List<ForeignItem> = emptyList(),
+    works: List<ForeignWork> = emptyList(),
 ) {
+    private val works: List<ForeignWork> = works.distinctBy { it.work.type.readable to it.ref }
+
     val subscriptions: List<ForeignChannel> = subscriptions.distinctBy { it.link.identity }
     val history: List<ForeignWatch> = history.sortedByDescending { it.atMillis ?: Long.MIN_VALUE }.distinctBy { it.item.link.identity }
     val progress: List<ForeignProgress> = progress.sortedByDescending { it.atMillis ?: Long.MIN_VALUE }.distinctBy { it.item.link.identity }
@@ -81,16 +92,23 @@ internal class ForeignLibrary(
         ForeignKind.HISTORY -> history.map { it.item }
         ForeignKind.PROGRESS -> progress.map { it.item }
         ForeignKind.QUEUE -> queue
+        ForeignKind.SERIES, ForeignKind.COMICS -> emptyList()
     }
 
-    fun entries(kind: ForeignKind): List<ForeignEntry> = if (kind == ForeignKind.SUBSCRIPTIONS) {
-        subscriptions.map { ForeignEntry(it.link, it.name, kind.targets) }
-    } else {
-        items(kind).map { ForeignEntry(it.link, it.title, kind.targets) } + if (kind == ForeignKind.PLAYLISTS) bookmarks.map { ForeignEntry(it.link, it.name, BOOKMARK_TARGETS) } else emptyList()
+    fun works(kind: ForeignKind): List<ForeignWork> = when (kind) {
+        ForeignKind.SERIES -> works.filter { !it.work.type.readable }
+        ForeignKind.COMICS -> works.filter { it.work.type.readable }
+        else -> emptyList()
     }
 
-    /** Every link that importing [kinds] uses: of the entries, of the members of groups and of the channels of items. */
-    fun links(kinds: Set<ForeignKind>): List<ForeignLink> = kinds.flatMap { kind ->
+    fun entries(kind: ForeignKind): List<ForeignEntry> = when (kind) {
+        ForeignKind.SUBSCRIPTIONS -> subscriptions.map { ForeignEntry(it.link, it.name, kind.targets) }
+        in WORK_KINDS -> works(kind).map { ForeignEntry(ForeignLink(it.link ?: it.ref), it.work.title, kind.targets) }
+        else -> items(kind).map { ForeignEntry(it.link, it.title, kind.targets) } + if (kind == ForeignKind.PLAYLISTS) bookmarks.map { ForeignEntry(it.link, it.name, BOOKMARK_TARGETS) } else emptyList()
+    }
+
+    /** Every link that importing [kinds] uses: of the entries, of the members of groups and of the channels of items. A work has none: it goes by its ids. */
+    fun links(kinds: Set<ForeignKind>): List<ForeignLink> = (kinds - WORK_KINDS).flatMap { kind ->
         entries(kind).map { it.link } + items(kind).mapNotNull { it.creator?.link } + if (kind == ForeignKind.SUBSCRIPTIONS) groups.flatMap { it.members } else emptyList()
     }
 }

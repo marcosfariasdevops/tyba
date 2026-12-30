@@ -226,6 +226,16 @@ internal object Tables {
         Table("pending_progress", BackupRole.Mapped(setOf("source", "seriesId", "chapterUrl", "number", "title", "finished", "page", "addedAtMillis", "section")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.addedAtMillis")),
         Table("tracker_records", BackupRole.Mapped(setOf("source", "seriesId", "service", "remoteId", "libraryId", "title", "url", "status", "score", "chaptersRead", "totalChapters", "startedOn", "finishedOn", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis")),
         Table(
+            "pending_works",
+            BackupRole.Mapped(setOf("id", "app", "type", "title", "link", "poster", "externalIds", "status", "score", "progress", "total", "repeats", "startedOn", "finishedOn", "notes", "tags", "refused", "addedAtMillis", "updatedAtMillis")),
+            SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis"),
+        ),
+        Table(
+            "pending_finds",
+            BackupRole.Left("what the installed extensions have for the waiting works; asked again on the next start"),
+            SyncRole.Local("what this device's extensions have for the waiting works"),
+        ),
+        Table(
             "tracked",
             BackupRole.Mapped(setOf("source", "seriesId", "type", "title", "url", "poster", "status", "score", "progress", "total", "ongoing", "repeats", "startedOn", "finishedOn", "notes", "addedAtMillis", "updatedAtMillis", "tags")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis"),

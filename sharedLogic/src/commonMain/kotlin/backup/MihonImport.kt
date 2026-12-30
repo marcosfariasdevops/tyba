@@ -1,8 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.waitingId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ImportedWork
+import kotlinx.datetime.TimeZone
 
 /**
  * A category of a Mihon backup: [order] is its id in the backup, [works] how many library works are in it. [type]: what they are, for the words
@@ -91,9 +96,57 @@ public enum class NotImportedReason { NO_SOURCE, NOT_RECOGNISED }
 /** A work the import left out, with the name of its Mihon source. */
 public data class NotImported(val title: String, val source: String, val reason: NotImportedReason)
 
-/** [added] new tracked works, [merged] works tracked already, [pendingChapters] chapter marks waiting for their chapter list. */
-public data class MihonImportResult(val added: Int, val merged: Int, val followed: Int, val pendingChapters: Int, val notImported: List<NotImported>)
+/**
+ * [added] new tracked works, [merged] works tracked already, [pendingChapters] chapter marks waiting for their chapter list. The works of
+ * [notImported] wait in Library › To link, where [toLink] of them are new.
+ */
+public data class MihonImportResult(val added: Int, val merged: Int, val followed: Int, val pendingChapters: Int, val notImported: List<NotImported>, val toLink: Int = 0)
 
 internal class ResolvedWork(val source: String, val seriesId: String, val link: String, val work: BackupWork)
 
 internal fun absoluteLink(base: String, url: String): String = if (url.startsWith("http://") || url.startsWith("https://")) url else base.trimEnd('/') + "/" + url.trimStart('/')
+
+/** The scheme and host of [url], a whole address. */
+internal fun siteOf(url: String): String = url.substringBefore("://") + "://" + url.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
+
+/** What the list of works without a source calls [work]: its source in the other app and its address there. */
+internal fun MihonPreview.waitingIdOf(work: BackupWork): String = waitingId(app.label, work.type.name, work.entry.source.toString(), work.entry.url)
+
+/** This work as [mapping] says to save it, with its page here at [url]. A date counts from the start of its day in [zone]. */
+internal fun BackupWork.imported(preview: MihonPreview, mapping: MihonMapping, url: String, zone: TimeZone, now: Long): ImportedWork {
+    val chapters = this.chapters
+    val targets = preview.categories.filter { it.order in categories }.map { mapping.categories[it.order] }
+    val linked = entry.tracking.mapNotNull { t -> trackerScheme(t.syncId)?.let { scheme -> t.remoteId?.let { scheme to it } } }
+    return ImportedWork(
+        type, entry.displayTitle(), url, entry.thumbnailUrl,
+        status = targets.firstNotNullOfOrNull { (it as? CategoryTarget.Status)?.status }
+            ?: entry.tracking.firstNotNullOfOrNull { trackerStatus(it.syncId, it.status) }
+            ?: if (chapters.any { it.read }) TrackStatus.CURRENT else TrackStatus.PLANNED,
+        score = entry.tracking.firstNotNullOfOrNull { trackerScore(it.syncId, it.score) },
+        tags = targets.mapNotNull { (it as? CategoryTarget.Tag)?.name?.trim()?.takeIf(String::isNotEmpty) },
+        startedOn = entry.tracking.firstNotNullOfOrNull { trackerDate(it.startedReadingDate, zone) },
+        finishedOn = entry.tracking.firstNotNullOfOrNull { trackerDate(it.finishedReadingDate, zone) },
+        addedAtMillis = if (entry.dateAdded > 0) entry.dateAdded else now,
+        marks = chapters.filter { (it.read || it.lastPageRead > 0) && it.url.isNotBlank() }.map { it.mark(now) },
+        // why: of two entries of one tracker the first counts
+        ids = linked.asReversed().toMap(),
+        records = entry.tracking.map { it.record(zone, now) },
+    )
+}
+
+private fun MChapter.mark(now: Long) = PendingProgress(
+    source = "",
+    seriesId = "",
+    chapterPath(url),
+    chapterNumber.takeIf { it >= 0 }?.toDouble(),
+    name,
+    finished = read,
+    page = if (read) 0 else lastPageRead.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(),
+    addedAtMillis = now,
+)
+
+private fun MTracking.record(zone: TimeZone, now: Long) = TrackerRecord(
+    source = "", seriesId = "", trackerService(syncId), remoteId.orEmpty(), libraryId.takeIf { it > 0 }, title, trackingUrl,
+    status, score.takeIf { it.isFinite() }?.toDouble() ?: 0.0, lastChapterRead.toDouble(), totalChapters,
+    trackerDate(startedReadingDate, zone), trackerDate(finishedReadingDate, zone), now,
+)
