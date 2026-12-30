@@ -613,6 +613,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_mal_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_mal_id
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_auto
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_auto_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_export_anime
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_export_anime_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_export_manga
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_export_manga_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_scale_book
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_scale_comic
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_scale_hint
@@ -744,6 +748,8 @@ class Setting private constructor(
         val trackingScaleMusic = add(SettingsSection.TRACKING, CoreRes.string.tracking_scale_music, pref = scoreScalePref(ContentType.MUSIC))
         val trackingScaleComic = add(SettingsSection.TRACKING, CoreRes.string.tracking_scale_comic, pref = scoreScalePref(ContentType.COMIC))
         val trackingScaleBook = add(SettingsSection.TRACKING, CoreRes.string.tracking_scale_book, pref = scoreScalePref(ContentType.BOOK))
+        val trackingExportAnime = add(SettingsSection.TRACKING, CoreRes.string.tracking_export_anime, CoreRes.string.tracking_export_anime_hint)
+        val trackingExportManga = add(SettingsSection.TRACKING, CoreRes.string.tracking_export_manga, CoreRes.string.tracking_export_manga_hint)
         val gesturesEnabled = add(SettingsSection.GESTURES, CoreRes.string.gestures_enabled, CoreRes.string.gestures_enabled_hint, pref = GesturesPref)
         val gesturesSwipeUp = add(SettingsSection.GESTURES, CoreRes.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
         val gesturesSwipeDown = add(SettingsSection.GESTURES, CoreRes.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))

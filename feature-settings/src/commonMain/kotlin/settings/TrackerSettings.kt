@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,7 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
+import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
+import io.github.vinceglb.filekit.writeString
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_export_action
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_cancel
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_connect
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_disconnect
@@ -33,14 +40,17 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.tracking_scale_1
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.tracking_scale_10d
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.tracking_scale_3
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.tracking_scale_5
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.NotExported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpenSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
@@ -141,6 +151,34 @@ fun TrackingDefaultsSection(model: SettingsModel, shown: SettingsSection?) = Ope
         ChoiceRow(Setting.trackingScaleMusic, model.prefs, scales)
         ChoiceRow(Setting.trackingScaleComic, model.prefs, scales)
         ChoiceRow(Setting.trackingScaleBook, model.prefs, scales)
+    }
+    MalExportRows(model)
+}
+
+/** The anime and manga lists as MyAnimeList XML files, which other trackers import; no account is needed. */
+@Composable
+private fun MalExportRows(model: SettingsModel) {
+    val notices = LocalNotices.current
+    val files = rememberFileImports(model) { notices.show(it.words) }
+    var notExported by remember { mutableStateOf(emptyList<NotExported>()) }
+
+    fun save(file: PlatformFile?, comics: Boolean) {
+        if (file == null) return
+        files.run {
+            val export = model.exportMal(comics)
+            file.writeString(export.text)
+            notExported = export.notExported
+            ImportReport(export.words())
+        }
+    }
+    val animeSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { save(it, comics = false) }
+    val mangaSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { save(it, comics = true) }
+
+    if (notExported.isNotEmpty()) MalNotExportedDialog(notExported) { notExported = emptyList() }
+    if (files.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+    SettingsGroup {
+        ActionRow(Setting.trackingExportAnime, stringResource(SettingsRes.string.data_export_action), !files.busy) { animeSaver.launch("tyba-animelist", defaultExtension = "xml") }
+        ActionRow(Setting.trackingExportManga, stringResource(SettingsRes.string.data_export_action), !files.busy) { mangaSaver.launch("tyba-mangalist", defaultExtension = "xml") }
     }
 }
 

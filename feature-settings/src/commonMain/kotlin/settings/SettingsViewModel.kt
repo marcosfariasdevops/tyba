@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignImports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ImportOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MalExport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonExport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.OpenedImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
@@ -153,6 +154,8 @@ class SettingsViewModel(
     override suspend fun exportNewPipeJson(group: Long?): SubscriptionsExport = backup.exportNewPipeJson(group)
 
     override suspend fun exportMihon(listNames: Map<TrackStatus, String>): MihonExport = backup.exportMihon(listNames)
+
+    override suspend fun exportMal(comics: Boolean): MalExport = backup.exportMal(comics)
 
     override suspend fun export(sections: Set<BackupSection>, password: String?): ByteArray = backup.export(sections, password)
 

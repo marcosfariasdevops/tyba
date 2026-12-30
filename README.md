@@ -100,7 +100,7 @@ Some features are not on iOS yet: [Platforms](docs/platforms.md) lists them.
 | | Smart playlists | Collect matching items from your feed by channel, type, title and duration; playlist folders work as tags |
 | | Media links | Join channels and series from any source into one page, such as a creator's channels or a series and its comic adaptation; a duplicate counts as watched once |
 | | Tracking lists | In progress, Planned, Completed and more, with score and progress; pushed to AniList and MyAnimeList when you sign in |
-| | Import and backup | Import OPML, YouTube Takeout, FreeTube, NewPipe, Mihon, Aniyomi and Kotatsu; export subscriptions as OPML, YouTube CSV or NewPipe JSON, and comics to Mihon; backup by section, optionally encrypted, with optional auto-backup |
+| | Import and backup | Import OPML, YouTube Takeout, FreeTube, NewPipe, Mihon, Aniyomi and Kotatsu; export subscriptions as OPML, YouTube CSV or NewPipe JSON, comics to Mihon, and anime and manga lists as MyAnimeList XML; backup by section, optionally encrypted, with optional auto-backup |
 | Player | Skip segments | SponsorBlock and AniSkip, plus segments from extensions |
 | | Titles and ratings | DeArrow titles and thumbnails, Return YouTube Dislike counts |
 | | Controls | Chapters, seek-bar frame previews, speed from 0.25× to 3×, A–B loop, volume boost to 200%, touch gestures, keyboard shortcuts |

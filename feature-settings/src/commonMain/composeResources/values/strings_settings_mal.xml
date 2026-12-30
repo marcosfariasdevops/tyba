@@ -1,0 +1,14 @@
+<resources>
+    <plurals name="mal_exported_anime">
+        <item quantity="one">%1$d anime exported</item>
+        <item quantity="other">%1$d anime exported</item>
+    </plurals>
+    <plurals name="mal_exported_manga">
+        <item quantity="one">%1$d manga exported</item>
+        <item quantity="other">%1$d manga exported</item>
+    </plurals>
+    <string name="mal_not_exported_title">Not exported</string>
+    <string name="mal_not_exported_no_id">It is linked to no MyAnimeList entry</string>
+    <string name="mal_not_exported_anilist_only">It is linked to AniList only, and this file takes MyAnimeList ids</string>
+    <string name="mal_not_exported_same_id">Another work in the file has the same MyAnimeList id</string>
+</resources>
