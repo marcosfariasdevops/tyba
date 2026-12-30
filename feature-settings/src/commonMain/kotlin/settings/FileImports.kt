@@ -7,6 +7,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restore_extensions_failed
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restore_password_wrong
@@ -40,6 +45,17 @@ import org.jetbrains.compose.resources.getString
 
 /** What an import brought in: [SUBSCRIPTIONS] an OPML file, [APP] the file of an app of [ForeignApp], [LISTS] the lists of a tracking service, of its account or a file. */
 enum class ImportKind { SUBSCRIPTIONS, APP, LISTS, BACKUP, MIHON }
+
+/** Asks the person for a file and hands its name and bytes to `onPicked`; returns what starts the asking. */
+typealias FilePick = @Composable (onPicked: (name: String, read: suspend () -> ByteArray) -> Unit) -> () -> Unit
+
+private val SystemFilePick: FilePick = { onPicked ->
+    val picker = rememberFilePickerLauncher(type = FileKitType.File()) { file -> if (file != null) onPicked(file.name) { file.readBytes() } }
+    ({ picker.launch() })
+}
+
+/** How every page asks for the file of an import. The journeys of verify-tyba, which cannot reach the system's picker, put their own here. */
+val LocalFilePick = staticCompositionLocalOf<FilePick> { SystemFilePick }
 
 /** What an import tells once it ends: [words], and what it [brought] in, null when it brought nothing. [read]: a report on screen says it already. */
 class ImportReport(val words: String, val brought: ImportKind? = null, val read: Boolean = false)

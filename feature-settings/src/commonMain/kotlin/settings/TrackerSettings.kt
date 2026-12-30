@@ -18,11 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
-import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.writeString
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_export_action
@@ -147,12 +143,12 @@ fun TrackersSection(model: SettingsModel, shown: SettingsSection?, slots: Settin
     val notices = LocalNotices.current
     val nav = LocalShell.current.nav
     val imports = rememberFileImports(model) { if (!it.read) notices.show(it.words) }
-    val picker = rememberFilePickerLauncher(type = FileKitType.File()) { file -> if (file != null) imports.open(file.name) { file.readBytes() } }
+    val choose = LocalFilePick.current(imports::open)
     // why: a file asked for here can turn out to be of any kind
     FileImportDialogs(imports, model, slots.mihonImport, slots.mihonNotImported)
     if (imports.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     ForeignImportScreen(imports, Modifier.padding(horizontal = GroupInset, vertical = Spacing.xs), onFindExtensions = { nav.openSettings(SettingsSection.AVAILABLE) }, onOpenToLink = { nav.openLibrary(LibrarySection.TO_LINK) })
-    TrackerImportScreen(imports, { picker.launch() }, nav::openTrackerKey)
+    TrackerImportScreen(imports, choose, nav::openTrackerKey)
     Section(SettingsSection.TRACKERS, shown) { TrackerRows(model, imports::askLists) }
 }
 
