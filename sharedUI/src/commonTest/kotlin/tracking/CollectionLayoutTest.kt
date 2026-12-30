@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,8 @@ class CollectionLayoutTest : UiTest() {
     private fun work(title: String, tag: String = "tracked-card") = hasTestTag(tag) and hasContentDescription(title)
 
     private val view = hasContentDescription("View")
+
+    private val slider = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress) and hasAnyAncestor(hasTestTag("view-options"))
 
     private fun ComposeUiTest.open(graph: TestGraph, wide: Boolean, tag: String = "tracked-card") {
         setContent { TestHost(graph, shell = testShell(rail = wide, large = wide)) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
@@ -127,8 +130,24 @@ class CollectionLayoutTest : UiTest() {
         open(library(), wide = false)
         onNode(view).performClick()
         waitUntilAtLeastOneExists(hasTestTag("view-options"), 10_000)
-        val slider = onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        val slider = onNode(slider).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
         assertEquals(2f..3f, slider.range)
         assertEquals(2f, slider.current)
+    }
+
+    @Test fun besideTheFilterEditorEveryNumberOfColumnsOfferedFits() = runComposeUiTest(1300, 900) {
+        open(library((1..9).map { work("w$it", if (it == 1) "Alpha" else "Work $it", TrackStatus.CURRENT, if (it % 2 == 0) ContentType.COMIC else ContentType.VIDEO) }), wide = true)
+        fun across() = onAllNodesWithTag("tracked-card").fetchSemanticsNodes().map { it.boundsInRoot.top }.let { tops -> tops.count { it == tops.first() } }
+        val alone = across()
+        onNodeWithTag("collection-filter-action").performClick()
+        waitUntil(timeoutMillis = 10_000) { across() < alone }
+        waitForIdle()
+        onNode(view).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("view-options"), 10_000)
+        val offered = onNode(slider).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        assertEquals(across().toFloat(), offered.current)
+        val most = offered.range.endInclusive
+        onNode(slider).performSemanticsAction(SemanticsActions.SetProgress) { it(most) }
+        waitUntil(timeoutMillis = 10_000) { across() == most.toInt() }
     }
 }
