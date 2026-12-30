@@ -36,6 +36,8 @@ internal val conditionalSettings = setOf(
     Setting.historySourceRecord, Setting.historySourceKeep, Setting.historySourceClear, Setting.extSearchKey,
     // the rating is above Suggestive
     Setting.sfwMode, Setting.sfwStyle,
+    // a download keeps chosen languages
+    Setting.dlsetSubtitleLanguages,
     // a channel is hidden
     Setting.hiddenChannelsTitle,
     // new uploads notify
@@ -115,6 +117,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.AI to listOf("ai_use", "ai_what", "ai_languages", "ai_provider", "ai_history", "ai_usage", "ai_privacy", "ai_titles", "ai_descriptions", "ai_comments", "ai_subtitles", "ai_daily_limit", "ai_max_length", "ai_metered", "voice_typing"),
         SettingsSection.ARCHIVE to listOf("dlset_archive", "dlset_cap", "dlset_wifi", "dlset_rules", "dlset_removed_title"),
         SettingsSection.MANUAL to listOf("dlset_quality", "dlset_save_variants"),
+        SettingsSection.DOWNLOAD_SUBTITLES to listOf("dlset_subtitles", "dlset_subtitle_languages"),
         SettingsSection.CHAPTERS to listOf("dlset_ahead", "dlset_delete_read"),
         SettingsSection.LOCATION to listOf("dlset_location"),
         SettingsSection.IMAGES to listOf("appearance_images_thumbnails", "appearance_images_avatars", "appearance_images_banners"),

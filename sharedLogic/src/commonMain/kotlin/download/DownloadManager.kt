@@ -29,10 +29,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -586,7 +588,7 @@ public class DownloadManager(
             }
             val relay = sourceRelay.proxyFor(e.source)
             // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context
-            val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), filesOf(e, relay), relay?.http ?: http, reporter(e)) }
+            val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, subtitleChoice(streams, detail), filesOf(e, relay), relay?.http ?: http, reporter(e)) }
             val file = art.file
             // why: one conditional write, so a pause between a read and the write cannot be overwritten with DONE
             if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), encodeDetail(detail), encodeSubtitles(art.subtitles)) == 0) {
@@ -605,6 +607,16 @@ public class DownloadManager(
             withContext(NonCancellable) { recordFailedAttempt(e, t) }
             if (t.isFatal()) throw t
         }
+    }
+
+    private suspend fun subtitleChoice(streams: Streams, detail: Detail?): SubtitleChoice {
+        val keep = prefs.prefValue(DownloadSubtitlesPref)
+        val chosen = if (keep == SubtitleKeep.CHOSEN) prefs.prefValue(DownloadSubtitleLanguagesPref) else ""
+        // why: a list nobody picked yet is the languages the user reads
+        val languages = keptLanguagesFor(chosen.ifBlank { prefs.prefValue(KeptLanguagesPref) }, systemLanguage())
+        // why: only an audio marked original says what the work was made in; a first listed one may be a dub
+        val original = streams.streams.firstOrNull { it.original && !it.language.isNullOrBlank() }?.language ?: detail?.item?.originalLanguage?.takeIf { it.isNotBlank() }
+        return SubtitleChoice(keep, languages, original)
     }
 
     private suspend fun filesOf(e: DownloadEntry, relay: RelayProxy?): FileFetch = FileFetch(
@@ -800,7 +812,7 @@ public class DownloadManager(
                     return
                 }
                 // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context; bytes go unreported because the bar counts chapters (pagesDone) on purpose, the book's byte total being unknown up front
-                val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, true, temp, chapterFileBase(i, count), systemLanguage(), FileFetch(relay?.http ?: http), relay?.http ?: http) { _, _ -> } }
+                val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, true, temp, chapterFileBase(i, count), subtitleChoice(streams, null), FileFetch(relay?.http ?: http), relay?.http ?: http) { _, _ -> } }
                 dao.setPages(e.source, e.itemId, ++done, count)
                 art.file.name
             }

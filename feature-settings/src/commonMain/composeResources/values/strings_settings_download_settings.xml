@@ -40,4 +40,7 @@
         <item quantity="one">%1$d chapter</item>
         <item quantity="other">%1$d chapters</item>
     </plurals>
+    <string name="dlset_subtitles_mine">My languages and the original</string>
+    <string name="dlset_subtitles_all">All</string>
+    <string name="dlset_subtitles_chosen">Choose languages</string>
 </resources>
