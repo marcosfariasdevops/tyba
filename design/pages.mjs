@@ -19,6 +19,7 @@ import { missingPicks } from "./screens/missing-picks.mjs";
 import { aiSettings } from "./screens/ai-settings.mjs";
 import { aiHistory } from "./screens/ai-history.mjs";
 import { aiContent } from "./screens/ai-content.mjs";
+import { voice } from "./screens/voice.mjs";
 import { aiComponents, aiFuture } from "./screens/ai-more.mjs";
 
 export const pages = [
@@ -42,6 +43,7 @@ export const pages = [
   ["AI settings", aiSettings],
   ["AI translation history", aiHistory],
   ["AI translation in content", aiContent],
+  ["Voice typing", voice],
   ["AI components", aiComponents],
   ["AI future concepts", aiFuture],
   ["AI settings, light", aiSettings, "light"],
