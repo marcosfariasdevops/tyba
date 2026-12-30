@@ -149,6 +149,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.feedColumns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.maxColumnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.minColumnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
@@ -1377,12 +1378,13 @@ fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, autoColumns: Int?,
     ViewSwitch(stringResource(CoreRes.string.layout_auto), stringResource(CoreRes.string.layout_fit), d.columns == null) { on -> set(d.copy(columns = if (on) null else shown)) }
 }
 
-/** How many columns the layout [d] of [screen] has, [shown] of them now in a window [w] dp wide; nothing where only one fits. */
+/** How many columns the layout [d] of [screen] has, [shown] of them now in a window [w] dp wide; nothing where only one count fits. */
 @Composable
 private fun ColumnsSlider(screen: LayoutScreen, d: FeedDensity, w: Int, shown: Int, set: (FeedDensity) -> Unit) = Column {
+    val min = screen.minColumnsFor(d.list)
     val max = screen.maxColumnsFor(d.list, w)
-    // why: one column is all this window fits, so there is nothing to choose
-    if (max > 1) {
+    // why: one count is all this window fits, so there is nothing to choose
+    if (max > min) {
         // why: the slider follows the finger at once; the stored value catches up a frame later
         var drag by remember(d.list) { mutableStateOf<Float?>(null) }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.xl), verticalAlignment = Alignment.CenterVertically) {
@@ -1396,8 +1398,8 @@ private fun ColumnsSlider(screen: LayoutScreen, d: FeedDensity, w: Int, shown: I
                 v.roundToInt().let { n -> if (n != d.columns) set(d.copy(columns = n)) }
             },
             Modifier.fillMaxWidth(),
-            valueRange = 1f..max.toFloat(),
-            steps = max - 2,
+            valueRange = min.toFloat()..max.toFloat(),
+            steps = max - min - 1,
             onValueChangeFinished = { drag = null },
         )
     }

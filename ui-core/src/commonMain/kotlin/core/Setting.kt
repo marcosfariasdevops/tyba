@@ -221,6 +221,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_feed_comics
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_groups
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_history
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_library
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_library_videos
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_playlist
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_playlists
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_remote_playlist
@@ -935,6 +937,8 @@ class Setting private constructor(
         val appearanceScreenGroups = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_groups, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.GROUPS.pref.scope)
         val appearanceScreenSeries = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_series, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.SERIES.pref.scope)
         val appearanceScreenSearch = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_search, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.SEARCH.pref.scope)
+        val appearanceScreenLibrary = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_library, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.LIBRARY.pref.scope)
+        val appearanceScreenLibraryVideos = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_library_videos, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.LIBRARY_VIDEOS.pref.scope)
 
         val a11yAnimations = add(SettingsSection.ACCESSIBILITY, CoreRes.string.a11y_animations, CoreRes.string.a11y_animations_hint, pref = AnimationsPref)
         val a11yCcCc = add(SettingsSection.ACCESSIBILITY, CoreRes.string.a11y_cc_cc, searchOnly = CoreRes.string.a11y_cc_cc_hint, scope = ColorCorrectionPref.scope)
