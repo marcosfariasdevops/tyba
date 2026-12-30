@@ -27,10 +27,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadPathExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isExtensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.reinstallExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.restoreStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.restoreTrust
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.usesHiddenBrowser
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockFailuresPref
@@ -751,7 +752,12 @@ private fun extensions() = WholeTable(
     MergeRule.UNION,
     replaceKeepsLocal = true,
     afterCommit = { value, _, run -> run.extensions += reinstallExtensions(db, extensions, value) },
-    export = { db.extensions().list().filter { !it.isLocal }.map { BExtension(it.id, it.repoUrl, it.name, it.version, runCatching { it.parsedManifest().domains }.getOrDefault(emptyList())) } },
+    export = {
+        db.extensions().list().filter { !it.isLocal }.map {
+            val m = it.manifestOrNull()
+            BExtension(it.id, it.repoUrl, it.name, it.version, m?.domains.orEmpty(), m?.usesHiddenBrowser)
+        }
+    },
 ) { _, _, _ -> }
 
 /** The settings of one [section] by key: the backup's values win for the keys it holds, other keys stay. */

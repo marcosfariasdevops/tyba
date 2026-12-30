@@ -133,10 +133,11 @@ internal object WebKitGtkDriver {
             wk.webkit_cookie_manager_set_persistent_storage(cookieManager, File(storage, "cookies.sqlite").absolutePath, COOKIE_PERSISTENT_SQLITE)
             seedSoupCookies(wk, soup, lifetime, cookieManager, policy, command.cookies)
         }
-        if (command.intercept.isNotEmpty()) {
+        val startScripts = listOfNotNull(command.intercept.takeIf { it.isNotEmpty() }?.let { interceptHookScript(command) }, initScriptOf(command))
+        for (script in startScripts) {
             val contentManager = wk.webkit_web_view_get_user_content_manager(webView)
             val userScript = wk.webkit_user_script_new(
-                interceptHookScript(command),
+                script,
                 WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
                 WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START,
                 Pointer.NULL,
@@ -224,6 +225,7 @@ internal object WebKitGtkDriver {
                                 url = parsed?.url?.takeIf { policy.isUrlAllowed(it) } ?: command.url,
                                 html = parsed?.html.orEmpty(),
                                 scriptResult = parsed?.scriptResult,
+                                scriptError = parsed?.scriptError,
                                 intercepted = boundedInterceptedRequests(merged, policy, command.intercept, command.captureResponseBody),
                                 cookies = cookies,
                                 userAgent = parsed?.userAgent,

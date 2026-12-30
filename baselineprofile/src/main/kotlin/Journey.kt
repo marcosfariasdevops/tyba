@@ -10,6 +10,7 @@ import androidx.test.uiautomator.Until
 const val TARGET_PACKAGE = "io.gitlab.marcosfariasdev.tyba"
 
 private const val WAIT_MS = 10_000L
+private const val INTRODUCTION_WAIT_MS = 3_000L
 private const val STALE_ATTEMPTS = 3
 
 /**
@@ -19,6 +20,7 @@ private const val STALE_ATTEMPTS = 3
 fun MacrobenchmarkScope.coldStartAndBrowse() {
     pressHome()
     startActivityAndWait()
+    skipIntroduction()
     device.wait(Until.hasObject(By.desc("Library")), WAIT_MS)
     repeat(2) {
         for (tab in listOf("Library", "Browse", "Settings", "Feed")) openTab(tab)
@@ -28,6 +30,13 @@ fun MacrobenchmarkScope.coldStartAndBrowse() {
     openTab("Feed")
     scrollFeed()
     openFirstItem()
+}
+
+/** Skips the introduction a fresh install opens with; nothing after the first time. */
+fun MacrobenchmarkScope.skipIntroduction() = retryingStale {
+    device.wait(Until.hasObject(By.text("Skip")), INTRODUCTION_WAIT_MS)
+    device.findObject(By.text("Skip"))?.click()
+    device.waitForIdle()
 }
 
 /** Clicks the navigation item [tab] and waits for the screen to settle. */

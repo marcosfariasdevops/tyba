@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.boundedInterceptedRequests
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sanitizeWebViewRequestHeaders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewInitScript
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewInterceptHookScript
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -34,7 +35,8 @@ private const val HEIGHT = 720.0
 internal object IosWebViewBackend : WebViewBackend {
     override suspend fun loadHeadless(policy: WebViewPolicy, proxy: WebViewProxy, request: WebViewRequest, cookies: List<WebViewCookie>, storageDir: Path): WebViewLoadOutcome = withContext(Dispatchers.Main) {
         val hook = if (request.intercept.isEmpty()) null else webViewInterceptHookScript(policy.domains, policy.exactHosts, request.intercept, request.captureResponseBody)
-        val page = WebPage.open(policy, proxy, cookies, hook)
+        val initScript = request.initScript?.takeIf { it.isNotBlank() }?.let(::webViewInitScript)
+        val page = WebPage.open(policy, proxy, cookies, listOfNotNull(hook, initScript))
         try {
             page.hideUnderTheApp()
             page.start(request.url, sanitizeWebViewRequestHeaders(request.headers))
@@ -45,6 +47,7 @@ internal object IosWebViewBackend : WebViewBackend {
                     url = page.address(payload) ?: request.url,
                     html = payload.html,
                     scriptResult = payload.scriptResult,
+                    scriptError = payload.scriptError,
                     intercepted = seen,
                     userAgent = payload.userAgent,
                 ),

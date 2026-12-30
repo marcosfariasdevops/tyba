@@ -61,6 +61,9 @@ public interface SubscriptionDao {
     @Query("UPDATE subscriptions SET showInInbox = :shown WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setShowInInbox(source: String, creatorId: String, shown: Boolean)
 
+    @Query("UPDATE subscriptions SET showInUpcoming = :shown WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setShowInUpcoming(source: String, creatorId: String, shown: Boolean)
+
     @Query("DELETE FROM subscriptions")
     public suspend fun deleteAll()
 
@@ -85,8 +88,8 @@ public interface SubscriptionDao {
     public suspend fun setDetails(source: String, creatorId: String, description: String, tags: String)
 
     /** [tags]: as [tagsText] writes them. */
-    @Query("UPDATE subscriptions SET name = :name, avatar = :avatar, url = :url, description = :description, tags = :tags WHERE source = :source AND creatorId = :creatorId")
-    public suspend fun setSeriesDetails(source: String, creatorId: String, name: String, avatar: String?, url: String?, description: String?, tags: String)
+    @Query("UPDATE subscriptions SET name = :name, avatar = :avatar, url = :url, description = :description, tags = :tags, ongoing = :ongoing WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setSeriesDetails(source: String, creatorId: String, name: String, avatar: String?, url: String?, description: String?, tags: String, ongoing: Boolean?)
 
     @Query("UPDATE subscriptions SET uploadGapMillis = :gap, family = :family WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setUploadGap(source: String, creatorId: String, gap: Long?, family: String?)

@@ -39,7 +39,7 @@ class UnchangedRowsTest {
     /** Stores what a refresh [later] than the one before found, and gives the peer what it logged; returns the feed rows among that. */
     private suspend fun refresh(vararg items: FeedItem, later: Long = HOUR): List<String> {
         now += later
-        lib.feedWrites.store(items.map { it.copy(fetchedAtMillis = now) }, checked = setOf(SubKey("yt", "c")))
+        lib.feedWrites.store(items.map { it.copy(fetchedAtMillis = now) }, checked = mapOf(SubKey("yt", "c") to null))
         return send()
     }
 

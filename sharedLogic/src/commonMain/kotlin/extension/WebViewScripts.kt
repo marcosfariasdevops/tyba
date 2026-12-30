@@ -11,6 +11,32 @@ public const val WEBVIEW_SCRIPT_STATE_KEY: String = "__tybaScriptState"
 /** Marker the extraction script returns while an awaited user script Promise is still pending. */
 public const val WEBVIEW_SCRIPT_PENDING: String = "__tybaScriptPending"
 
+// why: a check that needs no one solves itself in a few seconds, so only one that stays is handed back as the page
+private const val BROWSER_CHECK_WAIT_MILLIS = 10_000L
+
+/**
+ * Builds the expression a driver polls until it is true: [selector] matches, or a browser check has stayed on the page for
+ * [checkMillis], which no wait would get past. The host then reports the check.
+ */
+public fun webViewPageReadyScript(selector: String?, checkMillis: Long = BROWSER_CHECK_WAIT_MILLIS): String {
+    val quoted = selector?.takeIf { it.isNotBlank() }?.let { lenientJson.encodeToString(it) } ?: "null"
+    return """
+        (() => {
+          const selector = $quoted;
+          if (selector && document.querySelector(selector)) return true;
+          if (typeof globalThis._cf_chl_opt !== "object" && !document.querySelector(".cf-browser-verification")) {
+            delete globalThis.__tybaCheckSince;
+            return false;
+          }
+          if (globalThis.__tybaCheckSince === undefined) globalThis.__tybaCheckSince = Date.now();
+          return Date.now() - globalThis.__tybaCheckSince >= $checkMillis;
+        })()
+    """.trimIndent()
+}
+
+/** [source] as a document-start script of the top frame only: other frames are someone else's pages. */
+public fun webViewInitScript(source: String): String = "(() => {\nif (window !== window.top) return;\n$source\n})();"
+
 /** A fresh non-enumerable page-global key for one headless load's async script state. */
 public fun webViewScriptStateKey(): String = "__tybaScript_" + Random.nextLong().and(Long.MAX_VALUE).toString(16)
 
@@ -23,12 +49,13 @@ public data class WebViewPagePayload(
     val userAgent: String? = null,
     val intercepted: List<InterceptedRequest> = emptyList(),
     val pageCookie: String? = null,
+    val scriptError: String? = null,
 )
 
 /**
  * Builds the expression a driver evaluates to read the page and its user script. A returned Promise is awaited
  * across evaluations through a temporary non-enumerable global state keyed by [stateKey]; a pending Promise
- * returns [WEBVIEW_SCRIPT_PENDING], rejection or a thrown error resolves to a null script result, and the state
+ * returns [WEBVIEW_SCRIPT_PENDING], rejection or a thrown error resolves to a null script result with its message as the script error, and the state
  * global is deleted once read. Values serialize as strings, other non-null values as JSON, null/undefined as null.
  */
 public fun webViewExtractPageScript(userScript: String?, stateKey: String = WEBVIEW_SCRIPT_STATE_KEY): String {
@@ -38,9 +65,13 @@ public fun webViewExtractPageScript(userScript: String?, stateKey: String = WEBV
         "return payload(null);"
     } else {
         """
-        const state = { __tyba: 1, done: false, value: null };
+        const state = { __tyba: 1, done: false, value: null, error: null };
+        const why = (e) => {
+          try { return String((e && e.message) || e).slice(0, 1000); } catch (_) { return "script failed"; }
+        };
+        const fail = (e) => { state.value = null; state.error = why(e); state.done = true; };
         const finish = (r) => {
-          try { state.value = take(r); } catch (_) { state.value = null; }
+          try { state.value = take(r); } catch (e) { fail(e); }
           state.done = true;
         };
         try {
@@ -53,24 +84,21 @@ public fun webViewExtractPageScript(userScript: String?, stateKey: String = WEBV
           run = (async () => (
 $userScript
           ))();
-        } catch (_) {
-          state.value = null;
-          state.done = true;
+        } catch (e) {
+          fail(e);
         }
         if (run && (typeof run === "object" || typeof run === "function") && typeof run.then === "function") {
           try {
-            run.then((v) => finish(v), () => { state.value = null; state.done = true; });
-          } catch (_) {
-            state.value = null;
-            state.done = true;
+            run.then((v) => finish(v), fail);
+          } catch (e) {
+            fail(e);
           }
         } else if (!state.done) {
           finish(run);
         }
         if (!state.done) return pending;
-        const value = state.value;
         try { delete globalThis[key]; } catch (_) {}
-        return payload(value);
+        return payload(state.value, state.error);
         """.trimIndent()
     }
     return """
@@ -78,10 +106,11 @@ $userScript
           const key = $key;
           const pending = $pending;
           const take = (r) => r === undefined || r === null ? null : (typeof r === "string" ? r : JSON.stringify(r));
-          const payload = (result) => JSON.stringify({
+          const payload = (result, error) => JSON.stringify({
             url: String(location.href || ""),
             html: document.documentElement ? document.documentElement.outerHTML : "",
             scriptResult: result,
+            scriptError: error || null,
             userAgent: navigator.userAgent || null,
             intercepted: typeof globalThis.__tybaTakeIntercepted === "function" ? globalThis.__tybaTakeIntercepted() : [],
             pageCookie: String(document.cookie || "")
@@ -89,9 +118,8 @@ $userScript
           const previous = globalThis[key];
           if (previous && previous.__tyba === 1) {
             if (!previous.done) return pending;
-            const value = previous.value;
             try { delete globalThis[key]; } catch (_) {}
-            return payload(value);
+            return payload(previous.value, previous.error);
           }
           $userBlock
         })()
@@ -212,6 +240,12 @@ public fun webViewInterceptHookScript(
             } catch (_) {}
             return out;
           };
+          const rawHeaderMap = (xhr) => {
+            try {
+              const lines = String(xhr.getAllResponseHeaders() || "").split("\r\n");
+              return headerMap(lines.filter((l) => l.indexOf(":") > 0).map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 1).trim()]));
+            } catch (_) { return {}; }
+          };
           const mergeHeaders = (a, b) => {
             const out = {};
             for (const k of Object.keys(a || {})) out[k] = a[k];
@@ -281,7 +315,8 @@ public fun webViewInterceptHookScript(
                 headers: headerMap(headers),
                 responseStatus: null,
                 responseBody: null,
-                responseBodyTruncated: false
+                responseBodyTruncated: false,
+                responseHeaders: {}
               };
               seen.push(entry);
               return entry;
@@ -354,6 +389,7 @@ public fun webViewInterceptHookScript(
                     try {
                       if (!response) return;
                       status = response.status;
+                      entry.responseHeaders = headerMap(response.headers);
                       if (!canReadBounded(response)) {
                         commitBody(entry, status, null, false, 0);
                         return;
@@ -459,6 +495,7 @@ public fun webViewInterceptHookScript(
                         if (!xhr) return;
                         status = xhr.status;
                         if (!status) return;
+                        entry.responseHeaders = rawHeaderMap(xhr);
                         reserved = reserveBody();
                         if (!(reserved > 0)) {
                           commitBody(entry, status, "", true, 0);

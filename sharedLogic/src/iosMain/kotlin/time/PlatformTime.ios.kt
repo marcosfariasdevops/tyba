@@ -17,6 +17,7 @@ import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toNSDate
 import kotlinx.datetime.toNSTimeZone
+import platform.Foundation.NSCalendar
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSDateFormatterMediumStyle
 import platform.Foundation.NSDateFormatterNoStyle
@@ -63,6 +64,11 @@ public actual fun localizedDateTime(at: Instant, zone: TimeZone, dateLength: Tex
 public actual fun localizedInteger(n: Int): String = NSNumberFormatter.localizedStringFromNumber(NSNumber.numberWithInt(n), NSNumberFormatterDecimalStyle)
 
 public actual fun localizedMonthYear(date: LocalDate): String = formatted(date.atTime(0, 0).toInstant(TimeZone.UTC), TimeZone.UTC) { dateFormat = "LLLL yyyy" }
+
+public actual fun localizedMonthDay(date: LocalDate): String = formatted(date.atTime(0, 0).toInstant(TimeZone.UTC), TimeZone.UTC) { setLocalizedDateFormatFromTemplate("MMMd") }
+
+// why: Foundation numbers Sunday 1, and ISO numbers it 7
+public actual fun firstDayOfWeek(): DayOfWeek = DayOfWeek((NSCalendar.currentCalendar.firstWeekday.toInt() + DAYS_PER_WEEK - 2) % DAYS_PER_WEEK + 1)
 
 // why: Foundation's week starts on Sunday, and ISO numbers Sunday 7
 public actual fun shortDayName(day: DayOfWeek): String = NSDateFormatter().shortWeekdaySymbols[day.isoDayNumber % DAYS_PER_WEEK] as String

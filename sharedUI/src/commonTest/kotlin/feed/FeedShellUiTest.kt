@@ -207,15 +207,17 @@ class FeedShellUiTest : UiTest() {
         content()
     }
 
-    @Test fun recentAndInboxAreAConnectedGroupWithSelectedSemantics() = runComposeUiTest {
+    @Test fun recentInboxAndUpcomingAreAConnectedGroupWithSelectedSemantics() = runComposeUiTest {
         val lib = seeded(item("v1", "Recent video"))
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-recent"))
         val choice = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
         onNodeWithTag("feed-mode-recent").assertIsOn().assert(choice)
         onNodeWithTag("feed-mode-inbox").assertIsOff().assert(choice)
+        onNodeWithTag("feed-mode-upcoming").assertIsOff().assert(choice)
         onNodeWithText("Recent").assertExists()
         onNodeWithText("Inbox").assertExists()
+        onNodeWithText("Upcoming").assertExists()
 
         onNodeWithTag("feed-mode-inbox").performClick()
         waitUntil { onAllNodes(hasTestTag("feed-mode-inbox") and isOn()).fetchSemanticsNodes().isNotEmpty() }
@@ -317,15 +319,17 @@ class FeedShellUiTest : UiTest() {
 
     private fun ComposeUiTest.bounds(tag: String) = onNodeWithTag(tag).getUnclippedBoundsInRoot()
 
-    @Test fun aPhonesBarHasRecentAndInboxThenItsActions() = runComposeUiTest(390, 844) {
+    @Test fun aPhonesBarHasItsThreePartsThenItsActions() = runComposeUiTest(390, 844) {
         setContent { TestHost(everyFamily()) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-VIDEOS"))
         val inbox = bounds("feed-mode-inbox")
         val search = bounds("bar-search")
-        val subscriptions = onNodeWithContentDescription("Subscriptions").getUnclippedBoundsInRoot()
+        val upcoming = bounds("feed-mode-upcoming")
         val more = onNodeWithContentDescription("More options").getUnclippedBoundsInRoot()
-        assertTrue(bounds("feed-mode-recent").right < inbox.left && inbox.right <= search.left)
-        assertTrue(search.right <= subscriptions.left && subscriptions.right <= more.left && more.right <= 390.dp)
+        assertTrue(bounds("feed-mode-recent").right < inbox.left && inbox.right < upcoming.left && upcoming.right <= search.left)
+        assertTrue(search.right <= more.left && more.right <= 390.dp)
+        // why: the bar has no room for it beside the three names, so it waits in the overflow
+        onNodeWithContentDescription("Subscriptions").assertDoesNotExist()
         assertTrue(search.top < inbox.bottom && inbox.top < search.bottom, "one line")
     }
 
@@ -337,12 +341,13 @@ class FeedShellUiTest : UiTest() {
         }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-VIDEOS"))
         assertTrue(bounds("feed-mode-inbox").right < bounds("feed-mode-recent").left)
-        assertTrue(bounds("feed-media-all").right < bounds("feed-mode-inbox").left)
+        assertTrue(bounds("feed-mode-upcoming").right < bounds("feed-mode-inbox").left)
+        assertTrue(bounds("feed-media-all").right < bounds("feed-mode-upcoming").left)
         assertTrue(bounds("feed-media-VIDEOS").right < bounds("feed-media-all").left)
         assertTrue(bounds("feed-filter-action").right <= bounds("bar-search").left && bounds("bar-search").right < bounds("feed-media-VIDEOS").left)
     }
 
-    @Test fun largeTextOnAPhoneKeepsBothModesWholeAndTheFiltersInReach() = runComposeUiTest(411, 891) {
+    @Test fun largeTextOnAPhoneKeepsThePickedModeWholeAndTheFiltersInReach() = runComposeUiTest(411, 891) {
         setContent {
             TestHost(everyFamily()) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) { FeedScreen({}, onOpenSubscriptions = {}) }
@@ -350,11 +355,10 @@ class FeedShellUiTest : UiTest() {
         }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-all"))
         assertWhole("Recent", "feed-mode-recent")
-        assertWhole("Inbox", "feed-mode-inbox")
-        assertTrue(bounds("feed-mode-inbox").right <= bounds("bar-search").left)
+        // why: the other two are icons there, and say their names
+        onNodeWithContentDescription("Inbox").assertExists()
+        assertTrue(bounds("feed-mode-upcoming").right <= bounds("bar-search").left)
         assertTrue(bounds("feed-filter-action").right <= 411.dp)
-        // why: the bar has no room for it beside the larger names, so it waits in the overflow
-        onNodeWithContentDescription("Subscriptions").assertDoesNotExist()
         onNodeWithContentDescription("More options").performClick()
         waitUntilAtLeastOneExists(hasText("Subscriptions"))
     }
@@ -362,7 +366,7 @@ class FeedShellUiTest : UiTest() {
     @Test fun aWidePaneHasTheModesTheMediaAndTheActionsOnOneLine() = runComposeUiTest(1300, 900) {
         setContent { TestHost(everyFamily(), shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-AUDIOBOOKS"))
-        val line = listOf("feed-mode-recent", "feed-mode-inbox", "feed-media-all", "feed-media-AUDIOBOOKS", "bar-search", "feed-filter-action").map { bounds(it) }
+        val line = listOf("feed-mode-recent", "feed-mode-inbox", "feed-mode-upcoming", "feed-media-all", "feed-media-AUDIOBOOKS", "bar-search", "feed-filter-action").map { bounds(it) }
         line.zipWithNext { before, after -> assertTrue(before.right <= after.left && after.top < before.bottom && before.top < after.bottom, "$before then $after") }
         onNodeWithTag("feed-media-more").assertDoesNotExist()
     }

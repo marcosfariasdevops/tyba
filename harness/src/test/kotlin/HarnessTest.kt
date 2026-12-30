@@ -322,6 +322,44 @@ class HarnessTest {
         f.delete()
     }
 
+    @Test fun aRecordingKeepsWhatApi27AddsToAWebViewLoad() = runTest {
+        val m = Manifest("test.wv", "WebView", "1.0.0", "2.7.0", listOf("example.org"), setOf(Capability.STREAMS, Capability.WEBVIEW), audience = Audience.GENERAL)
+        val code = """
+            globalThis.extension = {
+              async streams(id) {
+                const page = await webview.load("https://example.org/watch", { initScript: "window.x = 1", intercept: ["m3u8"], captureResponseBody: true });
+                return { streams: [{ url: "https://example.org/" + page.scriptError + "/" + page.intercepted[0].responseHeaders["x-next"], kind: "hls" }] };
+              },
+            };
+        """
+        val ext = VerifiedExtension(m, code)
+        val backend = object : WebViewBackend {
+            override suspend fun loadHeadless(
+                policy: WebViewPolicy,
+                proxy: WebViewProxy,
+                request: io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest,
+                cookies: List<WebViewCookie>,
+                storageDir: Path,
+            ): WebViewLoadOutcome {
+                val seen = InterceptedRequest("https://example.org/a.m3u8", responseHeaders = mapOf("x-next" to "2"))
+                return WebViewLoadOutcome(WebViewResult(url = request.url, scriptError = "boom", intercepted = listOf(seen)), cookies, "UA/1")
+            }
+
+            override suspend fun openInteractive(
+                policy: WebViewPolicy,
+                proxy: WebViewProxy,
+                url: String,
+                title: String,
+                cookies: List<WebViewCookie>,
+                storageDir: Path,
+            ): WebViewSessionSnapshot = error("unused")
+
+            override suspend fun clearStorage(extensionId: String, storageDir: Path) {}
+        }
+        val rec = record(ext, "streams", listOf("v1"), HttpFetcher { error("unused") }, webView = backend)
+        replay(ext, json.decodeFromString<Recording>(json.encodeToString(rec)))
+    }
+
     @Test fun webViewRecordsAndReplaysWithSyncedCookiesAndSecretRedaction() = runTest {
         val m = Manifest(
             "test.wv",

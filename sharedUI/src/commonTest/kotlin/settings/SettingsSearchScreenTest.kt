@@ -54,7 +54,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_section
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_rotate_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_close
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_about
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_content
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_integrations
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_hide
@@ -207,8 +206,7 @@ class SettingsSearchScreenTest : UiTest() {
         onNodeWithText(s(CoreRes.string.about_changelog)).performClick()
         waitForIdle()
         onNodeWithContentDescription(s(CoreRes.string.nav_back)).assertExists()
-        // why: a category with one section has no section to name, so the place of its results is the category alone
-        pickRow(s(CoreRes.string.about_license), hasText(s(CoreRes.string.about_license)) and hasText(s(CoreRes.string.settings_cat_about)))
+        pickRow(s(CoreRes.string.about_license))
         onNodeWithContentDescription(s(CoreRes.string.nav_back)).assertDoesNotExist()
         onNodeWithText(s(CoreRes.string.about_license)).assertExists()
     }

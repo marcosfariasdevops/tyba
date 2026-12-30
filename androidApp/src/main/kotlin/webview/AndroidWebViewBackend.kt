@@ -25,7 +25,6 @@ import androidx.webkit.WebViewFeature
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
-import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_PENDING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
@@ -40,6 +39,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.formatSetCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.mergeInterceptedRequests
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sanitizeWebViewRequestHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sanitizedExtensionStorageName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewInitScript
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewPageReadyScript
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewScriptStateKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -118,7 +119,7 @@ class AndroidWebViewBackend(
 
         withContext(mainDispatcher) {
             var webView: WebView? = null
-            var hookHandler: ScriptHandler? = null
+            val startHandlers = mutableListOf<ScriptHandler>()
             try {
                 setProxyOverride(proxy)
                 val created = WebView(context)
@@ -137,10 +138,12 @@ class AndroidWebViewBackend(
                 } else {
                     null
                 }
-                if (hookScript != null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                    hookHandler = WebViewCompat.addDocumentStartJavaScript(created, hookScript, setOf("*"))
+                val startScripts = listOfNotNull(hookScript, request.initScript?.takeIf { it.isNotBlank() }?.let(::webViewInitScript))
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                    for (script in startScripts) startHandlers += WebViewCompat.addDocumentStartJavaScript(created, script, setOf("*"))
                 }
-                val onPageStartedScript = hookScript?.takeIf { hookHandler == null }
+                // why: a WebView without document-start scripts gets them as the page starts, which its own first scripts may beat
+                val onPageStartedScript = startScripts.takeIf { startHandlers.isEmpty() && it.isNotEmpty() }?.joinToString(";\n")
 
                 val pageFinished = CompletableDeferred<Unit>()
                 created.webViewClient = createPolicyClient(
@@ -171,7 +174,7 @@ class AndroidWebViewBackend(
                         selectorMatched = true
                     }
                     if (request.intercept.isNotEmpty() && intercepted.isEmpty()) {
-                        waitForIntercept(intercepted)
+                        waitForIntercept(created, intercepted)
                     }
                     payload = readPagePayload(created, extractScript)
                     true
@@ -187,18 +190,12 @@ class AndroidWebViewBackend(
                 val updatedCookies = readCookies(cookieManager, policy, visitedHosts.toList(), cookies)
                 val mergedIntercepted = mergeInterceptedRequests(intercepted.toList(), page.intercepted)
                 WebViewLoadOutcome(
-                    result = WebViewResult(
-                        url = finalUrl,
-                        html = page.html,
-                        scriptResult = page.scriptResult,
-                        intercepted = boundedInterceptedRequests(mergedIntercepted, policy, request.intercept, request.captureResponseBody),
-                        userAgent = userAgent,
-                    ),
+                    result = pageLoadResult(page, finalUrl, boundedInterceptedRequests(mergedIntercepted, policy, request.intercept, request.captureResponseBody), userAgent),
                     cookies = updatedCookies,
                     userAgent = userAgent,
                 )
             } finally {
-                hookHandler?.remove()
+                startHandlers.forEach { it.remove() }
                 withContext(NonCancellable) {
                     webView?.stopLoading()
                     webView?.destroy()
@@ -284,7 +281,7 @@ class AndroidWebViewBackend(
     }
 
     private suspend fun waitForSelector(webView: WebView, selector: String) {
-        val checkScript = selectorWaitScript(selector)
+        val checkScript = webViewPageReadyScript(selector)
         while (true) {
             val found = evalJs(webView, checkScript)
             if (found == "true") return
@@ -292,8 +289,10 @@ class AndroidWebViewBackend(
         }
     }
 
-    private suspend fun waitForIntercept(intercepted: List<InterceptedRequest>) {
-        while (intercepted.isEmpty()) {
+    private suspend fun waitForIntercept(webView: WebView, intercepted: List<InterceptedRequest>) {
+        // why: a browser check asks for none of them, so waiting on would only time out without saying why
+        val stuck = webViewPageReadyScript(selector = null)
+        while (intercepted.isEmpty() && evalJs(webView, stuck) != "true") {
             delay(SELECTOR_POLL_MILLIS)
         }
     }

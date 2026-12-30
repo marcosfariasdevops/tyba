@@ -837,7 +837,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-extension-page") {
             settings("Sources & extensions", page = "Installed")
             click("Fake Channel")
-            expectText("Can reach")
+            expectText("Addresses it may reach")
         }
         shot("settings-extension-instances") {
             settings("Sources & extensions", page = "Installed")
@@ -846,7 +846,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         shot("settings-extensions-no-instances-section") {
             settings("Sources & extensions", page = "Installed")
-            check(onAllNodes(hasText("Instances")).fetchSemanticsNodes().isEmpty()) { "Instances section still on the list" }
+            check(onAllNodes(hasText("Addresses it may reach")).fetchSemanticsNodes().isEmpty()) { "Addresses section still on the list" }
         }
         shot("settings-language") { settings("Content & languages") }
         if (sizeName != "phone") {

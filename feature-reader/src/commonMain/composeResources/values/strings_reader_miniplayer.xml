@@ -2,4 +2,6 @@
     <string name="reader_player_show">Show the player</string>
     <string name="reader_player_tuck">Tuck the player away</string>
     <string name="reader_player_toolbar">Now playing: %1$s</string>
+    <string name="reader_player_hint_title">The sound goes on here</string>
+    <string name="reader_player_hint">Tap the cover to open the player. Drag it sideways to tuck it into the edge.</string>
 </resources>

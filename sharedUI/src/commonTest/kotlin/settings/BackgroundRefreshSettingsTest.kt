@@ -41,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_ios_blocked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_refresh_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allowed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_blocked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_delayed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_stopped
@@ -75,6 +76,10 @@ class BackgroundRefreshSettingsTest : UiTest() {
         override val batteryExempt = MutableStateFlow(limit == BackgroundLimit.NONE)
         override val notificationsAllowed = MutableStateFlow(allowed)
         override val backgroundLimit = MutableStateFlow(limit)
+        override var needsNotificationPermission = false
+        override fun allowNotifications() {
+            if (needsNotificationPermission) asked += "allow" else openNotificationSettings()
+        }
         override fun requestBatteryExemption() {
             asked += "exemption"
         }
@@ -125,6 +130,15 @@ class BackgroundRefreshSettingsTest : UiTest() {
     }
 
     private fun ComposeUiTest.switch(setting: Setting) = onNode(isToggleable() and hasText(s(setting.title)))
+
+    @Test
+    fun aMissingPermissionIsAllowedFromItsRow() = runComposeUiTest {
+        val reach = Reach(allowed = false).apply { needsNotificationPermission = true }
+        show(testGraph(), reach = reach)
+        onNodeWithText(s(Res.string.notify_system_missing)).assertExists()
+        onNodeWithTag("notify-system-open").performScrollTo().performClick()
+        assertEquals(listOf("allow"), reach.asked)
+    }
 
     @Test
     fun refreshIsASectionApartFromNotifications() {

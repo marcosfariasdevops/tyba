@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
@@ -50,6 +51,42 @@ class RateLimitTest {
         val gaps = starts.zipWithNext { a, b -> b - a }
         assertEquals(500L, gaps.first())
         assertEquals(375L, gaps.last())
+    }
+
+    @Test fun autoRetriesAGatewayErrorAndKeepsThePace() = runTest {
+        val starts = mutableListOf<Long>()
+        val h = http(RateLimit.Auto, mutableListOf(502, 504), starts)
+        assertEquals(200, h.fetchWithoutRedirects(HttpRequest("https://a.example/")).status)
+        h.fetchWithoutRedirects(HttpRequest("https://a.example/"))
+        assertEquals(listOf(0L, 1000L, 3000L, 3000L), starts)
+    }
+
+    @Test fun autoGivesAGatewayErrorBackAfterTwoRetries() = runTest {
+        val starts = mutableListOf<Long>()
+        val h = http(RateLimit.Auto, mutableListOf(502, 502, 502), starts)
+        assertEquals(502, h.fetchWithoutRedirects(HttpRequest("https://a.example/")).status)
+        assertEquals(3, starts.size)
+    }
+
+    // why: every try runs inside the one call timeout, so a gateway that is slow to fail goes back to the script at once
+    @Test fun aSlowGatewayErrorIsGivenBackAtOnce() = runTest {
+        var calls = 0
+        val slow = HttpFetcher {
+            calls++
+            delay(8_000)
+            HttpResponse(it.url, 504, emptyMap(), "")
+        }
+        val h = RateLimitedHttp(slow, "ext", RateLimit.Auto, Pacers { testScheduler.currentTime })
+        assertEquals(504, h.fetchWithoutRedirects(HttpRequest("https://a.example/")).status)
+        assertEquals(1, calls)
+        assertEquals(8_000, testScheduler.currentTime)
+    }
+
+    @Test fun aGatewayErrorIsNotRetriedForAPostOrAFixedPace() = runTest {
+        val starts = mutableListOf<Long>()
+        assertEquals(502, http(RateLimit.Auto, mutableListOf(502), starts).fetchWithoutRedirects(HttpRequest("https://a.example/", method = "POST")).status)
+        assertEquals(504, http(RateLimit.Fixed(60), mutableListOf(504), starts).fetchWithoutRedirects(HttpRequest("https://a.example/")).status)
+        assertEquals(2, starts.size)
     }
 
     @Test fun autoDoesNotRetryAPost() = runTest {

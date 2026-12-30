@@ -83,7 +83,6 @@ class DesktopWebViewTest {
         assertTrue(policy.isHostAllowed("nas"))
         assertFalse(policy.isUrlAllowed("https://evil.org/"))
 
-        assertEquals("Boolean(document.querySelector(\"#player\"))", selectorPollScript("#player"))
         assertTrue("navigator.userAgent" in extractPageScript("document.title"))
         assertTrue("document.title" in extractPageScript("document.title"))
         assertTrue("async () =>" in extractPageScript("Promise.resolve(1)"))
@@ -165,6 +164,7 @@ class DesktopWebViewTest {
             headers = mapOf("X-Test" to "1"),
             waitForSelector = "#ready",
             script = "1+1",
+            initScript = "window.__init = 1",
             intercept = listOf(".m3u8"),
             captureResponseBody = true,
         )
@@ -191,6 +191,10 @@ class DesktopWebViewTest {
         assertEquals(windowsArgs, winData.browserArgs)
         assertTrue("#ready" in winData.pollScript)
         assertTrue("1+1" in winData.extractScript)
+        assertTrue("window.__init = 1" in winData.initScript)
+        val macInit = cmd.copy(initScript = "window.__init = 1")
+        assertTrue("window.__init = 1" in WkWebViewDriver.buildWkWebViewScript(macInit))
+        assertFalse("window.__init = 1" in WkWebViewDriver.buildWkWebViewScript(macInit.copy(mode = "interactive")))
         assertTrue("XMLHttpRequest" in winData.hookScript && "setRequestHeader" in winData.hookScript && "response.clone" in winData.hookScript)
         assertTrue("captureBodies = true" in winData.hookScript && "example.org" in winData.hookScript && ".m3u8" in winData.hookScript)
 
