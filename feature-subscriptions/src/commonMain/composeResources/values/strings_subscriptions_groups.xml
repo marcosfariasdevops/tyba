@@ -54,7 +54,10 @@
     <string name="groups_unban">Unban</string>
     <string name="groups_unban_a11y">Unban %1$s</string>
     <string name="groups_channel_search">Search channels</string>
-    <string name="groups_selected_count">%1$d selected</string>
+    <plurals name="groups_selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
     <string name="groups_channels_none">No channels match</string>
     <string name="groups_media_links">Media links</string>
     <string name="groups_media_links_hint">Ticking one puts its followed members in the group</string>

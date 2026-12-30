@@ -64,7 +64,9 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_manage_groups
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subscribe_confirm
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,6 +80,7 @@ class GroupRulesUiTest : UiTest() {
     private val name = setOf(RuleField.NAME)
 
     private fun s(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
+    private fun plural(r: PluralStringResource, n: Int) = runBlocking { getPluralString(r, n, n) }
 
     @Test
     fun subscriptionsGroupsDialogBansAMatchAndAddsAPick() = runComposeUiTest {
@@ -141,12 +144,12 @@ class GroupRulesUiTest : UiTest() {
         waitUntil { onAllNodesWithTag("group-editor-list").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("group-editor-list").performScrollToNode(hasTestTag("channel-row"))
         waitUntil { onAllNodesWithTag("channel-row").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("selected-count").assertTextEquals(s(SubscriptionsRes.string.groups_selected_count, 1))
+        onNodeWithTag("selected-count").assertTextEquals(plural(SubscriptionsRes.plurals.groups_selected_count, 1))
         onAllNodesWithTag("channel-row")[0].assertIsOn().assertTextContains("Lofi beats", substring = true)
         onNodeWithTag("channel-search").performTextInput("CAFE")
         waitUntil { onAllNodesWithTag("channel-row").fetchSemanticsNodes().size == 1 }
         onNodeWithTag("channel-row").assertTextContains("Café Music", substring = true).performClick()
-        onNodeWithTag("selected-count").assertTextEquals(s(SubscriptionsRes.string.groups_selected_count, 2))
+        onNodeWithTag("selected-count").assertTextEquals(plural(SubscriptionsRes.plurals.groups_selected_count, 2))
         onNodeWithTag("channel-search").performTextReplacement("zzz")
         waitUntil { onAllNodesWithTag("channel-row").fetchSemanticsNodes().isEmpty() }
         onNodeWithText(s(SubscriptionsRes.string.groups_channels_none)).assertExists()
@@ -177,7 +180,7 @@ class GroupRulesUiTest : UiTest() {
         onNodeWithTag("group-editor-list").performScrollToNode(hasText("Lofi study", substring = true))
         waitUntil { onAllNodesWithTag("left-out", useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
         onNodeWithTag("left-out", useUnmergedTree = true).assertTextEquals(s(SubscriptionsRes.string.groups_left_out_in, "Study"))
-        onNodeWithTag("selected-count").assertTextEquals(s(SubscriptionsRes.string.groups_selected_count, 1))
+        onNodeWithTag("selected-count").assertTextEquals(plural(SubscriptionsRes.plurals.groups_selected_count, 1))
         onNodeWithTag("group-editor-list").performScrollToNode(hasTestTag("filter-matched"))
         onNodeWithTag("filter-matched").performClick()
         waitUntil { !shows("Lofi") }

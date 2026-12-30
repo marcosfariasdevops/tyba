@@ -57,7 +57,10 @@
     <string name="series_volume_restore_confirm">Restore</string>
     <string name="series_volume_restore_body">Your own volumes of this series are deleted and the volumes the source gives are shown again.</string>
     <string name="series_volume_move">Move to volume</string>
-    <string name="series_selected">%1$d selected</string>
+    <plurals name="series_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
     <string name="series_selection_clear">Clear selection</string>
     <string name="series_season_download_failed">Could not queue the episodes: %1$s</string>
     <string name="series_season_download_title">Download episodes</string>
