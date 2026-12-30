@@ -278,6 +278,6 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
 
         SettingsSection.WIREGUARD -> WireGuardRows(model)
 
-        SettingsSection.ABOUT -> AboutSettings(shown, slots.readAbout, model.ioDispatcher)
+        SettingsSection.FIRST_STEPS, SettingsSection.ABOUT -> AboutSettings(shown, slots.readAbout, slots.onShowIntroduction, model.ioDispatcher)
     }
 }

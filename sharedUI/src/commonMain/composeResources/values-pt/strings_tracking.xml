@@ -115,4 +115,6 @@
         <item quantity="one">%1$d audiolivro</item>
         <item quantity="other">%1$d audiolivros</item>
     </plurals>
+    <string name="tracking_continue_hint_title">Continue de onde parou</string>
+    <string name="tracking_continue_hint">O que você começou fica aqui. Um toque volta ao ponto exato.</string>
 </resources>

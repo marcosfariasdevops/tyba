@@ -56,6 +56,7 @@
     <string name="settings_words_wireguard">Privacidade e rede, VPN, túnel, Proton, Mullvad, Windscribe, servidor</string>
     <string name="settings_words_app_lock">Privacidade e rede, PIN, senha, impressão digital, biometria, segurança, bloqueio</string>
     <string name="settings_words_search_privacy">Privacidade e rede, sugestões, autocompletar, buscas recentes, histórico de busca</string>
+    <string name="settings_words_first_steps">introdução, boas-vindas, tutorial, começar, primeiro uso</string>
     <string name="settings_words_about">versão, código aberto, GitHub, suporte, ajuda, licença</string>
     <string name="settings_words_mode">escuro, claro, noite, dark</string>
     <string name="settings_words_pause_history">modo anônimo, privado, incognito</string>
@@ -77,4 +78,5 @@
     <string name="settings_words_refresh_battery">Doze, otimização, economia de bateria, restrito, atraso</string>
     <string name="settings_words_ai">IA, LLM, Ollama, tradução automática</string>
     <string name="settings_words_health">saúde estado lenta limite requisições erros chamadas recusadas</string>
+    <string name="settings_words_first_steps_hints">dicas, ajuda, balões</string>
 </resources>

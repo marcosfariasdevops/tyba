@@ -128,6 +128,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.WIREGUARD to listOf("net_tunnel", "net_tunnel_source", "net_tunnel_provider", "net_tunnel_add_mullvad", "net_tunnel_add_windscribe", "net_tunnel_country", "net_tunnel_city", "net_tunnel_free_plan", "net_tunnel_servers", "net_tunnel_import", "net_tunnel_rotate_video", "net_tunnel_rotate_every", "net_tunnel_rotate_start"),
         SettingsSection.APP_LOCK to listOf("lock_switch", "lock_timeout", "lock_change", "lock_now", "secrets_title"),
         SettingsSection.SEARCH_PRIVACY to listOf("privacy_search_history", "privacy_search_suggestions", "privacy_search_clear"),
+        SettingsSection.FIRST_STEPS to listOf("first_steps_intro", "first_steps_hints"),
         SettingsSection.ABOUT to listOf("about_changelog", "about_license", "about_libraries", "about_source", "diagnostics"),
     )
 

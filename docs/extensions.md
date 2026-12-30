@@ -167,13 +167,14 @@ flowchart TD
     G -->|"no"| H{"repo install older than installed? (manual install skips this)"}
     H -->|"yes"| R
     H -->|"no"| I{"domains not yet approved?"}
-    I -->|"yes"| N["NeedsApproval: user approves, the install runs again with approved"]
+    I -->|"yes, any other"| N["NeedsApproval: user approves, the install runs again with approved"]
+    I -->|"yes, and named on the row of a first install from the official repo and key"| J
     N -->|"repo install"| E
     N -->|"manual install"| M
     I -->|"no"| J["upsertInstalled: Installed"]
 ```
 
-- Code: `ExtensionRepository.kt` in `sharedLogic/src/commonMain/kotlin/extension/` (built by Koin from the database, the HTTP clients, the settings, the platform state and network policy, the source relay and the store write queue) holds the installed extensions, repos and grants (`installed`, `repos`, `grants`), adding, trusting and removing repos (`seedOfficialRepo`, `addOfficialRepo`, `previewRepo`, `trustRepo`, `removeRepo`), installs (`install`, `installUnsigned`, `uninstall`), grants (`addGrant`, `removeGrant`), opening a runtime with its rate limit, settings and image quality (`openRuntime`, `settings`, `imagePrefs`), chat (`hasChat`, `chat`), the WebView session (`webViewStorageDir`, `observeWebViewSession`, `openInteractiveWebView`, `clearWebViewSession`) and the extension side of a Mihon import (`importExtensions`, `fetchMihonSourceHosts`). Below it, the same file holds the extension side of a backup restore as database extensions the backup tables call (`reinstallExtensions`, `restoreStore`), and `extension/Repos.kt` the queue that writes the extensions' stores in order (`StoreWrites`). The trust rules it applies stay in `extension/Trust.kt`, and `SourceCalls` (`extension/SourceCalls.kt`, in Koin) calls a source through `openRuntime` (`callSource`, `callSourceOrNull`, `forEachOfSource`) and keeps the page cache in front of those calls (`read`, `write`, `cachedOrFetch`).
+- Code: `ExtensionRepository.kt` in `sharedLogic/src/commonMain/kotlin/extension/` (built by Koin from the database, the HTTP clients, the settings, the platform state and network policy, the source relay and the store write queue) holds the installed extensions, repos and grants (`installed`, `repos`, `grants`), adding, trusting and removing repos (`seedOfficialRepo`, `addOfficialRepo`, `previewRepo`, `trustRepo`, `removeRepo`), what the official repo offers (`officialOffers`), installs (`install`, `installOfficial`, `installUnsigned`, `uninstall`), grants (`addGrant`, `removeGrant`), opening a runtime with its rate limit, settings and image quality (`openRuntime`, `settings`, `imagePrefs`), chat (`hasChat`, `chat`), the WebView session (`webViewStorageDir`, `observeWebViewSession`, `openInteractiveWebView`, `clearWebViewSession`) and the extension side of a Mihon import (`importExtensions`, `fetchMihonSourceHosts`). Below it, the same file holds the extension side of a backup restore as database extensions the backup tables call (`reinstallExtensions`, `restoreStore`), and `extension/Repos.kt` the queue that writes the extensions' stores in order (`StoreWrites`). The trust rules it applies stay in `extension/Trust.kt`, and `SourceCalls` (`extension/SourceCalls.kt`, in Koin) calls a source through `openRuntime` (`callSource`, `callSourceOrNull`, `forEachOfSource`) and keeps the page cache in front of those calls (`read`, `write`, `cachedOrFetch`).
 
 ## Domains
 
@@ -218,6 +219,9 @@ flowchart TD
 ## Official repo
 
 - `tyba-official-extensions` is pre-added with its URL and key (no trust step); nothing is installed by default. The user can remove it and re-add it in Settings > Sources & extensions. A leak of its key needs an app release with a new key.
+- The introduction lists its extensions ([UI](ui.md#the-introduction)). `officialOffers` reads the index and each manifest, and leaves out and counts an extension whose manifest is broken, too new for the app or another extension's. A manifest read for the list is not checked against the signature, so it only describes the row.
+- **Install as approval.** A row there names every domain of the manifest, and pressing Install approves them without the *Approve domains* dialog. `installOfficial` gets the domains the row named and `approvedByTap` (`Trust.kt`) answers with them only when the repo is the official address with the built-in key (`Repo.isOfficial`, never the address alone) and the extension is not installed yet. The install then checks the signature and compares the signed manifest, which must be that extension's, with them, so a domain the row did not name still opens the dialog. Settings > Add extension, other repos, manual installs and updates always ask.
+- Neither the index nor the manifest has a description of the source; the list shows the media types, the domains and a line for each group.
 - It holds only sources for servers the user runs (Jellyfin, Plex, Subsonic, OPDS, Audiobookshelf) and public-domain or openly licensed media from the publisher's own API or feed. Nothing that scrapes a commercial site, bypasses a paywall, DRM or sign-in, or breaks a source's terms.
 
 ## Opt-in integrations

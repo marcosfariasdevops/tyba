@@ -1,0 +1,15 @@
+<resources>
+    <string name="empty_feed_no_sources_title">Your feed starts with a source</string>
+    <string name="empty_feed_no_sources_body">Install an extension and follow what you like. What is new shows up here.</string>
+    <string name="empty_feed_no_follows_title">You don't follow anything yet</string>
+    <string name="empty_feed_no_follows_body">Follow channels, series and podcasts. What is new from them shows up here.</string>
+    <string name="empty_library_title">Your library is empty</string>
+    <string name="empty_library_body">What you save, start or finish is kept here.</string>
+    <string name="empty_sources_title">No source installed</string>
+    <string name="empty_sources_body">Extensions tell Tyba where to find videos, books, podcasts and comics.</string>
+    <string name="empty_install_extensions">Install extensions</string>
+    <string name="empty_search_explore">Search in Browse</string>
+    <string name="empty_import_subscriptions">Import subscriptions</string>
+    <string name="empty_restore_backup">Restore backup</string>
+    <string name="empty_add_repo">Add repository</string>
+</resources>

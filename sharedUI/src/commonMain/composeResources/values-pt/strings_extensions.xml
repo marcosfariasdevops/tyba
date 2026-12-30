@@ -14,6 +14,7 @@
     <string name="ext_update">Atualizar</string>
     <string name="ext_approve_title">Aprovar domínios</string>
     <string name="ext_approve_text">Esta extensão poderá acessar:</string>
+    <string name="ext_approve_named">%1$s poderá acessar:</string>
     <string name="ext_approve">Aprovar</string>
     <string name="ext_uninstall">Desinstalar</string>
     <string name="ext_uninstall_title">Desinstalar extensão?</string>

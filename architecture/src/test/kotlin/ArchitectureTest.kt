@@ -435,6 +435,7 @@ class ArchitectureTest {
             "feature-settings/src/commonMain/kotlin/settings/NetworkSettings.kt",
             "sharedUI/src/commonMain/kotlin/extension/ManualInstall.kt",
             "sharedUI/src/commonMain/kotlin/library/LibraryScreen.kt",
+            "sharedUI/src/commonMain/kotlin/onboarding/BringScreen.kt",
             "sharedUI/src/commonMain/kotlin/queue/QueueScreen.kt",
             "sharedUI/src/commonMain/kotlin/torrents/AddTorrent.kt",
             "ui-core/src/commonMain/kotlin/core/CoverViewer.kt",

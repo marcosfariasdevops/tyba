@@ -40,6 +40,12 @@ public data class RepoPreview(val url: String, val index: RepoIndex, val key: Ke
 
 public fun Repo.fingerprint(): String = fingerprint(decodeKey(publicKey))
 
+/** An extension a repo offers, with the [manifest] its row describes it by. The manifest is not checked against the signature before the install, which reads it again. */
+public data class ExtensionOffer(val entry: IndexEntry, val manifest: Manifest)
+
+/** What the official repo offers; [unread] counts the extensions left out because their manifest could not be read or needs another version of the app. */
+public data class OfficialOffers(val offers: List<ExtensionOffer>, val unread: Int)
+
 public sealed interface InstallResult {
     public data object Installed : InstallResult
     public data class NeedsApproval(val domains: Set<String>) : InstallResult

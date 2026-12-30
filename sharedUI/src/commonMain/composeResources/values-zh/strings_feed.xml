@@ -1,13 +1,11 @@
 <resources>
     <string name="feed_stop">停止</string>
     <string name="feed_refresh">刷新</string>
-    <string name="feed_empty_no_subs">还没有订阅。请在“订阅”中添加，或在 设置 › 设备、同步与备份 中导入。</string>
     <plurals name="feed_empty_recent">
         <item quantity="one">最近 %1$d 天没有新内容。</item>
         <item quantity="other">最近 %1$d 天没有新内容。</item>
     </plurals>
     <string name="feed_empty_filtered">没有符合筛选条件的内容。</string>
-    <string name="feed_empty_open_subscriptions">前往订阅</string>
     <string name="feed_progress">正在更新 %1$d / %2$d</string>
     <string name="feed_hide_watched">隐藏已完成</string>
     <string name="feed_hide_watched_help">隐藏你已看完或读完的内容。仅影响此视图。</string>
@@ -130,4 +128,6 @@
         <item quantity="one">待看中有 %1$d 组较早的内容</item>
         <item quantity="other">待看中有 %1$d 组较早的内容</item>
     </plurals>
+    <string name="feed_filters_hint_title">筛选与分组</string>
+    <string name="feed_filters_hint">只看某一类型、某个来源或你的某个分组，并保存该组合。</string>
 </resources>

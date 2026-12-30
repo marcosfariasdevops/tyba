@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -36,8 +38,12 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.about_assets
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.about_gradle
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.about_native
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.about_version
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.first_steps_hints_done
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.first_steps_hints_show
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalHints
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
@@ -82,7 +88,7 @@ private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES, DIAGNOSTICS }
 private fun aboutFile(name: String, readAbout: suspend (String) -> String): String? = produceState<String?>(null, name, readAbout) { value = runCatchingContained { readAbout(name) }.getOrDefault("") }.value
 
 @Composable
-fun AboutSettings(shown: SettingsSection?, readAbout: suspend (String) -> String, ioDispatcher: CoroutineDispatcher) {
+fun AboutSettings(shown: SettingsSection?, readAbout: suspend (String) -> String, onShowIntroduction: () -> Unit, ioDispatcher: CoroutineDispatcher) {
     var page by rememberSaveable { mutableStateOf<AboutPage?>(null) }
     val uri = LocalUriHandler.current
     val version = aboutFile("version.txt", readAbout)?.trim().orEmpty()
@@ -97,6 +103,10 @@ fun AboutSettings(shown: SettingsSection?, readAbout: suspend (String) -> String
     if (page == AboutPage.CHANGELOG) {
         SubPage(stringResource(CoreRes.string.about_changelog), { page = null }) { ChangelogView(aboutFile("CHANGELOG.md", readAbout).orEmpty()) }
         return
+    }
+    Section(SettingsSection.FIRST_STEPS, shown) {
+        SettingRow(Setting.firstStepsIntro, onClick = onShowIntroduction) { OpensIcon() }
+        ShowHintsRow()
     }
     Section(SettingsSection.ABOUT, shown) {
         Column(Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.lg)) {
@@ -138,6 +148,20 @@ fun AboutSettings(shown: SettingsSection?, readAbout: suspend (String) -> String
         AboutPage.DIAGNOSTICS -> DiagnosticsPage(ioDispatcher) { page = null }
 
         AboutPage.CHANGELOG, null -> {}
+    }
+}
+
+/** Brings the one-time hints back, and says so (docs/ui.md). */
+@Composable
+private fun ShowHintsRow() {
+    val hints = LocalHints.current
+    val notices = LocalNotices.current
+    val done = stringResource(SettingsRes.string.first_steps_hints_done)
+    SettingRow(Setting.firstStepsHints) {
+        FilledTonalButton({
+            hints?.again()
+            notices.show(done)
+        }, Modifier.testTag("first-steps-hints")) { Text(stringResource(SettingsRes.string.first_steps_hints_show)) }
     }
 }
 

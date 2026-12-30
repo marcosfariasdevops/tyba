@@ -292,7 +292,7 @@ class UpcomingUiTest : UiTest() {
 
     @Test fun withoutFollowsItLeadsToSubscriptions() = runComposeUiTest {
         open()
-        waitUntilAtLeastOneExists(hasText("Go to Subscriptions"))
+        waitUntilAtLeastOneExists(hasText("Import subscriptions"))
     }
 
     @Test fun withoutARhythmItSaysWhatItNeeds() = runComposeUiTest {
