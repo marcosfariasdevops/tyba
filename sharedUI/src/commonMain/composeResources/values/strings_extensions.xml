@@ -24,7 +24,7 @@
     <string name="ext_none_installed">No extensions installed yet</string>
     <string name="ext_none_available">Every extension your repos offer is installed</string>
     <string name="ext_none_offered">The trusted repos offer no extensions</string>
-    <string name="ext_instances_hint">Servers this extension may use, tried in the order added</string>
+    <string name="ext_instances_hint">Instances you add here are tried in the order you added them</string>
     <string name="ext_manual_hint">For an extension you have as files rather than in a repo. It is not signed and does not update: install it again to update.</string>
     <string name="ext_manual_formats">.zip, .jar, .tar or .tar.gz with manifest.json and the bundle .js, or paste both</string>
     <string name="ext_manual_file">Choose files</string>
@@ -103,7 +103,7 @@
         <item quantity="other">%1$d times</item>
     </plurals>
     <string name="ext_use_cookies">Cookies and sign-in</string>
-    <string name="ext_use_cookies_about">Keeps what its addresses left in the hidden browser</string>
+    <string name="ext_use_cookies_about">Keeps the cookies its addresses left</string>
     <plurals name="ext_use_cookie_count">
         <item quantity="one">%1$d cookie</item>
         <item quantity="other">%1$d cookies</item>

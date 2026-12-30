@@ -24,7 +24,7 @@
     <string name="ext_none_installed">Nenhuma extensão instalada ainda</string>
     <string name="ext_none_available">Todas as extensões dos seus repositórios já estão instaladas</string>
     <string name="ext_none_offered">Os repositórios confiáveis não oferecem extensões</string>
-    <string name="ext_instances_hint">Servidores que esta extensão pode usar, tentados na ordem de adição</string>
+    <string name="ext_instances_hint">As instâncias que você adiciona aqui são tentadas na ordem em que você as adicionou</string>
     <string name="ext_manual_hint">Para uma extensão que você tem em arquivos, fora de um repositório. Ela não é assinada e não atualiza sozinha: instale de novo para atualizar.</string>
     <string name="ext_manual_formats">.zip, .jar, .tar ou .tar.gz com manifest.json e o bundle .js, ou cole os dois</string>
     <string name="ext_manual_file">Escolher arquivos</string>
@@ -106,7 +106,7 @@
         <item quantity="other">%1$d vezes</item>
     </plurals>
     <string name="ext_use_cookies">Cookies e login</string>
-    <string name="ext_use_cookies_about">Guarda o que os endereços dela deixaram no navegador oculto</string>
+    <string name="ext_use_cookies_about">Guarda os cookies que os endereços dela deixaram</string>
     <plurals name="ext_use_cookie_count">
         <item quantity="one">%1$d cookie</item>
         <item quantity="many">%1$d de cookies</item>

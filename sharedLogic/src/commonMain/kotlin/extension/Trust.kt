@@ -74,15 +74,17 @@ private const val WEBVIEW = "webview"
 /** Whether the extension may open pages in the hidden browser (`webview`). */
 public val Manifest.usesHiddenBrowser: Boolean get() = Capability.WEBVIEW in capabilities
 
-/** An address an extension may reach, with its subdomains unless it is a host of the local network. [addedByUser]: not signed in the manifest; [granted]: added as a grant, which can be removed. */
+/** An address an extension may reach, with its subdomains unless it is a host of the local network. [addedByUser]: the user added it, also when the manifest signs it too; [granted]: added as a grant, which can be removed. */
 public data class ReachableAddress(val host: String, val addedByUser: Boolean, val granted: Boolean)
 
-/** The addresses [m] may reach, each once: its own, then the usable ones of [grants], then the hosts of the `server` values in [settings]. */
+/** The addresses [m] may reach, each once: its own, then the usable ones of [grants], then the hosts of the `server` values in [settings]. One of its own that is also a grant is the user's, so the grant can be removed. */
 public fun reachableAddresses(m: Manifest, grants: List<String>, settings: Map<String, String?>): List<ReachableAddress> {
     val set = settings.mapNotNull { (key, value) -> value?.let { key to it } }.toMap()
     val servers = serverGrants(m, normalizedSettings(m, set))
-    val own = m.domains.map { ReachableAddress(it, addedByUser = false, granted = false) }
-    val granted = usableGrants(m, grants).map { ReachableAddress(it, addedByUser = true, granted = true) }
+    val usable = usableGrants(m, grants)
+    // why: a stored grant outlives the manifest that signs the same host, so it must stay in sight and removable
+    val own = m.domains.map { ReachableAddress(it, addedByUser = it in usable, granted = it in usable) }
+    val granted = usable.map { ReachableAddress(it, addedByUser = true, granted = true) }
     val server = (servers.domains + servers.exact).map { ReachableAddress(it, addedByUser = true, granted = false) }
     return (own + granted + server).distinctBy { it.host }
 }

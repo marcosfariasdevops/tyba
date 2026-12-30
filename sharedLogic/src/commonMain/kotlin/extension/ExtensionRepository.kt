@@ -546,7 +546,7 @@ private suspend fun restoreExtension(db: TybaDatabase, repository: ExtensionRepo
     if (repo.key != KeyCheck.Trusted) return ExtensionRestore(e.id, e.name, false, "repo key changed")
     val entry = repo.index.extensions.filter { it.id == e.id }.maxWithOrNull(compareBy({ semver(it.version).first }, { semver(it.version).second }, { semver(it.version).third }))
         ?: return ExtensionRestore(e.id, e.name, false, "no longer in its repo")
-    // why: a backup made before the hidden browser needed approval does not say whether the extension had it, and its extensions keep what they could do
+    // why: only a backup that says the extension had no hidden browser (false) leaves it to be asked for; true was approved, and null is a backup made before it needed approval, whose extensions keep what they could do
     return when (val r = repository.install(e.repoUrl, entry, e.domains.toSet(), approvedHiddenBrowser = e.hiddenBrowser != false)) {
         InstallResult.Installed -> ExtensionRestore(e.id, e.name, true)
         is InstallResult.NeedsApproval -> ExtensionRestore(e.id, e.name, false, r.missing(e))

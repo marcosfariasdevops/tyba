@@ -24,7 +24,7 @@
     <string name="ext_none_installed">尚未安装扩展</string>
     <string name="ext_none_available">你的仓库提供的所有扩展均已安装</string>
     <string name="ext_none_offered">受信任的仓库没有提供扩展</string>
-    <string name="ext_instances_hint">此扩展可使用的服务器，按添加顺序依次尝试</string>
+    <string name="ext_instances_hint">你在此处添加的实例会按添加顺序依次尝试</string>
     <string name="ext_manual_hint">用于以文件形式获得、不在仓库中的扩展。它没有签名，也不会自动更新：重新安装即可更新。</string>
     <string name="ext_manual_formats">包含 manifest.json 和 .js 包的 .zip、.jar、.tar 或 .tar.gz，或直接粘贴两者</string>
     <string name="ext_manual_file">选择文件</string>
@@ -100,7 +100,7 @@
         <item quantity="other">%1$d 次</item>
     </plurals>
     <string name="ext_use_cookies">Cookie 和登录状态</string>
-    <string name="ext_use_cookies_about">保留其地址在隐藏的浏览器中留下的内容</string>
+    <string name="ext_use_cookies_about">保留其地址留下的 Cookie</string>
     <plurals name="ext_use_cookie_count">
         <item quantity="other">%1$d 个 Cookie</item>
     </plurals>

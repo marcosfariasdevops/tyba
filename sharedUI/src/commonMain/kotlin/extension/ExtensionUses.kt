@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -244,6 +245,7 @@ private fun HostRow(h: UsedHost, now: Long, first: Boolean, last: Boolean) = Lis
 /** The shape of a row in a list of segments, round at the ends of the list. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
+@ReadOnlyComposable
 private fun segment(first: Boolean, last: Boolean): CornerBasedShape {
     val outer = MaterialTheme.shapes.large
     val inner = MaterialTheme.shapes.extraSmall
