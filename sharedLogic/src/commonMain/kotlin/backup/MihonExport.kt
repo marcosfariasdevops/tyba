@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
@@ -19,10 +20,10 @@ import kotlinx.datetime.atStartOfDayIn
 /** Why a comic is not in a Mihon export: no import told a Mihon source for its extensions, or nothing tells its address there. */
 public enum class NotExportedReason { NO_SOURCE, NO_LINK }
 
-/** A comic a Mihon export left out, with the name of its extension. */
-public data class NotExported(val title: String, val source: String, val reason: NotExportedReason)
+/** A comic a Mihon export left out, with the name of its extension. [blurred]: the content gate blurs it, so a list masks its title. */
+public data class NotExported(val title: String, val source: String, val reason: NotExportedReason, val blurred: Boolean = false)
 
-/** A Mihon backup (`.tachibk`) in [bytes], with how many [works] it has and the ones left out. */
+/** A Mihon backup (`.tachibk`) in [bytes], with how many [works] it has and the ones left out, but for those the content gate hides. */
 public class MihonExport(public val bytes: ByteArray, public val works: Int, public val notExported: List<NotExported>)
 
 /** One source of a work, and the page of the work there. */
@@ -32,9 +33,10 @@ private class MihonPlace(val source: MihonSourceLink, val key: WorkKey, val url:
 
 /**
  * The saved comics as a Mihon backup (docs/backup.md). [known]: the Mihon sources that imports told. [listNames]: the category that the works of
- * each status go to, beside one for each of their tags. Dates count from the start of the day in [zone]. Runs in the caller's transaction.
+ * each status go to, beside one for each of their tags. Dates count from the start of the day in [zone].
+ * [visibility]: what the content gate does with a comic, which decides how one left out is told and not what is in the file. Runs in the caller's transaction.
  */
-internal suspend fun mihonExport(db: TybaDatabase, known: List<MihonSourceLink>, listNames: Map<TrackStatus, String>, zone: TimeZone): MihonExport {
+internal suspend fun mihonExport(db: TybaDatabase, known: List<MihonSourceLink>, listNames: Map<TrackStatus, String>, zone: TimeZone, visibility: (TrackedWork) -> ContentVisibility): MihonExport {
     val comics = db.tracked().works().filter { it.type == ContentType.COMIC }.sortedBy { it.title.lowercase() }
     val joined = db.workSources().listAll().sortedBy { it.position }.groupBy { WorkKey(it.homeSource, it.homeSeriesId) }
     val extensions = db.extensions().list()
@@ -52,7 +54,9 @@ internal suspend fun mihonExport(db: TybaDatabase, known: List<MihonSourceLink>,
         val linked = sources.mapNotNull { page -> known.ofExtension(page.key.source, page.url)?.let { it to page } }
         val place = linked.firstNotNullOfOrNull { (source, page) -> source.linkOf(page.key.seriesId, page.url)?.let { MihonPlace(source, page.key, it) } }
         if (place == null) {
-            notExported += NotExported(work.title, sourceName(work.source, extensions, rssLabel = "RSS"), if (linked.isEmpty()) NotExportedReason.NO_SOURCE else NotExportedReason.NO_LINK)
+            val shown = visibility(work)
+            val reason = if (linked.isEmpty()) NotExportedReason.NO_SOURCE else NotExportedReason.NO_LINK
+            if (shown != ContentVisibility.HIDE) notExported += NotExported(work.title, sourceName(work.source, extensions, rssLabel = "RSS"), reason, blurred = shown == ContentVisibility.BLUR)
         } else {
             placed += work to place
         }
@@ -66,9 +70,9 @@ internal suspend fun mihonExport(db: TybaDatabase, known: List<MihonSourceLink>,
         val chapters = marks.of(place, pages.getValue(home).map { it.key })
         MManga(
             source = place.source.id,
-            url = place.url,
+            url = withoutUserInfo(place.url),
             title = work.title,
-            thumbnailUrl = webAddress(work.poster),
+            thumbnailUrl = webAddress(work.poster)?.let(::withoutUserInfo),
             dateAdded = work.addedAtMillis,
             chapters = chapters,
             categories = work.categoryNames(listNames).map { order.getValue(it) }.sorted(),
@@ -106,7 +110,7 @@ private class ComicMarks(history: List<ReadChapter>, waiting: List<PendingProgre
         fun chapter(url: String, name: String, finished: Boolean, page: Long, number: Double?): MChapter {
             val at = number?.toFloat() ?: UNKNOWN_NUMBER
             val read = finished || at in readElsewhere
-            return MChapter(url, name, read, if (read) 0 else page, at)
+            return MChapter(withoutUserInfo(url), name, read, if (read) 0 else page, at)
         }
         return history[series].orEmpty().map { chapter(link(it.url)?.ifEmpty { null } ?: it.itemId, it.title, it.finished, it.page, it.entry.number) } +
             waiting[series].orEmpty().map { chapter(it.chapterUrl, it.title, it.finished, it.page.toLong(), it.number) }
@@ -137,7 +141,7 @@ private class ComicTrackers(ids: List<ExternalId>, records: List<TrackerRecord>,
     private fun entry(syncId: Int, remoteId: String, work: TrackedWork, record: TrackerRecord?, chapters: List<MChapter>) = MTracking(
         syncId = syncId,
         libraryId = record?.libraryId ?: 0,
-        trackingUrl = record?.url?.ifBlank { null } ?: trackerPage(syncId, remoteId),
+        trackingUrl = record?.url?.ifBlank { null }?.let(::withoutUserInfo) ?: trackerPage(syncId, remoteId),
         title = record?.title?.ifBlank { null } ?: work.title,
         lastChapterRead = maxOf(record?.chaptersRead?.toFloat() ?: 0f, chapters.filter { it.read }.maxOfOrNull { it.chapterNumber } ?: 0f),
         totalChapters = record?.totalChapters?.takeIf { it > 0 } ?: work.total ?: 0,

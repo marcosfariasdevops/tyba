@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 
 /**
  * A Mihon source an import mapped to an [extension], kept so that an export can name it: Mihon makes its source ids from what only its own
@@ -36,13 +36,13 @@ public data class MihonSourceLink(
 
 private val sourceList = ListSerializer(MihonSourceLink.serializer())
 
-// why: synced, since the works it is needed for are too
+// why: synced, since the works it is needed for are too; lenient, since a later version of the app on another device may know more of a source
 internal val MihonSourcesPref: Pref<List<MihonSourceLink>> = Pref(
     "import.mihonSources",
     PrefScope.SYNCED,
     emptyList(),
-    { Json.encodeToString(sourceList, it) },
-    { s -> runCatching { Json.decodeFromString(sourceList, s) }.getOrNull() },
+    { lenientJson.encodeToString(sourceList, it) },
+    { s -> runCatching { lenientJson.decodeFromString(sourceList, s) }.getOrNull() },
 )
 
 /** What is left of [url] after [base]; null when it is not under it. */

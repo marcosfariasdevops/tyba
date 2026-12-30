@@ -202,17 +202,19 @@ A Kotatsu backup is a zip of JSON arrays named `favourites`, `categories`, `hist
 
 ## Exporting for other apps
 Settings > Import and export writes the subscriptions, all of them or those of one of the user's groups, as:
-- **OPML:** the feeds and the YouTube channels, with the groups as folders.
+- **OPML:** the feeds and the YouTube channels, with the groups as folders. A feed keeps the address it is followed by, with the login when it carries one, since another app could not read it otherwise.
 - **YouTube CSV:** the `subscriptions.csv` of YouTube Takeout (`Channel Id,Channel Url,Channel Title`).
 - **NewPipe JSON:** NewPipe's own subscription export, all of service 0 (YouTube). Its version fields are empty, since NewPipe did not write it.
 
 The last two hold only what has a YouTube channel id: a followed YouTube channel, or the RSS feed of one, each once. The notice says how many channels are in the file and how many subscriptions were left out.
 
+These files and the one [for Mihon](#exporting-to-mihon) are copies of the library, so the [content gate](library.md#content-ratings-and-languages) leaves nothing out of them: what SFW mode or the age limit hides is in them too. A channel title in the CSV is written as it is, also when it starts with `=`, `+`, `-` or `@`, which a spreadsheet may take for a formula; the apps that read the file need the title unchanged.
+
 ## Exporting to Mihon
 *Export comics to Mihon*, on the same page, writes the saved comics as a `.tachibk` that Mihon restores. The messages are the ones the [import](#importing-a-mihon-backup) reads.
 - **Sources:** Mihon makes the id of a source from what only its own extension knows, so the export knows only the sources that a Mihon or Aniyomi import has mapped to an extension here. An import keeps them in the synced setting `import.mihonSources` (`MihonSourceLink`), with how the source writes its addresses. Of several sources mapped to one extension, the one that serves the address wins, then the one with the most works. A comic with [several sources](adr/0030-a-work-holds-several-sources.md) goes by the first that Mihon has.
-- **Left out:** a comic whose extension maps to no Mihon source, or whose address is not known, is listed with the reason after the export. Books and video are never in it.
-- **Address:** what stood around the work's id in the addresses of the import, with this work's id; else its page without the site's address.
+- **Left out:** a comic whose extension maps to no Mihon source, or whose address is not known, is listed with the reason after the export. The content gate goes for that list and its count: a comic it hides is in neither, and one it blurs has its title masked. How many comics were exported is what the file holds. Books and video are never in it.
+- **Address:** what stood around the work's id in the addresses of the import, with this work's id; else its page without the site's address. No address in the file (page, cover, chapter, tracker) keeps a login (`https://name:password@host`).
 - **Categories:** one for the work's status, named as its list is here, and one for each of its lists.
 - **Chapters:** those read or begun, with their page. Mihon matches them by link when it loads the chapter list, and hands the read mark of a link it does not know to its new chapter of the same number. So what was read on another source of the work counts too.
 - **Trackers:** the confirmed links to MyAnimeList, AniList and MangaUpdates, and the records an import brought. Status, score and dates are those of the work here; the record fills in the rest.

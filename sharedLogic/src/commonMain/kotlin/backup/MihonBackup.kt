@@ -76,8 +76,8 @@ internal class MAnimeRepos(
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal class MManga(
-    @ProtoNumber(1) val source: Long = 0,
-    @ProtoNumber(2) val url: String = "",
+    @EncodeDefault @ProtoNumber(1) val source: Long = 0,
+    @EncodeDefault @ProtoNumber(2) val url: String = "",
     @ProtoNumber(3) val title: String = "",
     @ProtoNumber(9) val thumbnailUrl: String? = null,
     @ProtoNumber(13) val dateAdded: Long = 0,
@@ -92,7 +92,7 @@ internal class MManga(
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal class MChapter(
-    @ProtoNumber(1) val url: String = "",
+    @EncodeDefault @ProtoNumber(1) val url: String = "",
     @EncodeDefault @ProtoNumber(2) val name: String = "",
     @ProtoNumber(4) val read: Boolean = false,
     @ProtoNumber(6) val lastPageRead: Long = 0,
@@ -103,7 +103,7 @@ internal class MChapter(
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal class MCategory(
-    @ProtoNumber(1) val name: String = "",
+    @EncodeDefault @ProtoNumber(1) val name: String = "",
     @ProtoNumber(2) val order: Long = 0,
 )
 
@@ -111,7 +111,7 @@ internal class MCategory(
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal class MTracking(
-    @ProtoNumber(1) val syncId: Int = 0,
+    @EncodeDefault @ProtoNumber(1) val syncId: Int = 0,
     @EncodeDefault @ProtoNumber(2) val libraryId: Long = 0,
     @ProtoNumber(3) val mediaIdInt: Int = 0,
     @ProtoNumber(4) val trackingUrl: String = "",
@@ -132,7 +132,7 @@ internal class MTracking(
 @Serializable
 internal class MSource(
     @ProtoNumber(1) val name: String = "",
-    @ProtoNumber(2) val sourceId: Long = 0,
+    @EncodeDefault @ProtoNumber(2) val sourceId: Long = 0,
 )
 
 /** Mihon's `BackupExtensionRepos` message. */

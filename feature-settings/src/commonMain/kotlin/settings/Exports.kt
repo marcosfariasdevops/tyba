@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonExport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.NotExported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.NotExportedReason
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SubscriptionsExport
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MaskedText
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import org.jetbrains.compose.resources.getPluralString
@@ -41,7 +42,7 @@ suspend fun MihonExport.words(): String = listOfNotNull(
     notExported.size.takeIf { it > 0 }?.let { getString(SettingsRes.string.mihon_exported_not, it) },
 ).joinToString(". ")
 
-/** The comics a Mihon export left out, with why. */
+/** The comics a Mihon export left out, with why; the title of a blurred one is masked. */
 @Composable
 fun MihonNotExportedDialog(notExported: List<NotExported>, onDismiss: () -> Unit) {
     AlertDialog(
@@ -55,7 +56,7 @@ fun MihonNotExportedDialog(notExported: List<NotExported>, onDismiss: () -> Unit
                         NotExportedReason.NO_LINK -> SettingsRes.string.mihon_not_exported_no_link
                     }
                     ListItem(
-                        { Text(n.title) },
+                        { MaskedText(n.title, n.blurred) },
                         supportingContent = { Text(n.source + " · " + stringResource(reason)) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
