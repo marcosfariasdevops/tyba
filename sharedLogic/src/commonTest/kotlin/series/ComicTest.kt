@@ -122,6 +122,22 @@ class ComicTest {
         l.scope.cancel()
     }
 
+    @Test fun freshPagesAreAskedOfTheSourceAndKept() = runBlocking<Unit> {
+        val l = graph()
+        l.seriesRepository.chapterPages(SOURCE, "c1")
+        l.seriesRepository.chapterPages(SOURCE, "c1", fresh = true)
+        assertEquals(2, calls.load(), "a fresh ask goes past the kept pages")
+        l.seriesRepository.chapterPages(SOURCE, "c1")
+        assertEquals(2, calls.load(), "what it answered is kept")
+    }
+
+    @Test fun aDownloadAsksTheSourceForTheAddressesOfNow() = runBlocking<Unit> {
+        val l = graph()
+        l.seriesRepository.chapterPages(SOURCE, "c1")
+        l.seriesRepository.chapterPages(SOURCE, "c1", forDownload = true)
+        assertEquals(2, calls.load())
+    }
+
     @Test fun aSourceWithoutPagesIsRefusedAndNothingIsCached() = runBlocking<Unit> {
         val l = graph(NO_PAGES_BUNDLE)
         assertFailsWith<PagesUnsupported> { l.seriesRepository.chapterPages(SOURCE, "c1") }

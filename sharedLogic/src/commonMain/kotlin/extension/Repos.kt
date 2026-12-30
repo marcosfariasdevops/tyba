@@ -16,6 +16,7 @@ import io.ktor.http.encodedPath
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.completeWith
 import kotlinx.coroutines.launch
 
 public fun normalizeRepoUrl(input: String): String {
@@ -39,9 +40,20 @@ public data class RepoPreview(val url: String, val index: RepoIndex, val key: Ke
 
 public fun Repo.fingerprint(): String = fingerprint(decodeKey(publicKey))
 
+/** An extension a repo offers, with the [manifest] its row describes it by. The manifest is not checked against the signature before the install, which reads it again. */
+public data class ExtensionOffer(val entry: IndexEntry, val manifest: Manifest)
+
+/** What the official repo offers; [unread] counts the extensions left out because their manifest could not be read or needs another version of the app. */
+public data class OfficialOffers(val offers: List<ExtensionOffer>, val unread: Int)
+
 public sealed interface InstallResult {
     public data object Installed : InstallResult
-    public data class NeedsApproval(val domains: Set<String>) : InstallResult
+
+    /**
+     * [manifest] asks for [domains], or for the hidden browser when [hiddenBrowser], that nobody approved: on a first install all it has, on an
+     * update ([isUpdate]) what the installed version did not have. Installing again with both approved goes ahead.
+     */
+    public data class NeedsApproval(val manifest: Manifest, val domains: Set<String>, val hiddenBrowser: Boolean, val isUpdate: Boolean) : InstallResult
 }
 
 public fun InstalledExtension.parsedManifest(): Manifest {
@@ -118,6 +130,13 @@ public class StoreWrites(scope: CoroutineScope) {
     /** Queues [write] behind the writes already waiting. */
     internal fun trySend(write: suspend () -> Unit) {
         channel.trySend(write)
+    }
+
+    /** Runs [write] in its turn behind the writes already waiting and returns its result, failing as it does. It runs to its end even when the caller is cancelled. */
+    internal suspend fun <T> inTurn(write: suspend () -> T): T {
+        val done = CompletableDeferred<T>()
+        channel.send { done.completeWith(runCatchingContained { write() }) }
+        return done.await()
     }
 
     /** Returns once every write queued before the call is in the database. */

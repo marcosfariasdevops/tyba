@@ -1,0 +1,65 @@
+<resources>
+    <string name="feed_upcoming_list">Lista</string>
+    <string name="feed_upcoming_month">Mês</string>
+    <string name="feed_upcoming_search">Pesquisar em Próximos</string>
+    <string name="feed_upcoming_hidden_open">Ocultos de Próximos (%1$d)</string>
+    <string name="feed_upcoming_hidden_title">Ocultos de Próximos</string>
+    <string name="feed_upcoming_hidden_none">Nada mais está oculto.</string>
+    <string name="feed_upcoming_show_again">Mostrar de novo</string>
+    <string name="feed_upcoming_show_again_named">Mostrar %1$s de novo</string>
+    <string name="feed_upcoming_hide">Ocultar de Próximos</string>
+    <string name="feed_upcoming_hidden_done">Ocultado de Próximos</string>
+    <string name="feed_upcoming_notify">Avisar quando sair</string>
+    <string name="feed_upcoming_notify_on">Avisa quando sair</string>
+    <string name="feed_upcoming_notify_settings">Ativar Novos envios nas Configurações</string>
+    <string name="feed_upcoming_why">Por que %1$s</string>
+    <string name="feed_upcoming_last">Últimos lançamentos</string>
+    <string name="feed_upcoming_ongoing">A fonte diz que a série continua.</string>
+    <string name="feed_upcoming_today">Hoje · %1$s</string>
+    <string name="feed_upcoming_tomorrow">Amanhã · %1$s</string>
+    <string name="feed_upcoming_week">Semana de %1$s</string>
+    <string name="feed_upcoming_later">Mais tarde em %1$s</string>
+    <string name="feed_upcoming_go_today">Hoje</string>
+    <string name="feed_upcoming_previous">Mês anterior</string>
+    <string name="feed_upcoming_next">Próximo mês</string>
+    <string name="feed_upcoming_sched">Agendado</string>
+    <string name="feed_upcoming_usual">Dia de costume</string>
+    <string name="feed_upcoming_estimate">Estimativa</string>
+    <string name="feed_upcoming_started">Só o que estou vendo ou lendo</string>
+    <string name="feed_upcoming_daily_each">Mostrar canais diários um a um</string>
+    <string name="feed_upcoming_daily_show">Mostrar</string>
+    <string name="feed_upcoming_daily_hide">Ocultar</string>
+    <string name="feed_upcoming_watched">Visto</string>
+    <string name="feed_upcoming_read">Lido</string>
+    <string name="feed_upcoming_listened">Ouvido</string>
+    <string name="feed_upcoming_opened">Começado</string>
+    <string name="feed_upcoming_new">Ainda não aberto</string>
+    <string name="feed_upcoming_late_short">Atrasado</string>
+    <string name="feed_upcoming_nothing_day">Nada neste dia.</string>
+    <string name="feed_upcoming_grid">Na grade</string>
+    <string name="feed_upcoming_key_seen">Visto ou lido</string>
+    <string name="feed_upcoming_key_new">Saiu, ainda não aberto</string>
+    <string name="feed_upcoming_key_usual">Previsto no dia de costume</string>
+    <string name="feed_upcoming_key_estimate">Estimado pelo intervalo de costume</string>
+    <string name="feed_upcoming_key_sched">A fonte informou a data</string>
+    <string name="feed_upcoming_key_late">Atrasado, ainda não saiu</string>
+    <string name="feed_upcoming_empty_title">Nada previsto por enquanto</string>
+    <string name="feed_upcoming_empty">Uma data aparece aqui quando algo que você segue lança pelo menos 3 vezes em ritmo constante, ou quando a fonte anuncia uma.</string>
+    <string name="feed_upcoming_search_empty">Nada em Próximos corresponde a “%1$s”.</string>
+    <plurals name="feed_upcoming_daily">
+        <item quantity="one">%1$d canal diário costuma postar</item>
+        <item quantity="other">%1$d canais diários costumam postar</item>
+    </plurals>
+    <plurals name="feed_upcoming_expected">
+        <item quantity="one">%1$d previsto</item>
+        <item quantity="other">%1$d previstos</item>
+    </plurals>
+    <plurals name="feed_upcoming_out">
+        <item quantity="one">%1$d saiu</item>
+        <item quantity="other">%1$d saíram</item>
+    </plurals>
+    <plurals name="feed_upcoming_gap">
+        <item quantity="one">%1$d dia depois</item>
+        <item quantity="other">%1$d dias depois</item>
+    </plurals>
+</resources>

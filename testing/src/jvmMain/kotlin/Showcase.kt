@@ -28,6 +28,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.Watch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.Hint
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.HintsSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.awt.GradientPaint
@@ -323,9 +325,10 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     public fun all(fixtures: File, comicDir: File = Files.createTempDirectory("tyba-comic").toFile()): Scenario = subscriptions + feed + playlists + history + bookmarks + queue + downloads + extensions + fixtureExtensions(fixtures, comicDir)
 
     public companion object {
-        /** A fixed palette and dark mode, so shots do not change with the host's accent or light/dark setting, and the reader's tap-zones overlay already shown, so it does not cover the first page. */
+        /** A fixed palette and dark mode, so shots do not change with the host's accent or light/dark setting, and the reader's tap-zones overlay and the one-time hints already shown, so they cover nothing. */
         public val stableLook: Scenario = Scenario { f ->
             f.graph.prefs.set(TapZonesSeenPref, true)
+            f.graph.prefs.set(HintsSeenPref, Hint.entries.toSet())
             f.graph.prefs.set(ThemePalettePref, ThemePalette.TYBA)
             f.graph.prefs.set(ThemeModePref, ThemeMode.DARK)
         }

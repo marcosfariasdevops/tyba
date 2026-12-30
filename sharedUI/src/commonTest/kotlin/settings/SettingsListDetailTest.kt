@@ -97,7 +97,7 @@ class SettingsListDetailTest : UiTest() {
         waitForIdle()
         onNodeWithText(s(CoreRes.string.settings_cat_about)).performScrollTo().performClick()
         waitForIdle()
-        assertEquals(SettingsSection.ABOUT, section)
+        assertEquals(SettingsSection.FIRST_STEPS, section)
         section = null
         waitForIdle()
         onNodeWithText(s(CoreRes.string.settings_cat_about)).assertIsDisplayed()

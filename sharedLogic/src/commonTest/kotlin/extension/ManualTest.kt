@@ -4,6 +4,7 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
@@ -190,7 +191,7 @@ class ManualTest {
     @Test fun installsRunsAndStaysOutOfBackups() = runBlocking<Unit> {
         val l = testGraph()
         val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())
-        assertEquals(InstallResult.NeedsApproval(setOf("example.org")), l.extensions.installUnsigned(ext))
+        assertEquals(InstallResult.NeedsApproval(ext.manifest, setOf("example.org"), hiddenBrowser = false, isUpdate = false), l.extensions.installUnsigned(ext))
         assertEquals(InstallResult.Installed, l.extensions.installUnsigned(ext, approved = setOf("example.org")))
         assertTrue(l.db.extensions().installed("test.ext")!!.isLocal)
         l.extensions.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
@@ -204,8 +205,16 @@ class ManualTest {
         val l = testGraph()
         val two = lenientJson.encodeToString(manifest(domains = listOf("example.org", "b.org"))).encodeToByteArray()
         val ext = parseUnsignedExtension(two, CODE.encodeToByteArray())
-        assertEquals(InstallResult.NeedsApproval(setOf("example.org", "b.org")), l.extensions.installUnsigned(ext, approved = setOf("example.org")))
+        assertEquals(InstallResult.NeedsApproval(ext.manifest, setOf("example.org", "b.org"), hiddenBrowser = false, isUpdate = false), l.extensions.installUnsigned(ext, approved = setOf("example.org")))
         assertEquals(null, l.db.extensions().installed("test.ext"))
+    }
+
+    @Test fun aManualInstallAsksForTheHiddenBrowserToo() = runBlocking<Unit> {
+        val l = testGraph()
+        val m = manifest().let { it.copy(capabilities = it.capabilities + Capability.WEBVIEW) }
+        val ext = parseUnsignedExtension(lenientJson.encodeToString(m).encodeToByteArray(), CODE.encodeToByteArray())
+        assertEquals(InstallResult.NeedsApproval(m, setOf("example.org"), hiddenBrowser = true, isUpdate = false), l.extensions.installUnsigned(ext, approved = setOf("example.org")))
+        assertEquals(InstallResult.Installed, l.extensions.installUnsigned(ext, approved = setOf("example.org"), approvedHiddenBrowser = true))
     }
 
     @Test fun grantsDoNotOutliveUninstall() = runBlocking<Unit> {

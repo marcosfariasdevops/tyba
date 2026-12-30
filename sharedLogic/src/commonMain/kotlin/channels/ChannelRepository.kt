@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberCreatorIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.listed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -158,15 +159,15 @@ internal class RoomChannelRepository(
             }
         }
         if (cursor == null) sourceCalls.write(CacheEntry.channelTab(source, creatorId, tab), page)
-        if (cursor == null && tab == CreatorTab.VIDEOS) countAsCheck(source, creatorId, page.items)
+        if (cursor == null && tab == CreatorTab.VIDEOS) countAsCheck(source, creatorId, Page(page.items, page.nextCursor))
         return page
     }
 
     // why: opening a subscribed channel's page always refreshes it (smart updates), so its first uploads page is that check
-    private suspend fun countAsCheck(source: String, creatorId: String, items: List<Item>) {
+    private suspend fun countAsCheck(source: String, creatorId: String, page: Page<Item>) {
         val sub = db.subscriptions().get(source, creatorId) ?: return
         val now = clock()
-        feedWrites.store(items.map { it.toFeedItem(sub, now) }, at = now, checked = setOf(sub.key))
+        feedWrites.store(page.items.map { it.toFeedItem(sub, now) }, at = now, checked = mapOf(sub.key to page.listed()))
         db.subscriptions().setRefreshed(source, creatorId, now, null)
     }
 

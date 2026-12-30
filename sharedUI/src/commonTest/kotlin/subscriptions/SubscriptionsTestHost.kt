@@ -71,7 +71,7 @@ internal fun testChannelViewModel(
     val core = TestCore(graph)
     return ChannelViewModel(
         graph.subscriptions, graph.channels, graph.mediaLinkRepository, graph.feed, graph.prefs, graph.groups, graph.playlistRepository,
-        core.status, core.actions, core.links, core.gate, core.titles, core.density, core.sources, route, handle,
+        core.status, core.actions, core.links, core.gate, core.titles, core.density, core.sources, graph.get(), route, handle,
     )
 }
 

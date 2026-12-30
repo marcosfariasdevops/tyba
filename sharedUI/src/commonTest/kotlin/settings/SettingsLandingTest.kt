@@ -87,6 +87,7 @@ class SettingsLandingTest : UiTest() {
 
     private fun SettingsSlots.withUpdates(rows: @Composable () -> Unit) = SettingsSlots(
         readAbout = readAbout,
+        onShowIntroduction = onShowIntroduction,
         readerDefaults = readerDefaults,
         sources = sources,
         devices = devices,

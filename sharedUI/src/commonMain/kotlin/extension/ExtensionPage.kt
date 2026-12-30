@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,7 +26,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_REGION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
@@ -36,8 +36,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReachableAddress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.reachableAddresses
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.usesHiddenBrowser
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
@@ -69,14 +72,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_instance
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_address_added
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_address_own
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_addresses_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_comments
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_comments_all_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_comments_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_instance_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_instances_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_instances_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_domains_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_no_domains
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_no_addresses
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rate_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rate_limit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rate_limit_hint
@@ -95,6 +99,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_instance
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_settings_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_uninstall
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_uninstall_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_use_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_clear_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_cleared
@@ -127,7 +132,7 @@ internal class ExtensionPageEvents(
     val clearWebView: suspend () -> Unit,
 )
 
-/** One extension: its header, then its settings, instances and domains as grouped tiles like the rest of Settings, and Uninstall. */
+/** One extension: its header, then what it used, the addresses it may reach and its settings as grouped tiles like the rest of Settings, and Uninstall. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun ExtensionPage(
@@ -146,8 +151,11 @@ internal fun ExtensionPage(
     BackHandler { onBack() }
     val m = remember(ext.manifest) { runCatching { ext.parsedManifest() }.getOrNull() }
     val r = rememberActionRunner()
-    var host by remember(ext.id) { mutableStateOf("") }
+    // why: the page is long, so what fails in each part of it shows there
+    val clearing = rememberActionRunner()
+    val notices = LocalNotices.current
     var confirmUninstall by remember { mutableStateOf(false) }
+    var browserOpen by remember(ext.id) { mutableStateOf(false) }
     Column {
         PageBack(onBack, ext.name)
         Column(Modifier.fillMaxWidth().padding(horizontal = GroupInset + TileInset), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -170,6 +178,16 @@ internal fun ExtensionPage(
                 )
             }
         }
+        val hiddenBrowser = m?.usesHiddenBrowser == true
+        page.usage?.takeIf { hiddenBrowser }?.let {
+            ExtensionUses(it, page.webView.cookieCount, page.nowMillis) { browserOpen = true }
+            ActionError(clearing)
+        }
+        if (m != null) {
+            val addresses = remember(m, grants, page.settings) { reachableAddresses(m, grants.map { it.domain }, page.settings) }
+            key(ext.id) { AddressesSection(addresses, m.userDomains, onAddGrant, onRemoveGrant) }
+            if (hiddenBrowser) SettingNote(stringResource(Res.string.ext_use_note))
+        }
         SectionHeader(stringResource(Res.string.ext_settings_title), GroupInset)
         SettingsGroup {
             SearchKeyRows(ext.id, sources.browseSources, keys, events.onSearchKey)
@@ -178,38 +196,12 @@ internal fun ExtensionPage(
             page.ai?.let { SourceAiRow(it, events.onAi) }
             RelayRouteRow(ext.id, page, events.onRelay)
             CommentsRow(page.comments, events.onComments)
-            val declared = m?.settings.orEmpty()
-            declared.forEach { DeclaredSettingRow(ext.id, it, declared, page, events) }
-            if (m != null && Capability.WEBVIEW in m.capabilities) {
+            DeclaredSettings(ext.id, m?.settings.orEmpty(), page, events.onSetting, events.onSecret)
+            if (hiddenBrowser) {
                 WebViewRows(page, r, events)
             }
         }
-        if (m?.userDomains != true) {
-            r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
-        }
-        if (m?.userDomains == true) {
-            SectionHeader(stringResource(Res.string.ext_instances_title), GroupInset)
-            SettingsGroup {
-                SettingNote(stringResource(Res.string.ext_instances_hint))
-                grants.forEach { g ->
-                    SettingRow(g.domain) {
-                        IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance), { r.run { onRemoveGrant(g.domain) } }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                InputRow(host, { host = it }, stringResource(Res.string.ext_instance_label), stringResource(Res.string.ext_add_instance), enabled = !r.busy) {
-                    r.run {
-                        onAddGrant(host)
-                        host = ""
-                    }
-                }
-                r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
-            }
-        }
-        SectionHeader(stringResource(Res.string.ext_page_domains_title), GroupInset)
-        SettingsGroup {
-            m?.domains.orEmpty().forEach { SettingRow(it) }
-            if (m?.domains.isNullOrEmpty()) SettingNote(stringResource(Res.string.ext_page_no_domains))
-        }
+        ActionError(r)
         Box(Modifier.fillMaxWidth().padding(top = Spacing.xl), contentAlignment = Alignment.Center) {
             FilledTonalButton(
                 { confirmUninstall = true },
@@ -221,6 +213,15 @@ internal fun ExtensionPage(
             }
         }
     }
+    page.usage?.takeIf { browserOpen }?.let { usage ->
+        HiddenBrowserDialog(usage, page.nowMillis, clearing = clearing.busy, onClear = {
+            browserOpen = false
+            clearing.run {
+                events.clearWebView()
+                notices.show(getString(Res.string.ext_webview_cleared))
+            }
+        }, onDismiss = { browserOpen = false })
+    }
     if (confirmUninstall) {
         ConfirmDialog(
             title = stringResource(Res.string.ext_uninstall_title),
@@ -229,6 +230,44 @@ internal fun ExtensionPage(
             onConfirm = { r.run { onUninstall() } },
             onDismiss = { confirmUninstall = false },
         )
+    }
+}
+
+@Composable
+private fun ActionError(r: ActionRunner) {
+    r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+}
+
+/** Every address the extension may reach with who added it; with [open], also the field that adds one, and a button on each the person added there that removes it. */
+@Composable
+private fun AddressesSection(addresses: List<ReachableAddress>, open: Boolean, onAdd: suspend (String) -> Unit, onRemove: suspend (String) -> Unit) {
+    val r = rememberActionRunner()
+    var host by remember { mutableStateOf("") }
+    SectionHeader(stringResource(Res.string.ext_addresses_title), GroupInset)
+    SettingsGroup(Modifier.testTag("ext-addresses")) {
+        addresses.forEach { a ->
+            SettingRow(a.host) {
+                Text(
+                    stringResource(if (a.addedByUser) Res.string.ext_address_added else Res.string.ext_address_own),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (a.granted) {
+                    IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance), { r.run { onRemove(a.host) } }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (addresses.isEmpty()) SettingNote(stringResource(Res.string.ext_no_addresses))
+        if (open) {
+            SettingNote(stringResource(Res.string.ext_instances_hint))
+            InputRow(host, { host = it }, stringResource(Res.string.ext_instance_label), stringResource(Res.string.ext_add_instance), enabled = !r.busy) {
+                r.run {
+                    onAdd(host)
+                    host = ""
+                }
+            }
+            ActionError(r)
+        }
     }
 }
 
@@ -261,11 +300,15 @@ private fun RelayRouteRow(extensionId: String, page: ExtensionPageUi, onChange: 
     ChoiceRow(stringResource(Res.string.ext_relay), hint, options, page.relay, onPick = onChange)
 }
 
+/** The settings [specs] an extension declares, each stored by itself with [onSetting] or, for a secret, [onSecret]. */
 @Composable
-private fun DeclaredSettingRow(extensionId: String, spec: SettingSpec, specs: List<SettingSpec>, page: ExtensionPageUi, events: ExtensionPageEvents) {
+internal fun DeclaredSettings(extensionId: String, specs: List<SettingSpec>, page: ExtensionPageUi, onSetting: (key: String, value: String?) -> Unit, onSecret: (key: String, value: String?) -> Unit) = specs.forEach { DeclaredSettingRow(extensionId, it, specs, page, onSetting, onSecret) }
+
+@Composable
+private fun DeclaredSettingRow(extensionId: String, spec: SettingSpec, specs: List<SettingSpec>, page: ExtensionPageUi, onSetting: (key: String, value: String?) -> Unit, onSecret: (key: String, value: String?) -> Unit) {
     val stored = page.settings[spec.key]
     val texts = LocalExtensionTexts.current
-    fun save(value: String?) = events.onSetting(spec.key, value)
+    fun save(value: String?) = onSetting(spec.key, value)
     val title = spec.title?.let { texts.of(extensionId, it) }
     val hint = spec.hint?.let { texts.of(extensionId, it) }
     when (spec.type) {
@@ -292,7 +335,7 @@ private fun DeclaredSettingRow(extensionId: String, spec: SettingSpec, specs: Li
                 hint,
                 cleartextServer(specs.filter { it.type == SETTING_SERVER }.map { page.settings[it.key] }),
                 spec.key in page.secrets,
-            ) { events.onSecret(spec.key, it) }
+            ) { onSecret(spec.key, it) }
             page.refusedSecrets[spec.key]?.let { SettingNote(secretNotSavedText(page.secretStore, it), color = MaterialTheme.colorScheme.error) }
         }
     }

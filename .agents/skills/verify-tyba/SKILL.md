@@ -32,7 +32,7 @@ Live, real window (run in the background; it stays in the foreground while the w
 .agents/skills/verify-tyba/scripts/live.sh start mycheck
 ```
 
-- Ready means `live.sh doctor mycheck` exits 0. That takes about 5 s. On first launch the window shows an empty Feed ("No subscriptions yet") and the "Archive what you watch?" card.
+- Ready means `live.sh doctor mycheck` exits 0. That takes about 5 s. On first launch the window shows the introduction (a release from before it shows none); Skip leads to an empty Feed ("No subscriptions yet") and the "Archive what you watch?" card.
 - Live runs the installed release, so it cannot show **this checkout**: do not build the Flatpak to get there; the change is tried in the next GitHub release. `./gradlew :desktopApp:run` is no substitute: on this host it crashes at start with `UnsatisfiedLinkError: Unable to load library 'mpv'`, because libmpv exists only inside the Flatpak.
 
 ## Doctor
@@ -60,4 +60,4 @@ Live, real window (run in the background; it stays in the foreground while the w
 | `scripts/journey.sh` | `journey.sh <file.journey> [run-name]`. Exit 0 on pass, 1 on a failed step or build, 2 on usage. Prints the transcript and the evidence dir |
 | `scripts/sql.py` | `python3 -I sql.py <run-dir or .db> "<SELECT …>"`. Read-only, tab-separated with a header row |
 | `scripts/live.sh` | `live.sh start|doctor|stop <name>`, and `live.sh shot <name> <label>` |
-| `journeys/*.journey` | Starter journeys (30), mapped to feature files in `features/README.md`; the `perf-*` ones are described under Evidence |
+| `journeys/*.journey` | Starter journeys (31), mapped to feature files in `features/README.md`; the `perf-*` ones are described under Evidence |
