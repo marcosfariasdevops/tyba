@@ -261,7 +261,7 @@ internal fun MediaPageScreen(
         Box(Modifier.fillMaxSize().barScroll(scroll)) {
             when {
                 kept == null || collection.rows == null -> Unit
-                nothing -> NothingKept(body, works.hiddenBy(gate, CollectionList(family = family)), onSfwOff, viewModel::browse)
+                nothing -> NothingKept(body, stored.hiddenBy(gate, CollectionList(family = family)), onSfwOff, viewModel::browse)
                 else -> MediaPartContent(body) { viewModel.search("") }
             }
         }
