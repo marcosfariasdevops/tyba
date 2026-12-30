@@ -37,6 +37,7 @@ internal object WebKitGtkDriver {
     private const val WEBKIT_POLICY_NAVIGATION_ACTION = 0
     private const val WEBKIT_POLICY_NEW_WINDOW = 1
     private const val WEBKIT_LOAD_FINISHED = 3
+    private const val WEBKIT_CREDENTIAL_PERSISTENCE_FOR_SESSION = 1
     private const val COOKIE_PERSISTENT_SQLITE = 1
     private const val WEBKIT_WEBSITE_DATA_ALL_GTK4 = 4095
     private const val WEBKIT_WEBSITE_DATA_ALL_GTK3 = 16383
@@ -51,7 +52,9 @@ internal object WebKitGtkDriver {
         GtkStack("webkit2gtk-4.1", "gtk-3", "soup-3.0", isGtk4 = false),
     )
 
-    internal fun webKitProxyUri(command: HelperCommand): String = "http://${command.proxyUser}:${command.proxyPassword}@${command.proxyHost}:${command.proxyPort}"
+    // why: with the login in this address libsoup sends the first plain http request again for the proxy's own address instead of the
+    // page's (authenticate_auth in its soup-auth-manager.c), so the "authenticate" signal gives the login
+    internal fun webKitProxyUri(command: HelperCommand): String = "http://${command.proxyHost}:${command.proxyPort}"
 
     /** What this system lacks to run the driver, or null when nothing. */
     fun missing(canLoad: (String) -> Boolean = ::canLoad): String? = if (webKitLibraryCandidates().any { c -> canLoad(c.webkit) && canLoad(c.gtk) }) null else "WebKitGTK (webkitgtk-6.0 or webkit2gtk-4.1) is not installed"
@@ -111,12 +114,15 @@ internal object WebKitGtkDriver {
         val proxySettings = wk.webkit_network_proxy_settings_new(webKitProxyUri(command), null)
             ?: return HelperResult(ok = false, error = "Failed to create WebKitGTK proxy settings")
         lifetime.release { wk.webkit_network_proxy_settings_free(proxySettings) }
+        // why: WebKit looks each login it is asked for up in the system's keyring first, the proxy's included, and a load nobody watches cannot unlock it
+        val headless = command.mode == "headless"
         val cookieManager: Pointer?
         val webView: Pointer
         val dataManager: Pointer
         if (isGtk4) {
             val session = lifetime.own(wk.webkit_network_session_new(dataDir, cacheDir))
             wk.webkit_network_session_set_proxy_settings(session, WEBKIT_PROXY_MODE_CUSTOM, proxySettings)
+            if (headless) wk.webkit_network_session_set_persistent_credential_storage_enabled(session, 0)
             cookieManager = wk.webkit_network_session_get_cookie_manager(session)
             dataManager = wk.webkit_network_session_get_website_data_manager(session)
             webView = gobj.g_object_new(wk.webkit_web_view_get_type(), "network-session", session, null)
@@ -124,6 +130,7 @@ internal object WebKitGtkDriver {
             val dataMgr = lifetime.own(wk.webkit_website_data_manager_new("base-data-directory", dataDir, "base-cache-directory", cacheDir, null))
             val context = lifetime.own(wk.webkit_web_context_new_with_website_data_manager(dataMgr))
             wk.webkit_website_data_manager_set_network_proxy_settings(dataMgr, WEBKIT_PROXY_MODE_CUSTOM, proxySettings)
+            if (headless) wk.webkit_website_data_manager_set_persistent_credential_storage_enabled(dataMgr, 0)
             cookieManager = wk.webkit_web_context_get_cookie_manager(context)
             dataManager = dataMgr
             webView = wk.webkit_web_view_new_with_context(context)
@@ -198,6 +205,7 @@ internal object WebKitGtkDriver {
             }
         }
         lifetime.connect(webView, "resource-load-started", resourceCb)
+        lifetime.connect(webView, "authenticate", proxyLoginCallback(wk, command))
 
         var extracted = false
         var waitingForSelector = false
@@ -369,6 +377,24 @@ internal object WebKitGtkDriver {
         wk.webkit_web_view_load_request(webView, request)
         if (result == null) glib.g_main_loop_run(loop)
         return result ?: HelperResult(ok = false, error = "WebKitGTK exited without a result")
+    }
+
+    /** Gives the loopback proxy its login, and leaves the question of a site to WebKit. */
+    private fun proxyLoginCallback(wk: WebKitLib, command: HelperCommand) = AuthenticateCallback { _, request, _ ->
+        if (request == null || wk.webkit_authentication_request_is_for_proxy(request) == 0) return@AuthenticateCallback 0
+        // why: the proxy takes its login the first time, so a second question comes from the site and has no better answer
+        val credential = if (wk.webkit_authentication_request_is_retry(request) != 0) {
+            null
+        } else {
+            wk.webkit_credential_new(command.proxyUser, command.proxyPassword, WEBKIT_CREDENTIAL_PERSISTENCE_FOR_SESSION)
+        }
+        if (credential == null) {
+            wk.webkit_authentication_request_cancel(request)
+        } else {
+            wk.webkit_authentication_request_authenticate(request, credential)
+            wk.webkit_credential_free(credential)
+        }
+        1
     }
 
     private class GtkRequest(private val libs: GtkLibs) : AutoCloseable {
@@ -604,6 +630,10 @@ internal object WebKitGtkDriver {
         fun invoke(userData: Pointer?): Int
     }
 
+    internal fun interface AuthenticateCallback : Callback {
+        fun invoke(webView: Pointer?, request: Pointer?, userData: Pointer?): Int
+    }
+
     internal fun interface ClickedCallback : Callback {
         fun invoke(button: Pointer?, userData: Pointer?)
     }
@@ -689,6 +719,7 @@ internal object WebKitGtkDriver {
         fun webkit_network_proxy_settings_free(settings: Pointer)
         fun webkit_network_session_new(dataDir: String, cacheDir: String): Pointer
         fun webkit_network_session_set_proxy_settings(session: Pointer, mode: Int, settings: Pointer)
+        fun webkit_network_session_set_persistent_credential_storage_enabled(session: Pointer, enabled: Int)
         fun webkit_network_session_get_cookie_manager(session: Pointer): Pointer?
         fun webkit_network_session_get_website_data_manager(session: Pointer): Pointer
         fun webkit_website_data_manager_clear(manager: Pointer, types: Int, timespan: Long, cancellable: Pointer?, callback: AsyncReadyCallback?, userData: Pointer?)
@@ -697,6 +728,7 @@ internal object WebKitGtkDriver {
         fun webkit_website_data_manager_new(firstOption: String, vararg options: Any?): Pointer
         fun webkit_web_context_new_with_website_data_manager(manager: Pointer): Pointer
         fun webkit_website_data_manager_set_network_proxy_settings(manager: Pointer, mode: Int, settings: Pointer)
+        fun webkit_website_data_manager_set_persistent_credential_storage_enabled(manager: Pointer, enabled: Int)
         fun webkit_web_context_get_cookie_manager(context: Pointer): Pointer?
         fun webkit_web_view_new_with_context(context: Pointer): Pointer
         fun webkit_web_view_stop_loading(webView: Pointer)
@@ -706,6 +738,12 @@ internal object WebKitGtkDriver {
         fun webkit_user_script_new(source: String, injectedFrames: Int, injectionTime: Int, allowList: Pointer?, blockList: Pointer?): Pointer?
         fun webkit_user_content_manager_add_script(manager: Pointer, script: Pointer)
         fun webkit_user_script_unref(script: Pointer)
+        fun webkit_authentication_request_is_for_proxy(request: Pointer): Int
+        fun webkit_authentication_request_is_retry(request: Pointer): Int
+        fun webkit_authentication_request_authenticate(request: Pointer, credential: Pointer)
+        fun webkit_authentication_request_cancel(request: Pointer)
+        fun webkit_credential_new(username: String, password: String, persistence: Int): Pointer?
+        fun webkit_credential_free(credential: Pointer)
         fun webkit_policy_decision_ignore(decision: Pointer?)
         fun webkit_navigation_policy_decision_get_navigation_action(decision: Pointer?): Pointer?
         fun webkit_navigation_action_get_request(action: Pointer?): Pointer?

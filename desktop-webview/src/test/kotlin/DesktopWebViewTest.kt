@@ -149,7 +149,7 @@ class DesktopWebViewTest {
 
     @Test fun driverHelpersBuildFailClosedProxyConfigsAndValidateLoopbackAuth() {
         val cmd = HelperCommand("headless", "ext.id", "https://example.org", "Ext", "127.0.0.1", 9999, "tyba", "proxy-secret", storageDir = "/tmp")
-        assertEquals("http://tyba:proxy-secret@127.0.0.1:9999", WebKitGtkDriver.webKitProxyUri(cmd))
+        assertEquals("http://127.0.0.1:9999", WebKitGtkDriver.webKitProxyUri(cmd))
         assertEquals(listOf("webkitgtk-6.0", "webkit2gtk-4.1"), WebKitGtkDriver.webKitLibraryCandidates().map { it.webkit })
 
         val windowsArgs = "--proxy-server=http://127.0.0.1:9999 --proxy-bypass-list=<-loopback> " +

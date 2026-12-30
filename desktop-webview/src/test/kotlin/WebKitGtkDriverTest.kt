@@ -72,10 +72,44 @@ class WebKitGtkDriverTest {
         assertEquals(listOf(InterceptedRequest("https://cdn.example.org/a.m3u8")), res.intercepted)
         assertEquals(listOf(WebViewCookie("sid", "v", "example.org", "/", null, secure = true, httpOnly = true)), res.cookies)
         assertEquals(listOf("seed=1"), fake.seeded.map { it.substringBefore(';') })
-        assertEquals("http://tyba:secret@127.0.0.1:4321", fake.proxyUri)
+        assertEquals("http://127.0.0.1:4321", fake.proxyUri)
         assertEquals("https://example.org/watch", fake.loaded)
         assertEquals(mapOf("Accept" to "text/html", "X-Test" to "1"), fake.loadedHeaders)
         assertTrue(fake.injectedScripts.any { "__tybaHooked" in it && "example.org" in it && ".m3u8" in it && "captureBodies = false" in it })
+    }
+
+    // why: #2411, with the login in the proxy's address libsoup asks the proxy for the proxy itself after the 407, so an http page comes back empty
+    @Test fun theProxyGetsItsLoginFromTheSignalAndNeverFromItsAddress() {
+        for (isGtk4 in listOf(true, false)) {
+            val fake = ScriptedGtk(isGtk4)
+            fake.onRun = {
+                assertEquals(1, fake.authenticate())
+                assertEquals(listOf("tyba:secret"), fake.logins)
+                assertEquals(0, fake.authenticate(forProxy = false), "the question of a site is WebKit's")
+                assertEquals(0, fake.cancelledLogins)
+                assertEquals(1, fake.authenticate(retry = true))
+                assertEquals(1, fake.cancelledLogins, "a login that was refused is not sent again")
+                assertEquals(listOf("tyba:secret"), fake.logins)
+                assertEquals(0, fake.heldCredentials)
+                fake.loadChanged(LOAD_FINISHED)
+            }
+            assertTrue(WebKitGtkDriver.run(command().copy(url = "http://example.org/watch"), fake.libs).ok)
+            assertEquals("http://127.0.0.1:4321", fake.proxyUri)
+        }
+    }
+
+    @Test fun onlyASignInWindowReachesTheSystemKeyring() {
+        for (isGtk4 in listOf(true, false)) {
+            val headless = ScriptedGtk(isGtk4)
+            headless.onRun = { headless.loadChanged(LOAD_FINISHED) }
+            assertTrue(WebKitGtkDriver.run(command(), headless.libs).ok)
+            assertFalse(headless.keyring)
+
+            val interactive = ScriptedGtk(isGtk4)
+            interactive.onRun = { interactive.click("Done") }
+            assertTrue(WebKitGtkDriver.run(command(mode = "interactive"), interactive.libs).ok)
+            assertTrue(interactive.keyring)
+        }
     }
 
     @Test fun headlessGtk3WaitsForTheSelectorAndTimesOut() {
@@ -203,10 +237,13 @@ class WebKitGtkDriverTest {
             assertEquals(0, fake.connectedSignals)
             assertEquals(1, fake.destroyedWindows)
 
-            fake.onRun = { fake.loadChanged(LOAD_FINISHED) }
+            fake.onRun = {
+                assertEquals(1, fake.authenticate())
+                fake.loadChanged(LOAD_FINISHED)
+            }
             val next = WebKitGtkDriver.run(command(timeoutMillis = 2_000L).copy(proxyPassword = "fresh"), fake.libs)
             assertTrue(next.ok)
-            assertEquals("http://tyba:fresh@127.0.0.1:4321", fake.proxyUri)
+            assertEquals(listOf("tyba:fresh"), fake.logins)
             assertEquals(0, fake.connectedSignals)
             assertEquals(0, fake.scheduledTimers)
         }
@@ -281,6 +318,13 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
     var onRun: () -> Unit = {}
     var selectorFound = true
     var proxyUri: String? = null
+    var keyring = true
+    private val proxyChallenges = mutableSetOf<Pointer>()
+    private val retriedChallenges = mutableSetOf<Pointer>()
+    private val credentials = mutableMapOf<Pointer, String>()
+    val heldCredentials: Int get() = credentials.size
+    val logins = mutableListOf<String>()
+    var cancelledLogins = 0
     var loaded: String? = null
     var loadedHeaders: Map<String, String> = emptyMap()
     var goBackCalls = 0
@@ -322,6 +366,13 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
     fun resource(uri: String, method: String = "GET", headers: Map<String, String> = emptyMap()) {
         val request = request(uri, method, headers)
         signal<WebKitGtkDriver.ResourceLoadCallback>("resource-load-started").invoke(null, null, request)
+    }
+
+    fun authenticate(forProxy: Boolean = true, retry: Boolean = false): Int {
+        val challenge = ptr()
+        if (forProxy) proxyChallenges += challenge
+        if (retry) retriedChallenges += challenge
+        return signal<WebKitGtkDriver.AuthenticateCallback>("authenticate").invoke(null, challenge, null)
     }
 
     fun loadChanged(event: Int) = signal<WebKitGtkDriver.LoadChangedCallback>("load-changed").invoke(null, event)
@@ -470,6 +521,9 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
         override fun webkit_network_proxy_settings_free(settings: Pointer) = Unit
         override fun webkit_network_session_new(dataDir: String, cacheDir: String): Pointer = ptr()
         override fun webkit_network_session_set_proxy_settings(session: Pointer, mode: Int, settings: Pointer) = Unit
+        override fun webkit_network_session_set_persistent_credential_storage_enabled(session: Pointer, enabled: Int) {
+            keyring = enabled != 0
+        }
         override fun webkit_network_session_get_cookie_manager(session: Pointer): Pointer = ptr()
         override fun webkit_network_session_get_website_data_manager(session: Pointer): Pointer = ptr()
         override fun webkit_website_data_manager_clear(manager: Pointer, types: Int, timespan: Long, cancellable: Pointer?, callback: WebKitGtkDriver.AsyncReadyCallback?, userData: Pointer?) {
@@ -481,6 +535,9 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
         override fun webkit_website_data_manager_new(firstOption: String, vararg options: Any?): Pointer = ptr()
         override fun webkit_web_context_new_with_website_data_manager(manager: Pointer): Pointer = ptr()
         override fun webkit_website_data_manager_set_network_proxy_settings(manager: Pointer, mode: Int, settings: Pointer) = Unit
+        override fun webkit_website_data_manager_set_persistent_credential_storage_enabled(manager: Pointer, enabled: Int) {
+            keyring = enabled != 0
+        }
         override fun webkit_web_context_get_cookie_manager(context: Pointer): Pointer = ptr()
         override fun webkit_web_view_new_with_context(context: Pointer): Pointer = ptr()
         override fun webkit_web_view_stop_loading(webView: Pointer) = Unit
@@ -503,6 +560,18 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
             injectedScripts += scriptSources[script].orEmpty()
         }
         override fun webkit_user_script_unref(script: Pointer) = Unit
+        override fun webkit_authentication_request_is_for_proxy(request: Pointer): Int = if (request in proxyChallenges) 1 else 0
+        override fun webkit_authentication_request_is_retry(request: Pointer): Int = if (request in retriedChallenges) 1 else 0
+        override fun webkit_authentication_request_authenticate(request: Pointer, credential: Pointer) {
+            logins += credentials.getValue(credential)
+        }
+        override fun webkit_authentication_request_cancel(request: Pointer) {
+            cancelledLogins++
+        }
+        override fun webkit_credential_new(username: String, password: String, persistence: Int): Pointer = ptr().also { credentials[it] = "$username:$password" }
+        override fun webkit_credential_free(credential: Pointer) {
+            credentials.remove(credential)
+        }
         override fun webkit_policy_decision_ignore(decision: Pointer?) = Unit
         override fun webkit_navigation_policy_decision_get_navigation_action(decision: Pointer?): Pointer? = decision
         override fun webkit_navigation_action_get_request(action: Pointer?): Pointer? = action
