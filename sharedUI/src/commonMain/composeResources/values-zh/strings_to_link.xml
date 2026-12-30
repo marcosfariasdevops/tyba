@@ -1,0 +1,60 @@
+<resources>
+    <string name="to_link_select_found">选择已找到</string>
+    <string name="to_link_filter_all">全部 %1$d</string>
+    <string name="to_link_filter_found">已找到 %1$d</string>
+    <string name="to_link_filter_none">无来源 %1$d</string>
+    <string name="to_link_found">在你的扩展中找到（%1$d）</string>
+    <string name="to_link_none">尚无来源（%1$d）</string>
+    <string name="to_link_none_note">安装扩展后 Tyba 会再次查找。你也可以自己搜索。</string>
+    <string name="to_link_none_note_tap">安装扩展后 Tyba 会再次查找。点按作品即可自己搜索。</string>
+    <string name="to_link_filter_empty">没有符合此筛选条件的待关联作品</string>
+    <string name="to_link_done">所有作品都有来源</string>
+    <string name="to_link_done_body">导入时无法归位的作品会在这里等待。在那之前，此列表不会显示在媒体库中。</string>
+    <string name="to_link_type_series">剧集</string>
+    <string name="to_link_of">%1$d / %2$d</string>
+    <string name="to_link_read">已读 %1$d</string>
+    <string name="to_link_watched">已看 %1$d</string>
+    <string name="to_link_from">来自 %1$s</string>
+    <string name="to_link_same_entry">同一 %1$s 条目</string>
+    <string name="to_link_same_page">与 %1$s 中的页面相同</string>
+    <string name="to_link_imported_as">导入时名为 %1$s</string>
+    <string name="to_link_link">关联</string>
+    <string name="to_link_link_count">关联 %1$d 项</string>
+    <string name="to_link_not_this">不是这个</string>
+    <string name="to_link_not_these">不是这些</string>
+    <string name="to_link_other_source">选择其他来源</string>
+    <string name="to_link_search">搜索</string>
+    <string name="to_link_search_hand">手动搜索</string>
+    <string name="to_link_select">选择</string>
+    <string name="to_link_remove">从列表中移除</string>
+    <string name="to_link_removed">已移除：%1$s</string>
+    <string name="to_link_find_extensions">查找扩展</string>
+    <string name="to_link_choose">选择来源</string>
+    <string name="to_link_all_types">所有类型</string>
+    <string name="to_link_no_result">没有扩展提供此作品</string>
+    <string name="to_link_no_result_body">请尝试其他标题（例如原名），或安装扩展。作品会留在“待关联”中。</string>
+    <string name="to_link_failed">无法搜索 %1$s</string>
+    <string name="to_link_confirm">关联到此作品？</string>
+    <string name="to_link_confirm_as">它将以“%1$s”加入你的媒体库。</string>
+    <string name="to_link_confirm_started">开始于 %1$s</string>
+    <string name="to_link_confirm_finished">完成于 %1$s</string>
+    <string name="to_link_confirm_saved">它已在你的媒体库中，并保留已有内容，只会补上缺少的评分和日期，以及超出现有进度的部分。</string>
+    <plurals name="to_link_looking">
+        <item quantity="other">正在 %1$d 个扩展中查找 · %2$d / %3$d</item>
+    </plurals>
+    <plurals name="to_link_other_sources">
+        <item quantity="other">另有 %1$d 个来源</item>
+    </plurals>
+    <plurals name="to_link_linked">
+        <item quantity="other">已关联 %1$d 部作品</item>
+    </plurals>
+    <plurals name="to_link_refused">
+        <item quantity="other">已将 %1$d 部作品移至“尚无来源”</item>
+    </plurals>
+    <plurals name="to_link_marks_watched">
+        <item quantity="other">前 %1$d 集会标记为已看。</item>
+    </plurals>
+    <plurals name="to_link_marks_read">
+        <item quantity="other">前 %1$d 章会标记为已读。</item>
+    </plurals>
+</resources>

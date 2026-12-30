@@ -102,7 +102,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /** From this width of the page its rows have room for their two buttons beside them. */
-private val WideRows = 600.dp
+internal val WideRows = 600.dp
 
 /** The title as the page and its notices say it, masked under SFW mode's blur. */
 private val SuggestionRow.title: String get() = if (blurred) suggestion.into.title.masked() else suggestion.into.title

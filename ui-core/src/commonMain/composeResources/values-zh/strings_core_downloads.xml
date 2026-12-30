@@ -3,4 +3,5 @@
     <string name="downloads_section_manual">手动下载</string>
     <string name="downloads_section_archive">归档</string>
     <string name="suggestions_title">建议</string>
+    <string name="to_link_title">待关联</string>
 </resources>

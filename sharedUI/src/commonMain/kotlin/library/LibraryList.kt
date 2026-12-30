@@ -51,9 +51,12 @@ private val listSections = LibrarySection.entries.filter { it !in mediaSections 
 @Composable
 private fun LibrarySection.name(): String = stringResource(if (this == LibrarySection.WORKS) CoreRes.string.feed_kind_all else label)
 
-/** What is kept outside the saved works: the items [kept] of each type, how many [torrents] were added and how many [channels] are chosen in Telegram; the last two are null where this version has none. */
+/**
+ * What is kept outside the saved works: the items [kept] of each type, how many [torrents] were added and how many [channels] are chosen in Telegram; the last two are null where
+ * this version has none. [suggestions] and [toLink] are how many works wait for an answer in those two lists.
+ */
 @Immutable
-internal data class LibraryCounts(val kept: Map<FeedKind, Int> = emptyMap(), val torrents: Int? = null, val channels: Int? = null, val suggestions: Int = 0, val untouched: Boolean = false) {
+internal data class LibraryCounts(val kept: Map<FeedKind, Int> = emptyMap(), val torrents: Int? = null, val channels: Int? = null, val suggestions: Int = 0, val toLink: Int = 0, val untouched: Boolean = false) {
     val media: List<LibrarySection> get() = mediaSections.filter { (it != LibrarySection.TORRENTS || torrents != null) && (it != LibrarySection.TELEGRAM || channels != null) }
 
     /** How many of the saved works [rows] [section] holds, with what is kept of it; null for none, since an empty one says so on its page. A film counts among all the works alone, as no other page lists it. */
@@ -117,20 +120,28 @@ private fun LibraryColumn(padding: PaddingValues, selectable: Boolean, content: 
     }
 }
 
-/** The lists under the types of media, Suggestions with how many wait in [counts] and My lists with how many the user [made]; [open] is the section beside them, null where the list has the window to itself. */
+/**
+ * The lists under the types of media, Suggestions and To link with how many wait in [counts] and My lists with how many the user [made]; [open] is the section beside them, null
+ * where the list has the window to itself. To link stands there only while a work waits, or while it is open.
+ */
 @Composable
 private fun Lists(counts: LibraryCounts, made: Int, open: LibrarySection?, onSelect: (LibrarySection) -> Unit) {
     SectionListHeading(stringResource(Res.string.library_lists), Modifier.padding(top = Spacing.lg))
     SectionGroup(SectionTone.TERTIARY) {
-        listSections.forEach { s ->
-            // why: of the lists only Suggestions waits for an answer, so only its count is a badge
-            val asks = s == LibrarySection.SUGGESTIONS
+        listSections.filter { it != LibrarySection.TO_LINK || counts.toLink > 0 || open == it }.forEach { s ->
+            // why: of the lists only these two wait for an answer, so only their counts are badges
+            val asks = s == LibrarySection.SUGGESTIONS || s == LibrarySection.TO_LINK
             val count = when (s) {
                 LibrarySection.SUGGESTIONS -> counts.suggestions
+                LibrarySection.TO_LINK -> counts.toLink
                 LibrarySection.LISTS -> made
                 else -> 0
             }.takeIf { it > 0 }
-            val tagged = if (asks) Modifier.testTag("library-suggestions") else Modifier
+            val tagged = when (s) {
+                LibrarySection.SUGGESTIONS -> Modifier.testTag("library-suggestions")
+                LibrarySection.TO_LINK -> Modifier.testTag("library-to-link")
+                else -> Modifier
+            }
             if (open == null) {
                 SectionButton(s.name(), s.icon, { onSelect(s) }, count = count, badge = asks, modifier = tagged)
             } else {

@@ -1,0 +1,66 @@
+<resources>
+    <string name="to_link_select_found">Selecionar encontradas</string>
+    <string name="to_link_filter_all">Todas %1$d</string>
+    <string name="to_link_filter_found">Encontradas %1$d</string>
+    <string name="to_link_filter_none">Sem fonte %1$d</string>
+    <string name="to_link_found">Encontradas nas suas extensões (%1$d)</string>
+    <string name="to_link_none">Ainda sem fonte (%1$d)</string>
+    <string name="to_link_none_note">O Tyba procura de novo quando você instala uma extensão. Você também pode buscar uma fonte.</string>
+    <string name="to_link_none_note_tap">O Tyba procura de novo quando você instala uma extensão. Toque em uma obra para buscá-la você mesmo.</string>
+    <string name="to_link_filter_empty">Nenhuma obra em espera corresponde a este filtro</string>
+    <string name="to_link_done">Tudo tem uma fonte</string>
+    <string name="to_link_done_body">As obras que uma importação não consegue colocar esperam aqui. Até lá, esta lista sai da Biblioteca.</string>
+    <string name="to_link_type_series">Série</string>
+    <string name="to_link_of">%1$d de %2$d</string>
+    <string name="to_link_read">%1$d lidos</string>
+    <string name="to_link_watched">%1$d vistos</string>
+    <string name="to_link_from">Do %1$s</string>
+    <string name="to_link_same_entry">Mesma entrada no %1$s</string>
+    <string name="to_link_same_page">Mesma página que no %1$s</string>
+    <string name="to_link_imported_as">importada como %1$s</string>
+    <string name="to_link_link">Vincular</string>
+    <string name="to_link_link_count">Vincular %1$d</string>
+    <string name="to_link_not_this">Não é esta</string>
+    <string name="to_link_not_these">Não são estas</string>
+    <string name="to_link_other_source">Escolher outra fonte</string>
+    <string name="to_link_search">Buscar</string>
+    <string name="to_link_search_hand">Buscar manualmente</string>
+    <string name="to_link_select">Selecionar</string>
+    <string name="to_link_remove">Remover da lista</string>
+    <string name="to_link_removed">Removida: %1$s</string>
+    <string name="to_link_find_extensions">Buscar extensões</string>
+    <string name="to_link_choose">Escolher uma fonte</string>
+    <string name="to_link_all_types">Todos os tipos</string>
+    <string name="to_link_no_result">Nenhuma extensão tem esta obra</string>
+    <string name="to_link_no_result_body">Tente outro título, como o original, ou instale uma extensão. A obra continua em A vincular.</string>
+    <string name="to_link_failed">Não foi possível buscar em %1$s</string>
+    <string name="to_link_confirm">Vincular a esta obra?</string>
+    <string name="to_link_confirm_as">Ela vai para a sua biblioteca como %1$s.</string>
+    <string name="to_link_confirm_started">começada em %1$s</string>
+    <string name="to_link_confirm_finished">terminada em %1$s</string>
+    <string name="to_link_confirm_saved">Ela já está na sua biblioteca e mantém o que tem lá. Só recebe a nota e as datas que faltam e o progresso além do dela.</string>
+    <plurals name="to_link_looking">
+        <item quantity="one">Procurando em %1$d extensão · %2$d de %3$d</item>
+        <item quantity="other">Procurando em %1$d extensões · %2$d de %3$d</item>
+    </plurals>
+    <plurals name="to_link_other_sources">
+        <item quantity="one">%1$d outra fonte</item>
+        <item quantity="other">%1$d outras fontes</item>
+    </plurals>
+    <plurals name="to_link_linked">
+        <item quantity="one">%1$d obra vinculada</item>
+        <item quantity="other">%1$d obras vinculadas</item>
+    </plurals>
+    <plurals name="to_link_refused">
+        <item quantity="one">%1$d obra foi para Ainda sem fonte</item>
+        <item quantity="other">%1$d obras foram para Ainda sem fonte</item>
+    </plurals>
+    <plurals name="to_link_marks_watched">
+        <item quantity="one">O primeiro episódio fica marcado como visto.</item>
+        <item quantity="other">Os primeiros %1$d episódios ficam marcados como vistos.</item>
+    </plurals>
+    <plurals name="to_link_marks_read">
+        <item quantity="one">O primeiro capítulo fica marcado como lido.</item>
+        <item quantity="other">Os primeiros %1$d capítulos ficam marcados como lidos.</item>
+    </plurals>
+</resources>

@@ -111,8 +111,11 @@ class Navigator(
     }
 
     /** Shows the Library on its Downloads. */
-    fun openDownloads() {
-        libraryFocus = LibrarySection.DOWNLOADS
+    fun openDownloads() = openLibrary(LibrarySection.DOWNLOADS)
+
+    /** Shows the Library on [section]. */
+    fun openLibrary(section: LibrarySection) {
+        libraryFocus = section
         collapsing { select(Destination.Library) }
     }
 

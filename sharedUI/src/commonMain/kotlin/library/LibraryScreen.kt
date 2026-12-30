@@ -131,12 +131,14 @@ internal fun LibraryScreen(
     viewModel: LibraryViewModel = koinViewModel(),
     tracking: TrackingViewModel = koinViewModel(),
     suggestions: SuggestionsViewModel = koinViewModel(),
+    toLink: ToLinkViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val collection by tracking.uiState.collectAsStateWithLifecycle()
     val kept by viewModel.counts.collectAsStateWithLifecycle()
     val waiting by suggestions.uiState.collectAsStateWithLifecycle()
-    val counts = remember(kept, waiting.total) { kept.copy(suggestions = waiting.total) }
+    val unlinked by toLink.uiState.collectAsStateWithLifecycle()
+    val counts = remember(kept, waiting.total, unlinked.total) { kept.copy(suggestions = waiting.total, toLink = unlinked.total) }
     val gate = LocalContentGate.current
     val visible = remember(collection, gate) { collection.shown(gate) }
     val tracked = visible.rows.orEmpty()
@@ -237,6 +239,8 @@ internal fun LibraryScreen(
                         }
 
                         LibrarySection.SUGGESTIONS -> SuggestionsScreen(width, bar)
+
+                        LibrarySection.TO_LINK -> ToLinkScreen(width, bar)
 
                         LibrarySection.QUEUE -> QueueScreen(onPlay, onShowPlayer, width, bar)
 
