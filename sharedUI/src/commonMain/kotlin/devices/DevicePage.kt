@@ -145,7 +145,7 @@ internal fun DevicePage(peer: PeerOverview, state: DevicesUiState, events: Devic
             Box(Modifier.groupTile().padding(TileInset)) { DeviceTitle(peer) }
             Box(Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.md)) { DeviceFacts(peer, state.page.addresses) }
         }
-        SectionHeader(stringResource(Res.string.devices_actions), GroupInset)
+        SectionHeader(stringResource(Res.string.devices_actions), inset = GroupInset)
         SettingsGroup { Box(Modifier.groupTile().padding(TileInset)) { DeviceActions(peer, state, events) } }
     }
 }

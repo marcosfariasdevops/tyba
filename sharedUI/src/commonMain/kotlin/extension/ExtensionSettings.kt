@@ -474,7 +474,7 @@ internal fun AvailableRow(a: Available, busy: Boolean, onInstall: () -> Unit) {
     val from = name?.let { stringResource(Res.string.ext_from_origin, it) }
     val url = a.entry.origin.webUrl()
     val meta = stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl))
-    SettingRow(a.entry.name, audienceMeta(availableHint(meta, from), a.entry.audience), leading = { Avatar(a.entry.name) }) {
+    SettingRow(a.entry.name, audienceMeta(availableHint(meta, from), a.entry.audience), leading = { Avatar(a.entry.name, null) }) {
         if (from != null && url != null) IconAction(Icons.AutoMirrored.Filled.OpenInNew, from, { uri.openWeb(url) }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         FilledTonalButton(enabled = !busy, onClick = onInstall) { Text(stringResource(Res.string.ext_install)) }
     }

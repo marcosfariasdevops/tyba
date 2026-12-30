@@ -133,7 +133,7 @@ fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier =
                 }
                 about.libraryEntry?.let { entry ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { SectionHeader(stringResource(CoreRes.string.detail_library_entry), inset = 0.dp) }
+                        SectionHeader(stringResource(CoreRes.string.detail_library_entry), Modifier.weight(1f), inset = 0.dp)
                         about.editEntry?.let { IconAction(it.icon, it.label, it.onClick) }
                     }
                     entry()

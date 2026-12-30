@@ -158,7 +158,7 @@ fun SidePanel(
             Modifier.padding(vertical = Spacing.sm),
             PaddingValues(horizontal = Spacing.lg),
         )
-        PanelContent(shown, player, n, comments, positionMillis, durationMillis, onSeek, bookmarks, queue, done, Modifier.weight(1f, fill = false), thumbnail)
+        PanelContent(shown, player, n, comments, positionMillis, durationMillis, onSeek, bookmarks, queue, done, thumbnail, Modifier.weight(1f, fill = false))
     }
 }
 
@@ -175,8 +175,8 @@ internal fun PanelContent(
     bookmarks: PlayerBookmarks,
     queue: PlayerQueue,
     done: PartsDone,
-    modifier: Modifier,
     thumbnail: Dp,
+    modifier: Modifier = Modifier,
 ) {
     val host = LocalPlayerActions.current
     val chapters = n.chapters
@@ -258,7 +258,7 @@ fun ChapterList(
     positionMillis: Long,
     durationMillis: Long?,
     onSeek: (Long) -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     val current = chapterAt(positionMillis, chapters)
     val seekLabel = stringResource(PlayerRes.string.a11y_sr_chapter_go)

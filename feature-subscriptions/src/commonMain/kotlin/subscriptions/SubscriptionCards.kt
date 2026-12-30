@@ -167,11 +167,11 @@ private fun MediaLinkEntry(link: MediaLinkView, status: FollowStatus?, state: Su
         list = list,
         tag = if (list) "link-row" else "link-cell",
         onOpen = open,
-        avatar = { Box(Modifier.clearAndSetSemantics {}) { Avatar(shown.name, shown.avatar, if (list) Sizes.avatar else AVATAR, source = shown.avatarMember?.source) } },
+        avatar = { Avatar(shown.name, shown.avatar, Modifier.clearAndSetSemantics {}, size = if (list) Sizes.avatar else AVATAR, source = shown.avatarMember?.source) },
         line = {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 if (status != null) FollowStatusText(status, null, Modifier.weight(1f, fill = false))
-                Box(Modifier.testTag("link-member-icons")) { MemberIcons(shown.members.map { it.key to it.member.type }, state.sources) }
+                MemberIcons(shown.members.map { it.key to it.member.type }, state.sources, Modifier.testTag("link-member-icons"))
             }
         },
         bell = null,
@@ -211,7 +211,7 @@ private fun FollowCard(
         FollowFrame(
             list,
             // why: the ripple follows the rounded shape, so the frame clips before the click
-            contextMenu.openOrHold({ open = true }, onOpen).testTag(tag),
+            contextMenu.clip(MaterialTheme.shapes.large).openOrHold({ open = true }, onOpen).testTag(tag),
         ) {
             avatar()
             Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -227,16 +227,15 @@ private fun FollowCard(
     }
 }
 
-/** The container of an entry, a card or, in a [list], a plain row; [modifier] goes inside its clip, for its click. */
+/** The container of an entry, a card or, in a [list], a plain row. */
 @Composable
 private fun FollowFrame(list: Boolean, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val shape = MaterialTheme.shapes.large
     Row(
-        Modifier.fillMaxWidth()
+        modifier.fillMaxWidth()
             .then(if (list) Modifier else Modifier.contrastOutline(shape))
             .clip(shape)
             .background(if (list) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer)
-            .then(modifier)
             .heightIn(min = if (list) ROW_HEIGHT else CARD_HEIGHT)
             .padding(start = CARD_INSET, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -259,7 +258,7 @@ internal fun FollowSkeleton(list: Boolean, modifier: Modifier = Modifier) = Box(
 @Composable
 private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
     // why: the initial is a picture of the name the card already reads
-    Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar, size, source = sub.source) }
+    Avatar(sub.name, sub.avatar, Modifier.clearAndSetSemantics {}, size = size, source = sub.source)
     if (sub.alwaysArchiveSinceMillis != null) {
         Icon(
             Icons.Default.DownloadForOffline,

@@ -131,7 +131,7 @@ fun ComicWorkCardSkeleton(modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     Column(modifier.testTag("comic-work-skeleton").clip(shape).contrastOutline(shape).background(hoverTone(interaction)).clearAndSetSemantics {}.padding(Spacing.sm)) {
         Box {
-            ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, CardShape.PORTRAIT.aspect)
+            ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.fillMaxWidth(), CardShape.PORTRAIT.aspect)
             SkeletonBlock(Modifier.align(Alignment.TopEnd).padding(Spacing.sm).size(width = 28.dp, height = 20.dp))
         }
         SkeletonLines(type.titleSmall, Modifier.padding(top = Spacing.sm), 1f, 0.6f)

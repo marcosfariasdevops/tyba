@@ -243,7 +243,7 @@ private fun progressWords(work: TrackedWork, progress: WorkProgress): String = w
 
 /** The work's poster in the shape every series has unless told another ([aspect]), or the user's own cover ([custom]); [blurred] by the content gate, it says only that it is adult. */
 @Composable
-internal fun WorkPoster(w: TrackedWork, custom: KeptImage?, blurred: Boolean, modifier: Modifier, shape: Shape = MaterialTheme.shapes.medium, aspect: CardShape = CardShape.PORTRAIT, overlay: @Composable BoxScope.() -> Unit = {}) {
+internal fun WorkPoster(w: TrackedWork, custom: KeptImage?, blurred: Boolean, modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.medium, aspect: CardShape = CardShape.PORTRAIT, overlay: @Composable BoxScope.() -> Unit = {}) {
     val context = LocalPlatformContext.current
     Box(modifier.aspectRatio(aspect.aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
         (custom?.let { keptImageModel(context, it) } ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { if (blurred) MaskedArt(it, Modifier.fillMaxSize().mediaCorrection()) else AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
@@ -357,7 +357,7 @@ private fun ScoreBadge(text: String, star: Boolean, modifier: Modifier) = BadgeB
 /** Measures like [TrackedCard]; keep in step when it changes. */
 @Composable
 internal fun TrackedCardSkeleton() = Column(Modifier.padding(bottom = Spacing.lg)) {
-    ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, CardShape.PORTRAIT.aspect)
+    ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.fillMaxWidth(), CardShape.PORTRAIT.aspect)
     SkeletonLines(MaterialTheme.typography.titleSmall, Modifier.padding(top = Spacing.sm), 0.8f)
     SkeletonLines(MaterialTheme.typography.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
 }

@@ -140,7 +140,7 @@ private fun ChannelListRow(target: ChannelTarget, blurred: Boolean, subscribed: 
     ListItem(
         headlineContent = { GatedTitle(channel.name, blurred, LocalTextStyle.current, maxLines = 1) },
         supportingContent = sourceName?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-        leadingContent = { Avatar(name, channel.avatar.takeUnless { blurred }, Sizes.avatar, source = target.source) },
+        leadingContent = { Avatar(name, channel.avatar.takeUnless { blurred }, size = Sizes.avatar, source = target.source) },
         trailingContent = {
             if (subscribed) {
                 OutlinedButton({ confirmUnsub = true }) {

@@ -139,7 +139,7 @@ fun ShortcutsSettings(model: SettingsModel, shown: SettingsSection?) {
         )
     }
     ShortcutGroup.entries.forEach { group ->
-        SectionHeader(stringResource(group.title), GroupInset)
+        SectionHeader(stringResource(group.title), inset = GroupInset)
         SettingsGroup {
             Shortcut.entries.filter { it.group == group }.forEach { s ->
                 val defaults = s.defaults.joinToString(", ") { it.text() }

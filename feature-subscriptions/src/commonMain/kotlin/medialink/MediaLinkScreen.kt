@@ -557,7 +557,7 @@ private fun attributed(m: MemberView, extensions: List<InstalledExtension>): Str
 private fun memberSection(m: MemberState, sources: InstalledSources, blurred: Boolean): DetailSection {
     val v = m.view
     return DetailSection(v.tabKey, if (blurred) v.name.masked() else v.name, memberDescription(m, sources.installed.orEmpty(), blurred), "link-tab-member") {
-        if (!blurred) MemberIcons(listOf(v.key to v.member.type), sources, 16.dp)
+        if (!blurred) MemberIcons(listOf(v.key to v.member.type), sources, size = 16.dp)
         if (m.error != null) Icon(Icons.Default.Warning, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
     }
 }
@@ -802,11 +802,11 @@ private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, st
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         DragGrip(reorder)
-                        Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar, source = m.key.source) }
+                        Avatar(m.name, m.avatar, Modifier.clearAndSetSemantics {}, source = m.key.source)
                         Column(Modifier.weight(1f).padding(horizontal = Spacing.sm).semantics(mergeDescendants = true) { contentDescription = description }) {
                             Text(m.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                MemberIcons(listOf(m.key to m.member.type), sources, 14.dp)
+                                MemberIcons(listOf(m.key to m.member.type), sources, size = 14.dp)
                                 val status = when {
                                     m.key.isReference -> stringResource(CoreRes.string.media_link_reference)
                                     !m.followed && canFollow(m.key.source) -> stringResource(SubscriptionsRes.string.media_link_not_followed)

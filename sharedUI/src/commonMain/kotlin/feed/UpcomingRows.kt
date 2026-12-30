@@ -174,7 +174,7 @@ internal fun CoverImage(cover: ReleaseCover, height: Dp, modifier: Modifier = Mo
         // why: a masked follow keeps the place of its cover, and nothing in it tells which one it is
         cover.blurred -> Box(size.clip(if (cover.round) CircleShape else MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest))
 
-        cover.round -> Avatar(cover.name, cover.urls.firstOrNull(), height, source = cover.source)
+        cover.round -> Avatar(cover.name, cover.urls.firstOrNull(), size = height, source = cover.source)
 
         else -> Thumbnail(
             cover.urls,
@@ -240,7 +240,7 @@ private val ContentType.finished: StringResource
 
 /** The name of [follow] as its cards write it, a series in the language of its translation. */
 @Composable
-internal fun followName(follow: Subscription, type: ContentType?, blurred: Boolean): String = if (follow.kind != SubscriptionKind.SERIES) {
+internal fun rememberFollowName(follow: Subscription, type: ContentType?, blurred: Boolean): String = if (follow.kind != SubscriptionKind.SERIES) {
     follow.name
 } else {
     rememberWorkText(follow.source, follow.creatorId, follow.name, remember(type, follow.avatar) { WorkInfo(type, follow.avatar) }, visible = !blurred).title
@@ -322,7 +322,7 @@ internal fun ExpectedRow(release: Expected, look: UpcomingLook, events: Upcoming
     val family = release.families.minByOrNull { it.ordinal }?.let { stringResource(it.itemLabel) }
     val announced = release.item?.takeIf { follow.kind != SubscriptionKind.SERIES }
     // why: an announced item has a name of its own, and its channel goes in the line
-    val title = announced?.title ?: followName(follow, release.type, blurred)
+    val title = announced?.title ?: rememberFollowName(follow, release.type, blurred)
     val channel = announced?.let { if (blurred) null else follow.name }
     val source = if (beside) sourceLabel(follow.source, look.installed) else null
     ReleaseRow(
@@ -373,7 +373,7 @@ internal val Subscription.pageLabel: StringResource get() = if (kind == Subscrip
 internal fun ReleasedRow(release: Released, look: UpcomingLook, events: UpcomingEvents, shape: Shape, beside: Boolean, modifier: Modifier = Modifier, slot: Boolean = true) {
     val blurred = release.visibility != ContentVisibility.SHOW
     val item = release.item
-    val name = followName(release.follow, item.type, blurred)
+    val name = rememberFollowName(release.follow, item.type, blurred)
     val entry = item.entry?.number?.let { entryText(item.type, it) }
     // why: an entry often has its number for a title, which would then be said twice
     val own = item.title.takeIf { it.isNotBlank() && !blurred && entry?.equals(it, ignoreCase = true) != true && it != name }
