@@ -70,6 +70,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
@@ -101,7 +102,7 @@ class ExtensionUsesUiTest : UiTest() {
 
     private fun TestGraph.uses(host: String, vararg uses: ExtensionUse) = get<ExtensionUsageRepository>().record("harbor", host, uses.toSet())
 
-    private suspend fun TestGraph.cookies(vararg expiresAt: Long?) = prefs.set(webViewCookiesPref("harbor"), expiresAt.mapIndexed { i, at -> WebViewCookie("c$i", "v", "harbor.example", expiresAtMillis = at) })
+    private suspend fun TestGraph.cookies(expiresAt: List<Long?>) = prefs.set(webViewCookiesPref("harbor"), expiresAt.mapIndexed { i, at -> WebViewCookie("c$i", "v", "harbor.example", expiresAtMillis = at) })
 
     /** Opens the page of an extension with [capabilities] on day [today] over what [seed] did from day 0 on. */
     private fun page(
@@ -109,9 +110,10 @@ class ExtensionUsesUiTest : UiTest() {
         today: Int = 1,
         wide: Boolean = false,
         seed: suspend TestGraph.() -> Unit = {},
+        dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
         block: ComposeUiTest.(TestGraph) -> Unit,
     ) = runComposeUiTest(if (wide) 1000 else 400, 1600) {
-        val graph = testFixture(newGraph = { d, _ -> coreTestGraph(db = d, clock = { now }, defaultDispatcher = Dispatchers.Unconfined) }).graph
+        val graph = testFixture(newGraph = { d, _ -> coreTestGraph(db = d, clock = { now }, defaultDispatcher = dispatcher) }).graph
         runBlocking {
             val manifest = """{"id":"harbor","name":"Harbor Comics","version":"1.2.0","minApi":"2.0.0","audience":"general","userDomains":true,"domains":["harbor.example","img.harbor.example"],""" +
                 """"capabilities":[$capabilities],"settings":[{"key":"server","type":"server","title":"Server"}]}"""
@@ -141,7 +143,7 @@ class ExtensionUsesUiTest : UiTest() {
         uses("img.harbor.example", ExtensionUse.HIDDEN_PAGE, ExtensionUse.INIT_SCRIPT)
         now = noon(0)
         repeat(2) { uses("harbor.example", ExtensionUse.BROWSER_CHECK) }
-        cookies(null, noon(2), noon(0))
+        cookies(listOf(null, noon(2), noon(0)))
     }) {
         waitForText(p(Res.plurals.ext_use_cookie_count, 2), substring = true)
         val today = s(Res.string.ext_use_last_today, clockTime(noon(1)))
@@ -185,7 +187,7 @@ class ExtensionUsesUiTest : UiTest() {
         }
     }
 
-    @Test fun anExtensionWithoutTheHiddenBrowserHasOnlyItsAddresses() = page(capabilities = """"search"""", seed = { cookies(null) }) {
+    @Test fun anExtensionWithoutTheHiddenBrowserHasOnlyItsAddresses() = page(capabilities = """"search"""", seed = { cookies(listOf(null)) }) {
         address("harbor.example").assertExists()
         listOf(s(Res.string.ext_used_since, localizedDate(FIRST_DAY, TextLength.MEDIUM)), s(Res.string.ext_unused_title), s(Res.string.ext_use_note), s(Res.string.ext_use_cookies)).forEach { onNodeWithText(it).assertDoesNotExist() }
     }
@@ -209,7 +211,7 @@ class ExtensionUsesUiTest : UiTest() {
         repeat(2) { uses("harbor.example", ExtensionUse.HIDDEN_PAGE) }
         now = noon(1)
         uses("img.harbor.example", ExtensionUse.HIDDEN_PAGE)
-        cookies(null)
+        cookies(listOf(null))
     }) { graph ->
         waitForText(p(Res.plurals.ext_use_opened, 3), substring = true)
         used(Res.string.ext_use_browser).performScrollTo().performClick()
@@ -224,7 +226,7 @@ class ExtensionUsesUiTest : UiTest() {
         used(Res.string.ext_use_browser).assertExists()
     }
 
-    @Test fun theCookiesOpenTheSameDialog() = page(seed = { cookies(null) }) {
+    @Test fun theCookiesOpenTheSameDialog() = page(seed = { cookies(listOf(null)) }) {
         waitForText(s(Res.string.ext_use_cookies))
         used(Res.string.ext_use_cookies).performScrollTo().performClick()
         onNodeWithTag("ext-hidden-browser").assertIsDisplayed()

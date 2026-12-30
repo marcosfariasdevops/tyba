@@ -47,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -69,7 +70,7 @@ class ApproveInstallUiTest : UiTest() {
         """"domains":[${domains.joinToString { "\"$it\"" }}],"capabilities":["search"${if (hidden) ""","webview"""" else ""}]}"""
 
     /** Settings over a repo that offers [offered], with [installed] in place from [from]. */
-    private fun settings(section: SettingsSection, offered: String? = null, installed: String? = null, from: String = REPO, width: Int = 1024, block: ComposeUiTest.(TestGraph) -> Unit) = runComposeUiTest(width, 1600) {
+    private fun settings(section: SettingsSection, offered: String? = null, installed: String? = null, from: String = REPO, width: Int = 1024, dispatcher: CoroutineDispatcher = Dispatchers.Unconfined, block: ComposeUiTest.(TestGraph) -> Unit) = runComposeUiTest(width, 1600) {
         val (key, signature) = signManifestBundle(offered.orEmpty().encodeToByteArray(), BUNDLE.encodeToByteArray())
         val publicKey = Base64.encode(key)
         val version = offered?.substringAfter("\"version\":\"")?.substringBefore('"')
@@ -83,7 +84,7 @@ class ApproveInstallUiTest : UiTest() {
                 }
             },
         ) { expectSuccess = true }
-        val graph = testFixture(newGraph = { d, clock -> coreTestGraph(db = d, clock = clock, http = client, defaultDispatcher = Dispatchers.Unconfined) }).graph
+        val graph = testFixture(newGraph = { d, clock -> coreTestGraph(db = d, clock = clock, http = client, defaultDispatcher = dispatcher) }).graph
         runBlocking {
             graph.db.extensions().insertRepos(listOf(Repo(REPO, publicKey, 1), Repo(LOCAL_REPO, "", 2)))
             installed?.let { graph.db.extensions().upsertInstalled(InstalledExtension("harbor", from, "Harbor Comics", "1.0.0", it, BUNDLE, "", 0)) }
