@@ -34,7 +34,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.ktor.http.Url
@@ -85,7 +84,7 @@ private val PRELUDE = """
       const req = { url: String(url), method: opts.method ?? "GET", headers: opts.headers ?? {}, body: opts.body ?? null };
       if (opts.binary === true) req.binary = true;
       if (typeof opts.timeoutMillis === "number") req.timeoutMillis = Math.trunc(opts.timeoutMillis);
-      return JSON.parse(h.takeResponse(await h.fetch(JSON.stringify(req))));
+      return JSON.parse(await h.fetch(JSON.stringify(req)));
     },
     get(url, opts = {}) { return http.fetch(url, { ...opts, method: "GET" }); },
   });
@@ -122,7 +121,7 @@ private val PRELUDE = """
           captureResponseBody: o.captureResponseBody === true,
           initScript: typeof o.initScript === "string" ? o.initScript : null,
         };
-        return JSON.parse(h.takeResponse(await h.webViewLoad(JSON.stringify(req))));
+        return JSON.parse(await h.webViewLoad(JSON.stringify(req)));
       },
       cookies: (url) => JSON.parse(h.webViewCookies(String(url))),
       userAgent: () => h.webViewUserAgent() ?? null,
@@ -130,12 +129,16 @@ private val PRELUDE = """
     });
     Object.defineProperty(globalThis, "webview", { value: webview });
   }
+  // why: QuickJS rejects an async call that ran out of memory with null, or with an InternalError whose message found no memory either and
+  // is no string; both would reach Kotlin without the reason
+  const outOfMemory = (e) => {
+    try { return e === null || (e instanceof InternalError && typeof e.message !== "string"); } catch (unreadable) { return true; }
+  };
   globalThis.__tybaCall = async (fn, args) => {
     const ext = globalThis.extension;
     if (!ext || typeof ext[fn] !== "function") throw new Error("extension does not implement " + fn);
-    // why: QuickJS rejects an async call that ran out of memory with null, which would reach Kotlin with no message
     // why: a call with no result (setProgress) resolves undefined, which JSON.stringify would pass on as no string at all
-    try { return JSON.stringify((await ext[fn](...args)) ?? null); } catch (e) { throw e === null ? new Error("$QUICKJS_OUT_OF_MEMORY") : e; }
+    try { return JSON.stringify((await ext[fn](...args)) ?? null); } catch (e) { throw outOfMemory(e) ? new Error("$QUICKJS_OUT_OF_MEMORY") : e; }
   };
 })();
 """
@@ -149,25 +152,6 @@ public const val MAX_WEBVIEW_INIT_SCRIPT_CHARS: Int = 64 * 1024
 private const val MAX_WEBVIEW_HTML_CHARS = 8 * 1024 * 1024
 
 private const val QUICKJS_OUT_OF_MEMORY = "out of memory"
-
-// why: quickjs-kt 1.0.18 never frees the value an asyncFunction resolves with, so a runtime that fetched 1 MB pages ran out of its
-// MEMORY_LIMIT after ~50 calls (a refresh reuses one runtime per source, #50). The async call resolves with a short key and the
-// body crosses through a plain function, whose result is freed.
-private class PendingResponses {
-    private val bodies = HashMap<String, String>()
-    private val lock = newLock()
-    private var next = 0L
-
-    fun put(body: String): String = lock.withLock { (next++).toString().also { bodies[it] = body } }
-
-    fun take(key: String): String = lock.withLock { checkNotNull(bodies.remove(key)) { "no response $key" } }
-}
-
-// why: quickjs-kt 1.0.18 counts its open engines without a lock and drops the references they all use when it counts none, so engines
-// that opened or closed at the same moment could take them from one still running, whose call then failed; upstream stopped counting by 1.1.4
-private val engines = newLock()
-
-private fun QuickJs.shut() = engines.withLock { close() }
 
 public const val CALL_TIMEOUT_MILLIS: Long = 30_000
 
@@ -463,11 +447,11 @@ public class QuickJsRuntime internal constructor(
     private suspend fun replaceContext() {
         val old = js
         js = fresh()
-        old.shut()
+        old.close()
     }
 
     override fun close() {
-        js.shut()
+        js.close()
     }
 }
 
@@ -648,8 +632,7 @@ public interface ExtensionRuntime : AutoCloseable {
             hostFailures: HostFailures,
             usage: ExtensionUsageRecorder?,
         ): QuickJs {
-            val js = engines.withLock { QuickJs.create(dispatcher) }
-            val responses = PendingResponses()
+            val js = QuickJs.create(dispatcher)
             var loaded = false
             try {
                 js.memoryLimit = MEMORY_LIMIT
@@ -663,10 +646,9 @@ public interface ExtensionRuntime : AutoCloseable {
                                 throw it
                             }
                             if (response.status < 400) pacers.challenged(ext.manifest.id, null)
-                            responses.put(lenientJson.encodeToString(response))
+                            lenientJson.encodeToString(response)
                         }
                     }
-                    function("takeResponse") { args -> responses.take(args[0] as String) }
                     function("select") { args -> lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) }
                     function("grants") { lenientJson.encodeToString(grants) }
                     function("settings") { lenientJson.encodeToString(picked) }
@@ -727,7 +709,7 @@ public interface ExtensionRuntime : AutoCloseable {
                             }
                             // why: only a check is looked for on a load, so only a noted one is answered by it
                             if (pacers.challenge(ext.manifest.id) == ChallengeKind.VERIFY) pacers.challenged(ext.manifest.id, null)
-                            responses.put(lenientJson.encodeToString(filteredResult))
+                            lenientJson.encodeToString(filteredResult)
                         }
                     }
                     function("webViewCookies") { args ->
@@ -752,7 +734,7 @@ public interface ExtensionRuntime : AutoCloseable {
                 return js
             } finally {
                 // why: a script that fails to load, or a load that is cancelled, leaves no engine open
-                if (!loaded) js.shut()
+                if (!loaded) js.close()
             }
         }
     }
