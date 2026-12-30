@@ -22,6 +22,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -53,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_choose_nobody
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_choose_nobody_hint
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_choose_when
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_choose_who
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_choose_who_when
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_route
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_test
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_test_failed
@@ -67,6 +69,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_state
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AI_MODE_AUTO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AI_MODE_OFF
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceFiles
@@ -117,7 +120,7 @@ internal fun TranslationChoices(prefs: PrefStore, vm: TranslationHubViewModel) {
     }
     open?.let { field -> KindDialog(prefs, now, field, vm.actionsFor(listOf(field))) { open = null } }
     if (everything) {
-        EverythingDialog(prefs, providers, { everything = false }) {
+        EverythingDialog(stringResource(SettingsRes.string.ai_choose_all), prefs, providers, { everything = false }) {
             everything = false
             vm.actionsFor(TranslatedField.entries).choose(it)
         }
@@ -129,6 +132,26 @@ internal fun TranslationChoices(prefs: PrefStore, vm: TranslationHubViewModel) {
 fun KindOfTextScreen(field: TranslatedField, onDismiss: () -> Unit, vm: TranslationHubViewModel = koinViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     state?.let { KindDialog(koinInject(), it, field, vm.actionsFor(listOf(field)), onDismiss) }
+}
+
+/** Who translates and when, on a page outside Settings: a row that says it and opens the one choice for every kind of text, which also turns AI on. */
+@Composable
+fun TranslatorRow(prefs: PrefStore, vm: TranslationHubViewModel, modifier: Modifier = Modifier) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val enabled = rememberPref(prefs, AiEnabledPref)
+    var open by rememberSaveable { mutableStateOf(false) }
+    val title = stringResource(SettingsRes.string.ai_choose_who_when)
+    val providers = state?.providers
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        NavRow(title, providers?.let { if (enabled.value) whoAndWhen(prefs, it) else stringResource(SettingsRes.string.ai_panel_off) }) { open = true }
+    }
+    if (open && providers != null) {
+        EverythingDialog(title, prefs, providers, { open = false }) {
+            open = false
+            enabled.set(true)
+            vm.actionsFor(TranslatedField.entries).choose(it)
+        }
+    }
 }
 
 /** What the person picked: who translates, null for nobody, and when. [allowed] says that they let text go to this outside service just now. */
@@ -204,7 +227,7 @@ private fun TestDevice(runs: Boolean, onTest: () -> Unit) {
 
 /** One choice for every kind of text, which starts from the first kind that has a provider and takes effect with its button. */
 @Composable
-private fun EverythingDialog(prefs: PrefStore, providers: List<SavedProvider>, onDismiss: () -> Unit, onApply: (Choice) -> Unit) {
+private fun EverythingDialog(title: String, prefs: PrefStore, providers: List<SavedProvider>, onDismiss: () -> Unit, onApply: (Choice) -> Unit) {
     val first = TranslatedField.entries.firstOrNull { providers.translatorOf(it) != null }
     val mode = rememberPref(prefs, (first ?: TranslatedField.entries.first()).mode)
     // why: one whose permission was taken back asks for it again before more goes to it
@@ -212,7 +235,7 @@ private fun EverythingDialog(prefs: PrefStore, providers: List<SavedProvider>, o
     var allowed by rememberSaveable { mutableStateOf(false) }
     var automatic by rememberSaveable { mutableStateOf(mode.value == AI_MODE_AUTO) }
     val provider = providers.firstOrNull { it.id == picked }
-    ChoiceDialog(stringResource(SettingsRes.string.ai_choose_all), onDismiss) {
+    ChoiceDialog(title, onDismiss) {
         ProviderChoices(providers, provider, stringResource(SettingsRes.string.ai_device_route), nobody = false) { pick, consent ->
             picked = pick?.id
             allowed = consent

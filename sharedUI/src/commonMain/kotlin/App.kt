@@ -229,8 +229,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.notify.rationale
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunFlow
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.OnDeviceViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.SourceApprovals
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.SourcesViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.firstRunSteps
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalSubtitleTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
@@ -689,7 +691,9 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         // why: in place of the pages rather than over them, so neither the keyboard nor a screen reader reaches what it covers; their saved state is held above
                         if (introOpen) {
-                            FirstRunFlow(FirstRunEvents(onLeave = { intro.leave(navigator::select) }, onImported = intro::imported, onClose = if (introReopened) intro::close else null, onStep = intro::turned), step = introStep)
+                            val onDevice by koinViewModel<OnDeviceViewModel>().offered.collectAsStateWithLifecycle()
+                            val steps = remember(onDevice) { firstRunSteps(onDevice) }
+                            FirstRunFlow(FirstRunEvents(onLeave = { intro.leave(navigator::select) }, onImported = intro::imported, onClose = if (introReopened) intro::close else null, onStep = intro::turned), step = introStep, steps = steps)
                         } else {
                             NavigationSuiteScaffold(
                                 navigationItems = {

@@ -8,4 +8,5 @@ import org.koin.dsl.module
 val onboardingModule: Module = module {
     viewModelOf(::FirstRunViewModel)
     viewModelOf(::SourcesViewModel)
+    viewModelOf(::OnDeviceViewModel)
 }

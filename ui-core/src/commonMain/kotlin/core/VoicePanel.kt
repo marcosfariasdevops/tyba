@@ -346,6 +346,10 @@ private fun voiceLanguages(model: VoiceModel): List<String> {
 @Composable
 fun voiceTitle(model: VoiceModel): String = plainList(voiceLanguages(model).map(::languageName))
 
+/** [voiceTitle] as a sentence, "and" before the last. */
+@Composable
+fun voiceSentence(model: VoiceModel): String = sentenceList(voiceLanguages(model).map(::languageNameInText)).replaceFirstChar { it.uppercase() }
+
 @Composable
 private fun plainList(names: List<String>): String = names.drop(1).fold(names.first()) { list, name -> stringResource(CoreRes.string.voice_list_more, list, name) }
 

@@ -53,4 +53,20 @@
     <string name="onboarding_prefs_titles_hint">Vale também para as descrições, quando a fonte tem tradução.</string>
     <string name="onboarding_prefs_rating">Mostrar conteúdo até</string>
     <string name="onboarding_prefs_rating_hint">O que passa deste limite fica oculto.</string>
+    <string name="onboarding_device_title">Tudo no seu aparelho</string>
+    <string name="onboarding_device_hint">Traduza e dite sem mandar nada para a internet. Os dois são opcionais.</string>
+    <string name="onboarding_device_hint_translation">Traduza sem mandar nada para a internet. É opcional.</string>
+    <string name="onboarding_device_hint_dictation">Dite sem mandar nada para a internet. É opcional.</string>
+    <string name="onboarding_device_translation">Tradução</string>
+    <string name="onboarding_device_translation_pair">Do %1$s para o %2$s</string>
+    <string name="onboarding_device_translation_text">Títulos e descrições traduzidos aqui mesmo. Pode errar, sobretudo em nomes.</string>
+    <string name="onboarding_device_translation_ready">Pronto. O original continua disponível.</string>
+    <string name="onboarding_device_dictation">Ditado por voz</string>
+    <string name="onboarding_device_dictation_text">Fale em vez de digitar. O microfone só é pedido na hora de ditar.</string>
+    <string name="onboarding_device_dictation_ready">Pronto. Use o microfone de um campo de texto.</string>
+    <string name="onboarding_device_download">Baixar %1$s</string>
+    <string name="onboarding_device_progress">Baixando · %1$s de %2$s MB</string>
+    <string name="onboarding_device_note_later">Nada é baixado sem você pedir. Dá para baixar depois em Configurações.</string>
+    <string name="onboarding_device_note_running">Pode concluir: o download continua.</string>
+    <string name="onboarding_device_note_ready">Dá para apagar ou mudar em Configurações.</string>
 </resources>
