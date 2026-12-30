@@ -4,7 +4,8 @@
 #   sh scripts/ci/caches.sh superseded <prefix> <key>  deletes the entries of <prefix> on $REF created before this run ($RUN_ID),
 #                                                      once <key> is in the list
 #   sh scripts/ci/caches.sh retired <prefix>           deletes the entries of <prefix> on $REF, a pull request's, created before this run
-#   sh scripts/ci/caches.sh sweep                      deletes the Gradle entries, over a day old, of refs that keep none
+#   sh scripts/ci/caches.sh sweep                      deletes the Gradle entries, over a day old, of refs that keep none, and runs codeql
+#   sh scripts/ci/caches.sh codeql                     deletes CodeQL's overlay-base databases but the newest of each language
 #   sh scripts/ci/caches.sh check                      fails when dev misses an entry or the total passes CACHE_LIMIT_MB (default 8000)
 # GH_REPO names the repository.
 set -eu
@@ -56,6 +57,15 @@ sweep() {
     printf '%s' "$list" | jq -r --argjson open "$open" --arg t "$before" 'select((.key | startswith("gradle-")) and .created_at < $t
         and .ref != "refs/heads/dev" and (.ref as $r | $open | index($r) | not))
         | "\(.id) \(.key)"' | delete
+    codeql
+}
+
+# why: CodeQL's default setup saves an overlay-base database per language on every push to dev and deletes none: 280 entries held 2.7 GB and
+# pushed the total past the limit (#2316). An analysis restores the newest entry whose key starts alike, up to the commit, so only that one is read
+codeql() {
+    list=$(all) || return 1
+    printf '%s' "$list" | jq -rs 'map(select(.key | startswith("codeql-overlay-base-database-")))
+        | group_by([.ref, (.key | sub("-[0-9a-f]{40}-.*$"; ""))])[] | sort_by(.created_at)[:-1][] | "\(.id) \(.key)"' | delete
 }
 
 check() {
@@ -89,6 +99,7 @@ case ${1:-} in
     superseded) superseded "$2" "$3" ;;
     retired) retired "$2" ;;
     sweep) sweep ;;
+    codeql) codeql ;;
     check) check ;;
-    *) echo "usage: $0 superseded <prefix> <key> | retired <prefix> | sweep | check" >&2; exit 2 ;;
+    *) echo "usage: $0 superseded <prefix> <key> | retired <prefix> | sweep | codeql | check" >&2; exit 2 ;;
 esac
