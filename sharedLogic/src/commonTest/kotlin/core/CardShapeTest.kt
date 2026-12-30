@@ -22,11 +22,12 @@ class CardShapeTest {
     )
 
     @Test
-    fun everyTypeHasAShapeAsMediaAndAsSeries() {
+    fun everyTypeHasAShapeAsMediaAsSeriesAndAsAWholeWork() {
         assertEquals(ContentType.entries.toSet(), table.keys)
         for ((type, shapes) in table) {
             assertEquals(shapes.first, cardShape(type, ItemKind.MEDIA), "$type as media")
             assertEquals(shapes.second, cardShape(type, ItemKind.SERIES), "$type as series")
+            assertEquals(shapes.second, cardShape(type, ItemKind.WORK), "$type as a whole work")
         }
     }
 
