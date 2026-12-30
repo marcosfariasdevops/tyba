@@ -21,8 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_add
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_address
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_connected
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_consent_no
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_consent_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_consent_yes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_delete
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_delete_do
@@ -49,7 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_stat
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_store_check
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_test
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_test_short
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_use
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_unused
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FakeTranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderHealth
@@ -58,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -95,7 +94,7 @@ internal fun ProviderPages(graph: TestGraph, providers: TranslationProviders, wi
 
 @OptIn(ExperimentalTestApi::class)
 class TranslationProviderScreenTest : UiTest() {
-    private val home = SavedProvider("home", "Home server", "http://192.168.0.20:11434/v1", "qwen3", "Qwen3 8B", inUse = true, health = ProviderHealth(null, 0))
+    private val home = SavedProvider("home", "Home server", "http://192.168.0.20:11434/v1", "qwen3", "Qwen3 8B", translates = TranslatedField.entries.toSet(), health = ProviderHealth(null, 0))
     private val router = SavedProvider("router", "OpenRouter", "https://openrouter.ai/api/v1", "qwen/qwen3-8b", "Qwen3 8B", external = true, key = ProviderKey("Personal reading", 2))
 
     private fun pages(providers: FakeTranslationProviders, wide: Boolean = false, test: suspend ComposeUiTest.() -> Unit) = runComposeUiTest(if (wide) 1280 else 390, if (wide) 800 else 844) {
@@ -110,27 +109,18 @@ class TranslationProviderScreenTest : UiTest() {
         waitForIdle()
     }
 
-    @Test fun theListSaysHowEachProviderStandsAndTheRadioAsksBeforeAnOutsideService() {
+    @Test fun theListSaysWhatEachProviderTranslatesAndHowItStands() {
         val laptop = SavedProvider("laptop", "Work laptop", "http://10.0.0.4:1234/v1", "gemma", health = ProviderHealth(ProviderProblem.UNREACHABLE, (Clock.System.now() - 1.days).toEpochMilliseconds()))
         val providers = FakeTranslationProviders(listOf(home, router, laptop))
         pages(providers) {
             onNodeWithText(getString(SettingsRes.string.ai_provider_state_connected), useUnmergedTree = true).assertIsDisplayed()
             onNodeWithText(getString(SettingsRes.string.ai_provider_state_silent_yesterday), useUnmergedTree = true).assertIsDisplayed()
-            val radio = onNodeWithContentDescription(getString(SettingsRes.string.ai_provider_use, "OpenRouter"))
-            radio.performClick()
-            waitForIdle()
-            onNodeWithText(getString(SettingsRes.string.ai_provider_consent_title, "openrouter.ai")).assertIsDisplayed()
-            press(getString(SettingsRes.string.ai_provider_consent_no))
-            assertEquals("home", providers.saved.value.single { it.inUse }.id)
-            radio.performClick()
-            waitForIdle()
-            press(getString(SettingsRes.string.ai_provider_consent_yes))
-            radio.assertIsSelected()
-            assertNotNull(providers.saved.value.single { it.inUse }.allowedAtMillis)
+            onNode(hasText("Home server") and hasText("Titles, Descriptions, Comments, Subtitles")).assertIsDisplayed()
+            listOf("OpenRouter", "Work laptop").forEach { onNode(hasText(it) and hasText(getString(SettingsRes.string.ai_provider_unused))).assertIsDisplayed() }
         }
     }
 
-    @Test fun aProviderInUseThatDoesNotAnswerIsAskedAgain() {
+    @Test fun eachProviderThatTranslatesAndDoesNotAnswerIsAskedAgain() {
         val providers = FakeTranslationProviders(listOf(home.copy(health = ProviderHealth(ProviderProblem.UNREACHABLE, 0))))
         pages(providers, wide = true) {
             val title = onNodeWithText(getString(SettingsRes.string.ai_provider_down_silent, "Home server"))
@@ -188,6 +178,8 @@ class TranslationProviderScreenTest : UiTest() {
             press("OpenRouter")
             press(getString(SettingsRes.string.ai_provider_save))
             onNodeWithTag("ai-provider-consent").assertIsDisplayed()
+            // the one permission is for every kind of text the service may be picked for
+            listOf("titles", "descriptions", "comments", "subtitles").forEach { onNode(hasText("Sent: ", substring = true) and hasText(it, substring = true)).assertIsDisplayed() }
             press(getString(SettingsRes.string.ai_provider_consent_yes))
             assertNotNull(providers.saved.value.single().allowedAtMillis)
             onNodeWithText(getString(SettingsRes.string.ai_provider_add)).assertIsDisplayed()

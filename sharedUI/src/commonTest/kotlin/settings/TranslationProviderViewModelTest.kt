@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
@@ -39,7 +40,7 @@ class TranslationProviderViewModelTest {
 
     @AfterTest fun reset() = Dispatchers.resetMain()
 
-    private val home = SavedProvider("home", "Home server", "http://192.168.0.20:11434/v1", "qwen3", inUse = true)
+    private val home = SavedProvider("home", "Home server", "http://192.168.0.20:11434/v1", "qwen3", translates = TranslatedField.entries.toSet())
     private val router = SavedProvider("router", "OpenRouter", "https://openrouter.ai/api/v1", "qwen/qwen3-8b", "Qwen3 8B", external = true, key = ProviderKey("Personal", 2), allowedAtMillis = 5)
 
     @Test fun savingSendsNothing() = runTest {
@@ -60,7 +61,7 @@ class TranslationProviderViewModelTest {
         model.allow(true)
         assertFalse(model.state.value.toString().contains("first-token"))
         model.save()
-        val saved = assertNotNull(model.state.first { it.inUse != null }.inUse)
+        val saved = model.state.first { it.saved.isNotEmpty() }.saved.single()
         assertEquals(1, assertNotNull(saved.key).version)
         assertEquals(0, requests)
         model.delete(saved.id)
@@ -139,9 +140,8 @@ class TranslationProviderViewModelTest {
         model.edit("router")
         model.allow(false)
         assertNull(providers.saved.value.single().allowedAtMillis)
-        model.allowAndUse("router")
+        model.allow(true)
         assertEquals(9, providers.saved.value.single().allowedAtMillis)
-        assertTrue(providers.saved.value.single().inUse)
     }
 
     @Test fun aPermissionTakenBackElsewhereIsNotGivenAgainByAnOpenForm() = runTest {
@@ -274,19 +274,21 @@ class TranslationProviderViewModelTest {
         assertNull(model.state.value.store)
     }
 
-    @Test fun theProviderInUseIsAskedAgainAndAnotherTakesItsPlaceOnlyWhenPicked() = runTest {
+    @Test fun aProviderThatFailsIsAskedAgainAndNoOtherTakesItsPlace() = runTest {
         val silent = home.copy(health = ProviderHealth(ProviderProblem.UNREACHABLE, 3))
         val providers = FakeTranslationProviders(listOf(silent, router))
         val model = TranslationProviderViewModel(providers)
-        model.retry()
+        assertEquals(listOf(silent), model.state.value.failing)
+        model.retry("home")
         assertEquals(listOf("home"), providers.retried)
-        assertFalse(model.state.value.retrying)
-        assertNull(model.state.value.inUse?.health?.problem)
-        model.use("router")
-        assertEquals("router", model.state.value.inUse?.id)
-        model.edit("router")
-        model.delete("router")
+        assertNull(model.state.value.retrying)
+        assertEquals(emptyList(), model.state.value.failing)
+        model.edit("home")
+        model.delete("home")
         assertNull(model.state.value.form)
-        assertNull(model.state.value.inUse)
+        assertEquals(listOf(router), model.state.value.saved)
+        // one that translates nothing fails nobody
+        providers.saved.value = listOf(router.copy(health = ProviderHealth(ProviderProblem.UNREACHABLE, 3)))
+        assertEquals(emptyList(), model.state.value.failing)
     }
 }

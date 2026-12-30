@@ -13,6 +13,8 @@ private class TestMpv : MpvPort {
         props[name] = value
     }
     override fun command(c: String) {
+        // why: mpv shows the track that it reads again, whichever is in use
+        if (c.startsWith("async sub-reload ")) props["sid"] = c.removePrefix("async sub-reload ")
         // why: mpv refuses this while it has no file, and the new track comes after the ones it has
         if (!c.startsWith("async sub-add ") || props["path"] == null) return
         val at = props["track-list/count"]?.toInt() ?: 0

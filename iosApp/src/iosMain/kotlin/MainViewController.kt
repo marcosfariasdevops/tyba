@@ -119,6 +119,15 @@ public fun useWireGuard(client: WireGuardClient) {
     appWireGuard = client
 }
 
+/** The translation library, which [useTinyTranslate] sets. */
+internal lateinit var appTinyTranslate: TinyTranslateClient
+    private set
+
+/** Gives the app [client], for the Swift shell, before it asks for a screen. */
+public fun useTinyTranslate(client: TinyTranslateClient) {
+    appTinyTranslate = client
+}
+
 /** A `tyba://` link that another app or the system's camera opened, for the Swift shell. */
 public fun openLink(link: String): Unit = links.open(link, scanned = false)
 

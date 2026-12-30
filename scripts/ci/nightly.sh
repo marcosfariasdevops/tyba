@@ -51,7 +51,7 @@ changed() {
         # why: a detekt config change names detekt alone there, and changes nothing the app is built from
         case $(printf '%s\n' "$outputs" | sed -n 's/^ios=//p') in *:iosApp:compileKotlin*) return 0 ;; esac
         # why: the gate runs nothing for the proofs' scripts and the workflow, which are what the night runs
-        paths=$(git diff --no-renames --name-only "$range" -- scripts/ios .github/workflows/ios.yml) || exit 1
+        paths=$(git diff --no-renames --name-only "$range" -- scripts/ios scripts/package/translation.sh .github/workflows/ios.yml) || exit 1
         [ -n "$paths" ]
         return
     fi

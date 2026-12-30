@@ -8,6 +8,8 @@
     <string name="ai_history_delete_confirm">Excluir esta tradução?</string>
     <string name="ai_history_delete_title_body">O texto salvo também é excluído. O título aparece em %1$s até ser traduzido de novo.</string>
     <string name="ai_history_delete_description_body">O texto salvo também é excluído. A descrição aparece em %1$s até ser traduzida de novo.</string>
+    <string name="ai_history_delete_comment_body">O texto salvo também é excluído. O comentário aparece em %1$s até ser traduzido de novo.</string>
+    <string name="ai_history_delete_subtitle_body">O texto salvo também é excluído. As legendas aparecem em %1$s até serem traduzidas de novo.</string>
     <string name="ai_history_select">Escolha uma tradução para ver o texto e como ela foi feita.</string>
     <string name="ai_history_error">Não foi possível ler o histórico</string>
     <string name="ai_history_error_body">Suas traduções continuam neste dispositivo. Tente de novo ou veja o que deu errado em Diagnóstico.</string>
@@ -24,8 +26,12 @@
     <string name="ai_history_translation">Tradução</string>
     <string name="ai_history_title">Título</string>
     <string name="ai_history_description">Descrição</string>
+    <string name="ai_history_comment">Comentário</string>
+    <string name="ai_history_subtitle">Legendas</string>
     <string name="ai_history_title_translation">Tradução do título</string>
     <string name="ai_history_description_translation">Tradução da descrição</string>
+    <string name="ai_history_comment_translation">Tradução do comentário</string>
+    <string name="ai_history_subtitle_translation">Tradução das legendas</string>
     <string name="ai_history_provider">Provedor</string>
     <string name="ai_history_model">Modelo</string>
     <string name="ai_history_key">Chave</string>

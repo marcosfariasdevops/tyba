@@ -4,7 +4,7 @@
     <string name="ext_titles_default">使用默认（%1$s）</string>
     <string name="ext_titles_romanized">%1$s（罗马字）</string>
     <string name="ext_ai">使用 AI 翻译</string>
-    <string name="ext_ai_hint">适用于此来源没有你的语言版本的标题和简介</string>
+    <string name="ext_ai_hint">适用于此来源没有你的语言版本的文本</string>
     <string name="ext_ai_same">与应用相同</string>
     <string name="ext_ai_manual">仅按需</string>
     <string name="ext_ai_never">从不</string>

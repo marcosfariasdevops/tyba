@@ -133,7 +133,7 @@ The official repository holds no scraper: nothing that works around a paywall, D
 
 ## Build from source
 
-Requires JDK 25 and the Android SDK (`local.properties` with `sdk.dir`).
+Requires JDK 25, the Android SDK (`local.properties` with `sdk.dir`) and its NDK for the APK, and [Rust](https://rustup.rs).
 
 ```sh
 ./gradlew :desktopApp:run             # desktop app

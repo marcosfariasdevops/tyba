@@ -60,6 +60,7 @@ changing() {
 NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing config/detekt/detekt.yml)" false
 NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing scripts/ios/proof.sh)" true
 NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing .github/workflows/ios.yml)" true
+NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing scripts/package/translation.sh)" true
 for module in desktopApp desktop-webview; do
     NIGHTLY_TEST_JOB=flatpak-arm64 expect fea53d28 "$(changing "$module/src/test/kotlin/OneTest.kt")" false desktopApp
     NIGHTLY_TEST_JOB=flatpak-arm64 expect fea53d28 "$(changing "$module/src/main/kotlin/One.kt")" true desktopApp
