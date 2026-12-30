@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ImportedWork
 import kotlinx.datetime.LocalDate
+import kotlin.math.roundToInt
 
 private const val ROOT = "myanimelist"
 private const val SCORE_STEP = 10
@@ -23,10 +24,12 @@ private enum class MalKind(val tag: String, val type: ContentType, val id: Strin
 }
 
 /** Whether [file] is a list of MyAnimeList, of its export or of a service that writes the same. */
-internal fun looksLikeMal(file: ImportFile): Boolean = file.head.contains("<$ROOT>", ignoreCase = true)
+internal fun looksLikeMal(file: ImportFile): Boolean = file.head.contains("<$ROOT", ignoreCase = true)
 
 /** The anime and manga in a MyAnimeList XML list (docs/backup.md). An entry without its id there says nothing that could find it again, so it is only counted. */
 internal fun readMal(xml: String): ForeignLibrary {
+    // why: a list cut short would lose entries without a word, and the last id left could be half of one
+    require(xml.contains("</$ROOT", ignoreCase = true)) { "the list is cut short" }
     val root = Ksoup.parse(xml, parser = Parser.xmlParser()).children().firstOrNull()
     require(root != null && root.tagName().equals(ROOT, ignoreCase = true)) { "not a MyAnimeList list" }
     var unreadable = 0
@@ -45,6 +48,12 @@ private class MalEntry(private val kind: MalKind, element: Element) {
 
     private fun count(name: String): Int? = text(name)?.toIntOrNull()?.takeIf { it > 0 }
 
+    // why: some tools write the flag as a word
+    private fun flag(name: String): Boolean = count(name) != null || text(name).equals("yes", ignoreCase = true)
+
+    // why: a score out of the 10 points says nothing of what was meant
+    private fun score(): Int? = text("my_score")?.toDoubleOrNull()?.takeIf { it > 0 && it <= BEST_SCORE }?.let { (it * SCORE_STEP).roundToInt() }
+
     // why: a day MyAnimeList does not know is 0000-00-00, and one it knows in part has 00 for the rest
     private fun date(name: String): String? = text(name)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.toString()
 
@@ -54,7 +63,7 @@ private class MalEntry(private val kind: MalKind, element: Element) {
             ref = id,
             work = ImportedWork(
                 kind.type, text(kind.title) ?: id, "", null, status(),
-                score = count("my_score")?.let { it.coerceAtMost(BEST_SCORE) * SCORE_STEP },
+                score = score(),
                 tags = emptyList(),
                 startedOn = date("my_start_date"), finishedOn = date("my_finish_date"),
                 // why: the file does not say, and a work is added when it is linked
@@ -68,7 +77,7 @@ private class MalEntry(private val kind: MalKind, element: Element) {
 
     // why: the export writes the names, and MyAnimeList's import also takes the numbers that other tools write
     private fun status(): TrackStatus = when {
-        count(kind.repeating) != null -> TrackStatus.REPEATING
+        flag(kind.repeating) -> TrackStatus.REPEATING
 
         else -> when (text("my_status")?.lowercase()) {
             "watching", "reading", "1" -> TrackStatus.CURRENT

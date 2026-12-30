@@ -137,17 +137,15 @@ internal class ImportFile(
     }
 }
 
-/** [bytes], or what they unpack to when they are gzip, as the export of MyAnimeList comes; a damaged one stays as it is, so no format knows it. */
+/** [bytes], or what they unpack to when they are gzip, as the export of MyAnimeList comes; IllegalArgumentException when they are damaged. */
 internal fun ungzipped(bytes: ByteArray, maxBytes: Long = MIHON_MAX_BYTES.toLong()): ByteArray {
     if (bytes.size < 2 || bytes[0] != 0x1f.toByte() || bytes[1] != 0x8b.toByte()) return bytes
     val out = Buffer()
-    return try {
+    return reading {
         GzipSource(Buffer().write(bytes)).use { input ->
             while (input.read(out, COPY_BYTES) >= 0) if (out.size > maxBytes) throw tooLarge("The file", maxBytes)
         }
         out.readByteArray()
-    } catch (ignored: IOException) {
-        bytes
     }
 }
 
