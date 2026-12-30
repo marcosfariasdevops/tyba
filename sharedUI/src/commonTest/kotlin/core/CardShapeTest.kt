@@ -42,6 +42,10 @@ class CardShapeTest : UiTest() {
         assertEquals(1.5f, cardRatio(item(ContentType.VIDEO, ItemKind.SERIES)), 0.01f)
     }
 
+    @Test fun aFilmIsPortrait() = runComposeUiTest {
+        assertEquals(1.5f, cardRatio(item(ContentType.VIDEO, ItemKind.WORK)), 0.01f)
+    }
+
     @Test fun aPodcastIsSquare() = runComposeUiTest {
         assertEquals(1f, cardRatio(item(ContentType.PODCAST)), 0.01f)
     }

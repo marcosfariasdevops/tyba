@@ -9,6 +9,8 @@ struct TybaApp: App {
     init() {
         MainViewControllerKt.useRemuxer(remuxer: FFmpegRemuxer())
         MainViewControllerKt.useWireGuard(client: LinkedWireGuard())
+        MainViewControllerKt.useTinyTranslate(client: LinkedTinyTranslate())
+        MainViewControllerKt.useTinyAsr(client: LinkedTinyAsr())
         // why: iOS takes this only until the app has started
         BackgroundKt.registerBackgroundWork()
     }

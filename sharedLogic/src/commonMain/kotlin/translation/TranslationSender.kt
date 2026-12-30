@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationUsageDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceAnswer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +19,12 @@ public enum class TranslationFailure {
 
     /** The provider gave no usable answer, or is not there. */
     NO_ANSWER,
+
+    /** This device could not translate it. */
+    DEVICE,
+
+    /** This device has no files for the language, or nobody knows which one it is. */
+    NOT_DOWNLOADED,
 }
 
 /** [text] as [provider] translated it, with the name of the [model] that did. */
@@ -34,12 +42,18 @@ internal class TranslationResult(val text: String, val model: String, val provid
 internal sealed interface TranslationAnswer {
     class Translated(val result: TranslationResult) : TranslationAnswer
 
-    /** [provider] is the one that was in use for the request, which may be another by now. */
-    class Failed(val reason: TranslationFailure, val provider: StoredProvider?) : TranslationAnswer
+    /** [provider] is the one that was chosen for the request, which may be another by now. [lasts] says that the next text would go no better. */
+    class Failed(val reason: TranslationFailure, val provider: StoredProvider?, val lasts: Boolean = true) : TranslationAnswer
 }
 
-/** Sends text to the provider in use, within the requests of the day, and notes how it went. */
-internal class TranslationSender(private val prefs: PrefStore, private val engine: TranslationEngine, private val usage: TranslationUsageDao, private val clock: () -> Long) {
+/** Sends text to the provider of its kind, within the requests of the day, and notes how it went. What this [device] translates is no request: it has no limit, no usage and no health. */
+internal class TranslationSender(
+    private val prefs: PrefStore,
+    private val engine: TranslationEngine,
+    private val usage: TranslationUsageDao,
+    private val device: DeviceTranslation,
+    private val clock: () -> Long,
+) {
     private val mutableRestarts = MutableStateFlow(0)
 
     /** Changes when the wait of automatic requests after a failure is over before its time. */
@@ -47,16 +61,31 @@ internal class TranslationSender(private val prefs: PrefStore, private val engin
 
     fun restart() = mutableRestarts.update { it + 1 }
 
-    /** Translates [request] with the provider in use; without the person's permission or its key it is not asked. */
-    suspend fun attempt(request: TranslationRequest): TranslationAnswer = if (request.text.isBlank() || request.source.isBlank() || request.target.isBlank()) {
-        TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, prefs.translationProviderInUse())
-    } else {
-        attempt(request.prompt)
+    /** Who translates [field], this device included while it holds a model. */
+    suspend fun translator(field: TranslatedField): StoredProvider? = prefs.translatorOf(field) { device.holdingsNow() != null }
+
+    /** Translates [request], a text of [field], with the provider of that; without the person's permission or its key it is not asked. */
+    suspend fun attempt(request: TranslationRequest, field: TranslatedField): TranslationAnswer {
+        val provider = translator(field)
+        return when {
+            request.text.isBlank() || request.source.isBlank() || request.target.isBlank() -> TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, provider)
+            provider?.onDevice == true -> translateHere(request, provider)
+            else -> ask(request.prompt) { prefs.translatorOf(field) { false } }
+        }
     }
 
-    /** [attempt] of any other [prompt], which counts like a translation. */
-    suspend fun attempt(prompt: ModelPrompt): TranslationAnswer {
-        val to = destination() ?: return TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, prefs.translationProviderInUse())
+    private suspend fun translateHere(request: TranslationRequest, provider: StoredProvider): TranslationAnswer = when (val answer = device.translate(request.text, request.source, request.target)) {
+        is DeviceAnswer.Given -> TranslationAnswer.Translated(TranslationResult(answer.text, provider.modelName, provider))
+        DeviceAnswer.NotHere -> TranslationAnswer.Failed(TranslationFailure.NOT_DOWNLOADED, provider, lasts = false)
+        DeviceAnswer.NotLoaded -> TranslationAnswer.Failed(TranslationFailure.DEVICE, provider)
+        DeviceAnswer.NotTranslated -> TranslationAnswer.Failed(TranslationFailure.DEVICE, provider, lasts = false)
+    }
+
+    /** Asks what is no translation, which counts like one. This device answers none. */
+    suspend fun ask(prompt: ModelPrompt): TranslationAnswer = ask(prompt) { prefs.assistingProvider() }
+
+    private suspend fun ask(prompt: ModelPrompt, whom: suspend () -> StoredProvider?): TranslationAnswer {
+        val to = destination(whom) ?: return TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, whom())
         val answer = send(prompt, to) ?: return TranslationAnswer.Failed(TranslationFailure.LIMIT, to.provider)
         note(to.provider, answer)
         val given = (answer as? ProviderAnswer.Given)?.value ?: return TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, to.provider)
@@ -82,8 +111,8 @@ internal class TranslationSender(private val prefs: PrefStore, private val engin
     }
 
     // why: one transaction, so a key is never read beside the address of before its change
-    private suspend fun destination(): Destination? = prefs.atOnce {
-        val provider = prefs.translationProviderInUse()?.takeIf { it.ready } ?: return@atOnce null
+    private suspend fun destination(whom: suspend () -> StoredProvider?): Destination? = prefs.atOnce {
+        val provider = whom()?.takeIf { it.ready } ?: return@atOnce null
         if (!provider.keySaved) return@atOnce Destination(provider, null)
         // why: a key that does not open now must not turn into a request without one
         prefs.prefValue(translationKeyPref(provider.id)).takeIf { it.isNotEmpty() }?.let { Destination(provider, it) }

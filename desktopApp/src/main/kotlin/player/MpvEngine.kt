@@ -87,6 +87,9 @@ class MpvEngine internal constructor(
 
     @Volatile private var unsentSubtitles = emptyList<String>()
 
+    /** The added ones whose file was written anew since mpv read it. */
+    @Volatile private var staleSubtitles = emptySet<String>()
+
     /** The tracks that were in use when the file was opened again, until they are there to be picked. */
     @Volatile private var keptSubtitle: MpvTrack? = null
 
@@ -194,6 +197,7 @@ class MpvEngine internal constructor(
             openElapsedMillis = 0
             addedSubtitles = emptyList()
             unsentSubtitles = emptyList()
+            staleSubtitles = emptySet()
             keptSubtitle = null
             keptAudio = null
             _state.value = EngineState(
@@ -359,6 +363,7 @@ class MpvEngine internal constructor(
             _state.value = _state.value.copy(started = false, buffering = true, positionMillis = target)
             // why: a file opened again has none of the subtitles added to it before
             unsentSubtitles = subtitleOrigins.keys.toList() + addedSubtitles.map(::addressOf)
+            staleSubtitles = emptySet()
             keepTracks()
             prepare()
         }
@@ -554,6 +559,23 @@ class MpvEngine internal constructor(
         unsentSubtitles += addressOf(track)
     }
 
+    override fun updateSubtitles(track: Subtitle, lines: List<TranscriptCue>) = synchronized(stateLock) {
+        val address = addressOf(track)
+        // why: mpv reads the file only when it is told of the track
+        if (track !in addedSubtitles || address in unsentSubtitles) return@synchronized
+        staleSubtitles += address
+        prop("sid")?.let(::reloadStale)
+    }
+
+    // why: mpv shows a subtitle that it reads again, so it reads one that is not in use only once it is picked
+    private fun reloadStale(trackId: String) {
+        if (staleSubtitles.isEmpty()) return
+        val address = parseTracks(::prop).firstOrNull { it.type == "sub" && it.id == trackId }?.externalFilename ?: return
+        if (address !in staleSubtitles) return
+        staleSubtitles -= address
+        cmd("async sub-reload $trackId")
+    }
+
     private fun secs(name: String): Long? = prop(name)?.toDoubleOrNull()?.let { (it * 1000).toLong() }
 
     // shortcut: mpv has no ABR, so "Auto" pins the tallest video track or HLS variant; upgrade if adaptive switching is needed.
@@ -710,6 +732,7 @@ class MpvEngine internal constructor(
     override fun selectSubtitle(trackId: String?) = synchronized(stateLock) {
         keptSubtitle = null
         set("sid", trackId ?: "no")
+        trackId?.let(::reloadStale) ?: Unit
     }
     override fun frameStep(forward: Boolean) = cmd(if (forward) "frame-step" else "frame-back-step")
     override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) {}

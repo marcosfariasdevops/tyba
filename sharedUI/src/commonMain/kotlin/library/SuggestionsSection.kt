@@ -100,6 +100,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_selected
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_selection_clear
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -185,7 +186,7 @@ private fun PageBar(bar: SectionBar, wide: Boolean, state: SuggestionsUiState, o
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SelectionTopBar(selected: Set<String>, wide: Boolean, events: SuggestionEvents, onSelectAll: () -> Unit, onClear: () -> Unit) = TopAppBar(
-    title = { Text(stringResource(CoreRes.string.series_selected, selected.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    title = { Text(pluralStringResource(CoreRes.plurals.series_selected, selected.size, selected.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     navigationIcon = { IconAction(Icons.Default.Close, stringResource(CoreRes.string.series_selection_clear), onClear) },
     actions = {
         IconAction(Icons.Default.SelectAll, stringResource(CoreRes.string.series_select_all), onSelectAll)

@@ -34,7 +34,7 @@ class ArtifactTest {
     )
     private val fetcher = ArtifactFetcher(http, host)
     private fun v(u: String) = Stream(u, StreamKind.PROGRESSIVE, "video/mp4", 720)
-    private suspend fun run(choice: DownloadChoice, subs: List<Subtitle> = emptyList()) = fetcher.fetch(choice, Streams(emptyList(), subs), false, dir.toOkioPath(), "B", "en") { _, _ -> }
+    private suspend fun run(choice: DownloadChoice, subs: List<Subtitle> = emptyList()) = fetcher.fetch(choice, Streams(emptyList(), subs), false, dir.toOkioPath(), "B", SubtitleChoice(SubtitleKeep.ALL)) { _, _ -> }
 
     @Test fun single() = runTest {
         val a = run(DownloadChoice.Single(v("http://m/v.mp4")))
@@ -64,6 +64,12 @@ class ArtifactTest {
         assertTrue(dropped.file.exists())
     }
 
+    @Test fun subtitlesOfOneLanguageKeepTheirOwnFiles() = runTest {
+        val kept = run(DownloadChoice.Single(v("http://m/v.mp4")), listOf(Subtitle("http://m/s.ttml", "en", format = "ttml"), Subtitle("http://m/s.xyz", "en", label = "SDH"), Subtitle("http://m/s", "en"))).subtitles
+        assertEquals(listOf("B.en.vtt", "B.en.2.xyz", "B.en.3.vtt").map { testFile(dir, it).path }, kept.map { it.url })
+        assertTrue(kept.all { testFile(it.url).exists() })
+    }
+
     @Test fun discardDeletes() = runTest {
         val a = run(DownloadChoice.Single(v("http://m/v.mp4")), listOf(Subtitle("http://m/s.ttml", "en", format = "ttml")))
         fetcher.discard(a)
@@ -80,7 +86,7 @@ class ArtifactTest {
             ),
             host,
         )
-        suspend fun go(c: DownloadChoice) = sized.fetch(c, Streams(emptyList(), emptyList()), false, dir.toOkioPath(), "B", "en") { _, _ -> }
+        suspend fun go(c: DownloadChoice) = sized.fetch(c, Streams(emptyList(), emptyList()), false, dir.toOkioPath(), "B", SubtitleChoice(SubtitleKeep.ALL)) { _, _ -> }
         go(DownloadChoice.Single(v("http://m/v.mp4")))
         go(DownloadChoice.Separate(Stream("http://m/v.mp4", StreamKind.VIDEO_ONLY), Stream("http://m/a.m4a", StreamKind.AUDIO_ONLY)))
         assertTrue(dir.list().none { it.endsWith(".total") })

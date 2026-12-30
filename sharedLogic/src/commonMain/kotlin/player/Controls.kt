@@ -40,6 +40,8 @@ public data class ControlState(
     val languages: List<String> = emptyList(),
     /** Subtitle groups of the [languages] start open. */
     val openSubtitleGroups: Boolean = true,
+    /** The subtitles that AI can make of what plays; null while there is nothing to offer. Their track is not among [subtitles]. */
+    val ai: AiSubtitles? = null,
 ) {
     /** Whether the user reads the [language] of a track; one without a language is not known to be read. */
     public fun reads(language: String?): Boolean = primary(language).let { it != null && it in languages.map(::primary) }
@@ -66,8 +68,8 @@ internal fun <T> languagesFirst(items: List<T>, languages: List<String>, languag
     return items.sortedBy { item -> order.indexOf(primary(language(item))).let { if (it < 0) order.size else it } }
 }
 
-/** [languages]: the ones the user reads, in their order, which come first among the audio and the subtitles. */
-public fun controlState(np: NowPlaying, s: EngineState, languages: List<String> = emptyList()): ControlState {
+/** [languages]: the ones the user reads, in their order, which come first among the audio and the subtitles; [ai]: the subtitles that AI can make. */
+public fun controlState(np: NowPlaying, s: EngineState, languages: List<String> = emptyList(), ai: AiSubtitles? = null): ControlState {
     val live = np.live || s.live
     val streams = np.streams
     val original = streams?.let(::originalAudioOf)
@@ -79,6 +81,7 @@ public fun controlState(np: NowPlaying, s: EngineState, languages: List<String> 
     val translations = streams?.takeIf { st -> st.subtitles.any { it.translateUrl != null } }?.translations.orEmpty()
     val heights = qualityChoices(np, s)
     val shown = shownVolume(s)
+    val own = s.ownSubtitles
     return ControlState(
         live = live,
         audioOnly = np.audioOnly,
@@ -91,8 +94,8 @@ public fun controlState(np: NowPlaying, s: EngineState, languages: List<String> 
         audio = languagesFirst(audio, languages) { it.language },
         audioMenu = audio.size >= 2,
         translations = translations,
-        subtitles = languagesFirst(s.subtitleTracks, languages) { it.language },
-        subtitlesMenu = s.subtitleTracks.isNotEmpty() || translations.isNotEmpty(),
+        subtitles = languagesFirst(own, languages) { it.language },
+        subtitlesMenu = own.isNotEmpty() || translations.isNotEmpty() || ai != null,
         loopMenu = !live,
         volume = shown,
         muted = s.muted || s.volume == 0f,
@@ -100,5 +103,6 @@ public fun controlState(np: NowPlaying, s: EngineState, languages: List<String> 
         volumeBoost = s.volumeBoost,
         subtitleDelayMillis = s.subtitleDelayMillis,
         languages = languages,
+        ai = ai,
     )
 }

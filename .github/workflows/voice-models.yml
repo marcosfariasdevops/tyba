@@ -1,0 +1,33 @@
+name: voice-models
+
+# Publishes the model files voice typing downloads (scripts/release/voice-models.sh), when the pinned files change.
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - sharedLogic/src/commonMain/kotlin/voice/VoiceModelManifest.kt
+      - scripts/release/voice-models.sh
+      - scripts/release/publish-models.sh
+      - .github/workflows/voice-models.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voice-models
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh scripts/release/voice-models.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

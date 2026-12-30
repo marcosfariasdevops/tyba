@@ -96,6 +96,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseHomePage
@@ -121,7 +123,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FailedSubscriptionsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FeedRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.FilmRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FloatingPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.FloatingVoicePanel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HintHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HintLayer
@@ -148,6 +152,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSystemTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTitleLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTray
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalVoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalWindowControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaViewing
@@ -186,6 +191,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.badgeText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.filmRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.isRail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.listDetailTwoPane
@@ -213,6 +219,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.film.FilmScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockUi
@@ -225,8 +232,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.notify.rationale
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunFlow
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.OnDeviceViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.SourceApprovals
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.SourcesViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.firstRunSteps
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalSubtitleTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreen
@@ -243,6 +253,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.HistoryLinks
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.KindOfTextScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerKeyScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TranslationHistoryScreen
@@ -344,6 +355,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val books = koinInject<LocalBookRepository>()
     val titleLanguages = koinInject<TitleLanguagesUseCase>()
     val translator = koinInject<MetadataTranslator>()
+    val voice = koinInject<VoiceTyping>()
+    val dictates by remember(voice) { voice.offered }.collectAsStateWithLifecycle(false)
     val translates by translator.available.collectAsStateWithLifecycle(false)
     val hasBookCopy: suspend (String) -> Boolean = remember(books, io) { { id -> withContext(io) { books.hasCopy(id) } } }
     val language by shell.language.collectAsStateWithLifecycle()
@@ -476,7 +489,11 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val inboxPending = shellState.inboxPending
                 DisposableEffect(player, navigator) {
                     player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }
-                    onDispose { player.showSeries = {} }
+                    player.showFilm = { navigator.openFilm(it.filmRoute()) }
+                    onDispose {
+                        player.showSeries = {}
+                        player.showFilm = {}
+                    }
                 }
                 // why: the route's name only, with no ids or titles, so a pasted memory report says where the user was and nothing about what they watched
                 val screen = screenName(navState.top)
@@ -569,6 +586,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         true
                     },
                 ) {
+                    // why: a media screen covers the page without closing it, and nothing there would show that a field under it listens
+                    SideEffect(overlays.open) { voice.stop() }
                     val adaptive = currentWindowAdaptiveInfoV2()
                     val suite = navigationSuiteType(uiLayout, adaptive)
                     val rail = suite.isRail
@@ -609,6 +628,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                             Tab(tabs, FeedRoute) {
                                 FeedScreen(
                                     onPlay = player::open,
+                                    onOpen = player::openCard,
                                     onOpenSubscriptions = navigator::openSubscriptions,
                                     onSearchSources = { q ->
                                         search.field.submit(q, BrowsePlace.Home)
@@ -620,23 +640,24 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<SubscriptionsRoute> { SubscriptionsScreen(onManageGroups = { navigator.openGroups() }, onBack = back) }
                         entry<GroupsRoute> { GroupsScreen(onBack = back, focus = navigator.groupsFocus, onFocusConsumed = { navigator.groupsFocus = null }) }
                         entry<LibraryRoute> { Tab(tabs, LibraryRoute) { LibraryScreen(onPlay = player::open, onPlayFrom = player::open, onShowPlayer = { player.expanded = true }) } }
-                        entry<BrowseRoute>(metadata = BrowseHomePage) { Tab(tabs, BrowseRoute) { BrowseScreen(search, onView = view, onPlay = player::open) } }
-                        entry<ChannelRoute> { route -> ChannelScreen(route, onPlay = player::open, onView = view, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
+                        entry<BrowseRoute>(metadata = BrowseHomePage) { Tab(tabs, BrowseRoute) { BrowseScreen(search, onView = view, onPlay = player::openCard) } }
+                        entry<ChannelRoute> { route -> ChannelScreen(route, onPlay = player::openCard, onView = view, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
                         entry<SeriesRoute> { route -> SeriesScreen(route, onPlay = player::open, onBack = back, onPlayFrom = player::open) }
-                        entry<MediaLinkRoute> { route -> MediaLinkScreen(route, onPlay = player::open, onBack = back) }
+                        entry<FilmRoute> { route -> FilmScreen(route, onPlay = player::open, onOpen = player::openCard, onBack = back) }
+                        entry<MediaLinkRoute> { route -> MediaLinkScreen(route, onPlay = player::openCard, onBack = back) }
                         entry<RemotePlaylistRoute> { route -> RemotePlaylistScreen(route, onPlay = player::open, onBack = back) }
-                        entry<TagRoute> { route -> TagScreen(route, onPlay = player::open, onBack = back) }
-                        entry<BrowseSourceRoute>(metadata = { browsePage(it.source) }) { route -> BrowseSourceScreen(search, route, onPlay = player::open, onBack = back) }
-                        entry<BrowseSectionRoute>(metadata = { browsePage(it.source) }) { route -> BrowseSectionScreen(search, route, onPlay = player::open, onBack = back) }
-                        entry<JointMediaRoute> { route -> JointMediaScreen(route, onPlay = player::open, onView = view, onBack = back) }
-                        entry<BrowseResultsRoute>(metadata = { browsePage(it.source) }) { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<TagRoute> { route -> TagScreen(route, onPlay = player::openCard, onBack = back) }
+                        entry<BrowseSourceRoute>(metadata = { browsePage(it.source) }) { route -> BrowseSourceScreen(search, route, onPlay = player::openCard, onBack = back) }
+                        entry<BrowseSectionRoute>(metadata = { browsePage(it.source) }) { route -> BrowseSectionScreen(search, route, onPlay = player::openCard, onBack = back) }
+                        entry<JointMediaRoute> { route -> JointMediaScreen(route, onPlay = player::openCard, onView = view, onBack = back) }
+                        entry<BrowseResultsRoute>(metadata = { browsePage(it.source) }) { route -> BrowseResultsScreen(search, route, onPlay = player::openCard, onBack = back) }
                         entry<FailedSubscriptionsRoute> { FailedSubscriptionsScreen(onBack = back) }
                         entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }
                         entry<TelegramAccountRoute> { TelegramScreen(onBack = back, onChooseChannels = navigator::openTelegramChannels) }
                         entry<TelegramChannelsRoute> { TelegramChannelsScreen(onBack = back) }
                         entry<TrackerKeyRoute> { route -> TrackerKeyScreen(route.service, onBack = back) }
                         entry<TranslationHistoryRoute> { route ->
-                            val links = HistoryLinks(onOpen = player::open) { setting ->
+                            val links = HistoryLinks(onOpen = player::openCard) { setting ->
                                 settingFocus.seek(setting)
                                 navigator.openSettings(setting.section)
                             }
@@ -662,7 +683,12 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                     )
                                 }
                                 // why: the app's one snackbar sits above the mini-player and the bottom bar; while an overlay is open it is drawn above it instead (the player draws its own copy)
-                                if (!overlays.anyOpen) NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
+                                if (!overlays.anyOpen) {
+                                    Column(Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        FloatingVoicePanel()
+                                        NoticesHost(notices.host)
+                                    }
+                                }
                                 if (floatingPlayer) FloatingPlayer(player, shellState.miniPlayerAnchor, shell::moveMiniPlayer, Modifier)
                             }
                             if (!floatingPlayer && nowPlaying?.clip == false && !overlays.anyOpen) MiniPlayer(player)
@@ -670,11 +696,13 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val branding = remember(shell, deArrow) { shell.branding(deArrow) }
                     val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalSfwSwitch provides SfwSwitch(SfwToggle(sfwModeOffered(gate.max), gate.sfwMode), shell::setSfwMode), LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalMetadataTranslator provides translator.takeIf { translates }, LocalPlayingNow provides playingNow, LocalHints provides hints) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalSfwSwitch provides SfwSwitch(SfwToggle(sfwModeOffered(gate.max), gate.sfwMode), shell::setSfwMode), LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalMetadataTranslator provides translator.takeIf { translates }, LocalVoiceTyping provides voice.takeIf { dictates }, LocalPlayingNow provides playingNow, LocalHints provides hints, LocalSubtitleTranslator provides { onDismiss -> KindOfTextScreen(TranslatedField.SUBTITLE, onDismiss) }) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         // why: in place of the pages rather than over them, so neither the keyboard nor a screen reader reaches what it covers; their saved state is held above
                         if (introOpen) {
-                            FirstRunFlow(FirstRunEvents(onLeave = { intro.leave(navigator::select) }, onImported = intro::imported, onClose = if (introReopened) intro::close else null, onStep = intro::turned), step = introStep)
+                            val onDevice by koinViewModel<OnDeviceViewModel>().offered.collectAsStateWithLifecycle()
+                            val steps = remember(onDevice) { firstRunSteps(onDevice) }
+                            FirstRunFlow(FirstRunEvents(onLeave = { intro.leave(navigator::select) }, onImported = intro::imported, onClose = if (introReopened) intro::close else null, onStep = intro::turned), step = introStep, steps = steps)
                         } else {
                             NavigationSuiteScaffold(
                                 navigationItems = {

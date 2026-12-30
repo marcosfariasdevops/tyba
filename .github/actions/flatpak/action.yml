@@ -35,3 +35,12 @@ runs:
         flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
         dbus-run-session sh scripts/package/flatpak.sh --bundle
         mkdir -p dist && cp build/tyba.flatpak "dist/tyba-$(sh scripts/release/version.sh)-linux-$ARCH.flatpak"
+    # why: ADR 0031 and ADR 0032, the libraries are built with this image and run on the system libraries of the Flatpak's runtime, and the app
+    # only says that translation or dictation is unavailable when one does not load
+    - name: device-libraries-smoke
+      shell: sh
+      run: |
+        for library in translation speech; do
+          TYBA_JAVA="flatpak run --user --filesystem=$PWD/build/$library:ro --command=/app/tyba/lib/runtime/bin/java io.gitlab.marcosfariasdev.tyba" \
+            dbus-run-session sh scripts/package/device-library.sh "$library" check /app/tyba
+        done

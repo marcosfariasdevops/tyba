@@ -12,7 +12,7 @@ public enum class CardShape(
     /** A 16:9 frame: videos and live streams. */
     LANDSCAPE(16f / 9f),
 
-    /** A 2:3 cover: comics, books and any series that is not audio. */
+    /** A 2:3 cover: comics, books, and any series or whole work (a film) that is not audio. */
     PORTRAIT(2f / 3f),
 
     /** Square cover art: music, podcasts and audiobooks, as items and as series. */
@@ -21,11 +21,11 @@ public enum class CardShape(
 
 /**
  * The one rule that maps an item to its card shape, so the same media looks the same on every screen. Square art wins even for a series (an
- * album or a podcast show has a square cover); a series of any other type gets a portrait cover, like comics and books.
+ * album or a podcast show has a square cover); a series or a whole work of any other type gets a portrait cover, like comics and books.
  */
 public fun cardShape(type: ContentType, kind: ItemKind = ItemKind.MEDIA): CardShape = when {
     type.squareArt -> CardShape.SQUARE
-    type.portraitArt || kind == ItemKind.SERIES -> CardShape.PORTRAIT
+    type.portraitArt || kind != ItemKind.MEDIA -> CardShape.PORTRAIT
     else -> CardShape.LANDSCAPE
 }
 

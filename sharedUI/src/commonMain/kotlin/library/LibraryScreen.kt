@@ -256,7 +256,7 @@ internal fun LibraryScreen(
 
                         LibrarySection.DOWNLOADS -> DownloadsScreen(onPlay, width, bar)
 
-                        LibrarySection.VIDEOS, LibrarySection.MUSIC -> MediaPageScreen(checkNotNull(shown.family), bar.title, collection, tracking::setStatus, tracking::pickLists, tracking::turnSfwOff, width, bar.onBack, onPlay)
+                        LibrarySection.VIDEOS, LibrarySection.MUSIC -> MediaPageScreen(checkNotNull(shown.family), bar.title, collection, tracking::setStatus, tracking::pickLists, tracking::setDensity, tracking::turnSfwOff, width, bar.onBack, onPlay)
 
                         LibrarySection.TELEGRAM -> TelegramPageScreen(bar.title, tracking::turnSfwOff, width, bar.onBack, onPlay)
 

@@ -15,8 +15,26 @@ import kotlin.time.Instant
 /** Consent stays on this device. Turning it off preserves provider settings and saved translations. */
 public val AiEnabledPref: Pref<Boolean> = boolPref("device.translation.enabled", PrefScope.DEVICE, false)
 
-public val AiTitlesPref: Pref<String> = stringPref("device.translation.titles", PrefScope.DEVICE, "auto")
-public val AiDescriptionsPref: Pref<String> = stringPref("device.translation.descriptions", PrefScope.DEVICE, "manual")
+/** A kind of text is translated as it shows. */
+public const val AI_MODE_AUTO: String = "auto"
+
+/** Only what the person asks for is translated. */
+public const val AI_MODE_MANUAL: String = "manual"
+
+/** Nobody translates it. */
+public const val AI_MODE_OFF: String = "off"
+
+/** When titles are translated ([TranslatedField.mode]). */
+public val AiTitlesPref: Pref<String> = stringPref("device.translation.titles", PrefScope.DEVICE, AI_MODE_AUTO)
+
+/** When descriptions are translated ([TranslatedField.mode]). */
+public val AiDescriptionsPref: Pref<String> = stringPref("device.translation.descriptions", PrefScope.DEVICE, AI_MODE_MANUAL)
+
+/** When comments are translated ([TranslatedField.mode]). */
+public val AiCommentsPref: Pref<String> = stringPref("device.translation.comments", PrefScope.DEVICE, AI_MODE_OFF)
+
+/** When subtitles are translated ([TranslatedField.mode]). */
+public val AiSubtitlesPref: Pref<String> = stringPref("device.translation.subtitles", PrefScope.DEVICE, AI_MODE_OFF)
 
 public val AiDailyLimitPref: Pref<String> = stringPref("device.translation.limit", PrefScope.DEVICE, "200")
 
@@ -30,7 +48,10 @@ public val AiUsagePref: Pref<String> = stringPref("device.translation.usage", Pr
 /** The saved providers as JSON, without a key in it ([TranslationProviders]). */
 internal val TranslationProvidersPref: Pref<String> = stringPref("device.translation.providers", PrefScope.DEVICE)
 
-/** The id of the provider in use; empty for none. */
+/**
+ * The one provider that translated everything before each kind of text had its own ([TranslatedField.provider]). While it holds an id, that is the provider of every kind; the
+ * first choice made since moves it to each of them ([setTranslator]) and empties it. Nothing writes an id here any more.
+ */
 internal val TranslationInUsePref: Pref<String> = stringPref("device.translation.inUse", PrefScope.DEVICE)
 
 /** The key of the provider [id], a secret setting. */

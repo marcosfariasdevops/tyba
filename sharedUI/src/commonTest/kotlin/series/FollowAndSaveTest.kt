@@ -1,7 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -55,6 +58,9 @@ globalThis.extension = {
 
     private val db = testDatabase()
 
+    /** The gate over the open page: a source that answers with a rating changes what the page's own does, and so does this. */
+    private var gate by mutableStateOf(ContentGate())
+
     private fun seededGraph(followed: Boolean, saved: Boolean): TestGraph {
         val lib = testGraph(db)
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
@@ -69,9 +75,10 @@ globalThis.extension = {
     private fun ComposeUiTest.open(followed: Boolean = false, saved: Boolean = false, gate: ContentGate = ContentGate(), emptyList: String? = null) {
         val lib = seededGraph(followed, saved)
         emptyList?.let { runBlocking { lib.tracking.createList(it) } }
+        this@FollowAndSaveTest.gate = gate
         setContent {
             TestHost(lib, shell = testShell()) {
-                CompositionLocalProvider(LocalContentGate provides gate) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) }
+                CompositionLocalProvider(LocalContentGate provides this@FollowAndSaveTest.gate) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) }
             }
         }
         waitFor(if (gate.sfwMode) hasTestTag("detail-follow") else hasContentDescription("Ch 1", substring = true))
@@ -160,6 +167,27 @@ globalThis.extension = {
         click("Remove from library")
         waitFor(hasText("Remove ••••• from your library?"))
         unnamed()
+    }
+
+    @Test fun aPageThatTurnsOutToBeHiddenTakesItsDialogsWithIt() = runComposeUiTest(420, 2000) {
+        val blurs = ContentGate(sfwMode = true, style = SfwStyle.BLUR, adultSources = setOf("c.ext"))
+        open(followed = true, saved = true, gate = blurs)
+        val named = hasText("Manga", substring = true) or hasContentDescription("Manga", substring = true)
+        fun hiddenTakes(dialog: SemanticsMatcher) {
+            waitFor(dialog)
+            gate = blurs.copy(style = SfwStyle.HIDE)
+            waitUntilDoesNotExist(hasTestTag("detail-follow"), 10_000)
+            waitUntilDoesNotExist(dialog, 10_000)
+            onAllNodes(named, useUnmergedTree = true).assertCountEquals(0)
+            gate = blurs
+        }
+        waitFor(hasText("Following") and hasClickAction())
+        click("Following")
+        hiddenTakes(hasText("Stop following", substring = true))
+        waitFor(hasText("Cancel") and hasClickAction())
+        click("Cancel")
+        onNode(hasText("Plan to read", substring = true) and hasClickAction()).performClick()
+        hiddenTakes(hasTestTag("tracking-dialog"))
     }
 
     @Test fun theFollowDialogOfABlurredPageDoesNotNameTheWork() = runComposeUiTest(420, 2000) {

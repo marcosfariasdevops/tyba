@@ -133,7 +133,7 @@ The official repository holds no scraper: nothing that works around a paywall, D
 
 ## Build from source
 
-Requires JDK 25 and the Android SDK (`local.properties` with `sdk.dir`).
+Requires JDK 25, the Android SDK (`local.properties` with `sdk.dir`) and its NDK for the APK, and [Rust](https://rustup.rs).
 
 ```sh
 ./gradlew :desktopApp:run             # desktop app
@@ -145,7 +145,7 @@ TYBA_APPIMAGE_DEPS=1 sh scripts/package/appimage.sh tyba.AppImage   # on Ubuntu 
 
 The Flatpak build requires `org.flatpak.Builder`; it installs the `org.gnome.Platform//51` runtime and `org.gnome.Sdk//51` from Flathub. The Windows MSI and the macOS DMG are built on their own OS; Gradle downloads the WiX toolset the MSI needs.
 
-`./gradlew :harness:installDist` builds `tyba-harness`, which records and replays an extension's HTTP traffic and signs a repository's `index.json`.
+`./gradlew :harness:installDist` builds `tyba-harness`, which records and replays an extension's HTTP traffic and WebView pages, and signs a repository's `index.json`.
 
 ## Documentation
 

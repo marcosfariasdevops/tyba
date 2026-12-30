@@ -35,7 +35,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_inter
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_palette_dynamic
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_palette_tyba
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.close_minimizes_tray_hint
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FEED_MAX_GRID
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FEED_MAX_LIST
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -82,6 +81,8 @@ private val LayoutScreen.catalogueEntry: Setting
         LayoutScreen.GROUPS -> Setting.appearanceScreenGroups
         LayoutScreen.SERIES -> Setting.appearanceScreenSeries
         LayoutScreen.SEARCH -> Setting.appearanceScreenSearch
+        LayoutScreen.LIBRARY -> Setting.appearanceScreenLibrary
+        LayoutScreen.LIBRARY_VIDEOS -> Setting.appearanceScreenLibraryVideos
     }
 
 /** Appearance & accessibility › Theme. */
@@ -146,7 +147,7 @@ private fun LayoutRow(model: SettingsModel, screen: LayoutScreen) {
     val scope = rememberCoroutineScope()
     val set: (FeedDensity) -> Unit = { n -> scope.launch { model.prefs.set(screen.pref, n) } }
     // why: no window-width cap here (grill assumption); columnsFor already clamps a stored count that does not fit
-    val counts = listOf<Int?>(null) + (1..(if (d.list) FEED_MAX_LIST else FEED_MAX_GRID))
+    val counts = listOf<Int?>(null) + (if (d.list) 1..FEED_MAX_LIST else screen.gridColumns)
     SettingRow(screen.catalogueEntry, modifier = Modifier.testTag("layout-row-${screen.name}")) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             InlinePicker(

@@ -141,7 +141,7 @@ F-Droid 客户端也可以从 Tyba 自己的软件源安装并更新它：添加
 
 ## 从源码构建
 
-需要 JDK 25 和 Android SDK（在 `local.properties` 中设置 `sdk.dir`）。
+需要 JDK 25、Android SDK（在 `local.properties` 中设置 `sdk.dir`；构建 APK 还需要其中的 NDK）和 [Rust](https://rustup.rs)。
 
 ```sh
 ./gradlew :desktopApp:run             # 桌面应用
@@ -153,7 +153,7 @@ TYBA_APPIMAGE_DEPS=1 sh scripts/package/appimage.sh tyba.AppImage   # 在 Ubuntu
 
 构建 Flatpak 需要 `org.flatpak.Builder`；它会从 Flathub 安装 `org.gnome.Platform//51` 运行时和 `org.gnome.Sdk//51`。Windows MSI 和 macOS DMG 需在各自系统上构建；MSI 所需的 WiX 工具集由 Gradle 自动下载。
 
-`./gradlew :harness:installDist` 会构建 `tyba-harness`，用于录制和回放扩展的 HTTP 流量，并为存储库的 `index.json` 签名。
+`./gradlew :harness:installDist` 会构建 `tyba-harness`，用于录制和回放扩展的 HTTP 流量和 WebView 页面，并为存储库的 `index.json` 签名。
 
 <a id="documentation"></a>
 
