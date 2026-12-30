@@ -588,6 +588,7 @@ public interface ExtensionRuntime : AutoCloseable {
             pacers: Pacers = Pacers(),
             rateLimit: RateLimit = RateLimit.Auto,
             sourceRelay: SourceRelay? = null,
+            usage: ExtensionUsageRecorder? = null,
         ): QuickJsRuntime {
             val sources = ext.manifest.sources
             val source = when {
@@ -615,7 +616,7 @@ public interface ExtensionRuntime : AutoCloseable {
             val build: suspend () -> QuickJs = {
                 newContext(
                     ext, guarded, store, grants, picked, contentLanguage, lenientJson.encodeToString(keptLanguages), filter, languages, playback, dispatcher, timeoutMillis,
-                    hasWebView, policy, webView, webViewProxies, session, storageDir, clock, pacers, rateLimit, sourceRelay, hostFailures,
+                    hasWebView, policy, webView, webViewProxies, session, storageDir, clock, pacers, rateLimit, sourceRelay, hostFailures, usage,
                 )
             }
             return QuickJsRuntime(ext.manifest, build(), build, dispatcher, timeoutMillis, allowed, source, images, filter, languages, playback, hostFailures)
@@ -645,6 +646,7 @@ public interface ExtensionRuntime : AutoCloseable {
             rateLimit: RateLimit,
             sourceRelay: SourceRelay?,
             hostFailures: HostFailures,
+            usage: ExtensionUsageRecorder?,
         ): QuickJs {
             val js = engines.withLock { QuickJs.create(dispatcher) }
             val responses = PendingResponses()
@@ -699,6 +701,7 @@ public interface ExtensionRuntime : AutoCloseable {
                                 val snap = session.snapshot()
                                 val loaded = withTimeoutOrNull(cappedTimeout) {
                                     proxies.open(policy, relay).use { proxy ->
+                                        usage?.record(ext.manifest.id, host, normalizedReq.uses())
                                         backend.loadHeadless(policy, proxy, normalizedReq, snap.cookies, storageDir)
                                     }
                                 } ?: throw ExtensionTimedOut("${ext.manifest.id}.webViewLoad timed out")
@@ -752,6 +755,17 @@ public interface ExtensionRuntime : AutoCloseable {
                 if (!loaded) js.shut()
             }
         }
+    }
+}
+
+/** What a load of this request uses of the hidden browser. */
+private fun WebViewRequest.uses(): Set<ExtensionUse> = buildSet {
+    add(ExtensionUse.HIDDEN_PAGE)
+    if (!initScript.isNullOrBlank()) add(ExtensionUse.INIT_SCRIPT)
+    if (intercept.isNotEmpty()) {
+        add(ExtensionUse.INTERCEPT)
+        // why: bodies are captured only of the requests a pattern matches
+        if (captureResponseBody) add(ExtensionUse.RESPONSE_BODY)
     }
 }
 
