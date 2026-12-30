@@ -7,7 +7,7 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -35,7 +35,7 @@ fun SecretTextField(
     val state = remember { TextFieldState(value) }
     val send by rememberUpdatedState(onValue)
     val cut by rememberUpdatedState(accept)
-    LaunchedEffect(value) { if (value != state.text.toString()) state.setTextAndPlaceCursorAtEnd(value) }
+    SideEffect(value) { if (value != state.text.toString()) state.setTextAndPlaceCursorAtEnd(value) }
     OutlinedSecureTextField(
         state,
         modifier,
