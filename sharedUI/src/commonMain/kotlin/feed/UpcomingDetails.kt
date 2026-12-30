@@ -80,7 +80,7 @@ internal fun UpcomingDetails(release: Expected, look: UpcomingLook, events: Upco
         val name = release.item?.title?.takeIf { follow.kind != SubscriptionKind.SERIES } ?: followName(follow, release.type, blurred)
         GatedTitle(name, blurred, MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center), Modifier.padding(top = Spacing.lg).semantics { heading() }, maxLines = 3)
         Text(
-            listOfNotNull(release.releaseText(), sourceLabel(follow.source, look.installed)).joinToString(" · "),
+            listOf(release.releaseText(), sourceLabel(follow.source, look.installed)).joinToString(" · "),
             Modifier.padding(top = Spacing.xs, bottom = Spacing.sm),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

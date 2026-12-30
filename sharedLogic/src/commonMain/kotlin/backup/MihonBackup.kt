@@ -186,7 +186,7 @@ private fun nameKey(s: String) = s.lowercase().filter(Char::isLetterOrDigit)
 /** The one extension whose name or a source name equals [name] ignoring case, spaces and punctuation; null on none or several. */
 internal fun matchByName(name: String, extensions: List<ExtensionDomains>): String? {
     val key = nameKey(name).ifEmpty { return null }
-    return extensions.filter { e -> nameKey(e.name) == key || e.sourceNames.any { nameKey(it) == key } }.singleOrNull()?.id
+    return extensions.singleOrNull { e -> nameKey(e.name) == key || e.sourceNames.any { nameKey(it) == key } }?.id
 }
 
 /** The normal form of a chapter link: path and query only, with a leading slash and no trailing one. */

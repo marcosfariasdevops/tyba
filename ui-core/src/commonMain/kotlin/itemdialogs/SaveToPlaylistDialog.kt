@@ -141,7 +141,7 @@ private fun PickerBody(state: SaveToPlaylistUiState, query: String, actions: Pic
                     val on = s.playlist.id in containing
                     PickerCard(s, on) { actions.onSet(s.playlist.id, !on) }
                 }
-                if (mine.isNullOrEmpty()) {
+                if (mine.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) { PickerNote(stringResource(CoreRes.string.playlists_pick_first)) }
                 } else if (shown.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) { PickerNote(stringResource(CoreRes.string.playlists_pick_none, query.trim())) }

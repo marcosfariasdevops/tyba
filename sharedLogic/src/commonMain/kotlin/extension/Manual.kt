@@ -40,7 +40,7 @@ private fun readArchive(bytes: ByteArray): UnsignedExtension {
     fun depth(path: String) = path.count { it == '/' }
     val manifests = files.keys.filter { it.substringAfterLast('/') == "manifest.json" }
     val shallowest = manifests.minOfOrNull(::depth) ?: throw ExtensionRejected("no manifest.json in the archive")
-    val manifest = manifests.filter { depth(it) == shallowest }.singleOrNull() ?: throw ExtensionRejected("several manifest.json in the archive")
+    val manifest = manifests.singleOrNull { depth(it) == shallowest } ?: throw ExtensionRejected("several manifest.json in the archive")
     // why: the bundle must come from the manifest's own folder, or two extensions in one archive could pair up wrongly
     val folder = manifest.removeSuffix("manifest.json")
     val scripts = files.keys.filter { it.startsWith(folder) && it.endsWith(".js") }

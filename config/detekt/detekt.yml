@@ -1,9 +1,25 @@
 # ADR 0015: detekt runs the rule sets that find bugs. Everything switched off below says why.
-# Rule sets on, every rule at its default unless named below: potential-bugs, exceptions, empty-blocks, coroutines, performance.
+# Rule sets on, every rule at its default unless named below: potential-bugs, exceptions, empty-blocks, coroutines, performance, standard-library.
 
 style:
   # why: ktlint owns formatting and line length (ADR 0015); the other style rules are conventions, not bugs
   active: false
+
+standard-library:
+  # why: which of two equal standard library calls reads better is a convention, not a bug, as with the style set these rules were part of
+  # until detekt 2.0.0-alpha.7; the set's other rules find calls that do nothing or fail, so they stay on
+  UseCheckOrError:
+    active: false
+  UseEmptyCounterpart:
+    active: false
+  UseIsNullOrEmpty:
+    active: false
+  UseOrEmpty:
+    active: false
+  UseRequire:
+    active: false
+  UseRequireNotNull:
+    active: false
 
 naming:
   # why: package layout is the KMP layout (ADR 0002), not directory equals package; Composables are PascalCase by design
