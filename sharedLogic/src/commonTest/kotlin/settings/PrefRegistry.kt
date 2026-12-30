@@ -89,6 +89,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TrustedLinkDomains
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UsageSincePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
@@ -307,7 +308,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ReaderPlayerTuckPref, ShortcutsPref, FirstRunPref, HintsSeenPref, NotificationAskedPref,
         TorrentsOnPref, TorrentsRoutedOnlyPref, TorrentsWifiOnlyPref, TorrentSpacePref, TorrentRatioPref,
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID), waitsPref(SAMPLE_ID),
-        AiDailyLimitPref, AiLengthPref, AiMeteredPref, AiUsagePref, sourceAiPref(SAMPLE_ID),
+        AiDailyLimitPref, AiLengthPref, AiMeteredPref, AiUsagePref, sourceAiPref(SAMPLE_ID), UsageSincePref,
         TranslationProvidersPref, TranslationInUsePref, translationKeyPref("sample-1"), translationHealthPref("sample-1"),
         AiEnabledPref, AiTitlesPref, AiDescriptionsPref, TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
     ) +

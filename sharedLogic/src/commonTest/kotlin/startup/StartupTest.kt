@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OfficialRepoRemovedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
@@ -112,6 +113,13 @@ class StartupTest {
         l.startup.start(scope, backupFolder = MemoryBackupFolder())
         val repos = withTimeout(10_000) { l.db.extensions().observeRepos().first { it.isNotEmpty() } }
         assertEquals(listOf(OFFICIAL_REPO_URL), repos.map { it.url })
+    }
+
+    @Test fun theUsageOfExtensionsIsCountedFromTheFirstStart() = startupTest { scope ->
+        val l = testGraph()
+        l.startup.start(scope, backupFolder = MemoryBackupFolder())
+        val usage = withTimeout(10_000) { l.get<ExtensionUsageRepository>().usage("e").first { it.sinceMillis != null } }
+        assertEquals(l.clock(), usage.sinceMillis)
     }
 
     @Test fun aRemovedOfficialRepoIsNotAddedAtStart() = startupTest { scope ->
