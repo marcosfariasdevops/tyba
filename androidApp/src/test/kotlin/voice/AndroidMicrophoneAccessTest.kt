@@ -7,10 +7,9 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityOptionsCompat
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -32,16 +31,15 @@ private class Asks : ActivityResultLauncher<String>() {
     override fun unregister() = Unit
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class AndroidMicrophoneAccessTest {
     private val app: Application = RuntimeEnvironment.getApplication()
     private val access = AndroidMicrophoneAccess(app)
 
-    @Test fun withoutAnActivityNobodyIsAsked() = runTest { assertFalse(access.request()) }
+    @Test fun withoutAnActivityNobodyIsAsked() = runBlocking { assertFalse(access.request()) }
 
-    @Test fun theAnswerIsThatOfThePerson() = runTest(UnconfinedTestDispatcher()) {
+    @Test fun theAnswerIsThatOfThePerson() = runBlocking(Dispatchers.Unconfined) {
         val asks = Asks()
         access.asks = asks
         val first = async { access.request() }
