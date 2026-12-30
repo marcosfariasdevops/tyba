@@ -2,14 +2,20 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -61,5 +67,36 @@ class BoundaryTest {
         job.cancel()
         job.join()
         assertFalse(continued)
+    }
+
+    @Test fun aTimeoutInsideIsAFailureOfACoroutineThatGoesOn() = runBlocking<Unit> {
+        val r = runCatchingUnlessCancelled { withTimeout(1) { delay(Long.MAX_VALUE) } }
+        assertIs<TimeoutCancellationException>(r.exceptionOrNull())
+    }
+
+    @Test fun anotherCoroutinesCancellationIsAFailure() = runBlocking<Unit> {
+        val given = CompletableDeferred<Int>().apply { cancel() }
+        assertIs<CancellationException>(runCatchingUnlessCancelled { given.await() }.exceptionOrNull())
+    }
+
+    @Test fun anErrorIsAFailureOfACoroutineThatGoesOn() = runBlocking<Unit> {
+        assertIs<BoundaryFatal>(runCatchingUnlessCancelled { throw BoundaryFatal() }.exceptionOrNull())
+        assertEquals(7, runCatchingUnlessCancelled { 7 }.getOrNull())
+    }
+
+    @Test fun aCancelledCoroutineStopsWhateverTheCallThrew() = runBlocking<Unit> {
+        val calls = listOf<suspend () -> Unit>({ delay(Long.MAX_VALUE) }, { error("closed") })
+        for ((n, call) in calls.withIndex()) {
+            var continued = false
+            val job = launch {
+                runCatchingUnlessCancelled {
+                    currentCoroutineContext().cancel()
+                    call()
+                }
+                continued = true
+            }
+            job.join()
+            assertFalse(continued, "it went on after call $n")
+        }
     }
 }

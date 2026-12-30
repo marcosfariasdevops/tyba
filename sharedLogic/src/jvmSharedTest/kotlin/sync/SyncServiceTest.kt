@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -167,7 +168,7 @@ class SyncServiceTest {
         assertIs<Message.Hello>(channel.receive())
         assertStopsSoon(a)
         // why: the stop closed it, so the read ends at once instead of at its own timeout
-        assertTrue(runCatching { channel.receive() }.let { it.getOrNull() == null && it.exceptionOrNull() !is SocketTimeoutException })
+        assertTrue(runCatchingUnlessCancelled { channel.receive() }.let { it.getOrNull() == null && it.exceptionOrNull() !is SocketTimeoutException })
         channel.close()
         silent.close()
     }

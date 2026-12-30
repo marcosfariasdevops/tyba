@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
@@ -414,7 +415,7 @@ class BackupStreamTest {
     @Test fun whatAnExportWritesTheSameDeviceReads() = runTest {
         val held = 16_384L
         suspend fun outcomes(table: String, write: suspend TableWriter.(size: Int) -> Unit) = (3_000..4_100).map { size ->
-            val written = runCatching { writeBackup(1, all, BackupTables.all.filter { it.name == table }, maxHeldBytes = held) { _, out -> out.write(size) } }
+            val written = runCatchingExceptions { writeBackup(1, all, BackupTables.all.filter { it.name == table }, maxHeldBytes = held) { _, out -> out.write(size) } }
             written.exceptionOrNull()?.let { assertIs<BackupRejected>(it) }
             written.onSuccess { assertEquals(listOf(table), openBackup(it, maxHeldBytes = held).tables.map { t -> t.name }) }.isSuccess
         }

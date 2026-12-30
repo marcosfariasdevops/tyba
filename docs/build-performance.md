@@ -55,7 +55,14 @@ Medians of `build-perf` on `ubuntu-24.04` with Kotlin 2.4.21, before the split (
 | `clean_ui` | 75.1 s | 65.6 s |
 | `logic_*` (`sharedLogic` edit, unchanged) | 25.3 s to 27.7 s | 21.9 s to 26.4 s |
 
-An edit rebuilds its own module whole (see above); a module that depends on it stays incremental while the change reaches none of its own sources, which is why an ABI edit in `ui-core` that `sharedUI` does not call costs 12 s. With `feature-player` out too (run 50284941417), an edit in the shell costs 21.3 s (`shell_abi`) and 22.4 s (`shell_non_abi`); with `feature-subscriptions` out as well (run 50295364681), 19.5 s and 20.4 s, against 21.6 s and 22.3 s for the shell with only `feature-player` out measured in the same hour (run 50295371253). Runs of the same code vary by a few seconds (another run of it gave 24.3 s and 26.0 s), so compare runs made together. With Settings in `feature-settings` (run 50305543674), the shell medians are 12.9 s (`shell_abi`) and 14.3 s (`shell_non_abi`). A feature moves out once an edit in the shell costs over 15 s. `sharedLogic` stays one module: every domain shares one Room `TybaDatabase` ([ADR 0002](adr/0002-module-layout-and-di.md)).
+An edit rebuilds its own module whole (see above); a module that depends on it stays incremental while the change reaches none of its own sources, which is why an ABI edit in `ui-core` that `sharedUI` does not call costs 12 s. With `feature-player` out too (run 50284941417), an edit in the shell costs 21.3 s (`shell_abi`) and 22.4 s (`shell_non_abi`); with `feature-subscriptions` out as well (run 50295364681), 19.5 s and 20.4 s, against 21.6 s and 22.3 s for the shell with only `feature-player` out measured in the same hour (run 50295371253). Runs of the same code vary by a few seconds (another run of it gave 24.3 s and 26.0 s), so compare runs made together. With Settings in `feature-settings` (run 50305543674), the shell medians are 12.9 s (`shell_abi`) and 14.3 s (`shell_non_abi`). `sharedLogic` stays one module: every domain shares one Room `TybaDatabase` ([ADR 0002](adr/0002-module-layout-and-di.md)).
+
+A package of `sharedUI` deserves its own module when both hold, and the owner decides:
+
+- An edit in the shell costs over 15 s (the `shell_abi` and `shell_non_abi` medians of `build-perf`).
+- The package imports nothing else from `sharedUI` or from another feature module (`ui-core` and its resources are fine).
+
+`sh scripts/dev/feature-modules.sh`, run by the `kotlin-standards` audit, lists each package's size, the commits that touched it in the last 90 days and the imports that keep it in `sharedUI`; among packages that can move, the larger and more often changed ones save the most. It only reports: it never fails a build.
 
 ## Measured
 

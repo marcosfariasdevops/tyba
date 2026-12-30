@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Connection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Listener
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Sockets
@@ -31,14 +32,17 @@ internal class ConnectionRedirect(sockets: Sockets, port: Int, scope: CoroutineS
         supervisorScope {
             for (listener in listeners) {
                 launch {
-                    runCatching { serveAll(listener) }
-                    result.complete(null)
+                    try {
+                        runCatchingUnlessCancelled { serveAll(listener) }
+                    } finally {
+                        result.complete(null)
+                    }
                 }
             }
         }
     }
 
-    private suspend fun serveAll(listener: Listener): Unit = supervisorScope { while (true) listener.accept().let { client -> launch { client.use { runCatching { serve(it) } } } } }
+    private suspend fun serveAll(listener: Listener): Unit = supervisorScope { while (true) listener.accept().let { client -> launch { client.use { runCatchingUnlessCancelled { serve(it) } } } } }
 
     override fun show(page: String): Boolean {
         closeWindow = window(page) { result.complete(null) }

@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -150,7 +152,7 @@ class ChapterPagesTest {
 
     @Test fun aServerThatStaysBusyFailsTheChapter() = bounded {
         val server = PageServer()
-        val result = async { runCatching { fetch(server, pages(12), folder(), PageGate()) } }
+        val result = async { runCatchingExceptions { fetch(server, pages(12), folder(), PageGate()) } }
         val (c1, c2, c3, c4) = server.next(4)
         c2.refuse(HttpStatusCode.TooManyRequests, "0")
         listOf(c1, c3, c4).forEach { it.ok() }
@@ -164,7 +166,7 @@ class ChapterPagesTest {
 
     @Test fun aLongRetryAfterFailsAtOnce() = bounded {
         val server = PageServer()
-        val result = async { runCatching { fetch(server, pages(12), folder(), PageGate()) } }
+        val result = async { runCatchingExceptions { fetch(server, pages(12), folder(), PageGate()) } }
         val (c1, c2, c3, c4) = server.next(4)
         c1.refuse(HttpStatusCode.TooManyRequests, "3600")
         listOf(c2, c3, c4).forEach { it.ok() }
@@ -177,7 +179,7 @@ class ChapterPagesTest {
     @Test fun theFirstFailingPageIsReportedAndThePagesAskedForAreKept() = bounded {
         val server = PageServer()
         val dir = folder()
-        val result = async { runCatching { fetch(server, pages(12), dir, PageGate()) } }
+        val result = async { runCatchingExceptions { fetch(server, pages(12), dir, PageGate()) } }
         val (c1, c2, c3, c4) = server.next(4)
         c4.refuse(HttpStatusCode.NotFound)
         c3.refuse(HttpStatusCode.NotFound)
@@ -269,7 +271,7 @@ class ChapterPagesTest {
     @Test fun aChapterWithAPageMissingIsNotDone() = bounded {
         val server = PageServer()
         val rest = server.serve(this) { if (it.page == "c2") it.answer.completeExceptionally(CancellationException("not the chapter's own")) else it.ok() }
-        val result = runCatching { fetch(server, pages(8), folder(), PageGate()) }
+        val result = runCatchingUnlessCancelled { fetch(server, pages(8), folder(), PageGate()) }
         rest.cancel()
         assertTrue(result.isFailure)
     }

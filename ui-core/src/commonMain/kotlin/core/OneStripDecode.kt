@@ -13,6 +13,8 @@ import coil3.request.SuccessResult
 import coil3.request.transformations
 import coil3.size.Size
 import coil3.transform.Transformation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -109,7 +111,7 @@ class OneStripDecode(private val scope: CoroutineScope, private val memory: () -
         val cutting = CutForAll(slice) { cut -> cutOthers(cache, slice, decode, cut) }
         val chain = withRequest(request.newBuilder().memoryCachePolicy(CachePolicy.DISABLED).transformations(cutting).build())
         // why: a timeout is a CancellationException too, and as a result it stays apart from a decode that was given up
-        decode.work = scope.async(currentCoroutineContext().minusKey(Job)) { runCatching { chain.proceed() } }
+        decode.work = scope.async(currentCoroutineContext().minusKey(Job)) { runCatchingUnlessCancelled { chain.proceed() } }
         return decode
     }
 
@@ -161,7 +163,7 @@ private class CutForAll(private val slice: StripSlice, private val others: suspe
         val cut = slice.cutter(input)
         val mine = cut(slice.index)
         // why: with no memory left for the others, this slice is still good, and theirs come with a decode of their own
-        runCatching { others { if (it == slice.index) mine else cut(it) } }
+        runCatchingContained { others { if (it == slice.index) mine else cut(it) } }
         return mine
     }
 }

@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.undoOnFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -101,12 +101,7 @@ public class Torrents(
     /** Opens [source], starting the engine for the first one; the caller closes it. Throws [TorrentsUnavailableException] without an engine and [TorrentsOffException] while torrents are off. */
     public suspend fun open(source: TorrentSource): OpenTorrent {
         val opened = hold(source)
-        try {
-            currentCoroutineContext().ensureActive()
-        } catch (e: CancellationException) {
-            opened.close()
-            throw e
-        }
+        undoOnFailure({ opened.close() }) { currentCoroutineContext().ensureActive() }
         return opened
     }
 

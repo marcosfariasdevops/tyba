@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.preparePost
@@ -37,7 +38,7 @@ internal fun NetworkSettings.dohBootstrap(host: String): List<IpAddress> = if (d
 
 /** [host]'s addresses from the DNS-over-HTTPS resolver at [url] (RFC 8484), IPv6 and IPv4 in turn, asked through [client]. */
 internal suspend fun dohLookup(client: HttpClient, url: String, host: String): List<IpAddress> {
-    val answers = supervisorScope { listOf(DnsType.AAAA, DnsType.A).map { type -> async { runCatching { ask(client, url, host, type) } } }.awaitAll() }
+    val answers = supervisorScope { listOf(DnsType.AAAA, DnsType.A).map { type -> async { runCatchingUnlessCancelled { ask(client, url, host, type) } } }.awaitAll() }
     val found = answers.map { it.getOrDefault(emptyList()) }
     // why: one family may fail alone, as the other platforms' resolver allows
     if (found.all { it.isEmpty() }) throw IOException("cannot resolve $host", answers.firstNotNullOfOrNull { it.exceptionOrNull() })

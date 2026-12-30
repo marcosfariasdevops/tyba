@@ -22,7 +22,7 @@ import com.frostwire.jlibtorrent.swig.error_code
 import com.frostwire.jlibtorrent.swig.libtorrent
 import com.frostwire.jlibtorrent.swig.settings_pack.bool_types
 import com.frostwire.jlibtorrent.swig.settings_pack.int_types
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -204,12 +204,12 @@ public class JlibtorrentEngine(
     /** Runs [block] on a thread that may block. */
     private suspend fun <T> files(block: suspend () -> T): T = withContext(ioDispatcher) {
         // why: the library's and the system's messages can hold a file's name, which stays out of crash reports, so only the kind of failure is kept
-        runCatching { block() }.getOrElse {
+        runCatchingContained { block() }.getOrElse {
             throw when (it) {
                 // why: a library that this device cannot load leaves torrents unusable, not the app
                 is LinkageError -> TorrentsUnavailableException()
 
-                is EngineException, is TorrentDiskException, is TorrentsUnavailableException, is CancellationException, is Error -> it
+                is EngineException, is TorrentDiskException, is TorrentsUnavailableException, is Error -> it
 
                 else -> EngineException("The torrent engine failed: ${it::class.simpleName}")
             }

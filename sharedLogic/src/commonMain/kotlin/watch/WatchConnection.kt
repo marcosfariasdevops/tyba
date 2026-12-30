@@ -11,11 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.pairingCode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.sha256
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -121,6 +120,7 @@ internal class WatchConnection(private val socket: TlsSocket) {
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun <T> deadline(millis: Long, notifyPeer: Boolean = false, block: suspend () -> T): T = supervisorScope {
         val expired = AtomicBoolean(false)
         val exchange = async { block() }
@@ -131,20 +131,20 @@ internal class WatchConnection(private val socket: TlsSocket) {
             if (notifyPeer) finish("timeout") else close()
             exchange.cancel()
         }
+        var ended = false
         try {
-            exchange.await().also { if (expired.load()) throw WatchFailure(WatchEnd.TIMEOUT) }
-        } catch (e: CancellationException) {
-            // why: an external cancellation must also unblock the exchange before the scope can finish
-            close()
-            currentCoroutineContext().ensureActive()
-            if (expired.load()) throw WatchFailure(WatchEnd.TIMEOUT)
-            throw e
-        } catch (e: IOException) {
-            if (expired.load()) throw WatchFailure(WatchEnd.TIMEOUT)
-            throw e
+            // why: a join fails only when this coroutine is cancelled, so what the exchange threw is read apart from that
+            exchange.join()
+            ended = true
         } finally {
+            // why: an external cancellation must also unblock the exchange before the scope can finish
+            if (!ended) close()
             watchdog.cancel()
         }
+        val failure = exchange.getCompletionExceptionOrNull()
+        if (failure is CancellationException) close()
+        if (expired.load() && (failure == null || failure is IOException || failure is CancellationException)) throw WatchFailure(WatchEnd.TIMEOUT)
+        exchange.await()
     }
 
     suspend fun receiveSession(timeouts: WatchTimeouts, onFrame: (JsonObject) -> Unit): WatchEnd = coroutineScope {

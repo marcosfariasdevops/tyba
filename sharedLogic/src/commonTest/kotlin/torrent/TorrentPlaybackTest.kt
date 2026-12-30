@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -177,7 +178,7 @@ class TorrentPlaybackTest {
         engine.arrived.value = 10
         val media = playback(TorrentWaits(patience = 50.milliseconds, linger = 0.seconds)).media()
         media.starving(false)
-        val reading = launch { runCatching { server.files.value.values.single().open(0L until 100L).read(50, ByteArray(10)) } }
+        val reading = launch { runCatchingExceptions { server.files.value.values.single().open(0L until 100L).read(50, ByteArray(10)) } }
         delay(200)
         assertNull(media.arrival.value.failure)
         media.starving(true)
@@ -204,7 +205,7 @@ class TorrentPlaybackTest {
         // why: only a player that waits has run out of patience
         delay(150)
         assertNull(media.arrival.value.failure)
-        val reading = launch { runCatching { server.files.value.values.single().open(0L until 100L).read(50, ByteArray(10)) } }
+        val reading = launch { runCatchingExceptions { server.files.value.values.single().open(0L until 100L).read(50, ByteArray(10)) } }
         assertIs<TorrentNobodyException>(media.arrival.first { it.failure != null }.failure)
         media.close()
         reading.cancel()

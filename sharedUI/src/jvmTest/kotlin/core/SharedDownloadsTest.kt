@@ -5,6 +5,7 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.decode.DataSource
 import coil3.fetch.FetchResult
 import coil3.fetch.ImageFetchResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,7 +35,7 @@ class SharedDownloadsTest {
     private var fetches = 0
 
     private fun TestScope.request(key: String = "page", fetch: suspend () -> FetchResult): Deferred<Result<FetchResult>> = async {
-        runCatching {
+        runCatchingUnlessCancelled {
             downloads.apply(key) {
                 fetches++
                 most = maxOf(most, ++running)
