@@ -360,6 +360,17 @@ class ToLinkRepositoryTest {
         assertEquals(4, l.list().single().work.progress, "Mihon's 10.1 is a Float")
     }
 
+    @Test fun aCountThatGoesFurtherThanTheMarksIsLinkedToo() = runTest {
+        val l = testGraph()
+        l.wait(waiting().copy(progress = 3))
+        val marks = listOf(mark("/a/2", 2.0), mark("/a/3", 3.0, finished = false))
+        addWaiting(l.db, listOf(new("one", mapOf("mal" to "7"), marks)), 1)
+        assertEquals(3, l.list().single().work.progress)
+        l.toLink.link(mapOf("w" to harbor))
+        assertEquals(setOf(1.0 to true, 2.0 to true, 3.0 to true), l.db.pendingProgress().forWork("a.ext", "h").map { it.number to it.finished }.toSet())
+        assertEquals(3, l.db.tracked().get("a.ext", "h")?.progress)
+    }
+
     @Test fun aMarkBegunGivesWayToTheOneThatFinishedTheEntry() = runTest {
         val l = testGraph()
         val ids = mapOf("mal" to "7")

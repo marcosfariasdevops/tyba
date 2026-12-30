@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import okio.Buffer
@@ -87,6 +88,8 @@ private const val MANGA = """<?xml version="1.0" encoding="UTF-8" ?>
 
 /** docs/backup.md, "Importing other apps' files": what a list of MyAnimeList holds here. */
 class MalImportTest {
+    private val TestGraph.imports: ForeignImports get() = get<ForeignImports>()
+
     private fun gzip(text: String): ByteArray = Buffer().also { out -> GzipSink(out).buffer().use { it.writeUtf8(text) } }.readByteArray()
 
     private fun read(name: String, bytes: ByteArray): ForeignLibrary {
@@ -138,6 +141,22 @@ class MalImportTest {
         val packed = gzip("x".repeat(4096))
         assertFailsWith<BackupRejected> { ungzipped(packed, maxBytes = 1024) }
         val cut = packed.copyOf(packed.size / 2)
-        assertEquals(cut.toList(), ungzipped(cut).toList(), "a damaged one is no format's")
+        assertFailsWith<IllegalArgumentException> { ungzipped(cut) }
+    }
+
+    @Test fun aListThatIsCutShortIsRefused() {
+        assertFailsWith<IllegalArgumentException> { read("list.xml", ANIME.substringBeforeLast("</anime>").encodeToByteArray()) }
+    }
+
+    @Test fun aRepeatWrittenAsAWordIsAgain() {
+        val anime = """<myanimelist version="1"><anime><series_animedb_id>1</series_animedb_id><my_status>Watching</my_status><my_rewatching>YES</my_rewatching></anime></myanimelist>"""
+        val manga = """<myanimelist><manga><manga_mangadb_id>1</manga_mangadb_id><my_status>Reading</my_status><my_rereading>Yes</my_rereading></manga><manga><manga_mangadb_id>2</manga_mangadb_id><my_status>Reading</my_status><my_rereading>NO</my_rereading></manga></myanimelist>"""
+        assertEquals(listOf(TrackStatus.REPEATING), read("a.xml", anime.encodeToByteArray()).works(ForeignKind.SERIES).map { it.work.status })
+        assertEquals(listOf(TrackStatus.REPEATING, TrackStatus.CURRENT), read("m.xml", manga.encodeToByteArray()).works(ForeignKind.COMICS).map { it.work.status })
+    }
+
+    @Test fun aScoreIsReadOnlyInTheTenPoints() {
+        val scores = listOf("7.5", "10", "45", "-1", "x").withIndex().joinToString("") { (i, score) -> "<anime><series_animedb_id>${i + 1}</series_animedb_id><my_score>$score</my_score></anime>" }
+        assertEquals(listOf(75, 100, null, null, null), read("a.xml", "<myanimelist>$scores</myanimelist>".encodeToByteArray()).works(ForeignKind.SERIES).map { it.work.score })
     }
 }
