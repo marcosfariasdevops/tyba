@@ -28,6 +28,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val SECOND = 1_000L
 private const val MINUTE = 60 * SECOND
@@ -49,7 +50,7 @@ class SubtitleTranslatorTest {
     }
 
     /** One line each [every] milliseconds, named by its place. */
-    private fun track(lines: Int, every: Long = SECOND, language: String = "en"): SubtitleText = SubtitleText("x", "video", "A video", null, language, List(lines) { TranscriptCue(it * every, (it + 1) * every, "Line $it") })
+    private fun track(lines: Int, every: Long = SECOND, language: String = "en"): SubtitleText = SubtitleText("x", "video", "A video", { null }, language, List(lines) { TranscriptCue(it * every, (it + 1) * every, "Line $it") })
 
     private suspend fun TestGraph.make(text: SubtitleText, onLines: (List<String?>) -> Unit = {}): TranslationFailure? = subtitles.translate(text, rules(), position, onLines)
 
@@ -119,6 +120,35 @@ class SubtitleTranslatorTest {
         graph.end()
     }
 
+    @Test fun aServerThatKeepsNoListIsAskedForOneLineAfterTheOther() = runTest {
+        val server = ModelServer(this) { text -> if (text.startsWith("[")) "Lines pt" else inPortuguese(text) }
+        val graph = server.graph(TranslatedField.SUBTITLE, automatic = true)
+        var lines = emptyList<String?>()
+        assertNull(graph.make(track(60)) { lines = it })
+        assertEquals(List(60) { "Line $it pt" }, lines)
+        // a few tries at lists, each shorter than the one before, and none for the rest
+        val lists = server.asked.filter { it.startsWith("[") }.map { Json.decodeFromString<List<String>>(it).size }
+        assertTrue(lists.size <= 6, "$lists")
+        assertEquals(60, server.asked.size - lists.size)
+        graph.end()
+    }
+
+    @Test fun whatThePersonDeletesMeanwhileStaysDeleted() = runTest {
+        val server = ModelServer(this)
+        val graph = server.graph(TranslatedField.SUBTITLE, automatic = true)
+        var lines = emptyList<String?>()
+        val history = graph.db.translationHistory()
+        server.reply = { text ->
+            if (server.asked.size == 2) history.clear()
+            inPortuguese(text)
+        }
+        assertNull(graph.make(track(60)) { lines = it })
+        assertTrue(lines.none { it == null })
+        assertEquals(3, server.asked.size)
+        assertEquals(emptyList(), history.page(limit = 10, offset = 0))
+        graph.end()
+    }
+
     @Test fun aServerThatDoesNotAnswerIsAskedAgainAndThenItIsSaid() = runTest {
         var down = 1
         val server = ModelServer(this) { text -> if (down-- > 0) null else inPortuguese(text) }
@@ -160,6 +190,20 @@ class SubtitleTranslatorTest {
         assertNull(graph.make(track(60, every = MINUTE)))
         // what is about to be said first, and then what was
         assertEquals((20 until 60).toList() + (0 until 20), here.texts.map { it.removePrefix("Line ").toInt() })
+        graph.end()
+    }
+
+    @Test fun thisDeviceShowsEachLineAndFollowsAJumpAtOnce() = runTest {
+        val graph = deviceGraph(TranslatedField.SUBTITLE, automatic = true, models, here)
+        val made = mutableListOf<Int>()
+        assertNull(
+            graph.make(track(60, every = MINUTE)) { lines ->
+                made += lines.count { it != null }
+                if (made.last() == 3) position.value = 40 * MINUTE
+            },
+        )
+        assertEquals((0..60).toList(), made)
+        assertEquals(listOf("Line 0", "Line 1", "Line 2", "Line 40"), here.texts.take(4))
         graph.end()
     }
 
