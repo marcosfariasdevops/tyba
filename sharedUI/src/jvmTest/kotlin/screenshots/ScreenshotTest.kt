@@ -67,10 +67,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_choose_all
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.autoloadPref
@@ -853,6 +856,19 @@ class ScreenshotTest {
 
     /** Every saved work on a phone, behind its tile. */
     @Test fun libraryAll() = listOf(false, true).forEach { dark -> shot(Width.COMPACT, dark, "library-all", ::seedCollection) { openAll() } }
+
+    /** The saved works as rows. */
+    @Test fun libraryList() = listOf(Width.COMPACT, Width.EXPANDED).forEach { w ->
+        val rows: suspend (TestGraph, Thumbs) -> Unit = { graph, thumbs ->
+            seedCollection(graph, thumbs)
+            graph.prefs.set(LayoutScreen.LIBRARY.pref, FeedDensity.LIST)
+        }
+        shot(w, true, "library-list", rows, darkOnly = true) {
+            open(s(Res.string.nav_library))
+            if (w == Width.COMPACT) clickTag("library-tile-WORKS")
+            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("tracked-row").fetchSemanticsNodes().isNotEmpty() }
+        }
+    }
 
     // why: the showcase keeps videos alone, so these shots keep some music in every way the page shows
     private suspend fun seedKeptMusic(graph: TestGraph, thumbs: Thumbs) {

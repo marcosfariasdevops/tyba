@@ -62,6 +62,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DeleteReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAheadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadSubtitleLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadSubtitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
@@ -219,6 +221,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_feed_comics
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_groups
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_history
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_library
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_library_videos
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_playlist
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_playlists
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_remote_playlist
@@ -340,6 +344,9 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_rules
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_rules_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_save_variants
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_save_variants_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_subtitle_languages
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_subtitles
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_subtitles_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_wifi
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_add_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_add_title
@@ -862,6 +869,8 @@ class Setting private constructor(
         val dlsetRemoved = add(SettingsSection.ARCHIVE, CoreRes.string.dlset_removed_title, searchOnly = CoreRes.string.dlset_removed_hint, note = CoreRes.string.settings_shows_once_removed, scope = RemovedDownloadsPref.scope)
         val dlsetQuality = add(SettingsSection.MANUAL, CoreRes.string.dlset_quality, CoreRes.string.dlset_quality_hint, pref = DownloadQualityPref)
         val dlsetSaveVariants = add(SettingsSection.MANUAL, CoreRes.string.dlset_save_variants, CoreRes.string.dlset_save_variants_hint, pref = SaveThumbnailVariantsPref)
+        val dlsetSubtitles = add(SettingsSection.DOWNLOAD_SUBTITLES, CoreRes.string.dlset_subtitles, CoreRes.string.dlset_subtitles_hint, pref = DownloadSubtitlesPref)
+        val dlsetSubtitleLanguages = add(SettingsSection.DOWNLOAD_SUBTITLES, CoreRes.string.dlset_subtitle_languages, pref = DownloadSubtitleLanguagesPref)
         val dlsetAhead = add(SettingsSection.CHAPTERS, CoreRes.string.dlset_ahead, CoreRes.string.dlset_ahead_hint, pref = DownloadAheadPref)
         val dlsetDeleteRead = add(SettingsSection.CHAPTERS, CoreRes.string.dlset_delete_read, CoreRes.string.dlset_delete_read_hint, pref = DeleteReadPref)
         val dlsetLocation = add(SettingsSection.LOCATION, CoreRes.string.dlset_location, scope = DownloadLocationPref.scope)
@@ -928,6 +937,8 @@ class Setting private constructor(
         val appearanceScreenGroups = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_groups, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.GROUPS.pref.scope)
         val appearanceScreenSeries = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_series, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.SERIES.pref.scope)
         val appearanceScreenSearch = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_search, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.SEARCH.pref.scope)
+        val appearanceScreenLibrary = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_library, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.LIBRARY.pref.scope)
+        val appearanceScreenLibraryVideos = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_library_videos, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.LIBRARY_VIDEOS.pref.scope)
 
         val a11yAnimations = add(SettingsSection.ACCESSIBILITY, CoreRes.string.a11y_animations, CoreRes.string.a11y_animations_hint, pref = AnimationsPref)
         val a11yCcCc = add(SettingsSection.ACCESSIBILITY, CoreRes.string.a11y_cc_cc, searchOnly = CoreRes.string.a11y_cc_cc_hint, scope = ColorCorrectionPref.scope)

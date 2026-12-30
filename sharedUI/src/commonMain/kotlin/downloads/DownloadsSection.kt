@@ -133,6 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.viewIcon
@@ -210,13 +211,16 @@ internal fun DownloadsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         viewModel::search,
         viewModel::sortBy,
         viewModel::select,
-        RowEvents(viewModel::pause, viewModel::resume, viewModel::cancel, viewModel::pin, viewModel::askDelete, viewModel.menu),
+        RowEvents(viewModel::pause, viewModel::resume, viewModel::cancel, viewModel::pin, viewModel::askDelete, viewModel::askSubtitles, viewModel.menu),
         SeriesEvents(viewModel::pauseAll, viewModel::resumeAll, viewModel::cancelAll, viewModel::readRows, viewModel::askRead, viewModel::askAll),
         DialogEvents(viewModel::dismissDelete, viewModel::delete, viewModel::dismissRead, viewModel::deleteRead, viewModel::dismissAll, viewModel::deleteAll),
         viewModel::setDensity,
         viewModel::turnSfwOff,
     )
     DownloadsContent(state, viewModel.query, viewModel.filters, events, onPlay, width, bar)
+    val pick by viewModel.subtitlePick.collectAsStateWithLifecycle()
+    val saved by viewModel.subtitlesSaved.collectAsStateWithLifecycle()
+    SubtitlesDialog(pick, saved, SubtitleEvents(viewModel::pickSubtitle, viewModel::fetchSubtitles, viewModel::dismissSubtitles, viewModel::subtitlesSavedShown))
 }
 
 /** What a download row asks of its ViewModel; each is one of [DownloadsViewModel]'s functions. */
@@ -226,6 +230,7 @@ internal class RowEvents(
     val onCancel: (DownloadEntry) -> Unit,
     val onPin: (DownloadEntry, Boolean) -> Unit,
     val onAskDelete: (DownloadEntry) -> Unit,
+    val onSubtitles: (DownloadEntry, Boolean) -> Unit,
     val menu: ItemMenuEvents,
 )
 
@@ -692,6 +697,7 @@ private fun DownloadEntryItem(e: DownloadEntry, shown: MediaItemUi?, layout: Gri
     val audio = stringResource(Res.string.downloads_audio)
     val problem = e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING
     val row = rowActions(e)
+    val blurred = rememberVisibility(item) == ContentVisibility.BLUR
 
     MediaEntry(
         ui,
@@ -706,8 +712,8 @@ private fun DownloadEntryItem(e: DownloadEntry, shown: MediaItemUi?, layout: Gri
         statusColor = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         progress = if (done || problem) null else fraction,
         indeterminate = e.status == DownloadStatus.RUNNING && fraction == null,
-        actions = row.menu.map { rowAction(it, e, events) },
-        primary = row.primary?.let { rowAction(it, e, events) },
+        actions = row.menu.map { rowAction(it, e, events, blurred) },
+        primary = row.primary?.let { rowAction(it, e, events, blurred) },
         // why: queueing needs the file
         queueActions = done,
     )

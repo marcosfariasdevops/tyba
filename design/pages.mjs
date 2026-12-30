@@ -16,6 +16,7 @@ import { suggestions } from "./screens/suggestions.mjs";
 import { upcoming } from "./screens/upcoming.mjs";
 import { status } from "./screens/status.mjs";
 import { lists } from "./screens/lists.mjs";
+import { libraryLayout } from "./screens/library-layout.mjs";
 import { missingPicks } from "./screens/missing-picks.mjs";
 import { extensionUses } from "./screens/extension-uses.mjs";
 import { aiSettings } from "./screens/ai-settings.mjs";
@@ -44,6 +45,7 @@ export const pages = [
   ["Same-work suggestions", suggestions],
   ["Status", status],
   ["Lists", lists],
+  ["Library layout", libraryLayout],
   ["Missing picks of a saved view", missingPicks],
   ["What an extension uses", extensionUses],
   ["AI settings", aiSettings],

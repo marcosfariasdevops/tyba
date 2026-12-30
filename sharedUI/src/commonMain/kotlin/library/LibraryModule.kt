@@ -11,7 +11,7 @@ val libraryModule: Module = module {
     single { KeptMediaUseCase(get(), get(), get(), get(), get(DefaultDispatcher)) }
     viewModelOf(::LibraryViewModel)
     viewModelOf(::SuggestionsViewModel)
-    viewModel { TelegramPageViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
+    viewModel { TelegramPageViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
     // why: the page takes the type of media it is of, which Library passes as a Koin parameter
     viewModel { params -> MediaPageViewModel(params.get(), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
 }
