@@ -82,7 +82,7 @@ class DesktopDownloadHostTest {
     // why: FFmpeg 7.1.1 and later refuse an HLS segment not named as media, which the player takes (#2400)
     @Test fun aPlaylistRefusedForItsSegmentNamesIsReadWithoutThatCheck() = runBlocking {
         val dir = createTempDirectory("ffmpeg").toFile().also { it.deleteOnExit() }
-        val probe = script(dir, "probe", "case \"$*\" in *-extension_picky*) printf '[STREAM]\\nindex=0\\ncodec_type=video\\n[/STREAM]\\n';; *) echo 'URL x0.jpg is not in allowed_segment_extensions' >&2; exit 1;; esac")
+        val probe = script(dir, "probe", "case \"$*\" in *-extension_picky*) printf '[STREAM]\\nindex=0\\ncodec_type=video\\n[/STREAM]\\n';; *) echo 'mismatches allowed extensions in url x0.jpg' >&2; printf '%03000d' 0 >&2; exit 1;; esac")
         val ffmpeg = script(dir, "ffmpeg", "printf '%s\\n' \"$@\" > '${dir.path}/args'")
         val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg.path, probe.path, threads.dispatcher)
         host.manifests.fetch("https://h.example/m.m3u8", emptyMap(), null, false, File(dir, "o.mkv").toOkioPath()) {}
