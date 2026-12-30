@@ -42,8 +42,8 @@ internal data class ForeignPlaylist(val name: String, val items: List<ForeignLis
 /** A playlist of someone else that the user kept there: only its [link], since its items stay with its source. */
 internal data class ForeignBookmark(val link: ForeignLink, val name: String)
 
-/** [item] was last opened at [atMillis]. */
-internal data class ForeignWatch(val item: ForeignItem, val atMillis: Long)
+/** [item] was last opened at [atMillis]; null when the file only says in which order, the last opened first. */
+internal data class ForeignWatch(val item: ForeignItem, val atMillis: Long?)
 
 /**
  * How far [item] was watched. [finished] null: told by the position and the length. [atMillis] null: the file does not say when, and the
@@ -68,9 +68,11 @@ internal class ForeignLibrary(
     progress: List<ForeignProgress> = emptyList(),
     val bookmarks: List<ForeignBookmark> = emptyList(),
     val unreadable: Int = 0,
+    /** What is to play next, in that order. */
+    val queue: List<ForeignItem> = emptyList(),
 ) {
     val subscriptions: List<ForeignChannel> = subscriptions.distinctBy { it.link.identity }
-    val history: List<ForeignWatch> = history.sortedByDescending { it.atMillis }.distinctBy { it.item.link.identity }
+    val history: List<ForeignWatch> = history.sortedByDescending { it.atMillis ?: Long.MIN_VALUE }.distinctBy { it.item.link.identity }
     val progress: List<ForeignProgress> = progress.sortedByDescending { it.atMillis ?: Long.MIN_VALUE }.distinctBy { it.item.link.identity }
 
     private fun items(kind: ForeignKind): List<ForeignItem> = when (kind) {
@@ -78,6 +80,7 @@ internal class ForeignLibrary(
         ForeignKind.PLAYLISTS -> playlists.flatMap { list -> list.items.map { it.item } }
         ForeignKind.HISTORY -> history.map { it.item }
         ForeignKind.PROGRESS -> progress.map { it.item }
+        ForeignKind.QUEUE -> queue
     }
 
     fun entries(kind: ForeignKind): List<ForeignEntry> = if (kind == ForeignKind.SUBSCRIPTIONS) {

@@ -189,6 +189,10 @@ public interface HistoryDao {
     @Query("SELECT DISTINCT source FROM history")
     public suspend fun sources(): List<String>
 
+    /** The time of the row opened longest ago; null when there is none. */
+    @Query("SELECT MIN(lastWatchedAtMillis) FROM history")
+    public suspend fun oldest(): Long?
+
     @Query("DELETE FROM history WHERE source = :source AND lastWatchedAtMillis < :before")
     public suspend fun deleteOlderThan(source: String, before: Long): Int
 

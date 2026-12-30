@@ -55,6 +55,10 @@
         <item quantity="one">%1$d started item</item>
         <item quantity="other">%1$d started items</item>
     </plurals>
+    <plurals name="import_queued">
+        <item quantity="one">%1$d queued item</item>
+        <item quantity="other">%1$d queued items</item>
+    </plurals>
     <plurals name="import_entries">
         <item quantity="one">%1$d entry</item>
         <item quantity="other">%1$d entries</item>

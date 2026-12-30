@@ -53,9 +53,9 @@ internal fun readFreeTube(text: String): ForeignLibrary {
     return ForeignLibrary(followed.subscriptions, followed.groups, playlists.filter { it.items.isNotEmpty() }, history, progress, unreadable = unreadable)
 }
 
-private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+internal fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() }
+internal fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() }
 
 private fun JsonObject.millis(key: String): Long? = number(key)?.toLong()?.takeIf { it > 0 }
 

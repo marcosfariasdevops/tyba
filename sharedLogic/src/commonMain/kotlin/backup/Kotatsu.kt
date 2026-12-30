@@ -5,7 +5,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -46,7 +45,7 @@ internal fun readKotatsu(file: ImportFile): WorksBackup {
     }
     val categories = file.rows(CATEGORIES).sortedBy { it.long("sort_key") ?: 0 }.mapNotNull { row ->
         val id = row.long("category_id")
-        val title = row.text("title")
+        val title = row.filled("title")
         if (id == null || title == null) null else MCategory(title, id)
     }
     return WorksBackup(ForeignApp.KOTATSU, works, categories, sources.values.toList())
@@ -58,13 +57,13 @@ private class Favourite(val id: Long, val link: String, val title: String, val c
 private fun favouriteOf(row: JsonObject): Favourite? {
     val manga = row["manga"] as? JsonObject ?: return null
     val id = manga.long("id") ?: row.long("manga_id") ?: return null
-    val link = manga.text("public_url") ?: manga.text("url") ?: return null
+    val link = manga.filled("public_url") ?: manga.filled("url") ?: return null
     return Favourite(
         id,
         link,
-        manga.text("title").orEmpty(),
-        webAddress(manga.text("large_cover_url")) ?: webAddress(manga.text("cover_url")),
-        manga.text("source") ?: ForeignApp.KOTATSU.label,
+        manga.filled("title").orEmpty(),
+        webAddress(manga.filled("large_cover_url")) ?: webAddress(manga.filled("cover_url")),
+        manga.filled("source") ?: ForeignApp.KOTATSU.label,
         row.long("category_id"),
         row.long("created_at")?.takeIf { it > 0 },
     )
@@ -92,6 +91,6 @@ private fun ImportFile.rows(name: String): List<JsonObject> {
     return rows.mapNotNull { it as? JsonObject }.filter { (it.long("deleted_at") ?: 0) <= 0 }
 }
 
-private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.ifEmpty { null }
+private fun JsonObject.filled(key: String): String? = text(key)?.trim()?.ifEmpty { null }
 
 private fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.longOrNull
