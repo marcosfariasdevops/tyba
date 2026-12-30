@@ -264,7 +264,7 @@ private fun PageBar(bar: SectionBar, wide: Boolean, state: ToLinkUiState, events
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SelectionTopBar(selected: Set<String>, wide: Boolean, events: ToLinkEvents) = TopAppBar(
-    title = { Text(stringResource(CoreRes.string.series_selected, selected.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    title = { Text(pluralStringResource(CoreRes.plurals.series_selected, selected.size, selected.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     navigationIcon = { IconAction(Icons.Default.Close, stringResource(CoreRes.string.series_selection_clear), events.clear) },
     actions = {
         IconAction(Icons.Default.SelectAll, stringResource(Res.string.to_link_select_found), events.selectFound)
