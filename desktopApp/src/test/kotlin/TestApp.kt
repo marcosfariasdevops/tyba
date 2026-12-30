@@ -46,6 +46,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLangu
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceSpeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
@@ -126,6 +128,8 @@ internal fun desktopTestAppModule(
             single<TranslationUsage> { graph.get() }
             single<AiAssistant> { graph.get() }
             single<MetadataTranslator> { graph.get() }
+            single<VoiceModels> { graph.get() }
+            single<VoiceTyping> { graph.get() }
             single { graph.watchTogether }
             single { graph.workReader }
             single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }

@@ -13,7 +13,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
@@ -165,7 +165,7 @@ fun BookNoteEditor(
         modifier = modifier,
         title = { Text(stringResource(if (highlight.note == null) ReaderRes.string.book_note_add else ReaderRes.string.book_note_edit)) },
         text = {
-            OutlinedTextField(
+            VoiceTextField(
                 value = draft,
                 onValueChange = { draft = it },
                 modifier = Modifier.fillMaxWidth(),

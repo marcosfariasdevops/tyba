@@ -1,0 +1,30 @@
+<resources>
+    <string name="voice_typing">Digitação por voz</string>
+    <string name="voice_typing_hint">Um microfone nos campos de texto. Sua voz nunca sai deste aparelho.</string>
+    <string name="voice_dictate">Ditar</string>
+    <string name="voice_stop">Parar de ditar</string>
+    <string name="voice_listening">Ouvindo</string>
+    <string name="voice_finishing">Terminando</string>
+    <string name="voice_speak_in">Falar em</string>
+    <string name="voice_ask_title">Ditar neste aparelho?</string>
+    <string name="voice_ask_text">Um download de %1$s, feito uma vez só, para %2$s. Sua voz nunca sai deste aparelho.</string>
+    <string name="voice_ask_metered">Esta conexão é limitada.</string>
+    <string name="voice_downloading">Baixando a digitação por voz · %1$s de %2$s MB</string>
+    <string name="voice_downloading_cancel">Cancelar o download</string>
+    <string name="voice_metered">A conexão é limitada</string>
+    <string name="voice_metered_do">Baixar mesmo assim</string>
+    <string name="voice_stopped">O download parou</string>
+    <string name="voice_mismatch">O arquivo não é o esperado, então foi apagado</string>
+    <string name="voice_mismatch_do">Baixar de novo</string>
+    <string name="voice_storage">Não foi possível salvar os arquivos</string>
+    <string name="voice_not_allowed">O Tyba não pode usar o microfone</string>
+    <string name="voice_not_allowed_text">Permita nas configurações do sistema e toque no microfone de novo.</string>
+    <string name="voice_not_now">Agora não</string>
+    <string name="voice_open_settings">Abrir configurações</string>
+    <string name="voice_no_microphone">Este aparelho não tem microfone</string>
+    <string name="voice_microphone">O microfone parou</string>
+    <string name="voice_recognition">Não foi possível escrever o que você disse</string>
+    <string name="voice_list_more">%1$s, %2$s</string>
+    <string name="voice_list_last">%1$s e %2$s</string>
+    <string name="voice_megabytes">%1$s MB</string>
+</resources>

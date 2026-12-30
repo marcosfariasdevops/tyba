@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelImport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.languageCode
 import kotlinx.coroutines.flow.Flow
 import okio.Source
 
@@ -53,7 +56,7 @@ public data class DeviceLanguagesState(
     public val metered: Boolean = false,
 ) {
     /** The language of [tag], whatever its region or script; null when it is not one of the [languages]. */
-    public operator fun get(tag: String): DeviceLanguage? = modelLanguage(tag).let { code -> languages.firstOrNull { it.code == code } }
+    public operator fun get(tag: String): DeviceLanguage? = languageCode(tag).let { code -> languages.firstOrNull { it.code == code } }
 }
 
 /**

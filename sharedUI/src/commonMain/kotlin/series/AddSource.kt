@@ -18,7 +18,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,12 +66,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalVoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoicePanel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dialogFits
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberQueryState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSpokenField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.searchTrailing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHiddenSourced
@@ -88,7 +92,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_add_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_add_type_only
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.work_sources_all
 import org.jetbrains.compose.resources.stringResource
 
@@ -157,21 +160,25 @@ internal fun AddSourceDialog(work: SoughtWork, search: SearchSession, installed:
 @Composable
 private fun SourceSearchField(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier, color: Color) {
     val focus = LocalFocusManager.current
-    Surface(modifier.fillMaxWidth(), SearchBarDefaults.inputFieldShape, color) {
-        SearchBarDefaults.InputField(
-            query = query,
-            onQueryChange = onQuery,
-            onSearch = {
-                focus.clearFocus()
-                onSearch()
-            },
-            expanded = false,
-            onExpandedChange = {},
-            modifier = Modifier.fillMaxWidth().testTag("add-source-search"),
-            placeholder = { SearchHint(stringResource(Res.string.work_add_search)) },
-            leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-            trailingIcon = if (query.isEmpty()) null else ({ IconAction(Icons.Default.Clear, stringResource(CoreRes.string.search_clear), { onQuery("") }, tint = MaterialTheme.colorScheme.onSurfaceVariant) }),
-        )
+    val text = rememberQueryState({ query }, onQuery)
+    val voice = rememberSpokenField(text)
+    Column(modifier) {
+        Surface(Modifier.fillMaxWidth(), SearchBarDefaults.inputFieldShape, color) {
+            SearchBarDefaults.InputField(
+                state = text,
+                onSearch = {
+                    focus.clearFocus()
+                    onSearch()
+                },
+                expanded = false,
+                onExpandedChange = {},
+                modifier = Modifier.fillMaxWidth().testTag("add-source-search"),
+                placeholder = { SearchHint(stringResource(Res.string.work_add_search)) },
+                leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                trailingIcon = searchTrailing(voice, LocalVoiceTyping.current != null, query, { onQuery("") }),
+            )
+        }
+        VoicePanel(voice, Modifier.padding(top = Spacing.sm))
     }
 }
 

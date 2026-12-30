@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiAnswer

@@ -128,6 +128,15 @@ public fun useTinyTranslate(client: TinyTranslateClient) {
     appTinyTranslate = client
 }
 
+/** The speech recognition library, which [useTinyAsr] sets. */
+internal lateinit var appTinyAsr: TinyAsrClient
+    private set
+
+/** Gives the app [client], for the Swift shell, before it asks for a screen. */
+public fun useTinyAsr(client: TinyAsrClient) {
+    appTinyAsr = client
+}
+
 /** A `tyba://` link that another app or the system's camera opened, for the Swift shell. */
 public fun openLink(link: String): Unit = links.open(link, scanned = false)
 

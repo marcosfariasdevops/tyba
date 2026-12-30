@@ -1,0 +1,27 @@
+<resources>
+    <string name="voice_languages">语言</string>
+    <string name="voice_add">添加语言</string>
+    <string name="voice_app_language">应用的语言</string>
+    <string name="voice_start_in">起始语言</string>
+    <string name="voice_fields">文本框</string>
+    <string name="voice_on">开启</string>
+    <string name="voice_progress">%1$s / %2$s MB</string>
+    <string name="voice_cancel">取消%1$s</string>
+    <string name="voice_remove">移除%1$s</string>
+    <string name="voice_remove_ask">移除%1$s？</string>
+    <string name="voice_remove_text">可释放 %1$s。之后可以重新下载。</string>
+    <string name="voice_import">从文件导入</string>
+    <string name="voice_import_hint">选择从 Tyba 发布页面保存的文件</string>
+    <string name="voice_importing">正在检查文件</string>
+    <string name="voice_import_mismatch">该文件不属于这些语言</string>
+    <string name="voice_import_mismatch_text">文件未保留。请选择 Tyba 发布页面上的原始压缩文件。</string>
+    <string name="voice_import_storage_text">请检查此设备是否有足够空间。</string>
+    <string name="voice_import_unread">无法读取该文件</string>
+    <string name="voice_import_unread_text">请重新选择。</string>
+    <string name="voice_gap_title">还需要一个文件</string>
+    <string name="voice_gap_detector">还需导入 %1$s，所有语言都需要它。</string>
+    <string name="voice_gap_language">%1$s 已就绪。请再导入一种语言的文件。</string>
+    <plurals name="voice_add_hint">
+        <item quantity="other">%1$d 种可用，每组 %2$s 至 %3$s MB</item>
+    </plurals>
+</resources>

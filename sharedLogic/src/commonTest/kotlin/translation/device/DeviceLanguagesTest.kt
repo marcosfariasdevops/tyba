@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelImport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiMeteredPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderDraft

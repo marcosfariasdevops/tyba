@@ -8,11 +8,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExpandedFullScreenSearchBar
@@ -33,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.InputMode
@@ -55,15 +51,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalVoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OfferIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OfferRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchOffers
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchTopBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchVoicePanel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberQueryState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSpokenField
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.searchTrailing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_go_to_source
@@ -72,7 +73,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_open_source
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_search_within
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_suggestion_search
 import kotlinx.coroutines.launch
@@ -122,6 +122,7 @@ internal fun BrowseSearchBar(
         if (!expanded && it.isNotEmpty()) expand()
         onQuery(it)
     }
+    val voice = rememberSpokenField(text, floats = !expanded)
     // why: opening offers past searches and suggestions for the text; closing without a search puts the field back to the results on screen
     DisposableEffect(expanded) {
         if (expanded) {
@@ -164,18 +165,11 @@ internal fun BrowseSearchBar(
                     Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            trailingIcon = if (session.query.isEmpty()) {
-                null
-            } else {
-                (
-                    {
-                        IconAction(Icons.Default.Clear, stringResource(CoreRes.string.search_clear), { session.clear(keepOffers = expanded) }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    )
-            },
+            trailingIcon = searchTrailing(voice, LocalVoiceTyping.current != null, session.query, { session.clear(keepOffers = expanded) }, onSpeak = expand),
         )
     }
     val panel: @Composable ColumnScope.() -> Unit = {
+        SearchVoicePanel(voice)
         SearchOffers(offered, session.highlighted - first.size, submit, session::forget) { SearchPlaceRows(places, session.query.trim(), first, session.highlighted, enter = !fullScreen && LocalDesktop.current) }
     }
     val chrome = if (LocalShell.current.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
@@ -185,36 +179,6 @@ internal fun BrowseSearchBar(
     } else {
         DockedSearchView(state, inputField, panel)
     }
-}
-
-/**
- * The field's text as Material keeps it: what the user types goes to [onTyped], and [query] is written into it only where the app changed it
- * on its own, or made something else of the typed text. Its own echo is never written back, which would undo a key typed since.
- */
-@Composable
-private fun rememberQueryState(query: () -> String, onTyped: (String) -> Unit): TextFieldState {
-    val state = remember { TextFieldState(query()) }
-    val read by rememberUpdatedState(query)
-    val typed by rememberUpdatedState(onTyped)
-    LaunchedEffect(state) {
-        // why: the query both sides last agreed on; only a value other than it is news
-        var known = state.text.toString()
-        launch {
-            snapshotFlow { read() }.collect {
-                if (it != known) {
-                    known = it
-                    state.setTextAndPlaceCursorAtEnd(it)
-                }
-            }
-        }
-        snapshotFlow { state.text.toString() }.collect { text ->
-            if (text == known) return@collect
-            typed(text)
-            known = read()
-            if (known != text && state.text.toString() == text) state.setTextAndPlaceCursorAtEnd(known)
-        }
-    }
-    return state
 }
 
 /** How a press opens the search: the field's [interactions] and the [modifier] that keeps it from taking a focus nobody asked for. */

@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelImport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import okio.Path

@@ -7,11 +7,11 @@ import java.nio.file.Paths;
 import java.util.stream.Stream;
 
 /**
- * Loads the translation library into Java the way the app does: sh scripts/package/translation.sh check &lt;folder with it somewhere
+ * Loads the translation library into Java the way the app does: sh scripts/package/device-library.sh translation check &lt;folder with it somewhere
  * inside&gt; [&lt;models&gt;]. Fails when it does not load, when it takes a file that is no model, or, with the folder of
- * `translation.sh models`, when it does not translate.
+ * `device-library.sh translation models`, when it does not translate.
  */
-// why: only what Android 11 has too, since the translation-library workflow also runs it there
+// why: only what Android 11 has too, since the device-libraries workflow also runs it there
 public class TranslationSmoke {
     public static void main(String[] args) throws Exception {
         Path given = Paths.get(args[0]).toAbsolutePath();

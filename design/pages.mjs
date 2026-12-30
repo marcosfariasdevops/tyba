@@ -21,6 +21,7 @@ import { extensionUses } from "./screens/extension-uses.mjs";
 import { aiSettings } from "./screens/ai-settings.mjs";
 import { aiHistory } from "./screens/ai-history.mjs";
 import { aiContent } from "./screens/ai-content.mjs";
+import { voice } from "./screens/voice.mjs";
 import { aiChoose } from "./screens/ai-choose.mjs";
 import { aiDevice } from "./screens/ai-device.mjs";
 import { aiComponents, aiFuture } from "./screens/ai-more.mjs";
@@ -50,6 +51,7 @@ export const pages = [
   ["AI translation in content", aiContent],
   ["AI on this device", aiDevice],
   ["AI for each kind of text", aiChoose],
+  ["Voice typing", voice],
   ["AI components", aiComponents],
   ["AI future concepts", aiFuture],
   ["AI settings, light", aiSettings, "light"],

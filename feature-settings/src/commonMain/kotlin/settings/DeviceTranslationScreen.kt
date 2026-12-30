@@ -70,10 +70,10 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_unused
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_unused_do
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_unused_text
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_retry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguagesState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.ModelDownload
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DownloadLanguageDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FIRST_DEVICE_LANGUAGE

@@ -14,9 +14,14 @@ import org.gradle.process.ExecOperations
 import org.gradle.work.DisableCachingByDefault
 import javax.inject.Inject
 
-/** Builds the translation library of [crate] (ADR 0031) for [target], `desktop` or `android`, into [into] with [script]. It needs Rust, and Android's needs the NDK. */
+/**
+ * Builds [library], `translation` (ADR 0031) or `speech` (ADR 0032), from its [crate] for [target], `desktop` or `android`, into [into] with [script]. It needs
+ * Rust, and Android's needs the NDK.
+ */
 @DisableCachingByDefault(because = "the machine's linker and C library are part of the result")
-abstract class BuildTranslationLibrary : DefaultTask() {
+abstract class BuildDeviceLibrary : DefaultTask() {
+    @get:Input abstract val library: Property<String>
+
     @get:Input abstract val target: Property<String>
 
     @get:InputDirectory
@@ -39,7 +44,7 @@ abstract class BuildTranslationLibrary : DefaultTask() {
         exec.exec {
             androidSdk.orNull?.let { environment("ANDROID_HOME", it.asFile.path) }
             // why: the sh of Git for Windows takes forward slashes
-            commandLine("sh", script.get().asFile.invariantSeparatorsPath, target.get(), into.get().asFile.invariantSeparatorsPath)
+            commandLine("sh", script.get().asFile.invariantSeparatorsPath, library.get(), target.get(), into.get().asFile.invariantSeparatorsPath)
         }
     }
 }

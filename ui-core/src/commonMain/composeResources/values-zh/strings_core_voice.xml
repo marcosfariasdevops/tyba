@@ -1,0 +1,30 @@
+<resources>
+    <string name="voice_typing">语音输入</string>
+    <string name="voice_typing_hint">在文本框中显示麦克风。你的声音不会离开此设备。</string>
+    <string name="voice_dictate">听写</string>
+    <string name="voice_stop">停止听写</string>
+    <string name="voice_listening">正在聆听</string>
+    <string name="voice_finishing">即将完成</string>
+    <string name="voice_speak_in">说话语言</string>
+    <string name="voice_ask_title">在此设备上听写？</string>
+    <string name="voice_ask_text">需要下载一次 %1$s，用于%2$s。你的声音不会离开此设备。</string>
+    <string name="voice_ask_metered">此连接按流量计费。</string>
+    <string name="voice_downloading">正在下载语音输入 · %1$s / %2$s MB</string>
+    <string name="voice_downloading_cancel">取消下载</string>
+    <string name="voice_metered">此连接按流量计费</string>
+    <string name="voice_metered_do">仍然下载</string>
+    <string name="voice_stopped">下载已停止</string>
+    <string name="voice_mismatch">文件与预期不符，已删除</string>
+    <string name="voice_mismatch_do">重新下载</string>
+    <string name="voice_storage">无法保存文件</string>
+    <string name="voice_not_allowed">Tyba 无法使用麦克风</string>
+    <string name="voice_not_allowed_text">请在系统设置中允许使用，然后再次点按麦克风。</string>
+    <string name="voice_not_now">暂不</string>
+    <string name="voice_open_settings">打开设置</string>
+    <string name="voice_no_microphone">此设备没有麦克风</string>
+    <string name="voice_microphone">麦克风已停止</string>
+    <string name="voice_recognition">无法写下你说的话</string>
+    <string name="voice_list_more">%1$s、%2$s</string>
+    <string name="voice_list_last">%1$s和%2$s</string>
+    <string name="voice_megabytes">%1$s MB</string>
+</resources>

@@ -28,13 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UNKNOWN_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.DeviceNeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DEVICE_PROVIDER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguagesState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.ModelDownload
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_device
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_device_download_metered

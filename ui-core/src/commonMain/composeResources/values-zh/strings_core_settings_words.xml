@@ -78,6 +78,7 @@
     <string name="settings_words_refresh_battery">Doze、电池优化、省电模式、受限、延迟</string>
     <string name="settings_words_ai">AI、人工智能、LLM、Ollama、机器翻译</string>
     <string name="settings_words_health">健康 状态 慢 限速 请求 错误 拒绝</string>
+    <string name="settings_words_voice">听写, 口述, 语音转文字, 语音识别, 麦克风, 键盘, TinyASR</string>
     <string name="settings_words_first_steps_hints">提示、帮助、气泡</string>
     <string name="settings_words_download_subtitles">下载、字幕、语言、离线</string>
 </resources>

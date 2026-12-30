@@ -1,0 +1,23 @@
+# The translation library (docs/translation.md) and the speech recognition library (docs/speech-recognition.md) as one, for the iOS app.
+# scripts/package/device-library.sh builds it.
+[package]
+name = "tybadevice"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+tybatranslation = { path = "../translation" }
+tybaspeech = { path = "../speech" }
+
+# why: as in the two crates, whose own profiles count only where they are built alone
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "unwind"

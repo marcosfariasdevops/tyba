@@ -54,9 +54,12 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_until
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_where
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_where_hint
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_list
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.voice_fields
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.voice_on
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistorySummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTypingPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
@@ -73,6 +76,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.translatorName
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_provider
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_off
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -80,13 +86,14 @@ import org.jetbrains.compose.resources.stringResource
 internal class TranslationModels(
     val provider: @Composable () -> TranslationProviderViewModel,
     val hub: @Composable () -> TranslationHubViewModel,
+    val voice: @Composable () -> VoiceTypingViewModel,
     val device: @Composable () -> DeviceTranslationViewModel,
 )
 
 internal val LocalTranslationModels = staticCompositionLocalOf<TranslationModels> { error("Missing translation settings") }
 
 /** The pages AI opens in place; [FIRST_PROVIDER] is [PROVIDER] on the form of the first one, of the kind the person picked, and [FIRST_DEVICE] is [DEVICE] as the first one. */
-internal enum class AiPage { OPTIONS, SOURCES, PROVIDER, FIRST_PROVIDER, DEVICE, FIRST_DEVICE, USAGE, PRIVACY, LANGUAGES }
+internal enum class AiPage { OPTIONS, SOURCES, PROVIDER, FIRST_PROVIDER, DEVICE, FIRST_DEVICE, USAGE, PRIVACY, LANGUAGES, VOICE }
 
 /** Content & languages › Titles and descriptions: what AI does with them, on the row that opens its category. */
 @Composable
@@ -101,9 +108,28 @@ internal fun TranslationLink(model: SettingsModel, open: () -> Unit) {
     NavRow(Setting.aiEntry, hint, open)
 }
 
-/** Settings › Artificial intelligence (docs/ui.md): the switch, and under it what AI does while it is off, where to start while there is no provider, or its pages. */
+/** Settings › Artificial intelligence (docs/ui.md): what translates, then what writes down speech, which needs none of it. */
 @Composable
 internal fun AiSection(model: SettingsModel) {
+    TranslationSection(model)
+    VoiceSection(model)
+}
+
+/** Opens the page of voice typing, whether AI is on or not; nothing where this device cannot write down speech. */
+@Composable
+private fun VoiceSection(model: SettingsModel) {
+    val available by LocalTranslationModels.current.voice().available.collectAsStateWithLifecycle()
+    HoldLanding(available == null)
+    if (available != true) return
+    val on = rememberPref(model.prefs, VoiceTypingPref)
+    val show = rememberOpenPage()
+    SectionHeader(stringResource(SettingsRes.string.voice_fields), GroupInset)
+    SettingsGroup { NavRow(Setting.voiceTyping, stringResource(if (on.value) SettingsRes.string.voice_on else CoreRes.string.common_off)) { show(AiPage.VOICE) } }
+}
+
+/** The switch, and under it what AI does while it is off, where to start while there is no provider, or its pages. */
+@Composable
+private fun TranslationSection(model: SettingsModel) {
     val state by LocalTranslationModels.current.hub().state.collectAsStateWithLifecycle()
     val enabled = rememberPref(model.prefs, AiEnabledPref)
     OpenHitPage(options = enabled.value && state?.providers?.isNotEmpty() == true)

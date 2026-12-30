@@ -26,13 +26,14 @@ What Tyba runs on, how each build is made, and how the interface differs between
 - Version: the packaging scripts and the release pipeline pass the release version (`-PappVersion`); every other build, `:desktopApp:run` included, shows `0.0.0-dev` in Settings > About & diagnostics.
 - Releases are tagged and built on GitHub, not locally: `.github/workflows/tag-release.yml`, started on `master`, waits until `ci.yml` passed on the commit, shows the next version and its notes, waits for the owner to approve them in the `release` environment (Settings > Environments; the run stops when it has no required reviewer, and "Prevent self-review" stays off, since the owner's account starts the run) and tags the commit. The `v*` tag runs `.github/workflows/release.yml` and attaches every package to the tag's GitHub release; the signed extension repo comes from `tyba-official-extensions`' own release the same way.
 - Android baseline profile: regenerate it with `./gradlew :androidApp:generateBaselineProfile` (Gradle managed device `pixel6Api34`, needs KVM; add `-Pandroid.testoptions.manageddevices.emulator.gpu=guest` where the emulator crashes on start, as in a VM) and commit `androidApp/src/release/generated/baselineProfiles/`. The emulator has an empty library, so `androidApp/src/main/baseline-prof.txt` adds all of `sharedui` by hand. Measure it with `./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest`.
-- The model files of on-device translation are a pre-release of their own, `translation-models-1`, so it is never taken for a version of the app. `translation-models.yml` publishes them with `scripts/release/translation-models.sh` when the pinned files change (`sharedLogic/src/commonMain/kotlin/translation/device/ModelManifest.kt`); a published file is never replaced.
+- The model files of on-device translation are a pre-release of their own, `translation-models-1`, so it is never taken for a version of the app. `translation-models.yml` publishes them with `scripts/release/translation-models.sh` when the pinned files change (`sharedLogic/src/commonMain/kotlin/translation/device/ModelManifest.kt`); a published file is never replaced. Those of [voice typing](voice-typing.md) are another one, `speech-models-1`, published the same way by `voice-models.yml` with `scripts/release/voice-models.sh`; `scripts/release/publish-models.sh` holds what the two share.
 
 ## Stack
 
 - UI: one Compose Multiplatform UI (Android, iOS and JVM desktop) in Material 3, adaptive. Libraries are chosen in `gradle/libs.versions.toml`: Room (the library and the settings, [ADR 0025](adr/0025-settings-are-room-rows.md)), Coil, JetBrains navigation, WorkManager (Android downloads), Ktor (HTTP, and the point where the extension host allowlist is enforced), quickjs-kt (extensions), Media3 on Android.
 - Torrent engine: jlibtorrent's native library for each Android ABI and desktop target, from its GitHub release and pinned by hash in `build-logic/convention/src/main/kotlin/Jlibtorrent.kt`. Its licences are in `config/aboutlibraries` ([torrents](torrents.md)). iOS has none.
 - Translation library: TinyTranslate, which every build that makes a package compiles from its pinned source ([translation](translation.md)).
+- Speech recognition library: TinyASR, compiled the same way ([speech recognition](speech-recognition.md)).
 - Desktop player: libmpv through mpv_kmp, using the render API in software mode into a Compose canvas. Separate audio and video streams from an extension are joined as one `edl://` URL, because `audio-files` starts about 7 s out of sync.
 - JDK: Temurin 25 everywhere (toolchains, CI images, Flatpak job, the Windows and macOS runtimes). Every launcher passes `-XX:+UseCompactObjectHeaders`. The Flatpak launcher (`packaging/flatpak/tyba.sh`) trains an AOT cache in the first session of at least 20 s and uses it afterwards. Compose strips the commands from the `jlink` runtime; `BundleJava` (`build-logic`) puts `bin/java` back, 17 to 71 KB, because an [extension's WebView](extensions.md) runs in a process the app starts with it, so no package needs a Java on the system.
 - Android: minimum API 29, so every device-sync socket can enforce TLS 1.3 (`TLSv1.3` only, see `sharedLogic/src/commonMain/kotlin/sync/Identity.kt`).
@@ -99,10 +100,21 @@ While something plays or a chapter is open, the playback keep-awake setting hold
 - Closing the lid or choosing Sleep still puts a macOS or Windows computer to sleep.
 - A Windows computer with Modern Standby, on battery, drops the request to stay awake 5 minutes after its sleep timeout.
 
+## Microphone
+
+`VoiceRecorder` (`sharedLogic`, package `voice`) records for voice typing: one channel at 16 kHz, as a flow that opens the microphone when it is collected and lets go of it when the collection ends. It asks for no permission. It fails with `MicrophoneNotAllowedException`, `NoMicrophoneException` or `MicrophoneFailedException`, the last also when an open microphone gives nothing for 5 seconds. `MicrophoneRecorder` holds those rules and the platform modules give it the microphone.
+
+| System | Through | Permission |
+|---|---|---|
+| Android | `AudioRecord`, which converts by itself | `RECORD_AUDIO`; the microphone is not a required feature |
+| Desktop | Java Sound; a card without 16 kHz mono opens at 48 or 44.1 kHz and `VoiceResampler` converts | macOS asks when the microphone first opens (`NSMicrophoneUsageDescription` in `desktopApp/build.gradle.kts`, and `packaging/macos/tyba.entitlements`) and gives silence until the answer; Windows has switches in its settings; on Linux the Flatpak's PulseAudio socket carries it, with no question |
+| iOS | `AVAudioEngine`, converted by `VoiceResampler`; a video that plays goes on | `NSMicrophoneUsageDescription` |
+
 ## Known limits
 
 - The Windows and macOS packages are not signed or notarized until certificates exist, so the system warns the first time one opens; the release notes say so (`scripts/release/github.sh`).
 - Windows and macOS run the same desktop app and are tested less than Android and Linux; [State](../STATE.md) lists what is unverified there.
+- The microphone is unverified on real systems: the tests stand in for the sound card, and for the answers of macOS and Windows about its permission.
 - The arm64 Flatpak and AppImage are built in CI but not yet run on real aarch64 hardware.
 - The Windows 10 minimum is a promise, not a check: the `.msi` does not test the Windows version, and nothing here has been run on an older one.
 - macOS playback needs Homebrew's mpv, because there is no portable libmpv build for macOS to bundle. With one older than 0.42 or built without curl, the app fetches the media for it ([network.md](network.md)).
