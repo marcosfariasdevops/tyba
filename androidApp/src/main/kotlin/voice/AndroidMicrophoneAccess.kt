@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.MicrophoneAccess
 import kotlinx.coroutines.CompletableDeferred
 
 /** Android asks through the activity on screen, which gives its [asks] and each answer; after a second no it refuses without asking. */
-internal class AndroidMicrophoneAccess(private val context: Context) : MicrophoneAccess {
+internal class AndroidMicrophoneAccess internal constructor(private val context: Context) : MicrophoneAccess {
     /** The way of the activity on screen to ask for a permission; null while there is none. */
     var asks: ActivityResultLauncher<String>? = null
     private var waiting: CompletableDeferred<Boolean>? = null
