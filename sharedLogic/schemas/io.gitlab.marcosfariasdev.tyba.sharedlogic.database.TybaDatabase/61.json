@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 61,
-    "identityHash": "7d3678cab009051e50d9bb17d35cb05f",
+    "identityHash": "d13b14310715df228b2c74e3afa62509",
     "entities": [
       {
         "tableName": "subscriptions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `creatorId` TEXT NOT NULL, `name` TEXT NOT NULL, `url` TEXT, `avatar` TEXT, `addedAtMillis` INTEGER NOT NULL, `lastRefreshMillis` INTEGER, `lastError` TEXT, `alwaysArchiveSinceMillis` INTEGER, `category` TEXT, `uploadGapMillis` INTEGER, `family` TEXT, `notify` INTEGER NOT NULL DEFAULT 1, `description` TEXT, `tags` TEXT NOT NULL DEFAULT '', `kind` TEXT NOT NULL DEFAULT 'CHANNEL', `showInInbox` INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(`source`, `creatorId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `creatorId` TEXT NOT NULL, `name` TEXT NOT NULL, `url` TEXT, `avatar` TEXT, `addedAtMillis` INTEGER NOT NULL, `lastRefreshMillis` INTEGER, `lastError` TEXT, `alwaysArchiveSinceMillis` INTEGER, `category` TEXT, `uploadGapMillis` INTEGER, `family` TEXT, `notify` INTEGER NOT NULL DEFAULT 1, `description` TEXT, `tags` TEXT NOT NULL DEFAULT '', `kind` TEXT NOT NULL DEFAULT 'CHANNEL', `showInInbox` INTEGER NOT NULL DEFAULT 1, `showInUpcoming` INTEGER NOT NULL DEFAULT 1, `ongoing` INTEGER, PRIMARY KEY(`source`, `creatorId`))",
         "fields": [
           {
             "fieldPath": "source",
@@ -104,6 +104,18 @@
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "1"
+          },
+          {
+            "fieldPath": "showInUpcoming",
+            "columnName": "showInUpcoming",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "ongoing",
+            "columnName": "ongoing",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -3701,70 +3713,6 @@
         }
       },
       {
-        "tableName": "extension_usage",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`extensionId` TEXT NOT NULL, `day` TEXT NOT NULL, `kind` TEXT NOT NULL, `host` TEXT NOT NULL, `count` INTEGER NOT NULL, `lastAtMillis` INTEGER NOT NULL, PRIMARY KEY(`extensionId`, `day`, `kind`, `host`), FOREIGN KEY(`extensionId`) REFERENCES `extensions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
-        "fields": [
-          {
-            "fieldPath": "extensionId",
-            "columnName": "extensionId",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "day",
-            "columnName": "day",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "kind",
-            "columnName": "kind",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "host",
-            "columnName": "host",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "count",
-            "columnName": "count",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastAtMillis",
-            "columnName": "lastAtMillis",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "extensionId",
-            "day",
-            "kind",
-            "host"
-          ]
-        },
-        "foreignKeys": [
-          {
-            "table": "extensions",
-            "onDelete": "CASCADE",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "extensionId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          }
-        ]
-      },
-      {
         "tableName": "work_sources",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `seriesId` TEXT NOT NULL, `homeSource` TEXT NOT NULL, `homeSeriesId` TEXT NOT NULL, `position` INTEGER NOT NULL, `name` TEXT NOT NULL, `url` TEXT NOT NULL, `poster` TEXT, `type` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `homeAtMillis` INTEGER NOT NULL, PRIMARY KEY(`source`, `seriesId`))",
         "fields": [
@@ -3900,11 +3848,74 @@
             "itemId"
           ]
         }
+      },
+      {
+        "tableName": "release_dates",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `creatorId` TEXT NOT NULL, `itemId` TEXT NOT NULL, `publishedAtMillis` INTEGER NOT NULL, `number` REAL, `section` INTEGER, PRIMARY KEY(`source`, `creatorId`, `itemId`), FOREIGN KEY(`source`, `creatorId`) REFERENCES `subscriptions`(`source`, `creatorId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "creatorId",
+            "columnName": "creatorId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemId",
+            "columnName": "itemId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "publishedAtMillis",
+            "columnName": "publishedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "number",
+            "columnName": "number",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "section",
+            "columnName": "section",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "source",
+            "creatorId",
+            "itemId"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "subscriptions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "source",
+              "creatorId"
+            ],
+            "referencedColumns": [
+              "source",
+              "creatorId"
+            ]
+          }
+        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7d3678cab009051e50d9bb17d35cb05f')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd13b14310715df228b2c74e3afa62509')"
     ]
   }
 }

@@ -1,0 +1,17 @@
+size desktop
+seed showcase+upcoming
+# Upcoming: the list of days with the details, the month with its day, and the filters
+expect Upcoming
+shot feed-recent
+tag feed-mode-upcoming
+expect Night Shift
+shot upcoming-list
+tag upcoming-filter-action
+expect How sure
+shot upcoming-filters
+tag upcoming-filter-apply
+tag upcoming-view-month
+expect In the grid
+shot upcoming-month
+tag upcoming-previous
+shot upcoming-past-month

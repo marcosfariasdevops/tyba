@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_added_month
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_added_year
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_category
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_confidence
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_finished_year
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_genre
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_group
@@ -173,6 +174,7 @@ fun facetTitle(kind: FacetKind): String = stringResource(
         FacetKind.FINISHED_YEAR -> CoreRes.string.filter_finished_year
         FacetKind.ADDED_YEAR -> CoreRes.string.filter_added_year
         FacetKind.ADDED_MONTH -> CoreRes.string.filter_added_month
+        FacetKind.CONFIDENCE -> CoreRes.string.filter_confidence
         else -> CoreRes.string.filter_category
     },
 )

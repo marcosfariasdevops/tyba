@@ -93,8 +93,8 @@ internal object Tables {
         Table(
             "subscriptions",
             BackupRole.Mapped(
-                setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify", "kind", "uploadGapMillis", "family", "description", "tags", "showInInbox"),
-                mapOf("lastRefreshMillis" to "$REFRESH; a restore keeps the local value (docs/backup.md)", "lastError" to "$REFRESH; a restore keeps the local value (docs/backup.md)"),
+                setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify", "kind", "uploadGapMillis", "family", "description", "tags", "showInInbox", "showInUpcoming"),
+                mapOf("ongoing" to "$REFRESH; a restore keeps the local value (docs/backup.md)", "lastRefreshMillis" to "$REFRESH; a restore keeps the local value (docs/backup.md)", "lastError" to "$REFRESH; a restore keeps the local value (docs/backup.md)"),
             ),
             SyncRole.Synced(SyncType.SUBSCRIPTIONS),
         ),
@@ -315,6 +315,7 @@ internal object Tables {
         Table("custom_volumes", BackupRole.Mapped(setOf("source", "seriesId", "id", "title", "position", "fromNumber", "toNumber", "itemIds", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),
         Table("series_grouping", BackupRole.Mapped(setOf("source", "seriesId", "blockSize", "overSource", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),
         Table("extension_store", BackupRole.Mapped(setOf("extensionId", "key", "value")), SyncRole.Local("an extension's private state on this device")),
+        Table("release_dates", BackupRole.Left("derived from the feed; the next refresh fills it"), SyncRole.Local("derived on each device from its feed and what it reads of a series")),
         Table("extension_usage", BackupRole.Left("what extensions used on this device"), SyncRole.Local("what extensions used on this device")),
         Table("sync_log", BackupRole.Left("device sync's change log; a restore is logged as new changes"), SyncRole.Local("the change log itself")),
         Table("sync_state", BackupRole.Left("this device's sync identity and clock"), SyncRole.Local("this device's sync identity and clock")),

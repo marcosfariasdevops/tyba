@@ -73,6 +73,7 @@
     <string name="feed_empty_comics">没有新章节。</string>
     <string name="feed_mode_recent">最近</string>
     <string name="feed_mode_inbox">待看</string>
+    <string name="feed_mode_upcoming">即将更新</string>
     <plurals name="feed_inbox_pending">
         <item quantity="one">待看，%1$d 组</item>
         <item quantity="other">待看，%1$d 组</item>

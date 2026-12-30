@@ -79,6 +79,7 @@
     <string name="feed_empty_comics">No new chapters.</string>
     <string name="feed_mode_recent">Recent</string>
     <string name="feed_mode_inbox">Inbox</string>
+    <string name="feed_mode_upcoming">Upcoming</string>
     <plurals name="feed_inbox_pending">
         <item quantity="one">Inbox, %1$d group pending</item>
         <item quantity="other">Inbox, %1$d groups pending</item>

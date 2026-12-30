@@ -1,0 +1,65 @@
+<resources>
+    <string name="feed_upcoming_list">List</string>
+    <string name="feed_upcoming_month">Month</string>
+    <string name="feed_upcoming_search">Search Upcoming</string>
+    <string name="feed_upcoming_hidden_open">Hidden from Upcoming (%1$d)</string>
+    <string name="feed_upcoming_hidden_title">Hidden from Upcoming</string>
+    <string name="feed_upcoming_hidden_none">Nothing is hidden any more.</string>
+    <string name="feed_upcoming_show_again">Show again</string>
+    <string name="feed_upcoming_show_again_named">Show %1$s again</string>
+    <string name="feed_upcoming_hide">Hide from Upcoming</string>
+    <string name="feed_upcoming_hidden_done">Hidden from Upcoming</string>
+    <string name="feed_upcoming_notify">Notify me when it is out</string>
+    <string name="feed_upcoming_notify_on">Notifies when it is out</string>
+    <string name="feed_upcoming_notify_settings">Turn on New uploads in Settings</string>
+    <string name="feed_upcoming_why">Why %1$s</string>
+    <string name="feed_upcoming_last">Last releases</string>
+    <string name="feed_upcoming_ongoing">The source says the series is ongoing.</string>
+    <string name="feed_upcoming_today">Today · %1$s</string>
+    <string name="feed_upcoming_tomorrow">Tomorrow · %1$s</string>
+    <string name="feed_upcoming_week">Week of %1$s</string>
+    <string name="feed_upcoming_later">Later in %1$s</string>
+    <string name="feed_upcoming_go_today">Today</string>
+    <string name="feed_upcoming_previous">Previous month</string>
+    <string name="feed_upcoming_next">Next month</string>
+    <string name="feed_upcoming_sched">Scheduled</string>
+    <string name="feed_upcoming_usual">Usual day</string>
+    <string name="feed_upcoming_estimate">Estimate</string>
+    <string name="feed_upcoming_started">Only what I'm watching or reading</string>
+    <string name="feed_upcoming_daily_each">Show daily channels one by one</string>
+    <string name="feed_upcoming_daily_show">Show</string>
+    <string name="feed_upcoming_daily_hide">Hide</string>
+    <string name="feed_upcoming_watched">Watched</string>
+    <string name="feed_upcoming_read">Read</string>
+    <string name="feed_upcoming_listened">Listened</string>
+    <string name="feed_upcoming_opened">Started</string>
+    <string name="feed_upcoming_new">Not opened yet</string>
+    <string name="feed_upcoming_late_short">Late</string>
+    <string name="feed_upcoming_nothing_day">Nothing on this day.</string>
+    <string name="feed_upcoming_grid">In the grid</string>
+    <string name="feed_upcoming_key_seen">Watched or read</string>
+    <string name="feed_upcoming_key_new">Out, not opened yet</string>
+    <string name="feed_upcoming_key_usual">Expected on its usual day</string>
+    <string name="feed_upcoming_key_estimate">Estimate from the usual gap</string>
+    <string name="feed_upcoming_key_sched">The source gave the date</string>
+    <string name="feed_upcoming_key_late">Late, not out yet</string>
+    <string name="feed_upcoming_empty_title">Nothing expected yet</string>
+    <string name="feed_upcoming_empty">A date shows here once a follow has released at least 3 times at a steady pace, or its source announces one.</string>
+    <string name="feed_upcoming_search_empty">Nothing in Upcoming matches “%1$s”.</string>
+    <plurals name="feed_upcoming_daily">
+        <item quantity="one">%1$d daily channel usually posts</item>
+        <item quantity="other">%1$d daily channels usually post</item>
+    </plurals>
+    <plurals name="feed_upcoming_expected">
+        <item quantity="one">%1$d expected</item>
+        <item quantity="other">%1$d expected</item>
+    </plurals>
+    <plurals name="feed_upcoming_out">
+        <item quantity="one">%1$d came out</item>
+        <item quantity="other">%1$d came out</item>
+    </plurals>
+    <plurals name="feed_upcoming_gap">
+        <item quantity="one">%1$d day after</item>
+        <item quantity="other">%1$d days after</item>
+    </plurals>
+</resources>

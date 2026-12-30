@@ -153,7 +153,7 @@ internal fun interface TitlesOnScreen {
 internal enum class FeedLayout { UNIFIED, HIGHLIGHTS }
 
 /** The Feed's primary navigation (docs/ui.md, issue #1463). */
-internal enum class FeedMode { RECENT, INBOX }
+internal enum class FeedMode { RECENT, INBOX, UPCOMING }
 
 /**
  * The part of the Inbox a highlight opened (docs/ui.md): the pending entries of [follows], the subscriptions of the [kind] group, or of the
@@ -361,6 +361,9 @@ internal class FeedViewModel(
 
     private val activeView = MutableStateFlow(handle.get<String>(VIEW))
     private val mode = MutableStateFlow(readMode())
+
+    /** The part of the Feed that shows, ahead of [uiState], which has it once the list for it is ready. */
+    val shownMode: StateFlow<FeedMode> get() = mode
     private val recentWindow = prefs.prefState(RecentWindowPref)
 
     /** The search query of the current mode. */
@@ -730,7 +733,7 @@ internal class FeedViewModel(
     // why: the pager drops a filter it already reads, so a caller that changed several parts of it calls this once at the end
     private fun refilter(next: FeedFilter) = pager.setFilter(listed(next), readQuery(FeedMode.RECENT).trim())
 
-    /** Switches the primary navigation between Recent and Inbox, keeping the shared facet selection and each mode's query; a highlight's scope ends with the Inbox it opened. */
+    /** Switches the primary navigation between Recent, Inbox and Upcoming, keeping the shared facet selection and each mode's query; a highlight's scope ends with the Inbox it opened. */
     fun selectMode(next: FeedMode) {
         if (mode.value == next) return
         if (next == FeedMode.RECENT) setHighlight(null)
@@ -754,6 +757,7 @@ internal class FeedViewModel(
     private fun scrollKey(mode: FeedMode): String = when (mode) {
         FeedMode.RECENT -> SCROLL_RECENT
         FeedMode.INBOX -> SCROLL_INBOX
+        FeedMode.UPCOMING -> SCROLL_UPCOMING
     }
 
     fun search(text: String) {
@@ -1231,6 +1235,7 @@ internal class FeedViewModel(
     private fun queryKey(mode: FeedMode): String = when (mode) {
         FeedMode.RECENT -> QUERY_RECENT
         FeedMode.INBOX -> QUERY_INBOX
+        FeedMode.UPCOMING -> QUERY_UPCOMING
     }
 
     private fun readQuery(mode: FeedMode): String = handle.get<String>(queryKey(mode)).orEmpty()
@@ -1327,8 +1332,10 @@ internal class FeedViewModel(
         const val MODE = "mode"
         const val QUERY_RECENT = "query.recent"
         const val QUERY_INBOX = "query.inbox"
+        const val QUERY_UPCOMING = "query.upcoming"
         const val SCROLL_RECENT = "scroll.recent"
         const val SCROLL_INBOX = "scroll.inbox"
+        const val SCROLL_UPCOMING = "scroll.upcoming"
         const val DRAFT = "draft"
         const val DRAFT_OPEN = "1"
         const val GROUP = "group"

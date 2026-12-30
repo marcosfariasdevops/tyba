@@ -11,7 +11,7 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
-/** The Feed's Koin module (ADR 0002): its ViewModel, with the SavedStateHandle Koin hands each destination, and the seams over the settings, start-up and titles reload. */
+/** The Feed's Koin module (ADR 0002): the ViewModels of its lists and of Upcoming, with the SavedStateHandle Koin hands each destination, and the seams over the settings, start-up and titles reload. */
 val feedModule: Module = module {
     // why: factories, so a graph started again over other settings (each test's) never keeps the last one's
     factory<ArchiveOffer> {
@@ -33,4 +33,5 @@ val feedModule: Module = module {
         TitlesOnScreen { titles.onScreen(it) }
     }
     viewModel { FeedViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock), get()) }
+    viewModel { UpcomingViewModel(get(), get(), get(), get(), get(), get(), get(Clock), get()) }
 }
