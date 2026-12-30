@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
 /** What an extension asked the app to do that the person may want to know about. The names are stored, so they do not change. */
@@ -41,7 +42,10 @@ public fun interface ExtensionUsageRecorder {
 public data class UsedHost(val host: String, val count: Int, val lastAtMillis: Long)
 
 /** What one extension used at which hosts, the most used host first. [sinceMillis] is when this device began to count; null before that. */
-public data class ExtensionUsage(val sinceMillis: Long?, val hosts: Map<ExtensionUse, List<UsedHost>>)
+public data class ExtensionUsage(val sinceMillis: Long?, val hosts: Map<ExtensionUse, List<UsedHost>>) {
+    /** The day the counting began, today when it has not; null once each of the [USAGE_DAYS] days kept at [now] was counted whole. */
+    public fun countedSince(now: Long): LocalDate? = localDateOf(sinceMillis ?: now, systemTimeZone()).takeIf { it >= firstDay(now) }
+}
 
 /** What each extension used on this device in the last [USAGE_DAYS] days, never synced and in no backup. The rows leave with their extension. */
 public interface ExtensionUsageRepository : ExtensionUsageRecorder {
@@ -52,7 +56,7 @@ public interface ExtensionUsageRepository : ExtensionUsageRecorder {
 }
 
 /** The local days that are kept, today among them. */
-internal const val USAGE_DAYS = 30
+public const val USAGE_DAYS: Int = 30
 
 /** When the counting started; 0 before it did. */
 internal val UsageSincePref: Pref<Long> = Pref("device.extensionUsage.since", PrefScope.DEVICE, 0L, { it.toString() }) { it.toLongOrNull() }
@@ -65,14 +69,14 @@ internal class StoredExtensionUsage(private val dao: ExtensionUsageDao, private 
         writes.trySend {
             // why: a background refresh on Android runs extensions before the app has started
             prefs.setIf(UsageSincePref, 0L, at)
-            dao.record(extensionId, day, uses, host, at, firstDay(at))
+            dao.record(extensionId, day, uses, host, at, firstDay(at).toString())
         }
     }
 
     // why: the first day is that of the page that opens, not of the start of the app
     override fun usage(extensionId: String): Flow<ExtensionUsage> = flow {
         emitAll(
-            combine(dao.since(extensionId, firstDay(clock())), prefs.pref(UsageSincePref)) { totals, since ->
+            combine(dao.since(extensionId, firstDay(clock()).toString()), prefs.pref(UsageSincePref)) { totals, since ->
                 ExtensionUsage(since.takeIf { it > 0 }, totals.groupBy({ it.kind }) { UsedHost(it.host, it.count, it.lastAtMillis) })
             },
         )
@@ -81,9 +85,9 @@ internal class StoredExtensionUsage(private val dao: ExtensionUsageDao, private 
     override suspend fun startAndPrune() {
         val now = clock()
         prefs.setIf(UsageSincePref, 0L, now)
-        dao.deleteAllBefore(firstDay(now))
+        dao.deleteAllBefore(firstDay(now).toString())
     }
 }
 
-/** The oldest day kept at [now], as the table has it. */
-private fun firstDay(now: Long): String = localDateOf(now, systemTimeZone()).minus(USAGE_DAYS - 1, DateTimeUnit.DAY).toString()
+/** The oldest day kept at [now]. */
+private fun firstDay(now: Long): LocalDate = localDateOf(now, systemTimeZone()).minus(USAGE_DAYS - 1, DateTimeUnit.DAY)

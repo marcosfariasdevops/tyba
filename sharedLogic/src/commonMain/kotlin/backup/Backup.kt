@@ -473,8 +473,17 @@ internal fun BEntryPlace.toEntity() = PlacedEntry(source, itemId, seriesId, sect
     val ackOrigin: InboxAckOrigin? = null,
 )
 
-/** An installed extension, never its code (ADR 0008): restore installs it again from [repoUrl]; [domains] are the ones the user approved. */
-@Serializable internal data class BExtension(val id: String, val repoUrl: String, val name: String, val version: String, val domains: List<String> = emptyList())
+/** An installed extension, never its code (ADR 0008): restore installs it again from [repoUrl]; [domains] and [hiddenBrowser] are what the user approved. */
+@Serializable
+internal data class BExtension(
+    val id: String,
+    val repoUrl: String,
+    val name: String,
+    val version: String,
+    val domains: List<String> = emptyList(),
+    /** Null in a backup made before it was written. */
+    val hiddenBrowser: Boolean? = null,
+)
 
 @Serializable internal data class BStored(val extensionId: String, val key: String, val value: String)
 

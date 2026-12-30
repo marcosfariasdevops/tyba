@@ -35,8 +35,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_book
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_already_added
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_named
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_browser
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_install
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_from_origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_skip
@@ -95,10 +95,10 @@ class SourcesScreenTest : UiTest() {
         waitForIdle()
     }
 
-    /** Presses Approve once the question takes an answer. */
+    /** Presses the dialog's Install once the question takes an answer. */
     private fun ComposeUiTest.approve() {
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText(s(Res.string.ext_approve)) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText(s(Res.string.ext_approve)).performClick()
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasTestTag("ext-approve-confirm") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("ext-approve-confirm").performClick()
         waitForIdle()
     }
 
@@ -135,7 +135,7 @@ class SourcesScreenTest : UiTest() {
         press("source-install-open-books")
         await("source-install-open-books", there = false)
         assertEquals(setOf("books.example.org", "files.example.net"), installs.shown["open-books"])
-        onNodeWithTag("approve-domains").assertDoesNotExist()
+        onNodeWithTag("ext-approve").assertDoesNotExist()
         assertEquals(setOf("open-books"), installs.shown.keys)
     }
 
@@ -143,15 +143,29 @@ class SourcesScreenTest : UiTest() {
         val graph = graph()
         val installs = PressedInstalls(graph)
         val all = setOf("films.example.org", "extra.example.org")
-        installs.result = { _, approved -> if (approved.containsAll(all)) InstallResult.Installed else InstallResult.NeedsApproval(all) }
+        installs.result = { entry, approved -> if (approved.containsAll(all)) InstallResult.Installed else asks(entry, all) }
         show(graph, installs)
         press("source-install-open-films")
-        await("approve-domains")
+        await("ext-approve")
         onNodeWithText("extra.example.org").assertExists()
         assertNull(runBlocking { graph.db.extensions().installed("open-films") })
         approve()
         await("source-install-open-films", there = false)
         assertEquals(all, installs.approved["open-films"])
+    }
+
+    @Test fun theHiddenBrowserIsAskedForThoughTheRowNamesEveryDomain() = runComposeUiTest(400, 1600) {
+        val graph = graph()
+        val installs = PressedInstalls(graph)
+        installs.result = { entry, _ -> if (entry.id in installs.hiddenBrowser) InstallResult.Installed else asks(entry, setOf("films.example.org"), hiddenBrowser = true) }
+        show(graph, installs)
+        press("source-install-open-films")
+        await("ext-approve")
+        onNodeWithText(s(Res.string.ext_approve_browser)).assertExists()
+        assertNull(runBlocking { graph.db.extensions().installed("open-films") })
+        approve()
+        await("source-install-open-films", there = false)
+        assertEquals(setOf("open-films"), installs.hiddenBrowser)
     }
 
     @Test fun severalInstallAtOnce() = runComposeUiTest(400, 1600) {
@@ -217,7 +231,7 @@ class SourcesScreenTest : UiTest() {
     @Test fun anotherRepoIsAddedOnceItsFingerprintIsTrustedAndItsInstallsAskForDomains() = runComposeUiTest(textDialogWidth, 1800) {
         val graph = graph()
         val installs = PressedInstalls(graph)
-        installs.result = { _, approved -> if (approved.isEmpty()) InstallResult.NeedsApproval(setOf("elsewhere.example.org")) else InstallResult.Installed }
+        installs.result = { entry, approved -> if (approved.isEmpty()) asks(entry, setOf("elsewhere.example.org")) else InstallResult.Installed }
         show(graph, installs)
         await("source-open-books")
         press("sources-add-repo")
@@ -228,7 +242,7 @@ class SourcesScreenTest : UiTest() {
         assertNull(runBlocking { graph.db.extensions().repo(OTHER_REPO) })
         onNodeWithText(s(Res.string.ext_trust)).performClick()
         press("source-install-elsewhere")
-        await("approve-domains")
+        await("ext-approve")
         assertEquals(emptySet(), installs.approved["elsewhere"])
         approve()
         await("source-install-elsewhere", there = false)
@@ -265,7 +279,7 @@ class SourcesScreenTest : UiTest() {
     @Test fun oneGestureNeverAnswersTwoQuestions() = runComposeUiTest(400, 1600) {
         val graph = graph()
         val installs = PressedInstalls(graph)
-        installs.result = { entry, approved -> if ("late.${entry.id}.org" in approved) InstallResult.Installed else InstallResult.NeedsApproval(setOf("late.${entry.id}.org")) }
+        installs.result = { entry, approved -> if ("late.${entry.id}.org" in approved) InstallResult.Installed else asks(entry, setOf("late.${entry.id}.org")) }
         val both = CompletableDeferred<Unit>()
         installs.hold["open-books"] = both
         installs.hold["open-films"] = both
@@ -273,12 +287,12 @@ class SourcesScreenTest : UiTest() {
         press("source-install-open-books")
         press("source-install-open-films")
         both.complete(Unit)
-        awaitText(s(Res.string.ext_approve_named, openBooks.name))
+        awaitText(s(Res.string.ext_approve_install, openBooks.name))
         onNodeWithText("late.open-books.org").assertExists()
         approve()
-        awaitText(s(Res.string.ext_approve_named, openFilms.name))
+        awaitText(s(Res.string.ext_approve_install, openFilms.name))
         // why: the second press of a double tap, which lands on the next question
-        onNodeWithText(s(Res.string.ext_approve)).assertIsNotEnabled().performClick()
+        onNodeWithTag("ext-approve-confirm").assertIsNotEnabled().performClick()
         onNodeWithText(s(CoreRes.string.common_cancel)).performClick()
         waitForIdle()
         onNodeWithText("late.open-films.org").assertExists()
@@ -292,10 +306,10 @@ class SourcesScreenTest : UiTest() {
         val graph = graph()
         runBlocking { graph.extensions.trustRepo(graph.extensions.previewRepo(OTHER_REPO)) }
         val installs = PressedInstalls(graph)
-        installs.result = { _, _ -> InstallResult.NeedsApproval(setOf("elsewhere.example.org")) }
+        installs.result = { entry, _ -> asks(entry, setOf("elsewhere.example.org")) }
         show(graph, installs)
         press("source-install-elsewhere")
-        awaitText(s(Res.string.ext_approve_named, "Elsewhere"))
+        awaitText(s(Res.string.ext_approve_install, "Elsewhere"))
         onNodeWithText(s(Res.string.ext_from_origin, "other.test")).assertExists()
     }
 
@@ -335,11 +349,11 @@ class SourcesScreenTest : UiTest() {
         press("source-install-elsewhere")
         onNodeWithText(s(Res.string.onboarding_skip)).performClick()
         await("first-run", there = false)
-        onNodeWithTag("approve-domains").assertDoesNotExist()
+        onNodeWithTag("ext-approve").assertDoesNotExist()
         bundle.complete(Unit)
-        await("approve-domains")
+        await("ext-approve")
         approve()
         waitUntil(timeoutMillis = 15_000) { runBlocking { graph.db.extensions().installed("elsewhere") } != null }
-        await("approve-domains", there = false)
+        await("ext-approve", there = false)
     }
 }

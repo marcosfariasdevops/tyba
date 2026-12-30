@@ -75,7 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ApproveDomainsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ApproveInstallDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.DeclaredSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionPageUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionsViewModel
@@ -160,11 +160,11 @@ internal fun SourcesScreen(page: FirstRunPage, modifier: Modifier = Modifier, vi
     }
 }
 
-/** The question of the domains an install waits for (ADR 0004), one at a time; the app draws it over any page, since an install goes on when its step or the introduction is left. */
+/** The question of the domains and the hidden browser an install waits for (ADR 0004), one at a time; the app draws it over any page, since an install goes on when its step or the introduction is left. */
 @Composable
 internal fun SourceApprovals(viewModel: SourcesViewModel) {
     val approval by viewModel.approval.collectAsStateWithLifecycle()
-    approval?.let { a -> key(a) { ApproveDomainsDialog(a.entry.name, a.repoUrl, a.domains, { viewModel.install(a.repoUrl, a.entry, a.domains) }, { viewModel.answered(a) }) } }
+    approval?.let { a -> key(a) { ApproveInstallDialog(a.asked, a.repoUrl, { viewModel.install(a.repoUrl, a.entry, a.asked) }, { viewModel.answered(a) }) } }
 }
 
 /** What a row does: installs an extension of a repo that is not the official one, stores a server's address, and opens the settings of an installed one. */

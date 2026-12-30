@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
@@ -118,6 +119,12 @@ class OfficialRepoTest {
         assertTrue(approvedByTap(Repo(OFFICIAL_REPO_URL, "not a key"), null, shown).isEmpty(), "a key that does not decode")
     }
 
+    @Test fun aTapDoesNotApproveTheHiddenBrowser() {
+        val m = manifest().let { it.copy(capabilities = it.capabilities + Capability.WEBVIEW) }
+        val approved = approvedByTap(Repo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY), null, m.domains.toSet())
+        assertEquals(InstallResult.NeedsApproval(m, m.domains.toSet(), hiddenBrowser = true, isUpdate = false), checkInstall(null, m, OFFICIAL_REPO_URL, approved))
+    }
+
     @Test fun aTapNeverApprovesTheDomainsOfAnUpdate() {
         val installed = InstalledExtension("test.ext", OFFICIAL_REPO_URL, "Test", "1.0.0", "{}", "", "sig")
         assertTrue(approvedByTap(Repo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY), installed, shown).isEmpty())
@@ -171,7 +178,7 @@ class OfficialRepoTest {
         l.db.extensions().insertRepos(listOf(Repo(OFFICIAL_REPO_URL, public)))
         assertFailsWith<ExtensionRejected> { l.extensions.officialOffers() }
         val entry = l.extensions.previewRepo(OFFICIAL_REPO_URL).index.extensions.single()
-        assertEquals(InstallResult.NeedsApproval(setOf("example.org")), l.extensions.installOfficial(entry, setOf("example.org")))
+        assertEquals(InstallResult.NeedsApproval(manifest().copy(id = "test.ext"), setOf("example.org"), hiddenBrowser = false, isUpdate = false), l.extensions.installOfficial(entry, setOf("example.org")))
         assertNull(l.db.extensions().installed("test.ext"))
     }
 

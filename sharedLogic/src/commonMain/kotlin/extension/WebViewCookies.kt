@@ -133,11 +133,13 @@ private fun parseCookieDate(raw: String): Long? {
     return parseCookieExpiryMillis(text)
 }
 
+/** False once the cookie has expired; one with no end lasts until the session is cleared. */
+internal fun WebViewCookie.isValidAt(nowMillis: Long): Boolean = expiresAtMillis.let { it == null || it > nowMillis }
+
 /** True when [cookie] is active at [nowMillis] and applies to [url] per RFC 6265 domain, path, and `Secure` rules. */
 public fun cookieMatchesUrl(cookie: WebViewCookie, url: Url, nowMillis: Long): Boolean {
     if (cookie.name.isBlank()) return false
-    val exp = cookie.expiresAtMillis
-    if (exp != null && exp <= nowMillis) return false
+    if (!cookie.isValidAt(nowMillis)) return false
     if (cookie.secure && url.protocol.name != "https") return false
     val reqHost = url.host.lowercase().removeSurrounding("[", "]").trimEnd('.')
     val cookieDom = cookie.domain.trim().lowercase().trimStart('.').trimEnd('.')
@@ -163,15 +165,13 @@ public fun mergeCookieHeader(existing: String?, jarCookies: List<WebViewCookie>)
 internal fun mergeCookies(existing: List<WebViewCookie>, updates: List<ParsedSetCookie>, nowMillis: Long): List<WebViewCookie> {
     val map = LinkedHashMap<Triple<String, String, String>, WebViewCookie>()
     for (c in existing) {
-        val exp = c.expiresAtMillis
-        if (exp != null && exp <= nowMillis) continue
+        if (!c.isValidAt(nowMillis)) continue
         map[cookieKey(c)] = c
     }
     for (u in updates) {
         val key = cookieKey(u.cookie)
         map.remove(key)
-        val exp = u.cookie.expiresAtMillis
-        if (!u.delete && (exp == null || exp > nowMillis)) {
+        if (!u.delete && u.cookie.isValidAt(nowMillis)) {
             map[key] = u.cookie
         }
     }

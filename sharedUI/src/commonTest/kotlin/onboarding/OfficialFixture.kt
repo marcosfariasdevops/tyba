@@ -73,11 +73,15 @@ internal fun reposClient(bundle: CompletableDeferred<Unit>? = null, up: () -> Bo
 /** What the official repo offers here, for a graph with no [reposClient]. */
 internal val officialFixture: OfficialOffers = OfficialOffers(official.map { ExtensionOffer(entry(it), it) }, unread = 0)
 
-/** The graph's repository with [offers] of its own when given, and installs that need no signature, as only the official key makes one; [asked] counts the reads of the offers, [shown] keeps the domains each press approved, [hold] an install that waits, and [result] what each answers. */
+/** The question an install of [entry] ends with while [domains] and, with [hiddenBrowser], the hidden browser wait for an approval. */
+internal fun asks(entry: IndexEntry, domains: Set<String>, hiddenBrowser: Boolean = false): InstallResult.NeedsApproval = InstallResult.NeedsApproval(manifest(entry.id, entry.name, domains.toList(), emptyList()), domains, hiddenBrowser, isUpdate = false)
+
+/** The graph's repository with [offers] of its own when given, and installs that need no signature, as only the official key makes one; [asked] counts the reads of the offers, [shown] keeps the domains each press approved, [approved] and [hiddenBrowser] what the dialog did, [hold] an install that waits, and [result] what each answers. */
 internal class PressedInstalls(private val graph: TestGraph, var offers: OfficialOffers? = null) : ExtensionRepository by graph.extensions {
     var asked = 0
     val shown = mutableMapOf<String, Set<String>>()
     val approved = mutableMapOf<String, Set<String>>()
+    val hiddenBrowser = mutableSetOf<String>()
     val hold = mutableMapOf<String, CompletableDeferred<Unit>>()
     var result: (IndexEntry, Set<String>) -> InstallResult = { _, _ -> InstallResult.Installed }
 
@@ -88,8 +92,9 @@ internal class PressedInstalls(private val graph: TestGraph, var offers: Officia
         return end(OFFICIAL_REPO_URL, entry, shown)
     }
 
-    override suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String>): InstallResult {
+    override suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String>, approvedHiddenBrowser: Boolean): InstallResult {
         this.approved[entry.id] = approved
+        if (approvedHiddenBrowser) hiddenBrowser += entry.id
         return end(repoUrl, entry, approved)
     }
 

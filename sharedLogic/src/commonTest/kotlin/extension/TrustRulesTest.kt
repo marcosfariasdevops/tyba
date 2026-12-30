@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import kotlinx.serialization.encodeToString
 import kotlin.test.Test
@@ -43,6 +45,45 @@ class TrustRulesTest {
             }
             assertEquals(r.expected, got, "row $i")
         }
+    }
+
+    private fun Manifest.hidden(on: Boolean = true) = if (on) copy(capabilities = capabilities + Capability.WEBVIEW) else this
+
+    private class HiddenRow(val had: Boolean?, val has: Boolean, val approved: Boolean, val asks: Boolean)
+
+    @Test fun hiddenBrowserMatrix() {
+        val rows = listOf(
+            // had: null for a first install, else whether the installed version had it
+            HiddenRow(had = null, has = true, approved = false, asks = true),
+            HiddenRow(had = null, has = true, approved = true, asks = false),
+            HiddenRow(had = null, has = false, approved = false, asks = false),
+            HiddenRow(had = false, has = true, approved = false, asks = true),
+            HiddenRow(had = false, has = true, approved = true, asks = false),
+            HiddenRow(had = true, has = true, approved = false, asks = false),
+            HiddenRow(had = true, has = false, approved = false, asks = false),
+        )
+        for (repo in listOf(a, LOCAL_REPO)) {
+            rows.forEachIndexed { i, r ->
+                // why: no domains, so nothing else asks
+                val m = manifest(domains = emptyList(), userDomains = true)
+                val existing = r.had?.let { had -> m.hidden(had).let { InstalledExtension(it.id, repo, it.name, it.version, lenientJson.encodeToString(it), "", "") } }
+                val incoming = m.hidden(r.has)
+                val expected = if (r.asks) InstallResult.NeedsApproval(incoming, emptySet(), hiddenBrowser = true, isUpdate = existing != null) else null
+                assertEquals(expected, checkInstall(existing, incoming, repo, emptySet(), r.approved), "row $i in $repo")
+            }
+        }
+    }
+
+    @Test fun newAddressesAskWithoutNamingAHiddenBrowserItAlreadyHad() {
+        val existing = manifest(listOf("x.org")).hidden().let { InstalledExtension(it.id, a, it.name, it.version, lenientJson.encodeToString(it), "", "") }
+        val incoming = manifest(listOf("x.org", "n.org")).hidden()
+        assertEquals(InstallResult.NeedsApproval(incoming, setOf("n.org"), hiddenBrowser = false, isUpdate = true), checkInstall(existing, incoming, a, emptySet()))
+    }
+
+    // why: a manifest of an earlier API major does not decode as a Manifest, but what was approved with it still counts
+    @Test fun anInstalledManifestThatNoLongerDecodesKeepsItsHiddenBrowser() {
+        val old = """{"id":"test.ext","name":"Test","version":"0.9.0","minApi":"1.40.0","domains":["example.org"],"capabilities":["search","webview","gone"]}"""
+        assertEquals(null, checkInstall(InstalledExtension("test.ext", a, "Test", "0.9.0", old, "", ""), manifest().hidden(), a, emptySet()))
     }
 
     @Test fun aSingleLabelDomainIsNotAWildcard() {

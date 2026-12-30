@@ -31,7 +31,7 @@ public fun webViewCookiesPref(extensionId: String): Pref<List<WebViewCookie>> = 
 /** Device-only preference storing an extension's captured WebView `User-Agent` (never synced, never backed up). */
 public fun webViewUserAgentPref(extensionId: String): Pref<String?> = optionalStringPref("${DEVICE_PREFIX}ext.$extensionId.webview.userAgent", PrefScope.DEVICE)
 
-/** Observable summary of an extension's stored WebView session on this device. */
+/** Observable summary of an extension's stored WebView session on this device; [cookieCount] leaves out the cookies that have expired. */
 public data class WebViewSessionSummary(
     val cookieCount: Int = 0,
     val hasUserAgent: Boolean = false,

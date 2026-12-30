@@ -3,7 +3,7 @@ size desktop
 settings Sources & extensions
 click Installed
 click Fake Channel
-expect Can reach
+expect Addresses it may reach
 shot extension-page
 settings Appearance & accessibility
 click System default

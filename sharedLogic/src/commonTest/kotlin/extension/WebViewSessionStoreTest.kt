@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,6 +45,15 @@ class WebViewSessionStoreTest {
 
         graph.storeWrites.await()
         assertEquals(emptyList(), graph.prefs.prefValue(webViewCookiesPref("a.ext")))
+    }
+
+    @Test fun onlyCookiesStillValidAreCounted() = runTest {
+        val graph = testGraph(now = 1_000L)
+        val expired = WebViewCookie("old", "1", "example.org", expiresAtMillis = 1_000L)
+        val kept = WebViewCookie("sid", "2", "example.org", expiresAtMillis = 1_001L)
+        graph.prefs.set(webViewCookiesPref("a.ext"), cookies + expired + kept)
+        // why: cookies holds one with no end, which lasts until the session is cleared
+        assertEquals(WebViewSessionSummary(cookieCount = 2), graph.extensions.observeWebViewSession("a.ext").first())
     }
 
     @Test fun aFailedCookieSealStillWritesTheUserAgent() = runTest {

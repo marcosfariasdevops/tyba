@@ -69,8 +69,8 @@ internal sealed interface Install {
     data class Failed(val text: String) : Install
 }
 
-/** The [domains] the install of [entry] from [repoUrl] waits for the person to approve. */
-internal data class Approval(val repoUrl: String, val entry: IndexEntry, val domains: Set<String>)
+/** What the install of [entry] from [repoUrl] waits for the person to approve. */
+internal data class Approval(val repoUrl: String, val entry: IndexEntry, val asked: InstallResult.NeedsApproval)
 
 /** What the person entered for an installed extension: its server's [address], and whether [secret] holds one. */
 internal data class Entered(val address: String? = null, val secret: Boolean = false)
@@ -169,11 +169,11 @@ internal class SourcesViewModel(private val extensions: ExtensionRepository, pri
     /** Asks the repos that failed again. */
     fun retry() = tries.update { it + 1 }
 
-    /** Installs [offer] of the official repo, whose row names the domains of its manifest: pressing Install there approves them (ADR 0004). */
+    /** Installs [offer] of the official repo, whose row names the domains of its manifest: pressing Install there approves them (ADR 0004), but not the hidden browser, which is asked for. */
     fun installOfficial(offer: ExtensionOffer) = start(OFFICIAL_REPO_URL, offer.entry) { extensions.installOfficial(offer.entry, offer.manifest.domains.toSet()) }
 
-    /** Installs [entry] from [repoUrl]; every domain but the [approved] ones is asked for first. */
-    fun install(repoUrl: String, entry: IndexEntry, approved: Set<String> = emptySet()) = start(repoUrl, entry) { extensions.install(repoUrl, entry, approved) }
+    /** Installs [entry] from [repoUrl]; every domain and the hidden browser are asked for first, but for what is [approved]. */
+    fun install(repoUrl: String, entry: IndexEntry, approved: InstallResult.NeedsApproval? = null) = start(repoUrl, entry) { extensions.install(repoUrl, entry, approved?.domains.orEmpty(), approved?.hiddenBrowser == true) }
 
     private fun start(repoUrl: String, entry: IndexEntry, block: suspend () -> InstallResult) {
         if (installs.value[entry.id] == Install.Running) return
@@ -185,7 +185,7 @@ internal class SourcesViewModel(private val extensions: ExtensionRepository, pri
                         // why: the row turns from installing to installed, with no button to install in between
                         InstallResult.Installed -> extensions.installed().first { all -> all.any { it.id == entry.id } }
 
-                        is InstallResult.NeedsApproval -> approvals.update { it + Approval(repoUrl, entry, result.domains) }
+                        is InstallResult.NeedsApproval -> approvals.update { it + Approval(repoUrl, entry, result) }
                     }
                     installs.update { it - entry.id }
                 }
