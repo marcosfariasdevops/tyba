@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
@@ -74,7 +75,7 @@ class LockSecretTest {
 
     @Test fun invalidSecretIsRefused() = runTest {
         val lib = testGraph()
-        runCatching { LockSecrets(lib).setSecret(SecretKind.PIN, "12", iterations = 1) }
+        runCatchingExceptions { LockSecrets(lib).setSecret(SecretKind.PIN, "12", iterations = 1) }
         assertNull(LockSecrets(lib).kind())
     }
 

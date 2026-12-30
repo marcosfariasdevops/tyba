@@ -6,6 +6,7 @@ import androidx.room.useWriterConnection
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BackupRole
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
@@ -178,7 +179,7 @@ class BackupTablesTest {
     }
 
     private suspend fun both(check: suspend (name: String, mode: RestoreMode) -> Unit): List<String> = cases().keys.flatMap { name -> RestoreMode.entries.map { mode -> name to mode } }.mapNotNull { (name, mode) ->
-        runCatching { check(name, mode) }.exceptionOrNull()?.let { "$name $mode: ${it.message}" }
+        runCatchingContained { check(name, mode) }.exceptionOrNull()?.let { "$name $mode: ${it.message}" }
     }
 
     private suspend fun srcAndDst(): Pair<TestGraph, TestGraph> = testGraph().also { it.seedEveryTable("a") } to testGraph().also { it.seedEveryTable("b") }

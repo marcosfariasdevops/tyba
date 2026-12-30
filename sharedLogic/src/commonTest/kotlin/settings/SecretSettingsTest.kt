@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.KdfParams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
@@ -249,7 +250,7 @@ class SecretSettingsTest {
             try {
                 reader.execSQL("BEGIN")
                 reader.prepare("SELECT count(*) FROM settings").use { it.step() }
-                runCatching { lib.prefs.sealPlainSecrets() }
+                runCatchingExceptions { lib.prefs.sealPlainSecrets() }
                 assertTrue(lib.prefs.prefValue(SecretScrubPendingPref))
                 reader.execSQL("COMMIT")
             } finally {

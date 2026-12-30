@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
@@ -94,7 +95,7 @@ class ReadAheadTest {
     }
 
     @Test fun exceptionsFromNextPropagate() = runTest {
-        val e = runCatching { chaptersAhead("c1", ref(), 2) { _, _ -> error("boom") } }.exceptionOrNull()
+        val e = runCatchingExceptions { chaptersAhead("c1", ref(), 2) { _, _ -> error("boom") } }.exceptionOrNull()
         assertEquals("boom", e?.message)
     }
 

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.props
@@ -52,7 +53,7 @@ class BackupPropertyTest {
 
     @Test fun bytesThatAreNotABackupAreRejectedNotThrown() = runTest {
         checkAll(props(), Arb.byteArray(Arb.int(0..300), Arb.byte())) { bytes ->
-            val r = runCatching { openBackup(bytes, "some password") }
+            val r = runCatchingExceptions { openBackup(bytes, "some password") }
             r.exceptionOrNull()?.let { assertTrue(it is BackupRejected, "${it::class}: ${it.message}") }
         }
     }
