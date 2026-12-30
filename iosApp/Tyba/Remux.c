@@ -149,9 +149,11 @@ static int open_file(Input *input, const char *path, Work *work) {
 static int open_manifest(Input *input, const char *url, const char *proxy, Work *work) {
     // why: FFmpeg would open any other address past the proxy, and does so with a file when it has no scheme
     if (!av_strstart(url, "http://", NULL) || !*proxy) return AVERROR(EINVAL);
+    // why: extension_picky refuses an HLS segment that is not named as media (.ts, .m4s), and sites name theirs as images, which the player takes
+    // (mpv sets this for HLS); the whitelists still hold, and a DASH manifest leaves the option alone
     // why: http_persistent, since the proxy closes a connection after its answer, and FFmpeg 9 aborts the app when the last segments fail on a kept one
-    const Option options[] = {{"protocol_whitelist", MANIFEST_PROTOCOLS}, {"format_whitelist", MANIFEST_FORMATS}, {"http_proxy", proxy}, {"rw_timeout", STALL_MICROS}, {"http_persistent", "0"}};
-    return open_input(input, url, options, 5, work);
+    const Option options[] = {{"protocol_whitelist", MANIFEST_PROTOCOLS}, {"format_whitelist", MANIFEST_FORMATS}, {"http_proxy", proxy}, {"rw_timeout", STALL_MICROS}, {"http_persistent", "0"}, {"extension_picky", "0"}};
+    return open_input(input, url, options, 6, work);
 }
 
 static void close_input(Input *input) {
