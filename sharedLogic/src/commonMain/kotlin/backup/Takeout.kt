@@ -59,9 +59,15 @@ internal fun readTakeout(file: ImportFile): ForeignLibrary {
     val text = file.text().removePrefix(BOM)
     if (text.trimStart().startsWith("[")) return watchHistory(text).let { ForeignLibrary(history = it.watches, unreadable = it.unreadable) }
     val rows = csvRows(text)
-    val list = playlistOf(file.name, rows) ?: return takeoutSubscriptions(rows).toForeign()
-    return ForeignLibrary(playlists = named(listOf(list), emptyList(), emptyList()))
+    val list = playlistOf(file.name, rows)
+    if (list != null) return ForeignLibrary(playlists = named(listOf(list), emptyList(), emptyList()))
+    // why: a table of playlists, or a playlist with no video, has ids in its first column too
+    require(listsChannels(rows)) { "no YouTube channels or playlist videos in the file" }
+    return takeoutSubscriptions(rows).toForeign()
 }
+
+// why: the user's own channels are in a table that starts with "Channel ID" too, but has no address
+private fun listsChannels(rows: List<List<String>>): Boolean = rows.firstOrNull().orEmpty().take(2).map { it.trim().lowercase() } == listOf("channel id", "channel url") || rows.any { r -> r.getOrNull(1)?.let(::youtubeChannelId) != null }
 
 private fun readTakeoutZip(file: ImportFile): ForeignLibrary {
     // why: an export can hold every service of the account, and a folder zipped again has lost the name of its service
@@ -83,7 +89,7 @@ private fun readTakeoutZip(file: ImportFile): ForeignLibrary {
             val list = playlistOf(entry.substringAfterLast('/'), rows)
             if (list != null) {
                 lists += list
-            } else if (rows.any { r -> r.getOrNull(1)?.let(::youtubeChannelId) != null }) {
+            } else if (listsChannels(rows)) {
                 val parsed = takeoutSubscriptions(rows)
                 subs += parsed.subs
                 unreadable += parsed.skipped
@@ -172,7 +178,8 @@ private fun builtinOf(id: String, names: Set<String>): BuiltinPlaylist? = when {
 /** The videos of a `watch-history.json`. An ad is not something the user chose to watch, and a post or a game is nothing the app has. */
 private fun watchHistory(text: String): TakeoutHistory {
     val chosen = takeoutJson.decodeFromString<List<TakeoutActivity>>(text.removePrefix(BOM)).filter { a -> a.details.none { "Google Ads" in it.name } }
-    val unwrap = titleUnwrapper(chosen.filter { it.titleUrl != null }.map { it.title })
+    // why: Google words a post otherwise ("Viewed", not "Watched"), and one such title would shorten what all of them share
+    val unwrap = titleUnwrapper(chosen.filter { a -> a.titleUrl?.let(::youtubeWatchUrl) != null }.map { it.title })
     val watches = mutableListOf<ForeignWatch>()
     var unreadable = 0
     for (a in chosen) {

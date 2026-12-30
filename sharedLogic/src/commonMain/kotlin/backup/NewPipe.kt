@@ -112,7 +112,7 @@ private class NewPipeDatabase(private val db: SQLiteConnection, private val maxR
     fun library(): ForeignLibrary {
         val followed = followed()
         val streams = columns("streams")
-        val readsStreams = streams.containsAll(listOf("uid", "url", "title"))
+        val readsStreams = has("streams", listOf("uid", "url", "title"))
         // why: they are the last columns of each query below, in the order streamOf reads them
         val stream = listOf("url", "title", "duration", "uploader", "uploader_url", "thumbnail_url").joinToString { if (it in streams) "s.$it" else "NULL" }
         val playlists = if (readsStreams) playlists(stream) else emptyList()
