@@ -41,26 +41,26 @@ class FeedQueryPlanTest {
         }
     }
 
-    private suspend fun TybaDatabase.rows(sql: String, column: String): List<String> = useReaderConnection { c ->
+    private suspend fun rows(db: TybaDatabase, sql: String, column: String): List<String> = db.useReaderConnection { c ->
         c.usePrepared(sql) { st: SQLiteStatement ->
             val at = (0 until st.getColumnCount()).first { st.getColumnName(it) == column }
             buildList { while (st.step()) add(st.getText(at)) }
         }
     }
 
-    private suspend fun TybaDatabase.plan(sql: String) = rows("EXPLAIN QUERY PLAN $sql", "detail")
+    private suspend fun plan(db: TybaDatabase, sql: String) = rows(db, "EXPLAIN QUERY PLAN $sql", "detail")
 
     private fun row(id: String, source: String, at: Long?, fetched: Long, creator: String = "c1") = FeedItem(source, id, creator, "n", ContentType.VIDEO, id, "https://x/$id", publishedAtMillis = at, fetchedAtMillis = fetched)
 
     @Test fun theNoFilterPageNeedsNoSortStep() = runTest {
         val db = testGraph().db
-        val plan = db.plan(bind(FEED_WHERE + NEWEST_FIRST, noFilter))
+        val plan = plan(db, bind(FEED_WHERE + NEWEST_FIRST, noFilter))
         assertFalse(plan.any { "USE TEMP B-TREE FOR ORDER BY" in it }, plan.toString())
     }
 
     @Test fun theGroupMembersPageNeedsNoSortStepAndSearchesFeedItemsByIndex() = runTest {
         val db = testGraph().db
-        val plan = db.plan(bind(FEED_WHERE + NEWEST_FIRST, members))
+        val plan = plan(db, bind(FEED_WHERE + NEWEST_FIRST, members))
         assertFalse(plan.any { "USE TEMP B-TREE FOR ORDER BY" in it }, plan.toString())
         assertTrue(plan.any { "feed_items" in it && "USING" in it && "INDEX" in it }, plan.toString())
     }
@@ -68,16 +68,16 @@ class FeedQueryPlanTest {
     @Test fun aPageWithoutASourceKeepsTheOrderAndTheWindowOfTheirIndexes() = runTest {
         val db = testGraph().db
         val hidden = noFilter + mapOf("anyExcludedSource" to "0", "excludedSources" to "'a'", "recentSinceMillis" to "0", "recentNowMillis" to "1000000")
-        val page = db.plan(bind(FEED_WHERE + NEWEST_FIRST, hidden))
+        val page = plan(db, bind(FEED_WHERE + NEWEST_FIRST, hidden))
         assertFalse(page.any { "USE TEMP B-TREE FOR ORDER BY" in it }, page.toString())
-        val recent = db.plan(bind(RECENT_WHERE + RECENT_FIRST, hidden))
+        val recent = plan(db, bind(RECENT_WHERE + RECENT_FIRST, hidden))
         assertTrue(recent.any { "index_feed_items_publishedAtMillis" in it }, recent.toString())
         assertTrue(recent.any { "index_feed_items_firstSeenAtMillis" in it }, recent.toString())
     }
 
     @Test fun theTypeCountsReadTheCoveringIndexWithoutASortStep() = runTest {
         val db = testGraph().db
-        val plan = db.plan(TYPE_COUNTS)
+        val plan = plan(db, TYPE_COUNTS)
         assertTrue(plan.any { "USING COVERING INDEX index_feed_items_source_creatorId_type_publishedAtMillis_fetchedAtMillis" in it }, plan.toString())
         assertFalse(plan.any { "USE TEMP B-TREE" in it }, plan.toString())
     }
@@ -86,7 +86,7 @@ class FeedQueryPlanTest {
     // where only rows of one time are sorted, and the two full sorts left are of a few undated rows and of the pages put together. The parameters stay
     // unbound, as Room prepares the query: with literals SQLite drops the picks that are off and can choose other indexes
     @Test fun theRecentPageReadsItsRowsInTheOrderOfTheirIndexes() = runTest {
-        val plan = testGraph().db.plan(RECENT_WHERE + RECENT_FIRST)
+        val plan = plan(testGraph().db, RECENT_WHERE + RECENT_FIRST)
         assertEquals(2, plan.count { "USE TEMP B-TREE FOR LAST 2 TERMS OF ORDER BY" in it }, plan.toString())
         assertEquals(2, plan.count { "USE TEMP B-TREE FOR ORDER BY" in it }, plan.toString())
         assertEquals(1, plan.count { "SEARCH f USING INDEX index_feed_items_publishedAtMillis (publishedAtMillis>? AND publishedAtMillis<?)" in it }, plan.toString())
@@ -97,7 +97,8 @@ class FeedQueryPlanTest {
 
     @Test fun anInboxEntryFindsItsCopiesAndFollowsByIndex() = runTest {
         val db = testGraph().db
-        val plan = db.plan(
+        val plan = plan(
+            db,
             "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation WHERE $PENDING_ENTRY",
         )
         // why: each pending entry asks for its other copies, their follows and its subscription, so a scan of any of them would make the Inbox's cost the square of its size
@@ -124,11 +125,11 @@ class FeedQueryPlanTest {
         )
         val old = " ORDER BY f.publishedAtMillis IS NULL, f.publishedAtMillis DESC, f.fetchedAtMillis DESC, f.source, f.itemId LIMIT :limit"
         for (flags in listOf(noFilter, members)) {
-            val before = db.rows(bind(FEED_WHERE + old, flags), "itemId")
-            val after = db.rows(bind(FEED_WHERE + NEWEST_FIRST, flags), "itemId")
+            val before = rows(db, bind(FEED_WHERE + old, flags), "itemId")
+            val after = rows(db, bind(FEED_WHERE + NEWEST_FIRST, flags), "itemId")
             assertEquals(before, after)
         }
-        val all = db.rows(bind(FEED_WHERE + NEWEST_FIRST, noFilter), "itemId")
+        val all = rows(db, bind(FEED_WHERE + NEWEST_FIRST, noFilter), "itemId")
         assertEquals(listOf("c1", "b2", "a1", "a2", "b1", "d1", "n1", "n2", "n3", "n4"), all)
     }
 }
