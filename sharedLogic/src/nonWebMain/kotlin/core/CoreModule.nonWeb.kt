@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Route
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.RoomSettingsStorage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SettingsStorage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +96,8 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { WebViewProxies(get(), get()) }
     // why: one queue for the extensions' store and WebView session writes, shared by the repository and the runtimes it opens
     single { StoreWrites(get(BackgroundScope)) }
-    single { PrefStore(RoomSettingsStorage(get()), get(BackgroundScope), getOrNull()) }
+    single<SettingsStorage> { RoomSettingsStorage(get()) }
+    single { PrefStore(get(), get(BackgroundScope), getOrNull()) }
     single { DeviceState() }
     single { NetworkPolicy(get(), get(), get(), get(Clock), get()) }
 }
