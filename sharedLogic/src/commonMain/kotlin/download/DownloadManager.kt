@@ -615,7 +615,7 @@ public class DownloadManager(
         // why: a list nobody picked yet is the languages the user reads
         val languages = keptLanguagesFor(chosen.ifBlank { prefs.prefValue(KeptLanguagesPref) }, systemLanguage())
         // why: only an audio marked original says what the work was made in; a first listed one may be a dub
-        val original = streams.streams.firstOrNull { it.original && it.language != null }?.language ?: detail?.item?.originalLanguage
+        val original = streams.streams.firstOrNull { it.original && !it.language.isNullOrBlank() }?.language ?: detail?.item?.originalLanguage?.takeIf { it.isNotBlank() }
         return SubtitleChoice(keep, languages, original)
     }
 
