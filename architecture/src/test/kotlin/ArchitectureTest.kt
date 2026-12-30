@@ -527,16 +527,16 @@ class ArchitectureTest {
         assertNone("suspend, or launch in an injected CoroutineScope, instead of runBlocking in commonMain", found)
     }
 
-    // why: a coroutine on a scope nobody holds cannot be cancelled, and one that fails on a scope with no handler ends the app on Android
-    @Test fun scopesHaveAnOwnerAndReportWhatNobodyCaught() {
+    // why: a coroutine on a scope nobody holds cannot be cancelled. One that fails has to reach the platform's own handler, which saves a crash
+    // report and on Android ends the app: with a handler of its own the app would go on with whatever followed the proxy, the lock or sync dead
+    @Test fun scopesHaveAnOwnerAndNoHandlerOfTheirOwn() {
         val files = project.files.filter { f -> mainSets.any { it in f.path } && "/testing/" !in f.path && "/spikes/" !in f.path }.associateWith { commentsAndStrings.replace(it.text, " ") }
         assertTrue(files.size > 500, "found only ${files.size} files: is the source path right?")
-        val unheld = Regex("""\bGlobalScope\b|\b(?:MainScope|reportingScope)\([^()]*\)\s*\.""")
+        val unheld = Regex("""\bGlobalScope\b|\b(?:MainScope|CoroutineScope)\((?:[^()]|\([^()]*\))*\)\s*\.(?:launch|async)\b""")
         assertNone("launch in an injected CoroutineScope, or keep the scope in a property and cancel it", files.filterValues { unheld.containsMatchIn(it) }.keys.map { it.path })
-        // why: reportingScope itself, and the sockets, whose own handler replaces the selector that failed
-        val ownHandler = listOf("/crash/ReportUncaught.kt", "/network/KtorSockets.ios.kt")
-        val silent = Regex("""\bMainScope\(|\bCoroutineScope\((?:[^()]|\([^()]*\))*\bSupervisorJob\(\)""")
-        assertNone("make it with reportingScope", files.filterValues { silent.containsMatchIn(it) }.keys.map { it.path }.filter { p -> ownHandler.none(p::endsWith) })
+        // why: the sockets' handler replaces the selector that failed, so nothing is left on a dead one
+        val handled = files.filterValues { "CoroutineExceptionHandler" in it }.keys.map { it.path }.filterNot { it.endsWith("/network/KtorSockets.ios.kt") }
+        assertNone("leave an exception nobody caught to the platform's handler", handled)
     }
 
     // why: detekt's InjectDispatcher does not see the iOS source sets; a dispatcher comes from the graph or a parameter whose default it is
