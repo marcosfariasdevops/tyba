@@ -64,13 +64,13 @@ class FilmsTest {
         assertFalse(film.copy(source = TORRENT_SOURCE).isFilm)
     }
 
-    @Test fun aSavedFilmIsAWorkOfOneEntryAmongTheVideos() = runBlocking {
+    @Test fun aSavedFilmIsAWorkOfOneEntryInAFamilyOfItsOwn() = runBlocking {
         val g = graph()
         g.tracking.saveFilm(film)
         val row = assertNotNull(g.row())
         assertTrue(row.isFilm)
         assertEquals("v1", row.filmItemId)
-        assertEquals(FeedKind.VIDEOS, row.family)
+        assertEquals(FeedKind.FILMS, row.family)
         assertEquals(listOf("Harbor lights", film.url, film.thumbnail), listOf(row.title, row.url, row.poster))
         assertEquals(TrackStatus.PLANNED, row.status)
         assertEquals(1, row.total)

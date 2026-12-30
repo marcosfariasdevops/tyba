@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
@@ -102,6 +103,13 @@ class HistoryViewModelTest : UiTest() {
         assertEquals(listOf("Dune"), vm.uiState.first { it.entries?.size == 1 }.entries?.map { it.title })
         vm.filters.pickMedia(FeedKind.COMICS)
         assertTrue(vm.uiState.first { it.entries?.isEmpty() == true }.held)
+    }
+
+    @Test fun aFilmItsSourceMarksIsFilteredApartFromTheVideos() = runTest {
+        val vm = viewModel(FakeHistoryRepository(listOf(row("a", "Gardening basics", 1), row("b", "Harbor", 2).copy(kind = ItemKind.WORK))))
+        assertEquals(listOf(FeedKind.VIDEOS, FeedKind.FILMS), vm.uiState.first { it.entries != null }.filter.offers[FacetKind.MEDIA].orEmpty().map { it.family })
+        vm.filters.pickMedia(FeedKind.FILMS)
+        assertEquals(listOf("Harbor"), vm.uiState.first { it.entries?.size == 1 }.entries?.map { it.title })
     }
 
     @Test fun theFiltersNarrowTheEntriesOnTheDefaultDispatcher() = runTest {

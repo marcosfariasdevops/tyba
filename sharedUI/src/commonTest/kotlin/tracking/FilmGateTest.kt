@@ -116,10 +116,13 @@ class FilmGateTest {
         for (gate in listOf(sfw, limit)) assertEquals(emptyList(), state.shown(gate).continuing)
     }
 
-    @Test fun aFilmIsAWorkAndNoAlbumOfTheVideos() {
+    @Test fun aFilmCountsInFilmsAndNotAmongTheVideos() {
         val rows = both.rows.orEmpty()
         assertEquals(2, LibraryCounts().of(LibrarySection.WORKS, rows))
+        assertEquals(2, LibraryCounts().of(LibrarySection.FILMS, rows))
+        assertEquals(listOf(LibrarySection.WORKS, LibrarySection.VIDEOS, LibrarySection.FILMS, LibrarySection.SERIES), LibraryCounts().media.take(4))
         assertEquals(3, LibraryCounts(mapOf(FeedKind.VIDEOS to 3)).of(LibrarySection.VIDEOS, rows))
+        assertEquals(rows, rows.collection(CollectionFilter(CollectionList(family = FeedKind.FILMS))))
         assertEquals(emptyList(), rows.collection(CollectionFilter(CollectionList(family = FeedKind.SERIES))))
     }
 }

@@ -13,11 +13,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class FeedKindTest {
-    private val allFamilies = FeedKind.entries.filter { it.isFamily }.toSet()
+    // why: the Feed keeps a film among the videos, so it never holds this family
+    private val allFamilies = FeedKind.entries.filter { it.isFamily && it != FeedKind.FILMS }.toSet()
 
     @Test fun lastUsedHasNoKindAndEveryOtherStartIsItsKind() {
         assertEquals(null, FeedStart.LAST_USED.kind)
-        assertEquals(FeedKind.entries, FeedStart.entries.mapNotNull { it.kind })
+        assertEquals(FeedKind.entries - FeedKind.FILMS, FeedStart.entries.mapNotNull { it.kind })
         assertEquals(FeedStart.LAST_USED, FeedStartPref.default)
     }
 
@@ -82,6 +83,16 @@ class FeedKindTest {
             assertFalse(media(type, title = "The Series S01E02 Episode 2").isSeriesMedia(SubscriptionKind.CHANNEL), "$type with an episode's title")
         }
         for (type in ContentType.entries - ContentType.VIDEO - ContentType.LIVE) assertFalse(media(type, entry = entry).isSeriesMedia(SubscriptionKind.SERIES), type.name)
+    }
+
+    @Test fun aMarkedFilmHasAFamilyOfItsOwnInAListAndIsAVideoInTheFeed() {
+        val film = media(ContentType.VIDEO, kind = ItemKind.WORK)
+        assertEquals(FeedKind.FILMS, film.listFamily())
+        assertEquals(FeedKind.VIDEOS, film.type.feedKind(film.isSeriesMedia(null)))
+        assertEquals(FeedKind.VIDEOS, media(ContentType.VIDEO).listFamily(), "a video nothing marks")
+        assertEquals(FeedKind.SERIES, film.listFamily(SubscriptionKind.SERIES), "what comes from a series stays in it")
+        assertEquals(FeedKind.SERIES, media(ContentType.VIDEO, entry = EntryRef("show", "Show"), kind = ItemKind.WORK).listFamily())
+        for (type in ContentType.entries - ContentType.VIDEO) assertEquals(type.feedKind(), media(type, kind = ItemKind.WORK).listFamily(), type.name)
     }
 
     @Test fun noSubscriptionsResolveToDynamic() {
