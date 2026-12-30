@@ -55,7 +55,7 @@
     <string name="ai_provider_model_test_first">Test the connection to see the models of the provider.</string>
     <string name="ai_provider_send">Send text to %1$s</string>
     <string name="ai_provider_send_unnamed">Send text to this service</string>
-    <string name="ai_provider_send_hint">Titles, descriptions and the lists you describe</string>
+    <string name="ai_provider_send_hint">Titles, descriptions, comments, subtitles and the lists you describe</string>
     <string name="ai_provider_test">Test connection</string>
     <string name="ai_provider_test_short">Test</string>
     <string name="ai_provider_save">Save</string>
@@ -103,8 +103,8 @@
     <string name="ai_provider_store_text">A key can't be saved until it is. A server that asks for no key works as usual.</string>
     <string name="ai_provider_store_check">Check again</string>
     <string name="ai_provider_consent_title">Send text to %1$s?</string>
-    <string name="ai_provider_consent_text">To translate a title, Tyba sends it to this service, which has its own rules on what it keeps.</string>
-    <string name="ai_provider_consent_sent">Sent: the title or the description, and the two languages. For a list you describe, your sentence</string>
+    <string name="ai_provider_consent_text">To translate a text, Tyba sends it to this service, which has its own rules on what it keeps.</string>
+    <string name="ai_provider_consent_sent">Sent: the titles, descriptions, comments and subtitles you have it translate, and the two languages. For a list you describe, your sentence</string>
     <string name="ai_provider_consent_never">Never sent: your library, your history, your accounts</string>
     <string name="ai_provider_consent_no">Not now</string>
     <string name="ai_provider_consent_yes">Allow</string>
