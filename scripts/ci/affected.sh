@@ -118,8 +118,11 @@ abi=
 if grep -q 'abiValidation(' extension-api/build.gradle.kts 2>/dev/null; then abi=:extension-api:checkKotlinAbi; fi
 
 # why: what the ios job runs, on Linux: iosApp is built from every shared module, so its compilation compiles them all for iOS; linking
-# needs macOS (.github/workflows/ios.yml). The other modules' formatting is in spotless= already (#1689)
-ios_work="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64${abi:+ $abi}"
+# needs macOS (.github/workflows/ios.yml). The other modules' formatting is in spotless= already (#1689). The tests that ios.yml runs compile
+# here too, for the device's target, whose main code is compiled already (#1934); in the benchmark's older commits they only build on the JVM
+ios_tests=
+if [ -d sharedLogic/src/iosTest ]; then ios_tests=":extension-api:compileTestKotlinIosArm64 :sharedLogic:compileTestKotlinIosArm64"; fi
+ios_work="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64${ios_tests:+ $ios_tests}${abi:+ $abi}"
 ios_detekt="-Pios detektIosChecks"
 # why: the benchmark runs this script on commits from before iosApp, where Gradle knows none of these tasks (scripts/ci/fixed-commit.sh)
 [ -f iosApp/build.gradle.kts ] || { ios_work=; ios_detekt=; }

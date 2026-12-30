@@ -227,7 +227,7 @@ class FilmsTest {
         assertEquals(facts, pref.decode(pref.encode(facts)))
     }
 
-    @Test fun takingAFilmOutOfTheLibraryLeavesNothingOfItButItsHistory() = runBlocking {
+    @Test fun takingAFilmOutOfTheLibraryLeavesNothingOfItButItsHistory() = runBlocking<Unit> {
         val g = graph()
         g.tracking.saveFilm(film)
         g.watch(1.0)

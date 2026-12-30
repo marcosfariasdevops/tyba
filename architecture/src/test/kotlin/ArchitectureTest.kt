@@ -560,7 +560,9 @@ class ArchitectureTest {
         do {
             val grew = refused.addAll(classes.filter { c -> c.parents().any { it.name.substringBefore('<') in refused } }.map { it.name })
         } while (grew)
-        val files = project.files.filter { f -> listOf("/src/commonMain/", "/src/skiaMain/", "/src/iosMain/").any { it in f.path } }
+        // why: ios.yml links the common tests of these two modules, and of no other, for the simulator (#1934)
+        val linked = listOf("/src/commonMain/", "/src/skiaMain/", "/src/iosMain/", "/src/iosTest/", "/sharedLogic/src/commonTest/", "/extension-api/src/commonTest/")
+        val files = project.files.filter { f -> linked.any { it in f.path } }
         val receiver = Regex("""\bsuspend\s+(?:inline\s+)?(?:fun\s+)?(?:<[^>]*>\s*)?(?:\w+\.)*?([A-Z]\w*)(?:<[^()]*>)?\??\.(?:\(|`?\w+`?\s*\()""")
         val found = files.flatMap { f -> receiver.findAll(commentsAndStrings.replace(f.text, " ")).filter { it.groupValues[1] in refused }.map { "${f.name}: ${it.value}" } }
         assertNone("the iOS link crashes on a suspend function with this receiver: take it as the first parameter", found)

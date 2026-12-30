@@ -3,7 +3,7 @@ name: ios
 # Builds the iOS app: the Kotlin framework of :iosApp, which only links on macOS, the Swift app around it for the simulator and for a device,
 # and a start on a simulator with a screenshot. The .ipa is not signed, so it installs only through a tool that signs it with the user's own
 # certificate and profile; the simulator's app is signed ad hoc, which takes no certificate. release.yml starts it on the tag with upload, which
-# builds the .ipa alone and attaches it to the tag's GitHub release. A pull request into dev that changes iOS code or what this workflow runs starts it,
+# builds the .ipa alone and attaches it to the tag's GitHub release. Its tests job runs the common tests on a simulator. A pull request into dev that changes iOS code or what this workflow runs starts it,
 # and so does each night on which something the iOS app is built from changed on dev; it also runs by hand (`gh workflow run ios.yml --ref
 # <branch>`). No gate waits for it, since macOS runners are few; the gate's ios job compiles the Kotlin on Linux.
 on:
@@ -15,6 +15,7 @@ on:
     paths:
       - 'iosApp/**'
       - '*/src/iosMain/**'
+      - '*/src/iosTest/**'
       - '*/src/skiaMain/**'
       - 'scripts/ios/**'
       - '.github/workflows/ios.yml'
@@ -26,6 +27,10 @@ on:
     inputs:
       upload:
         description: On a tag, build the .ipa alone and attach it to the tag's GitHub release
+        type: boolean
+        default: false
+      tests:
+        description: Run the common tests on the simulator alone, without building the app
         type: boolean
         default: false
 
@@ -83,7 +88,7 @@ jobs:
   app:
     needs: plan
     # why: plan runs only at night, and a skipped job in needs would skip this one too
-    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.plan.outputs.run == 'true') }}
+    if: ${{ !cancelled() && !inputs.tests && (github.event_name != 'schedule' || needs.plan.outputs.run == 'true') }}
     name: app-${{ matrix.sdk }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
@@ -269,10 +274,50 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  # why: a job of its own, so it answers long before the app is built and runs without it (`-f tests=true`). The gate compiles these tests on Linux,
+  # where no iOS binary links
+  tests:
+    needs: plan
+    # why: plan runs only at night, and a skipped job in needs would skip this one too; a release waits for its .ipa alone
+    if: ${{ !cancelled() && !inputs.upload && (github.event_name != 'schedule' || needs.plan.outputs.run == 'true') }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # why: as in the app job
+      - name: xcode
+        run: |
+          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          [ -n "$xcode" ] || { echo "no Xcode 26 on this image" >&2; ls -d /Applications/Xcode*.app >&2; exit 1; }
+          sudo xcode-select -s "$xcode"
+      - uses: ./.github/actions/gradle
+        with:
+          cache: 'false'
+          android-sdk: 'false'
+      # why: as in the app job, the simulator's heap
+      - name: heap
+        run: echo 'org.gradle.jvmargs=-Xmx5g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+      # why: a step of its own, so a link that fails reads apart from a test that does
+      - name: link
+        run: ./gradlew --console=plain -Pios :extension-api:linkDebugTestIosSimulatorArm64 :sharedLogic:linkDebugTestIosSimulatorArm64
+      - name: tests
+        run: ./gradlew --console=plain --continue -Pios :extension-api:iosSimulatorArm64Test :sharedLogic:iosSimulatorArm64Test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: ios-tests
+          path: |
+            */build/reports/tests
+            */build/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
   # why: a night that failed or was not run leaves the last passed commit as it was, so the next night tries again
   passed:
-    needs: app
-    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.app.result == 'success' }}
+    needs: [app, tests]
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.app.result == 'success' && needs.tests.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -47,7 +47,7 @@ class LocalBookFormatsTest {
 
     @Test fun legacyEightBitTextStillReads() = runBlocking {
         val lib = testGraph()
-        val r = lib.localBooks.importBook(Buffer().write(("caf" + Char(0xE9) + "\n\nok").toByteArray(Charsets.ISO_8859_1)))
+        val r = lib.localBooks.importBook(Buffer().write(("caf" + Char(0xE9) + "\n\nok").map { it.code.toByte() }.toByteArray()))
         assertEquals("caf" + Char(0xE9), r.title)
     }
 

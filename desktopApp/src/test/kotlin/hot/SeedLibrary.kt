@@ -36,7 +36,7 @@ fun main(args: Array<String>) {
         val fixture = AppFixture(
             db,
             FakeEngine(),
-            FakeDownloadHost(File(data, "downloads")),
+            FakeDownloadHost(data.toOkioPath() / "downloads"),
             threads.scope(),
             newGraph = { d, clock -> TestGraph(d, scope = threads.scope(), clock = clock, cacheDir = desktopCacheDir().toOkioPath()) },
         )

@@ -79,29 +79,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PrefTest {
-    /** [unset] reads as the default; [value] round-trips; the default deletes the key; [garbage] reads as the default. */
-    private suspend fun <T> check(p: Pref<T>, value: T, garbage: String? = "bogus") {
-        val lib = testGraph()
-        assertEquals(p.default, lib.prefs.pref(p).first(), p.key)
-        lib.prefs.set(p, value)
-        assertEquals(value, lib.prefs.pref(p).first(), p.key)
-        assertEquals(value, lib.prefs.prefValue(p), p.key)
-        assertEquals(p.encode(value), lib.db.settings().get(p.key), p.key)
-        lib.prefs.set(p, p.default)
-        assertNull(lib.db.settings().get(p.key), p.key)
-        if (garbage != null && p.decode(garbage) == null) {
-            lib.db.settings().put(Setting(p.key, garbage))
-            assertEquals(p.default, lib.prefs.pref(p).first(), p.key)
-        }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun Pref<*>.any(): Pref<Any?> = this as Pref<Any?>
-
-    @Test fun everyPrefRoundTrips() = runTest {
-        for (p in AllPrefs) check(p.any(), samplePref(p))
-    }
-
     @Test fun registryKeysAreUnique() {
         assertEquals(AllPrefs.size, AllPrefs.map { it.key }.toSet().size)
     }

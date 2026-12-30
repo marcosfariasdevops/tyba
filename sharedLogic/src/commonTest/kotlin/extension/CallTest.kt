@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.survivableErrors
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CancellationException
@@ -74,18 +75,13 @@ class CallTest {
         assertEquals(CallOutcome.Ok, o[2])
     }
 
-    @Test fun batchAStackOverflowFailsThatItemOnly() = runBlocking<Unit> {
-        val o = outcomes(graph(), "c.ext", listOf("a", "bad", "c")) { rt, id -> if (id == "bad") throw StackOverflowError() else rt.uploads(id) }
-        assertEquals(CallOutcome.Ok, o[0])
-        assertTrue(o[1] is CallOutcome.Failed)
-        assertEquals(CallOutcome.Ok, o[2])
-    }
-
-    @Test fun batchAClassThatDoesNotLinkFailsThatItemOnly() = runBlocking<Unit> {
-        val o = outcomes(graph(), "c.ext", listOf("a", "bad", "c")) { rt, id -> if (id == "bad") throw NoClassDefFoundError("test") else rt.uploads(id) }
-        assertEquals(CallOutcome.Ok, o[0])
-        assertTrue(o[1] is CallOutcome.Failed)
-        assertEquals(CallOutcome.Ok, o[2])
+    @Test fun batchASurvivableErrorFailsThatItemOnly() = runBlocking<Unit> {
+        for (error in survivableErrors()) {
+            val o = outcomes(graph(), "c.ext", listOf("a", "bad", "c")) { rt, id -> if (id == "bad") throw error else rt.uploads(id) }
+            assertEquals(CallOutcome.Ok, o[0], "$error")
+            assertTrue(o[1] is CallOutcome.Failed, "$error")
+            assertEquals(CallOutcome.Ok, o[2], "$error")
+        }
     }
 
     @Test fun batchAVmFailureLeavesAfterItsOutcomeIsReported() = runBlocking<Unit> {

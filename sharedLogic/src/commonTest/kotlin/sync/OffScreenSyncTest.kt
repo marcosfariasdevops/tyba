@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.platformSyncSockets
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
@@ -28,7 +29,7 @@ import kotlin.time.TimeSource
 private const val GRACE_MILLIS = 200L
 
 /** Sockets that open no listener while [unplugged], as iOS does with no network. */
-private class Unplugged(private val real: SyncSockets = JsseSyncSockets()) : SyncSockets by real {
+private class Unplugged(private val real: SyncSockets = platformSyncSockets()) : SyncSockets by real {
     @Volatile var unplugged = false
     val refusals = MutableStateFlow(0)
 

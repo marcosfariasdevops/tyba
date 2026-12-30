@@ -3,9 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.testing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import okio.FileSystem
 import okio.Path
-import java.io.File
-import java.nio.file.Files
+import kotlin.random.Random
 
 /**
  * A download host over [locations], or over "a" and "b" (named "SD") under a directory, that records instead of working: [mux] concatenates the two files and notes the
@@ -13,11 +14,11 @@ import java.nio.file.Files
  * it the host has no manifest support. [metered] flips [unmetered]; [onUnmetered] runs on each ask.
  */
 public class FakeDownloadHost(
-    private val locations: List<DownloadLocation> = listOf(DownloadLocation(Files.createTempDirectory("tyba-test-dl").toString())),
+    private val locations: List<DownloadLocation> = listOf(DownloadLocation(newTempDirectory().toString())),
     manifestsOn: Boolean = false,
 ) : DownloadHost {
-    public constructor(dir: File, manifestsOn: Boolean = false) :
-        this(listOf(DownloadLocation(File(dir, "a").path), DownloadLocation(File(dir, "b").path, "SD")), manifestsOn)
+    public constructor(dir: Path, manifestsOn: Boolean = false) :
+        this(listOf(DownloadLocation((dir / "a").toString()), DownloadLocation((dir / "b").toString(), "SD")), manifestsOn)
 
     public var metered: Boolean = false
     override var systemDownloads: FakeSystemDownloads? = null
@@ -38,7 +39,8 @@ public class FakeDownloadHost(
 
     override suspend fun mux(video: Path, audio: Path, out: Path) {
         muxed += video to audio
-        out.toFile().writeBytes(video.toFile().readBytes() + audio.toFile().readBytes())
+        val both = listOf(video, audio).map { path -> systemFileSystem().read(path) { readByteString() } }
+        systemFileSystem().write(out) { both.forEach { write(it) } }
     }
 
     override val manifests: ManifestFetcher? = if (!manifestsOn) {
@@ -47,7 +49,9 @@ public class FakeDownloadHost(
         ManifestFetcher { url, _, maxHeight, audioOnly, out, _ ->
             val s = "manifest:$url:$maxHeight:$audioOnly"
             fetched += s
-            out.toFile().writeText(s)
+            systemFileSystem().write(out) { writeUtf8(s) }
         }
     }
 }
+
+private fun newTempDirectory(): Path = (FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-test-dl-${Random.nextLong().toULong()}").also { systemFileSystem().createDirectories(it) }

@@ -59,7 +59,7 @@ class WireGuardConfigTest {
         assertEquals(ConfigProblem.NO_ENDPOINT, problem(file(peer = "PublicKey = $key\nEndpoint = host-without-port")))
     }
 
-    @Test fun `the rendered config has the socks section, the endpoint literal and a default resolver`() {
+    @Test fun `the rendered config has the socks section the endpoint literal and a default resolver`() {
         val noDns = parseWireGuardConfig("x", file().replace("DNS = 10.2.0.1\n", ""))
         val v4 = noDns.wireproxyConfig("203.0.113.5", 4000, "tyba", "pw")
         assertTrue("[Socks5]\nBindAddress = 127.0.0.1:4000\nUsername = tyba\nPassword = pw" in v4)

@@ -313,10 +313,11 @@ public class WatchHost internal constructor(
     private fun forget(connection: WatchConnection) {
         connections.remove(connection)
         if (pending.values.removeAll { it.connection === connection }) publishRequests()
-        val peer = admitted.entries.firstOrNull { it.value === connection } ?: return
-        admitted.remove(peer.key)
-        admittedPeers.value = admittedPeers.value.filterNot { it.id == peer.key }
-        eventQueue.trySend(HostEvent.Left(peer.key))
+        // why: the id, not the entry, which Kotlin/Native refuses to read once the map has changed
+        val peer = admitted.entries.firstOrNull { it.value === connection }?.key ?: return
+        admitted.remove(peer)
+        admittedPeers.value = admittedPeers.value.filterNot { it.id == peer }
+        eventQueue.trySend(HostEvent.Left(peer))
         if (!ending && admitted.isEmpty()) scheduleIdle()
     }
 

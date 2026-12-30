@@ -115,7 +115,7 @@ class LibraryTunnelTest {
         assertNull(tunnel.localPort)
     }
 
-    @Test fun `a silent server is no answer, so another port may be tried`() = runTest {
+    @Test fun `a silent server is no answer so another port may be tried`() = runTest {
         val tunnel = tunnel(Library { -1 })
 
         val e = assertIs<TunnelNoAnswerException>(assertFailsWith<TunnelDownException> { tunnel.start(server) })

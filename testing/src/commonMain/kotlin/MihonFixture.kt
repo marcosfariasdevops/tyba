@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 import okio.Buffer
 import okio.GzipSink
 import okio.buffer
+import okio.use
 
 /** A minimal protobuf writer for test fixtures: fields in the order written, repeated scalars unpacked unless [packedVarints]. */
 public class ProtoWriter {
