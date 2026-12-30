@@ -184,7 +184,7 @@ internal class SeriesFeed(
                         }
 
                         !p.finished && p.page > 0 && row == null ->
-                            base.copy(positionMillis = p.page.toLong(), durationMillis = null, finished = false, deviceId = deviceId, deviceName = deviceName)
+                            base.copy(positionMillis = p.page.toLong(), durationMillis = if (comic) null else item.durationSeconds?.let { it * 1000 }, finished = false, deviceId = deviceId, deviceName = deviceName)
 
                         else -> null
                     }

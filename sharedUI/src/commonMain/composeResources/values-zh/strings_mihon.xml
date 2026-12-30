@@ -1,5 +1,5 @@
 <resources>
-    <string name="mihon_title">从 Mihon 导入</string>
+    <string name="mihon_title">从 %1$s 导入</string>
     <string name="mihon_import_action">导入</string>
     <string name="mihon_summary">%1$d 部作品，%2$d 个分类，%3$d 个来源</string>
     <string name="mihon_sources">来源</string>
@@ -7,6 +7,7 @@
     <string name="mihon_fetch">获取来源列表</string>
     <string name="mihon_fetch_failed">无法读取：%1$s</string>
     <string name="mihon_no_repos">此备份没有列出仓库；来源按名称匹配。</string>
+    <string name="mihon_kotatsu_note">来源按作品的地址匹配。Kotatsu 的备份不写明章节，因此已读章节是根据你在列表中的位置估算的，可能相差几章。书签不会导入。</string>
     <string name="mihon_match_domain">按地址匹配</string>
     <string name="mihon_match_name">按名称匹配</string>
     <string name="mihon_match_picked">由你选择</string>
@@ -19,7 +20,7 @@
     <string name="mihon_follow">关注新章节</string>
     <string name="mihon_follow_hint">把每部作品加入订阅；章节在下次刷新时加载。</string>
     <string name="mihon_repos">仓库</string>
-    <string name="mihon_repos_hint">来自 Mihon 的仓库。只有当它是 Tyba 仓库时，Tyba 才会添加。</string>
+    <string name="mihon_repos_hint">来自备份的仓库。只有当它是 Tyba 仓库时，Tyba 才会添加。</string>
     <string name="mihon_repo_added_already">已添加</string>
     <string name="mihon_repo_checking">检查中…</string>
     <string name="mihon_repo_fingerprint">密钥 %1$s</string>

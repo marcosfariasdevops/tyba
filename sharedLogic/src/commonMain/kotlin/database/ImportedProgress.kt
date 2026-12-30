@@ -7,7 +7,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 
-/** A read mark or page from an imported backup (docs/backup.md), waiting for the work's chapter list to name its item. [chapterUrl] is [chapterPath] of the chapter's link; [number] null when unknown; [page] 0-based, 0 when none; [section] the season or volume of a mark that a source taken out of a work left (ADR 0030), null when unknown. */
+/** A read mark or page from an imported backup (docs/backup.md), waiting for the work's chapter list to name its item. [chapterUrl] is [chapterPath] of the chapter's link; [number] null when unknown; [page] 0-based, 0 when none, and for a video the position in milliseconds; [section] the season or volume of a mark that a source taken out of a work left (ADR 0030), null when unknown. */
 @Entity(tableName = "pending_progress", primaryKeys = ["source", "seriesId", "chapterUrl"])
 public data class PendingProgress(
     val source: String,

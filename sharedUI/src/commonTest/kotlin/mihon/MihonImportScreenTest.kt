@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SAMPLE_MIHON_INDEX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.sampleMihonBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.tachibk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -87,6 +88,28 @@ class MihonImportScreenTest : UiTest() {
         assertEquals(0, done?.second)
         assertEquals(0, runBlocking { db.subscriptions().list().size })
         assertNotNull(runBlocking { db.tracked().get("ms.ext", "alpha") })
+    }
+
+    @Test fun aniyomiIsNamedAndItsCategoriesHaveTheWordsOfVideo() = runComposeUiTest(900, 1200) {
+        val l = seededGraph()
+        val bytes = tachibk {
+            message(3) {
+                varint(1, 7)
+                string(2, "/anime/a")
+                string(3, "Show")
+                varint(17, 1)
+            }
+            message(4) {
+                string(1, "Seasonal")
+                varint(2, 1)
+            }
+        }
+        val preview = runBlocking { l.backup.previewMihon(bytes) }
+        setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportScreen(preview, {}, { _, _ -> }, remember { testMihonImportViewModel(l) }) } }
+        waitFor { onAllNodes(hasTestTag("mihon-category-0")).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasText("Import from Aniyomi")).assertExists()
+        onNodeWithTag("mihon-category-0-menu").performClick()
+        onNodeWithTag("mihon-category-0-status-CURRENT").assertTextContains("Watching")
     }
 
     @Test fun aRepoThatIsNotATybaRepoIsRefusedAndUnticked() = runComposeUiTest(900, 1200) {

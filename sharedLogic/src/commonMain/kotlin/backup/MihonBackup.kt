@@ -9,6 +9,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -28,7 +29,11 @@ import kotlin.math.roundToInt
 // why: the unpacked bytes are held whole next to the decoded tree, so the cap follows the heap
 internal val MIHON_MAX_BYTES: Int = minOf(64L * 1024 * 1024, maxMemoryBytes() / 8).toInt()
 
-/** Mihon's `Backup` message: only the fields the import needs. */
+/**
+ * Mihon's `Backup` message, with the anime that Aniyomi and Anikku add to it: only the fields the import needs. An anime, its episodes and its
+ * trackers have the field numbers of a manga's, so they are read as those.
+ * The numbers are those of Aniyomi's format (Apache-2.0), https://github.com/aniyomiorg/aniyomi
+ */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal class MBackup(
@@ -37,6 +42,31 @@ internal class MBackup(
     @ProtoNumber(100) val brokenSources: List<MSource> = emptyList(),
     @ProtoNumber(101) val sources: List<MSource> = emptyList(),
     @ProtoNumber(106) val repos: List<MRepo> = emptyList(),
+    @ProtoNumber(501) private val newAnime: List<MManga> = emptyList(),
+    @ProtoNumber(502) private val newAnimeCategories: List<MCategory> = emptyList(),
+    @ProtoNumber(503) private val newAnimeSources: List<MSource> = emptyList(),
+    // why: where Anikku has them, and Aniyomi had them before it took Mihon's layout
+    @ProtoNumber(3) private val oldAnime: List<MManga> = emptyList(),
+    @ProtoNumber(4) private val oldAnimeCategories: List<MCategory> = emptyList(),
+    @ProtoNumber(103) private val oldAnimeSources: List<MSource> = emptyList(),
+) {
+    val anime: List<MManga> get() = newAnime + oldAnime
+    val animeCategories: List<MCategory> get() = newAnimeCategories + oldAnimeCategories
+    val animeSources: List<MSource> get() = newAnimeSources + oldAnimeSources
+    val hasAnime: Boolean get() = newAnime.isNotEmpty() || oldAnime.isNotEmpty()
+
+    /** The repositories of the anime extensions, from [MAnimeRepos]. */
+    @Transient
+    var animeRepos: List<MRepo> = emptyList()
+}
+
+/** Where the layouts of Aniyomi and Anikku have the repositories that Mihon's does not. */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal class MAnimeRepos(
+    @ProtoNumber(505) val anime: List<MRepo> = emptyList(),
+    @ProtoNumber(107) val oldAnime: List<MRepo> = emptyList(),
+    @ProtoNumber(108) val oldManga: List<MRepo> = emptyList(),
 )
 
 /** Mihon's `BackupManga` message. [categories] holds the `order` of each category the manga is in. */
@@ -55,7 +85,7 @@ internal class MManga(
     @ProtoNumber(100) val favorite: Boolean = true,
 )
 
-/** Mihon's `BackupChapter` message. [lastPageRead] is 0-based; a negative [chapterNumber] means unknown. */
+/** Mihon's `BackupChapter` message. [lastPageRead] is 0-based, and for an episode its position in milliseconds; a negative [chapterNumber] means unknown. */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal class MChapter(
@@ -134,12 +164,20 @@ internal fun decodeMihonBackup(bytes: ByteArray, maxBytes: Int = MIHON_MAX_BYTES
         throw BackupRejected("Not a Mihon backup", e)
     }
     return try {
-        ProtoBuf.decodeFromByteArray(MBackup.serializer(), raw)
+        ProtoBuf.decodeFromByteArray(MBackup.serializer(), raw).also { if (it.hasAnime) it.animeRepos = animeReposOf(raw) }
     } catch (e: SerializationException) {
         throw BackupRejected("Not a Mihon backup", e)
     } catch (e: IllegalArgumentException) {
         throw BackupRejected("Not a Mihon backup", e)
     }
+}
+
+// why: other apps use these field numbers for something else, which must not refuse a library that reads fine
+@OptIn(ExperimentalSerializationApi::class)
+private fun animeReposOf(raw: ByteArray): List<MRepo> = try {
+    ProtoBuf.decodeFromByteArray(MAnimeRepos.serializer(), raw).let { it.anime + it.oldAnime + it.oldManga }
+} catch (ignored: IllegalArgumentException) {
+    emptyList()
 }
 
 private val indexJson = Json { ignoreUnknownKeys = true }
@@ -210,31 +248,33 @@ internal fun trackerService(syncId: Int): String = when (syncId) {
     7 -> "mangaupdates"
     8 -> "kavita"
     9 -> "suwayomi"
+    101 -> "simkl"
+    102 -> "jellyfin"
     else -> "mihon-tracker-$syncId"
 }
 
 /** The external id scheme of a tracker (ADR 0006); null for trackers without a known one. */
 internal fun trackerScheme(syncId: Int): String? = trackerService(syncId).takeIf { it == "mal" || it == "anilist" || it == "mangaupdates" }
 
-/** Mihon's status code of MyAnimeList (1) and AniList (2) as a [TrackStatus]; null for any other tracker or code. */
+/** Mihon's status code of MyAnimeList (1) and AniList (2), or Aniyomi's for an anime there, as a [TrackStatus]; null for any other tracker or code. */
 internal fun trackerStatus(syncId: Int, status: Int): TrackStatus? = when (syncId) {
     1 -> when (status) {
-        1 -> TrackStatus.CURRENT
+        1, 11 -> TrackStatus.CURRENT
         2 -> TrackStatus.COMPLETED
         3 -> TrackStatus.PAUSED
         4 -> TrackStatus.DROPPED
-        6 -> TrackStatus.PLANNED
-        7 -> TrackStatus.REPEATING
+        6, 16 -> TrackStatus.PLANNED
+        7, 17 -> TrackStatus.REPEATING
         else -> null
     }
 
     2 -> when (status) {
-        1 -> TrackStatus.CURRENT
+        1, 11 -> TrackStatus.CURRENT
         2 -> TrackStatus.COMPLETED
         3 -> TrackStatus.PAUSED
         4 -> TrackStatus.DROPPED
-        5 -> TrackStatus.PLANNED
-        6 -> TrackStatus.REPEATING
+        5, 15 -> TrackStatus.PLANNED
+        6, 16 -> TrackStatus.REPEATING
         else -> null
     }
 
