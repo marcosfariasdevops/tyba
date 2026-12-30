@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
@@ -100,6 +102,10 @@ internal class PeerRecords(
     private val counts = MutableStateFlow<Map<String, Pair<Long, Long>>>(emptyMap())
     private val sent = MutableStateFlow<Map<String, Pair<Long, Set<String>>>>(emptyMap())
 
+    /** A mark of the last connection that began for each peer, so the cleanup of an older one leaves its state alone. It changes under [beginning]. */
+    private val latest = concurrentMap<String, Any>()
+    private val beginning = newLock()
+
     /** Cancels the background writes permanently. */
     fun close() {
         writesJob.cancel()
@@ -112,6 +118,8 @@ internal class PeerRecords(
 
     /** A connection to [peer] is admitted. [dialed] with [address]: this side dialed it there; else [inboundHost] is where it came from. */
     suspend fun connected(peer: String, dialed: Boolean, address: String?, inboundHost: String?, hello: Message.Hello?) {
+        // why: before anything of this connection is written, so whatever [disconnected] clears for an older one is cleared before it
+        beginning.withLock { latest[peer] = Any() }
         dao.reached(peer, address.takeIf { dialed }, DB_VERSION)
         val reached = if (dialed) address ?: dao.peer(peer)?.lastAddress else dao.peer(peer)?.lastAddress
         touch(peer)
@@ -202,20 +210,32 @@ internal class PeerRecords(
 
     /** The connection to [peer] ended. [leave] ends its registration; it answers, and this returns, whether it was still the one registered for [peer] and not one a newer connection replaced. */
     suspend fun disconnected(peer: String, leave: () -> Boolean): Boolean {
+        // why: read while the connection is still registered, since the peer may be back as soon as it is not
+        val ending = latest[peer]
+        val last = counts.value[peer]
         // why: a replaced connection ends after the one that replaced it is up, which must keep showing as connected
         if (!leave()) return false
-        _offers.update { it - peer }
-        val last = counts.value[peer]
+        unlessBack(peer, ending) { _offers.update { it - peer } }
         // why: the session reports its end from a finally, which stop() reaches by cancelling it, so the record is written under NonCancellable; a failed write leaves the rest of the cleanup running
         withContext(NonCancellable) {
             runCatchingContained { touch(peer) }
-            runCatchingContained { change(peer) { d -> d.copy(connectedAtMillis = clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
+            runCatchingContained {
+                change(peer) { d -> if (latest[peer] !== ending) d else d.copy(connectedAtMillis = clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) }
+            }
         }
-        counts.update { it - peer }
-        _remote.update { m -> m[peer]?.let { m + (peer to it.copy(playing = false)) } ?: m }
-        // why: a peer forgotten while its connection closes must not get a status again
-        _status.update { m -> m[peer]?.let { m + (peer to it.copy(connected = false, received = 0, toReceive = 0)) } ?: m }
+        // why: the peer may have connected again, and told what it plays, during the writes (#2415)
+        unlessBack(peer, ending) {
+            counts.update { it - peer }
+            _remote.update { m -> m[peer]?.let { m + (peer to it.copy(playing = false)) } ?: m }
+            // why: a peer forgotten while its connection closes must not get a status again
+            _status.update { m -> m[peer]?.let { m + (peer to it.copy(connected = false, received = 0, toReceive = 0)) } ?: m }
+        }
         return true
+    }
+
+    /** Runs [clear] unless a connection to [peer] began after the one marked [ending]; none begins while it runs. */
+    private fun unlessBack(peer: String, ending: Any?, clear: () -> Unit) {
+        beginning.withLock { if (latest[peer] === ending) clear() }
     }
 
     /** No address of [peer] answered in the last dial round; ignored while [peer] is connected. */
@@ -252,6 +272,7 @@ internal class PeerRecords(
         _tunnels.update { it - peer }
         counts.update { it - peer }
         sent.update { it - peer }
+        latest.remove(peer)
     }
 
     /** The members other than [me], with what is known of each, kept current. */
