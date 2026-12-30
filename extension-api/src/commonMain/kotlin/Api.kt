@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "2.7.0"
+public const val API_VERSION: String = "2.8.0"
 
 @Serializable
 public enum class Capability {
@@ -288,10 +288,13 @@ public data class CreatorRef(
     val avatars: List<SizedImage> = emptyList(),
 )
 
-/** What a card stands for (API 1.24.0): something to play, or a whole series whose page the host opens. */
+/**
+ * What a card stands for (API 1.24.0): something to play, a whole series whose page the host opens, or ([WORK], API 2.8.0) a whole work in one
+ * item, such as a film, whose [Item.id] goes to `detail(id)` and `streams(id)` as any item's does.
+ */
 // why: a kind from a newer extension must not fail a whole page on an older host, so an unknown one reads as MEDIA
 @Serializable(with = ItemKindSerializer::class)
-public enum class ItemKind { MEDIA, SERIES }
+public enum class ItemKind { MEDIA, SERIES, WORK }
 
 public object ItemKindSerializer : KSerializer<ItemKind> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ItemKind", PrimitiveKind.STRING)
@@ -426,6 +429,7 @@ public data class ItemStats(
 
 /**
  * One listed thing. API 1.24.0: [kind] [ItemKind.SERIES] makes it a series card whose [id] goes to `series(id)`; [entry] (API 1.25.0, `episode` before) is set when it is one entry of a series.
+ * API 2.8.0: [kind] [ItemKind.WORK] makes it a whole work, such as a film, with an upright cover in [thumbnail] and its first release in [publishedAtMillis].
  * API 1.28.0: [language] is the language tag of the item's text or audio (a translated chapter: its translation's); [group] is who released this
  * version (a scanlation or fansub group), so one entry number can come several times; [contentRating] is null when the source does not rate it.
  * API 1.29.0: [stats] are the counts the source shows for the item; [unavailable] says why the source lists it but cannot open it (an empty string
@@ -553,6 +557,10 @@ public data class Detail(
     val originalDescription: String? = null,
     /** The language tags the source can translate this item's text into (API 2.1.0), in source order. */
     val textLanguages: List<String> = emptyList(),
+    /** The year a work ([ItemKind.WORK]) came out (API 2.8.0). */
+    val year: Int? = null,
+    /** The names of a work's genres (API 2.8.0). */
+    val genres: List<String> = emptyList(),
 )
 
 /** An item's or series' text in the requested language (API 2.1.0), returned by `localizedText(itemId, language)` or `localizedSeriesText(seriesId, language)` (API 2.2.0). */

@@ -27,6 +27,7 @@ class ApiV24Test {
       section: (seriesId, sectionId, cursor) => cursor === "p2" ? { items: [ep(1, 2)] } : { items: [ep(1, 1), ep(1, 1.5)], nextCursor: "p2" },
       feed: () => ({ items: [
         { id: "show", type: "video", kind: "series", title: "Show", url: "https://example.org/show" },
+        { id: "film", type: "video", kind: "work", title: "Film", url: "https://example.org/film" },
         { id: "x", type: "video", kind: "reel", title: "X", url: "https://example.org/x" },
         ep(1, 1),
       ] }),
@@ -57,7 +58,7 @@ class ApiV24Test {
 
     @Test fun itemKindsReadAndAnUnknownOneIsMedia() = runTest {
         rt().use { r ->
-            assertEquals(listOf(ItemKind.SERIES, ItemKind.MEDIA, ItemKind.MEDIA), r.feed().items.map { it.kind })
+            assertEquals(listOf(ItemKind.SERIES, ItemKind.WORK, ItemKind.MEDIA, ItemKind.MEDIA), r.feed().items.map { it.kind })
             assertNull(r.feed().items[0].entry)
         }
     }

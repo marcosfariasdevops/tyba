@@ -74,6 +74,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_audiobooks
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_books
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_comics
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_films
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_music
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_podcasts
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_series
@@ -224,6 +225,7 @@ val FeedKind.label: StringResource
     get() = when (this) {
         FeedKind.AUTOMATIC, FeedKind.DYNAMIC -> CoreRes.string.feed_kind_all
         FeedKind.VIDEOS -> CoreRes.string.feed_kind_videos
+        FeedKind.FILMS -> CoreRes.string.feed_kind_films
         FeedKind.SERIES -> CoreRes.string.feed_kind_series
         FeedKind.COMICS -> CoreRes.string.feed_kind_comics
         FeedKind.MUSIC -> CoreRes.string.feed_kind_music

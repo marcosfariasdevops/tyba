@@ -25,9 +25,9 @@ class DescribedRulesTest {
     private fun DescribedRules?.ids(): Map<FacetKind, List<String>>? = this?.picks?.included?.mapValues { (_, values) -> values.map { it.id } }
 
     @Test fun eachKeyFillsItsRule() {
-        val read = read("""{"media":["VIDEOS","series"],"status":["COMPLETED"],"genres":["romance"],"score":8,"finished":[2026],"tags":["with ana"]}""")
+        val read = read("""{"media":["films","VIDEOS","series"],"status":["COMPLETED"],"genres":["romance"],"score":8,"finished":[2026],"tags":["with ana"]}""")
         val expected = mapOf(
-            FacetKind.MEDIA to listOf("VIDEOS", "SERIES"),
+            FacetKind.MEDIA to listOf("FILMS", "VIDEOS", "SERIES"),
             FacetKind.STATUS to listOf("COMPLETED"),
             FacetKind.GENRE to listOf("romance"),
             FacetKind.SCORE to listOf("80"),
@@ -46,9 +46,9 @@ class DescribedRulesTest {
     }
 
     @Test fun whatNoRuleHoldsIsLeftOutAndNamed() {
-        val read = read("""{"media":["AUTOMATIC","FILMS","COMICS"],"status":"LOVED","score":80,"finished":["soon",12],"tags":["cozy"],"other":["by a director"],"sort":{"by":"name"},"genres":null}""")
+        val read = read("""{"media":["AUTOMATIC","MOVIES","COMICS"],"status":"LOVED","score":80,"finished":["soon",12],"tags":["cozy"],"other":["by a director"],"sort":{"by":"name"},"genres":null}""")
         assertEquals(mapOf(FacetKind.MEDIA to listOf("COMICS")), read.ids())
-        assertEquals(listOf("AUTOMATIC", "FILMS", "LOVED", "80", "soon", "12", "cozy", "by a director", """{"by":"name"}"""), read?.left)
+        assertEquals(listOf("AUTOMATIC", "MOVIES", "LOVED", "80", "soon", "12", "cozy", "by a director", """{"by":"name"}"""), read?.left)
     }
 
     @Test fun ofSeveralScoresTheLowestHolds() = assertEquals(mapOf(FacetKind.SCORE to listOf("70")), read("""{"score":[9,7,8]}""").ids())
@@ -70,6 +70,7 @@ class DescribedRulesTest {
     @Test fun theRequestHoldsTheRulesAndNothingOfTheLibrary() {
         val prompt = rulesPrompt(facts)
         for (id in listOf("AUDIOBOOKS", "REPEATING", "2026")) assertTrue(id in prompt, id)
+        assertTrue("A film is FILMS" in prompt)
         for (own in listOf("AUTOMATIC", "Paper Moon", "Harbor", "With Ana", "Comédia", "Horror")) assertFalse(own in prompt, own)
     }
 }
