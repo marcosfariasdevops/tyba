@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -38,6 +39,7 @@ import kotlin.test.assertTrue
 class ForeignImportScreenTest : UiTest() {
     private val reports = mutableListOf<ImportReport>()
     private var extensionsAsked = 0
+    private var toLinkAsked = 0
 
     /** The page's part of the import, with the file [name] picked at once. */
     private fun ComposeUiTest.pick(name: String, content: String, answer: suspend (Int) -> ForeignReport = { WaitingReport }) {
@@ -51,7 +53,7 @@ class ForeignImportScreenTest : UiTest() {
                     imports.open(name) { content.encodeToByteArray() }
                     onDispose {}
                 }
-                ForeignImportScreen(imports, onFindExtensions = { extensionsAsked++ }, viewModel = remember { ForeignImportViewModel(scripted) })
+                ForeignImportScreen(imports, onFindExtensions = { extensionsAsked++ }, onOpenToLink = { toLinkAsked++ }, viewModel = remember { ForeignImportViewModel(scripted, flowOf(ToLinkCount(total = 148, found = 96))) })
             }
         }
     }
@@ -81,6 +83,31 @@ class ForeignImportScreenTest : UiTest() {
         waitFor { shows("foreign-import-done") }
         onNodeWithText("Queue").assertExists()
         onNodeWithText("2 imported").assertExists()
+    }
+
+    @Test fun theReportLeadsToTheWorksThatWaitForASource() = runComposeUiTest(900, 1200) {
+        pick("newpipe.json", NEWPIPE_FILE) { WholeReport.copy(counts = mapOf(ForeignKind.SERIES to KindCount(merged = 6, toLink = 102), ForeignKind.COMICS to KindCount(merged = 2, toLink = 46))) }
+        waitFor { shows("foreign-import-go") }
+        onNodeWithTag("foreign-import-go").performClick()
+        waitFor { shows("to-link-open") }
+        onNodeWithText("6 already here · 102 to link").assertExists()
+        onNodeWithText("2 already here · 46 to link").assertExists()
+        onNodeWithText("148 works have no source yet.", substring = true).assertExists()
+        onNodeWithText("96 were found in your extensions.", substring = true).assertExists()
+        waitFor { reports.isNotEmpty() }
+        assertEquals(ImportKind.APP, reports.single().brought)
+        assertEquals("Imported 0, already here 8, not imported 0, 148 to link", reports.single().words)
+        onNodeWithTag("to-link-open").performScrollTo().performClick()
+        assertEquals(1, toLinkAsked)
+        waitFor { !shows("foreign-import-done") }
+    }
+
+    @Test fun aReportWithNothingToLinkSaysNothingOfIt() = runComposeUiTest(900, 1200) {
+        pick("newpipe.json", NEWPIPE_FILE) { WholeReport }
+        waitFor { shows("foreign-import-go") }
+        onNodeWithTag("foreign-import-go").performClick()
+        waitFor { shows("foreign-import-done") }
+        assertEquals(false, shows("to-link-open"))
     }
 
     @Test fun aKindCanBeLeftOut() = runComposeUiTest(900, 1200) {

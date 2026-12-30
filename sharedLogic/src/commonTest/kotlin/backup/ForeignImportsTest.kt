@@ -5,10 +5,14 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
@@ -16,6 +20,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.testZipBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ImportedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.zipOf
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -406,5 +412,27 @@ class ForeignImportsTest {
         assertFailsWith<BackupRejected> { ImportFile(ByteArray(2048), maxDatabaseBytes = 1024).use { file -> file.database { it } } }
         assertFailsWith<IllegalArgumentException> { ImportFile(ByteArray(2048) { 1 }).use { file -> file.database { db -> db.prepare("SELECT * FROM x").close() } } }
         assertFailsWith<IllegalArgumentException> { ImportFile("text".encodeToByteArray()).use { it.text("a") } }
+    }
+
+    private fun listed(title: String, type: ContentType, mal: String, score: Int? = 80) = ForeignWork(
+        "mal:$mal",
+        ImportedWork(type, title, "", null, TrackStatus.COMPLETED, score, emptyList(), "2026-01-02", null, 1, progress = 12, total = 12, ids = mapOf("mal" to mal)),
+    )
+
+    @Test fun theWorksOfAListWaitForASourceUnlessTheyAreSaved() = runTest {
+        val l = testGraph()
+        l.db.tracked().upsert(TrackedWork("m", "s", ContentType.VIDEO, "Mine", status = TrackStatus.PAUSED, addedAtMillis = 1, updatedAtMillis = 1))
+        l.db.externalIds().put(ExternalId(LocalKeys.tracked("m", "s"), "mal", "1", ExternalIdOrigin.USER, true, 1))
+        val p = preview(ForeignLibrary(works = listOf(listed("Saved", ContentType.VIDEO, "1"), listed("New", ContentType.VIDEO, "2"), listed("Comic", ContentType.COMIC, "1"))))
+        assertEquals(mapOf(ForeignKind.SERIES to 2, ForeignKind.COMICS to 1), p.counts)
+        assertTrue(p.needs().isEmpty())
+        val r = l.imports.apply(p)
+        assertEquals(mapOf(ForeignKind.SERIES to KindCount(merged = 1, toLink = 1), ForeignKind.COMICS to KindCount(toLink = 1)), r.counts)
+        assertEquals(2, r.toLink)
+        assertEquals(emptyList(), r.skipped)
+        val saved = assertNotNull(l.db.tracked().get("m", "s"))
+        assertEquals(listOf<Any?>("Mine", TrackStatus.PAUSED, 80, "2026-01-02", 0), listOf(saved.title, saved.status, saved.score, saved.startedOn, saved.progress))
+        assertEquals(setOf("New" to 12, "Comic" to 12), l.db.pendingWorks().listAll().map { it.title to it.progress }.toSet())
+        assertEquals(0, l.imports.apply(p).toLink)
     }
 }

@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FindKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
@@ -25,7 +26,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinksMigration
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingFind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolderMember
@@ -991,5 +994,26 @@ class MigrationTest {
         assertEquals(emptyList(), rowsAt(file, "SELECT * FROM extension_usage"))
         assertEquals(listOf("extensionId", "day", "kind", "host"), rowsAt(file, "SELECT name FROM pragma_table_info('extension_usage') WHERE pk > 0 ORDER BY pk").map { it.single() })
         file.deleteQuietly()
+    }
+
+    @Test fun v62To63AddsTheListOfWorksWithoutASourceAndKeepsTheSavedOnes() = runBlocking<Unit> {
+        val file = fileAt(62) {
+            execSQL("INSERT INTO tracked (source, seriesId, type, title, url, status, progress, repeats, notes, addedAtMillis, updatedAtMillis, tags) VALUES ('m', 's', 'COMIC', 'T', 'u', 'CURRENT', 3, 0, 'n', 1, 2, 'x')")
+            execSQL("INSERT INTO pending_progress (source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis) VALUES ('m', 's', '/1', 1.0, 'Ch 1', 1, 0, 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        try {
+            assertEquals("T", db.tracked().get("m", "s")?.title)
+            assertEquals(listOf("/1"), db.pendingProgress().list().map { it.chapterUrl })
+            assertEquals(emptyList(), db.pendingWorks().listAll())
+            val work = PendingWork("w", "Mihon", ContentType.COMIC, "W", addedAtMillis = 1, updatedAtMillis = 1)
+            db.pendingWorks().upsertAll(listOf(work))
+            db.pendingFinds().insertAll(listOf(PendingFind("w", "m")))
+            assertEquals(listOf(work), db.pendingWorks().listAll())
+            assertEquals(listOf(FindKey("w", "m")), db.pendingFinds().asked())
+        } finally {
+            db.close()
+            file.deleteQuietly()
+        }
     }
 }
