@@ -1,0 +1,68 @@
+name: flatpak-probe
+
+# Throwaway (#2404), never merged: builds the Flatpak as release.yml does and checks that the translation library works inside it.
+on:
+  push:
+    branches: [chore/2404-flatpak-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  flatpak:
+    name: flatpak-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    container:
+      image: registry.fedoraproject.org/fedora:45@sha256:e211ec1185709f42dadf927dafd2bc672923511c7367c6747975f76878fb71e3
+      options: --privileged
+    env:
+      JAVA_HOME: /usr/lib/jvm/java-25-openjdk
+      ANDROID_HOME: /opt/android-sdk
+      FLATPAK_BUILDER: flatpak-builder
+    steps:
+      - name: tools
+        run: |
+          dnf install -y -q flatpak flatpak-builder java-25-openjdk-devel java-25-openjdk-jmods git dbus-daemon xz bzip2 elfutils patch unzip curl jq gh cargo >/dev/null
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # the release's own steps, with the check the pull request adds
+      - uses: ./.github/actions/flatpak
+        with:
+          arch: ${{ matrix.arch }}
+      - name: library
+        if: ${{ !cancelled() }}
+        run: |
+          dnf install -y -q binutils >/dev/null
+          app=io.gitlab.marcosfariasdev.tyba
+          ls -l dist
+          flatpak info --user "$app"
+          files=$(flatpak info --user --show-location "$app")/files
+          find "$files" -name '*tybatranslation*' -exec ls -l {} + -exec readelf -hd {} \; | grep -E 'tybatranslation|Machine|NEEDED|SONAME'
+          lib=$(find "$files" -name 'libtybatranslation.so')
+          echo "newest glibc symbols it asks for: $(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -3 | tr '\n' ' ')"
+          echo "glibc that built it: $(ldd --version | head -1)"
+          echo "glibc of the runtime: $(dbus-run-session flatpak run --user --command=ldd "$app" --version | head -1)"
+          dbus-run-session flatpak run --user --command=ldd "$app" "/app/${lib#"$files/"}"
+      - name: translate
+        if: ${{ !cancelled() }}
+        run: |
+          sh scripts/package/translation.sh models build/translation/models
+          java="flatpak run --user --filesystem=$PWD/build/translation:ro --command=/app/tyba/lib/runtime/bin/java io.gitlab.marcosfariasdev.tyba"
+          TYBA_JAVA=$java dbus-run-session sh scripts/package/translation.sh check /app/tyba "$PWD/build/translation/models"
+          # the check must fail where the library is missing
+          if TYBA_JAVA=$java dbus-run-session sh scripts/package/translation.sh check /app/share; then echo "the check passes without a library" >&2; exit 1; fi
+      - name: app
+        if: ${{ !cancelled() }}
+        run: |
+          dnf install -y -q xorg-x11-server-Xvfb xorg-x11-xauth xwininfo which >/dev/null
+          xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session sh scripts/probe/app.sh

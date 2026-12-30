@@ -7,7 +7,8 @@
 #        sh scripts/package/translation.sh android <out dir>                    <abi>/libtybatranslation.so for the four ABIs
 #        sh scripts/package/translation.sh iphoneos|iphonesimulator <out dir>   libtybatranslation.a and its header
 #        sh scripts/package/translation.sh check <folder> [<models>]            loads the desktop library somewhere in the folder into Java,
-#                                                                               and translates with it when the model files are given
+#                                                                               and translates with it when the model files are given.
+#                                                                               TYBA_JAVA is the java to run instead of the PATH's
 #        sh scripts/package/translation.sh source                               only fetches TinyTranslate, for a cargo command run by hand
 #        sh scripts/package/translation.sh models <out dir>                     the model files the tests translate with (55 MB)
 set -eu
@@ -25,11 +26,14 @@ PATH=$PATH:$HOME/.cargo/bin:/opt/homebrew/bin
 kind=${1:-}
 if [ "$kind" = check ]; then
     [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }
-    classes=$(mktemp -d)
+    # why: in the tree, since the sandbox of the Flatpak has a /tmp of its own
+    mkdir -p "$work"
+    classes=$(mktemp -d "$work/check.XXXXXX")
     trap 'rm -rf "$classes"' EXIT
     # why: compiled first, since java runs a source file with a package only from a folder of that name, and the library asks for the package
     javac -d "$classes" "$root/scripts/package/TranslationSmoke.java"
-    java --enable-native-access=ALL-UNNAMED -cp "$classes" io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.TranslationSmoke "$2" ${3:+"$3"}
+    # shellcheck disable=SC2086 # a command with its arguments
+    ${TYBA_JAVA:-java} --enable-native-access=ALL-UNNAMED -cp "$classes" io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.TranslationSmoke "$2" ${3:+"$3"}
     exit
 fi
 [ "$kind" = source ] || [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }
@@ -103,8 +107,8 @@ case $kind in
     android)
         ndk=${ANDROID_NDK_HOME:-}
         if [ ! -d "$ndk" ]; then ndk=$(find "${ANDROID_HOME:-$HOME/Android/Sdk}/ndk" -mindepth 1 -maxdepth 1 2>/dev/null | sort -V | tail -1); fi
-        bin=$(find "$ndk/toolchains/llvm/prebuilt" -mindepth 1 -maxdepth 1 2>/dev/null | head -1)/bin
-        [ -d "$bin" ] || { echo "translation.sh: no Android NDK; set ANDROID_NDK_HOME or install one in the SDK (sdkmanager 'ndk;28.2.13676358')" >&2; exit 1; }
+        bin=$(find "$ndk/toolchains/llvm/prebuilt" -mindepth 2 -maxdepth 2 -name bin 2>/dev/null | head -1)
+        [ -n "$bin" ] || { echo "translation.sh: no Android NDK; set ANDROID_NDK_HOME or install one in the SDK (sdkmanager 'ndk;28.2.13676358')" >&2; exit 1; }
         # why: Android 15 has devices whose memory pages are 16 KB, and an NDK before 28 aligns to 4
         export RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
         while read -r abi target clang; do

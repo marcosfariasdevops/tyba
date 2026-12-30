@@ -35,3 +35,10 @@ runs:
         flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
         dbus-run-session sh scripts/package/flatpak.sh --bundle
         mkdir -p dist && cp build/tyba.flatpak "dist/tyba-$(sh scripts/release/version.sh)-linux-$ARCH.flatpak"
+    # why: ADR 0031, the library built here meets another glibc in the runtime, and the app only says that translation is unavailable when it
+    # does not load
+    - name: translation-smoke
+      shell: sh
+      run: |
+        TYBA_JAVA="flatpak run --user --filesystem=$PWD/build/translation:ro --command=/app/tyba/lib/runtime/bin/java io.gitlab.marcosfariasdev.tyba" \
+          dbus-run-session sh scripts/package/translation.sh check /app/tyba
