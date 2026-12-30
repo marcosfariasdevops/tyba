@@ -52,7 +52,7 @@
     <string name="settings_words_sync_data">Devices &amp; sync, synchronize, what syncs, settings, history, playlists</string>
     <string name="settings_words_connection">Devices &amp; sync, sync, firewall, port, network, watch together</string>
     <string name="settings_words_backup">Downloads &amp; data, restore, export, import, copy, schedule, automatic, save</string>
-    <string name="settings_words_transfer">Library &amp; feed, migrate, move, OPML, CSV, NewPipe, LibreTube, Google Takeout, FreeTube, AntennaPod, Mihon, Tachiyomi, Aniyomi, Kotatsu</string>
+    <string name="settings_words_transfer">Library &amp; feed, migrate, move, OPML, CSV, NewPipe, LibreTube, Google Takeout, FreeTube, AntennaPod, Mihon, Tachiyomi, Aniyomi, Kotatsu, MyAnimeList, MAL, AniList</string>
     <string name="settings_words_network">Privacy &amp; network, internet, connection, proxy, DNS</string>
     <string name="settings_words_wireguard">Privacy &amp; network, VPN, tunnel, Proton, Mullvad, Windscribe, server</string>
     <string name="settings_words_app_lock">Privacy &amp; network, PIN, password, passcode, fingerprint, biometrics, security</string>

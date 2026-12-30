@@ -8,7 +8,7 @@
     <string name="data_restore">Restore backup</string>
     <string name="data_restore_hint">Pick a backup file, then what to restore from it</string>
     <string name="data_import_app">Import from another app</string>
-    <string name="data_import_app_hint">NewPipe, LibreTube, FreeTube, YouTube Takeout, AntennaPod, Mihon, Aniyomi, Kotatsu or OPML. See what a file holds before it is added</string>
+    <string name="data_import_app_hint">NewPipe, LibreTube, FreeTube, YouTube Takeout, AntennaPod, Mihon, Aniyomi, Kotatsu, MyAnimeList or OPML. See what a file holds before it is added</string>
     <string name="data_auto">Automatic backup</string>
     <string name="data_section_subscriptions">Subscriptions</string>
     <string name="data_section_backup">Backup</string>
