@@ -3,11 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelImport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguagesState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.ModelDownload
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.ModelImport
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.ModelProblem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

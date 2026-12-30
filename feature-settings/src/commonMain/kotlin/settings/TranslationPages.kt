@@ -134,6 +134,7 @@ internal fun TranslationPage(model: SettingsModel, page: String, back: () -> Uni
         AiPage.SOURCES -> SubPage(stringResource(SettingsRes.string.ai_panel_sources), { open.value = InPlace.AI + AiPage.OPTIONS.name + hit }) { SourceChoices(model) }
         AiPage.LANGUAGES -> SubPage(stringResource(CoreRes.string.ai_languages), leave) { TitlesLanguageSection(model, SettingsSection.TITLES) }
         AiPage.USAGE -> SubPage(stringResource(CoreRes.string.ai_usage), leave) { TranslationLimits(model, rememberHubState()) }
+        AiPage.VOICE -> VoiceTypingScreen(models.voice(), model.prefs, leave)
         AiPage.PRIVACY -> SubPage(stringResource(CoreRes.string.ai_privacy), leave) { TranslationPrivacy(models.hub()) }
     }
 }

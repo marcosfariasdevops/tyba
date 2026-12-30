@@ -113,6 +113,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.RoomUpcomingRepositor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.StoredVoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.ListedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkRepository
@@ -121,8 +124,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import okio.Path
 import org.koin.core.module.Module
+import org.koin.core.scope.Scope
 import org.koin.dsl.bind
 import org.koin.dsl.module
+
+/** The folder [name] of models, beside the books. */
+// why: never inside the books' folder, which prune() cleans, and not in the cache, which the system may empty
+private fun Scope.modelsFolder(name: String): Path = get<Path>(BooksDir).let { books -> (books.parent ?: books) / name }
 
 /**
  * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002), built from their own
@@ -141,11 +149,10 @@ public val repositoryModule: Module get() = module {
     single<TranslationHistories> { StoredTranslationHistories(get(), get()) }
     single<TranslationUsage> { StoredTranslationUsage(get(), get(), get(Clock)) }
     single<AiAssistant> { StoredAiAssistant(get(), get()) }
-    single<DeviceModels> {
-        // why: beside the books, never inside their folder, which prune() cleans, and not in the cache, which the system may empty
-        val books = get<Path>(BooksDir)
-        StoredDeviceModels(get(MediaHttpClient), get(), (books.parent ?: books) / "translation-models", get(BackgroundScope), get(IoDispatcher))
-    }
+    single<DeviceModels> { StoredDeviceModels(get(MediaHttpClient), get(), modelsFolder("translation-models"), get(BackgroundScope), get(IoDispatcher)) }
+    single<VoiceModels> { StoredVoiceModels(get(MediaHttpClient), get(), modelsFolder("voice-models"), get(BackgroundScope), get(IoDispatcher)) }
+    // why: a platform whose module has no recognizer, recorder or microphone is one without voice typing
+    single { VoiceTyping(get(), getOrNull(), getOrNull(), getOrNull(), get(), get(), get(BackgroundScope), get(IoDispatcher)) }
     single { SavedTranslations(get(), get(Clock)) }
     single { SubtitleTranslator(get(), get(), get(), get(), get(), get(Clock)) }
     single { MetadataTranslator(get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }

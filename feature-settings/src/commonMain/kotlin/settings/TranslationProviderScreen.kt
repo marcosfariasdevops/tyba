@@ -78,6 +78,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentShapes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.translatorName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_device
@@ -203,11 +204,6 @@ private fun SavedProviders(saved: List<SavedProvider>, onOpen: (SavedProvider) -
         }
     }
 }
-
-// why: Material gives a list of one its small corners, as if it had neighbours
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun segmentShapes(index: Int, count: Int) = if (count == 1) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else ListItemDefaults.segmentedShapes(index, count)
 
 /** The kinds of text [provider] translates. */
 @Composable

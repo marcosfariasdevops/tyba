@@ -60,6 +60,8 @@
     <string name="ai_choose_each">Each kind of text</string>
     <string name="ai_choose_who">Who translates</string>
     <string name="ai_choose_when">When</string>
+    <string name="ai_choose_who_when">Who translates and when</string>
+    <string name="ai_choose_only_asked">only when you ask</string>
     <string name="ai_choose_names">Names often come out wrong</string>
     <string name="ai_choose_nobody">Nobody</string>
     <string name="ai_choose_nobody_hint">Stays as your source writes it</string>

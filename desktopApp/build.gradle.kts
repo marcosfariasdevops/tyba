@@ -202,17 +202,23 @@ val fetchNatives = natives[hostTarget].orEmpty().mapIndexed { i, (archive, sha, 
         into = layout.buildDirectory.dir("natives/$hostTarget-$i")
     }
 }
-// why: ADR 0031, the translation library has no prebuilt release, so each package builds it for its own machine
-val translationLibrary = tasks.register<BuildTranslationLibrary>("translationLibrary") {
-    target = "desktop"
-    crate = layout.settingsDirectory.dir("sharedLogic/translation")
-    script = layout.settingsDirectory.file("scripts/package/translation.sh")
-    into = layout.buildDirectory.dir("translation-library")
+// why: ADR 0031 and ADR 0032, these libraries have no prebuilt release, so each package builds them for its own machine
+val deviceLibraries = listOf("translation", "speech").map { name ->
+    tasks.register<BuildDeviceLibrary>("${name}Library") {
+        library = name
+        target = "desktop"
+        crate = layout.settingsDirectory.dir("sharedLogic/$name")
+        script = layout.settingsDirectory.file("scripts/package/device-library.sh")
+        into = layout.buildDirectory.dir("$name-library")
+    }
 }
+// why: both may have to install the same Rust compiler first, which rustup cannot do twice at once
+deviceLibraries.zipWithNext { first, next -> next.configure { mustRunAfter(first) } }
 val appResources = tasks.register<Sync>("appResources") {
     fetchNatives.forEach { from(it.flatMap { task -> task.into }) }
-    from(translationLibrary.flatMap { it.into })
+    deviceLibraries.forEach { from(it.flatMap { task -> task.into }) }
     from(layout.settingsDirectory.file("docs/licenses/tinytranslate.txt")) { rename { "TinyTranslate-LICENSE.txt" } }
+    from(layout.settingsDirectory.file("docs/licenses/tinyasr.txt")) { rename { "TinyASR-LICENSE.txt" } }
     into(layout.buildDirectory.dir("app-resources/$hostTarget"))
 }
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(appResources) }
@@ -273,6 +279,12 @@ compose.desktop {
                 minimumSystemVersion = "11.0"
                 // why: a macOS package refuses a 0.x version, so the DMG lifts the major to 1
                 packageVersion = numericVersion.replace(Regex("^0\\."), "1.")
+                // why: Compose signs the Apple silicon app ad hoc with the hardened runtime, which opens the microphone only to an app with this entitlement
+                entitlementsFile = layout.settingsDirectory.file("packaging/macos/tyba.entitlements")
+                // why: macOS ends an app that opens the microphone (voice typing) without saying what for
+                infoPlist {
+                    extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>Tyba writes what you say in its text fields, on this device.</string>"
+                }
             }
         }
         // why: #133, the release image drops the unused Compose and icon classes; shrink only, so crash traces stay readable

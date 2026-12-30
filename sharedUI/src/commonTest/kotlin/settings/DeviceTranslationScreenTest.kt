@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderDraft
@@ -22,7 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTrans
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.FakeDeviceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.FakeDeviceTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.ModelPair
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection

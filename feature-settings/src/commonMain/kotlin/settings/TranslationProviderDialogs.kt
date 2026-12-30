@@ -74,7 +74,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentShapes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_clear
@@ -177,10 +179,11 @@ internal fun List<ProviderModel>.matching(query: String): List<ProviderModel> {
 }
 
 @Composable
-private fun ModelSearch(query: String, models: Int, onQuery: (String) -> Unit) = OutlinedTextField(
+private fun ModelSearch(query: String, models: Int, onQuery: (String) -> Unit) = VoiceTextField(
     query,
     onQuery,
-    Modifier.fillMaxWidth().padding(bottom = Spacing.md).testTag("ai-provider-model-search"),
+    Modifier.fillMaxWidth().padding(bottom = Spacing.md),
+    fieldModifier = Modifier.testTag("ai-provider-model-search"),
     placeholder = { Text(pluralStringResource(SettingsRes.plurals.ai_provider_model_search, models, count(models))) },
     leadingIcon = { Icon(Icons.Default.Search, null) },
     trailingIcon = if (query.isEmpty()) null else ({ IconAction(Icons.Default.Close, stringResource(CoreRes.string.search_clear), { onQuery("") }) }),

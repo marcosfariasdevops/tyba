@@ -295,4 +295,4 @@ The device is a provider of its own, over the [models](#models-on-this-device) a
 - **Import.** A file the person picks goes through the same check, and its content says which file it is, so its name does not matter. It has to be the packed `.ttpack.gz`; an unpacked one is refused.
 - **Removal** goes by language, and the core goes with the last one.
 
-The files are beside the books in the app's data folder, in no backup: iOS is told to leave the folder out of iCloud's, and Android's is off for the whole app.
+`ModelStore` (`sharedLogic/src/commonMain/kotlin/devicemodels/ModelStore.kt`) does this for translation and for [voice typing](voice-typing.md), each with its own files and folder. The files are beside the books in the app's data folder, in no backup: iOS is told to leave the folder out of iCloud's, and Android's is off for the whole app.

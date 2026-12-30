@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.languageCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -53,7 +55,7 @@ internal class DeviceTranslation(models: Lazy<DeviceModels>, private val transla
     }
 
     /** Whether there are models that write [target]. */
-    fun writes(target: String): Boolean = modelLanguage(target) in models.languages
+    fun writes(target: String): Boolean = languageCode(target) in models.languages
 
     /** The models that translate [source] to [target]; null where there are none. */
     fun pair(source: String, target: String): ModelPair? = models.pair(source, target)

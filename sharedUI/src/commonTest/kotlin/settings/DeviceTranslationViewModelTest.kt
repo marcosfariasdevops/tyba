@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.FakeDeviceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.FakeDeviceTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.ModelPair
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.CompletableDeferred
