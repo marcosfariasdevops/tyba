@@ -231,7 +231,7 @@ class WorksBackupTest {
         assertEquals(0, l.backup.importMihon(p, MihonMapping(emptyMap(), mapOf(1L to "comic.ext"))).pendingChapters, "the same file twice adds nothing")
     }
 
-    /** Position, finished and page of the last chapter that [row] marks; null when it tells no place. */
+    /** Number, read and page of the last chapter that [row] marks; null when it tells no place. */
     private suspend fun placeOf(row: String): Triple<Float, Boolean, Long>? {
         val chapters = graph().open("k.zip", kotatsu(array(favourite(1, 1)), array(row))).backup.works.single().chapters
         return chapters.lastOrNull()?.let { Triple(it.chapterNumber, it.read, it.lastPageRead) }
@@ -239,10 +239,28 @@ class WorksBackupTest {
 
     @Test fun aPlaceIsWorkedOutFromTheCountOfChapters() = runTest {
         assertEquals(Triple(3f, false, 4L), placeOf(read(1, "0.25")))
-        assertEquals(Triple(3f, true, 0L), placeOf(read(1, "0.30000001192092896")), "the end of a chapter, however the percent was rounded")
-        assertEquals(Triple(10f, true, 0L), placeOf(read(1, "1.0")))
+        assertEquals(Triple(3f, false, 4L), placeOf(read(1, "0.30000001192092896")), "the end of a chapter, however the percent was rounded, and still not read")
+        assertEquals(Triple(10f, false, 4L), placeOf(read(1, "1.0")), "a place is never a read mark, since it is an estimate")
         assertEquals(Triple(1f, false, 0L), placeOf(read(1, "0.0", page = 0)))
         for (row in listOf(read(1, "-1.0"), read(1, "0.5", chapters = ""), read(1, "0.5", chapters = ",\"chapters\":0"), read(1, "0.5", chapters = ",\"chapters\":99999999"), read(1, "null"))) assertNull(placeOf(row), row)
+    }
+
+    @Test fun whatWasDeletedInKotatsuStaysOut() = runTest {
+        fun String.deleted(at: Long) = replaceFirst("\"created_at\"", "\"deleted_at\":$at,\"created_at\"")
+        val works = graph().open(
+            "k.zip",
+            kotatsu(array(favourite(1, 1).deleted(0), favourite(1, 2).deleted(9), favourite(2, 1).deleted(9), favourite(3, 1)), array(read(1, "0.25").deleted(0), read(3, "0.25").deleted(9))),
+        ).backup.works
+        assertEquals(listOf("Work 1" to setOf(1L), "Work 3" to setOf(1L)), works.map { it.entry.title to it.categories })
+        assertEquals(listOf(3, 0), works.map { it.chapters.size })
+    }
+
+    @Test fun aCoverOfKotatsuIsAWebAddressOrNone() = runTest {
+        val cover = "\"cover_url\":\"https://img.test/s1.png\",\"large_cover_url\":null"
+        suspend fun coverOf(fields: String) = graph().open("k.zip", kotatsu(array(favourite(1, 1).replace(cover, fields)))).backup.works.single().entry.thumbnailUrl
+        assertEquals("https://img.test/s1.png", coverOf(cover))
+        assertEquals("https://img.test/s1.png", coverOf("\"cover_url\":\"https://img.test/s1.png\",\"large_cover_url\":\"file:///data/x.png\""))
+        assertNull(coverOf("\"cover_url\":\"content://x/1\""))
     }
 
     @Test fun aKotatsuBackupThatCannotBeReadIsRefused() = runTest {
