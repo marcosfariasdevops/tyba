@@ -193,6 +193,18 @@ class ToLinkRepositoryTest {
         assertEquals(listOf("h"), l.found().map { it.seriesId })
     }
 
+    @Test fun aSourceIsAskedAgainWhenTheResultThatFailedMayBeTheWork() = runTest {
+        val l = testGraph()
+        l.wait(waiting())
+        val works = arrayOf(Shelved("h", "Harbor", mal = "7"), Shelved("x", "Harbor (2024)", mal = "8"))
+        l.install("a.ext", "a.test", brokenShelf("a.test", emptyList(), listOf("h"), *works))
+        l.look()
+        assertEquals(emptyList(), l.db.pendingFinds().asked())
+        l.install("a.ext", "a.test", shelf("a.test", *works))
+        l.look()
+        assertEquals(listOf("h"), l.found().map { it.seriesId })
+    }
+
     @Test fun anErrorOfOneSourceLeavesTheOthersGoing() = runTest {
         val l = testGraph()
         l.wait(waiting())
@@ -341,9 +353,18 @@ class ToLinkRepositoryTest {
         addWaiting(l.db, listOf(new("one", ids, listOf(mark("/a/1", 1.0), mark("/a/2", 2.0, finished = false))), new("two", ids, listOf(mark("/b/1", 1.0), mark("/b/3", 3.0)))), 1)
         assertEquals(setOf("/a/1" to true, "/a/2" to false, "/b/3" to true), l.marked(WAITING_SOURCE, "one"))
         assertEquals(2, l.list().single().work.progress)
-        addWaiting(l.db, listOf(new("one", ids, listOf(mark("/a/2", 2.0)))), 2)
-        assertEquals(setOf("/a/1" to true, "/a/2" to true, "/b/3" to true), l.marked(WAITING_SOURCE, "one"), "a newer file finished what was begun")
-        assertEquals(3, l.list().single().work.progress)
+        addWaiting(l.db, listOf(new("one", ids, listOf(mark("/a/2", 2.0), mark("/a/10", 10.1f.toDouble())))), 2)
+        assertEquals(setOf("/a/1" to true, "/a/2" to true, "/b/3" to true, "/a/10" to true), l.marked(WAITING_SOURCE, "one"), "a newer file finished what was begun")
+        assertEquals(4, l.list().single().work.progress)
+        addWaiting(l.db, listOf(new("two", ids, listOf(mark("/b/10", 10.1)))), 3)
+        assertEquals(4, l.list().single().work.progress, "Mihon's 10.1 is a Float")
+    }
+
+    @Test fun aMarkBegunGivesWayToTheOneThatFinishedTheEntry() = runTest {
+        val l = testGraph()
+        val ids = mapOf("mal" to "7")
+        addWaiting(l.db, listOf(new("one", ids, listOf(mark("/a/1", 1.0, finished = false), mark("/a/2", 2.0, finished = false))), new("two", ids, listOf(mark("/b/1", 1.0)))), 1)
+        assertEquals(setOf("/a/2" to false, "/b/1" to true), l.marked(WAITING_SOURCE, "one"))
     }
 
     @Test fun twoWorksLinkedToOneSeriesCountAnEntryOnce() = runTest {
@@ -357,14 +378,14 @@ class ToLinkRepositoryTest {
     @Test fun aSavedWorkWithTheSameIdTakesTheWorkIn() = runTest {
         val l = testGraph()
         val ids = mapOf("mal" to "7")
-        addWaiting(l.db, listOf(new("one", ids)), 1)
+        addWaiting(l.db, listOf(new("one", ids, listOf(mark("/k/9", 9.0), mark("/b/5", 5.0)))), 1)
         l.saveHarbor()
         l.db.externalIds().put(ExternalId(LocalKeys.tracked("a.ext", "h"), "mal", "7", ExternalIdOrigin.USER, true, 1))
-        val placed = placeWorks(l.db, listOf(new("one", ids, listOf(mark("/b/1", 1.0), mark("/b/2", 2.0)), score = 90), new("two", mapOf("mal" to "8"))), 2)
-        assertEquals(listOf(setOf("one"), 1, 1), listOf(placed.filled, placed.marks, placed.added))
+        val placed = placeWorks(l.db, listOf(new("one", ids, listOf(mark("/b/1", 1.0), mark("/b/2", 2.0), mark("/b/5", 5.0, finished = false)), score = 90), new("two", mapOf("mal" to "8"))), 2)
+        assertEquals(listOf(setOf("one"), 3, 1), listOf(placed.filled, placed.marks, placed.added))
         assertEquals(listOf("two"), l.list().map { it.work.id }, "it waits no more")
-        assertEquals(setOf("/c/1" to true, "/b/2" to true), l.marked("a.ext", "h"))
-        assertEquals(listOf(30, 2), assertNotNull(l.db.tracked().get("a.ext", "h")).run { listOf(score, progress) })
+        assertEquals(setOf("/c/1" to true, "/b/2" to true, "/b/5" to true, "/k/9" to true), l.marked("a.ext", "h"), "with what an earlier file had of it")
+        assertEquals(listOf(30, 4), assertNotNull(l.db.tracked().get("a.ext", "h")).run { listOf(score, progress) })
     }
 
     @Test fun aWorkAddedAgainIsFilledInAndNotRepeated() = runTest {

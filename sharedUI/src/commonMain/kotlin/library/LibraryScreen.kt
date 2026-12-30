@@ -17,6 +17,7 @@ import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,7 +111,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_now_playing
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_remove
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_removed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_up_next
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okio.Buffer
@@ -139,7 +139,8 @@ internal fun LibraryScreen(
     val kept by viewModel.counts.collectAsStateWithLifecycle()
     val waiting by suggestions.uiState.collectAsStateWithLifecycle()
     // why: the number alone, so an answer of a running search draws nothing here
-    val unlinked by remember(toLink) { toLink.uiState.map { it.total }.distinctUntilChanged() }.collectAsStateWithLifecycle(0)
+    val unlinkedState = toLink.uiState.collectAsStateWithLifecycle()
+    val unlinked by remember(unlinkedState) { derivedStateOf { unlinkedState.value.total } }
     val counts = remember(kept, waiting.total, unlinked) { kept.copy(suggestions = waiting.total, toLink = unlinked) }
     val gate = LocalContentGate.current
     val visible = remember(collection, gate) { collection.shown(gate) }

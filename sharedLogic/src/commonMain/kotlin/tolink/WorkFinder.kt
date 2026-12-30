@@ -144,7 +144,8 @@ internal class WorkFinder(private val db: TybaDatabase, private val sourceCalls:
                 val series = runCatchingExceptions { series(item.id) }.onFailure { failed += it }.getOrNull() ?: continue
                 work.ids.entries.firstOrNull { (scheme, id) -> series.externalIds[scheme] == id }?.let { return found(source, work, series, it.key) }
             }
-            if (failed.isNotEmpty() && failed.size == closest.size) throw failed.first()
+            // why: the one that failed may be the work, so the source is asked for it again another time
+            if (failed.isNotEmpty()) throw failed.first()
         }
         return PendingFind(work.id, source.key)
     }
