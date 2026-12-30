@@ -41,6 +41,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -130,7 +132,8 @@ class OnDeviceScreenTest : UiTest() {
         dictation.arrive(voice)
         waitFor("Ready. Use the microphone in a text field.")
         waitFor("You can delete or change this in Settings.")
-        assertTrue(graph.prefs.prefValue(VoiceTypingPref))
+        // why: the microphone comes back once the files are here, a moment after the card says so
+        withTimeout(WAIT) { graph.prefs.pref(VoiceTypingPref).first { it } }
     }
 
     @Test fun aDownloadCanBeCancelled() = runComposeUiTest(400, 1200) {
