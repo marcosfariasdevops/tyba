@@ -5,9 +5,6 @@
     <string name="import_note">What is here stays: the file is added to it, and importing it twice changes nothing.</string>
     <string name="import_kinds">What to import</string>
     <string name="import_kind_progress">Progress</string>
-    <string name="import_imported">%1$d imported</string>
-    <string name="import_merged">%1$d already here</string>
-    <string name="import_left">%1$d not imported</string>
     <string name="import_sources">Sources needed</string>
     <string name="import_sources_hint">No installed extension opens these sites. Import the rest now, and try these again once one is installed.</string>
     <string name="import_find_extensions">Find extensions</string>
@@ -22,6 +19,18 @@
     <string name="import_card_hint">Install an extension for their sites, then try again</string>
     <string name="import_see_report">See the report</string>
     <string name="import_dismiss">Dismiss</string>
+    <plurals name="import_imported">
+        <item quantity="one">%1$d imported</item>
+        <item quantity="other">%1$d imported</item>
+    </plurals>
+    <plurals name="import_merged">
+        <item quantity="one">%1$d already here</item>
+        <item quantity="other">%1$d already here</item>
+    </plurals>
+    <plurals name="import_left">
+        <item quantity="one">%1$d not imported</item>
+        <item quantity="other">%1$d not imported</item>
+    </plurals>
     <plurals name="import_channels">
         <item quantity="one">%1$d channel</item>
         <item quantity="other">%1$d channels</item>

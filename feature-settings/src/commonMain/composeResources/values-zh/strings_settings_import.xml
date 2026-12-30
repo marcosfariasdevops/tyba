@@ -5,9 +5,6 @@
     <string name="import_note">这里已有的内容会保留：文件内容会合并进来，重复导入不会有任何变化。</string>
     <string name="import_kinds">导入内容</string>
     <string name="import_kind_progress">进度</string>
-    <string name="import_imported">已导入 %1$d</string>
-    <string name="import_merged">已存在 %1$d</string>
-    <string name="import_left">未导入 %1$d</string>
     <string name="import_sources">需要的来源</string>
     <string name="import_sources_hint">已安装的扩展都无法打开这些网站。可以先导入其余内容，安装扩展后再重试。</string>
     <string name="import_find_extensions">查找扩展</string>
@@ -22,6 +19,15 @@
     <string name="import_card_hint">安装适用于这些网站的扩展，然后重试</string>
     <string name="import_see_report">查看报告</string>
     <string name="import_dismiss">忽略</string>
+    <plurals name="import_imported">
+        <item quantity="other">已导入 %1$d</item>
+    </plurals>
+    <plurals name="import_merged">
+        <item quantity="other">已存在 %1$d</item>
+    </plurals>
+    <plurals name="import_left">
+        <item quantity="other">未导入 %1$d</item>
+    </plurals>
     <plurals name="import_channels">
         <item quantity="other">%1$d 个频道</item>
     </plurals>

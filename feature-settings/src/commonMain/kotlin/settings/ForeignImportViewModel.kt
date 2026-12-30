@@ -58,7 +58,7 @@ class ForeignImportViewModel(private val imports: ForeignImports) : ViewModel() 
 
     /** Shows [preview] with every kind ticked, in place of the file before it. */
     fun start(preview: ForeignPreview) {
-        // why: an import cut off in the middle leaves nothing half done, and its file can be picked again
+        // why: playlists, history and progress are written all or none, but a cut-off import may keep them without its subscriptions; picking its file again brings in the rest
         running?.cancel()
         state.value = ForeignImportUiState(preview, preview.counts.keys, open = true)
     }

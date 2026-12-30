@@ -5,9 +5,6 @@
     <string name="import_note">O que já está aqui fica: o arquivo é somado, e importar duas vezes não muda nada.</string>
     <string name="import_kinds">O que importar</string>
     <string name="import_kind_progress">Progresso</string>
-    <string name="import_imported">%1$d importados</string>
-    <string name="import_merged">%1$d já estavam aqui</string>
-    <string name="import_left">%1$d não importados</string>
     <string name="import_sources">Fontes necessárias</string>
     <string name="import_sources_hint">Nenhuma extensão instalada abre estes sites. Importe o resto agora e tente estes de novo quando instalar uma.</string>
     <string name="import_find_extensions">Buscar extensões</string>
@@ -22,6 +19,18 @@
     <string name="import_card_hint">Instale uma extensão para os sites e tente de novo</string>
     <string name="import_see_report">Ver o relatório</string>
     <string name="import_dismiss">Dispensar</string>
+    <plurals name="import_imported">
+        <item quantity="one">%1$d importado</item>
+        <item quantity="other">%1$d importados</item>
+    </plurals>
+    <plurals name="import_merged">
+        <item quantity="one">%1$d já estava aqui</item>
+        <item quantity="other">%1$d já estavam aqui</item>
+    </plurals>
+    <plurals name="import_left">
+        <item quantity="one">%1$d não importado</item>
+        <item quantity="other">%1$d não importados</item>
+    </plurals>
     <plurals name="import_channels">
         <item quantity="one">%1$d canal</item>
         <item quantity="other">%1$d canais</item>

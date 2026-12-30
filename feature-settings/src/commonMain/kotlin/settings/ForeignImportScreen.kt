@@ -166,23 +166,25 @@ fun ForeignImportScreen(imports: FileImports, modifier: Modifier = Modifier, onF
     }
 }
 
-/** Close, what the dialog is about, and the one action of the moment: Import, Cancel while it runs, Done under the report. */
+/** Close and the one action of the moment (Import, Cancel while it runs, Done under the report), over what the dialog is about. */
 @Composable
-private fun ImportBar(state: ForeignImportUiState, preview: ForeignPreview, onClose: () -> Unit, onImport: () -> Unit, onCancel: () -> Unit) = Row(
+private fun ImportBar(state: ForeignImportUiState, preview: ForeignPreview, onClose: () -> Unit, onImport: () -> Unit, onCancel: () -> Unit) = Column(
     Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.sm),
-    verticalAlignment = Alignment.CenterVertically,
 ) {
-    IconButton(onClose) { Icon(Icons.Default.Close, stringResource(CoreRes.string.common_close)) }
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        IconButton(onClose) { Icon(Icons.Default.Close, stringResource(CoreRes.string.common_close)) }
+        when {
+            state.importing -> TextButton(onCancel, Modifier.testTag("foreign-import-cancel")) { Text(stringResource(CoreRes.string.common_cancel)) }
+            state.report != null -> Button(onClose, Modifier.testTag("foreign-import-done")) { Text(stringResource(CoreRes.string.common_done)) }
+            else -> Button(onImport, Modifier.testTag("foreign-import-go"), enabled = state.picked.isNotEmpty()) { Text(stringResource(SettingsRes.string.import_action)) }
+        }
+    }
+    // why: a line of its own, since large text on a small phone leaves no room for a word between the two buttons
     Text(
         stringResource(if (state.report == null) SettingsRes.string.import_title else SettingsRes.string.import_report_title, preview.app.label),
-        Modifier.weight(1f).padding(horizontal = Spacing.sm),
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs),
         style = MaterialTheme.typography.titleLarge,
     )
-    when {
-        state.importing -> TextButton(onCancel, Modifier.testTag("foreign-import-cancel")) { Text(stringResource(CoreRes.string.common_cancel)) }
-        state.report != null -> Button(onClose, Modifier.testTag("foreign-import-done")) { Text(stringResource(CoreRes.string.common_done)) }
-        else -> Button(onImport, Modifier.testTag("foreign-import-go"), enabled = state.picked.isNotEmpty()) { Text(stringResource(SettingsRes.string.import_action)) }
-    }
 }
 
 /** What the file holds, a checkbox a kind, and the sites that need an extension first. */
@@ -269,7 +271,7 @@ private fun WaitingCard(state: ForeignImportUiState, preview: ForeignPreview, on
 private fun Sites(needs: List<NeededSource>) {
     Tiles {
         needs.take(ROWS_SHOWN).forEach { site ->
-            Tile(site.host, trailing = pluralStringResource(SettingsRes.plurals.import_entries, site.entries, site.entries), leading = { Icon(Icons.Default.Extension, null) })
+            Tile(site.host, below = pluralStringResource(SettingsRes.plurals.import_entries, site.entries, site.entries), leading = { Icon(Icons.Default.Extension, null) })
         }
     }
     More(needs.size)
@@ -305,12 +307,11 @@ private fun Tiles(content: @Composable ColumnScope.() -> Unit) = Column(
 
 // why: SettingsGroup's tiles have the colour of a page, which a dialog's own surface hides
 @Composable
-private fun Tile(title: String, modifier: Modifier = Modifier, below: String? = null, trailing: String? = null, leading: (@Composable () -> Unit)? = null) = ListItem(
+private fun Tile(title: String, modifier: Modifier = Modifier, below: String? = null, leading: (@Composable () -> Unit)? = null) = ListItem(
     { Text(title) },
     Modifier.clip(MaterialTheme.shapes.extraSmall).then(modifier),
     supportingContent = below?.let { { Text(it) } },
     leadingContent = leading,
-    trailingContent = trailing?.let { { Text(it) } },
     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
 )
 
@@ -329,9 +330,9 @@ private fun holds(kind: ForeignKind, count: Int, preview: ForeignPreview): Strin
 /** What became of the entries of [kind]; a count of none is left out unless all are. */
 @Composable
 private fun became(kind: ForeignKind, count: KindCount, report: ForeignReport): String = listOfNotNull(
-    stringResource(SettingsRes.string.import_imported, count.imported).takeIf { count.imported > 0 || count.merged + count.skipped == 0 },
-    stringResource(SettingsRes.string.import_merged, count.merged).takeIf { count.merged > 0 },
-    stringResource(SettingsRes.string.import_left, count.skipped).takeIf { count.skipped > 0 },
+    pluralStringResource(SettingsRes.plurals.import_imported, count.imported, count.imported).takeIf { count.imported > 0 || count.merged + count.skipped == 0 },
+    pluralStringResource(SettingsRes.plurals.import_merged, count.merged, count.merged).takeIf { count.merged > 0 },
+    pluralStringResource(SettingsRes.plurals.import_left, count.skipped, count.skipped).takeIf { count.skipped > 0 },
     parents(kind, report.groups, report.playlists),
 ).joinToString(" · ")
 
