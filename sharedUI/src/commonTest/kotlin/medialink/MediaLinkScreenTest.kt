@@ -275,6 +275,31 @@ class MediaLinkScreenTest : UiTest() {
         onNodeWithTag("link-edit-list").assertDoesNotExist()
     }
 
+    @Test fun aPageThatComesToBeHiddenTakesItsDialogsWithIt() = runComposeUiTest(420, 1000) {
+        val clear = ContentGate(adultSources = setOf(alpha.source, clips.source))
+        val hides = clear.copy(sfwMode = true, style = SfwStyle.HIDE)
+        open(clear)
+        waitUntilAtLeastOneExists(hasText("Edit members"), 5_000)
+        onNodeWithText("Edit members").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("link-edit-list"), 5_000)
+
+        runOnIdle { shownGate = hides }
+        waitUntilAtLeastOneExists(hasTestTag("gate-empty"), 5_000)
+        onNodeWithTag("link-edit-list").assertDoesNotExist()
+        assertNotTold("Alpha")
+
+        runOnIdle { shownGate = clear }
+        openMember(1)
+        onNodeWithTag("link-edit-list").assertDoesNotExist()
+        onNodeWithTag("detail-follow").performClick()
+        waitUntilAtLeastOneExists(hasText("Unfollow"), 5_000)
+
+        runOnIdle { shownGate = hides }
+        waitUntilAtLeastOneExists(hasTestTag("gate-empty"), 5_000)
+        onNodeWithText("Unfollow").assertDoesNotExist()
+        assertNotTold("Alpha")
+    }
+
     @Test fun editMembersLeavesOutAHiddenMemberAndKeepsItsPlace() = runComposeUiTest(420, 1000) {
         val gamma = Subscription("rss", "https://h/gamma", "Gamma")
         val (graph, id) = open(ContentGate(sfwMode = true, style = SfwStyle.HIDE, adultSources = setOf(clips.source))) { link ->

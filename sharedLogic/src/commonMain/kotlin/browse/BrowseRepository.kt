@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
@@ -56,6 +57,9 @@ public interface BrowseRepository {
 
     /** One page of the feed section [section] of [source] (one of [sections]); an empty [section] is an extension's only feed. */
     public suspend fun sectionPage(source: String, section: String, cursor: String? = null, sourceId: String? = null): Page<Item>
+
+    /** What [source] says of its item [itemId], for a page of the item's own; throws when the source fails. */
+    public suspend fun detail(source: String, itemId: String, sourceId: String? = null): Detail
 
     /**
      * Searches [sources] (source keys; a plain extension id is one) in parallel. [cursors] null = first page from every source; otherwise only the sources in [cursors], each from its cursor.
@@ -144,6 +148,8 @@ public class RoomBrowseRepository(
     override suspend fun sections(source: String, sourceId: String?): List<FeedSection> = sourceCalls.callSource(source, sourceId) { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
 
     override suspend fun sectionPage(source: String, section: String, cursor: String?, sourceId: String?): Page<Item> = sourceCalls.callSource(source, sourceId) { it.feed(cursor, section.ifEmpty { null }) }
+
+    override suspend fun detail(source: String, itemId: String, sourceId: String?): Detail = sourceCalls.callSource(source, sourceId) { it.detail(itemId) }
 
     // shortcut: one slow source holds the page until its call timeout; a screen searches through searchScoped, which tells what came in
     override suspend fun searchAll(query: String, sources: List<String>, cursors: Map<String, String>?): SearchPage {

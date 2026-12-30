@@ -23,6 +23,7 @@
     <string name="feed_kind_automatic">Automático</string>
     <string name="feed_kind_all">Todos</string>
     <string name="feed_kind_videos">Vídeos</string>
+    <string name="feed_kind_films">Filmes</string>
     <string name="feed_kind_series">Séries</string>
     <string name="feed_kind_comics">Quadrinhos</string>
     <string name="feed_kind_music">Música</string>

@@ -14,8 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.listFamily
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.DeviceChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
@@ -93,7 +92,7 @@ internal data class HistoryUiState(
 )
 
 /** The values the filters of History know this entry by. */
-private fun HistoryEntry.facets(): List<FacetValue> = listOf(familyFacet(type.feedKind(isSeriesMedia(follow = null))), FacetValue(FacetKind.SOURCE, source))
+private fun HistoryEntry.facets(): List<FacetValue> = listOf(familyFacet(listFamily()), FacetValue(FacetKind.SOURCE, source))
 
 /**
  * The History section's state over [history] (docs/ui.md): the list narrowed by the search query, the device chip and the filters, the Stats page and its period,

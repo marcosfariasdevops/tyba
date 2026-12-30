@@ -97,6 +97,8 @@ class DetailIdentity(
     val originalTitle: String? = null,
     /** What the page is or counts, in words, where the fields above cannot say it ("1.2M subscribers", "Media link"). Left out, as a count is, while the content gate blurs the page. */
     val summary: String? = null,
+    /** The genres in words, on a line of their own under what the header says of it; for a header with no room for About beside it. */
+    val genres: String? = null,
     /** The control of the language [title] is in, a button beside it. Not drawn while the content gate blurs the page. */
     val titleAction: (@Composable () -> Unit)? = null,
 )

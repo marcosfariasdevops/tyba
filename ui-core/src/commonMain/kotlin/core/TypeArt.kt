@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +68,7 @@ fun CoverBesideWaveform(url: String, alpha: Float, onError: (Throwable?) -> Unit
 val FeedKind.itemIcon: ImageVector
     get() = when (this) {
         FeedKind.AUTOMATIC, FeedKind.DYNAMIC, FeedKind.VIDEOS -> Icons.Default.PlayArrow
+        FeedKind.FILMS -> Icons.Outlined.Movie
         FeedKind.SERIES -> Icons.Outlined.VideoLibrary
         FeedKind.COMICS -> Icons.AutoMirrored.Filled.MenuBook
         FeedKind.MUSIC -> Icons.Default.MusicNote

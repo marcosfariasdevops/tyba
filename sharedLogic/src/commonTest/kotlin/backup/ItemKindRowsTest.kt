@@ -20,31 +20,33 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ItemKindRowsTest {
-    private val series = PlayItem("src", "s", ContentType.VIDEO, "Series", "u", kind = ItemKind.SERIES)
+    private val marked = listOf(ItemKind.SERIES, ItemKind.WORK)
 
-    @Test fun feedItemsKeepTheSourceKind() {
-        val item = Item(id = "s", type = ContentType.VIDEO, title = "Series", url = "u", kind = ItemKind.SERIES)
-        assertEquals(ItemKind.SERIES, item.toFeedItem(Subscription("src", "c", "C"), 1).kind)
+    private fun card(kind: ItemKind) = PlayItem("src", "s", ContentType.VIDEO, "Card", "u", kind = kind)
+
+    @Test fun feedItemsKeepTheSourceKind() = marked.forEach { kind ->
+        val item = Item(id = "s", type = ContentType.VIDEO, title = "Card", url = "u", kind = kind)
+        assertEquals(kind, item.toFeedItem(Subscription("src", "c", "C"), 1).kind)
     }
 
-    @Test fun everyRowWriterKeepsTheKindBackToThePlayItem() {
-        assertEquals(ItemKind.SERIES, series.toQueueEntry(0).toPlayItem().kind)
-        assertEquals(ItemKind.SERIES, series.toPlaylistEntry(1, 0, 1).toPlayItem().kind)
-        assertEquals(ItemKind.SERIES, series.toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1).toPlayItem().kind)
+    @Test fun everyRowWriterKeepsTheKindBackToThePlayItem() = marked.forEach { kind ->
+        assertEquals(kind, card(kind).toQueueEntry(0).toPlayItem().kind)
+        assertEquals(kind, card(kind).toPlaylistEntry(1, 0, 1).toPlayItem().kind)
+        assertEquals(kind, card(kind).toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1).toPlayItem().kind)
     }
 
-    @Test fun backupsCarryTheKind() {
-        val history = HistoryEntry("src", "s", ContentType.VIDEO, "Series", "u", lastWatchedAtMillis = 1, kind = ItemKind.SERIES)
-        assertEquals(ItemKind.SERIES, history.toWire().toEntity().kind)
-        assertEquals(ItemKind.SERIES, inboxEvent("s").copy(kind = ItemKind.SERIES).toWire().toEntity().kind)
-        assertEquals(ItemKind.SERIES, series.toQueueEntry(0).toWire().toEntity(0).kind)
-        val download = series.toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1)
-        assertEquals(ItemKind.SERIES, download.toWire().toEntity(DownloadStatus.DONE).itemKind)
+    @Test fun backupsCarryTheKind() = marked.forEach { kind ->
+        val history = HistoryEntry("src", "s", ContentType.VIDEO, "Card", "u", lastWatchedAtMillis = 1, kind = kind)
+        assertEquals(kind, history.toWire().toEntity().kind)
+        assertEquals(kind, inboxEvent("s").copy(kind = kind).toWire().toEntity().kind)
+        assertEquals(kind, card(kind).toQueueEntry(0).toWire().toEntity(0).kind)
+        val download = card(kind).toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1)
+        assertEquals(kind, download.toWire().toEntity(DownloadStatus.DONE).itemKind)
     }
 
-    @Test fun aPlaylistItemBackupRoundTripKeepsTheSeriesKind() {
-        val entry = series.toPlaylistEntry(1, 0, 1)
-        assertEquals(ItemKind.SERIES, entry.toWire().toEntity(playlistId = 1).kind)
+    @Test fun aPlaylistItemBackupRoundTripKeepsTheKind() = marked.forEach { kind ->
+        val entry = card(kind).toPlaylistEntry(1, 0, 1)
+        assertEquals(kind, entry.toWire().toEntity(playlistId = 1).kind)
     }
 
     @Test fun aBackupFromBeforeTheKindReadsAsMedia() {
@@ -55,6 +57,6 @@ class ItemKindRowsTest {
 
     @Test fun aStoredKindThisVersionDoesNotKnowReadsAsMedia() {
         assertEquals(ItemKind.MEDIA, Converters().toItemKind("COLLECTION"))
-        assertEquals(ItemKind.SERIES, Converters().toItemKind(Converters().fromItemKind(ItemKind.SERIES)))
+        ItemKind.entries.forEach { assertEquals(it, Converters().toItemKind(Converters().fromItemKind(it))) }
     }
 }
