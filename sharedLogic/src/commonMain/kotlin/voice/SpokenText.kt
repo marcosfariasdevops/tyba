@@ -6,17 +6,27 @@ public class SpokenText(text: String, cursor: Int) {
     private var after = text.drop(cursor)
     private var spoken = ""
 
+    /** The last words, as they were given, and where they ended before they were said. */
+    private var words = ""
+    private var endBefore = before.length
+
     public val text: String get() = before + spoken + after
 
     /** After what was said. */
     public val cursor: Int get() = before.length + spoken.length
 
-    /** Puts [words] in the place of what was said before them. */
+    /** Puts [words] in the place of what was said before them; the same words again change nothing. */
     public fun say(words: String) {
+        endBefore = cursor
+        if (words == this.words) return
+        this.words = words
         // why: a field of one line would show a break as a box, and no model writes one that means anything
         val clean = words.replace('\n', ' ').trim()
         spoken = if (clean.isEmpty()) "" else gap(before.lastOrNull(), clean.first()) + clean + gap(clean.last(), after.firstOrNull())
     }
+
+    /** Where [position] of the text before the last [say] is now: beside the same letters, or at the end of what is said when it was there or the words around it are gone. */
+    public fun moved(position: Int): Int = if (position >= endBefore) position - endBefore + cursor else minOf(position, cursor)
 
     /** Takes what the person made of the text; false when they changed what was said, which is theirs from then on. */
     public fun follow(changed: String): Boolean {

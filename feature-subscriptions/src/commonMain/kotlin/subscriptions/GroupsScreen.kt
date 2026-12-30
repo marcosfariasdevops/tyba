@@ -949,6 +949,7 @@ private fun RuleSection(
             onText,
             Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.xs),
             fieldModifier = Modifier.testTag("rule-text"),
+            dictates = !regex,
             label = { Text(stringResource(if (regex) SubscriptionsRes.string.groups_rule_pattern else SubscriptionsRes.string.groups_rule_terms)) },
             isError = regexError != null,
             supportingText = {

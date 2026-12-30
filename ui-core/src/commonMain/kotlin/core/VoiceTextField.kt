@@ -23,7 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceStep
 /**
  * Material's outlined text field with a microphone to speak into it (docs/voice-typing.md), the one every field for words uses. One for a password, a
  * key, an address or a number is a plain field: speech gives none of them right. [modifier] places the field and what voice typing says under it;
- * [fieldModifier] is for the field alone, such as its focus and its test tag.
+ * [fieldModifier] is for the field alone, such as its focus and its test tag. A field that takes code as well as words [dictates] only while it takes words.
  */
 @Composable
 fun VoiceTextField(
@@ -32,6 +32,7 @@ fun VoiceTextField(
     modifier: Modifier = Modifier,
     fieldModifier: Modifier = Modifier,
     enabled: Boolean = true,
+    dictates: Boolean = true,
     label: (@Composable () -> Unit)? = null,
     placeholder: (@Composable () -> Unit)? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
@@ -44,8 +45,8 @@ fun VoiceTextField(
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
 ) {
-    val input = rememberTextAndVoice(value, onValueChange)
-    val offered = enabled && LocalVoiceTyping.current != null
+    val input = rememberTextAndVoice(value, dictates, onValueChange)
+    val offered = enabled && dictates && LocalVoiceTyping.current != null
     // why: Material centres a trailing icon, while in a tall field the microphone belongs at the end of the text; under the field's own line that place is not known
     val corner = offered && !singleLine && supportingText == null
     Layout(

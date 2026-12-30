@@ -10,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +24,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okio.Source
 
 /** The field someone speaks into. */
@@ -106,6 +107,12 @@ public class VoiceTyping(
 
     /** The language the person picked while speaking, for as long as the app runs. */
     private val picked = MutableStateFlow<String?>(null)
+
+    // why: a press waits until the one before it let go of the microphone and the model, which may take a moment
+    private val turn = Mutex()
+
+    /** The last press, and the one whose turn it is. */
+    private var latest: Job? = null
     private var running: Job? = null
     private var stop: Job? = null
     private var next: String? = null
@@ -165,16 +172,25 @@ public class VoiceTyping(
 
     /**
      * The microphone of [input] was pressed: listens until [stop], or asks for the download it needs. [appLanguage] is the language when the person
-     * chose none. Ends when the microphone is closed; cancelling it, as when the field goes away, closes it at once.
+     * chose none. Ends when the microphone is closed; cancelling it, as when the field goes away, closes it at once. The microphone of another
+     * field closes at once too, and this one opens when the last words of that are written down.
      */
     public suspend fun press(input: VoiceInput, appLanguage: String): Unit = coroutineScope {
-        running?.cancelAndJoin()
         val self = currentCoroutineContext().job
-        running = self
+        if (stop == null) running?.cancel()
+        stop()
+        latest = self
         try {
-            start(input, picked.value ?: prefs.prefValue(VoiceLanguagePref) ?: appLanguage)
+            turn.withLock {
+                running = self
+                try {
+                    start(input, picked.value ?: prefs.prefValue(VoiceLanguagePref) ?: appLanguage)
+                } finally {
+                    running = null
+                }
+            }
         } finally {
-            if (running === self) running = null
+            if (latest === self) latest = null
         }
     }
 
@@ -250,8 +266,14 @@ public class VoiceTyping(
 
     private fun end(input: VoiceInput) = now.update { it?.takeUnless { session -> session.input === input } }
 
-    /** Closes the microphone; what was said until now is still written down. */
+    /** Closes the microphone, and that of a press that waits for its turn; what was said until now is still written down. */
     public fun stop() {
+        if (latest !== running) latest?.cancel()
+        next = null
+        finish()
+    }
+
+    private fun finish() {
         stop?.cancel()
         loud.value = 0f
         now.update { session -> (session?.step as? VoiceStep.Listening)?.let { session.copy(step = it.copy(finishing = true)) } ?: session }
@@ -267,7 +289,7 @@ public class VoiceTyping(
         picked.value = language
         if (stop == null) return
         next = language
-        stop()
+        finish()
     }
 
     /** Fetches what the field at hand waits for: the person allowed it, on the connection they were told of. */

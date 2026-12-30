@@ -30,9 +30,10 @@ import kotlinx.coroutines.launch
 /** What writes down speech in the text fields (docs/voice-typing.md); null while it is off or this device cannot, and then no field has a microphone. */
 val LocalVoiceTyping = staticCompositionLocalOf<VoiceTyping?> { null }
 
-/** A text field as voice typing sees it: [read] gives its text and its cursor, [write] changes both. */
+/** A text field as voice typing sees it: [read] gives its text and its selection, [write] changes both. */
 @Stable
-class SpokenField internal constructor(private val scope: CoroutineScope, private val read: () -> Pair<String, Int>, private val write: (String, Int) -> Unit) : VoiceInput {
+class SpokenField internal constructor(private val scope: CoroutineScope, private val read: () -> Pair<String, TextRange>, private val write: (String, TextRange) -> Unit) : VoiceInput {
+    internal var voice: VoiceTyping? = null
     private var spoken: SpokenText? = null
 
     /** Whether what voice typing says of this field stands over the page ([FloatingVoicePanel]), as for a search bar, and not under the field. */
@@ -40,14 +41,18 @@ class SpokenField internal constructor(private val scope: CoroutineScope, privat
         internal set
 
     override fun begin() {
-        val (text, cursor) = read()
-        spoken = SpokenText(text, cursor)
+        val (text, selection) = read()
+        spoken = SpokenText(text, selection.max)
     }
 
     override fun say(text: String) {
+        val (held, selection) = read()
+        // why: a key pressed a moment ago may not have been told yet, and must not be written over
+        changed(held)
         val now = spoken ?: return
         now.say(text)
-        write(now.text, now.cursor)
+        // why: this is called for every piece of sound, and each write would end what an input method is composing
+        if (now.text != held) write(now.text, TextRange(now.moved(selection.start), now.moved(selection.end)))
     }
 
     internal fun press(voice: VoiceTyping, appLanguage: String) {
@@ -55,7 +60,7 @@ class SpokenField internal constructor(private val scope: CoroutineScope, privat
     }
 
     /** The field now holds [text], which voice typing may not have written: goes on around what the person typed, and stops when they changed what was said. */
-    internal fun changed(text: String, voice: VoiceTyping?) {
+    internal fun changed(text: String) {
         val now = spoken ?: return
         if (text == now.text || now.follow(text)) return
         spoken = null
@@ -65,10 +70,11 @@ class SpokenField internal constructor(private val scope: CoroutineScope, privat
 
 /** The [SpokenField] of a field, whose microphone closes when the field leaves the screen or the app the foreground. */
 @Composable
-private fun rememberSpokenField(key: Any, read: () -> Pair<String, Int>, write: (String, Int) -> Unit): SpokenField {
+private fun rememberSpokenField(key: Any, dictates: Boolean, read: () -> Pair<String, TextRange>, write: (String, TextRange) -> Unit): SpokenField {
     val scope = rememberCoroutineScope()
-    val voice = LocalVoiceTyping.current
+    val voice = LocalVoiceTyping.current.takeIf { dictates }
     val field = remember(key) { SpokenField(scope, read, write) }
+    SideEffect { field.voice = voice }
     // why: also when voice typing is turned off while the field listens
     DisposableEffect(field, voice) { onDispose { voice?.leave(field) } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (voice != null && voice.session.value?.input === field) voice.stop() }
@@ -97,7 +103,7 @@ class FieldText internal constructor(text: String) {
     /** What the field shows, given the [text] the screen holds. */
     fun shown(text: String): TextFieldValue = if (held.text == text) held else held.copy(text = text, composition = null)
 
-    internal fun cursor(): Pair<String, Int> = held.text to held.selection.max
+    internal fun read(): Pair<String, TextRange> = held.text to held.selection
 
     /** The person typed, or moved the cursor. */
     fun typed(value: TextFieldValue) {
@@ -108,8 +114,8 @@ class FieldText internal constructor(text: String) {
         give(value.text)
     }
 
-    internal fun spoken(text: String, cursor: Int) {
-        held = TextFieldValue(text, TextRange(cursor))
+    internal fun spoken(text: String, selection: TextRange) {
+        held = TextFieldValue(text, selection)
         give(text)
     }
 
@@ -138,14 +144,14 @@ class FieldText internal constructor(text: String) {
 @Stable
 class TextAndVoice internal constructor(val text: FieldText, val voice: SpokenField)
 
+/** The [TextAndVoice] of a field that shows [value]; one that does not take speech now has no microphone and [dictates] is false. */
 @Composable
-fun rememberTextAndVoice(value: String, onValueChange: (String) -> Unit): TextAndVoice {
+fun rememberTextAndVoice(value: String, dictates: Boolean = true, onValueChange: (String) -> Unit): TextAndVoice {
     val text = remember { FieldText(value) }
-    val field = rememberSpokenField(text, text::cursor, text::spoken)
-    val voice by rememberUpdatedState(LocalVoiceTyping.current)
+    val field = rememberSpokenField(text, dictates, text::read, text::spoken)
     SideEffect {
         text.onText = onValueChange
-        text.onChanged = { field.changed(it, voice) }
+        text.onChanged = field::changed
         text.settle(value)
     }
     return remember(text, field) { TextAndVoice(text, field) }
@@ -156,17 +162,17 @@ fun rememberTextAndVoice(value: String, onValueChange: (String) -> Unit): TextAn
 fun rememberSpokenField(state: TextFieldState, floats: Boolean = false): SpokenField {
     val field = rememberSpokenField(
         state,
-        read = { state.text.toString() to state.selection.max },
-        write = { text, cursor ->
+        dictates = true,
+        read = { state.text.toString() to state.selection },
+        write = { text, selected ->
             state.edit {
                 replace(0, length, text)
-                selection = TextRange(cursor)
+                selection = selected
             }
         },
     )
-    val voice by rememberUpdatedState(LocalVoiceTyping.current)
     SideEffect { field.floats = floats }
-    LaunchedEffect(field) { snapshotFlow { state.text.toString() }.collect { field.changed(it, voice) } }
+    LaunchedEffect(field) { snapshotFlow { state.text.toString() }.collect(field::changed) }
     return field
 }
 

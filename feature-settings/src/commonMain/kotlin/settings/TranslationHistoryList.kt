@@ -201,7 +201,7 @@ private fun NothingFound(filter: HistoryFilter, events: TranslationHistoryEvents
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
     val container = MaterialTheme.colorScheme.surfaceContainerHigh
-    val input = rememberTextAndVoice(query, onQuery)
+    val input = rememberTextAndVoice(query, onValueChange = onQuery)
     Column(modifier) {
         TextField(
             input.text.shown(query),

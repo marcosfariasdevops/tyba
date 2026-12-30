@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -538,6 +539,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         true
                     },
                 ) {
+                    // why: a media screen covers the page without closing it, and nothing there would show that a field under it listens
+                    SideEffect(overlays.open) { voice.stop() }
                     val adaptive = currentWindowAdaptiveInfoV2()
                     val suite = navigationSuiteType(uiLayout, adaptive)
                     val rail = suite.isRail
