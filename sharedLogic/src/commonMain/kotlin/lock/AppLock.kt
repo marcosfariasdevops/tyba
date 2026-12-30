@@ -5,16 +5,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.keptUp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 // why: ADR 0012, the lock belongs to this device, so it never syncs and only the Secrets section of an encrypted backup carries it
@@ -133,7 +130,7 @@ public class AppLock(private val scope: CoroutineScope, private val now: () -> L
             scope.launch {
                 combine(prefs.pref(AppLockPref), prefs.pref(LockTimeoutPref), prefs.pref(LockSecretPref)) { on, timeout, secret ->
                     (on && (check == LockCheck.SYSTEM || secret != null)) to timeout
-                }.onEach { (on, timeout) -> lock.configure(on, timeout) }.keptUp().collect()
+                }.collect { (on, timeout) -> lock.configure(on, timeout) }
             }
             return lock
         }

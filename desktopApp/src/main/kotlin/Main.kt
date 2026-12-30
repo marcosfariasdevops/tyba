@@ -35,7 +35,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
@@ -68,7 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.shell.outOfMemoryNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.trayTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -119,7 +118,7 @@ fun main(args: Array<String>) {
     prepareDataDir(dataDir)
     // why: docs/torrents.md, the desktop starts the app again for each link or file it opens, and two apps on one library is not what the user asked for
     if (args.isNotEmpty() && OpenRequests.handOver(dataDir, args.map(::wholePath))) return
-    val scope = reportingScope(Dispatchers.Main)
+    val scope = MainScope()
     val appVersion = AtomicReference("unknown")
     // why: read in the background, so the start never waits on it; crash reports say "unknown" until it is read, and a peer's greeting waits for it
     val version = scope.async { appVersion().also(appVersion::set) }

@@ -1,8 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -21,7 +22,7 @@ internal class SocketLoopbackRedirect(port: Int, ioDispatcher: CoroutineDispatch
     private val sockets: List<ServerSocket> = onLoopback(port, ServerSocket::getLocalPort, ::bound)
     override val port: Int = sockets.first().localPort
     private val result = CompletableDeferred<String?>()
-    private val scope = reportingScope(ioDispatcher)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     init {
         for (s in sockets) scope.launch { accept(s) }

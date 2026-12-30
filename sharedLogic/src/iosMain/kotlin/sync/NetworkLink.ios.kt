@@ -2,7 +2,6 @@
 
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Connection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.asIoFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.resolveLiteral
@@ -20,8 +19,10 @@ import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.IOException
@@ -175,7 +176,7 @@ internal class NetworkLink(private val connection: NSObject) {
 /** An open [link] as the connection a proxy or the relay copies bytes with; [head] was read from it before. */
 internal class LinkConnection(private val link: NetworkLink, head: ByteArray, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : Connection {
     // why: nothing cancels it, since what is still on its way goes out after [close]; each of its coroutines ends with the link
-    private val scope = reportingScope(ioDispatcher)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     override val input = ByteChannel()
     override val output = ByteChannel()
 

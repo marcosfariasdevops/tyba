@@ -1,15 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
@@ -70,7 +71,7 @@ public class WatchGuest internal constructor(
     /** Creates a guest ready to make one join attempt. */
     public constructor(sockets: SyncSockets) : this(sockets, timeouts = WatchTimeouts())
 
-    private val scope = reportingScope(ioDispatcher)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val lock = newLock()
     private val status = MutableStateFlow<JoinState>(JoinState.Ended(WatchEnd.LEFT))
     private val answer = CompletableDeferred<Boolean>()

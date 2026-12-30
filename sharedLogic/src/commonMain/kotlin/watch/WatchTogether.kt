@@ -1,13 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +39,7 @@ public class WatchTogether internal constructor(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val probe: WatchProbe? = null,
 ) : AutoCloseable {
-    private val scope = reportingScope(ioDispatcher)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val lifecycle = Mutex()
     private val stateLock = newLock()
     private var closed = false

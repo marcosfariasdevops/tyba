@@ -1,11 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.loopbackSecret
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -27,7 +28,7 @@ public class SocketFileServer(io: CoroutineDispatcher = Dispatchers.IO) : FileSe
         val items = ConcurrentHashMap<String, Item>()
     }
 
-    private val scope = reportingScope(io)
+    private val scope = CoroutineScope(SupervisorJob() + io)
 
     @Volatile private var running: Running? = null
 

@@ -1,15 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,7 +80,7 @@ internal class PeerRecords(
     private val lock = Mutex()
 
     // why: the writes that follow a message must not hold up reading the next one, so they run here; [idle] waits for them
-    private val writes = reportingScope(ioDispatcher)
+    private val writes = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     private val _status = MutableStateFlow<Map<String, PeerStatus>>(emptyMap())
     val status: StateFlow<Map<String, PeerStatus>> = _status.asStateFlow()

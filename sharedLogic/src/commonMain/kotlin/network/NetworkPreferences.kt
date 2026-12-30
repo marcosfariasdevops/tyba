@@ -7,16 +7,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.secretRefusal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.keptUp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /** The proxy and DNS-over-HTTPS settings (docs/network.md), stored in the device settings, and [AppNetwork] kept on them. */
@@ -128,10 +125,10 @@ public class NetworkPreferences(
         watch()
     }
 
-    /** Keeps [AppNetwork] on the stored settings as they change, and closed while they cannot be read. */
+    /** Keeps [AppNetwork] on the stored settings as they change. */
     public fun watch(): Job = scope.launch {
         // why: the resolver in use is remembered, so a custom URL that arrives later has one to fall back to
-        launch { dohResolution().onEach { if (it.pending == null && prefs.prefValue(DohActivePref) != it.use) prefs.set(DohActivePref, it.use) }.keptUp().collect() }
+        launch { dohResolution().collect { if (it.pending == null && prefs.prefValue(DohActivePref) != it.use) prefs.set(DohActivePref, it.use) } }
         // why: the control's route starts empty, so a tunnel that is on counts as "not up" until it has a route and never as off
         val wanted = combine(prefs.pref(TunnelOnPref), prefs.pref(TunnelSourcePref), prefs.pref(TunnelServersPref), prefs.pref(TunnelProviderPref), ::tunnelWanted).distinctUntilChanged()
         val tunnel = combine(wanted, tunnelControl.route) { on, route -> if (on) route ?: TunnelRoute(null) else null }
@@ -140,7 +137,7 @@ public class NetworkPreferences(
                 NetworkSettings(proxy?.withLogin(user, password), doh.use.provider, doh.use.url)
             },
             tunnel,
-        ) { settings, route -> settings.copy(tunnel = route) }.onEach(network::apply).keptUp { network.loseStored() }.collect()
+        ) { settings, route -> settings.copy(tunnel = route) }.collect(network::apply)
     }
 }
 

@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTelegramHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTunnel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
@@ -40,7 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirec
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.trackers.SignInRedirects
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import org.koin.android.ext.koin.androidContext
@@ -62,7 +61,7 @@ internal val androidCoreModule: Module get() = module {
 // why: a getter, so each graph gets its own module (see repositoryModule)
 internal val androidModule: Module get() = module {
     includes(androidCoreModule)
-    single<CoroutineScope>(AppScope) { reportingScope(Dispatchers.Main) }
+    single<CoroutineScope>(AppScope) { MainScope() }
     // why: ADR 0023, the vault seals the secret settings at rest; it reaches the Keystore only on the first seal or open
     single<SecretVault> { KeystoreVault() }
     single<LockCheck> { LockCheck.SYSTEM }

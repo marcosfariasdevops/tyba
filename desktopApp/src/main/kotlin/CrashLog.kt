@@ -9,8 +9,7 @@ import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
 
 /**
- * Saves every uncaught throwable of any thread as a report in [store]: the UI thread ends there too, and so do a coroutine that met an Error or an
- * exception that wraps one, and one whose own report could not be saved (`reportingScope`).
+ * Saves every uncaught throwable of any thread (coroutines in the background scope and the UI thread end there too) as a report in [store].
  * The first OutOfMemoryError also shows [notice], which is loaded in [scope] now because it may not load once the heap is full.
  */
 internal fun installCrashLog(store: CrashStore, scope: CoroutineScope, notice: suspend () -> String) {

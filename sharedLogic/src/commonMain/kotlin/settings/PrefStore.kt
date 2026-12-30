@@ -26,7 +26,7 @@ public class PrefStore(
 
     // why: a screen reads many prefs in its first frame; one in-memory copy of the rows, kept current by the table's own flow, lets it do so without a query per pref (null until the first read)
     internal val prefRows: StateFlow<Map<String, String>?> by lazy {
-        secrets.observeAll().keptUp().stateIn(scope, SharingStarted.Eagerly, null)
+        secrets.observeAll().stateIn(scope, SharingStarted.Eagerly, null)
     }
 
     /** Whether [prefState] reads the stored values; the first call starts loading them. */

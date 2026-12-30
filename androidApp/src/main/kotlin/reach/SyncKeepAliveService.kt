@@ -24,15 +24,13 @@ import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -43,7 +41,7 @@ import org.koin.android.ext.android.get
  * A foreground service of type connectedDevice, holding the multicast lock for a minute after start and after each network change (no Wi-Fi lock: it does nothing in the background since Android 10); the sync service itself runs in the process as before.
  */
 class SyncKeepAliveService : Service() {
-    private val scope = reportingScope(Dispatchers.Main)
+    private val scope = MainScope()
     private var multicast: WifiManager.MulticastLock? = null
     private var multicastRelease: Job? = null
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -76,21 +74,18 @@ class SyncKeepAliveService : Service() {
         // why: the service stays while paused, since Android may refuse to start it again from the background
         verdictJob = scope.launch {
             get<NetworkPolicy>().syncNetworkVerdict().collect { v ->
-                val paused = v == NetworkVerdict.NONE
-                // why: loop-bound (the verdict collector); a step that fails must not end it, or sync would stay on a network it may not use; a cancellation is not caught
-                runCatchingContained {
-                    if (paused) {
-                        deviceSync.stop()
-                    } else {
-                        deviceSync.dialManualOnly(v == NetworkVerdict.MANUAL_ONLY)
-                        // why: after a reboot nothing else has started device sync, as no activity exists
-                        deviceSync.start()
-                    }
-                }.onFailure { CrashReports.error("reachable", it) }
-                runCatchingContained {
-                    if (paused) releaseLocks() else holdMulticast()
-                    getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused))
-                }.onFailure { CrashReports.error("reachable", it) }
+                if (v == NetworkVerdict.NONE) {
+                    // why: loop-bound (the verdict collector); a failed stop or start must not end it; a cancellation is not caught
+                    runCatchingContained { deviceSync.stop() }
+                    releaseLocks()
+                    getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused = true))
+                } else {
+                    deviceSync.dialManualOnly(v == NetworkVerdict.MANUAL_ONLY)
+                    // why: after a reboot nothing else has started device sync, as no activity exists
+                    runCatchingContained { deviceSync.start() }
+                    holdMulticast()
+                    getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused = false))
+                }
             }
         }
         return START_STICKY

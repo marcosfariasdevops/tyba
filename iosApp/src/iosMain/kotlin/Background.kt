@@ -5,7 +5,6 @@ package io.gitlab.marcosfariasdev.tyba.ios
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.HandOver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.OffScreenDownloads
@@ -25,7 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.keepAsked
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.SystemRefresh
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -204,7 +203,7 @@ private fun refreshIn(task: BGTask) {
     startOffScreen()
     val koin = KoinPlatform.getKoin()
     val feed = koin.get<FeedRepository>()
-    val scope = reportingScope(Dispatchers.Main)
+    val scope = MainScope()
     var ended = false
     fun end(whole: Boolean) {
         if (!ended) task.setTaskCompletedWithSuccess(whole)

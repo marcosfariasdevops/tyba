@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.keptUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
@@ -112,7 +111,6 @@ public class TunnelControl internal constructor(
         }
         scope.launch {
             combine(prefs.pref(TunnelOnPref), prefs.pref(TunnelRotateMinutesPref)) { on, m -> if (on) m else 0 }
-                .keptUp()
                 .distinctUntilChanged()
                 .collectLatest { m ->
                     if (m <= 0) return@collectLatest

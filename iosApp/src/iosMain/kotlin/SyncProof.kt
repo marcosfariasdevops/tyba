@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DarwinNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -28,7 +27,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -259,7 +258,7 @@ private fun shakeHands(socket: TlsSocket) {
 
 /** The app's own device sync pairs with that of a second graph over its own new library, and a setting travels each way. */
 private suspend fun provePairing(koin: Koin) {
-    val scope = reportingScope(Dispatchers.Main)
+    val scope = MainScope()
     val file = dataDir() / "proof-${Uuid.random()}.db"
     val other = secondDevice(scope, file)
     val here = koin.get<SyncService>()
