@@ -56,6 +56,7 @@ class FilmsTest {
 
     @Test fun onlyAVideoOfNoSeriesIsAFilm() {
         assertTrue(film.isFilm)
+        assertTrue(film.copy(kind = ItemKind.WORK).isFilm)
         assertFalse(film.copy(entry = EntryRef("s", "Show")).isFilm)
         assertFalse(film.copy(type = ContentType.LIVE).isFilm)
         assertFalse(film.copy(type = ContentType.MUSIC).isFilm)
