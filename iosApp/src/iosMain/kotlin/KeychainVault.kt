@@ -19,8 +19,7 @@ import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
+import kotlinx.coroutines.CoroutineDispatcher
 import platform.CoreFoundation.CFDictionaryAddValue
 import platform.CoreFoundation.CFDictionaryCreateMutable
 import platform.CoreFoundation.CFDictionaryRef
@@ -58,7 +57,7 @@ private const val SERVICE = "io.gitlab.marcosfariasdev.tyba"
 private const val ACCOUNT = "vault-key"
 
 /** iOS's vault (ADR 0023): AES-256-GCM under a key the Keychain holds as a generic password, on this device only and never synced to iCloud. */
-internal fun keychainVault(): SecretVault = storedKeyVault(SecretBackend.KEYCHAIN, KeychainKeyItem, Dispatchers.IO)
+internal fun keychainVault(ioDispatcher: CoroutineDispatcher): SecretVault = storedKeyVault(SecretBackend.KEYCHAIN, KeychainKeyItem, ioDispatcher)
 
 private object KeychainKeyItem : VaultKeyItem {
     override fun read(): ByteArray? = memScoped {

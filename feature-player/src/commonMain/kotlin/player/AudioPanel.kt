@@ -127,7 +127,7 @@ fun AudioPanel(
                     AudioTab.QUEUE -> QueuePanel(queue, host.menu, content, playing = n, covers = covers)
                     AudioTab.ABOUT -> AudioAbout(player, n, data.channel, text, content)
                     AudioTab.COMMENTS -> Box(content) { CommentsSheet(n, comments, controller::seekTo, controller::useCommentChapters, controller::clearCommentChapters) }
-                    else -> shown.panel?.let { PanelContent(it, player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, data.bookmarks, queue, data.done, content, thumbnail) }
+                    else -> shown.panel?.let { PanelContent(it, player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, data.bookmarks, queue, data.done, thumbnail, content) }
                 }
             }
         }

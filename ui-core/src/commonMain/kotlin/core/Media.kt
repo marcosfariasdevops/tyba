@@ -304,7 +304,7 @@ fun BadgeIcon(icon: ImageVector, label: String?) = Icon(icon, label, Modifier.si
 fun Modifier.membersOnlyOutline(on: Boolean, shape: Shape): Modifier = if (on) border(2.dp, MaterialTheme.colorScheme.tertiary, shape) else this
 
 @Composable
-fun MembersOnlyBadge() = BadgeBox { BadgeIcon(Icons.Default.Lock, stringResource(CoreRes.string.members_only)) }
+fun MembersOnlyBadge(modifier: Modifier = Modifier) = BadgeBox(modifier) { BadgeIcon(Icons.Default.Lock, stringResource(CoreRes.string.members_only)) }
 
 /** A source icon on a thumbnail; [alsoOn] are the sources of the item's other copies (docs/library.md), drawn smaller beside it. */
 class SourceBadge(val name: String, val icon: ByteArray?, val alsoOn: List<SourceBadge> = emptyList())
@@ -1090,7 +1090,7 @@ fun MediaRow(
 }
 
 @Composable
-private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null, blurred: Boolean = false) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(if (blurred) name.masked() else name, avatar.url.takeUnless { blurred }, size, source = source) } } }
+private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null, blurred: Boolean = false) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Avatar(if (blurred) name.masked() else name, avatar.url.takeUnless { blurred }, Modifier.clearAndSetSemantics {}, size = size, source = source) } }
 
 /** The columns of a grid [width] wide and what follows from them. A list's rows stop growing at `Sizes.listMax` and stay centred, unless it [fills] the width. */
 class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false, val fills: Boolean = false) {
@@ -1161,7 +1161,7 @@ fun LazyGridScope.loadingSkeletons(
     keyPrefix: String = "skeleton",
     plan: JustifiedPlan? = null,
 ) = items(count, key = { "$keyPrefix$it" }, span = plan?.let { p -> { GridItemSpan(p.span(maxLineSpan, it)) } }, contentType = { "skeleton" }) {
-    val slot: @Composable () -> Unit = { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape, plan?.cells?.get(it)) }
+    val slot: @Composable () -> Unit = { if (layout.list) SkeletonRow(thumbnail = layout.thumbnail, large = layout.cardRows, shape = shape) else SkeletonCard(large = layout.large, shape = shape, cell = plan?.cells?.get(it)) }
     val shown = delay ?: LocalSkeletonDelay.current
     if (!delayed && delay == null) {
         slot()
@@ -1205,9 +1205,9 @@ fun LazyGridScope.pagedTail(
             Box(Modifier.testTag("slot")) {
                 val cell = plan?.cells?.get(before + i)
                 when {
-                    layout.list -> SkeletonRow(layout.thumbnail, layout.cardRows, shape)
-                    cell != null -> JustifiedSlot(cell, day = null) { SkeletonCard(layout.large, shape, cell) }
-                    else -> SkeletonCard(layout.large, shape)
+                    layout.list -> SkeletonRow(thumbnail = layout.thumbnail, large = layout.cardRows, shape = shape)
+                    cell != null -> JustifiedSlot(cell, day = null) { SkeletonCard(large = layout.large, shape = shape, cell = cell) }
+                    else -> SkeletonCard(large = layout.large, shape = shape)
                 }
             }
             if (i == 0) {

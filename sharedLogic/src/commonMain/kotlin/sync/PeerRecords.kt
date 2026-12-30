@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -78,8 +80,7 @@ internal class PeerRecords(
     private val lock = Mutex()
 
     // why: the writes that follow a message must not hold up reading the next one, so they run here; [idle] waits for them
-    private val writesJob = SupervisorJob()
-    private val writes = CoroutineScope(ioDispatcher + writesJob)
+    private val writes = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     private val _status = MutableStateFlow<Map<String, PeerStatus>>(emptyMap())
     val status: StateFlow<Map<String, PeerStatus>> = _status.asStateFlow()
@@ -102,12 +103,12 @@ internal class PeerRecords(
 
     /** Cancels the background writes permanently. */
     fun close() {
-        writesJob.cancel()
+        writes.cancel()
     }
 
     /** Waits until the writes started by [pulled] and [offered] are stored. */
     suspend fun idle() {
-        writesJob.children.toList().joinAll()
+        writes.coroutineContext.job.children.toList().joinAll()
     }
 
     /** A connection to [peer] is admitted. [dialed] with [address]: this side dialed it there; else [inboundHost] is where it came from. */

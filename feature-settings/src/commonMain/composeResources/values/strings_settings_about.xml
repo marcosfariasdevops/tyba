@@ -13,7 +13,7 @@
     <string name="crash_delete_all">Delete all</string>
     <string name="crash_delete_body">Deletes every crash report and the error log from this device.</string>
     <string name="crash_saved">Saved</string>
-    <string name="crash_prompt_title">tyba closed unexpectedly last time</string>
+    <string name="crash_prompt_title">Something went wrong last time</string>
     <string name="crash_prompt_body">A crash report was saved on this device. Nothing is sent unless you choose to share it.</string>
     <string name="crash_prompt_share">Share report</string>
     <string name="crash_prompt_save">Save report</string>

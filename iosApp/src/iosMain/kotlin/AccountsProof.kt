@@ -7,9 +7,10 @@ import androidx.compose.ui.window.ComposeUIViewController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.WrongBackupPassword
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.IosLoopbackRedirects
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -41,8 +42,8 @@ internal fun accountsProofScreen(koin: Koin): UIViewController {
     check(Platform.isDebugBinary) { "only a debug build proves the accounts" }
     return ComposeUIViewController {
         LaunchedEffect(Unit) {
-            withContext(Dispatchers.IO) { prove("backup") { proveBackup(koin.get()) } }
-            withContext(Dispatchers.IO) { prove("sign-in") { proveSignIn() } }
+            withContext(koin.get<CoroutineDispatcher>(IoDispatcher)) { prove("backup") { proveBackup(koin.get()) } }
+            withContext(koin.get<CoroutineDispatcher>(IoDispatcher)) { prove("sign-in") { proveSignIn() } }
             println("proof: done")
         }
     }

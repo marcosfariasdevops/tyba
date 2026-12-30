@@ -163,7 +163,7 @@ private fun PageTiles(model: SettingsModel, category: SettingsCategory, onOpen: 
     val desktop = LocalDesktop.current
     val pages = category.sections.filter { it.page?.amongRows == false && (desktop || !it.desktopOnly) }
     if (pages.isEmpty()) return
-    category.pagesTitle?.let { SectionHeader(stringResource(it), GroupInset) }
+    category.pagesTitle?.let { SectionHeader(stringResource(it), inset = GroupInset) }
     SettingsGroup { pages.forEach { SectionPageRow(model, it, onOpen) } }
 }
 

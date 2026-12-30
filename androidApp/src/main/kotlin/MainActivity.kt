@@ -102,7 +102,7 @@ class MainActivity : FragmentActivity() {
         val watch = get<WatchTogether>()
         val platform = get<AndroidPlayerPlatform>()
         val p = player ?: get<PlayerUi>().also { ui ->
-            val downloads = AndroidDownloads.start(applicationContext, get())
+            val downloads = AndroidDownloads.start(applicationContext, get(), get(AppScope))
             platform.media3.playController = { ui.controller }
             platform.media3.watchController = { ui.controller.takeIf { watch.session.value != null } }
             get<CoroutineScope>(AppScope).launch(Dispatchers.Main) {

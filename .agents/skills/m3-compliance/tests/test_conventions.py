@@ -130,6 +130,11 @@ class ConventionsTest(unittest.TestCase):
         self.assertNotIn("STATE-07", self.ui("val a = flow.collectAsStateWithLifecycle()", path=android))
         self.assertNotIn("STATE-07", self.ui("val a = flow.collectAsState()"))
 
+    def test_state_08_common_main_uses_lifecycle_collection(self):
+        self.assertIn("STATE-08", self.ui("val a = flow.collectAsState()"))
+        self.assertNotIn("STATE-08", self.ui("val a = flow.collectAsStateWithLifecycle()"))
+        self.assertNotIn("STATE-08", self.ui("val a = flow.collectAsState()", path="src/androidMain/kotlin/ui/Screen.kt"))
+
     def test_comments_strings_and_tests_are_ignored(self):
         out = self.findings({
             UI: 'package ui\n// @Composable fun bad() { }\nval s = "@Composable fun bad() { }"\n',

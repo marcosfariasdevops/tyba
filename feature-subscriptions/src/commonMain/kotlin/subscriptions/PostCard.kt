@@ -97,7 +97,7 @@ fun PostCardSkeleton(modifier: Modifier = Modifier) {
                 SkeletonBlock(Modifier.size(width = 40.dp, height = 16.dp))
             }
             SkeletonLines(type.bodyMedium, Modifier, 1f, 0.9f, 0.6f)
-            ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, CardShape.LANDSCAPE.aspect)
+            ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.fillMaxWidth(), CardShape.LANDSCAPE.aspect)
         }
     }
 }
@@ -132,11 +132,11 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
                 val name = post.creator?.name.orEmpty()
                 Row(Modifier.weight(1f).clickable(enabled = channels.isNotEmpty(), onClick = openChannels), verticalAlignment = Alignment.CenterVertically) {
                     // why: an initial or a face would name a blurred creator
-                    Avatar(if (blurred) "" else name, post.creator?.avatar.takeUnless { blurred }, Sizes.avatar, source = source)
+                    Avatar(if (blurred) "" else name, post.creator?.avatar.takeUnless { blurred }, size = Sizes.avatar, source = source)
                     MaskedText(channels.channelLabel().ifEmpty { name }, blurred, Modifier.padding(horizontal = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 }
                 post.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.bodySmall, color = muted) }
-                if (post.membersOnly) Box(Modifier.padding(start = Spacing.sm)) { MembersOnlyBadge() }
+                if (post.membersOnly) MembersOnlyBadge(Modifier.padding(start = Spacing.sm))
             }
             if (channelsOpen) ChannelListScreen(source, post.video?.id, channels, blurred, onDismiss = { channelsOpen = false })
             if (post.text.isNotBlank() && blurred) {

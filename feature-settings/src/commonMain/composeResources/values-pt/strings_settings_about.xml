@@ -13,7 +13,7 @@
     <string name="crash_delete_all">Excluir todos</string>
     <string name="crash_delete_body">Exclui todos os relatórios de falhas e o registro de erros deste dispositivo.</string>
     <string name="crash_saved">Salvo</string>
-    <string name="crash_prompt_title">O tyba fechou inesperadamente da última vez</string>
+    <string name="crash_prompt_title">Algo deu errado da última vez</string>
     <string name="crash_prompt_body">Um relatório de falha foi salvo neste dispositivo. Nada é enviado a menos que você escolha compartilhar.</string>
     <string name="crash_prompt_share">Compartilhar relatório</string>
     <string name="crash_prompt_save">Salvar relatório</string>

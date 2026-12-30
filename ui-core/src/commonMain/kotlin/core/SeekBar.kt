@@ -175,7 +175,7 @@ private fun MomentCard(moment: CommentMoment, fraction: Float, widthPx: Int, mod
             )
             moment.comments.take(3).forEach { c ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Avatar(c.author?.name.orEmpty(), c.author?.avatar, 20.dp, source = source)
+                    Avatar(c.author?.name.orEmpty(), c.author?.avatar, size = 20.dp, source = source)
                     Column {
                         Text(c.author?.name.orEmpty(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(c.text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

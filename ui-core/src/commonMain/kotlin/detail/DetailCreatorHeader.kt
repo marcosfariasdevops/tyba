@@ -133,6 +133,6 @@ private fun CreatorAvatar(art: DetailArt.Portrait, identity: DetailIdentity, siz
     val surface = MaterialTheme.colorScheme.surface
     Box(Modifier.testTag("detail-avatar").drawBehind { drawCircle(surface, size.size.toPx() / 2 + size.ring.toPx()) }) {
         // why: an initial or a face would name a blurred creator
-        Avatar(if (blurred) "" else identity.title, art.imageUrl.takeUnless { blurred }, size.size, art.source ?: identity.source, onArt)
+        Avatar(if (blurred) "" else identity.title, art.imageUrl.takeUnless { blurred }, size = size.size, source = art.source ?: identity.source, onLoaded = onArt)
     }
 }

@@ -61,7 +61,7 @@ The scripts decide only what source text decides; every other rule is `review` a
 | `references/accessibility.md` | 12 of 48 | A11Y-01, A11Y-03, A11Y-04, A11Y-05, A11Y-06, A11Y-08, A11Y-10, A11Y-11, A11Y-13, A11Y-24, A11Y-29, A11Y-31 |
 | `references/adaptive.md` | 6 of 52 | LAYOUT-01, LAYOUT-02, LAYOUT-06, NAV-02, NAV-05, NAV-06 |
 | `references/components.md` | 11 of 201 | MENU-04, MENU-06, MENU-08, DIALOG-06, SHEET-05, FAB-02, FAB-06, TIP-01, TIP-02, SNACK-04, TAB-01 |
-| `references/conventions.md` | 13 of 45 | NAME-01, NAME-03, NAME-04, API-02, API-03, API-04, API-05, API-07, STATE-05, STATE-07, STRUCT-02, STRUCT-06, PREVIEW-02 |
+| `references/conventions.md` | 14 of 45 | NAME-01, NAME-03, NAME-04, API-02, API-03, API-04, API-05, API-07, STATE-05, STATE-07, STATE-08, STRUCT-02, STRUCT-06, PREVIEW-02 |
 | `references/desktop.md` | 9 of 32 | DESK-01, DESK-06, DESK-11, DESK-13, DESK-14, DESK-20, DESK-22, DESK-23, DESK-26 |
 | `references/foundations.md` | 7 of 83 | COLOR-01, COLOR-02, COLOR-03, TYPE-01, TYPE-05, SHAPE-01, MOTION-01 |
 | `references/sizes.md` | 2 of 12 | SIZE-01, SIZE-02 |

@@ -121,7 +121,7 @@ internal fun HighlightSeeAll(groups: List<HighlightGroup>, onOpen: (HighlightKin
 private fun HighlightCover(kind: HighlightKind, work: HighlightEntry, modifier: Modifier) {
     // why: a drowned video channel is no work with a cover, so its own picture stands for it, unless the gate blurs all it has
     if (kind == HighlightKind.VIDEOS && !work.blurred) {
-        return Box(modifier.size(COVER_HEIGHT).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { Avatar(work.name, work.avatar, PORTRAIT_WIDTH, source = work.key.source) }
+        return Box(modifier.size(COVER_HEIGHT).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { Avatar(work.name, work.avatar, size = PORTRAIT_WIDTH, source = work.key.source) }
     }
     val portrait = kind == HighlightKind.SERIES || kind == HighlightKind.COMICS || kind == HighlightKind.BOOKS
     val context = LocalPlatformContext.current

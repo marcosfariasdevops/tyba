@@ -244,7 +244,7 @@ fun WorkGroupCardSkeleton(modifier: Modifier = Modifier, shape: CardShape = Card
     val interaction = remember { MutableInteractionSource() }
     Column(modifier.testTag("work-group-skeleton").clip(container).contrastOutline(container).background(hoverTone(interaction)).clearAndSetSemantics {}.padding(Spacing.sm)) {
         Box {
-            ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, shape.aspect)
+            ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.fillMaxWidth(), shape.aspect)
             SkeletonBlock(Modifier.align(Alignment.BottomStart).padding(Spacing.sm).size(width = 64.dp, height = 20.dp))
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {

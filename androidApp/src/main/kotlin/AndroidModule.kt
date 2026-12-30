@@ -86,6 +86,7 @@ internal val androidModule: Module get() = module {
             prefs = get(),
             syncHost = get(),
             watchTogether = get(),
+            scope = get(AppScope),
         )
     }
     single { AndroidPlayerPlatform(androidContext(), get()) } bind PlayerPlatform::class

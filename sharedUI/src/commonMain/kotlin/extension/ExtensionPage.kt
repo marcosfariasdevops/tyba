@@ -188,7 +188,7 @@ internal fun ExtensionPage(
             key(ext.id) { AddressesSection(addresses, m.userDomains, onAddGrant, onRemoveGrant) }
             if (hiddenBrowser) SettingNote(stringResource(Res.string.ext_use_note))
         }
-        SectionHeader(stringResource(Res.string.ext_settings_title), GroupInset)
+        SectionHeader(stringResource(Res.string.ext_settings_title), inset = GroupInset)
         SettingsGroup {
             SearchKeyRows(ext.id, sources.browseSources, keys, events.onSearchKey)
             RateLimitRow(page.rate, events.onRate)
@@ -243,7 +243,7 @@ private fun ActionError(r: ActionRunner) {
 private fun AddressesSection(addresses: List<ReachableAddress>, open: Boolean, onAdd: suspend (String) -> Unit, onRemove: suspend (String) -> Unit) {
     val r = rememberActionRunner()
     var host by remember { mutableStateOf("") }
-    SectionHeader(stringResource(Res.string.ext_addresses_title), GroupInset)
+    SectionHeader(stringResource(Res.string.ext_addresses_title), inset = GroupInset)
     SettingsGroup(Modifier.testTag("ext-addresses")) {
         addresses.forEach { a ->
             SettingRow(a.host) {

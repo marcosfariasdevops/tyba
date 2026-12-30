@@ -135,7 +135,7 @@ private class ShelfEntry(
 @Composable
 private fun shelfEntry(b: SeriesBody, st: ShelfState, entry: EntryTranslations, open: (PlayItem) -> Unit): ShelfEntry? {
     val play = b.play(entry.shown)
-    val row = entryRow(b, st, entry, play)
+    val row = rememberEntryRow(b, st, entry, play)
     val item = row.ui.item
     val visibility = rememberVisibility(item)
     if (visibility == ContentVisibility.HIDE) return null
@@ -414,7 +414,7 @@ fun ChapterSkeleton(inset: Dp) = Row(
 internal fun EpisodeSkeleton(layout: GridLayout) {
     if (!layout.list) return SkeletonCard()
     Row(Modifier.testTag("episode-skeleton").fillMaxWidth().clearAndSetSemantics {}.padding(start = layout.inset, end = layout.inset, top = EPISODE_GAP, bottom = EPISODE_GAP), verticalAlignment = Alignment.CenterVertically) {
-        ThumbnailSkeleton(Modifier.width(episodeThumbnail(layout)), MaterialTheme.shapes.medium)
+        ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.width(episodeThumbnail(layout)))
         Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xxl)) {
             SkeletonLines(MaterialTheme.typography.titleSmall, Modifier, 1f)
             SkeletonLines(MaterialTheme.typography.bodySmall, Modifier.padding(top = 2.dp), 0.6f)

@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -105,9 +106,9 @@ class WatchSessionService : Service() {
         internal fun creatorForEndRequest(identifier: String?, watch: WatchTogether): ActiveWatch.Hosting? = notificationTarget?.match(identifier, watch.active.value) as? ActiveWatch.Hosting
 
         /** Attaches the foreground service to the process library's session lifetime. */
-        fun attach(context: Context, watch: WatchTogether) {
+        fun attach(context: Context, watch: WatchTogether, scope: CoroutineScope) {
             val app = context.applicationContext
-            MainScope().launch {
+            scope.launch {
                 watch.active.collect { active ->
                     notificationTarget = active?.let(::WatchNotificationTarget)
                     if (active != null) {

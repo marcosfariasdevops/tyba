@@ -54,12 +54,12 @@ fun TorrentRows(model: SettingsModel) {
         Box(Modifier.testTag("torrents-switch")) { SwitchRow(Setting.torrentsOn, model.prefs, enabled = available) }
         torrentNote(model, on)?.let { SettingNote(stringResource(it), Modifier.testTag("torrents-note")) }
     }
-    SectionHeader(stringResource(SettingsRes.string.torrents_connection), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.torrents_connection), inset = GroupInset)
     SettingsGroup {
         SwitchRow(Setting.torrentsRoutedOnly, model.prefs, enabled = on)
         SwitchRow(Setting.torrentsWifi, model.prefs, enabled = on)
     }
-    SectionHeader(stringResource(SettingsRes.string.torrents_sharing), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.torrents_sharing), inset = GroupInset)
     SettingsGroup {
         ChoiceRow(Setting.torrentsSpace, model.prefs, SPACE_GB.map { it * 1_000_000_000L to stringResource(SettingsRes.string.dlset_cap_value, it) }, enabled = on)
         ChoiceRow(Setting.torrentsRatio, model.prefs, RATIOS.map { (ratio, label) -> ratio to stringResource(label) }, enabled = on)

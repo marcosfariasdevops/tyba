@@ -96,10 +96,10 @@ fun memberTypeLabel(kind: SubscriptionKind, type: ContentType?): String = if (ki
 
 /** Each member's source icon with its type icon beside it, the icons and names from [sources]; a reference member (ADR 0006) shows a globe. Each icon is labelled. */
 @Composable
-fun MemberIcons(members: List<Pair<MemberKey, ContentType?>>, sources: InstalledSources, size: Dp = 16.dp) {
+fun MemberIcons(members: List<Pair<MemberKey, ContentType?>>, sources: InstalledSources, modifier: Modifier = Modifier, size: Dp = 16.dp) {
     val icons = sources.extensionIcons
     val extensions = sources.installed.orEmpty()
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         members.forEach { (key, type) ->
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (key.isReference) {

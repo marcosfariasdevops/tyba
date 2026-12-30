@@ -527,6 +527,28 @@ class ArchitectureTest {
         assertNone("suspend, or launch in an injected CoroutineScope, instead of runBlocking in commonMain", found)
     }
 
+    // why: a coroutine on a scope nobody holds cannot be cancelled. One that fails has to reach the platform's own handler, which saves a crash
+    // report and on Android ends the app: with a handler of its own the app would go on with whatever followed the proxy, the lock or sync dead
+    @Test fun scopesHaveAnOwnerAndNoHandlerOfTheirOwn() {
+        val files = project.files.filter { f -> mainSets.any { it in f.path } && "/testing/" !in f.path && "/spikes/" !in f.path }.associateWith { commentsAndStrings.replace(it.text, " ") }
+        assertTrue(files.size > 500, "found only ${files.size} files: is the source path right?")
+        val unheld = Regex("""\bGlobalScope\b|\b(?:MainScope|CoroutineScope)\((?:[^()]|\([^()]*\))*\)\s*\.(?:launch|async)\b""")
+        assertNone("launch in an injected CoroutineScope, or keep the scope in a property and cancel it", files.filterValues { unheld.containsMatchIn(it) }.keys.map { it.path })
+        // why: the sockets' handler replaces the selector that failed, so nothing is left on a dead one
+        val handled = files.filterValues { "CoroutineExceptionHandler" in it }.keys.map { it.path }.filterNot { it.endsWith("/network/KtorSockets.ios.kt") }
+        assertNone("leave an exception nobody caught to the platform's handler", handled)
+    }
+
+    // why: detekt's InjectDispatcher does not see the iOS source sets; a dispatcher comes from the graph or a parameter whose default it is
+    @Test fun iosCodeTakesItsDispatchers() {
+        val files = project.files.filter { "/src/iosMain/" in it.path }
+        assertTrue(files.size > 50, "found only ${files.size} files: is the source path right?")
+        val hardCoded = Regex("""(?<!: CoroutineDispatcher = )\bDispatchers\.(?:IO|Default)\b""")
+        // why: one object per process, since its selector holds a thread, so nothing builds it with a dispatcher
+        val found = files.filter { !it.path.endsWith("/network/KtorSockets.ios.kt") && hardCoded.containsMatchIn(commentsAndStrings.replace(it.text, " ")) }
+        assertNone("take the dispatcher from Koin or as a parameter", found.map { it.path })
+    }
+
     // why: Kotlin 2.4.21 crashes when it links iOS (#1625): for each suspend function or lambda it reads the annotations of the extension receiver's
     // class and supertypes, looking for RestrictsSuspension, and throws on an annotation inside another, as in @Database(autoMigrations =
     // [AutoMigration(1, 2)]) or @Entity(indices = [Index("a")]). The klib compiles, so only a Mac shows it. As a parameter the same class is fine
