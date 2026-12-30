@@ -13,8 +13,18 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
+/**
+ * The version of the extension API this module describes, and the app speaks. A manifest's [Manifest.minApi] must have the same major
+ * version and be at or below it; within a major version changes are additive only (ADR 0004).
+ */
 public const val API_VERSION: String = "2.7.0"
 
+/**
+ * An optional feature an extension or one of its sources declares ([Manifest.capabilities], [SourceSpec.capabilities]), so the host knows which
+ * calls it may ask for: searching, feeds, channel pages, item details, playable streams, live content, skippable segments of other sources' items,
+ * live chat, comments timed to the video, an audiobook's listening position and a hidden browser. A call the host can detect by itself, such as
+ * `comments` or `series`, needs none.
+ */
 @Serializable
 public enum class Capability {
     @SerialName("search")
@@ -145,6 +155,7 @@ public enum class Audience {
     ADULT,
 }
 
+/** Writes an [Audience] as its lowercase name and reads it in any case; an unknown name reads as [Audience.ADULT]. */
 public object AudienceSerializer : KSerializer<Audience> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("Audience", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: Audience): Unit = encoder.encodeString(value.name.lowercase())
@@ -161,6 +172,7 @@ public object AudienceSerializer : KSerializer<Audience> {
 @Serializable(with = ContentRatingSerializer::class)
 public enum class ContentRating { SAFE, SUGGESTIVE, EROTICA, PORNOGRAPHIC }
 
+/** Writes a [ContentRating] as its lowercase name and reads it in any case; an unknown name reads as [ContentRating.PORNOGRAPHIC]. */
 public object ContentRatingSerializer : KSerializer<ContentRating> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ContentRating", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ContentRating): Unit = encoder.encodeString(value.name.lowercase())
@@ -187,14 +199,26 @@ public data class SettingSpec(
     val default: String? = null,
 )
 
+/** One choice of a [SETTING_CHOICE] setting: [value] is what `settings.get` returns, [title] what the user sees. */
 @Serializable
 public data class SettingOption(val value: String, val title: String)
 
+/** [SettingSpec.type] of a country the user picks, or leaves automatic. */
 public const val SETTING_REGION: String = "region"
+
+/** [SettingSpec.type] of one pick among [SettingSpec.options]. */
 public const val SETTING_CHOICE: String = "choice"
+
+/** [SettingSpec.type] of a switch, whose value is `true` or `false` as text. */
 public const val SETTING_TOGGLE: String = "toggle"
+
+/** [SettingSpec.type] of the address of a server the user runs (API 1.33.0), see [SettingSpec]. */
 public const val SETTING_SERVER: String = "server"
+
+/** [SettingSpec.type] of one line of plain text (API 1.33.0). */
 public const val SETTING_TEXT: String = "text"
+
+/** [SettingSpec.type] of a masked value such as a password or token (API 1.33.0), see [SettingSpec]. */
 public const val SETTING_SECRET: String = "secret"
 
 /**
@@ -206,6 +230,7 @@ public const val SETTING_SECRET: String = "secret"
 @Serializable(with = ContentTypeSerializer::class)
 public enum class ContentType { VIDEO, LIVE, PODCAST, MUSIC, COMIC, BOOK, AUDIOBOOK }
 
+/** Writes a [ContentType] as its lowercase name and reads it in any case; an unknown name reads as [ContentType.VIDEO]. */
 public object ContentTypeSerializer : KSerializer<ContentType> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ContentType", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ContentType): Unit = encoder.encodeString(value.name.lowercase())
@@ -217,16 +242,19 @@ public object ContentTypeSerializer : KSerializer<ContentType> {
 @Serializable(with = ReleaseKindSerializer::class)
 public enum class ReleaseKind { ALBUM, EP, SINGLE, TRACK }
 
+/** Writes a [ReleaseKind] as its lowercase name and reads it in any case; an unknown name reads as [ReleaseKind.TRACK]. */
 public object ReleaseKindSerializer : KSerializer<ReleaseKind> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ReleaseKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ReleaseKind): Unit = encoder.encodeString(value.name.lowercase())
     override fun deserialize(decoder: Decoder): ReleaseKind = decoder.decodeString().let { s -> ReleaseKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ReleaseKind.TRACK }
 }
 
+/** What [Detail.parts] are called (API 1.14.0): parts of one work, or episodes. Serialized lowercase (`parts`, `episodes`). */
 // why: an unknown kind from a newer extension must not fail the detail on an older host
 @Serializable(with = PartsKindSerializer::class)
 public enum class PartsKind { PARTS, EPISODES }
 
+/** Writes a [PartsKind] as its lowercase name and reads it in any case; an unknown name reads as [PartsKind.PARTS]. */
 public object PartsKindSerializer : KSerializer<PartsKind> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("PartsKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: PartsKind): Unit = encoder.encodeString(value.name.lowercase())
@@ -237,6 +265,7 @@ public object PartsKindSerializer : KSerializer<PartsKind> {
 @Serializable
 public data class Part(val id: String, val title: String, val durationSeconds: Long? = null, val thumbnail: String? = null)
 
+/** One page of a list: [items] in the source's order, and [nextCursor], which the host passes back for the next page; null when this is the last one. */
 @Serializable
 public data class Page<T>(val items: List<T>, val nextCursor: String? = null)
 
@@ -279,6 +308,7 @@ public data class ThumbnailVariant(
     val label: String? = null,
 )
 
+/** The channel or author credited on an item, post, comment or playlist: [id] is what `creator(id)` takes, [name] is shown, [avatar] is an image URL. */
 @Serializable
 public data class CreatorRef(
     val id: String,
@@ -293,6 +323,7 @@ public data class CreatorRef(
 @Serializable(with = ItemKindSerializer::class)
 public enum class ItemKind { MEDIA, SERIES }
 
+/** Writes an [ItemKind] as its lowercase name and reads it in any case; an unknown name reads as [ItemKind.MEDIA]. */
 public object ItemKindSerializer : KSerializer<ItemKind> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ItemKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ItemKind): Unit = encoder.encodeString(value.name.lowercase())
@@ -470,6 +501,10 @@ public data class Item(
     val releaseKind: ReleaseKind? = null,
 )
 
+/**
+ * A tab of a channel's page ([Creator.tabs]). Videos come from `uploads`, shorts and live from `tabItems`, playlists from `playlists` and
+ * community posts from `posts`.
+ */
 @Serializable
 public enum class CreatorTab {
     @SerialName("videos")
@@ -524,6 +559,7 @@ public fun Map<String, String>.normalizedExternalIds(): Map<String, String> = bu
     }
 }
 
+/** A named point inside an item ([Detail.chapters]): [title] starts at [startSeconds] from the beginning. */
 @Serializable
 public data class Chapter(
     val title: String,
@@ -532,6 +568,7 @@ public data class Chapter(
     val thumbnail: String? = null,
 )
 
+/** What `detail(id)` returns: the [item] itself and what its page shows about it. */
 @Serializable
 public data class Detail(
     val item: Item,
@@ -615,6 +652,10 @@ public data class Pages(val images: List<PageImage>, val headers: Map<String, St
 @Serializable
 public data class BookContent(val epub: String? = null, val html: String? = null, val baseUrl: String? = null, val headers: Map<String, String> = emptyMap())
 
+/**
+ * How a [Stream] is delivered: one file with picture and sound (`progressive`), an HLS or DASH manifest, or a file holding only the picture
+ * (`video-only`) or only the sound (`audio-only`).
+ */
 @Serializable
 public enum class StreamKind {
     @SerialName("progressive")
@@ -633,6 +674,10 @@ public enum class StreamKind {
     AUDIO_ONLY,
 }
 
+/**
+ * One way to play an item: [url] of the given [kind], with what the source knows to choose between variants: the picture's [height] in pixels,
+ * the [bitrate] in bits per second, the [mimeType] and the [language] tag of the audio.
+ */
 @Serializable
 public data class Stream(
     val url: String,
@@ -662,6 +707,7 @@ public data class Subtitle(
     val format: String? = null,
 )
 
+/** The names of [Subtitle.format] the host knows: WebVTT, SubRip, ASS/SSA, TTML and Bilibili's BCC. */
 public val SUBTITLE_FORMATS: List<String> = listOf("vtt", "srt", "ass", "ttml", "bcc")
 
 /**
@@ -677,6 +723,10 @@ public data class PlaybackHint(
     val failedUrls: List<String> = emptyList(),
 )
 
+/**
+ * What `streams(id)` returns: every variant in [streams] and the [subtitles]. [playerHeaders] are sent with the media requests; [live] marks a
+ * broadcast in progress.
+ */
 @Serializable
 public data class Streams(
     val streams: List<Stream>,
@@ -687,6 +737,10 @@ public data class Streams(
     val live: Boolean = false,
 )
 
+/**
+ * Why a [Segment] can be skipped: paid promotion, opening, ending, the creator's own promotion, a reminder to like or subscribe, a preview,
+ * filler, or a recap.
+ */
 @Serializable
 public enum class SegmentCategory {
     @SerialName("sponsor")
@@ -715,6 +769,7 @@ public enum class SegmentCategory {
     RECAP,
 }
 
+/** A part of an item from [startSeconds] to [endSeconds] that may be skipped, from the `segments` call of an extension with [Capability.SEGMENTS]. */
 @Serializable
 public data class Segment(val startSeconds: Double, val endSeconds: Double, val category: SegmentCategory)
 
@@ -735,6 +790,7 @@ public data class ChatEndpoint(
 @Serializable
 public data class ChatBadge(val name: String, val image: String? = null)
 
+/** An emote inside a chat message: [name] is its text, [image] the URL of its picture. */
 @Serializable
 public data class ChatEmote(val name: String, val image: String)
 
@@ -757,6 +813,7 @@ public data class ChatMessage(
 @Serializable
 public data class ChatBatch(val messages: List<ChatMessage> = emptyList(), val reply: List<String> = emptyList())
 
+/** A playlist as listed: [id] is what `playlist(id, cursor)` takes, [url] its page, [itemCount] how many entries the source says it has. */
 @Serializable
 public data class PlaylistRef(
     val id: String,
@@ -774,6 +831,7 @@ public data class PlaylistRef(
 @Serializable(with = UrlKindSerializer::class)
 public enum class UrlKind { ITEM, CREATOR, PLAYLIST, SERIES, OTHER }
 
+/** Writes a [UrlKind] as its lowercase name and reads it in any case; an unknown name reads as [UrlKind.OTHER]. */
 public object UrlKindSerializer : KSerializer<UrlKind> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("UrlKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: UrlKind): Unit = encoder.encodeString(value.name.lowercase())
@@ -787,9 +845,11 @@ public object UrlKindSerializer : KSerializer<UrlKind> {
 @Serializable
 public data class UrlTarget(val kind: UrlKind, val id: String, val timeSeconds: Double? = null)
 
+/** One answer of a [Poll]: its [text], an optional [image], and [votePercent] from 0 to 100, null when the source hides results. */
 @Serializable
 public data class PollChoice(val text: String, val votePercent: Double? = null, val image: String? = null)
 
+/** A poll in a community [Post]; [totalVotes] is null when the source does not show it. */
 @Serializable
 public data class Poll(val choices: List<PollChoice>, val totalVotes: Long? = null)
 
@@ -811,9 +871,11 @@ public data class Post(
     val membersOnly: Boolean = false,
 )
 
+/** Where a [TimedComment] is drawn: scrolling across the video, or held at the top or bottom. Serialized lowercase. */
 @Serializable(with = CommentPositionSerializer::class)
 public enum class CommentPosition { SCROLL, TOP, BOTTOM }
 
+/** Writes a [CommentPosition] as its lowercase name and reads it in any case; an unknown name reads as [CommentPosition.SCROLL]. */
 public object CommentPositionSerializer : KSerializer<CommentPosition> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("CommentPosition", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: CommentPosition): Unit = encoder.encodeString(value.name.lowercase())
