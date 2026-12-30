@@ -1,0 +1,10 @@
+{
+  "uniqueId": "com.github.dkaraush:tinyasr",
+  "artifactVersion": "0.1.0",
+  "name": "TinyASR",
+  "description": "Recognizes speech on the device",
+  "website": "https://github.com/dkaraush/tinyasr",
+  "licenses": [
+    "Apache-2.0"
+  ]
+}

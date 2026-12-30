@@ -141,7 +141,7 @@ F-Droid 客户端也可以从 Tyba 自己的软件源安装并更新它：添加
 
 ## 从源码构建
 
-需要 JDK 25 和 Android SDK（在 `local.properties` 中设置 `sdk.dir`）。
+需要 JDK 25、Android SDK（在 `local.properties` 中设置 `sdk.dir`；构建 APK 还需要其中的 NDK）和 [Rust](https://rustup.rs)。
 
 ```sh
 ./gradlew :desktopApp:run             # 桌面应用
