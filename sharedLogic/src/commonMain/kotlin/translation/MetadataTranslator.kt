@@ -343,7 +343,9 @@ public class MetadataTranslator internal constructor(
     private suspend fun resolveSaved(key: FieldKey, saved: TranslationHistory, text: FieldText, rules: Rules, wish: Wish?) {
         val shown = done(saved)
         val again = wish?.takeIf { it.replaces == saved.id && lock.withLock { key !in declined } }
-        val now = rules.here?.let { lacking(if (again == null) shown else shown.copy(language = again.from), it, again != null) }
+        // why: the person names one language for all a page asks about, and a text whose source stated its own keeps that
+        val sent = if (again == null || shown.language != UNKNOWN_LANGUAGE) shown else shown.copy(language = again.from)
+        val now = rules.here?.let { lacking(sent, it, again != null) }
         put(key, now ?: shown)
         if (now != null && now.need == null && again != null) want(key, now.input, text.title, text.work, pressed = true)
     }
