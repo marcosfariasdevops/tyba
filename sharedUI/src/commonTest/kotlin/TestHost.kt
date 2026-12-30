@@ -84,6 +84,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
@@ -362,6 +363,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<PlaylistRepository> { graph.playlistRepository }
     single<TrackingRepository> { graph.tracking }
     single<ArtworkRepository> { graph.artwork }
+    single<UpcomingRepository> { graph.get() }
     single<LocalBookRepository> { graph.localBooks }
     single<QueueRepository> { graph.queueRepository }
     single { graph.prefs }

@@ -41,7 +41,7 @@ internal suspend fun keepFollowed(db: TybaDatabase, leaving: WorkKey, left: List
     val follow = db.subscriptions().get(leaving.source, leaving.seriesId)?.takeIf { it.kind == SubscriptionKind.SERIES } ?: return
     if (left.any { db.subscriptions().get(it.source, it.seriesId) != null }) return
     val next = left.firstOrNull { canFollow(it.source) } ?: return
-    val row = Subscription(next.source, next.seriesId, next.name, url = next.url, avatar = next.poster, addedAtMillis = now, kind = SubscriptionKind.SERIES, notify = follow.notify, showInInbox = follow.showInInbox, alwaysArchiveSinceMillis = follow.alwaysArchiveSinceMillis?.let { now })
+    val row = Subscription(next.source, next.seriesId, next.name, url = next.url, avatar = next.poster, addedAtMillis = now, kind = SubscriptionKind.SERIES, notify = follow.notify, showInInbox = follow.showInInbox, showInUpcoming = follow.showInUpcoming, alwaysArchiveSinceMillis = follow.alwaysArchiveSinceMillis?.let { now })
     db.subscriptions().insertIgnore(listOf(row))
     rememberUrlId(db, { now }, row.memberKey, row.url)
     InboxRecorder(db).followed(next.source, next.seriesId)

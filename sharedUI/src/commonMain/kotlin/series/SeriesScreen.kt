@@ -92,6 +92,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageTitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NextReleaseLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PageTitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SelectionActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesItemsUi
@@ -329,6 +330,9 @@ internal fun SeriesScreen(
             }
             if (works.works?.incomplete == true) {
                 item(key = "works-notice", span = { GridItemSpan(maxLineSpan) }, contentType = "note") { WorksNotice(works, viewModel::readOlder, series?.type, wide = layout.width.wideNotice, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) }
+            }
+            state.next?.takeIf { it.visibility == ContentVisibility.SHOW }?.let { expected ->
+                item(key = "next-release", span = { GridItemSpan(maxLineSpan) }, contentType = "note") { NextReleaseLine(expected, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) }
             }
             if (isLocal && !hasCopy) {
                 item(key = "not-here", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {

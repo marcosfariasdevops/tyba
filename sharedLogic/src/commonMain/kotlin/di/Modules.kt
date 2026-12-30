@@ -97,6 +97,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistori
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationSender
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.ReleaseDates
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.RoomUpcomingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
@@ -250,7 +253,8 @@ public val repositoryModule: Module get() = module {
     }
     single { FeedChecks(get(), get()) }
     single { RssFeeds(get(), get(), get(), get(), get(Clock)) }
-    single { FeedWrites(get(), get(), get(), get(), get(Clock)) }
+    single { ReleaseDates(get()) }
+    single { FeedWrites(get(), get(), get(), get(), get(), get(Clock)) }
     single { FeedReads(get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(), get(Clock), get()) }
@@ -259,6 +263,7 @@ public val repositoryModule: Module get() = module {
     single<FeedShares> { RoomFeedShares(get(), get()) }
     single<FeedHighlights> { RoomFeedHighlights(get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
     single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single<UpcomingRepository> { RoomUpcomingRepository(get(), get(), get(), get(), get(BackgroundScope), get(DefaultDispatcher), get(Clock)) }
     single<PlaylistRepository> { RoomPlaylistRepository(get(), get(), get(), get(), get(), get(Clock)) }
     single { LinkResolver(get(), get(), get(BackgroundScope), get(DefaultDispatcher)) }
 }
