@@ -236,6 +236,7 @@ class DeviceTranslationScreenTest : UiTest() {
     @Test fun whereNoModelWritesTheLanguageThePageSaysSo() = runComposeUiTest(390, 1200) {
         show(graph(target = "ko"))
         waitFor("Where should text be translated?")
+        waitUntilAtLeastOneExists(hasText("This device") and hasClickAction(), 5_000)
         onNode(hasText("This device") and hasClickAction()).performScrollTo().performClick()
         waitFor("Cannot translate into Korean")
         absent("From another language")
