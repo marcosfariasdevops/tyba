@@ -33,8 +33,8 @@ private class LibreTubeBackup(private val root: JsonObject) {
         val videos = watched + playlists.flatMap { list -> list.items.map { it.item } }
         val known = videos.associateBy { it.link.url }
         val uploaders = videos.mapNotNull { it.creator }.associate { it.link.identity to it.name }
-        val followed = read(root["localSubscriptions"] ?: root["subscriptions"]) { o -> channelId(o.text("channelId") ?: o.text("url"))?.let { channel(it, o.text("name"), uploaders, directImage(o.text("avatar"))) } }
-        val groups = read(root["groups"] ?: root["channelGroups"], ::groupOf)
+        val followed = read(filled("localSubscriptions", "subscriptions")) { o -> channelId(o.text("channelId") ?: o.text("url"))?.let { channel(it, o.text("name"), uploaders, directImage(o.text("avatar"))) } }
+        val groups = read(filled("groups", "channelGroups"), ::groupOf)
         // why: a backup of the groups alone has no list of subscriptions, and a group holds only channels the user follows
         val grouped = groups.flatMap { it.members }.mapNotNull { m -> m.claim?.let { channel(it.target.id, null, uploaders) } }
         return ForeignLibrary(
@@ -47,6 +47,9 @@ private class LibreTubeBackup(private val root: JsonObject) {
             unreadable,
         )
     }
+
+    /** The first list under one of [names] that has something. */
+    private fun filled(vararg names: String): JsonElement? = names.firstNotNullOfOrNull { name -> (root[name] as? JsonArray)?.takeIf { it.isNotEmpty() } }
 
     /** What [row] gives for each object of [list]; one it gives null for counts as unreadable. */
     private fun <T : Any> read(list: JsonElement?, row: (JsonObject) -> T?): List<T> = (list as? JsonArray).orEmpty().mapNotNull { element ->

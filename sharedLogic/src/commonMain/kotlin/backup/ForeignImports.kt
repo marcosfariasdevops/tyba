@@ -316,6 +316,13 @@ private class ForeignMerge(private val db: TybaDatabase, private val links: Mapp
         // why: without a time there is only the order of the file, so what is new here takes it and what was here keeps its time
         opened.filter { (item, at) -> at == null && item.key !in before }.distinctBy { (item, _) -> item.key }
             .forEachIndexed { i, (item, _) -> rows[item.key] = (rows[item.key] ?: item.openedAt(now)).copy(lastWatchedAtMillis = now - i) }
+        // why: a place with neither a time nor an order says nothing about when, so it must not come before what does, here or in the file
+        val placed = opened.mapTo(HashSet()) { (item, _) -> item.key }
+        val undated = places.filter { (item, p) -> p.atMillis == null && lastOpened[p.item.link.identity] == null && item.key !in before && item.key !in placed }.map { (item, _) -> item.key }.distinct()
+        if (undated.isNotEmpty()) {
+            val oldest = minOf(db.history().oldest() ?: now, (rows - undated.toSet()).values.minOfOrNull { it.lastWatchedAtMillis } ?: now)
+            undated.forEachIndexed { i, key -> rows[key] = rows.getValue(key).copy(lastWatchedAtMillis = (oldest - 1 - i).coerceAtLeast(0)) }
+        }
         rows.filter { (key, row) -> row != before[key] }.values.chunked(SAVEPOINT_ROWS).forEach { db.history().insertAll(it) }
         if (progress) counts[ForeignKind.PROGRESS] = tally(places.map { (item, _) -> item.key }) { before[it]?.hasPlace == true }
         if (watches) counts[ForeignKind.HISTORY] = tally(opened.map { (item, _) -> item.key }) { it in before }
