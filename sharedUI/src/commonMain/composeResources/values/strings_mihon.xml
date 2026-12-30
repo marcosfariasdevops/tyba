@@ -11,7 +11,7 @@
     <string name="mihon_match_domain">Matched by address</string>
     <string name="mihon_match_name">Matched by name</string>
     <string name="mihon_match_picked">Picked by you</string>
-    <string name="mihon_match_none">Not matched: its works are not imported</string>
+    <string name="mihon_match_none">Not matched: its works wait in To link</string>
     <string name="mihon_skip">Skip</string>
     <string name="mihon_categories">Categories</string>
     <string name="mihon_target_tag">Tag: %1$s</string>

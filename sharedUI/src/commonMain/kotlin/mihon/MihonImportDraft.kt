@@ -54,12 +54,9 @@ internal class MihonImportDraft(val preview: MihonPreview, val extensions: List<
         }
     }
 
-    /** The works of sources with no pick, as (source, title). */
+    /** The works of sources with no pick, as (source, title), which wait in To link (docs/library.md). */
     val notImported: List<Pair<MihonSource, String>>
         get() = preview.sources.filter { picks[it.id] == null }.flatMap { s -> s.titles.map { s to it } }
-
-    /** How many works have a source with a pick. */
-    val importable: Int get() = preview.sources.filter { picks[it.id] != null }.sumOf { it.titles.size }
 
     /** The mapping [io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository.importMihon] takes. */
     fun mapping(): MihonMapping = MihonMapping(

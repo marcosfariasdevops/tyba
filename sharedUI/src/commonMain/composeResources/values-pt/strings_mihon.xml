@@ -11,7 +11,7 @@
     <string name="mihon_match_domain">Associada pelo endereço</string>
     <string name="mihon_match_name">Associada pelo nome</string>
     <string name="mihon_match_picked">Escolhida por você</string>
-    <string name="mihon_match_none">Sem associação: suas obras não serão importadas</string>
+    <string name="mihon_match_none">Sem associação: suas obras esperam em A vincular</string>
     <string name="mihon_skip">Ignorar</string>
     <string name="mihon_categories">Categorias</string>
     <string name="mihon_target_tag">Tag: %1$s</string>
