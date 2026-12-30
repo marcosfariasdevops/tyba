@@ -2,7 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ComposeUiTest
@@ -67,6 +70,9 @@ class TrackerImportScreenTest : UiTest() {
 
     private fun signedIn(graph: TestGraph, service: TrackerService, user: String = "marina") = runBlocking { graph.prefs.set(trackerAccountPref(service), TrackerAccount("t", null, Long.MAX_VALUE, user, "31482")) }
 
+    /** Whether another page is over the one with the dialog. */
+    private var covered by mutableStateOf(false)
+
     /** The dialog, open on the choice, with the import of what it reads under it. */
     private fun ComposeUiTest.dialog(graph: TestGraph, lists: TrackerLists): TrackerImportViewModel {
         val model = testSettingsModel(graph)
@@ -82,7 +88,7 @@ class TrackerImportScreenTest : UiTest() {
                     val imports = rememberFileImports(model) {}
                     SideEffect(Unit) { imports.askLists() }
                     ForeignImportScreen(imports, viewModel = remember { ForeignImportViewModel(graph.get<ForeignImports>()) })
-                    TrackerImportScreen(imports, { files += Unit }, { ids += it }, viewModel)
+                    if (!covered) TrackerImportScreen(imports, { files += Unit }, { ids += it }, viewModel)
                 }
             }
         }
@@ -164,6 +170,22 @@ class TrackerImportScreenTest : UiTest() {
         waitFor { ids.isNotEmpty() }
         assertEquals(listOf(TrackerService.MAL), ids)
         signedIn(graph, TrackerService.MAL)
+        waitFor { shows("foreign-import-go") }
+        assertEquals(listOf(TrackerService.MAL), lists.asked)
+    }
+
+    @Test fun aSignInMadeWhileTheDialogIsNotOnScreenReadsNothingUntilItIs() = runComposeUiTest(900, 1200) {
+        val graph = testGraph()
+        val lists = ScriptedLists({ ReadLists.Ready(graph.newPipePreview()) })
+        dialog(graph, lists)
+        onNodeWithTag("lists-account-mal").performScrollTo().performClick()
+        waitFor { shows("lists-go") }
+        covered = true
+        waitFor { !shows("lists-import-dialog") }
+        signedIn(graph, TrackerService.MAL)
+        waitForIdle()
+        assertTrue(lists.asked.isEmpty())
+        covered = false
         waitFor { shows("foreign-import-go") }
         assertEquals(listOf(TrackerService.MAL), lists.asked)
     }

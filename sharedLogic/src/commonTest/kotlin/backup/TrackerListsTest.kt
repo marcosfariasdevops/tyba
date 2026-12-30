@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
@@ -23,11 +24,15 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 private const val NO_LISTS = """{"data":{"MediaListCollection":{"hasNextChunk":false,"lists":[]}}}"""
 
@@ -113,6 +118,9 @@ class TrackerListsTest {
         val comic = preview.library.works(ForeignKind.COMICS).single()
         assertEquals(listOf<Any?>("https://anilist.co/manga/21", ContentType.COMIC, TrackStatus.PAUSED, 11, 30), listOf(comic.link) + comic.work.run { listOf(type, status, progress, total) })
         assertTrue(calls.all { it.auth == "Bearer tok" })
+        val asked = calls.map { Json.parseToJsonElement(it.body).jsonObject }.filter { "MediaListCollection" in it.getValue("query").jsonPrimitive.content }
+        assertEquals(listOf("ANIME" to "5", "MANGA" to "5"), asked.map { it.getValue("variables").jsonObject }.map { it.getValue("type").jsonPrimitive.content to it.getValue("user").jsonPrimitive.content })
+        assertTrue(asked.all { q -> listOf("perChunk: 500", "POINT_100").all { it in q.getValue("query").jsonPrimitive.content } }, "a score is asked on the scale it is read by")
     }
 
     @Test fun aLongAniListIsReadInParts() = runTest {
@@ -148,6 +156,11 @@ class TrackerListsTest {
         assertEquals(TrackStatus.REPEATING, again.work.status)
         assertEquals(listOf<Any?>(ContentType.COMIC, "Paper Moon", TrackStatus.PLANNED, 11, 30, 1), preview.library.works(ForeignKind.COMICS).single().work.run { listOf(type, title, status, progress, total, repeats) })
         assertEquals(setOf("api.myanimelist.net"), calls.map { it.url.host }.toSet(), "the token goes to no address that an answer names")
+        assertEquals(listOf("0", "2", "0"), calls.map { it.url.parameters["offset"] })
+        assertTrue(calls.all { it.url.parameters["limit"] == "1000" && it.url.parameters["nsfw"] == "true" })
+        val asked = calls.map { it.url.parameters["fields"].orEmpty() }
+        assertTrue(listOf("num_episodes", "num_times_rewatched", "comments").all { it in asked.first() }, asked.first())
+        assertTrue(listOf("num_chapters", "num_times_reread", "comments").all { it in asked.last() }, asked.last())
         assertTrue(calls.all { it.url.parameters["nsfw"] == "true" }, "MyAnimeList leaves adult works out unless asked")
     }
 
@@ -168,6 +181,15 @@ class TrackerListsTest {
         graph.db.externalIds().put(ExternalId(LocalKeys.tracked("x", "a"), "mal", "7", ExternalIdOrigin.USER, true, 1))
         val report = graph.get<ForeignImports>().apply(preview(TrackerService.ANILIST))
         assertEquals(KindCount(merged = 1, toLink = 1), report.counts[ForeignKind.SERIES])
+        // why: the entry there says more than the work here, which would replace it; [nothingIsWritten] looks at what the push sent
+        assertEquals(false, graph.db.externalIds().get(LocalKeys.tracked("x", "a"), "anilist")?.confirmed)
+        assertEquals(emptyMap<TrackerService, Int>(), graph.get<TrackerPush>().pushOnce(Duration.ZERO).sent.filterValues { it > 0 })
+    }
+
+    @Test fun aTitleThatMyAnimeListGivesTwiceCountsOnce() = runTest {
+        signIn(TrackerService.MAL)
+        answer = { call -> if (call.url.parameters["offset"] == "2") json(MAL_ANIME_REST.replace("\"id\":9", "\"id\":8")) else mal(call) }
+        assertEquals(listOf("7", "8"), preview(TrackerService.MAL).library.works(ForeignKind.SERIES).map { it.ref })
     }
 
     @Test fun nobodySignedInAsksForNothing() = runTest {
