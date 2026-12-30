@@ -153,8 +153,11 @@ public class MetadataTranslator internal constructor(
 ) {
     private val fields = MutableStateFlow<Map<FieldKey, FieldTranslation>>(emptyMap())
 
-    // the language the person had this device translate a field from; it holds for the session, so the text is translated once its files arrive
-    private val wishes = MutableStateFlow<Map<FieldKey, String>>(emptyMap())
+    /** The person had this device translate a field [from] a language, in the place of the translation [replaces] where there was one. */
+    private data class Wish(val from: String, val replaces: String? = null)
+
+    // it holds for the session, so the text is translated once its files arrive
+    private val wishes = MutableStateFlow<Map<FieldKey, Wish>>(emptyMap())
 
     /** What this device has, while it is the provider in use. */
     private val holdings: Flow<DeviceHoldings?> = prefs.prefRows.filterNotNull().map { it.read(TranslationInUsePref) == DEVICE_PROVIDER }.distinctUntilChanged().flatMapLatest { if (it) onDevice.holdings else flowOf(null) }
@@ -236,7 +239,7 @@ public class MetadataTranslator internal constructor(
         lock.withLock { hold(key) }
         try {
             val rules = combine(prefs.prefRows.filterNotNull(), device.metered, sender.restarts, holdings) { rows, metered, restart, here -> rows.rules(extension, metered, restart, here) }.distinctUntilChanged()
-            combine(rules, wishes.map { it[key] ?: from.takeIf { asked } }.distinctUntilChanged(), ::Pair).collectLatest { (rules, wish) ->
+            combine(rules, wishes.map { it[key] ?: from.takeIf { asked }?.let(::Wish) }.distinctUntilChanged(), ::Pair).collectLatest { (rules, wish) ->
                 val text = if (rules.policy.enabled && rules.of(key.field) != Mode.OFF) read() else null
                 if (text == null) put(key, null) else resolve(key, text, rules, asked, wish)
             }
@@ -268,16 +271,16 @@ public class MetadataTranslator internal constructor(
         }
     }
 
-    private suspend fun resolve(key: FieldKey, text: FieldText, rules: Rules, asked: Boolean, wish: String?) {
+    private suspend fun resolve(key: FieldKey, text: FieldText, rules: Rules, asked: Boolean, wish: Wish?) {
         val sent = rules.policy.input(TranslationField(text.text, text.language, text.original, text.originalLanguage, text.availableLanguages))
         if (sent == null) {
             // why: the store of what sources sent is pruned, and a saved translation still knows the language of its text
             val saved = if (text.language == null) saved(key.field, text.text, rules.policy.target)?.takeUnless { rules.sourceOff || isRead(it.sourceLanguage, rules.policy.kept) } else null
-            put(key, saved?.let { done(it) })
+            if (saved == null) put(key, null) else resolveSaved(key, saved, text, rules, wish)
             return
         }
         // why: a server finds the language of a text by itself, and this device has to be told it
-        val input = if (rules.here != null && sent.source == UNKNOWN_LANGUAGE && wish != null) sent.copy(source = wish) else sent
+        val input = if (rules.here != null && sent.source == UNKNOWN_LANGUAGE && wish != null) sent.copy(source = wish.from) else sent
         val idle = FieldTranslation(FieldStatus.OFFERED, input.text, input.source, input.target)
         if (rules.sourceOff) {
             put(key, idle.copy(status = FieldStatus.OFF))
@@ -285,7 +288,7 @@ public class MetadataTranslator internal constructor(
         }
         val saved = saved(key.field, sent)?.takeUnless { sent.source == UNKNOWN_LANGUAGE && isRead(it.sourceLanguage, rules.policy.kept) }
         if (saved != null) {
-            put(key, done(saved))
+            resolveSaved(key, saved, text, rules, wish)
             return
         }
         val mode = rules.of(key.field)
@@ -320,6 +323,15 @@ public class MetadataTranslator internal constructor(
         }
     }
 
+    /** Shows [saved], with what this device lacks to make it again; one the person [wished][wish] for is made once nothing does. */
+    private suspend fun resolveSaved(key: FieldKey, saved: TranslationHistory, text: FieldText, rules: Rules, wish: Wish?) {
+        val shown = done(saved)
+        val again = wish?.takeIf { it.replaces == saved.id && lock.withLock { key !in declined } }
+        val now = rules.here?.let { lacking(if (again == null) shown else shown.copy(language = again.from), it, again != null) }
+        put(key, now ?: shown)
+        if (now != null && now.need == null && again != null) want(key, now.input, text.title, text.work, pressed = true)
+    }
+
     /**
      * [idle] with what this device lacks to translate it, if anything, or null for a language it can never translate. One the person [wished] for goes
      * on by itself once its files are here.
@@ -331,7 +343,7 @@ public class MetadataTranslator internal constructor(
         return when {
             onDevice.has(pair, here) -> idle
             wished && pair in here.coming -> idle.copy(status = FieldStatus.RUNNING, need = DeviceNeed.FILES)
-            wished && pair in here.failed -> idle.copy(status = FieldStatus.FAILED, failure = TranslationFailure.NOT_DOWNLOADED, need = DeviceNeed.FILES)
+            wished && pair in here.failed -> idle.failed(TranslationFailure.NOT_DOWNLOADED).copy(need = DeviceNeed.FILES)
             else -> idle.copy(need = DeviceNeed.FILES)
         }
     }
@@ -381,7 +393,7 @@ public class MetadataTranslator internal constructor(
             val language = from ?: now.language.takeIf { it != UNKNOWN_LANGUAGE } ?: return
             scope.launch {
                 lock.withLock { declined -= key }
-                wishes.update { it + (key to language) }
+                wishes.update { it + (key to Wish(language, now.entry?.id)) }
             }
             return
         }
@@ -420,6 +432,9 @@ public class MetadataTranslator internal constructor(
 
     /** The name of the provider in use, or nothing while there is none. */
     public suspend fun providerName(): String = sender.inUse()?.name.orEmpty()
+
+    /** The id of the provider in use, or null while there is none. */
+    public suspend fun providerId(): String? = sender.inUse()?.id
 
     private suspend fun work() {
         while (true) {

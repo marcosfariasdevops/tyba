@@ -18,9 +18,11 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,11 +98,16 @@ internal fun DeviceNeeds(fields: List<AiField>, languages: DeviceLanguages, onDi
     val stated = fields.firstOrNull { it.state.need == DeviceNeed.FILES }?.state?.language?.takeIf { it != UNKNOWN_LANGUAGE && fields.none { f -> f.state.need == DeviceNeed.LANGUAGE } }
     val state by remember(languages, target) { languages.state(target) }.collectAsStateWithLifecycle(null)
     var asking by remember { mutableStateOf<Asking?>(null) }
+    val goOn by rememberUpdatedState(onReady)
     val now = state ?: return
     val named = stated?.let { now[it] }
 
     fun take(language: DeviceLanguage, from: String?) {
         if (language.ready || language.download is ModelDownload.Running) onReady(from) else asking = Asking.Download(language)
+    }
+    if (asking == null && named != null && (named.ready || named.download is ModelDownload.Running)) {
+        SideEffect(Unit) { goOn(null) }
+        return
     }
     when (val step = asking ?: if (named == null) Asking.Language else Asking.Download(named)) {
         Asking.Language -> LanguageQuestion(now, onDismiss, { asking = Asking.Others }) { take(it, it.code) }

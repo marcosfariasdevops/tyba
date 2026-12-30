@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguagesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.ModelDownload
@@ -60,7 +61,8 @@ class DeviceTranslationViewModel(private val languages: DeviceLanguages) : ViewM
         picked.value = DeviceImport(running = true)
         viewModelScope.launch {
             val problems = files.mapNotNull { open ->
-                val file = open() ?: return@mapNotNull ModelProblem.MISMATCH
+                // why: a file may be gone since it was picked, or its cloud folder out of reach
+                val file = runCatchingExceptions { open() }.getOrElse { return@mapNotNull ModelProblem.STOPPED } ?: return@mapNotNull ModelProblem.MISMATCH
                 (languages.import(file) as? ModelImport.Failed)?.problem
             }
             picked.value = DeviceImport(problem = problems.firstOrNull())

@@ -386,13 +386,17 @@ private suspend fun Notices.switchSource(field: AiField, translator: MetadataTra
 /** Why a text was not translated, in words. */
 @Composable
 private fun failureText(failure: TranslationFailure, translator: MetadataTranslator): String {
-    var provider by remember { mutableStateOf("") }
-    LaunchedEffect(translator) { provider = translator.providerName() }
+    var id by remember { mutableStateOf<String?>(null) }
+    var name by remember { mutableStateOf("") }
+    LaunchedEffect(translator) {
+        id = translator.providerId()
+        name = translator.providerName()
+    }
     return when (failure) {
         TranslationFailure.LIMIT -> stringResource(CoreRes.string.ai_text_limit)
         TranslationFailure.DEVICE -> stringResource(CoreRes.string.ai_device_failed)
         TranslationFailure.NOT_DOWNLOADED -> stringResource(CoreRes.string.ai_device_not_here)
-        TranslationFailure.NO_ANSWER -> if (provider.isEmpty()) stringResource(CoreRes.string.ai_text_no_answer_unnamed) else stringResource(CoreRes.string.ai_text_no_answer, provider)
+        TranslationFailure.NO_ANSWER -> if (name.isEmpty()) stringResource(CoreRes.string.ai_text_no_answer_unnamed) else stringResource(CoreRes.string.ai_text_no_answer, translatorName(id, name))
     }
 }
 

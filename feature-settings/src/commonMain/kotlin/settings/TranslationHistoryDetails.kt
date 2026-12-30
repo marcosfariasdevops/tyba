@@ -115,7 +115,7 @@ internal fun HistoryDetails(entry: TranslationHistory, state: TranslationHistory
         when {
             again == null -> Unit
             again.failure == null -> Translating(events::stopTranslating)
-            else -> NotTranslated(again.failure, state.providers?.firstOrNull { it.inUse }?.name)
+            else -> NotTranslated(again.failure, state.providers?.firstOrNull { it.inUse }?.let { translatorName(it.id, it.name) })
         }
         Facts(entry, state)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {

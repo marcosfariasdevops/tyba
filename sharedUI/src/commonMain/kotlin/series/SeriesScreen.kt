@@ -298,7 +298,8 @@ internal fun SeriesScreen(
             titleLanguage,
             SeriesTexts(texts) { from ->
                 asked = true
-                askedFrom = from
+                // why: a title asked for again has its language already, and the list still goes by the one the person named
+                askedFrom = from ?: askedFrom
             },
             SeriesDetailEvents(
                 play = onPlay,
