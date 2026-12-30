@@ -280,5 +280,6 @@ flowchart TD
 | Feed and channel caches, `item_categories` | `SyncType.FEED` | no |
 
 ## Decisions
+- [Other apps' files](adr/0033-other-apps-files.md) explains what is read and written, from which sources a format is implemented, and what is out of scope.
 - [Backup](adr/0008-backup.md) explains the file design, merge default and encryption.
 - [Secrets at rest](adr/0023-secrets-sealed-at-rest.md) explains why secret settings are sealed with a key from the platform's store.
