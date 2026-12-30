@@ -2,11 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.testing.awaitBlocking
+import kotlinx.coroutines.Job
 import okio.Buffer
 import okio.BufferedSink
 import okio.BufferedSource
 import okio.IOException
-import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.Volatile
 
 /**
  * [SyncSockets] without a network: a listener takes the port it was asked for ([port] for 0) and accepts nothing until it is closed, a
@@ -55,16 +57,18 @@ public class FakeSyncSockets(private val port: Int = 47_999, override val availa
 
 /** A listener that holds [accept] until it is closed, then fails it the way a closed server socket does. */
 private class IdleListener(override val localPort: Int) : TlsListener {
-    private val closed = CountDownLatch(1)
+    private val closed = Job()
 
-    override val isClosed: Boolean get() = closed.count == 0L
+    override val isClosed: Boolean get() = closed.isCompleted
 
     override fun accept(): TlsSocket {
-        closed.await()
+        closed.awaitBlocking()
         throw IOException("Socket closed")
     }
 
-    override fun close() = closed.countDown()
+    override fun close() {
+        closed.complete()
+    }
 }
 
 /** A socket with no network under it: connecting fails, so nothing is read or written. */

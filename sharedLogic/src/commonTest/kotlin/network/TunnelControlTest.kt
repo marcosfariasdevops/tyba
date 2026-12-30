@@ -59,7 +59,7 @@ class TunnelControlTest {
 
     private suspend fun TunnelControl.reach(match: (TunnelState) -> Boolean) = withTimeout(10_000) { state.first(match) }
 
-    @Test fun `on with two servers is up on the first, and a block moves round robin`() = runBlocking {
+    @Test fun `on with two servers is up on the first and a block moves round robin`() = runBlocking {
         val tunnel = FakeTunnel()
         val lib = lib(tunnel)
         assertEquals(TunnelImport.Added("a"), lib.tunnelControl.importServer("a.conf", conf("a.example")))
@@ -89,7 +89,7 @@ class TunnelControlTest {
         assertEquals(listOf("a"), tunnel.started)
     }
 
-    @Test fun `stored settings that cannot be read end the tunnel Failed, and it never starts`() = runBlocking {
+    @Test fun `stored settings that cannot be read end the tunnel Failed and it never starts`() = runBlocking {
         val tunnel = FakeTunnel()
         val startup = Job()
         val lib = lib(tunnel, startup)
@@ -113,7 +113,7 @@ class TunnelControlTest {
         assertEquals(listOf("a"), tunnel.started)
     }
 
-    @Test fun `a restart starts the same server again, and nothing while the tunnel is off`() = runBlocking {
+    @Test fun `a restart starts the same server again and nothing while the tunnel is off`() = runBlocking {
         val tunnel = FakeTunnel()
         val lib = lib(tunnel)
         lib.tunnelControl.importServer("a.conf", conf("a.example"))
@@ -151,7 +151,7 @@ class TunnelControlTest {
         }
     }
 
-    @Test fun `a tunnel that is up and gets its sockets back does not start again after a pause, and one that does not starts anew`() = runBlocking {
+    @Test fun `a tunnel that is up and gets its sockets back does not start again after a pause and one that does not starts anew`() = runBlocking {
         val tunnel = FakeTunnel()
         val lib = lib(tunnel)
         lib.tunnelControl.importServer("a.conf", conf("a.example"))

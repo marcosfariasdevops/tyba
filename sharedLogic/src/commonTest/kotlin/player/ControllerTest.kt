@@ -192,8 +192,14 @@ private const val BCC_BUNDLE = """globalThis.extension = {
 class ControllerTest {
     private val threads = TestThreads()
 
+    // why: the controller reads each engine state by itself too, and on another thread the test would look before the captions are picked
+    private val main = TestThreads(threads = 1)
+
     @AfterTest
-    fun closeThreads() = threads.close()
+    fun closeThreads() {
+        main.close()
+        threads.close()
+    }
 
     // why: Room flows and the extension timeout run on real time, outside the test scheduler; the timeout only guards a hang
     private suspend fun <T> Flow<T>.await(p: (T) -> Boolean): T = threads.run { withTimeout(10_000) { first(p) } }
@@ -1250,7 +1256,7 @@ class ControllerTest {
     private suspend fun withSeries(bundle: String = SERIES_BUNDLE, http: HttpFetcher = HttpFetcher { HttpResponse(it.url, 404, emptyMap(), "") }, block: suspend (TestGraph, FakeEngine, PlayerController) -> Unit) {
         val l = testGraph(extensionHttp = http)
         val e = FakeEngine()
-        val realScope = CoroutineScope(threads.dispatcher + Job())
+        val realScope = CoroutineScope(main.dispatcher + Job())
         val c = PlayerController(l, e, realScope)
         try {
             val keys = Keys()
@@ -1261,7 +1267,7 @@ class ControllerTest {
             l.db.extensions().upsertInstalled(
                 InstalledExtension("se.ext", "https://repo.test/index.json", "S", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
-            threads.run { block(l, e, c) }
+            main.run { block(l, e, c) }
         } finally {
             realScope.cancel()
         }

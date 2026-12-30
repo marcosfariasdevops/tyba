@@ -149,7 +149,8 @@ plan "$@" check coverageRatchet spotlessCheck detektChecks lint koverXmlReport :
 # why: only -Pios adds :iosApp and the iOS targets of the shared modules, with the Kotlin/Native compiler and the iOS libraries
 write "$@" -Pios --continue resolveAllDependencies
 plan "$@" -Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64 :iosApp:compileKotlinIosSimulatorArm64 \
-    :iosApp:linkReleaseFrameworkIosArm64 :iosApp:linkDebugFrameworkIosSimulatorArm64
+    :iosApp:linkReleaseFrameworkIosArm64 :iosApp:linkDebugFrameworkIosSimulatorArm64 \
+    :extension-api:linkDebugTestIosSimulatorArm64 :sharedLogic:linkDebugTestIosSimulatorArm64
 
 f=gradle/verification-metadata.xml
 # why: a key server can miss a key in one of the two passes and serve it in the other; the key then ends up both ignored and trusted,

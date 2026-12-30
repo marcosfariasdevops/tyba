@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.wallClockMillis
+import io.gitlab.marcosfariasdev.tyba.testing.platformSyncSockets
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -19,8 +20,8 @@ import kotlin.test.assertTrue
 class WatchSessionTest {
     @Test fun closingAnActiveGuestEndsItsSessionWithoutCallingEnd() = runBlocking {
         withTimeout(15_000) {
-            val hostSide = WatchTogether("Host", System::currentTimeMillis, JsseSyncSockets())
-            val guestSide = WatchTogether("Guest", System::currentTimeMillis, JsseSyncSockets())
+            val hostSide = WatchTogether("Host", ::wallClockMillis, platformSyncSockets())
+            val guestSide = WatchTogether("Guest", ::wallClockMillis, platformSyncSockets())
             try {
                 val host = hostSide.host()
                 val invite = host.invite().copy(addresses = listOf("127.0.0.1:${host.port.value}"))
@@ -43,8 +44,8 @@ class WatchSessionTest {
 
     @Test fun hostAndGuestShareOneSessionStateThroughTheTransport() = runBlocking {
         withTimeout(15_000) {
-            val hostSide = WatchTogether("Host", System::currentTimeMillis, JsseSyncSockets())
-            val guestSide = WatchTogether("Guest", System::currentTimeMillis, JsseSyncSockets())
+            val hostSide = WatchTogether("Host", ::wallClockMillis, platformSyncSockets())
+            val guestSide = WatchTogether("Guest", ::wallClockMillis, platformSyncSockets())
             try {
                 val host = hostSide.host()
                 val hostSession = hostSide.session.filterNotNull().first()

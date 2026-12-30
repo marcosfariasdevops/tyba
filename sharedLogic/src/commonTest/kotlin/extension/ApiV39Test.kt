@@ -8,14 +8,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteTree
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
-import okio.Path.Companion.toOkioPath
-import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -183,7 +183,7 @@ class ApiV39Test {
     }
 
     @Test fun interactiveSessionSyncsClearedCookiesIsolatesExtensionsAndCleansOnUninstall() = runTest {
-        val cacheDir = createTempDirectory("tyba-apiv39-cache").toFile()
+        val cacheDir = tempDirectory("tyba-apiv39-cache")
         try {
             val keys = Keys()
             val m1 = webViewManifest(webViewUrl = "https://example.org/login")
@@ -230,7 +230,7 @@ class ApiV39Test {
                     db = db,
                     extensionHttp = it.extensionHttp,
                     scope = it.scope,
-                    cacheDir = cacheDir.toOkioPath(),
+                    cacheDir = cacheDir,
                     webView = fake,
                 )
             }
@@ -299,7 +299,7 @@ class ApiV39Test {
                 assertEquals("https://example.org/p", page.items.single().id)
             }
             proxies.open(WebViewPolicy(m1.id, listOf("example.org"))).use { proxy ->
-                val snap = defaultFake.openInteractive(WebViewPolicy(m1.id, listOf("example.org")), proxy, "https://example.org", "T", emptyList(), cacheDir.toOkioPath())
+                val snap = defaultFake.openInteractive(WebViewPolicy(m1.id, listOf("example.org")), proxy, "https://example.org", "T", emptyList(), cacheDir)
                 assertFalse(snap.cancelled)
             }
 
@@ -312,7 +312,7 @@ class ApiV39Test {
             fake.available = true
             lib.extensions.removeRepo("https://r/index.json")
         } finally {
-            cacheDir.deleteRecursively()
+            cacheDir.deleteTree()
         }
     }
 }

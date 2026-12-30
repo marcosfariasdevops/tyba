@@ -90,7 +90,7 @@ class ArtifactTest {
         fun base(title: String) = fileBase(DownloadEntry("s", "i", ContentType.VIDEO, title, "u", kind = DownloadKind.MANUAL, createdAtMillis = 1))
         val cjk = base("漢".repeat(80))
         assertTrue((cjk + ".video.part.total").encodeToByteArray().size <= 255)
-        val emoji = base("a".repeat(148) + String(Character.toChars(0x1D49C)))
+        val emoji = base("a".repeat(148) + "\uD835\uDC9C")
         assertEquals(emoji, emoji.encodeToByteArray().decodeToString())
         assertTrue(emoji.startsWith("a".repeat(148) + " ["))
     }

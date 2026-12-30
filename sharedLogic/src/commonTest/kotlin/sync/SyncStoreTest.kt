@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.wallClockMillis
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.delay
@@ -796,7 +797,7 @@ class SyncStoreTest {
         b.library.db.subscriptions().upsert(sub("c2"))
         b.library.db.subscriptions().upsert(sub("c3"))
         val changes = b.store.after(0, "a")
-        val ahead = System.currentTimeMillis() + 2 * MAX_FUTURE_MILLIS
+        val ahead = wallClockMillis() + 2 * MAX_FUTURE_MILLIS
         val skewed = changes.map { if (it.pk.contains("c2") || it.pk.contains("c3")) it.copy(ts = ahead) else it }
         val result = a.store.apply(skewed)
         assertEquals(2, result.rejected)
@@ -808,7 +809,7 @@ class SyncStoreTest {
 
     @Test fun aPrunedTopEntryDoesNotGiveItsSeqAgain() = runBlocking<Unit> {
         val a = device("a")
-        val late = SyncStore(a.library.db, clock = { System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000 })
+        val late = SyncStore(a.library.db, clock = { wallClockMillis() + 365L * 24 * 60 * 60 * 1000 })
         a.library.db.subscriptions().upsert(sub("c1"))
         a.library.db.subscriptions().upsert(sub("c2"))
         a.library.db.subscriptions().delete("yt", "c2")
@@ -821,7 +822,7 @@ class SyncStoreTest {
 
     @Test fun aPrunedTopEntryDoesNotGiveItsSeqAgainAfterRenumber() = runBlocking<Unit> {
         val a = device("a")
-        val late = SyncStore(a.library.db, clock = { System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000 })
+        val late = SyncStore(a.library.db, clock = { wallClockMillis() + 365L * 24 * 60 * 60 * 1000 })
         a.library.db.subscriptions().upsert(sub("c1"))
         a.library.db.subscriptions().upsert(sub("c2"))
         a.library.db.subscriptions().delete("yt", "c2")
@@ -835,7 +836,7 @@ class SyncStoreTest {
     @Test fun aPrunedTopEntryDoesNotGiveItsSeqAgainAfterApply() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
-        val late = SyncStore(a.library.db, clock = { System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000 })
+        val late = SyncStore(a.library.db, clock = { wallClockMillis() + 365L * 24 * 60 * 60 * 1000 })
         b.library.db.subscriptions().upsert(sub("c1"))
         b.library.db.subscriptions().upsert(sub("c2"))
         b.library.db.subscriptions().delete("yt", "c2")
@@ -855,7 +856,7 @@ class SyncStoreTest {
         assertNull(b.library.db.sync().device("x"))
 
         b.library.db.sync().putDevice(SyncDevice("x", "X", "c", 1))
-        val d = b.store.apply(listOf(Change("sync_devices", """["x"]""", System.currentTimeMillis() + 60_000, "a", true, null)))
+        val d = b.store.apply(listOf(Change("sync_devices", """["x"]""", wallClockMillis() + 60_000, "a", true, null)))
         assertEquals(1, d.applied)
         assertNull(b.library.db.sync().device("x"))
     }
@@ -906,10 +907,10 @@ class SyncStoreTest {
 
     @Test fun aSeedTimeInTheFutureIsCappedAtNow() = runBlocking<Unit> {
         val a = Device("a")
-        a.library.db.history().upsert(watched("v", System.currentTimeMillis() + 10 * DAY))
+        a.library.db.history().upsert(watched("v", wallClockMillis() + 10 * DAY))
         a.store.start("a")
         val ts = checkNotNull(a.store.logged("history", """["yt","v"]""")).ts
-        assertTrue(ts <= System.currentTimeMillis())
+        assertTrue(ts <= wallClockMillis())
         assertTrue(ts > 1)
     }
 

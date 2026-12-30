@@ -60,7 +60,7 @@ class NetworkTest {
         network.ensureTunnel()
     }
 
-    @Test fun `a request waits for the stored settings and fails closed when they cannot be read`() = runBlocking {
+    @Test fun `a request waits for the stored settings and fails closed when they cannot be read`() = runBlocking<Unit> {
         val startup = Job()
         network.startup = startup
         // why: mpv and ffmpeg go through the bridge until the stored settings say whether they may leave directly

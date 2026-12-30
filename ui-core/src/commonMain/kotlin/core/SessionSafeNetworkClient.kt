@@ -6,6 +6,7 @@ import coil3.network.NetworkRequest
 import coil3.network.NetworkResponse
 import coil3.network.NetworkResponseBody
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.leavesHttps
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.executeOrThrow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readOrThrow
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -75,7 +76,7 @@ class SessionSafeNetworkClient(
                 method = HttpMethod.parse(currentMethod)
                 hopHeaders.forEach { (name, value) -> headers.append(name, value) }
                 bodyBytes?.let { setBody(it) }
-            }.execute { response ->
+            }.executeOrThrow { response ->
                 val location = response.headers[HttpHeaders.Location]
                 if (response.status.value in REDIRECT_STATUSES && location != null) {
                     nextUrl = runCatching { URLBuilder(Url(currentUrl)).takeFrom(location).buildString() }.getOrNull()

@@ -191,7 +191,7 @@ done
 ios() {
     got=$(printf '%s\n' "$1" | sh scripts/ci/affected.sh - | sed -n 's/^ios=//p')
     case $2 in
-        work) want="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64 :extension-api:checkKotlinAbi" ;;
+        work) want="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64 :extension-api:compileTestKotlinIosArm64 :sharedLogic:compileTestKotlinIosArm64 :extension-api:checkKotlinAbi" ;;
         detekt) want="-Pios detektIosChecks" ;;
         *) want= ;;
     esac
@@ -201,6 +201,8 @@ ios "iosApp/src/iosMain/kotlin/MainViewController.kt" work
 ios "iosApp/build.gradle.kts" work
 ios "sharedLogic/src/commonMain/kotlin/A.kt" work
 ios "sharedLogic/src/iosMain/kotlin/A.kt" work
+ios "sharedLogic/src/iosTest/kotlin/A.kt" work
+ios "testing/src/commonMain/kotlin/A.kt" work
 ios "extension-api/src/commonMain/kotlin/A.kt" work
 ios "feature-reader/src/commonMain/kotlin/A.kt" work
 ios "sharedUI/src/commonMain/kotlin/A.kt" work
