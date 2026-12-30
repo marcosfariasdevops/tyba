@@ -27,9 +27,13 @@ internal object WebView2Driver {
         return parsed.host == proxyHost && (parsed.port == proxyPort || parsed.port <= 0)
     }
 
-    fun isAvailable(): Boolean {
-        if (DesktopOs.current() != DesktopOs.WINDOWS) return false
-        return webView2Loader() != null && hasEdgeWebView2Runtime()
+    /** What this system lacks to run the driver, or null when nothing. */
+    fun missing(): String? = missing(loader = webView2Loader() != null, runtime = hasEdgeWebView2Runtime())
+
+    internal fun missing(loader: Boolean, runtime: Boolean): String? = when {
+        !loader -> "WebView2Loader.dll is missing: -D$WEBVIEW2_LOADER names its full path"
+        !runtime -> "the Microsoft Edge WebView2 Runtime is not installed"
+        else -> null
     }
 
     /** The `WebView2Loader.dll` of the package, which the launcher names (`desktopApp/build.gradle.kts`). */
@@ -782,10 +786,9 @@ internal object WebView2Driver {
         if (DesktopOs.current() != DesktopOs.WINDOWS) {
             return HelperResult(ok = false, error = "WebView2Driver runs on Windows only")
         }
-        val loader = webView2Loader() ?: return HelperResult(ok = false, error = "WebView2Loader.dll is missing from the app folder")
-        if (!isAvailable()) {
-            return HelperResult(ok = false, error = "Microsoft Edge WebView2 Runtime is not installed on this Windows system")
-        }
+        val loader = webView2Loader()
+        val missing = missing()
+        if (loader == null || missing != null) return HelperResult(ok = false, error = missing)
         File(command.storageDir).mkdirs()
         val cache = System.getenv(WEBVIEW2_WORKER_CACHE)?.let(::File)?.takeIf { it.isAbsolute && it.isDirectory }
             ?: return HelperResult(ok = false, error = "WebView2 worker cache is unavailable")
