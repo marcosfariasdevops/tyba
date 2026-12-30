@@ -8,7 +8,7 @@ Settings is a list of thirteen categories in four titled groups: Appearance & ac
 - `set-language`: the app language (System default, English, Português (Brasil), 简体中文). It applies at once.
 - `set-devices`: device sync and pairing, plus "Devices can't find each other?".
 - `set-shortcuts`: key bindings with recording and conflict replacement (desktop only).
-- `set-about`: version, "What's new", "Open source projects".
+- `set-about`: "See the introduction again", version, "What's new", "Open source projects".
 
 ## How to get to it (user POV)
 

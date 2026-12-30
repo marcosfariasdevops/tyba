@@ -196,8 +196,7 @@ internal fun ExtensionPage(
             page.ai?.let { SourceAiRow(it, events.onAi) }
             RelayRouteRow(ext.id, page, events.onRelay)
             CommentsRow(page.comments, events.onComments)
-            val declared = m?.settings.orEmpty()
-            declared.forEach { DeclaredSettingRow(ext.id, it, declared, page, events) }
+            DeclaredSettings(ext.id, m?.settings.orEmpty(), page, events.onSetting, events.onSecret)
             if (hiddenBrowser) {
                 WebViewRows(page, r, events)
             }
@@ -301,11 +300,15 @@ private fun RelayRouteRow(extensionId: String, page: ExtensionPageUi, onChange: 
     ChoiceRow(stringResource(Res.string.ext_relay), hint, options, page.relay, onPick = onChange)
 }
 
+/** The settings [specs] an extension declares, each stored by itself with [onSetting] or, for a secret, [onSecret]. */
 @Composable
-private fun DeclaredSettingRow(extensionId: String, spec: SettingSpec, specs: List<SettingSpec>, page: ExtensionPageUi, events: ExtensionPageEvents) {
+internal fun DeclaredSettings(extensionId: String, specs: List<SettingSpec>, page: ExtensionPageUi, onSetting: (key: String, value: String?) -> Unit, onSecret: (key: String, value: String?) -> Unit) = specs.forEach { DeclaredSettingRow(extensionId, it, specs, page, onSetting, onSecret) }
+
+@Composable
+private fun DeclaredSettingRow(extensionId: String, spec: SettingSpec, specs: List<SettingSpec>, page: ExtensionPageUi, onSetting: (key: String, value: String?) -> Unit, onSecret: (key: String, value: String?) -> Unit) {
     val stored = page.settings[spec.key]
     val texts = LocalExtensionTexts.current
-    fun save(value: String?) = events.onSetting(spec.key, value)
+    fun save(value: String?) = onSetting(spec.key, value)
     val title = spec.title?.let { texts.of(extensionId, it) }
     val hint = spec.hint?.let { texts.of(extensionId, it) }
     when (spec.type) {
@@ -332,7 +335,7 @@ private fun DeclaredSettingRow(extensionId: String, spec: SettingSpec, specs: Li
                 hint,
                 cleartextServer(specs.filter { it.type == SETTING_SERVER }.map { page.settings[it.key] }),
                 spec.key in page.secrets,
-            ) { events.onSecret(spec.key, it) }
+            ) { onSecret(spec.key, it) }
             page.refusedSecrets[spec.key]?.let { SettingNote(secretNotSavedText(page.secretStore, it), color = MaterialTheme.colorScheme.error) }
         }
     }

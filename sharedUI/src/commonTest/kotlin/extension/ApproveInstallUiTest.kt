@@ -7,7 +7,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -101,7 +101,8 @@ class ApproveInstallUiTest : UiTest() {
         onNodeWithText(text).performScrollTo().performClick()
     }
 
-    private fun ComposeUiTest.waitForDialog() = waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithTag("ext-approve").fetchSemanticsNodes().isNotEmpty() }
+    /** Waits for the dialog and until it takes an answer. */
+    private fun ComposeUiTest.waitForDialog() = waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodes(hasTestTag("ext-approve-confirm") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
 
     private fun ComposeUiTest.asks(vararg texts: String) = texts.forEach { onNode(hasText(it) and hasAnyAncestor(hasTestTag("ext-approve"))).assertIsDisplayed() }
 

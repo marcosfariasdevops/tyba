@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.decideFirstRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicArchives
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -137,7 +138,9 @@ public class AppStartup internal constructor(
             }
         }
         scope.launch {
-            // why: first, so the plain copies are gone before anything else runs (ADR 0023)
+            // why: before anything below leaves a mark in the library, which is how an earlier start is told (docs/ui.md)
+            attempt { prefs.decideFirstRun() }
+            // why: first of what rewrites the library, so the plain copies are gone before anything else runs (ADR 0023)
             attempt { prefs.sealPlainSecrets() }
             // ADR 0004: pre-added on first run and on upgrade unless the user removed it
             attempt { extensions.seedOfficialRepo() }

@@ -26,6 +26,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.itemDialogsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.libraryModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.mediaLinkModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.mihonModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.notify.notificationModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.onboardingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.playerModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SmartEditorStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistsModule
@@ -64,6 +66,6 @@ val uiParameterTypes: List<KClass<*>> = listOf(
  */
 // why: a getter, so each graph gets its own module: Koin keeps a single's instance (PlayerUi) in the module's definition, and each test builds a graph
 val uiModule: Module get() = module {
-    includes(appModule, coreUiModule, itemDialogsModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, telegramScreensModule, torrentsModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule)
+    includes(appModule, coreUiModule, itemDialogsModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, onboardingModule, notificationModule, remotePlaylistModule, seriesModule, tagModule, telegramScreensModule, torrentsModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule)
     single { PlayerUi(get(), get(), get(), get()) }
 }

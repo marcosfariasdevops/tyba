@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -113,10 +114,12 @@ internal fun ManualInstallSection(shown: SettingsSection?, installed: List<Insta
         val m = ext.manifest
         // why: no repo vouches for the code, so each install shows all it asks for, not only what the installed version did not have
         val asked = InstallResult.NeedsApproval(m, m.domains.toSet(), m.usesHiddenBrowser, isUpdate = installed.any { it.id == m.id })
-        ApproveInstallDialog(asked, unsigned = true, onApprove = {
-            pending = pending.drop(1)
-            r.run { if (onInstall(ext, asked) == InstallResult.Installed) done = done + m.name }
-        }, onDismiss = { pending = pending.drop(1) })
+        // why: the next file is a new question, which takes no answer at once
+        key(pending.size) {
+            ApproveInstallDialog(asked, repoUrl = null, {
+                r.run { if (onInstall(ext, asked) == InstallResult.Installed) done = done + m.name }
+            }, { pending = pending.drop(1) })
+        }
     }
 }
 

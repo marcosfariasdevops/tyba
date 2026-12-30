@@ -1,0 +1,15 @@
+<resources>
+    <string name="empty_feed_no_sources_title">Seu feed começa com uma fonte</string>
+    <string name="empty_feed_no_sources_body">Instale uma extensão e siga o que você gosta. As novidades aparecem aqui.</string>
+    <string name="empty_feed_no_follows_title">Você ainda não segue nada</string>
+    <string name="empty_feed_no_follows_body">Siga canais, séries e podcasts. As novidades deles aparecem aqui.</string>
+    <string name="empty_library_title">Sua biblioteca está vazia</string>
+    <string name="empty_library_body">O que você salvar, começar ou terminar fica guardado aqui.</string>
+    <string name="empty_sources_title">Nenhuma fonte instalada</string>
+    <string name="empty_sources_body">As extensões dizem ao Tyba onde buscar vídeos, livros, podcasts e quadrinhos.</string>
+    <string name="empty_install_extensions">Instalar extensões</string>
+    <string name="empty_search_explore">Procurar no Explorar</string>
+    <string name="empty_import_subscriptions">Importar inscrições</string>
+    <string name="empty_restore_backup">Restaurar backup</string>
+    <string name="empty_add_repo">Adicionar repositório</string>
+</resources>
