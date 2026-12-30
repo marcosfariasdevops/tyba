@@ -135,7 +135,8 @@ private fun KindDialog(prefs: PrefStore, field: TranslatedField, providers: List
 private fun EverythingDialog(prefs: PrefStore, providers: List<SavedProvider>, onDismiss: () -> Unit, onApply: (Choice) -> Unit) {
     val first = TranslatedField.entries.firstOrNull { providers.translatorOf(it) != null }
     val mode = rememberPref(prefs, (first ?: TranslatedField.entries.first()).mode)
-    var picked by rememberSaveable { mutableStateOf(first?.let { providers.translatorOf(it) }?.id) }
+    // why: one whose permission was taken back asks for it again before more goes to it
+    var picked by rememberSaveable { mutableStateOf(first?.let { providers.translatorOf(it) }?.takeUnless { it.waits }?.id) }
     var allowed by rememberSaveable { mutableStateOf(false) }
     var automatic by rememberSaveable { mutableStateOf(mode.value == AI_MODE_AUTO) }
     val provider = providers.firstOrNull { it.id == picked }
@@ -149,6 +150,9 @@ private fun EverythingDialog(prefs: PrefStore, providers: List<SavedProvider>, o
         Button({ provider?.let { onApply(Choice(it, automatic, allowed)) } }, Modifier.fillMaxWidth(), enabled = provider != null) { Text(stringResource(SettingsRes.string.ai_choose_all_do)) }
     }
 }
+
+/** Whether it is an outside service that text may not go to yet. */
+private val SavedProvider.waits: Boolean get() = external && allowedAtMillis == null
 
 @Composable
 private fun ChoiceDialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = AdaptiveDialog(onDismiss, fullSheet = true, tag = "ai-choose") { padding ->
@@ -172,7 +176,7 @@ private fun ProviderChoices(providers: List<SavedProvider>, chosen: SavedProvide
         providers.forEachIndexed { i, provider ->
             key(provider.id) {
                 OptionTile(translatorName(provider.id, provider.name), choiceHint(provider, device), provider.id == chosen?.id, segmentShapes(i, count), "ai-choose-${provider.id}") {
-                    if (provider.external && provider.allowedAtMillis == null) asking = provider.id else onPick(provider, false)
+                    if (provider.waits) asking = provider.id else onPick(provider, false)
                 }
             }
         }

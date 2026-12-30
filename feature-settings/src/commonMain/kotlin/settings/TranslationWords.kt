@@ -59,12 +59,12 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 
-/** Each kind of text with when it is translated, or off while none of the [providers] is chosen for it. */
+/** Each kind of text with when it is translated, or off while none of the [providers] is chosen for it; they are null while they are read. */
 @Composable
-internal fun modesLabel(prefs: PrefStore, providers: List<SavedProvider>): String {
+internal fun modesLabel(prefs: PrefStore, providers: List<SavedProvider>?): String {
     val modes = TranslatedField.entries.map { field ->
         val mode = rememberPref(prefs, field.mode)
-        stringResource(SettingsRes.string.ai_panel_kind_mode, stringResource(field.setting.title), modeWord(if (providers.translatorOf(field) == null) AI_MODE_OFF else mode.value))
+        stringResource(SettingsRes.string.ai_panel_kind_mode, stringResource(field.setting.title), modeWord(if (providers != null && providers.translatorOf(field) == null) AI_MODE_OFF else mode.value))
     }
     return modes.joinToString(" · ")
 }
@@ -139,13 +139,13 @@ internal fun usageLabel(prefs: PrefStore, state: TranslationHubState): String {
 
 internal fun wholeNumber(stored: String): String = stored.toIntOrNull()?.let(::localizedInteger) ?: stored
 
-/** The furthest that text goes now with the providers that are [translating], and, on a wide window, how much text is saved. */
+/** The furthest that text goes now with the providers [asked], and, on a wide window, how much text is saved. */
 @Composable
-internal fun privacyLabel(translating: List<SavedProvider>, savedBytes: Long): String {
-    val (outside, local) = translating.partition { it.external }
+internal fun privacyLabel(asked: List<SavedProvider>, savedBytes: Long): String {
+    val (outside, local) = asked.partition { it.external }
     val allowed = outside.filter { it.allowedAtMillis != null }
     val route = when {
-        translating.isEmpty() -> stringResource(SettingsRes.string.ai_panel_nowhere)
+        asked.isEmpty() -> stringResource(SettingsRes.string.ai_panel_nowhere)
         allowed.isNotEmpty() -> stringResource(SettingsRes.string.ai_panel_external, hosts(allowed))
         local.any { it.device == null } -> stringResource(SettingsRes.string.ai_panel_local)
         outside.isNotEmpty() -> stringResource(SettingsRes.string.ai_panel_blocked, hosts(outside))

@@ -91,10 +91,11 @@ private inline fun providerOf(id: String, device: () -> Boolean, all: () -> List
 /** Every provider, this [device] first while it is one. */
 internal fun Map<String, String>.savedTranslationProviders(device: OnDevice?): List<SavedProvider> {
     val chosen = TranslatedField.entries.filter { read(it.mode) != AI_MODE_OFF }.groupBy { translatorId(it) }
+    val assisting = assistingProvider()?.id
 
     fun fieldsOf(id: String) = chosen[id].orEmpty().toSet()
     return listOfNotNull(device?.let { DeviceProvider.saved(fieldsOf(DEVICE_PROVIDER)).copy(device = it) }) +
-        providersOf(read(TranslationProvidersPref)).map { it.saved(fieldsOf(it.id), healthOf(read(translationHealthPref(it.id)))) }
+        providersOf(read(TranslationProvidersPref)).map { it.saved(fieldsOf(it.id), healthOf(read(translationHealthPref(it.id)))).copy(assists = it.id == assisting) }
 }
 
 private fun providersOf(value: String): List<StoredProvider> = if (value.isEmpty()) emptyList() else runCatchingExceptions { json.decodeFromString<List<StoredProvider>>(value) }.getOrDefault(emptyList())

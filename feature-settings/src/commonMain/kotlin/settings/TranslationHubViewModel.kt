@@ -26,6 +26,9 @@ data class TranslationHubState(val providers: List<SavedProvider> = emptyList(),
     /** The providers that translate something. */
     val translating: List<SavedProvider> get() = providers.filter { it.inUse }
 
+    /** The providers that text goes to: those that translate, and the server that turns a sentence into a list. */
+    val asked: List<SavedProvider> get() = providers.filter { it.inUse || it.assists }
+
     /** Whether all that is translated is translated on this device, which counts nothing. */
     val onlyHere: Boolean get() = translating.isNotEmpty() && translating.all { it.device != null }
 }

@@ -273,7 +273,7 @@ private fun RouteRow(provider: SavedProvider, onAllow: (Boolean) -> Unit) {
         stringResource(SettingsRes.string.ai_panel_blocked, provider.host)
     } else {
         val allowed = stringResource(SettingsRes.string.ai_panel_allowed, localizedDate(dayOf(since), TextLength.MEDIUM))
-        if (provider.inUse) allowed else stringResource(SettingsRes.string.ai_panel_idle, allowed)
+        if (provider.inUse || provider.assists) allowed else stringResource(SettingsRes.string.ai_panel_idle, allowed)
     }
     SwitchRow(provider.name, hint, checked = since != null, leading = icon) { if (it) asking = true else onAllow(false) }
     if (asking) {

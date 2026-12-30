@@ -96,7 +96,7 @@ internal fun TranslationLink(model: SettingsModel, open: () -> Unit) {
     val hint = when {
         !enabled.value -> stringResource(SettingsRes.string.ai_panel_off)
         state?.providers?.isEmpty() == true -> stringResource(SettingsRes.string.ai_panel_needs)
-        else -> stringResource(SettingsRes.string.ai_panel_entry_modes, modesLabel(model.prefs, state?.providers.orEmpty()))
+        else -> stringResource(SettingsRes.string.ai_panel_entry_modes, modesLabel(model.prefs, state?.providers))
     }
     NavRow(Setting.aiEntry, hint, open)
 }
@@ -244,7 +244,7 @@ private fun ActivityRows(model: SettingsModel, state: TranslationHubState) {
     SettingsGroup {
         HistoryRow(historyLabel(state.history))
         NavRow(Setting.aiUsage, usageLabel(model.prefs, state)) { show(AiPage.USAGE) }
-        NavRow(Setting.aiPrivacy, privacyLabel(state.translating, state.history.savedBytes)) { show(AiPage.PRIVACY) }
+        NavRow(Setting.aiPrivacy, privacyLabel(state.asked, state.history.savedBytes)) { show(AiPage.PRIVACY) }
     }
 }
 

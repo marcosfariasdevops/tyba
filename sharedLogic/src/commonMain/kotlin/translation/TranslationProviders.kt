@@ -67,6 +67,8 @@ public data class SavedProvider(
     public val health: ProviderHealth? = null,
     /** How this device stands, when it is the provider ([DeviceLanguages]); null for a server. */
     public val device: OnDevice? = null,
+    /** Whether it is the server that is asked what is no translation ([AiAssistant]), which may be one that translates nothing now. */
+    public val assists: Boolean = false,
 ) {
     /** Whether it translates anything. */
     public val inUse: Boolean get() = translates.isNotEmpty()

@@ -399,7 +399,7 @@ public class MetadataTranslator internal constructor(
     }
 
     /** Has a worker for each provider that a text waits for. Runs under [lock]. */
-    private fun serve() = waiting.values.map { chosenFor(it.ask.field)?.id }.distinct().forEach { id ->
+    private fun serve() = waiting.values.map { it.ask.field }.distinct().map { chosenFor(it)?.id }.distinct().forEach { id ->
         if (queues[id]?.worker?.isActive != true) queues[id] = Queue(scope.launch { work(id) })
     }
 
@@ -607,7 +607,7 @@ public class MetadataTranslator internal constructor(
     internal suspend fun translateAgain(entry: TranslationHistory): Retranslation {
         val field = TranslatedField.entries.firstOrNull { it.id == entry.field }
         val refused = !prefs.prefValue(AiEnabledPref) || !translatable(entry.source) || prefs.prefValue(sourceAiPref(parseSourceKey(entry.source).first)) == AI_FOR_SOURCE_NEVER
-        if (field == null || refused) return Retranslation.Failed(TranslationFailure.NO_ANSWER)
+        if (field == null || refused || prefs.prefValue(field.mode) == AI_MODE_OFF) return Retranslation.Failed(TranslationFailure.NO_ANSWER)
         return when (val answer = sender.attempt(TranslationRequest(entry.sourceText, entry.sourceLanguage, entry.targetLanguage), field)) {
             is TranslationAnswer.Failed -> Retranslation.Failed(answer.reason)
 

@@ -107,6 +107,7 @@ private enum class Compared { BOTH, ORIGINAL, TRANSLATION }
 internal fun HistoryDetails(entry: TranslationHistory, state: TranslationHistoryState, events: TranslationHistoryEvents, links: HistoryLinks) = key(entry.id) {
     val blurred = LocalContentGate.current.visibilityOf(entry) != ContentVisibility.SHOW
     val again = state.again?.takeIf { it.id == entry.id }
+    val translator = TranslatedField.entries.firstOrNull { it.id == entry.field }?.let { state.providers?.translatorOf(it) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = LocalGridMargin.current.coerceAtMost(Spacing.lg), top = Spacing.sm, end = Spacing.lg, bottom = Spacing.xl).testTag("history-details"),
         Arrangement.spacedBy(Spacing.lg),
@@ -116,7 +117,7 @@ internal fun HistoryDetails(entry: TranslationHistory, state: TranslationHistory
         when {
             again == null -> Unit
             again.failure == null -> Translating(events::stopTranslating)
-            else -> NotTranslated(again.failure, TranslatedField.entries.firstOrNull { it.id == entry.field }?.let { state.providers?.translatorOf(it) }?.let { translatorName(it.id, it.name) })
+            else -> NotTranslated(again.failure, translator?.let { translatorName(it.id, it.name) })
         }
         Facts(entry, state)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -131,8 +132,8 @@ internal fun HistoryDetails(entry: TranslationHistory, state: TranslationHistory
                 Text(stringResource(SettingsRes.string.ai_history_open_work), textAlign = TextAlign.Center)
             }
             val running = state.again != null && state.again.failure == null
-            // why: what the gate blurs is not sent, also when asked for
-            FilledTonalButton({ events.translateAgain(entry.id) }, button, enabled = !running && !blurred, contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm)) { Text(stringResource(CoreRes.string.ai_text_again), textAlign = TextAlign.Center) }
+            // why: what the gate blurs is not sent, also when asked for, and neither is a kind of text that nobody translates
+            FilledTonalButton({ events.translateAgain(entry.id) }, button, enabled = !running && !blurred && translator != null, contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm)) { Text(stringResource(CoreRes.string.ai_text_again), textAlign = TextAlign.Center) }
         }
     }
 }
