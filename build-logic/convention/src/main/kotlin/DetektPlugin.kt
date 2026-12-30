@@ -34,13 +34,13 @@ class DetektPlugin : Plugin<Project> {
             tasks.withType(Detekt::class.java).configureEach { exclude { it.file.startsWith(generated.get().asFile) } }
             dependencies { add("detektPlugins", libs.findLibrary("compose-rules-detekt").get()) }
             // why: in a multiplatform module the Android main task analysed commonMain a second time, after the JVM main task, and commonMain
-            // holds nearly all the code (#547). It keeps the Android sources only, with the Android compilation's classes on its classpath so
+            // holds nearly all the code (#547). It keeps the Android sources only, with the Android compilation's classes among its libraries so
             // they still resolve commonMain's types; a module without Android sources skips it
             pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
                 val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
                 tasks.withType(Detekt::class.java).matching { it.name == "detektMainAndroid" }.configureEach {
                     setSource(layout.projectDirectory.dir("src/androidMain/kotlin"))
-                    classpath.from(kotlin.targets.getByName("android").compilations.getByName("main").output.classesDirs)
+                    libraries.from(kotlin.targets.getByName("android").compilations.getByName("main").output.classesDirs)
                 }
             }
             // why: on the Android app, detektMain, detektTest and the release variants would make `check` build a release variant (ADR 0015);

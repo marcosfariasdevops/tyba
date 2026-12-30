@@ -657,7 +657,7 @@ internal class FeedViewModel(
             listFilter = listed(s.selection, kinds.kind, v.channel, f.hiding.pick, shown.recent),
             typesOf = v.typesOf,
             frequenciesOf = v.frequenciesOf,
-            workGroups = groupWorks(l.items.orEmpty(), feedFlow(s.subscriptions.orEmpty()), zone, { it.workKey() }, { it.recentAtMillis(now) }, { it.fetchedAtMillis }),
+            workGroups = groupWorks(l.items.orEmpty(), feedFlow(s.subscriptions), zone, { it.workKey() }, { it.recentAtMillis(now) }, { it.fetchedAtMillis }),
             art = shown.art,
         )
     }.stateIn(
