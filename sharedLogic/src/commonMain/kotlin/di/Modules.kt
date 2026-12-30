@@ -194,7 +194,7 @@ public val repositoryModule: Module get() = module {
     single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
     single<WorkSourceRepository> { RoomWorkSourceRepository(get(), get(), get(Clock)) }
     single<WorkRepository> { RoomWorkRepository(get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
-    single<SavedViewRepository> { StoredSavedViewRepository(get(), get(Clock)) }
+    single<SavedViewRepository> { StoredSavedViewRepository(get(), get(), get(Clock)) }
     single<StreamRepository> {
         RoomStreamRepository(
             feedDao = get(),

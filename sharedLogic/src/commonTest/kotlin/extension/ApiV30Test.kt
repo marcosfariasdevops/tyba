@@ -22,7 +22,7 @@ class ApiV30Test {
     };
     """
 
-    private suspend fun rt(c: String = code) = ExtensionRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
+    private suspend fun rt(c: String = code) = QuickJsRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
 
     @Test fun aSeriesTagsAreReadAndTaggedPagesThroughTheWorks() = runTest {
         rt().use { r ->

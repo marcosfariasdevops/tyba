@@ -23,7 +23,7 @@ class ContentLanguageTest {
     ) = Item("v", ContentType.VIDEO, title, "https://example.org/v", originalTitle = originalTitle, originalLanguage = originalLanguage, textLanguage = textLanguage)
 
     @Test fun extensionsReadTheContentLanguage() = runTest {
-        val seen = ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), none, MemoryStore(), contentLanguage = "pt-BR").use { it.search("q").items.single().id }
+        val seen = QuickJsRuntime.load(VerifiedExtension(manifest(), bundle), none, MemoryStore(), contentLanguage = "pt-BR").use { it.search("q").items.single().id }
         assertEquals("pt-BR", seen)
     }
 

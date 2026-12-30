@@ -364,7 +364,7 @@ class WebViewLoadPacingTest {
     private suspend fun hangingRuntime(m: Manifest, dispatcher: CoroutineDispatcher): ExtensionRuntime {
         val proxies = WebViewProxies(AppNetwork { FakeNetworkEngine() }, FakeLoopbackProxies())
         val webView = if (Capability.WEBVIEW in m.capabilities) FakeWebViewBackend() else null
-        return ExtensionRuntime.load(
+        return QuickJsRuntime.load(
             VerifiedExtension(m, HANG_CODE),
             HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "") },
             MemoryStore(),
@@ -386,7 +386,7 @@ class WebViewLoadPacingTest {
         val fake = FakeWebViewBackend()
         val proxies = WebViewProxies(AppNetwork { FakeNetworkEngine() }, FakeLoopbackProxies())
         val extension = VerifiedExtension(webViewManifest(), webViewLoadCode(timeoutMillis))
-        ExtensionRuntime.load(
+        QuickJsRuntime.load(
             extension,
             HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "") },
             MemoryStore(),

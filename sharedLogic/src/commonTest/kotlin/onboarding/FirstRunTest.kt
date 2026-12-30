@@ -16,7 +16,7 @@ class FirstRunTest {
     private suspend fun decided(seed: suspend (TestGraph) -> Unit = {}): FirstRun {
         val lib = testGraph()
         seed(lib)
-        lib.prefs.decideFirstRun()
+        lib.prefs.decideFirstRun(lib.db.extensions(), lib.db.subscriptions())
         return lib.prefs.prefValue(FirstRunPref)
     }
 
@@ -40,7 +40,7 @@ class FirstRunTest {
         assertEquals(
             FirstRun.DUE,
             decided {
-                it.prefs.decideFirstRun()
+                it.prefs.decideFirstRun(it.db.extensions(), it.db.subscriptions())
                 it.extensions.seedOfficialRepo()
             },
         )

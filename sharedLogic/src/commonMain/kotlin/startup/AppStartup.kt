@@ -11,6 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.pruneCaches
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
@@ -88,6 +90,8 @@ public class AppStartup internal constructor(
     private val ioDispatcher: CoroutineDispatcher,
     /** [CacheDir][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir]. */
     private val cacheDir: Path,
+    private val extensionRows: ExtensionDao,
+    private val subscriptionRows: SubscriptionDao,
     private val channelCache: ChannelCacheDao,
     private val textVariants: TextVariantDao,
     private val syncHost: SyncHost,
@@ -139,7 +143,7 @@ public class AppStartup internal constructor(
         }
         scope.launch {
             // why: before anything below leaves a mark in the library, which is how an earlier start is told (docs/ui.md)
-            attempt { prefs.decideFirstRun() }
+            attempt { prefs.decideFirstRun(extensionRows, subscriptionRows) }
             // why: first of what rewrites the library, so the plain copies are gone before anything else runs (ADR 0023)
             attempt { prefs.sealPlainSecrets() }
             // ADR 0004: pre-added on first run and on upgrade unless the user removed it
@@ -216,6 +220,8 @@ public val startupModule: Module get() = module {
             clock = get(Clock),
             ioDispatcher = get(IoDispatcher),
             cacheDir = get(CacheDir),
+            extensionRows = get(),
+            subscriptionRows = get(),
             channelCache = get(),
             textVariants = get(),
             syncHost = get(),

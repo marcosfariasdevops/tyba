@@ -34,7 +34,7 @@ class ApiV25Test {
     };
     """
 
-    private suspend fun rt(c: String) = ExtensionRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
+    private suspend fun rt(c: String) = QuickJsRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
 
     @Test fun aBundleExportingSeasonStillWorks() = runTest {
         rt(oldCode).use { r ->

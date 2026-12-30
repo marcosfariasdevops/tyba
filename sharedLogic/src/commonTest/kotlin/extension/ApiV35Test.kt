@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 class ApiV35Test {
     private fun progressManifest() = manifest().copy(capabilities = setOf(Capability.SEARCH, Capability.PROGRESS))
 
-    private suspend fun rt(code: String, store: MemoryStore = MemoryStore()) = ExtensionRuntime.load(VerifiedExtension(progressManifest(), code), { error("no http") }, store)
+    private suspend fun rt(code: String, store: MemoryStore = MemoryStore()) = QuickJsRuntime.load(VerifiedExtension(progressManifest(), code), { error("no http") }, store)
 
     private val both = """
         globalThis.extension = {
@@ -72,7 +72,7 @@ class ApiV35Test {
     }
 
     @Test fun hasProgressNeedsTheCapability() = runTest {
-        ExtensionRuntime.load(VerifiedExtension(manifest(), both), { error("no http") }, MemoryStore()).use { assertFalse(it.hasProgress()) }
+        QuickJsRuntime.load(VerifiedExtension(manifest(), both), { error("no http") }, MemoryStore()).use { assertFalse(it.hasProgress()) }
     }
 
     @Test fun hasProgressNeedsBothCalls() = runTest {

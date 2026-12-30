@@ -57,7 +57,7 @@ class ChatTest {
     };
     """
 
-    private suspend fun runtime(m: Manifest = chatManifest(), grants: List<String> = emptyList()) = ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), grants)
+    private suspend fun runtime(m: Manifest = chatManifest(), grants: List<String> = emptyList()) = QuickJsRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), grants)
 
     private fun msg(id: String) = ChatMessage(
         id,

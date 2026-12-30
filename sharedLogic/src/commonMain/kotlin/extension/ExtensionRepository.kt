@@ -114,7 +114,7 @@ public interface ExtensionRepository {
     public suspend fun removeGrant(extensionId: String, domain: String)
 
     /** The runtime of [extensionId] (one of its sources, [sourceId]); null when it is not installed. Throws [ExtensionUnloadable] when this app no longer loads it. */
-    public suspend fun openRuntime(extensionId: String, sourceId: String? = null): QuickJsRuntime?
+    public suspend fun openRuntime(extensionId: String, sourceId: String? = null): ExtensionRuntime?
 
     /** The values set for [m]'s settings, secrets included, by setting key. */
     public suspend fun settings(m: Manifest): Map<String, String>
@@ -415,7 +415,7 @@ public class RoomExtensionRepository(
             otherLanguagesRule(prefs.prefValue(OtherLanguagesPref), prefs.prefValue(TitlesLanguagePref)),
         )
         val rateLimit = prefs.prefValue(rateLimitPref(extensionId))
-        return ExtensionRuntime.load(
+        return QuickJsRuntime.load(
             verified,
             RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimit, pacers) { sourceRelay.peerFor(extensionId) },
             DbExtensionStore(extensionId, dao.storeOf(extensionId), dao, storeWrites),
