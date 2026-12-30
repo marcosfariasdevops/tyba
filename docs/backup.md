@@ -158,8 +158,8 @@ flowchart TD
 - A mapping step comes before anything is written:
   - each Mihon category goes to one of the user's lists (a tag), a tracking status or nowhere. A work's status is its first mapped category, else its tracker record's status, else In progress when it has read chapters, else Planned;
   - sources map by address. With the user's consent at each import ("Fetch source lists"), each Mihon repo's index maps source ids to base URLs. The index is data only. A source's host goes to the installed extension whose manifest domains hold it, then by name, then the user picks or skips. Works of a skipped source wait in [To link](library.md#works-that-wait-for-a-source);
-  - a work's series id comes from the extension's `resolveUrl` on the work's link; a work the extension does not claim waits in *To link* too. The dialog after the import lists both;
-  - "Follow new chapters" (on by default) subscribes every imported work without loading it;
+  - a work's series id comes from the extension's `resolveUrl` on the work's link; a work the extension does not claim waits in *To link* too. The dialog after the import lists both. Neither waits when a saved work has its catalogue id: that one takes in what it lacks;
+  - "Follow new chapters" (on by default) subscribes every imported work without loading it, but not one that waits in *To link*, also once it is linked;
   - the backup's extension repos are offered unticked and added through the normal repo check, only if they are Tyba repos.
 - Import merges: a work already tracked keeps its row, gains the mapped tags, and takes a score and dates only where it has none.
 - No chapter list loads at import. Read chapters, and unread ones with a page, go to `pending_progress` keyed by work and chapter link, and are matched to history whenever the work's chapters load (by link, or by section and number when exactly one entry has them; a mark with no season is of the first). Library shows Mihon's read count from the start, and applying pending rows never moves a work's status.
