@@ -4,7 +4,7 @@ Settings is a list of thirteen categories in four titled groups: Appearance & ac
 
 ## Sub-features
 
-- `set-extensions`: installed extensions, each with a page showing its version, the domains it "Can reach" and its instances, plus "Install manually".
+- `set-extensions`: installed extensions, each with a page showing its version, what it used, the "Addresses it may reach" and its settings, plus "Install manually".
 - `set-language`: the app language (System default, English, Português (Brasil), 简体中文). It applies at once.
 - `set-devices`: device sync and pairing, plus "Devices can't find each other?".
 - `set-shortcuts`: key bindings with recording and conflict replacement (desktop only).
@@ -20,7 +20,7 @@ Preconditions:
 
 - `seed showcase`, which installs Fake Channel, Fake Sources, Fake Tube and Fake Live.
 
-- **Extension page.** Commands: `settings Sources & extensions`, `click Installed`, `click Fake Channel`, `expect Can reach`, `shot extension-page`.
+- **Extension page.** Commands: `settings Sources & extensions`, `click Installed`, `click Fake Channel`, `expect Addresses it may reach`, `shot extension-page`.
 - **Switch language.** Commands: `settings Appearance & accessibility`, `click System default`, `tag language-zh-cn`, `expect 应用语言`, `shot language-zh`. The whole UI is now in Chinese, with the top bar reading 动态 · 媒体库 · 浏览.
 - **Stored.** `sql.py build/verify/<run> "SELECT value FROM settings WHERE key='device.language'"` returns `zh-CN`.
 - **Shortcuts (desktop).** Commands: `settings Appearance & accessibility`, `click Keyboard shortcuts`, `expect Reset all shortcuts`, `tag key-add-ToggleMute`, `expect Press keys…`.

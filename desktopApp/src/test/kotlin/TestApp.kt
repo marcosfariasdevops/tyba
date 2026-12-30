@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
@@ -85,6 +86,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single<SavedViewRepository> { graph.get() }
             single<BookmarkRepository> { graph.bookmarkRepository }
             single<ExtensionHealthRepository> { graph.get() }
+            single<ExtensionUsageRepository> { graph.get() }
             single<SeriesRepository> { graph.seriesRepository }
             single<PlaylistRepository> { graph.playlistRepository }
             single<TrackingRepository> { graph.tracking }

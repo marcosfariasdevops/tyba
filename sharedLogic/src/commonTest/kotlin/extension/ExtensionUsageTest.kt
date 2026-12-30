@@ -64,7 +64,7 @@ class ExtensionUsageTest {
 
     private suspend fun TestGraph.install(version: String = "1.0.0") {
         val m = manifest(domains = listOf("example.org", "other.example")).copy(version = version, capabilities = setOf(Capability.SEARCH, Capability.WEBVIEW))
-        val result = extensions.installUnsigned(parseUnsignedExtension(lenientJson.encodeToString(m).encodeToByteArray(), EVAL.encodeToByteArray()), m.domains.toSet())
+        val result = extensions.installUnsigned(parseUnsignedExtension(lenientJson.encodeToString(m).encodeToByteArray(), EVAL.encodeToByteArray()), m.domains.toSet(), approvedHiddenBrowser = true)
         assertEquals(InstallResult.Installed, result)
     }
 
@@ -386,5 +386,17 @@ class ExtensionUsageTest {
             }
             lib.assertNoSession()
         }
+    }
+
+    @Test fun theStartShowsUntilEveryDayKeptWasCountedWhole() {
+        val began = LocalDate(2026, 5, 18)
+        val usage = ExtensionUsage(noon(0), emptyMap())
+        assertEquals(began, usage.countedSince(noon(0)))
+        assertEquals(began, usage.countedSince(noon(USAGE_DAYS - 1)))
+        assertEquals(null, usage.countedSince(noon(USAGE_DAYS)))
+    }
+
+    @Test fun aCountThatHasNotStartedStartsToday() {
+        assertEquals(LocalDate(2026, 5, 20), ExtensionUsage(null, emptyMap()).countedSince(noon(2)))
     }
 }
