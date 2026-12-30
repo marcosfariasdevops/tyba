@@ -239,9 +239,10 @@ private fun SubscriptionsContent(
         val width = maxWidth
         val search = rememberBarSearch(query, events.onQuery)
         val scroll = rememberBarScroll(BarKind.Search)
+        var room by remember { mutableStateOf<Dp?>(null) }
         Column(Modifier.fillMaxSize()) {
             AppBar(stringResource(CoreRes.string.nav_subscriptions), onBack, search = search.spec(stringResource(SubscriptionsRes.string.subs_search)), scroll = scroll) {
-                SubscriptionsActions(state.sort, d, gridWidth(width), events.onSort, events.onSetDensity, onManageGroups)
+                SubscriptionsActions(state.sort, d, gridWidth(room ?: width), events.onSort, events.onSetDensity, onManageGroups)
             }
             FacetFilteredList(
                 filters,
@@ -250,6 +251,7 @@ private fun SubscriptionsContent(
                 "subs",
                 name = facetLabel,
                 chipModifier = { value -> Modifier.inspectable(value, groups.orEmpty(), events.onInspect) },
+                onRoom = { room = it },
             ) { mainWidth ->
                 // why: only the list moves the bar; the editor's pane scrolling it away would change the pane's own height under the scroll
                 Column(Modifier.fillMaxSize().barScroll(scroll)) {

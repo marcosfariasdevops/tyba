@@ -238,7 +238,7 @@ internal fun SearchResults(
                                             Text(stringResource(Res.string.browse_search_everywhere))
                                         }
                                     }
-                                    ViewAction(LayoutScreen.SEARCH, density, env.width, onDensity)
+                                    ViewAction(LayoutScreen.SEARCH, density, mainWidth, onDensity)
                                 }
                             }
                         }

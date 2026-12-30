@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -371,7 +373,9 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
         statuses.isNotEmpty() -> ViewPlace.CHIPS
         else -> ViewPlace.OVERFLOW
     }
-    val view = WorksView(state.density, worksWidth(width), place, viewModel::setDensity)
+    // why: the filter editor's pane takes its room from the works alone, so View counts from the width they are given and not from the page's
+    var worksRoom by remember { mutableStateOf<Dp?>(null) }
+    val view = WorksView(state.density, { worksRoom ?: width }, place, viewModel::setDensity)
     val underActions: (@Composable () -> Unit)? = if (place == ViewPlace.CHIPS) {
         {
             action?.invoke()
@@ -471,8 +475,9 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 }
             }
         }
+        val pixels = LocalDensity.current
         // why: only the list moves the bar; the editor's pane scrolling it away would change the pane's own height under the scroll
-        val body: @Composable () -> Unit = { Box(Modifier.fillMaxSize().barScroll(scroll)) { works() } }
+        val body: @Composable () -> Unit = { Box(Modifier.fillMaxSize().onSizeChanged { worksRoom = with(pixels) { it.width.toDp() } }.barScroll(scroll)) { works() } }
         if (wide) {
             SidePaneScaffold(
                 paneDirective(paneAdaptiveInfo(width), partitions = 2),
@@ -542,11 +547,12 @@ private class ListActions(val pinned: Boolean, val onPin: (Boolean) -> Unit, val
 /** Where a list of works has its View button: a phone's bar keeps its room for the title, so there it follows the filters on the chips' line, or is in the overflow with no chips. */
 private enum class ViewPlace { BAR, CHIPS, OVERFLOW }
 
-/** The layout of a list of works, [density], in a pane that counts as [width] wide, with where it is changed and what a pick does. */
-private class WorksView(val density: FeedDensity, val width: Dp, val place: ViewPlace, val onSet: (FeedDensity) -> Unit)
+/** The layout of a list of works, [density], in the [width] they have now, with where it is changed and what a pick does. */
+// why: the width is read where the button and its options are, so a pane that opens or is dragged does not draw the whole page again at every step
+private class WorksView(val density: FeedDensity, val width: () -> Dp, val place: ViewPlace, val onSet: (FeedDensity) -> Unit)
 
 @Composable
-private fun WorksViewAction(view: WorksView) = ViewAction(LayoutScreen.LIBRARY, view.density, view.width, view.onSet)
+private fun WorksViewAction(view: WorksView) = ViewAction(LayoutScreen.LIBRARY, view.density, worksWidth(view.width()), view.onSet)
 
 /** What a list of the collection does as a whole: its sort, its [filter] when the bar has the room for it, its [view], Statistics, and what one of the user's own does ([listActions]). */
 @Composable
@@ -583,6 +589,6 @@ private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, filt
                 OverflowItem(stringResource(Res.string.lists_delete), Icons.Outlined.Delete) { act(listActions.onDelete) }
             }
         }
-        if (viewOpen) ViewOptions(LayoutScreen.LIBRARY, view.density, view.width, view.onSet, { viewOpen = false })
+        if (viewOpen) ViewOptions(LayoutScreen.LIBRARY, view.density, worksWidth(view.width()), view.onSet, { viewOpen = false })
     }
 }

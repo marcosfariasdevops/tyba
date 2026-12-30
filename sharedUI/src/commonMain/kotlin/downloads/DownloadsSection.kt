@@ -282,9 +282,10 @@ private fun DownloadsContent(state: DownloadsUiState, query: String, filters: Fa
     } else {
         val search = rememberBarSearch(query, events.onQuery)
         val scroll = rememberBarScroll(BarKind.Search, LibraryRoute)
+        var room by remember { mutableStateOf<Dp?>(null) }
         Column(Modifier.fillMaxSize()) {
             AppBar(bar.title, bar.onBack, search = search.spec(stringResource(Res.string.downloads_search)), scroll = scroll) {
-                DownloadsActions(state.sort, events.onSort, d, width, events.onDensity)
+                DownloadsActions(state.sort, events.onSort, d, room ?: width, events.onDensity)
             }
             val rows = state.rows
             when {
@@ -307,6 +308,7 @@ private fun DownloadsContent(state: DownloadsUiState, query: String, filters: Fa
                         name = { downloadFacetName(it, state.installed) },
                         pane = detail,
                         paneTag = "downloads-series-pane",
+                        onRoom = { room = it },
                     ) { mainWidth ->
                         // why: only the list moves the bar; a pane scrolling it away would change the pane's own height under the scroll
                         Column(Modifier.fillMaxSize().barScroll(scroll)) {
