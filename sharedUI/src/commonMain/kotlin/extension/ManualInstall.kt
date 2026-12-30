@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -28,10 +27,13 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.usesHiddenBrowser
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorNote
@@ -45,10 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_text
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_install
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_code
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_confirm_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_file
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_formats
@@ -56,15 +55,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_paste
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_paste_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_review
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_warning
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_no_domains
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun ManualInstallSection(shown: SettingsSection?, onInstall: suspend (UnsignedExtension, Set<String>) -> Unit) {
+internal fun ManualInstallSection(shown: SettingsSection?, installed: List<InstalledExtension>, onInstall: suspend (UnsignedExtension, InstallResult.NeedsApproval) -> InstallResult) {
     val r = rememberActionRunner()
     // why: several files can be picked at once; each still gets its own unsigned-code approval, one dialog after the other
     var pending by remember { mutableStateOf<List<UnsignedExtension>>(emptyList()) }
@@ -114,28 +111,12 @@ internal fun ManualInstallSection(shown: SettingsSection?, onInstall: suspend (U
     }
     pending.firstOrNull()?.let { ext ->
         val m = ext.manifest
-        AlertDialog(
-            onDismissRequest = { pending = pending.drop(1) },
-            title = { Text(stringResource(Res.string.ext_manual_confirm_title, m.name, m.version), Modifier.semantics { heading() }) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(Res.string.ext_manual_warning), color = MaterialTheme.colorScheme.error)
-                    Text(stringResource(Res.string.ext_approve_text))
-                    if (m.domains.isEmpty()) Text(stringResource(Res.string.ext_page_no_domains))
-                    m.domains.sorted().forEach { Text(it, fontFamily = FontFamily.Monospace) }
-                }
-            },
-            confirmButton = {
-                ConfirmButton(stringResource(Res.string.ext_install), Icons.Default.FileDownload, {
-                    pending = pending.drop(1)
-                    r.run {
-                        onInstall(ext, m.domains.toSet())
-                        done = done + m.name
-                    }
-                })
-            },
-            dismissButton = { TextButton({ pending = pending.drop(1) }) { Text(stringResource(CoreRes.string.common_cancel)) } },
-        )
+        // why: no repo vouches for the code, so each install shows all it asks for, not only what the installed version did not have
+        val asked = InstallResult.NeedsApproval(m, m.domains.toSet(), m.usesHiddenBrowser, isUpdate = installed.any { it.id == m.id })
+        ApproveInstallDialog(asked, unsigned = true, onApprove = {
+            pending = pending.drop(1)
+            r.run { if (onInstall(ext, asked) == InstallResult.Installed) done = done + m.name }
+        }, onDismiss = { pending = pending.drop(1) })
     }
 }
 

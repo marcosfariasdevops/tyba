@@ -42,7 +42,12 @@ public fun Repo.fingerprint(): String = fingerprint(decodeKey(publicKey))
 
 public sealed interface InstallResult {
     public data object Installed : InstallResult
-    public data class NeedsApproval(val domains: Set<String>) : InstallResult
+
+    /**
+     * [manifest] asks for [domains], or for the hidden browser when [hiddenBrowser], that nobody approved: on a first install all it has, on an
+     * update ([isUpdate]) what the installed version did not have. Installing again with both approved goes ahead.
+     */
+    public data class NeedsApproval(val manifest: Manifest, val domains: Set<String>, val hiddenBrowser: Boolean, val isUpdate: Boolean) : InstallResult
 }
 
 public fun InstalledExtension.parsedManifest(): Manifest {

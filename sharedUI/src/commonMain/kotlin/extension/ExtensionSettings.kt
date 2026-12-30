@@ -91,9 +91,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SourceOrderSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_repo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_already_added
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_text
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_fingerprint
@@ -209,7 +206,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     var arrived by remember { mutableStateOf<List<Available>>(emptyList()) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var mismatched by remember { mutableStateOf<List<String>>(emptyList()) }
-    var approval by remember { mutableStateOf<Triple<String, IndexEntry, Set<String>>?>(null) }
+    var approval by remember { mutableStateOf<Pair<Available, InstallResult.NeedsApproval>?>(null) }
     var message by remember { mutableStateOf<StringResource?>(null) }
     var input by remember { mutableStateOf("") }
     val page = state.page
@@ -272,10 +269,10 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
         onDispose {}
     }
 
-    fun doInstall(repoUrl: String, entry: IndexEntry, approved: Set<String>) = r.run {
-        when (val res = viewModel.install(repoUrl, entry, approved)) {
+    fun doInstall(offer: Available, approved: InstallResult.NeedsApproval? = null) = r.run {
+        when (val res = viewModel.install(offer.repoUrl, offer.entry, approved)) {
             InstallResult.Installed -> approval = null
-            is InstallResult.NeedsApproval -> approval = Triple(repoUrl, entry, res.domains)
+            is InstallResult.NeedsApproval -> approval = offer to res
         }
     }
 
@@ -357,7 +354,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                             { viewModel.openExtension(ext.id) },
                         ) {
                             if (update != null) {
-                                FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, emptySet()) }) {
+                                FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update) }) {
                                     Text(stringResource(Res.string.ext_update))
                                 }
                             }
@@ -403,7 +400,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                     // why: what a late answer brings goes below the rows, so none of them moves under the finger
                     if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
                     actionError()
-                    available.forEach { a -> key(a.repoUrl, a.entry.id) { AvailableRow(a, r.busy) { doInstall(a.repoUrl, a.entry, emptySet()) } } }
+                    available.forEach { a -> key(a.repoUrl, a.entry.id) { AvailableRow(a, r.busy) { doInstall(a) } } }
                     if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
                     loadNotes()
                     if (loaded && available.isEmpty()) {
@@ -418,29 +415,16 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                         )
                     }
                 }
-                ManualInstallSection(null) { ext, approved -> viewModel.installUnsigned(ext, approved) }
+                ManualInstallSection(null, installed, viewModel::installUnsigned)
             }
         }
     }
 
-    approval?.let { (url, entry, domains) ->
-        AlertDialog(
-            onDismissRequest = { approval = null },
-            title = { Text(stringResource(Res.string.ext_approve_title)) },
-            text = {
-                Column {
-                    Text(stringResource(Res.string.ext_approve_text))
-                    domains.sorted().forEach { Text(it, fontFamily = FontFamily.Monospace) }
-                }
-            },
-            confirmButton = {
-                ConfirmButton(stringResource(Res.string.ext_approve), Icons.Default.Check, {
-                    approval = null
-                    doInstall(url, entry, domains)
-                })
-            },
-            dismissButton = { TextButton({ approval = null }) { Text(stringResource(CoreRes.string.common_cancel)) } },
-        )
+    approval?.let { (offer, asked) ->
+        ApproveInstallDialog(asked, unsigned = false, onApprove = {
+            approval = null
+            doInstall(offer, asked)
+        }, onDismiss = { approval = null })
     }
 
     firstUse?.let { p ->

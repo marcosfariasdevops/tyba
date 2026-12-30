@@ -83,11 +83,14 @@ public interface ExtensionRepository {
     /** Removes the repo at [url] with its extensions, their grants and their WebView sessions. */
     public suspend fun removeRepo(url: String)
 
-    /** Installs an extension from a hand-picked file, which no repo vouches for (ADR 0009). */
-    public suspend fun installUnsigned(ext: UnsignedExtension, approved: Set<String> = emptySet()): InstallResult
+    /** Installs an extension from a hand-picked file, which no repo vouches for (ADR 0009), with the approvals of [install]. */
+    public suspend fun installUnsigned(ext: UnsignedExtension, approved: Set<String> = emptySet(), approvedHiddenBrowser: Boolean = false): InstallResult
 
-    /** [approved] is the set of new domains the user agreed to; a manifest that needs any other domain asks again. */
-    public suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String> = emptySet()): InstallResult
+    /**
+     * [approved] is the set of new domains the user agreed to, [approvedHiddenBrowser] whether they agreed to a hidden browser it did not have;
+     * a manifest that needs anything else asks again.
+     */
+    public suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String> = emptySet(), approvedHiddenBrowser: Boolean = false): InstallResult
 
     /** Removes [id] with its grants and its WebView session. */
     public suspend fun uninstall(id: String)
@@ -115,7 +118,7 @@ public interface ExtensionRepository {
     /** Per-extension isolated disk storage directory for native WebView engines. */
     public fun webViewStorageDir(extensionId: String): Path
 
-    /** Observes how many cookies and whether a `User-Agent` are stored for [extensionId]. */
+    /** Observes how many cookies that have not expired and whether a `User-Agent` are stored for [extensionId]. */
     public fun observeWebViewSession(extensionId: String): Flow<WebViewSessionSummary>
 
     /**
@@ -262,12 +265,12 @@ public class RoomExtensionRepository(
     }
 
     // why: no repo vouches for the code, so even a first install asks to approve every domain; updates are a reinstall
-    override suspend fun installUnsigned(ext: UnsignedExtension, approved: Set<String>): InstallResult = db.useWriterConnection { tx ->
+    override suspend fun installUnsigned(ext: UnsignedExtension, approved: Set<String>, approvedHiddenBrowser: Boolean): InstallResult = db.useWriterConnection { tx ->
         tx.immediateTransaction {
             val dao = db.extensions()
             val m = ext.manifest
             val existing = dao.installed(m.id)
-            checkInstall(existing, m, LOCAL_REPO, approved)?.let { return@immediateTransaction it }
+            checkInstall(existing, m, LOCAL_REPO, approved, approvedHiddenBrowser)?.let { return@immediateTransaction it }
             if (existing == null) dao.deleteGrantsOf(m.id)
             dao.insertRepos(listOf(Repo(LOCAL_REPO, "", clock())))
             dao.upsertInstalled(InstalledExtension(m.id, LOCAL_REPO, m.name, m.version, ext.manifestBytes.decodeToString(), ext.bundleBytes.decodeToString(), "", clock()))
@@ -275,7 +278,7 @@ public class RoomExtensionRepository(
         }
     }
 
-    override suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String>): InstallResult {
+    override suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String>, approvedHiddenBrowser: Boolean): InstallResult {
         val dao = db.extensions()
         val repo = dao.repo(repoUrl) ?: throw ExtensionRejected("repo not trusted")
         fun resolve(rel: String) = URLBuilder(repoUrl).takeFrom(rel).buildString()
@@ -286,7 +289,7 @@ public class RoomExtensionRepository(
         val m = verified.manifest
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                checkInstall(dao.installed(m.id), m, repoUrl, approved)?.let { return@immediateTransaction it }
+                checkInstall(dao.installed(m.id), m, repoUrl, approved, approvedHiddenBrowser)?.let { return@immediateTransaction it }
                 dao.upsertInstalled(
                     InstalledExtension(m.id, repoUrl, m.name, m.version, manifestBytes.decodeToString(), verified.code, entry.signature, clock()),
                 )
@@ -421,7 +424,7 @@ public class RoomExtensionRepository(
         prefs.pref(webViewCookiesPref(extensionId)),
         prefs.pref(webViewUserAgentPref(extensionId)),
     ) { cookies, ua ->
-        WebViewSessionSummary(cookieCount = cookies.size, hasUserAgent = !ua.isNullOrBlank())
+        WebViewSessionSummary(cookieCount = cookies.count { it.isValidAt(clock()) }, hasUserAgent = !ua.isNullOrBlank())
     }
 
     override suspend fun openInteractiveWebView(extensionId: String, url: String?, challenge: ChallengeKind?): WebViewSessionSnapshot {
@@ -523,7 +526,7 @@ public class RoomExtensionRepository(
 
 /**
  * Installs again every backed-up extension that is not installed, from its repo when that repo is pinned here (trusted in the preview), with the
- * domains approved on the device that made the backup. [repository] previews the repos and installs.
+ * domains and the hidden browser approved on the device that made the backup. [repository] previews the repos and installs.
  */
 internal suspend fun reinstallExtensions(db: TybaDatabase, repository: ExtensionRepository, backed: List<BExtension>): List<ExtensionRestore> {
     val outcomes = mutableListOf<ExtensionRestore>()
@@ -543,11 +546,18 @@ private suspend fun restoreExtension(db: TybaDatabase, repository: ExtensionRepo
     if (repo.key != KeyCheck.Trusted) return ExtensionRestore(e.id, e.name, false, "repo key changed")
     val entry = repo.index.extensions.filter { it.id == e.id }.maxWithOrNull(compareBy({ semver(it.version).first }, { semver(it.version).second }, { semver(it.version).third }))
         ?: return ExtensionRestore(e.id, e.name, false, "no longer in its repo")
-    return when (val r = repository.install(e.repoUrl, entry, e.domains.toSet())) {
+    // why: a backup made before the hidden browser needed approval does not say whether the extension had it, and its extensions keep what they could do
+    return when (val r = repository.install(e.repoUrl, entry, e.domains.toSet(), approvedHiddenBrowser = e.hiddenBrowser != false)) {
         InstallResult.Installed -> ExtensionRestore(e.id, e.name, true)
-        is InstallResult.NeedsApproval -> ExtensionRestore(e.id, e.name, false, "needs new domains: ${r.domains.sorted().joinToString()}")
+        is InstallResult.NeedsApproval -> ExtensionRestore(e.id, e.name, false, r.missing(e))
     }
 }
+
+/** What the version its repo has now needs and the backed-up one did not have. */
+private fun InstallResult.NeedsApproval.missing(e: BExtension): String = listOfNotNull(
+    (domains - e.domains.toSet()).takeIf { it.isNotEmpty() }?.let { "needs new domains: ${it.sorted().joinToString()}" },
+    if (hiddenBrowser && e.hiddenBrowser == false) "needs the hidden browser" else null,
+).joinToString("; ")
 
 /** The stored values of installed extensions from a backup's Secrets section (ADR 0008), a few at a time: on a merge only the keys this device lacks. */
 internal suspend fun restoreStore(db: TybaDatabase, values: Flow<List<BStored>>, replace: Boolean) {

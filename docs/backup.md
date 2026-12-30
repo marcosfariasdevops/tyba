@@ -11,7 +11,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 | Titles | subscriptions, follow states, groups (members, bans, exclusions, media links), media links, external ids, tracked works with their tags, the sources of each work and its entries placed by hand, what is kept of films (a merge keeps the stricter rating), pending progress and tracker records |
 | History and progress | history, part progress, watch sessions, inbox events, downloads (rows only; one without its file is MISSING) |
 | Playlists and bookmarks | playlists, folders, smart exclusions, bookmarks, book highlights and their notes, the queue |
-| Extensions | repos, installed extensions (id, repo, version, approved domains; never code), domain grants |
+| Extensions | repos, installed extensions (id, repo, version, approved domains, whether it uses the hidden browser; never code), domain grants |
 | App settings | synced settings |
 | Personalization | theme, palette, layout, language, list density, gestures, player panel, Library start section |
 | Network | the proxy address, stream relay picks |
@@ -47,7 +47,7 @@ A library can be larger than the heap, so no step holds all of it.
 - A restored follow state keeps the higher generation, but its baseline becomes pending (`baselineComplete = false`, `baselineAtMillis = null`) so the next refresh re-baselines instead of treating the restored catalogue as new discoveries; the local baseline stays only when the local row already has a completed baseline at the same generation and this device still holds at least one feed row for that follow.
 - A replace of Titles from a backup made before works had sources (ADR 0030) empties `work_sources` and `entry_places`: a join left over would hide a restored title in another work. Any other table that the file lacks keeps its rows. After either mode, a source whose home is one no more is pointed at the work's home, as after a [sync](sync.md#rows-and-conflicts).
 - Restoring the same file twice with merge changes nothing the second time.
-- Extensions are installed again, never copied. After the restore, each extension in the backup that is not installed is fetched from its repo if the user trusted that repo in the restore preview. The signature is checked as for any install, and the domains the backup says were approved count as approved. One that needs more domains, or fails, is reported. A restore never removes repos or extensions.
+- Extensions are installed again, never copied. After the restore, each extension in the backup that is not installed is fetched from its repo if the user trusted that repo in the restore preview. The signature is checked as for any install, and the domains and the hidden browser the backup says were approved count as approved (a backup that does not say counts the hidden browser as approved). One that needs more, or fails, is reported. A restore never removes repos or extensions.
 - A restore on one synced device replaces the restored data on every device of the group.
 
 How a picked file reaches `BackupRepository.restore`: which step asks the user, and which input is trusted.

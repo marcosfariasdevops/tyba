@@ -10,6 +10,7 @@ The app is a public release and must neither ship nor point at scrapers. Extensi
 - The signature covers the manifest and the bundle, so a repo cannot widen an extension's domains without re-signing.
 - One official repo is pre-added and installs nothing by default; it admits only user-run servers and openly licensed media. Any other repo is one the user adds.
 - The user, not the repo, grants extra hosts, and only to extensions that declare they take them.
+- The hidden browser needs the user's approval as a new domain does: on the first install of an extension that uses it, and on an update that adds it, from a repo or by hand. A restored or synced extension keeps the approval given before.
 - Manual installs are unsigned, after a warning, and never travel in backups; restoring a backup asks which repos to trust.
 - One module writes the trust tables, and links and images leaving the app are limited to http(s).
 
