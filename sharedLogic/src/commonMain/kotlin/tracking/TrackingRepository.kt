@@ -64,6 +64,9 @@ public interface TrackingRepository {
     /** Stores the user's edit, with the progress counted from history and the update time set; under the home of the work when [row] is of another source. */
     public suspend fun save(row: TrackedWork)
 
+    /** A new row for the film [item] as history knows it, not stored: its page's dialog edits it before [saveFilm] and [save]. */
+    public suspend fun newFilm(item: PlayItem): TrackedWork
+
     /**
      * Puts the film [item] in the library (docs/library.md), with the status, progress and dates history has of it. One that is there keeps what the user set on it.
      * Nothing else saves a film, since nothing tells one from any other video.
@@ -263,6 +266,8 @@ internal class RoomTrackingRepository(
         val film = filmOf(home.seriesId) ?: return finishedEntries(db, home)
         return if (db.history().get(home.source, film)?.finished == true) 1 else 0
     }
+
+    override suspend fun newFilm(item: PlayItem): TrackedWork = newFilm(item, filmId(item.itemId), db.history().get(item.source, item.itemId))
 
     override suspend fun saveFilm(item: PlayItem) {
         require(item.isFilm) { "Only a video of no series is a film" }

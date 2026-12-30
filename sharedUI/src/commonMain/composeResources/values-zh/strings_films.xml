@@ -1,3 +1,5 @@
 <resources>
     <string name="film_remove_body">它的状态、评分、日期、列表和备注将被删除。历史记录不变。</string>
+    <string name="film_failed">无法加载电影：%1$s</string>
+    <string name="film_similar">相似内容</string>
 </resources>
