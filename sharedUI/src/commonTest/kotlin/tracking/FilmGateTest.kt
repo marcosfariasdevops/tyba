@@ -65,7 +65,7 @@ class FilmGateTest {
             assertTrue(told.size > 4, "the film is in hand-made, rule and ready-made lists: ${told.keys}")
             told.forEach { (part, works) -> assertEquals(listOf("plain"), works.map { it.title }, part) }
             both.allLists(gate).orEmpty().forEach { assertEquals(1, it.count, it.name) }
-            assertEquals(1, LibraryCounts().of(LibrarySection.WORKS, both.shown(gate).rows.orEmpty()))
+            for (section in listOf(LibrarySection.WORKS, LibrarySection.FILMS)) assertEquals(1, LibraryCounts().of(section, both.shown(gate).rows.orEmpty()), section.name)
         }
         assertEquals(2, both.told(ContentGate()).getValue("library").size)
     }
