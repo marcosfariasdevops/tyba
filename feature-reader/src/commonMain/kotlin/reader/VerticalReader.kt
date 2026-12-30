@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageGap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_n
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -177,10 +179,11 @@ private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnP
     var attempt by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<Throwable?>(null) }
     var loading by remember(attempt) { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
     var indicatorShift by remember { mutableFloatStateOf(0f) }
     val image = pages.images[item.page]
     val ratio = size?.let { it.width.toFloat() / (it.height.toFloat() / item.count) } ?: PORTRAIT_RATIO
-    val model = remember(image, item, columnPx, attempt, drawing.crop, source) { columnRequest(context, image, pages.headers, item, columnPx, drawing.crop, attempt, source) { drawing.scanned(item.page, it) } }
+    val model = remember(image, pages.headers, item, columnPx, attempt, drawing.crop, source) { columnRequest(context, image, pages.headers, item, columnPx, drawing.crop, attempt, source) { drawing.scanned(item.page, it) } }
     // why: a slice of a tall strip is taller than the window, so its own centre can be off screen; the indicator goes to the centre of the part that shows
     val followScreen = if (loading && error == null) {
         Modifier.onGloballyPositioned {
@@ -214,8 +217,11 @@ private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnP
         if (loading && error == null) LoadingIndicator(Modifier.offset { IntOffset(0, indicatorShift.roundToInt()) })
         error?.let {
             PageError(it, image.url) {
-                error = null
-                attempt++
+                scope.launch {
+                    drawing.renew()
+                    error = null
+                    attempt++
+                }
             }
         }
     }

@@ -19,11 +19,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressLogPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.withCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Address
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChallengeKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeWebViewBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -31,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_attention
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_sign_in
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_summary_attention
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_verify
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -125,6 +132,34 @@ class ExtensionHealthUiTest : UiTest() {
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("health-banner")).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasText(str(Res.string.health_verify)) and hasClickAction()).assertDoesNotExist()
         onNodeWithText(str(CoreRes.string.source_recovery_verify)).assertExists()
+    }
+
+    @Test
+    fun aFinishedCheckCountsForTheExtensionAndASignInDoesNot() = runComposeUiTest {
+        val graph = testGraph().apply { device.webView = FakeWebViewBackend() }
+        runBlocking {
+            graph.db.extensions().insertRepos(listOf(Repo(LOCAL_REPO, "")))
+            for (id in listOf("check", "login")) {
+                val manifest = """{"id":"$id","name":"$id","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["example.org"],"capabilities":["search","webview"]}"""
+                graph.db.extensions().upsertInstalled(InstalledExtension(id, LOCAL_REPO, id, "1.0.0", manifest, "globalThis.extension = {};", "", 0))
+            }
+        }
+        val pacers = graph.get<Pacers>()
+        pacers.challenged("check", ChallengeKind.VERIFY, "https://example.org/check")
+        pacers.challenged("login", ChallengeKind.SIGN_IN, "https://example.org/login")
+        show(graph)
+        for ((id, button) in listOf("login" to Res.string.health_sign_in, "check" to Res.string.health_verify)) {
+            // why: the row holds the same text and can be clicked too, so the button is the one inside it
+            val inRow = hasText(str(button)) and hasClickAction() and hasAnyAncestor(hasTestTag("health-$id"))
+            waitUntil(timeoutMillis = 10_000) { onAllNodes(inRow).fetchSemanticsNodes().isNotEmpty() }
+            onNode(inRow).performClick()
+            waitUntil(timeoutMillis = 10_000) { pacers.challenge(id) == null }
+        }
+        val usage = graph.get<ExtensionUsageRepository>()
+        runBlocking {
+            withTimeout(10_000) { usage.usage("check").first { ExtensionUse.BROWSER_CHECK in it.hosts } }
+            assertTrue(usage.usage("login").first().hosts.isEmpty())
+        }
     }
 
     // why: composing every row in one frame froze the window for a moment with many extensions (#2313)

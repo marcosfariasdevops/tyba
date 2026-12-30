@@ -37,6 +37,7 @@
     <string name="feed_frequency_biweekly">Quinzenal</string>
     <string name="feed_frequency_monthly">Mensal</string>
     <string name="feed_frequency_rarely">Raro</string>
+    <string name="filter_confidence">Certeza</string>
     <string name="filter_status">Status</string>
     <string name="filter_no_match">Nada corresponde</string>
 </resources>

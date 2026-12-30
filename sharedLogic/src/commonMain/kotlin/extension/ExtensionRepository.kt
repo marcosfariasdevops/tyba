@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SourceHosts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.mihonIndexUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.parseMihonIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressLogPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
@@ -37,12 +38,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
+import io.ktor.http.Url
 import io.ktor.http.takeFrom
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import okio.Path
 
 /**
@@ -79,11 +87,23 @@ public interface ExtensionRepository {
     /** Removes the repo at [url] with its extensions, their grants and their WebView sessions. */
     public suspend fun removeRepo(url: String)
 
-    /** Installs an extension from a hand-picked file, which no repo vouches for (ADR 0009). */
-    public suspend fun installUnsigned(ext: UnsignedExtension, approved: Set<String> = emptySet()): InstallResult
+    /** Installs an extension from a hand-picked file, which no repo vouches for (ADR 0009), with the approvals of [install]. */
+    public suspend fun installUnsigned(ext: UnsignedExtension, approved: Set<String> = emptySet(), approvedHiddenBrowser: Boolean = false): InstallResult
 
-    /** [approved] is the set of new domains the user agreed to; a manifest that needs any other domain asks again. */
-    public suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String> = emptySet()): InstallResult
+    /**
+     * [approved] is the set of new domains the user agreed to, [approvedHiddenBrowser] whether they agreed to a hidden browser it did not have;
+     * a manifest that needs anything else asks again.
+     */
+    public suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String> = emptySet(), approvedHiddenBrowser: Boolean = false): InstallResult
+
+    /** What the official repo offers, each with its manifest; throws [ExtensionRejected] when the repo is not here or has another key ([isOfficial]). */
+    public suspend fun officialOffers(): OfficialOffers
+
+    /**
+     * Installs [entry] from the official repo for a person who saw the domains it reaches, [shown], beside the button: a first install
+     * asks again only for a domain that was not among them ([approvedByTap]), and for the hidden browser, which the row does not name.
+     */
+    public suspend fun installOfficial(entry: IndexEntry, shown: Set<String>): InstallResult
 
     /** Removes [id] with its grants and its WebView session. */
     public suspend fun uninstall(id: String)
@@ -111,13 +131,20 @@ public interface ExtensionRepository {
     /** Per-extension isolated disk storage directory for native WebView engines. */
     public fun webViewStorageDir(extensionId: String): Path
 
-    /** Observes how many cookies and whether a `User-Agent` are stored for [extensionId]. */
+    /** Observes how many cookies that have not expired and whether a `User-Agent` are stored for [extensionId]. */
     public fun observeWebViewSession(extensionId: String): Flow<WebViewSessionSummary>
 
-    /** Opens an interactive browser session for [extensionId] at [url] (or its manifest/domain default) and persists synced cookies and UA. */
-    public suspend fun openInteractiveWebView(extensionId: String, url: String? = null): WebViewSessionSnapshot
+    /**
+     * Opens an interactive browser session for [extensionId] at [url] (or its manifest/domain default) and persists synced cookies and UA.
+     * [challenge] is what the source asked for, null when the person opened it unasked; a finished check is counted ([ExtensionUse.BROWSER_CHECK]).
+     */
+    public suspend fun openInteractiveWebView(extensionId: String, url: String? = null, challenge: ChallengeKind? = null): WebViewSessionSnapshot
 
-    /** Clears saved cookies, `User-Agent`, and native WebView storage for [extensionId]. */
+    /**
+     * Clears the saved cookies and `User-Agent` of [extensionId] at once, and its native WebView storage after a page load or window of it that
+     * is open now, even when the caller is cancelled. A call that is running saves no session any more. What the extension used
+     * ([ExtensionUsageRepository]) stays.
+     */
     public suspend fun clearWebViewSession(extensionId: String)
 
     /**
@@ -149,6 +176,9 @@ private const val OLD_OFFICIAL_REPO_URL = "https://marcosfariasdev.gitlab.io/tyb
 
 private const val INDEX_MAX_BYTES = 1024 * 1024
 
+// why: a small cap, so a repo with many extensions does not open a connection for each of them at once
+private const val MANIFESTS_AT_ONCE = 6
+
 private const val MIHON_INDEX_MAX = 8 * 1024 * 1024
 
 /** [ExtensionRepository] over the extension tables of [db], with the HTTP clients, the source relay, the settings, the store write queue and the platform's WebView engine. */
@@ -169,7 +199,19 @@ public class RoomExtensionRepository(
     private val clock: () -> Long,
     /** The loopback proxy of each WebView session. */
     private val webViewProxies: WebViewProxies,
+    private val usage: ExtensionUsageRecorder,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val backgroundScope: CoroutineScope,
 ) : ExtensionRepository {
+    // why: a runtime keeps the session it opened with in memory, so what it holds from before a clear is told apart by the count it opened at
+    private val sessionClears = concurrentMap<String, Int>()
+
+    private fun clearsOf(extensionId: String): Int = sessionClears[extensionId] ?: 0
+
+    /** Makes every open session of [extensionId] forget what it holds and save nothing more; called in the turn that removes the stored one. */
+    private fun outdateSessions(extensionId: String) {
+        sessionClears.mergeValue(extensionId, 1, Int::plus)
+    }
 
     override fun installed(): Flow<List<InstalledExtension>> = db.extensions().observeInstalled()
 
@@ -214,19 +256,21 @@ public class RoomExtensionRepository(
     }
 
     override suspend fun removeRepo(url: String) {
-        storeWrites.await()
-        val removedIds = db.useWriterConnection { tx ->
-            tx.immediateTransaction {
-                val dao = db.extensions()
-                val ids = dao.installedFrom(url).map { it.id }
-                dropRepo(dao, url)
-                for (id in ids) {
-                    db.settings().delete(webViewCookiesPref(id).key)
-                    db.settings().delete(webViewUserAgentPref(id).key)
+        // why: in the queue of the sessions' writes, so a call that is still running saves its session before the removal or not at all
+        val removedIds = storeWrites.inTurn {
+            db.useWriterConnection { tx ->
+                tx.immediateTransaction {
+                    val dao = db.extensions()
+                    val ids = dao.installedFrom(url).map { it.id }
+                    dropRepo(dao, url)
+                    for (id in ids) {
+                        db.settings().delete(webViewCookiesPref(id).key)
+                        db.settings().delete(webViewUserAgentPref(id).key)
+                    }
+                    forgetAddresses(ids)
+                    ids
                 }
-                forgetAddresses(ids)
-                ids
-            }
+            }.onEach(::outdateSessions)
         }
         if (url == OFFICIAL_REPO_URL) prefs.set(OfficialRepoRemovedPref, true)
         for (id in removedIds) {
@@ -237,12 +281,12 @@ public class RoomExtensionRepository(
     }
 
     // why: no repo vouches for the code, so even a first install asks to approve every domain; updates are a reinstall
-    override suspend fun installUnsigned(ext: UnsignedExtension, approved: Set<String>): InstallResult = db.useWriterConnection { tx ->
+    override suspend fun installUnsigned(ext: UnsignedExtension, approved: Set<String>, approvedHiddenBrowser: Boolean): InstallResult = db.useWriterConnection { tx ->
         tx.immediateTransaction {
             val dao = db.extensions()
             val m = ext.manifest
             val existing = dao.installed(m.id)
-            checkInstall(existing, m, LOCAL_REPO, approved)?.let { return@immediateTransaction it }
+            checkInstall(existing, m, LOCAL_REPO, approved, approvedHiddenBrowser)?.let { return@immediateTransaction it }
             if (existing == null) dao.deleteGrantsOf(m.id)
             dao.insertRepos(listOf(Repo(LOCAL_REPO, "", clock())))
             dao.upsertInstalled(InstalledExtension(m.id, LOCAL_REPO, m.name, m.version, ext.manifestBytes.decodeToString(), ext.bundleBytes.decodeToString(), "", clock()))
@@ -250,18 +294,44 @@ public class RoomExtensionRepository(
         }
     }
 
-    override suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String>): InstallResult {
+    override suspend fun officialOffers(): OfficialOffers = coroutineScope {
+        val repo = db.extensions().repo(OFFICIAL_REPO_URL) ?: throw ExtensionRejected("repo not trusted")
+        val preview = previewRepo(repo.url)
+        if (!repo.isOfficial || preview.key != KeyCheck.Trusted) throw ExtensionRejected("repo key changed; remove and re-add the repo")
+        val slots = Semaphore(MANIFESTS_AT_ONCE)
+        val read = preview.index.extensions.map { entry -> async { slots.withPermit { runCatchingExceptions { ExtensionOffer(entry, manifestOf(repo, entry)) }.getOrNull() } } }.awaitAll()
+        OfficialOffers(read.filterNotNull(), read.count { it == null })
+    }
+
+    private suspend fun manifestOf(repo: Repo, entry: IndexEntry): Manifest {
+        val text = strictUtf8(http.getLimited(resolve(repo.url, entry.manifest), INDEX_MAX_BYTES))
+        requireApiOf(text)
+        val manifest = lenientJson.decodeFromString<Manifest>(text)
+        requireLoadable(manifest)
+        if (manifest.id != entry.id) throw ExtensionRejected("${entry.id} has the manifest of ${manifest.id}")
+        return manifest
+    }
+
+    override suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String>, approvedHiddenBrowser: Boolean): InstallResult = installFrom(repoUrl, entry, approvedHiddenBrowser = approvedHiddenBrowser) { _, _ -> approved }
+
+    override suspend fun installOfficial(entry: IndexEntry, shown: Set<String>): InstallResult = installFrom(OFFICIAL_REPO_URL, entry, entry.id) { repo, existing -> approvedByTap(repo, existing, shown) }
+
+    private fun resolve(repoUrl: String, rel: String) = URLBuilder(repoUrl).takeFrom(rel).buildString()
+
+    /** Installs [entry] with the domains [approved] answers for the repo whose key it was checked against and the installed extension it replaces, and with the hidden browser when [approvedHiddenBrowser]. A signed manifest of another id than [expected], when given, is refused. */
+    private suspend fun installFrom(repoUrl: String, entry: IndexEntry, expected: String? = null, approvedHiddenBrowser: Boolean = false, approved: (Repo, InstalledExtension?) -> Set<String>): InstallResult {
         val dao = db.extensions()
         val repo = dao.repo(repoUrl) ?: throw ExtensionRejected("repo not trusted")
-        fun resolve(rel: String) = URLBuilder(repoUrl).takeFrom(rel).buildString()
         // why: the signature covers the downloaded bytes, so keep them raw
-        val manifestBytes = http.getLimited(resolve(entry.manifest), MAX_BYTES)
-        val bundleBytes = http.getLimited(resolve(entry.bundle), MAX_BYTES)
+        val manifestBytes = http.getLimited(resolve(repoUrl, entry.manifest), MAX_BYTES)
+        val bundleBytes = http.getLimited(resolve(repoUrl, entry.bundle), MAX_BYTES)
         val verified = verifyExtension(decodeKey(repo.publicKey), manifestBytes, bundleBytes, entry.signature)
         val m = verified.manifest
+        if (expected != null && m.id != expected) throw ExtensionRejected("$expected has the manifest of ${m.id}")
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                checkInstall(dao.installed(m.id), m, repoUrl, approved)?.let { return@immediateTransaction it }
+                val existing = dao.installed(m.id)
+                checkInstall(existing, m, repoUrl, approved(repo, existing), approvedHiddenBrowser)?.let { return@immediateTransaction it }
                 dao.upsertInstalled(
                     InstalledExtension(m.id, repoUrl, m.name, m.version, manifestBytes.decodeToString(), verified.code, entry.signature, clock()),
                 )
@@ -284,14 +354,16 @@ public class RoomExtensionRepository(
 
     // why: grants are keyed by id with no foreign key, so a later unsigned install of the same id must not inherit them
     override suspend fun uninstall(id: String) {
-        storeWrites.await()
-        db.useWriterConnection { tx ->
-            tx.immediateTransaction {
-                dropExtension(db.extensions(), id)
-                db.settings().delete(webViewCookiesPref(id).key)
-                db.settings().delete(webViewUserAgentPref(id).key)
-                forgetAddresses(listOf(id))
+        storeWrites.inTurn {
+            db.useWriterConnection { tx ->
+                tx.immediateTransaction {
+                    dropExtension(db.extensions(), id)
+                    db.settings().delete(webViewCookiesPref(id).key)
+                    db.settings().delete(webViewUserAgentPref(id).key)
+                    forgetAddresses(listOf(id))
+                }
             }
+            outdateSessions(id)
         }
         val dir = webViewStorageDir(id)
         device.webView?.clearStorage(id, dir)
@@ -323,6 +395,8 @@ public class RoomExtensionRepository(
             throw ExtensionUnloadable(extensionId, e.errorText(), e)
         }
         val webViewSession = if (Capability.WEBVIEW in verified.manifest.capabilities) {
+            // why: read before the stored cookies are, so a clear between the two outdates this session and never leaves it with the old ones
+            val openedAt = clearsOf(extensionId)
             DbWebViewSessionStore(
                 extensionId,
                 prefs.prefValue(webViewCookiesPref(extensionId)),
@@ -330,7 +404,8 @@ public class RoomExtensionRepository(
                 db.settings(),
                 prefs,
                 storeWrites,
-            )
+                openedAt,
+            ) { clearsOf(extensionId) }
         } else {
             null
         }
@@ -363,6 +438,7 @@ public class RoomExtensionRepository(
             pacers = pacers,
             rateLimit = rateLimit,
             sourceRelay = sourceRelay,
+            usage = usage,
         )
     }
 
@@ -390,10 +466,10 @@ public class RoomExtensionRepository(
         prefs.pref(webViewCookiesPref(extensionId)),
         prefs.pref(webViewUserAgentPref(extensionId)),
     ) { cookies, ua ->
-        WebViewSessionSummary(cookieCount = cookies.size, hasUserAgent = !ua.isNullOrBlank())
+        WebViewSessionSummary(cookieCount = cookies.count { it.isValidAt(clock()) }, hasUserAgent = !ua.isNullOrBlank())
     }
 
-    override suspend fun openInteractiveWebView(extensionId: String, url: String?): WebViewSessionSnapshot {
+    override suspend fun openInteractiveWebView(extensionId: String, url: String?, challenge: ChallengeKind?): WebViewSessionSnapshot {
         storeWrites.await()
         val dao = db.extensions()
         val ext = dao.installed(extensionId) ?: throw notInstalled(extensionId)
@@ -409,27 +485,48 @@ public class RoomExtensionRepository(
         val uaPref = webViewUserAgentPref(extensionId)
         return pacers.extensionLock(extensionId).withLock {
             val relay = sourceRelay.proxyFor(extensionId)
+            val openedAt = clearsOf(extensionId)
             val existingCookies = prefs.prefValue(cookiesPref).filter(policy::isCookieAllowed)
             val snapshot = webViewProxies.open(policy, relay).use { proxy ->
                 backend.openInteractive(policy, proxy, startUrl, manifest.name, existingCookies, webViewStorageDir(extensionId))
             }
             if (!snapshot.cancelled) {
+                if (challenge == ChallengeKind.VERIFY) usage.record(extensionId, Url(startUrl).host.lowercase(), setOf(ExtensionUse.BROWSER_CHECK))
                 // why: replace the full cookie list so deletions or clears made inside the interactive WebView propagate to http.fetch
                 val filtered = snapshot.cookies.filter(policy::isCookieAllowed)
-                prefs.set(cookiesPref, filtered)
-                prefs.set(uaPref, snapshot.userAgent?.takeIf { it.isNotBlank() })
+                storeWrites.inTurn {
+                    // why: a clear or an uninstall while the window was open took the session it started with
+                    if (clearsOf(extensionId) == openedAt && dao.installed(extensionId) != null) {
+                        prefs.set(cookiesPref, filtered)
+                        prefs.set(uaPref, snapshot.userAgent?.takeIf { it.isNotBlank() })
+                    }
+                }
             }
             snapshot
         }
     }
 
+    // why: in the background scope, since the page that asks can be left while a load holds the lock
     override suspend fun clearWebViewSession(extensionId: String) {
-        storeWrites.await()
+        backgroundScope.async {
+            // why: before the lock, so the session is gone at once and no open call can save it again
+            removeSession(extensionId)
+            // why: an open load or window uses the storage until it ends
+            pacers.extensionLock(extensionId).withLock {
+                // why: again, since a call that looked at its session meanwhile can have the cookies of its load back in memory
+                removeSession(extensionId)
+                val storageDir = webViewStorageDir(extensionId)
+                device.webView?.clearStorage(extensionId, storageDir)
+                storageDir.deleteTree()
+            }
+        }.await()
+    }
+
+    // why: in the queue of the sessions' writes, so none of them falls between the removal and the count that outdates it
+    private suspend fun removeSession(extensionId: String) = storeWrites.inTurn {
         prefs.set(webViewCookiesPref(extensionId), emptyList())
         prefs.set(webViewUserAgentPref(extensionId), null)
-        val storageDir = webViewStorageDir(extensionId)
-        device.webView?.clearStorage(extensionId, storageDir)
-        storageDir.deleteTree()
+        outdateSessions(extensionId)
     }
 
     override suspend fun webViewSessionFor(extensionId: String): WebViewSessionRequest? = runCatchingExceptions {
@@ -471,7 +568,7 @@ public class RoomExtensionRepository(
 
 /**
  * Installs again every backed-up extension that is not installed, from its repo when that repo is pinned here (trusted in the preview), with the
- * domains approved on the device that made the backup. [repository] previews the repos and installs.
+ * domains and the hidden browser approved on the device that made the backup. [repository] previews the repos and installs.
  */
 internal suspend fun reinstallExtensions(db: TybaDatabase, repository: ExtensionRepository, backed: List<BExtension>): List<ExtensionRestore> {
     val outcomes = mutableListOf<ExtensionRestore>()
@@ -491,11 +588,18 @@ private suspend fun restoreExtension(db: TybaDatabase, repository: ExtensionRepo
     if (repo.key != KeyCheck.Trusted) return ExtensionRestore(e.id, e.name, false, "repo key changed")
     val entry = repo.index.extensions.filter { it.id == e.id }.maxWithOrNull(compareBy({ semver(it.version).first }, { semver(it.version).second }, { semver(it.version).third }))
         ?: return ExtensionRestore(e.id, e.name, false, "no longer in its repo")
-    return when (val r = repository.install(e.repoUrl, entry, e.domains.toSet())) {
+    // why: only a backup that says the extension had no hidden browser (false) leaves it to be asked for; true was approved, and null is a backup made before it needed approval, whose extensions keep what they could do
+    return when (val r = repository.install(e.repoUrl, entry, e.domains.toSet(), approvedHiddenBrowser = e.hiddenBrowser != false)) {
         InstallResult.Installed -> ExtensionRestore(e.id, e.name, true)
-        is InstallResult.NeedsApproval -> ExtensionRestore(e.id, e.name, false, "needs new domains: ${r.domains.sorted().joinToString()}")
+        is InstallResult.NeedsApproval -> ExtensionRestore(e.id, e.name, false, r.missing(e))
     }
 }
+
+/** What the version its repo has now needs and the backed-up one did not have. */
+private fun InstallResult.NeedsApproval.missing(e: BExtension): String = listOfNotNull(
+    (domains - e.domains.toSet()).takeIf { it.isNotEmpty() }?.let { "needs new domains: ${it.sorted().joinToString()}" },
+    if (hiddenBrowser && e.hiddenBrowser == false) "needs the hidden browser" else null,
+).joinToString("; ")
 
 /** The stored values of installed extensions from a backup's Secrets section (ADR 0008), a few at a time: on a merge only the keys this device lacks. */
 internal suspend fun restoreStore(db: TybaDatabase, values: Flow<List<BStored>>, replace: Boolean) {

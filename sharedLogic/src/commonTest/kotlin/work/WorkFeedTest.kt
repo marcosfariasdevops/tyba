@@ -57,7 +57,7 @@ class WorkFeedTest {
         entry = EntryRef(S, "Name $source", section?.toString(), section, number?.toDouble()),
     )
 
-    private suspend fun store(vararg items: FeedItem) = lib.feedWrites.store(items.toList(), at = now, checked = items.mapTo(HashSet()) { SubKey(it.source, it.creatorId) })
+    private suspend fun store(vararg items: FeedItem) = lib.feedWrites.store(items.toList(), at = now, checked = items.associate { SubKey(it.source, it.creatorId) to null })
 
     private fun FeedItem.play() = PlayItem(source, itemId, type, title, url, creatorId, creatorName, entry = entry)
 

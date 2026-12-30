@@ -867,8 +867,7 @@ public class SyncService(
                     // why: a session that stop() ended is no failed dial either, and a wait for its peer would hold up the next start
                     val restart = bye == BYE_RESTART || c.peerId in restarting || !isRunning
                     if (c.dialed && !restart && sessionFailed(bye != null, threw, clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
-                    val current = sessions.removeIf(c.peerId, c)
-                    records.disconnected(c.peerId, current)
+                    val current = records.disconnected(c.peerId) { sessions.removeIf(c.peerId, c) }
                     if (current && (restarting.remove(c.peerId) || restart)) kick.trySend(Unit)
                 }
             }.onFailure { e ->

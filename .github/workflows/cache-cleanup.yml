@@ -1,6 +1,6 @@
 name: cache-cleanup
 
-# Closed PR refs cannot warm the integration branch's cache. Free their storage when the PR closes.
+# Closed PR refs cannot warm the integration branch's cache. Free their storage when the PR closes, and CodeQL's old databases with it.
 # why: pull_request, not pull_request_target, which GitHub refuses at startup on public repositories without an Actions policy (#1006)
 on:
   pull_request:
@@ -16,9 +16,14 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: write
+      contents: read
       pull-requests: read
     steps:
-      # why: no checkout; only the event's PR number and the base repository are used.
+      # why: the default branch's scripts, whatever the closed pull request holds
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
       - name: delete-closed-pr-cache
         shell: bash
         env:
@@ -39,3 +44,9 @@ jobs:
               exit 1
               ;;
           esac
+      # why: each merge into dev adds entries, so a nightly trim alone lets a busy day pass the limit (#2316)
+      - name: codeql-caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh scripts/ci/caches.sh codeql

@@ -156,6 +156,22 @@ class ReaderViewModel(
     /** Loads the chapter's pages again, after a failure. */
     fun retry() = loadPages()
 
+    /**
+     * Asks the source for the pages' addresses again, after a page failed: a signed address expires while the pages are still kept. What
+     * cannot be asked (offline, a comic file) leaves the pages as they are.
+     */
+    suspend fun renewPages() {
+        val open = load.value as? ChapterLoad.Ready ?: return
+        val fresh = runCatchingExceptions { series.chapterPages(chapter.source, chapter.itemId, fresh = true) }.getOrElse { e ->
+            println("(tyba.reader) asking for the pages again failed: ${e.errorText()}")
+            return
+        }
+        if (fresh == open.pages) return
+        // why: another page count is another edition of the chapter, which the open screens cannot be laid over
+        if (fresh.images.size != open.pages.images.size) return loadPages()
+        load.update { if (it is ChapterLoad.Ready) it.copy(pages = fresh) else it }
+    }
+
     /** Goes on looking for the previous chapter, past the pages near this one or the page that failed. */
     fun lookPrevious() {
         before?.further()

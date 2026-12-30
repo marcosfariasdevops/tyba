@@ -140,6 +140,8 @@ internal fun LibraryScreen(
     val gate = LocalContentGate.current
     val visible = remember(collection, gate) { collection.shown(gate) }
     val tracked = visible.rows.orEmpty()
+    // why: the saved works as stored, so a library the content gate only hides is not called empty
+    val empty = counts.untouched && collection.rows?.isEmpty() == true && collection.continuing.isEmpty()
     val lists = rememberAllLists(collection, gate)
     val section = state.picked ?: state.start
     val tag = state.tag
@@ -210,7 +212,7 @@ internal fun LibraryScreen(
                     if (pane.twoPane) {
                         LibrarySideList(tracked, counts, lists.orEmpty().size, section, padding, select)
                     } else {
-                        LibraryHome(tracked, counts, lists.orEmpty().size, select) {
+                        LibraryHome(tracked, counts, lists.orEmpty().size, select, firstRun = empty) {
                             val continuing = remember(visible) { visible.continuing.continuing(CollectionFilter(), tracked) }
                             if (continuing.isNotEmpty()) CollectionContinue(continuing, visible, margin, onPlay, tracking::next)
                         }
@@ -252,7 +254,7 @@ internal fun LibraryScreen(
 
                         LibrarySection.TELEGRAM -> TelegramPageScreen(bar.title, tracking::turnSfwOff, width, bar.onBack, onPlay)
 
-                        else -> TrackingScreen(CollectionList(family = shown.family), width, bar, onPlay, viewModel::setTag, startSearch = searchAll, onSearchStarted = { searchAll = false })
+                        else -> TrackingScreen(CollectionList(family = shown.family), width, bar, onPlay, viewModel::setTag, startSearch = searchAll, onSearchStarted = { searchAll = false }, untouched = counts.untouched)
                     }
                 }
             },

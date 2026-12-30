@@ -145,7 +145,7 @@ TYBA_APPIMAGE_DEPS=1 sh scripts/package/appimage.sh tyba.AppImage   # on Ubuntu 
 
 The Flatpak build requires `org.flatpak.Builder`; it installs the `org.gnome.Platform//51` runtime and `org.gnome.Sdk//51` from Flathub. The Windows MSI and the macOS DMG are built on their own OS; Gradle downloads the WiX toolset the MSI needs.
 
-`./gradlew :harness:installDist` builds `tyba-harness`, which records and replays an extension's HTTP traffic and signs a repository's `index.json`.
+`./gradlew :harness:installDist` builds `tyba-harness`, which records and replays an extension's HTTP traffic and WebView pages, and signs a repository's `index.json`.
 
 ## Documentation
 

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuGroup
@@ -501,7 +502,53 @@ fun EmptyState(
     onAction: () -> Unit = {},
     actionIcon: ImageVector? = null,
     title: String? = null,
-) {
+) = EmptyColumn(icon, title, message, modifier) {
+    if (actionLabel != null) {
+        FilledTonalButton(onAction, Modifier.padding(top = Spacing.lg)) { ActionContent(actionLabel, actionIcon) }
+    }
+}
+
+/** A next step an empty screen offers. */
+class EmptyAction(val label: String, val icon: ImageVector? = null, val onClick: () -> Unit)
+
+/** The empty state of a screen nothing was put in yet (docs/ui.md): what is missing, what goes there, and the [primary] and [secondary] next steps. */
+@Composable
+fun EmptyState(icon: ImageVector, title: String, message: String, primary: EmptyAction, secondary: EmptyAction, modifier: Modifier = Modifier) = EmptyColumn(icon, title, message, modifier) { NextSteps(primary, secondary, Modifier.padding(top = Spacing.xl)) }
+
+/** [primary] as a filled button and [secondary] as a text one: side by side from [SideBySideSteps] of room, one under the other below it. */
+@Composable
+fun NextSteps(primary: EmptyAction, secondary: EmptyAction, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val first: @Composable () -> Unit = { Button(primary.onClick, Modifier.heightIn(min = 48.dp)) { ActionContent(primary.label, primary.icon) } }
+        val second: @Composable () -> Unit = { TextButton(secondary.onClick) { ActionContent(secondary.label, secondary.icon) } }
+        if (maxWidth < SideBySideSteps) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                first()
+                second()
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                first()
+                second()
+            }
+        }
+    }
+}
+
+// why: a phone's page and a card in it are narrower, a pane from medium up is wider
+private val SideBySideSteps = 450.dp
+
+@Composable
+private fun ActionContent(label: String, icon: ImageVector?) {
+    if (icon != null) {
+        Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+    }
+    Text(label)
+}
+
+@Composable
+private fun EmptyColumn(icon: ImageVector, title: String?, message: String, modifier: Modifier, actions: @Composable () -> Unit) {
     // why: scrollable so pull-to-refresh still works over an empty screen
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.xxl),
@@ -520,15 +567,7 @@ fun EmptyState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        if (actionLabel != null) {
-            FilledTonalButton(onAction, Modifier.padding(top = Spacing.lg)) {
-                if (actionIcon != null) {
-                    Icon(actionIcon, null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                }
-                Text(actionLabel)
-            }
-        }
+        actions()
     }
 }
 

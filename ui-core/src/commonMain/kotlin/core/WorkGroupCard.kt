@@ -225,11 +225,11 @@ private fun CountToggle(group: WorkGroupUi, translated: Boolean, fraction: Float
             // why: the line stays right under the title, and the rest of the 48dp target is below it, clear of the title and the menu
             .padding(top = 2.dp),
     ) {
-        // why: the count is never cut, so the bar takes no width the line needs
+        // why: the count is never cut, so the bar takes no width the line needs, and the narrowest cover wraps it
         ProgressLine(fraction, whole = true) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (translated) AiMark(Modifier.padding(end = Spacing.xs), spoken = true)
-                Text(listOfNotNull(group.countLine, numbers).joinToString(" · "), Modifier.weight(1f, fill = false), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(group.countLine, numbers).joinToString(" · "), Modifier.weight(1f, fill = false), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (expanded) group.collapseLabel else group.expandLabel, Modifier.size(line), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

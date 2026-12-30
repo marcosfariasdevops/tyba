@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
@@ -22,6 +23,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.ExtensionHealthReposito
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRun
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRunPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.Hint
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.HintsSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
@@ -37,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
@@ -49,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
@@ -58,7 +65,12 @@ import org.koin.dsl.module
  * What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player].
  * The [default] dispatcher runs inline, as Main does in the shots and the journey, so a click shows what it changed without a wait.
  */
-internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
+internal fun desktopTestAppModule(
+    graph: TestGraph,
+    player: PlayerUi,
+    default: CoroutineDispatcher = Dispatchers.Unconfined,
+    extensions: ExtensionRepository = graph.extensions,
+): Module = module {
     // why: included modules load after the outer one, so the graph bindings sit in a module included after uiModule to override its PlayerUi
     includes(
         uiModule,
@@ -66,7 +78,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single<StreamRepository> { graph.streams }
             single<HistoryRepository> { graph.history }
             single<BrowseRepository> { graph.browse }
-            single<ExtensionRepository> { graph.extensions }
+            single<ExtensionRepository> { extensions }
             single<FeedRepository> { graph.feed }
             single<FeedHighlights> { graph.get() }
             single<InboxRepository> { graph.inbox }
@@ -85,10 +97,12 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single<SavedViewRepository> { graph.get() }
             single<BookmarkRepository> { graph.bookmarkRepository }
             single<ExtensionHealthRepository> { graph.get() }
+            single<ExtensionUsageRepository> { graph.get() }
             single<SeriesRepository> { graph.seriesRepository }
             single<PlaylistRepository> { graph.playlistRepository }
             single<TrackingRepository> { graph.tracking }
             single<ArtworkRepository> { graph.artwork }
+            single<UpcomingRepository> { graph.get() }
             single<LocalBookRepository> { graph.localBooks }
             single<QueueRepository> { graph.queueRepository }
             single<io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram> { graph.get() }
@@ -135,10 +149,19 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
     )
 }
 
-/** [App] on an isolated Koin graph of [graph] and [player] (ADR 0002), for the shots and the journey. */
+/**
+ * [App] on an isolated Koin graph of [graph] and [player] (ADR 0002), for the shots and the journey, with the introduction and the
+ * one-time hints seen. A [newUser] gets the introduction and the hints instead.
+ */
 @Composable
-internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null) {
-    val koin = remember(graph, player) { koinApplication { modules(desktopTestAppModule(graph, player)) } }
+internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, newUser: Boolean = false, extensions: ExtensionRepository = graph.extensions) {
+    remember(graph) {
+        runBlocking {
+            graph.prefs.set(FirstRunPref, if (newUser) FirstRun.DUE else FirstRun.SEEN)
+            graph.prefs.set(HintsSeenPref, if (newUser) emptySet() else Hint.entries.toSet())
+        }
+    }
+    val koin = remember(graph, player) { koinApplication { modules(desktopTestAppModule(graph, player, extensions = extensions)) } }
     DisposableEffect(koin) { onDispose { koin.close() } }
     KoinIsolatedContext(koin) { App(desktop = desktop) }
 }
