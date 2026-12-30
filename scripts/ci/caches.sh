@@ -72,6 +72,10 @@ check() {
     done
     printf '%s' "$list" | jq -r 'group_by(.ref) | map({ref: .[0].ref, mb: (map(.size_in_bytes) | add / 1000000 | floor), n: length})
         | sort_by(-.mb)[] | "\(.mb) MB in \(.n) entries: \(.ref)"'
+    # why: a total past the limit says nothing about which writer grew, so dev's entries are listed by key, without their hashes (#2316)
+    printf '%s' "$list" | jq -r 'map(select(.ref == "refs/heads/dev") | .kind = (.key | sub("-[0-9a-f]{16,}.*$"; "")))
+        | group_by(.kind) | map({kind: .[0].kind, mb: (map(.size_in_bytes) | add / 1000000 | floor), n: length})
+        | sort_by(-.mb)[] | "dev: \(.mb) MB in \(.n) entries: \(.kind)"'
     total=$(printf '%s' "$list" | jq 'map(.size_in_bytes) | (add // 0) / 1000000 | floor')
     echo "total: $total MB, limit $limit MB"
     [ "$total" -le "$limit" ] || {
