@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
@@ -132,7 +133,7 @@ internal fun FilmScreen(route: FilmRoute, onPlay: (PlayItem) -> Unit, onOpen: (P
     }
     // why: a film the gate hides has nothing over it either, which would name it
     if (visibility == ContentVisibility.HIDE) return
-    FilmPageDialogs(state, about.identity.title, visibility == ContentVisibility.BLUR, viewModel)
+    FilmPageDialogs(state, about.identity.title, visibility == ContentVisibility.BLUR, viewModel::show, viewModel::save, viewModel::remove)
     if (choosing) SaveToPlaylistScreen(item) { choosing = false }
 }
 
@@ -184,7 +185,7 @@ private fun SimilarWorks(related: List<Item>, state: FilmUiState, layout: GridLa
 
 /** The library editor of the film and the question before it is taken out; [blurred] by the content gate, neither names it. */
 @Composable
-private fun FilmPageDialogs(state: FilmUiState, title: String, blurred: Boolean, viewModel: FilmViewModel) {
+private fun FilmPageDialogs(state: FilmUiState, title: String, blurred: Boolean, onShow: (FilmDialog?) -> Unit, onSave: (TrackedWork) -> Unit, onRemove: () -> Unit) {
     val editing = state.editing ?: return
     val today = remember { Clock.System.todayIn(systemTimeZone()).toString() }
     LibraryDialog(
@@ -192,9 +193,9 @@ private fun FilmPageDialogs(state: FilmUiState, title: String, blurred: Boolean,
         scale = state.scale,
         today = today,
         tags = state.lists,
-        onSave = viewModel::save,
-        onRemove = if (state.work != null) ({ viewModel.show(FilmDialog.REMOVE) }) else null,
-        onDismiss = { viewModel.show(null) },
+        onSave = onSave,
+        onRemove = if (state.work != null) ({ onShow(FilmDialog.REMOVE) }) else null,
+        onDismiss = { onShow(null) },
         masked = blurred,
     )
     if (state.removing) {
@@ -203,8 +204,8 @@ private fun FilmPageDialogs(state: FilmUiState, title: String, blurred: Boolean,
             text = stringResource(Res.string.film_remove_body),
             confirmLabel = stringResource(Res.string.tracking_remove),
             destructive = true,
-            onConfirm = viewModel::remove,
-            onDismiss = { viewModel.show(FilmDialog.EDIT) },
+            onConfirm = onRemove,
+            onDismiss = { onShow(FilmDialog.EDIT) },
         )
     }
 }
