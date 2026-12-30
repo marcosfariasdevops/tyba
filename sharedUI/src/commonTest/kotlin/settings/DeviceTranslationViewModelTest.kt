@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.Buffer
+import okio.IOException
 import okio.Source
 import org.koin.dsl.module
 import kotlin.test.Test
@@ -57,6 +58,10 @@ class DeviceTranslationViewModelTest : UiTest() {
         assertEquals(ModelProblem.MISMATCH, vm.state.first { it != null && it.languages["en"]?.ready == true && !it.picked.running }!!.picked.problem)
         vm.import(files.map(::file))
         assertEquals(DeviceImport(), vm.state.first { it != null && it.picked == DeviceImport() }!!.picked)
+        // one that cannot be read, such as one deleted since it was picked, leaves the others be
+        models.removeAll()
+        vm.import(listOf<suspend () -> Source?> { throw IOException("gone") } + files.map(::file))
+        assertEquals(ModelProblem.STOPPED, vm.state.first { it != null && it.languages["en"]?.ready == true && !it.picked.running }!!.picked.problem)
         shown.cancel()
         graph.stop()
     }

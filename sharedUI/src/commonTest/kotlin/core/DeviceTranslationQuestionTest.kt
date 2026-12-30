@@ -141,6 +141,36 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasContentDescription("First night PT", substring = true), 10_000)
     }
 
+    @Test fun theLanguageNamedHoldsForTheListWhenTheDownloadIsTriedAgain() = runComposeUiTest(420, 2000) {
+        showSeries(graph(language = null, english))
+        pick("Translate with AI")
+        waitFor("What language is this?")
+        onNodeWithTag("device-language-other").performClick()
+        waitForIdle()
+        onNodeWithTag("language-ja").performClick()
+        waitFor("Download 10 MB?")
+        onNode(hasText("Download") and hasClickAction()).performClick()
+        models.fail(japanese, ModelProblem.STOPPED)
+        waitUntilAtLeastOneExists(hasTestTag("translate-action") and hasContentDescription("Not translated, see why"), 5_000)
+        pick("Try again")
+        waitFor("Download 10 MB?")
+        onNode(hasText("Download") and hasClickAction()).performClick()
+        models.arrive(japanese)
+        waitForTitle("Lighthouse PT")
+        waitUntilAtLeastOneExists(hasContentDescription("First night PT", substring = true), 10_000)
+    }
+
+    @Test fun aDownloadThatRunsAlreadyIsNotAskedFor() = runComposeUiTest(420, 2000) {
+        showSeries(graph(language = "ja", english))
+        waitForTitle("Lighthouse")
+        models.download(japanese)
+        pick("Translate with AI")
+        waitUntilAtLeastOneExists(hasTestTag("translate-action") and hasContentDescription("Translating, options"), 5_000)
+        onAllNodes(hasText("Download 10 MB?")).assertCountEquals(0)
+        models.arrive(japanese)
+        waitForTitle("Lighthouse PT")
+    }
+
     @Test fun theTranslationNamesThisDevice() = runComposeUiTest(420, 2000) {
         showSeries(graph(language = "en", english))
         waitForTitle("Lighthouse PT")

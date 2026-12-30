@@ -215,6 +215,53 @@ class TranslateOnDeviceTest {
         end(graph)
     }
 
+    @Test fun aTranslationIsMadeAgainOnceItsFilesAreBack() = runTest {
+        val graph = graph()
+        show(graph, "1")
+        val first = assertNotNull(graph.await("1", FieldStatus.DONE).entry)
+        translator.reply = { text, _ -> "$text again" }
+        models.remove("en")
+        val lacking = assertNotNull(graph.fields.state(title("1")).first { it?.need != null })
+        assertEquals(DeviceNeed.FILES to "Title 1 pt-BR", lacking.need to lacking.shown)
+        // its files alone change nothing: nobody asked for it again
+        models.arrive(english)
+        assertEquals(first, assertNotNull(graph.fields.state(title("1")).first { it?.need == null }).entry)
+        models.remove("en")
+        graph.fields.state(title("1")).first { it?.need != null }
+        models.download(english)
+        graph.fields.translate(title("1"), "Title 1")
+        // the old one stays on screen meanwhile, also when the download fails
+        assertEquals("Title 1 pt-BR", graph.await("1", FieldStatus.RUNNING).shown)
+        models.fail(english, ModelProblem.STOPPED)
+        val failed = graph.await("1", FieldStatus.DONE)
+        assertEquals(listOf(TranslationFailure.NOT_DOWNLOADED, DeviceNeed.FILES, "Title 1 pt-BR"), listOf(failed.failure, failed.need, failed.shown))
+        models.download(english)
+        graph.fields.translate(title("1"), "Title 1")
+        graph.await("1", FieldStatus.RUNNING)
+        models.arrive(english)
+        assertEquals("Title 1 again", graph.await("1", FieldStatus.DONE).shown)
+        advanceTimeBy(5.seconds)
+        assertEquals(listOf("Title 1", "Title 1"), translator.texts)
+        end(graph)
+    }
+
+    @Test fun whatAServerTranslatedFromNoStatedLanguageAsksForItToBeMadeAgainHere() = runTest {
+        val graph = graph()
+        val providers = graph.get<TranslationProviders>()
+        providers.save(ProviderDraft(name = "Home", baseUrl = "http://127.0.0.1:11434/v1", model = "m1"))
+        providers.use(providers.saved.first().last().id)
+        show(graph, "1", language = null)
+        graph.await("1", FieldStatus.OFFERED)
+        graph.fields.translate(title("1"), "Title 1")
+        assertNull(graph.await("1", FieldStatus.DONE).need)
+        providers.use(DEVICE_PROVIDER)
+        assertEquals("from the server", graph.fields.state(title("1")).first { it?.need == DeviceNeed.LANGUAGE }?.shown)
+        graph.fields.translate(title("1"), "Title 1", from = "en")
+        val again = assertNotNull(graph.fields.state(title("1")).first { it?.shown == "Title 1 pt-BR" && it.status == FieldStatus.DONE })
+        assertEquals("en" to null, again.language to again.need)
+        end(graph)
+    }
+
     @Test fun aLanguageNoModelReadsIsNotOffered() = runTest {
         val graph = graph()
         show(graph, "1", language = "tlh")
@@ -303,7 +350,7 @@ class TranslateOnDeviceTest {
         translator.available = false
         show(graph, "1")
         assertNull(graph.fields.stateNow(title("1")))
-        assertEquals("", graph.fields.providerName())
+        assertEquals("" to null, graph.fields.providerName() to graph.fields.providerId())
         end(graph)
     }
 }
