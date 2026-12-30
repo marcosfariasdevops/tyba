@@ -1,0 +1,85 @@
+# features/library.md and docs/backup.md: the files of other apps, one of each kind, imported into a new library from Settings > Backup.
+# The files are made up (harness/fixtures/imports). Each preview is imported and its report closed before the next one.
+seed empty
+
+settings Devices, sync & backup
+click Backup
+
+pick podcasts.opml
+nth 2 Choose file
+wait 1000
+shot opml-preview
+tag foreign-import-go
+wait 1000
+shot opml-report
+tag foreign-import-done
+
+pick takeout.json
+nth 2 Choose file
+wait 1000
+shot youtube-preview
+tag foreign-import-go
+wait 1000
+shot youtube-report
+tag foreign-import-done
+
+pick newpipe.json
+nth 2 Choose file
+wait 1000
+shot newpipe-preview
+tag foreign-import-go
+wait 1000
+shot newpipe-report
+tag foreign-import-done
+
+pick freetube.db
+nth 2 Choose file
+wait 1000
+shot freetube-preview
+tag foreign-import-go
+wait 1000
+shot freetube-report
+tag foreign-import-done
+
+pick libretube.json
+nth 2 Choose file
+wait 1000
+shot libretube-preview
+tag foreign-import-go
+wait 1000
+shot libretube-report
+tag foreign-import-done
+
+pick antennapod.sql
+nth 2 Choose file
+wait 1000
+shot antennapod-preview
+tag foreign-import-go
+wait 1000
+shot antennapod-report
+tag foreign-import-done
+
+pick animelist.xml
+nth 2 Choose file
+wait 1000
+shot myanimelist-preview
+tag foreign-import-go
+wait 1000
+shot myanimelist-report
+tag foreign-import-done
+
+pick mihon.tachibk
+nth 2 Choose file
+wait 1000
+shot mihon-mapping
+tag mihon-import
+wait 1000
+shot mihon-result
+
+pick kotatsu
+nth 2 Choose file
+wait 1000
+shot kotatsu-mapping
+tag mihon-import
+wait 1000
+shot kotatsu-result

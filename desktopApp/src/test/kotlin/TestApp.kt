@@ -5,6 +5,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignImports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.TrackerLists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
@@ -102,6 +104,8 @@ internal fun desktopTestAppModule(
             single<PlaylistRepository> { graph.playlistRepository }
             single<TrackingRepository> { graph.tracking }
             single<ToLinkRepository> { graph.get() }
+            single<ForeignImports> { graph.get() }
+            single<TrackerLists> { graph.get() }
             single<ArtworkRepository> { graph.artwork }
             single<UpcomingRepository> { graph.get() }
             single<LocalBookRepository> { graph.localBooks }

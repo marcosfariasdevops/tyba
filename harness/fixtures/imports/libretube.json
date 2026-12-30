@@ -1,0 +1,31 @@
+{
+  "watchHistory": [
+    {
+      "videoId": "ccccccccccc",
+      "title": "Sails, explained",
+      "uploader": "Harbour Works",
+      "uploaderUrl": "/channel/UCharbourworks",
+      "duration": 120
+    }
+  ],
+  "localPlaylists": [
+    {
+      "playlist": {
+        "id": 1,
+        "name": "Sailing",
+        "thumbnailUrl": ""
+      },
+      "videos": [
+        {
+          "id": 1,
+          "playlistId": 1,
+          "videoId": "ccccccccccc",
+          "title": "Sails, explained",
+          "uploader": "Harbour Works",
+          "uploaderUrl": "/channel/UCharbourworks",
+          "duration": 120
+        }
+      ]
+    }
+  ]
+}

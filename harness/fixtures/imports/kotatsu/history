@@ -1,0 +1,15 @@
+[
+  {
+    "manga_id": 1,
+    "created_at": 1,
+    "updated_at": 2,
+    "chapter_id": -8123,
+    "page": 4,
+    "scroll": 0.0,
+    "percent": 0.25,
+    "chapters": 10,
+    "manga": {
+      "id": 1
+    }
+  }
+]
