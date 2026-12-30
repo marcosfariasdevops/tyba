@@ -40,15 +40,16 @@ public class SpeechSmoke {
 
             float[] samples = samples(models.resolve("english.pcm"));
             long start = System.nanoTime();
-            boolean guessed = false;
+            boolean wrote = false;
             for (int from = 0; from < samples.length; from += 800) {
                 check(recognizer.hear(session, Arrays.copyOfRange(samples, from, Math.min(from + 800, samples.length))), "the session failed");
-                guessed |= recognizer.text(session, false).length > 0;
+                // why: on a slow device the text may come only at the pauses, already final
+                wrote |= recognizer.text(session, false).length > 0 || recognizer.text(session, true).length > 0;
             }
             check(recognizer.finish(session), "the session did not finish");
             String said = new String(recognizer.text(session, true), StandardCharsets.UTF_8);
             System.out.println(said + " (" + samples.length / 16 + " ms of sound in " + (System.nanoTime() - start) / 1_000_000 + " ms)");
-            check(guessed, "no text while the person speaks");
+            check(wrote, "no text while the person speaks");
             check(said.contains("what you can do for your country"), "not what the recording says");
             check(recognizer.text(session, false).length == 0, "text that is not final after the end");
             recognizer.close(session);

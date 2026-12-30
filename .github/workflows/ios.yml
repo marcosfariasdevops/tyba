@@ -18,6 +18,7 @@ on:
       - '*/src/skiaMain/**'
       - 'scripts/ios/**'
       - 'scripts/package/device-library.sh'
+      - 'sharedLogic/device-libraries/**'
       - 'sharedLogic/speech/**'
       - 'sharedLogic/translation/**'
       - '.github/workflows/ios.yml'

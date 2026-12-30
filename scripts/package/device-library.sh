@@ -2,17 +2,18 @@
 # Builds a library that works on the device alone, for one target, from source: a project at its pinned commit behind the app's own calls.
 #   translation   TinyTranslate, behind sharedLogic/translation (docs/translation.md)
 #   speech        TinyASR, behind sharedLogic/speech (docs/speech-recognition.md)
+#   device        both in one, for iOS (sharedLogic/device-libraries)
 # Gradle runs it for the desktop package and the APK, and an Xcode build phase for the iOS app. Needs git, cargo (https://rustup.rs, which also
 # installs the compiler version and the targets the crate names) and, for Android, the NDK in ANDROID_NDK_HOME or in the SDK's ndk folder.
 # Usage: sh scripts/package/device-library.sh <library> desktop <out dir>    libtyba<library>.so, .dylib or tyba<library>.dll of this machine
 #        ... <library> android <out dir>                    <abi>/libtyba<library>.so for the four ABIs
-#        ... <library> iphoneos|iphonesimulator <out dir>   libtyba<library>.a and its header
+#        ... device iphoneos|iphonesimulator <out dir>      libtybadevice.a and the headers of both
 #        ... <library> check <folder> [<models>]            loads the desktop library somewhere in the folder into Java, and works with it when
 #                                                           the model files are given
 #        ... <library> source                               only fetches the project, for a cargo command run by hand
 #        ... <library> models <out dir>                     the files the tests work with (55 MB for translation, 40 MB for speech)
 set -eu
-usage="usage: device-library.sh translation|speech desktop|android|iphoneos|iphonesimulator|models <out dir> | check <folder> [<models>] | source"
+usage="usage: device-library.sh translation|speech desktop|android|models <out dir> | check <folder> [<models>] | source, or device iphoneos|iphonesimulator <out dir>"
 library=${1:-}
 kind=${2:-}
 case $library in
@@ -26,15 +27,21 @@ case $library in
         commit=c2e03f26442ab2e4b9e14c3919a85eede2f86d84
         smoke=io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.SpeechSmoke
         ;;
+    device) ;;
     *) echo "$usage" >&2; exit 2 ;;
+esac
+case $library:$kind in
+    device:iphoneos | device:iphonesimulator) ;;
+    device:* | *:iphoneos | *:iphonesimulator) echo "$usage" >&2; exit 2 ;;
 esac
 min_sdk=29
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 crate=$root/sharedLogic/$library
+[ "$library" != device ] || crate=$root/sharedLogic/device-libraries
 name=tyba$library
 work=$root/build/$library
-upstream=$work/$project
+upstream=$work/${project:-}
 # why: Xcode gives its build phases a PATH without the place rustup installs in
 PATH=$PATH:$HOME/.cargo/bin:/opt/homebrew/bin
 
@@ -69,7 +76,10 @@ checkout() { # <folder> <GitHub repository> <commit> <path>...
     git -C "$into" -c advice.detachedHead=false checkout -q FETCH_HEAD
 }
 
-if ! fetched; then
+if [ "$library" = device ]; then
+    mkdir -p "$work"
+    for one in translation speech; do sh "$root/scripts/package/device-library.sh" "$one" source; done
+elif ! fetched; then
     mkdir -p "$work"
     fresh=$(mktemp -d "$work/fetch.XXXXXX")
     trap 'rm -rf "$fresh"' EXIT
@@ -144,12 +154,12 @@ ABIS
         # why: libdovi in libmpv's build brings a Rust standard library of its own, and both export the same symbols. As one object that shows only
         # the app's calls, ours meets nobody else's
         set --
-        for call in $(sed -n "s/.*[ *]\\(tyba_${library}_[a-z_]*\\)(.*/\\1/p" "$crate/include/$name.h"); do set -- "$@" "-Wl,-u,_$call" "-Wl,-exported_symbol,_$call"; done
+        for call in $(sed -n 's/.*[ *]\(tyba_[a-z_]*\)(.*/\1/p' "$root"/sharedLogic/*/include/tyba*.h); do set -- "$@" "-Wl,-u,_$call" "-Wl,-exported_symbol,_$call"; done
         xcrun --sdk "$kind" clang -target "$clang" -r -nostdlib "$@" -o "$work/$kind/$name.o" "$work/$kind/whole.a"
         rm -f "$out/lib$name.a"
         xcrun libtool -static -o "$out/lib$name.a" "$work/$kind/$name.o"
         mkdir -p "$out/include"
-        cp "$crate/include/$name.h" "$out/include/"
+        cp "$root"/sharedLogic/*/include/tyba*.h "$out/include/"
         ;;
     models)
         fresh=$(mktemp -d "$work/fetch.XXXXXX")

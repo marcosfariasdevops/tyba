@@ -1,15 +1,11 @@
 # The translation library of the app (docs/translation.md): TinyTranslate behind the few calls the app makes, for JNI and for Swift.
-# scripts/package/device-library.sh builds it and fetches the pinned TinyTranslate it reads from build/.
+# scripts/package/device-library.sh builds it, as a cdylib for the JVM and Android and inside sharedLogic/device-libraries for iOS, and fetches the pinned TinyTranslate it reads from build/.
 [package]
 name = "tybatranslation"
 version = "0.0.0"
 edition = "2021"
 license = "GPL-3.0-only"
 publish = false
-
-[lib]
-# why: cdylib for the JVM and Android, staticlib for iOS, and lib for the tests; the script asks for the one it needs
-crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
 tinytranslate = { path = "../../build/translation/tinytranslate" }

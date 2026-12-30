@@ -39,7 +39,7 @@ flowchart LR
 |---|---|---|
 | Android | `:androidApp:translationLibrary`, when an APK is built | `lib/<abi>` of the APK, for the four ABIs |
 | Linux, Windows, macOS | `:desktopApp:translationLibrary`, when a package is built or `:desktopApp:run` starts | the app resources, for the machine that builds |
-| iOS | a build phase of `iosApp/Tyba.xcodeproj` | linked into the app |
+| iOS | a build phase of `iosApp/Tyba.xcodeproj` | linked into the app, in one library with [speech recognition](speech-recognition.md#building-it) |
 
 - Compiling and testing the app need neither Rust nor the NDK. The hot run and the tests have no library, so there `available` is false.
 - `.github/workflows/device-libraries.yml` builds both libraries for every platform when one changes, and translates a sentence with real model files on each one: on the five desktop runners, on an Android emulator for each ABI and on an iOS simulator. The same workflow runs `JniTinyTranslateTest`, which the gate skips.

@@ -198,7 +198,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Builds the libraries of translation (docs/translation.md) and speech recognition (docs/speech-recognition.md) the app links with for this SDK and puts their licences into the app\nset -e\nfor library in translation speech; do\n    sh \"$SRCROOT/../scripts/package/device-library.sh\" \"$library\" \"$PLATFORM_NAME\" \"$SRCROOT/build/$library/$PLATFORM_NAME\"\ndone\nresources=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nmkdir -p \"$resources\"\ncp \"$SRCROOT/../docs/licenses/tinytranslate.txt\" \"$SRCROOT/../docs/licenses/tinyasr.txt\" \"$resources/\"\n";
+			shellScript = "# Builds the libraries of translation (docs/translation.md) and speech recognition (docs/speech-recognition.md) the app links with for this SDK and puts their licences into the app\nset -e\nsh \"$SRCROOT/../scripts/package/device-library.sh\" device \"$PLATFORM_NAME\" \"$SRCROOT/build/device/$PLATFORM_NAME\"\nresources=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nmkdir -p \"$resources\"\ncp \"$SRCROOT/../docs/licenses/tinytranslate.txt\" \"$SRCROOT/../docs/licenses/tinyasr.txt\" \"$resources/\"\n";
 		};
 		7B0000000000000000000031 /* TybaKit */ = {
 			isa = PBXShellScriptBuildPhase;
