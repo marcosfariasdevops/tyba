@@ -57,6 +57,8 @@
     <string name="ai_choose_each">各类文本</string>
     <string name="ai_choose_who">由谁翻译</string>
     <string name="ai_choose_when">何时翻译</string>
+    <string name="ai_choose_who_when">由谁翻译、何时翻译</string>
+    <string name="ai_choose_only_asked">仅在你要求时</string>
     <string name="ai_choose_names">名称常常会译错</string>
     <string name="ai_choose_nobody">不翻译</string>
     <string name="ai_choose_nobody_hint">保留来源的原文</string>
