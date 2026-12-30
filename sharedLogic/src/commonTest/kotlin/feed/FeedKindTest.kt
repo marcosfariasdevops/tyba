@@ -78,6 +78,7 @@ class FeedKindTest {
             assertTrue(media(type, entry = entry).isSeriesMedia(SubscriptionKind.CHANNEL), "$type with an entry")
             assertTrue(media(type, kind = ItemKind.SERIES).isSeriesMedia(null), "$type that is a series")
             assertTrue(media(type).isSeriesMedia(SubscriptionKind.SERIES), "$type of a followed series")
+            assertFalse(media(type, kind = ItemKind.WORK).isSeriesMedia(null), "$type that is a whole work")
             assertFalse(media(type, title = "The Series S01E02 Episode 2").isSeriesMedia(SubscriptionKind.CHANNEL), "$type with an episode's title")
         }
         for (type in ContentType.entries - ContentType.VIDEO - ContentType.LIVE) assertFalse(media(type, entry = entry).isSeriesMedia(SubscriptionKind.SERIES), type.name)

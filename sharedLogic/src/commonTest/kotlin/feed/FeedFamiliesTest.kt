@@ -105,6 +105,7 @@ class FeedFamiliesTest {
                 item("followed", "show", ContentType.VIDEO),
                 item("followed-live", "show", ContentType.LIVE),
                 item("titled", "channel", ContentType.VIDEO).copy(title = "Great Series S01E02"),
+                item("film", "channel", ContentType.VIDEO, kind = ItemKind.WORK),
                 item("live", "channel", ContentType.LIVE),
                 item("chapter", "comic", ContentType.COMIC, entry = episode("comic", 1)),
             ),
@@ -113,10 +114,10 @@ class FeedFamiliesTest {
         suspend fun ids(filter: FeedFilter) = lib.recent(filter).map { it.itemId }.toSet()
 
         assertEquals(series, ids(FeedFilter(series = true)))
-        assertEquals(setOf("titled", "live"), ids(FeedFilter().withMedia(FeedKind.VIDEOS)))
-        assertEquals(setOf("titled"), ids(FeedFilter(types = setOf(ContentType.VIDEO))))
+        assertEquals(setOf("titled", "film", "live"), ids(FeedFilter().withMedia(FeedKind.VIDEOS)))
+        assertEquals(setOf("titled", "film"), ids(FeedFilter(types = setOf(ContentType.VIDEO))))
         assertEquals(series + "chapter", ids(FeedFilter(types = setOf(ContentType.COMIC), series = true)))
-        assertEquals(setOf("titled", "live", "chapter"), ids(FeedFilter(excludedSeries = true)))
+        assertEquals(setOf("titled", "film", "live", "chapter"), ids(FeedFilter(excludedSeries = true)))
         assertEquals(emptySet(), ids(FeedFilter(series = true, excludedSeries = true)))
         assertEquals(series + "live" + "chapter", ids(FeedFilter(excludedTypes = setOf(ContentType.VIDEO))))
         for (filter in listOf(FeedFilter(series = true), FeedFilter(excludedSeries = true), FeedFilter(excludedTypes = setOf(ContentType.VIDEO)))) {
