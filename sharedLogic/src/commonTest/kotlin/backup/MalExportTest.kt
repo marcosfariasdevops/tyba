@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
@@ -84,7 +85,6 @@ class MalExportTest {
                 <my_score>9</my_score>
                 <my_status>Completed</my_status>
                 <my_times_watched>2</my_times_watched>
-                <my_rewatching>0</my_rewatching>
                 <update_on_import>1</update_on_import>
               </anime>
             </myanimelist>
@@ -113,13 +113,8 @@ class MalExportTest {
               <manga>
                 <manga_mangadb_id>2</manga_mangadb_id>
                 <manga_title><![CDATA[Comic]]></manga_title>
-                <manga_chapters>0</manga_chapters>
                 <my_read_chapters>3</my_read_chapters>
-                <my_start_date>0000-00-00</my_start_date>
-                <my_finish_date>0000-00-00</my_finish_date>
-                <my_score>0</my_score>
                 <my_status>Plan to Read</my_status>
-                <my_times_read>0</my_times_read>
                 <update_on_import>1</update_on_import>
               </manga>
             </myanimelist>
@@ -138,14 +133,14 @@ class MalExportTest {
         }
         val anime = l.backup.exportMal(comics = false)
         assertEquals(listOf("Watching", "Plan to Watch", "Completed", "On-Hold", "Dropped", "Watching"), anime.entries("my_status"))
-        assertEquals(listOf("0", "0", "0", "0", "0", "1"), anime.entries("my_rewatching"))
+        assertEquals(listOf("1"), anime.entries("my_rewatching"), "no flag is written that would clear one")
         assertEquals(listOf("Reading", "Plan to Read", "Completed", "On-Hold", "Dropped", "Reading"), l.backup.exportMal(comics = true).entries("my_status"))
     }
 
-    @Test fun aScoreGoesToTenPointsAndNeverBecomesNoScore() = runTest {
+    @Test fun aScoreGoesToTenPointsAndNoScoreIsNotWritten() = runTest {
         val l = graph()
         listOf(null, 0, 1, 44, 45, 100).forEachIndexed { i, score -> l.save(work("v$i", "Video $i").copy(score = score), mal = "${i + 1}") }
-        assertEquals(listOf("0", "0", "1", "4", "5", "10"), l.backup.exportMal(comics = false).entries("my_score"))
+        assertEquals(listOf("1", "4", "5", "10"), l.backup.exportMal(comics = false).entries("my_score"))
     }
 
     @Test fun aTitleAndADateAreWrittenSoTheFileStaysXml() = runTest {
@@ -153,7 +148,43 @@ class MalExportTest {
         l.save(work("v", "A <B> & ]]> C\u0001").copy(startedOn = "soon", finishedOn = "2024-13-40"), mal = "1")
         val export = l.backup.exportMal(comics = false)
         assertEquals("<![CDATA[A <B> & ]]]]><![CDATA[> C]]>", export.one("series_title"))
-        assertEquals("0000-00-00" to "0000-00-00", export.one("my_start_date") to export.one("my_finish_date"))
+        assertTrue(export.entries("my_start_date").isEmpty() && export.entries("my_finish_date").isEmpty())
+    }
+
+    @Test fun aWorkWithNothingTrackedChangesNothingOnTheAccount() = runTest {
+        val l = graph()
+        l.save(work("a", "A", status = TrackStatus.PLANNED), mal = "1")
+        l.save(work("b", "B"), mal = "2")
+        l.save(work("c", "C", status = TrackStatus.PLANNED).copy(score = 80), mal = "3")
+        l.save(work("d", "D", status = TrackStatus.COMPLETED), mal = "4")
+        l.save(work("e", "E").copy(progress = 1), mal = "5")
+        l.save(work("f", "F", status = TrackStatus.DROPPED), mal = "6")
+        val export = l.backup.exportMal(comics = false)
+        assertEquals(listOf("0", "0", "0", "1", "1", "1"), export.entries("update_on_import"))
+        assertEquals(listOf("1"), export.entries("my_watched_episodes"), "a count of nothing is not written")
+    }
+
+    private fun record(id: String, remoteId: String) = TrackerRecord(SOURCE, id, "mal", remoteId, null, "", "", status = 2, score = 7.0, chaptersRead = 12.0, totalChapters = 24, startedOn = "2023-01-02", finishedOn = "2023-02-03", updatedAtMillis = 1)
+
+    @Test fun theRecordAnImportBroughtFillsWhatTheWorkLacks() = runTest {
+        val l = graph()
+        l.save(work("a", "A", status = TrackStatus.PLANNED), mal = "1")
+        l.save(work("b", "B").copy(score = 90, progress = 20, startedOn = "2024-05-06"), mal = "2")
+        l.save(work("c", "C", status = TrackStatus.PLANNED), mal = "3")
+        l.db.trackerRecords().upsertAll(listOf(record("a", "1"), record("b", "2"), record("c", "99")))
+        val export = l.backup.exportMal(comics = false)
+        assertEquals(listOf("12", "20"), export.entries("my_watched_episodes"))
+        assertEquals(listOf("7", "9"), export.entries("my_score"))
+        assertEquals(listOf("2023-01-02", "2024-05-06"), export.entries("my_start_date"))
+        assertEquals(listOf("2023-02-03", "2023-02-03"), export.entries("my_finish_date"))
+        assertEquals(listOf("1", "1", "0"), export.entries("update_on_import"), "a record of another title says nothing")
+    }
+
+    @Test fun aFilmIsNotListedAsLeftOut() = runTest {
+        val l = graph()
+        l.save(work("tyba.film:x", "A film"))
+        l.save(work("s", "A series"))
+        assertEquals(listOf("A series"), l.backup.exportMal(comics = false).notExported.map { it.title })
     }
 
     @Test fun aWorkWithoutAMalIdIsListedWithWhy() = runTest {
