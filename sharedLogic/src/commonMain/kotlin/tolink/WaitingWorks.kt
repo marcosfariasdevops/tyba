@@ -95,7 +95,7 @@ internal suspend fun addWaiting(db: TybaDatabase, works: List<NewWaiting>, now: 
         val old = byId[new.id] ?: row.keys().firstNotNullOfOrNull { byRef[it] }?.let(byId::get)
         val here = if (old == null) emptyList() else db.pendingProgress().forWork(WAITING_SOURCE, old.id)
         val marks = work.marks.map { it.copy(source = WAITING_SOURCE, seriesId = old?.id ?: row.id) }.newBeside(here, work.type.readable)
-        val next = old?.filledFrom(row)?.countedWith(here, marks) ?: row
+        val next = old?.filledFrom(row)?.countedWith(here, marks, work.progress) ?: row
         keep(if (old != null && next != old) next.copy(updatedAtMillis = now) else next)
         // why: the one begun would take the entry from the one that finished it
         db.pendingProgress().delete(here.begunIn(marks, work.type.readable).toList())
@@ -115,11 +115,13 @@ private fun List<PendingProgress>.newBeside(here: List<PendingProgress>, readabl
 /** The marks of entries only begun here that [finishing] has finished. */
 private fun List<PendingProgress>.begunIn(finishing: List<PendingProgress>, readable: Boolean): Set<PendingProgress> = filter { !it.finished }.let { begun -> begun.toSet() - begun.notAmong(finishing.finishedPlaces(), readable).toSet() }
 
-private fun PendingWork.countedWith(here: List<PendingProgress>, marks: List<PendingProgress>) = copy(progress = maxOf(progress, (here + marks).filter { it.finished }.distinctBy { it.chapterUrl }.size))
+private fun PendingWork.countedWith(here: List<PendingProgress>, marks: List<PendingProgress>, counted: Int) = copy(progress = maxOf(progress, counted, (here + marks).finishedLinks()))
+
+private fun List<PendingProgress>.finishedLinks(): Int = filter { it.finished }.distinctBy { it.chapterUrl }.size
 
 private fun NewWaiting.toRow(work: ImportedWork, now: Long) = PendingWork(
     id = id, app = app, type = work.type, title = work.title, link = link, poster = work.poster, externalIds = idsText(work.ids), status = work.status, score = work.score,
-    progress = maxOf(work.progress, work.marks.count { it.finished }), total = work.total, repeats = work.repeats, startedOn = work.startedOn, finishedOn = work.finishedOn,
+    progress = maxOf(work.progress, work.marks.finishedLinks()), total = work.total, repeats = work.repeats, startedOn = work.startedOn, finishedOn = work.finishedOn,
     notes = work.notes, tags = tagsText(work.tags.distinct().sortedBy { it.lowercase() }), addedAtMillis = now, updatedAtMillis = now,
 )
 
@@ -164,14 +166,22 @@ internal suspend fun putBackOnList(db: TybaDatabase, rows: List<WaitingRows>) {
  * that only counts the entries. A series of the other kind, watched and not read or the other way round, takes neither the marks nor the ids, which are of another thing there.
  */
 internal fun WaitingRows.importedAs(target: LinkTarget, progress: Int, now: Long): ImportedWork {
-    val same = target.type.readable == work.type.readable
+    val readable = target.type.readable
+    val same = readable == work.type.readable
     val counted = (progress + 1..minOf(work.progress, MAX_MARKS)).map { n ->
         PendingProgress(WAITING_SOURCE, work.id, placeLink(n), n.toDouble(), "", finished = true, page = 0, addedAtMillis = now)
     }
     return ImportedWork(
         target.type, target.title, target.url, target.poster ?: work.poster, work.status, work.score, work.tags.lines().filter { it.isNotBlank() }, work.startedOn, work.finishedOn, now,
         total = target.entries ?: work.total.takeIf { same }, repeats = work.repeats, notes = work.notes,
-        marks = if (same) marks.ifEmpty { counted } else emptyList(),
+        marks = when {
+            !same -> emptyList()
+
+            // why: a work of two files can have marks from one and a count from the other that goes further
+            work.progress > marks.finishedLinks() -> marks - marks.begunIn(counted, readable) + counted.notAmong(marks.finishedPlaces(), readable)
+
+            else -> marks
+        },
         ids = if (same) work.ids else emptyMap(),
         records = if (same) records else emptyList(),
     )
