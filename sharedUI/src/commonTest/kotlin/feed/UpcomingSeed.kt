@@ -33,6 +33,9 @@ internal class UpcomingSeed(private val graph: TestGraph, private val now: Long)
 
     fun ahead(days: Int): LocalDate = today.plus(days, DateTimeUnit.DAY)
 
+    /** [millisAt] for a release that came out: never after [now], so one of today is out whatever the time of the run. */
+    private fun outAt(date: LocalDate, hour: Int = 12): Long = minOf(millisAt(date, hour), now)
+
     private suspend fun store(follow: Subscription, items: List<FeedItem>) {
         graph.db.subscriptions().upsert(follow)
         graph.db.feed().upsertAll(items)
@@ -44,25 +47,22 @@ internal class UpcomingSeed(private val graph: TestGraph, private val now: Long)
         publishedAtMillis = at, fetchedAtMillis = minOf(at, now), entry = entry, contentRating = rating,
     )
 
-    // why: an upload of today is dated at noon or 9, which early in the day has not happened yet
-    private fun uploaded(daysAgo: Int, hour: Int = 12): Long = minOf(millisAt(ago(daysAgo), hour), now)
-
     /** A comic with four chapters 30 days apart, the last one [last] days ago: the next is 30 days after it. */
     suspend fun monthly(id: String = "monthly", name: String = "Lantern Street", last: Int = 10, rating: ContentRating? = null, type: ContentType = ContentType.COMIC) {
         val follow = Subscription(UPCOMING_SOURCE, id, name, kind = SubscriptionKind.SERIES, family = type.name)
-        store(follow, (1..4).map { item("$id$it", follow, type, "Part $it", uploaded(last + 30 * (4 - it)), EntryRef(id, name, "s", null, it.toDouble()), rating) })
+        store(follow, (1..4).map { item("$id$it", follow, type, "Part $it", outAt(ago(last + 30 * (4 - it))), EntryRef(id, name, "s", null, it.toDouble()), rating) })
     }
 
     /** A channel that uploaded a video at noon every seventh day, the last one [last] days ago. */
     suspend fun weekly(id: String = "weekly", name: String = "Slow Code", last: Int = 5) {
         val follow = Subscription(UPCOMING_SOURCE, id, name)
-        store(follow, (0..5).map { item("$id$it", follow, ContentType.VIDEO, "Video $it", uploaded(last + 7 * it)) })
+        store(follow, (0..5).map { item("$id$it", follow, ContentType.VIDEO, "Video $it", outAt(ago(last + 7 * it))) })
     }
 
     /** A channel that uploaded at 9 on each of the last 20 days, and today too when [out], but never on a [free] weekday. */
     suspend fun daily(id: String = "daily", name: String = "Night Desk", out: Boolean = false, free: DayOfWeek? = null) {
         val follow = Subscription(UPCOMING_SOURCE, id, name)
-        store(follow, ((if (out) 0 else 1)..20).filter { ago(it).dayOfWeek != free }.map { item("$id$it", follow, ContentType.VIDEO, "News $it", uploaded(it, 9)) })
+        store(follow, ((if (out) 0 else 1)..20).filter { ago(it).dayOfWeek != free }.map { item("$id$it", follow, ContentType.VIDEO, "News $it", outAt(ago(it), 9)) })
     }
 
     /** A channel whose source announced a video for 21:00, [days] from now. */
