@@ -62,7 +62,7 @@ class SourceConventionsTest {
     // why: a file of a platform source set says which one in its name, so it never clashes with the common file of its package (both
     // would be the JVM class XKt) and a search or a stack trace shows the platform
     @Test fun platformFilesOfTheSharedModulesNameTheirPlatform() {
-        val shared = Regex("""/(?:sharedLogic|sharedUI|ui-core|feature-[a-z]+|extension-api)/src/(androidMain|iosMain|jvmMain|jvmSharedMain|skiaMain)/""")
+        val shared = Regex("""/(?:sharedLogic|sharedUI|ui-core|feature-[a-z]+|extension-api)/src/(androidMain|iosMain|jvmMain|jvmSharedMain|nonWebMain|skiaMain)/""")
         val files = project.files.mapNotNull { f -> shared.find(f.path)?.let { f to ".${it.groupValues[1].removeSuffix("Main")}" } }
         assertTrue(files.size > 100, "found only ${files.size} platform files: is the source path right?")
         val found = files.filter { (f, suffix) -> !f.name.endsWith(suffix) }.map { (f, suffix) -> "${f.path.substringAfterLast("/src/")} needs $suffix.kt" }

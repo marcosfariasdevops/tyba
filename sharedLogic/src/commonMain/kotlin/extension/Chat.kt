@@ -2,8 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
@@ -12,17 +10,11 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.produce
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
-import kotlin.time.Clock
 
 public class ChatUrlRejected(message: String) : ExtensionRejected(message)
 
@@ -78,11 +70,17 @@ public class KtorChatConnector(client: () -> HttpClient) : ChatConnector {
 }
 
 public const val CHAT_BATCH_MILLIS: Long = 250
+
 public const val CHAT_BATCH_MAX: Int = 100
+
 public const val CHAT_BUFFER: Int = 500
+
 public val CHAT_BACKOFF_MILLIS: List<Long> = listOf(1_000, 2_000, 5_000, 10_000, 30_000)
+
 public const val CHAT_MAX_FAILURES: Int = 8
+
 public const val CHAT_STABLE_MILLIS: Long = 30_000
+
 private const val CHAT_PING_INTERVAL_MILLIS = 20_000L
 
 /** Waits for one frame, then takes more for up to [windowMillis] or until [max] frames. Null when the channel closed before any frame. */
@@ -109,66 +107,6 @@ public sealed interface ChatEvent {
 
     /** The extension declares chat but has it switched off: no socket, no retry. */
     public data class Unavailable(val reason: String) : ChatEvent
-}
-
-/**
- * Runs chat for [itemId] on [rt] until cancelled or [ChatEvent.Failed]. Does not close [rt].
- * The failure count resets only when a connection stayed open at least [stableMillis] by the clock [now], so a server that sends one frame and closes does not loop forever.
- */
-public fun chatSession(
-    rt: QuickJsRuntime,
-    itemId: String,
-    connector: ChatConnector,
-    backoffMillis: List<Long> = CHAT_BACKOFF_MILLIS,
-    maxFailures: Int = CHAT_MAX_FAILURES,
-    stableMillis: Long = CHAT_STABLE_MILLIS,
-    now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
-): Flow<ChatEvent> = channelFlow {
-    var failures = 0
-    while (true) {
-        send(ChatEvent.Connecting)
-        var openedAt: Long? = null
-        var stable = false
-        var reason = "connection closed"
-        val failure = runCatchingExceptions {
-            val ep = rt.chat(itemId)
-            ep.unavailable?.let {
-                send(ChatEvent.Unavailable(it))
-                return@channelFlow
-            }
-            val conn = connector.connect(checkNotNull(ep.url) { "chat endpoint has no url" }, ep.binary)
-            try {
-                ep.send.forEach { conn.sendFrame(it, ep.binary) }
-                openedAt = now()
-                send(ChatEvent.Connected)
-                while (true) {
-                    val batch = conn.frames.nextBatch() ?: break
-                    val parsed = rt.chatParse(batch)
-                    parsed.reply.forEach { conn.sendFrame(it, ep.binary) }
-                    if (parsed.messages.isNotEmpty()) send(ChatEvent.Messages(parsed.messages))
-                }
-            } finally {
-                stable = openedAt?.let { now() - it >= stableMillis } == true
-                // why: loop-bound (the reconnect loop): closing a socket that is already broken must not end it; a cancellation is not caught, and NonCancellable keeps this one from being raised
-                withContext(NonCancellable) { runCatchingContained { conn.close() } }
-            }
-        }.exceptionOrNull()
-        if (failure is ChatUrlRejected) {
-            send(ChatEvent.Failed(failure.message ?: "socket not allowed"))
-            return@channelFlow
-        }
-        // why: the failure is reported, never fatal here; a cancellation is not caught
-        if (failure != null) reason = failure.errorText()
-        if (stable) failures = 0
-        failures++
-        if (failures > maxFailures) {
-            send(ChatEvent.Failed(reason))
-            return@channelFlow
-        }
-        val wait = backoffMillis[minOf(failures - 1, backoffMillis.lastIndex)]
-        send(ChatEvent.Reconnecting(wait, reason))
-        delay(wait)
-    }
 }
 
 /** Sends [frame] as text, or, for a binary endpoint, as the bytes it holds base64-encoded. */

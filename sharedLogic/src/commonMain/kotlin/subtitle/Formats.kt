@@ -35,7 +35,7 @@ public fun sniffSubtitle(text: String): SubtitleFormat? {
     return when {
         t.startsWith("WEBVTT") -> SubtitleFormat.VTT
         t.startsWith("[Script Info]", true) || t.startsWith("[Events]", true) -> SubtitleFormat.ASS
-        t.startsWith("<") && t.replace(Regex("""^<\?xml.*?\?>\s*""", RegexOption.DOT_MATCHES_ALL), "").startsWith("<tt") -> SubtitleFormat.TTML
+        t.startsWith("<") && t.replace(Regex("""^<\?xml[\s\S]*?\?>\s*"""), "").startsWith("<tt") -> SubtitleFormat.TTML
         t.startsWith("{") && isBcc(t) -> SubtitleFormat.BCC
         srtBlock.containsMatchIn(t) -> SubtitleFormat.SRT
         else -> null

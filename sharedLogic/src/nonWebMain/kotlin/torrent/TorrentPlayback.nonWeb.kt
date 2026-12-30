@@ -41,9 +41,6 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-/** Nobody sent anything of the file for a while. */
-public class TorrentNobodyException : IOException("Nobody is sharing this now")
-
 /** How long [TorrentPlayback] and [TorrentDownloads] wait. */
 internal class TorrentWaits(
     /** Without a byte while the player or a download waits for one; the time without a network that torrents may use does not count. */

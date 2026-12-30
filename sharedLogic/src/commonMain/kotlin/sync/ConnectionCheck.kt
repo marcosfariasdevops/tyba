@@ -89,6 +89,3 @@ public class ConnectionCheck internal constructor(
         flow.update { it.copy(typed = null) }
     }
 }
-
-/** A connection check over this service, its probes running in [scope] (the screen's). */
-public fun SyncService.connectionCheck(scope: CoroutineScope): ConnectionCheck = ConnectionCheck(scope, { knownAddresses(it) }, { probe(it) })
