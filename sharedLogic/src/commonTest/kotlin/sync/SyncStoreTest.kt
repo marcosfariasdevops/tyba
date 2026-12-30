@@ -750,7 +750,7 @@ class SyncStoreTest {
         both(a, b)
         both(a, b)
         for (d in listOf(a, b)) {
-            val f = d.library.db.playlists().listFolders().filter { it.name == "Shows" }.single()
+            val f = d.library.db.playlists().listFolders().single { it.name == "Shows" }
             assertEquals(minOf(fa, fb), f.id)
             assertEquals(setOf(p1, p2), d.library.db.playlists().listFolderMembers().filter { it.folderId == f.id }.map { it.playlistId }.toSet())
         }

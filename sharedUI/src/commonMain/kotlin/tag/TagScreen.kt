@@ -99,7 +99,7 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
 
                         list.isEmpty() -> if (state.error == null && state.moreError == null) {
                             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                GateOrEmpty(LocalContentGate.current.emptiedBy(items.orEmpty().map { it.item }), events.onSfwOff) {
+                                GateOrEmpty(LocalContentGate.current.emptiedBy(items.map { it.item }), events.onSfwOff) {
                                     EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_tag_empty), Modifier.heightIn(max = 320.dp))
                                 }
                             }

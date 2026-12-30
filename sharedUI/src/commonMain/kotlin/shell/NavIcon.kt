@@ -31,9 +31,9 @@ internal enum class NavMotion(val fillMillis: Int, val spec: AnimationSpec<Float
         keyframes {
             durationMillis = Motion.LONG1
             0f at 0
-            -5f at 150 using FastOutSlowInEasing
+            (-5f) at 150 using FastOutSlowInEasing
             0f at 300
-            -1.5f at 380
+            (-1.5f) at 380
             0f at 450
         },
     ),
@@ -44,7 +44,7 @@ internal enum class NavMotion(val fillMillis: Int, val spec: AnimationSpec<Float
         keyframes {
             durationMillis = Motion.LONG2
             0f at 0
-            -14f at 150 using FastOutSlowInEasing
+            (-14f) at 150 using FastOutSlowInEasing
             6f at 320
             0f at 500
         },
@@ -56,9 +56,9 @@ internal enum class NavMotion(val fillMillis: Int, val spec: AnimationSpec<Float
         keyframes {
             durationMillis = Motion.EXTRA_LONG2
             0f at 0
-            -28f at 160 using FastOutSlowInEasing
+            (-28f) at 160 using FastOutSlowInEasing
             22f at 340 using FastOutSlowInEasing
-            -12f at 500
+            (-12f) at 500
             5f at 640
             0f at 800
         },
