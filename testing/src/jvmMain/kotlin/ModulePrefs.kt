@@ -19,6 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressHour
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
@@ -57,6 +59,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRelaysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.Hint
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.HintsSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
@@ -92,6 +96,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.FilmFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ListMark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotificationAskedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotificationNeed
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import java.io.File
@@ -228,7 +234,10 @@ public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
 
 private val samples: Map<String, Any> by lazy {
     mapOf(
+        "device.updates.addresses" to mapOf("ext" to listOf(AddressHour(0, listOf(AddressCount("a.example", "/browse", 1))))),
         QualityPref.key to Quality.Auto,
+        HintsSeenPref.key to setOf(Hint.FEED_FILTERS),
+        NotificationAskedPref.key to setOf(NotificationNeed.SYNC),
         BrowseShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),
         BrowseLocalShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),
         BrowseShelfLabelsPref.key to listOf(ShelfLabel(ShelfPin("a.ext", "trending"), "Trending", ContentType.MUSIC)),

@@ -87,6 +87,7 @@ class SettingsLandingTest : UiTest() {
 
     private fun SettingsSlots.withUpdates(rows: @Composable () -> Unit) = SettingsSlots(
         readAbout = readAbout,
+        onShowIntroduction = onShowIntroduction,
         readerDefaults = readerDefaults,
         sources = sources,
         devices = devices,
@@ -177,7 +178,7 @@ class SettingsLandingTest : UiTest() {
             val rows = listOf(
                 Setting.devicesName, Setting.devicesSync, Setting.devicesPair, Setting.syncNow, Setting.syncPause, Setting.devicesCheck,
                 Setting.devicesNetworkWifi, Setting.devicesNetworkAdd, Setting.devicesNetworkVpn, Setting.dataAutoInterval, Setting.dataAutoKeep, Setting.hiddenChannelsTitle,
-                Setting.aiTitles, Setting.aiDescriptions,
+                Setting.aiTitles, Setting.aiDescriptions, Setting.aiComments, Setting.aiSubtitles,
             )
             // why: a machine with no network but loopback has no address to show
             val addresses = if (localNetwork().any { ':' !in it.address }) listOf(Setting.devicesAddresses) else emptyList()
@@ -195,14 +196,14 @@ class SettingsLandingTest : UiTest() {
         var loaded by mutableStateOf(false)
         open(desktop = true) {
             HoldLanding(!loaded)
-            if (loaded) SettingRow(Setting.updatesChannels)
+            if (loaded) SettingRow(Setting.updatesSmart)
         }
-        hit(Setting.updatesChannels)
+        hit(Setting.updatesSmart)
         mainClock.advanceTimeBy(6_000)
         assertNull(focus.landed)
-        assertEquals(Setting.updatesChannels.id, focus.target?.id)
+        assertEquals(Setting.updatesSmart.id, focus.target?.id)
         runOnIdle { loaded = true }
-        waitFor { focus.landed === Setting.updatesChannels }
+        waitFor { focus.landed === Setting.updatesSmart }
     }
 
     // why: the person went on without it, so the row may not scroll the page or take the focus from under their hands
@@ -214,14 +215,14 @@ class SettingsLandingTest : UiTest() {
             HoldLanding(!loaded)
             // why: a key goes to what has the focus, and a focus target takes it in touch mode too
             Box(Modifier.size(10.dp).focusRequester(keyboard).onFocusChanged { focused = it.isFocused }.focusTarget())
-            if (loaded) SettingRow(Setting.updatesChannels)
+            if (loaded) SettingRow(Setting.updatesSmart)
         }
-        hit(Setting.updatesChannels)
+        hit(Setting.updatesSmart)
         // why: the hit opens the page, so only then is there something on it to focus
         runOnIdle { keyboard.requestFocus() }
         waitForIdle()
         assertTrue(focused)
-        assertEquals(Setting.updatesChannels.id, focus.target?.id)
+        assertEquals(Setting.updatesSmart.id, focus.target?.id)
         onNodeWithTag("settings-detail-pane").input()
         waitForIdle()
         assertNull(focus.target)
@@ -248,7 +249,7 @@ class SettingsLandingTest : UiTest() {
 
     @Test fun aHitOnAPageThatNeverLoadsIsDroppedInTheEnd() = runComposeUiTest(1300, 900) {
         open(desktop = true) { HoldLanding(true) }
-        hit(Setting.updatesChannels)
+        hit(Setting.updatesSmart)
         mainClock.advanceTimeBy(30_000)
         waitFor { focus.target == null }
         assertNull(focus.landed)

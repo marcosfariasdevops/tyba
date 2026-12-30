@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -119,7 +118,7 @@ fun SubscribeDialog(
                 }
             }
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
+                VoiceTextField(
                     name, { name = it }, Modifier.weight(1f),
                     placeholder = { Text(stringResource(CoreRes.string.subscribe_new_group)) },
                     singleLine = true, isError = taken,

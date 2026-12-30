@@ -57,6 +57,7 @@
     <string name="settings_words_wireguard">Privacy &amp; network, VPN, tunnel, Proton, Mullvad, Windscribe, server</string>
     <string name="settings_words_app_lock">Privacy &amp; network, PIN, password, passcode, fingerprint, biometrics, security</string>
     <string name="settings_words_search_privacy">Privacy &amp; network, suggestions, autocomplete, recent searches, search history</string>
+    <string name="settings_words_first_steps">introduction, welcome, tutorial, getting started, onboarding</string>
     <string name="settings_words_about">version, open source, GitHub, support, help, licence</string>
     <string name="settings_words_mode">dark, light, night</string>
     <string name="settings_words_pause_history">incognito, private mode</string>
@@ -77,4 +78,7 @@
     <string name="settings_words_notify_follows">mute, per channel, Show in Inbox</string>
     <string name="settings_words_refresh_battery">Doze, optimization, battery saver, restricted, delay</string>
     <string name="settings_words_ai">AI, LLM, Ollama, machine translation</string>
+    <string name="settings_words_health">health status slow rate limit requests errors calls refused</string>
+    <string name="settings_words_voice">dictation, dictate, speech to text, speech recognition, microphone, keyboard, TinyASR</string>
+    <string name="settings_words_first_steps_hints">hints, tips, tooltips, help</string>
 </resources>

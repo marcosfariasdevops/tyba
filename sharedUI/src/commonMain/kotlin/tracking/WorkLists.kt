@@ -110,20 +110,20 @@ internal fun TrackingUiState.hasList(name: String): Boolean = name in marks || r
  * Every list of My lists as [gate] leaves them: the hand-made ones, the ones by rules and the [ready] ones with their names, but for one a saved view asks
  * already; null until the works are known.
  */
-internal fun TrackingUiState.allLists(gate: ContentGate, ready: List<Pair<String, ReadyMadeList>> = emptyList()): List<WorkList>? = lists(gate)?.let { hand ->
+internal fun TrackingUiState.allLists(gate: ContentGate, ready: List<Pair<String, ReadyMadeList>> = emptyList(), facets: WorkFacets = WorkFacets(facts)): List<WorkList>? = lists(gate)?.let { hand ->
     val left = ready.filter { (_, list) -> views.none { it.query.shows(list.query.collectionFilter(), list.query.collectionSort()) } }
-    hand + ruleLists(gate) + left.map { (name, list) -> WorkList(WorkListKind.READY, "${list.kind}/${list.value}", name, list.works, pinned = false, list.works.lastChange, list.query) }
+    hand + ruleLists(gate, facets) + left.map { (name, list) -> WorkList(WorkListKind.READY, "${list.kind}/${list.value}", name, list.works, pinned = false, list.works.lastChange, list.query) }
 }
 
 /** The saved views as lists. As with a hand-made list, one that finds hidden works alone is left out. */
-private fun TrackingUiState.ruleLists(gate: ContentGate): List<WorkList> {
+private fun TrackingUiState.ruleLists(gate: ContentGate, facets: WorkFacets): List<WorkList> {
     val place = CollectionPlace(rows, installed, marks.keys)
     val left = shown(gate).rows.orEmpty()
     return views.mapNotNull { view ->
         val fit = place.fit(view)
 
         // why: without the picks that are gone the query would find more than the view was saved for
-        fun List<TrackedWork>.found() = if (fit.blocked) emptyList() else collection(fit.query.collectionFilter(facts), fit.query.collectionSort())
+        fun List<TrackedWork>.found() = if (fit.blocked) emptyList() else collection(fit.query.collectionFilter(facts), fit.query.collectionSort(), facets)
         val works = left.found()
         if (works.isEmpty() && rows.orEmpty().found().isNotEmpty()) return@mapNotNull null
         WorkList(WorkListKind.RULES, view.id, view.name, works, view.id in pinnedRules, maxOf(view.createdAtMillis, works.lastChange), view.query, fit.blocked)

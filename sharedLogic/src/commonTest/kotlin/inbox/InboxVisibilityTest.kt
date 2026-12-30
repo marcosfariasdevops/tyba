@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -209,6 +210,92 @@ class InboxVisibilityTest {
         lib.store(peertube, copy)
 
         assertEquals(listOf("ya"), lib.db.inbox().list().map { it.itemId })
+        assertEquals(0, lib.inbox.pendingGroupCount().first())
+    }
+
+    /** One item that both channels of a source deliver, as a talk of two hosts. */
+    private fun shared(creatorId: String, at: Long? = INBOX_START + INBOX_HOUR) = FeedItem("rss", "both", creatorId, creatorId, ContentType.VIDEO, "Both", "https://x/both", publishedAtMillis = at)
+
+    private suspend fun twoHosts(): Pair<TestGraph, List<Subscription>> {
+        val lib = testGraph(clock = { INBOX_START + INBOX_DAY })
+        val subs = listOf("c1", "c2").map { id ->
+            lib.follow("rss", id)
+            assertNotNull(lib.db.subscriptions().get("rss", id))
+        }
+        return lib to subs
+    }
+
+    private suspend fun TestGraph.holder() = db.inbox().list().single().let { it.subCreatorId to it.creatorName }
+
+    @Test fun anItemOfTwoFollowsMovesToTheShownOneWhenTheOtherIsHidden() = runTest {
+        val (lib, subs) = twoHosts()
+        lib.store(subs[0], shared("c1"))
+        lib.store(subs[1], shared("c2"))
+        assertEquals("c1" to "c1", lib.holder())
+        val first = lib.db.inbox().list().single()
+
+        lib.show("rss", "c1", false)
+
+        assertEquals("c2" to "c2", lib.holder())
+        assertEquals(first.firstSeenAtMillis, lib.db.inbox().list().single().firstSeenAtMillis)
+        assertEquals(setOf<InboxGroupKey>(channelTwo), lib.groupKeys())
+
+        lib.show("rss", "c1", true)
+        assertEquals(setOf<InboxGroupKey>(channelTwo), lib.groupKeys())
+    }
+
+    @Test fun aShownFollowThatDeliversTheItemOfAHiddenOneTakesItsEvent() = runTest {
+        for (at in listOf(INBOX_START + INBOX_HOUR, null)) {
+            val (lib, subs) = twoHosts()
+            // why: an undated item is only news before a known one
+            lib.db.feed().upsertAll(listOf(shared("c1", at).copy(itemId = "old", firstSeenAtMillis = INBOX_START)))
+            val old = shared("c1", at).copy(itemId = "old")
+            lib.show("rss", "c1", false)
+            lib.store(subs[0], shared("c1", at), old)
+            assertEquals("c1" to "c1", lib.db.inbox().list().single { it.itemId == "both" }.let { it.subCreatorId to it.creatorName }, "$at")
+
+            lib.store(subs[1], shared("c2", at))
+
+            assertEquals("c2", lib.db.inbox().list().single { it.itemId == "both" }.subCreatorId, "$at")
+            assertTrue(channelTwo in lib.groupKeys(), "$at")
+        }
+    }
+
+    @Test fun oneStoreOfBothFollowsGivesTheItemToTheShownOne() = runTest {
+        val (lib, _) = twoHosts()
+        lib.show("rss", "c1", false)
+
+        lib.feedWrites.store(listOf(shared("c1"), shared("c2")))
+
+        assertEquals("c2" to "c2", lib.holder())
+    }
+
+    @Test fun anEventStaysWhereItIsWhenNoShownFollowHadItAsNews() = runTest {
+        val (lib, subs) = twoHosts()
+        lib.store(subs[0], shared("c1"))
+        // why: followed after the item came out, so it is part of the catalogue of c2
+        lib.db.followStates().upsert(FollowState("rss", "c2", baselineComplete = true, baselineAtMillis = INBOX_START + 2 * INBOX_HOUR))
+        lib.store(subs[1], shared("c2"))
+        lib.show("rss", "c1", false)
+        assertEquals("c1", lib.holder().first)
+
+        val (both, _) = twoHosts()
+        both.store(subs[0], shared("c1"))
+        both.show("rss", "c2", false)
+        both.store(subs[1], shared("c2"))
+        both.show("rss", "c1", false)
+        assertEquals("c1", both.holder().first)
+    }
+
+    @Test fun anAcknowledgedEventOfAHiddenFollowDoesNotMove() = runTest {
+        val (lib, subs) = twoHosts()
+        lib.store(subs[0], shared("c1"))
+        lib.inbox.acknowledgeGroup(channelOne)
+        lib.show("rss", "c1", false)
+
+        lib.store(subs[1], shared("c2"))
+
+        assertEquals("c1", lib.holder().first)
         assertEquals(0, lib.inbox.pendingGroupCount().first())
     }
 }

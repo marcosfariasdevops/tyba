@@ -5,7 +5,6 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lan
@@ -44,7 +43,9 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_available_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_installed_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_manual_section
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_repos_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.first_steps_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.health_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_reading_section
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_titles_section
@@ -132,7 +133,7 @@ enum class SettingsCategory(val icon: ImageVector, val title: StringResource, va
     LIBRARY(Icons.Outlined.Home, CoreRes.string.settings_cat_library, CoreRes.string.settings_cat_library_hint, CategoryGroup.CONTENT),
     CONTENT(Icons.Outlined.VisibilityOff, CoreRes.string.settings_cat_content, CoreRes.string.settings_cat_content_hint, CategoryGroup.CONTENT),
     NOTIFICATIONS(Icons.Outlined.Notifications, CoreRes.string.settings_cat_notifications, CoreRes.string.settings_cat_notifications_hint, CategoryGroup.CONTENT),
-    SOURCES(Icons.Outlined.Extension, CoreRes.string.settings_cat_sources, CoreRes.string.settings_cat_sources_hint, CategoryGroup.CONTENT),
+    SOURCES(PuzzleIcon, CoreRes.string.settings_cat_sources, CoreRes.string.settings_cat_sources_hint, CategoryGroup.CONTENT),
     INTEGRATIONS(Icons.Outlined.Sync, CoreRes.string.settings_cat_integrations, CoreRes.string.settings_cat_integrations_hint, CategoryGroup.CONTENT, CoreRes.string.settings_pages_integrations),
     AI(Icons.Outlined.Memory, CoreRes.string.ai_section, CoreRes.string.ai_section_hint, CategoryGroup.CONTENT),
     DOWNLOADS(Icons.Outlined.Download, CoreRes.string.settings_cat_downloads, CoreRes.string.settings_cat_downloads_hint, CategoryGroup.DATA),
@@ -185,6 +186,7 @@ enum class SettingsSection(val category: SettingsCategory, val title: StringReso
 
     // why: the first section of a category is the page that opens with it, so the entry page (the search trigger) comes first and each sub-page after it
     SEARCH_KEYS(SettingsCategory.SOURCES, CoreRes.string.search_keys_title),
+    HEALTH(SettingsCategory.SOURCES, CoreRes.string.health_title),
     INSTALLED(SettingsCategory.SOURCES, CoreRes.string.ext_installed_title),
     SOURCE_ORDER(SettingsCategory.SOURCES, CoreRes.string.source_order_title),
     REPOS(SettingsCategory.SOURCES, CoreRes.string.ext_repos_title),
@@ -214,6 +216,7 @@ enum class SettingsSection(val category: SettingsCategory, val title: StringReso
     WIREGUARD(SettingsCategory.NETWORK, CoreRes.string.net_wireguard_title, SectionPage(hint = null)),
     APP_LOCK(SettingsCategory.PRIVACY, CoreRes.string.lock_section),
     SEARCH_PRIVACY(SettingsCategory.PRIVACY, CoreRes.string.privacy_search_section),
+    FIRST_STEPS(SettingsCategory.ABOUT, CoreRes.string.first_steps_title),
     ABOUT(SettingsCategory.ABOUT, CoreRes.string.about_title),
     ;
 

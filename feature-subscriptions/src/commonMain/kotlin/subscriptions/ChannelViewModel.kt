@@ -36,6 +36,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.Expected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
@@ -55,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -97,6 +100,8 @@ data class ChannelUiState(
     /** Whether new uploads notify at all, and for which channels unless their own bell says otherwise. */
     val newUploads: Boolean = false,
     val notifyFor: NotifyFor = NotifyForPref.default,
+    /** The next upload of a followed channel; null while none is expected. */
+    val next: Expected? = null,
 )
 
 /**
@@ -119,6 +124,7 @@ class ChannelViewModel(
     titles: TitlesChangesUseCase,
     layout: LayoutDensityUseCase,
     installedSources: InstalledSourcesUseCase,
+    upcoming: UpcomingRepository,
     route: ChannelRoute,
     handle: SavedStateHandle,
 ) : ViewModel() {
@@ -160,13 +166,16 @@ class ChannelViewModel(
 
     private val shown = combine(density, installedSources.sources(), items, prefs.pref(NewUploadsPref), prefs.pref(NotifyForPref)) { d, sources, i, uploads, notifyFor -> Shown(d, sources, i, uploads, notifyFor) }
 
+    // why: only a followed channel is forecast
+    private val next: Flow<Expected?> = subscription.map { it != null }.distinctUntilChanged().flatMapLatest { followed -> if (followed) upcoming.next(key) else flowOf(null) }.onStart { emit(null) }
+
     val uiState: StateFlow<ChannelUiState> = combine(head, hiding, dialogs, shown) { h, (can, hidden), d, shown ->
         ChannelUiState(
             h.info, h.subscription, h.linkedIn, can, hidden, d.refreshing, d.confirmUnsub, d.subscribing, d.linking,
             shown.items.local, shown.items.hiddenBy, shown.items.grouped, shown.density, shown.sources, shown.items.statuses,
             h.memberOf, shown.newUploads, shown.notifyFor,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), ChannelUiState(density = density.value, statuses = status.statusesNow()))
+    }.combine(next) { state, expected -> state.copy(next = expected) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), ChannelUiState(density = density.value, statuses = status.statusesNow()))
 
     /** The uploads tabs' holder (`ChannelRepository.tabs`), living as long as this page's state. */
     val holder: ChannelTabs = channels.tabs(viewModelScope, source, creatorId)

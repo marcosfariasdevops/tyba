@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.EntryPlace
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.SourceListing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
@@ -148,7 +149,7 @@ internal fun detailSources(state: SeriesUiState, body: SeriesBody, page: SeriesS
             remove = DetailAction(remove, Icons.Default.Close) { page.removing = key },
         ) { SourceMark(key, installed) }
     }
-    return DetailSources(rows, onOpen, { order -> sources.reorder(order.filterIsInstance<WorkKey>()) }, DetailAction(stringResource(Res.string.work_source_add), Icons.Default.Add, state.info != null, onAdd))
+    return DetailSources(rows, onOpen, { order -> sources.reorder(order.filterIsInstance<WorkKey>()) }, DetailAction(stringResource(Res.string.work_source_add), Icons.Default.Add, state.info != null, onClick = onAdd))
 }
 
 @Composable
@@ -201,17 +202,20 @@ internal fun AddSourceDialogs(page: SeriesSourcesState, state: SeriesUiState, bo
     val picked = page.adding?.asWorkSource() ?: return
     val close = { page.adding = null }
     val name = installed.nameOf(picked.key.source)
+    // why: the places wait for Add source, so a source that is not added leaves nothing behind
+    val places = remember(picked.key) { mutableMapOf<String, EntryPlace?>() }
     SourceMatchDialog(
         stringResource(Res.string.work_add_match, name),
         picked.key,
         MatchWords(body.comic, body.terms) { installed.nameOf(it.source) },
         { sources.preview(picked.key) },
+        { id, at -> places[id] = at },
         close,
         { TextButton(close) { Text(stringResource(CoreRes.string.common_cancel)) } },
     ) { known ->
         Button(
             {
-                sources.add(series, picked)
+                sources.add(series, picked, places.toMap())
                 close()
                 search.clear()
                 onClose()
@@ -236,6 +240,7 @@ internal fun SeriesSourcesDialogs(page: SeriesSourcesState, state: SeriesUiState
             key,
             MatchWords(body.comic, body.terms) { installed.nameOf(it.source) },
             { sources.preview(key) },
+            { id, at -> sources.place(key, id, at) },
             close,
         ) { TextButton(close) { Text(stringResource(CoreRes.string.common_close)) } }
     }

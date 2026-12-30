@@ -228,7 +228,8 @@ internal fun ArtistCard(name: String, avatar: String?, source: String, blurred: 
             .semantics(mergeDescendants = true) { contentDescription = shown }.then(modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(ARTIST_AVATAR).sfwBlur(blurred).testTag("music-artist-avatar")) { Avatar(shown, avatar, ARTIST_AVATAR, source = source) }
+        // why: an initial or a face would name a blurred artist
+        Box(Modifier.size(ARTIST_AVATAR).testTag("music-artist-avatar")) { Avatar(if (blurred) "" else name, avatar.takeUnless { blurred }, ARTIST_AVATAR, source = source) }
         Text(
             shown,
             Modifier.padding(top = Spacing.xs).sfwBlur(blurred),

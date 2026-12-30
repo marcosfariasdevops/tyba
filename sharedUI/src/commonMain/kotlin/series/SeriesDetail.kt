@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.resumePosition
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAbout
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailActions
@@ -86,13 +88,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_unnamed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_to
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_to
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_source_add_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.AddToListIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackStatusLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_change
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_menu_library
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_menu_work
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
 import org.jetbrains.compose.resources.stringResource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
@@ -142,7 +148,7 @@ internal class SeriesDetailEvents(
 )
 
 /** What AI translates of the page; [onTranslate] runs when the person asks for its title. */
-internal class SeriesTexts(val texts: AiTexts = AiTexts(), val onTranslate: () -> Unit = {})
+internal class SeriesTexts(val texts: AiTexts = AiTexts(), val onTranslate: (from: String?) -> Unit = {})
 
 /**
  * The series page's [state] and entries ([body]) as a detail page shows them (docs/ui.md, "Detail pages"): saving, following and the bell are
@@ -182,7 +188,7 @@ internal fun seriesDetail(
             secondary = when {
                 isLocal -> emptyList()
                 isTorrent && state.torrent?.torrent?.content == null -> emptyList()
-                isTorrent || body.shelved || series?.type == ContentType.PODCAST -> listOf(DetailAction(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { events.show(SeriesDialog.DOWNLOAD) })
+                isTorrent || body.shelved || series?.type == ContentType.PODCAST -> listOf(DetailAction(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null, short = stringResource(CoreRes.string.dlmenu_download)) { events.show(SeriesDialog.DOWNLOAD) })
                 series?.type == ContentType.MUSIC -> listOf(shuffle(body, events.playAll))
                 else -> emptyList()
             },
@@ -340,7 +346,8 @@ private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, ti
             DetailTag(t.name, open.takeIf { state.browsesTags && t.id.isNotEmpty() })
         },
         myTags = tracked?.tagList.orEmpty(),
-        libraryEntry = tracked?.let { work -> { LibraryEntry(work, state.settings.scale) { events.show(SeriesDialog.EDIT) } } },
+        libraryEntry = tracked?.let { work -> { LibraryEntry(work, state.settings.scale) } },
+        editEntry = tracked?.let { DetailAction(stringResource(Res.string.tracking_edit), Icons.Outlined.EditNote) { events.show(SeriesDialog.EDIT) } },
         onOpenSource = series?.url?.takeIf { route.source != LOCAL_SOURCE && route.source != TORRENT_SOURCE && it.isNotBlank() }?.let { url ->
             { uri.openWeb(url) }
         },
@@ -358,32 +365,35 @@ private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, i
     val volumes = body.shelved && !isLocal && !isTorrent
     // why: the dialog starts from the groups the source sets, and a size chosen without knowing them may be one they override
     val groupsKnown = body.shelfState?.groupsKnown == true
+    val library = stringResource(CoreRes.string.series_menu_library)
+    val work = stringResource(CoreRes.string.series_menu_work)
+    val grouping = stringResource(body.terms.entry.titleRes())
     return listOfNotNull(
-        DetailAction(stringResource(Res.string.lists_add), AddToListIcon, state.info?.series != null || state.tracked != null) { events.show(SeriesDialog.LISTS) },
-        if (isLocal && state.hasCopy) DetailAction(stringResource(Res.string.local_remove), Icons.Default.Delete, loaded) { events.show(SeriesDialog.REMOVE_COPY) } else null,
-        if (isLocal && state.hasCopy) body.first?.let { markBook(it, body, events.mark) } else null,
-        if (isTorrent) DetailAction(stringResource(Res.string.torrents_remove), Icons.Default.Delete) { events.show(SeriesDialog.REMOVE_TORRENT) } else null,
-        if (volumes) DetailAction(stringResource(body.words.new), Icons.Default.Add, loaded) { events.volume(VolumeDialog.Create()) } else null,
-        if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, loaded && groupsKnown) { events.volume(VolumeDialog.Organize) } else null,
-        if (volumes && body.shelfState?.custom?.isNotEmpty() == true) DetailAction(stringResource(body.words.restore), Icons.Default.Restore) { events.volume(VolumeDialog.Restore) } else null,
-        DetailAction(stringResource(CoreRes.string.series_cover_change), Icons.Default.Image, onClick = events.pickCover),
+        DetailAction(stringResource(Res.string.lists_add), AddToListIcon, state.info?.series != null || state.tracked != null, group = library) { events.show(SeriesDialog.LISTS) },
+        if (isLocal && state.hasCopy) DetailAction(stringResource(Res.string.local_remove), Icons.Default.Delete, loaded, group = work) { events.show(SeriesDialog.REMOVE_COPY) } else null,
+        if (isLocal && state.hasCopy) body.first?.let { markBook(it, body, library, events.mark) } else null,
+        if (isTorrent) DetailAction(stringResource(Res.string.torrents_remove), Icons.Default.Delete, group = work) { events.show(SeriesDialog.REMOVE_TORRENT) } else null,
+        if (volumes) DetailAction(stringResource(body.words.new), Icons.Default.Add, loaded, group = grouping) { events.volume(VolumeDialog.Create()) } else null,
+        if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, loaded && groupsKnown, group = grouping) { events.volume(VolumeDialog.Organize) } else null,
+        if (volumes && body.shelfState?.custom?.isNotEmpty() == true) DetailAction(stringResource(body.words.restore), Icons.Default.Restore, group = grouping) { events.volume(VolumeDialog.Restore) } else null,
+        DetailAction(stringResource(CoreRes.string.series_cover_change), Icons.Default.Image, group = work, onClick = events.pickCover),
     )
 }
 
 /** Joining the work to others and to a tracker's entry; both name it, so a blurred page has neither. */
 @Composable
 private fun links(state: SeriesUiState, isLocal: Boolean, events: SeriesDetailEvents): List<DetailAction> {
-    val mediaLink = DetailAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { events.show(SeriesDialog.LINK) }
+    val mediaLink = DetailAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link, group = stringResource(CoreRes.string.series_menu_work)) { events.show(SeriesDialog.LINK) }
     // why: a work of several sources has this in their list, only a shelf merges the entries of its sources, and a book on this device is no series of a source
-    val source = if (state.work.sources?.isEmpty() == true && state.info?.series?.type?.shelved == true && !isLocal) DetailAction(stringResource(Res.string.work_source_add_menu), Icons.Default.Add) { events.show(SeriesDialog.ADD_SOURCE) } else null
+    val source = if (state.work.sources?.isEmpty() == true && state.info?.series?.type?.shelved == true && !isLocal) DetailAction(stringResource(Res.string.work_source_add_menu), Icons.Default.Add, group = stringResource(CoreRes.string.series_menu_work)) { events.show(SeriesDialog.ADD_SOURCE) } else null
     return listOfNotNull(source, mediaLink) + if (state.tracked?.type in TRACKER_TYPES) trackerLinks(state.items, events.linkTracker) else emptyList()
 }
 
 @Composable
-private fun markBook(book: PlayItem, body: SeriesBody, mark: (PlayItem, Boolean) -> Unit): DetailAction {
+private fun markBook(book: PlayItem, body: SeriesBody, group: String, mark: (PlayItem, Boolean) -> Unit): DetailAction {
     val read = body.shelfState?.progress?.get(book.itemId)?.finished == true
     val (label, icon) = offerLook(ItemOffer.Watched(read), book.type)
-    return DetailAction(stringResource(label), icon) { mark(book, !read) }
+    return DetailAction(stringResource(label), icon, group = group) { mark(book, !read) }
 }
 
 private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentType.COMIC)
@@ -392,7 +402,7 @@ private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentTy
 @Composable
 private fun trackerLinks(items: SeriesItems, onPick: (TrackerService) -> Unit): List<DetailAction> = items.trackers.map { service ->
     val label = if (service in items.trackerLinks) Res.string.tracker_linked_to else Res.string.tracker_link_to
-    DetailAction(stringResource(label, service.title), Icons.Default.Link) { onPick(service) }
+    DetailAction(stringResource(label, service.title), Icons.Default.Link, group = stringResource(CoreRes.string.series_menu_library)) { onPick(service) }
 }
 
 /** A failed load of the series itself, as the header says it. */

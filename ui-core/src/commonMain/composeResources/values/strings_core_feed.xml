@@ -8,6 +8,8 @@
     <string name="feed_playing_next">Playing next</string>
     <string name="feed_failed_show">Show</string>
     <string name="item_menu_audio_only">Audio only</string>
+    <string name="item_menu_later_short">Later</string>
+    <string name="item_menu_queue_short">Queue</string>
     <string name="item_menu_original_file">Original file</string>
     <string name="feed_view">View</string>
     <string name="feed_start">Open the Feed on</string>

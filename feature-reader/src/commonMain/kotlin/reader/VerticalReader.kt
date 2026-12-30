@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +26,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,9 +37,12 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
@@ -47,7 +52,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageGap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_n
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /** The widest the vertical column grows on a wide window: a readable strip, centred (docs/reader.md). */
 val ReadableColumn = 720.dp
@@ -172,10 +179,21 @@ private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnP
     var attempt by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<Throwable?>(null) }
     var loading by remember(attempt) { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    var indicatorShift by remember { mutableFloatStateOf(0f) }
     val image = pages.images[item.page]
     val ratio = size?.let { it.width.toFloat() / (it.height.toFloat() / item.count) } ?: PORTRAIT_RATIO
-    val model = remember(image, item, columnPx, attempt, drawing.crop, source) { columnRequest(context, image, pages.headers, item, columnPx, drawing.crop, attempt, source) { drawing.scanned(item.page, it) } }
-    Box(Modifier.fillMaxWidth().aspectRatio(ratio), contentAlignment = Alignment.Center) {
+    val model = remember(image, pages.headers, item, columnPx, attempt, drawing.crop, source) { columnRequest(context, image, pages.headers, item, columnPx, drawing.crop, attempt, source) { drawing.scanned(item.page, it) } }
+    // why: a slice of a tall strip is taller than the window, so its own centre can be off screen; the indicator goes to the centre of the part that shows
+    val followScreen = if (loading && error == null) {
+        Modifier.onGloballyPositioned {
+            val seen = it.boundsInWindow()
+            if (!seen.isEmpty) indicatorShift = it.windowToLocal(seen.center).y - it.size.height / 2f
+        }
+    } else {
+        Modifier
+    }
+    Box(Modifier.fillMaxWidth().aspectRatio(ratio).then(followScreen), contentAlignment = Alignment.Center) {
         AsyncImage(
             model = model,
             contentDescription = if (item.slice == 0) stringResource(CoreRes.string.reader_page_n, item.page + 1) else null,
@@ -196,11 +214,14 @@ private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnP
             modifier = Modifier.fillMaxSize(),
         )
         drawing.watch.ReportImage(WatchImage(item.page, item.slice, column = true), loading, error)
-        if (loading && error == null) LoadingIndicator()
+        if (loading && error == null) LoadingIndicator(Modifier.offset { IntOffset(0, indicatorShift.roundToInt()) })
         error?.let {
             PageError(it, image.url) {
-                error = null
-                attempt++
+                scope.launch {
+                    drawing.renew()
+                    error = null
+                    attempt++
+                }
             }
         }
     }

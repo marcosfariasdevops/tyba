@@ -187,6 +187,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volumes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.work_sources_all
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 // why: docs/library.md, a series' volumes or seasons are a row of covers over the chosen one's entries, all on the page's margin at every width
@@ -256,6 +257,11 @@ class ShelfWords(
 private val SHELF_COVER = 72.dp
 private val WIDE_SHELF_COVER = 88.dp
 
+/** A tile is as wide as its cover and holds its name under it, so the cover grows with the font, up to half again, for "Season 1" to stay whole. */
+@Composable
+@ReadOnlyComposable
+private fun grown(cover: Dp): Dp = cover * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
 /** The least width of an episode's card in a grid, with the room around it. */
 private val EPISODE_CELL = 250.dp
 
@@ -301,14 +307,15 @@ class VolumeActions(val download: (Volume) -> Unit, val show: ((VolumeDialog) ->
 @Composable
 fun VolumeShelfSkeleton(modifier: Modifier = Modifier, cover: Dp = SHELF_COVER, inset: Dp = LocalGridMargin.current) {
     val type = MaterialTheme.typography
+    val width = grown(cover)
     LazyRow(
         modifier.testTag("volume-shelf-skeleton").fillMaxWidth().clearAndSetSemantics {},
         contentPadding = PaddingValues(horizontal = (inset - Spacing.sm).coerceAtLeast(0.dp), vertical = Spacing.sm),
         userScrollEnabled = false,
     ) {
         items(4) {
-            Column(Modifier.width(cover + Spacing.sm * 2).padding(Spacing.sm)) {
-                ThumbnailSkeleton(Modifier.width(cover), MaterialTheme.shapes.small, CardShape.PORTRAIT.aspect)
+            Column(Modifier.width(width + Spacing.sm * 2).padding(Spacing.sm)) {
+                ThumbnailSkeleton(Modifier.width(width), MaterialTheme.shapes.small, CardShape.PORTRAIT.aspect)
                 SkeletonLines(type.labelLarge, Modifier.padding(top = Spacing.xs), 1f)
                 SkeletonLines(type.bodySmall, Modifier, 0.6f)
             }
@@ -336,9 +343,8 @@ fun ChapterRowSkeleton(modifier: Modifier = Modifier) {
 
 /**
  * A shelved series' volumes as one page at every width: the shelf in a row, also of a single volume, then the chosen one's heading and entries.
- * With [barTools] the page draws the [ShelfTools] in its bar.
  */
-fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?, barTools: Boolean = false) {
+fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val st = b.shelfState
     if (b.info == null || st == null) {
         shelfSkeleton(layout)
@@ -356,7 +362,7 @@ fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayIte
     } else {
         item(key = "shelf", span = { GridItemSpan(maxLineSpan) }, contentType = "shelf") { VolumeShelf(b, st, layout, actions) }
     }
-    volumeChapters(b, st, layout, open, actions, barTools)
+    volumeChapters(b, st, layout, open, actions)
 }
 
 private fun LazyGridScope.shelfSkeleton(layout: GridLayout) = item(key = "shelf-skeleton", span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton") {
@@ -374,7 +380,7 @@ private fun VolumeShelf(b: SeriesBody, st: ShelfState, layout: GridLayout, actio
     // why: it opens with what comes before the chosen one in view, as finished volumes do; a narrow phone holds three covers
     val start = (chosen - 2).coerceAtLeast(0)
     val state = rememberLazyListState(start)
-    val cover = shelfCover(layout)
+    val cover = grown(shelfCover(layout))
     // why: the volume to read is known only after the shelf shows, and the list picks one far away; a tap on a volume in view moves nothing
     LaunchedEffect(chosen) {
         val shown = state.layoutInfo
@@ -406,7 +412,7 @@ private fun NewVolumeTile(words: ShelfWords, width: Dp, enabled: Boolean, onClic
             Modifier.width(width).aspectRatio(CardShape.PORTRAIT.aspect).clip(MaterialTheme.shapes.small).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Text(stringResource(words.new), Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(words.new), Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -489,17 +495,18 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
             Modifier.padding(top = Spacing.xs),
             style = MaterialTheme.typography.labelLarge,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            // why: a tile is as narrow as its cover, where "Season 1" in a longer language or a larger font takes two lines
+            maxLines = 2,
         )
-        state.label?.takeUnless { blurred }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        state.label?.takeUnless { blurred }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
     if (viewing && !blurred) CoverViewer(own?.let { keptImageModel(context, it) } ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
 }
 
 /** The chosen volume's heading, then its entries; a source volume's pull the next page as the end comes into view. */
-private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?, barTools: Boolean) {
+private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val v = st.open ?: return
-    item(key = "volume-head", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { GroupHeading(b, st, v, layout, actions, barTools) }
+    item(key = "volume-head", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { GroupHeading(b, st, v, layout, actions) }
     b.work?.let { work -> item(key = "source-filter", span = { GridItemSpan(maxLineSpan) }, contentType = "tools") { SourceChips(work, layout.inset) } }
     val tools = b.tools
     // why: a wide page of chapters has room for the filters at all times
@@ -583,9 +590,10 @@ internal fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit {
  * The menu of volume [v], the same from its three-dots button, a right click on its cover or name and a long press on its cover: View cover (null
  * [viewCover] leaves it out, on a page the content gate blurs), then, with [actions] and once the volumes are walked, its download, an own volume's Rename,
  * Change chapters (neither on a blurred page, since their form opens on the name), Change cover and Delete, Organize (disabled until the source's groups are known) and New volume.
+ * A [headed] menu is beside the heading's buttons, so it leaves the download and Organize to them.
  */
 @Composable
-internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, dismiss: () -> Unit, viewCover: (() -> Unit)?, pickCover: () -> Unit) {
+internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, dismiss: () -> Unit, viewCover: (() -> Unit)?, pickCover: () -> Unit, headed: Boolean = false) {
     val item = @Composable { label: String, icon: ImageVector, tag: String, onClick: () -> Unit ->
         VolumeMenuItem(label, icon, tag) {
             dismiss()
@@ -595,7 +603,7 @@ internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, acti
     if (viewCover != null) item(stringResource(CoreRes.string.series_cover_view), Icons.Default.Image, "volume-view-cover", viewCover)
     // why: until every chapter is walked the volumes are provisional, and an action on one would act on the wrong volume
     if (actions == null || st.walk == ShelfWalk.WALKING) return
-    item(stringResource(b.words.download), Icons.Default.Download, "volume-download") { actions.download(v.volume) }
+    if (!headed) item(stringResource(b.words.download), Icons.Default.Download, "volume-download") { actions.download(v.volume) }
     val show = actions.show ?: return
     val custom = v.custom
     if (custom != null) {
@@ -606,9 +614,11 @@ internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, acti
         item(stringResource(CoreRes.string.series_volume_change_cover), Icons.Default.Image, "volume-change-cover", pickCover)
         item(stringResource(b.words.delete), Icons.Default.Delete, "volume-delete") { actions.delete(custom) }
     }
-    VolumeMenuItem(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, "volume-organize", st.groupsKnown) {
-        dismiss()
-        show(VolumeDialog.Organize)
+    if (!headed) {
+        VolumeMenuItem(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, "volume-organize", st.groupsKnown) {
+            dismiss()
+            show(VolumeDialog.Organize)
+        }
     }
     item(stringResource(b.words.new), Icons.Default.Add, "volume-menu-new") { show(VolumeDialog.Create()) }
 }
@@ -662,7 +672,7 @@ class SelectionActions(val finish: (Boolean) -> Unit, val download: (() -> Unit)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChapterSelectionBar(words: ShelfWords, count: Int, onClear: () -> Unit, actions: SelectionActions) = TopAppBar(
-    title = { Text(stringResource(CoreRes.string.series_selected, count), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    title = { Text(pluralStringResource(CoreRes.plurals.series_selected, count, count), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     modifier = Modifier.testTag("chapter-selection"),
     navigationIcon = { IconAction(Icons.Default.Close, stringResource(CoreRes.string.series_selection_clear), onClear) },
     actions = {
@@ -798,7 +808,7 @@ private fun VolumeForm(words: ShelfWords, title: String, initial: CustomVolume?,
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("volume-title"), label = { Text(stringResource(CoreRes.string.series_volume_name)) }, singleLine = true)
+                VoiceTextField(name, { name = it }, Modifier.fillMaxWidth(), fieldModifier = Modifier.testTag("volume-title"), label = { Text(stringResource(CoreRes.string.series_volume_name)) }, singleLine = true)
                 if (ranges) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         OutlinedTextField(from, { from = it }, Modifier.weight(1f).testTag("volume-from"), label = { Text(stringResource(words.from)) }, singleLine = true)

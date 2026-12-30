@@ -57,4 +57,6 @@
     <string name="player_skip">Skip</string>
     <string name="playback_captions_app">App language (%1$s)</string>
     <string name="lang_titles_original">Keep original</string>
+    <string name="lang_open_subtitles">Open subtitles of my languages</string>
+    <string name="lang_open_subtitles_hint">Off, every language starts closed</string>
 </resources>

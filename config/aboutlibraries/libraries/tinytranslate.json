@@ -1,0 +1,10 @@
+{
+  "uniqueId": "com.github.dkaraush:tinytranslate",
+  "artifactVersion": "0.2.0",
+  "name": "TinyTranslate",
+  "description": "Translates on the device",
+  "website": "https://github.com/dkaraush/tinytranslate",
+  "licenses": [
+    "Apache-2.0"
+  ]
+}

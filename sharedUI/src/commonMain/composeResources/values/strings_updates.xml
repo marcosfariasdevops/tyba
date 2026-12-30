@@ -1,20 +1,8 @@
 <resources>
-    <string name="updates_section_sources">Sources</string>
     <string name="updates_tier_frequent">Frequent</string>
     <string name="updates_tier_occasional">Occasional</string>
     <string name="updates_tier_rare">Rare</string>
-    <string name="updates_no_sources">No subscriptions yet.</string>
-    <string name="updates_source_tiers">%1$s subscriptions: %2$s frequent, %3$s occasional, %4$s rare</string>
-    <string name="updates_stat_calls">%1$s calls in 24 h</string>
-    <string name="updates_stat_refused">%1$s refused</string>
-    <string name="updates_pace_full">Current pace: full speed</string>
-    <string name="updates_pace_gap">Current pace: one call every %1$s s</string>
-    <string name="updates_pace_fixed">Current pace: %1$d calls per minute</string>
-    <string name="updates_pace_off">Current pace: no limit</string>
-    <string name="updates_last_full">Last full refresh: %1$s</string>
     <string name="updates_never">never</string>
-    <string name="updates_last_round">Last round: %1$s failed, %2$s skipped by upload cadence</string>
-    <string name="updates_heavy">Heavy load: updating slowly, most watched first</string>
     <string name="updates_channel_cadence">%1$s · posts every ~%2$s, next check %3$s</string>
     <string name="updates_channel_no_cadence">%1$s · too few uploads to tell, next check %2$s</string>
     <string name="updates_channel_slot">%1$s · posts %2$s ~%3$s, next check %4$s</string>

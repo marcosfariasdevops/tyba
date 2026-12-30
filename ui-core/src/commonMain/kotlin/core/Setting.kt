@@ -105,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CaptionsLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeepAwakePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MusicAudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NormalizeVolumePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OpenSubtitleGroupsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
@@ -145,17 +146,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiCommentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDailyLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDescriptionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiLengthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiMeteredPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiSubtitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiTitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTypingPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_animations
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_animations_hint
@@ -173,6 +177,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_libraries_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_license
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_license_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_source
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_comments
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_comments_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_daily_limit
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_descriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_descriptions_hint
@@ -184,6 +190,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_max_length
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_metered
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_privacy
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_provider
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_subtitles
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_subtitles_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_titles
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_titles_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_usage
@@ -352,6 +360,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_start_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.firewall_search_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.firewall_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.first_steps_hints
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.first_steps_hints_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.first_steps_intro
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.first_steps_intro_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_brightness
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_brightness_help
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_brightness_hint
@@ -373,6 +385,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_volume
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_volume_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_volume_scope
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_volume_scope_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.health_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.health_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_words_hint
@@ -388,6 +402,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_source_record_hin
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_kept
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_kept_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_open_subtitles
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_open_subtitles_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_other
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_other_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_reading
@@ -527,6 +543,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_autoplay
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_diagnostics
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_doh
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_first_steps_hints
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_hidden_words
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_hide_finished
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_keep_awake
@@ -542,6 +559,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_proxy
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_refresh_battery
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_secrets
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_sfw
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_voice
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_mode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_mode_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_style
@@ -607,6 +625,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_refresh_now
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_refresh_now_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_smart
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_smart_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.voice_typing
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.voice_typing_hint
 import org.jetbrains.compose.resources.StringResource
 
 /**
@@ -776,6 +796,7 @@ class Setting private constructor(
         val playbackAudio = add(SettingsSection.AUDIO, CoreRes.string.playback_audio, CoreRes.string.playback_audio_hint, scope = AudioLanguagePref.scope)
         val playbackCaptions = add(SettingsSection.CAPTIONS, CoreRes.string.playback_captions, CoreRes.string.playback_captions_hint, scope = CaptionsLanguagePref.scope)
         val keptLanguages = add(SettingsSection.TITLES, CoreRes.string.lang_kept, CoreRes.string.lang_kept_hint, scope = KeptLanguagesPref.scope)
+        val openSubtitleGroups = add(SettingsSection.TITLES, CoreRes.string.lang_open_subtitles, CoreRes.string.lang_open_subtitles_hint, pref = OpenSubtitleGroupsPref)
         val otherLanguages = add(SettingsSection.TITLES, CoreRes.string.lang_other, CoreRes.string.lang_other_hint, scope = OtherLanguagesPref.scope)
         val aiEntry = add(SettingsSection.TITLES, CoreRes.string.ai_entry)
         val readingLanguages = add(SettingsSection.READING, CoreRes.string.lang_reading, CoreRes.string.lang_reading_hint, scope = ReadingLanguagesPref.scope)
@@ -809,9 +830,12 @@ class Setting private constructor(
         val aiPrivacy = add(SettingsSection.AI, CoreRes.string.ai_privacy, under = aiUse)
         val aiTitles = add(SettingsSection.AI, CoreRes.string.ai_titles, CoreRes.string.ai_titles_hint, pref = AiTitlesPref, under = aiUse)
         val aiDescriptions = add(SettingsSection.AI, CoreRes.string.ai_descriptions, CoreRes.string.ai_descriptions_hint, pref = AiDescriptionsPref, under = aiUse)
+        val aiComments = add(SettingsSection.AI, CoreRes.string.ai_comments, CoreRes.string.ai_comments_hint, pref = AiCommentsPref, under = aiUse)
+        val aiSubtitles = add(SettingsSection.AI, CoreRes.string.ai_subtitles, CoreRes.string.ai_subtitles_hint, pref = AiSubtitlesPref, under = aiUse)
         val aiDailyLimit = add(SettingsSection.AI, CoreRes.string.ai_daily_limit, pref = AiDailyLimitPref)
         val aiMaxLength = add(SettingsSection.AI, CoreRes.string.ai_max_length, pref = AiLengthPref)
         val aiMetered = add(SettingsSection.AI, CoreRes.string.ai_metered, pref = AiMeteredPref)
+        val voiceTyping = add(SettingsSection.AI, CoreRes.string.voice_typing, CoreRes.string.voice_typing_hint, pref = VoiceTypingPref, words = CoreRes.string.settings_words_voice)
         val trackersAnilist = add(SettingsSection.TRACKERS, CoreRes.string.trackers_anilist, CoreRes.string.trackers_anilist_hint, scope = trackerAccountPref(TrackerService.ANILIST).scope)
         val trackersAnilistId = add(SettingsSection.TRACKERS, CoreRes.string.trackers_anilist_id, under = trackersAnilist, scope = trackerClientIdPref(TrackerService.ANILIST).scope)
         val trackersMal = add(SettingsSection.TRACKERS, CoreRes.string.trackers_mal, CoreRes.string.trackers_mal_hint, scope = trackerAccountPref(TrackerService.MAL).scope, words = CoreRes.string.settings_words_mal)
@@ -856,15 +880,16 @@ class Setting private constructor(
         val autoloadSearch = add(SettingsSection.AUTOLOAD, CoreRes.string.autoload_search, searchOnly = CoreRes.string.autoload_hint, pref = autoloadPref(AutoloadList.SEARCH))
         val autoloadChannel = add(SettingsSection.AUTOLOAD, CoreRes.string.autoload_channel, searchOnly = CoreRes.string.autoload_hint, pref = autoloadPref(AutoloadList.CHANNEL))
         val autoloadExplore = add(SettingsSection.AUTOLOAD, CoreRes.string.autoload_explore, searchOnly = CoreRes.string.autoload_hint, pref = autoloadPref(AutoloadList.EXPLORE))
-        val updatesChannels = add(SettingsSection.UPDATES_SMART, CoreRes.string.updates_channels, CoreRes.string.updates_channels_hint, note = CoreRes.string.settings_shows_once_followed)
         val cacheReusePages = add(SettingsSection.UPDATES_SMART, CoreRes.string.cache_reuse_pages, CoreRes.string.cache_reuse_pages_hint, pref = ReusePagesPref)
         val cacheReuseHeaders = add(SettingsSection.UPDATES_SMART, CoreRes.string.cache_reuse_headers, CoreRes.string.cache_reuse_headers_hint, pref = ReuseHeadersPref)
 
-        // why: each extension stores its own limit under its id, and all of them have the one scope
-        val updatesRateLimit = add(SettingsSection.UPDATES_SMART, CoreRes.string.updates_rate_limit, CoreRes.string.updates_rate_limit_hint, note = CoreRes.string.settings_shows_once_followed, scope = rateLimitPref("").scope)
-
         val searchKeysTitle = add(SettingsSection.SEARCH_KEYS, CoreRes.string.search_keys_title, CoreRes.string.search_keys_summary)
         val searchKeysTrigger = add(SettingsSection.SEARCH_KEYS, CoreRes.string.search_keys_trigger, pref = SearchTriggerPref)
+        val extHealthTitle = add(SettingsSection.HEALTH, CoreRes.string.health_title, CoreRes.string.health_hint)
+        val updatesChannels = add(SettingsSection.HEALTH, CoreRes.string.updates_channels, CoreRes.string.updates_channels_hint, note = CoreRes.string.settings_shows_once_followed)
+
+        // why: each extension stores its own limit under its id, and all of them have the one scope
+        val updatesRateLimit = add(SettingsSection.HEALTH, CoreRes.string.updates_rate_limit, CoreRes.string.updates_rate_limit_hint, note = CoreRes.string.settings_shows_once_followed, scope = rateLimitPref("").scope)
         val extInstalledTitle = add(SettingsSection.INSTALLED, CoreRes.string.ext_installed_title)
 
         // why: a search key is edited on its extension's page, so a search for it opens the Installed list
@@ -983,6 +1008,8 @@ class Setting private constructor(
 
         val shortcutsResetAll = add(SettingsSection.SHORTCUTS, CoreRes.string.shortcuts_reset_all, CoreRes.string.shortcuts_reset_all_hint, scope = ShortcutsPref.scope)
 
+        val firstStepsIntro = add(SettingsSection.FIRST_STEPS, CoreRes.string.first_steps_intro, CoreRes.string.first_steps_intro_hint, scope = PrefScope.DEVICE)
+        val firstStepsHints = add(SettingsSection.FIRST_STEPS, CoreRes.string.first_steps_hints, CoreRes.string.first_steps_hints_hint, scope = PrefScope.DEVICE, words = CoreRes.string.settings_words_first_steps_hints)
         val aboutChangelog = add(SettingsSection.ABOUT, CoreRes.string.about_changelog, CoreRes.string.about_changelog_hint, words = CoreRes.string.settings_words_changelog)
         val aboutLicense = add(SettingsSection.ABOUT, CoreRes.string.about_license, CoreRes.string.about_license_hint)
         val aboutLibraries = add(SettingsSection.ABOUT, CoreRes.string.about_libraries, CoreRes.string.about_libraries_hint)

@@ -35,9 +35,12 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -51,6 +54,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
@@ -132,6 +136,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.StartupNotice
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAction
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
@@ -368,6 +373,36 @@ fun OverflowAction(round: Boolean = false, colors: IconButtonColors = pageAction
     DropdownMenu(open, { open = false }) { items { open = false } }
 }
 
+/** The overflow of [actions] as Material's grouped menu: the rows of one [DetailAction.group] stand together under its name, in the order they first come. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun GroupedOverflowAction(actions: List<DetailAction>, round: Boolean = false, colors: IconButtonColors = pageActionColors()) = Box {
+    var open by remember { mutableStateOf(false) }
+    val label = stringResource(CoreRes.string.common_more_options)
+    if (round) RoundAction(Icons.Default.MoreVert, label, { open = true }, colors = colors) else BarAction(Icons.Default.MoreVert, label, { open = true })
+    DropdownMenuPopup(open, { open = false }) {
+        val groups = actions.groupBy { it.group }.entries.toList()
+        groups.forEachIndexed { index, (name, rows) ->
+            DropdownMenuGroup(MenuDefaults.groupShape(index, groups.size), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                name?.let { MenuDefaults.Label { Text(it, color = MaterialTheme.colorScheme.primary) } }
+                rows.forEachIndexed { i, a ->
+                    DropdownMenuItem(
+                        {
+                            open = false
+                            a.onClick()
+                        },
+                        { Text(a.label) },
+                        MenuDefaults.itemShape(i, rows.size).shape,
+                        leadingIcon = { Icon(a.icon, null) },
+                        enabled = a.enabled,
+                    )
+                }
+            }
+            if (index < groups.lastIndex) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+        }
+    }
+}
+
 /** One row of an [OverflowAction] menu. */
 @Composable
 fun OverflowItem(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) = DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
@@ -467,7 +502,53 @@ fun EmptyState(
     onAction: () -> Unit = {},
     actionIcon: ImageVector? = null,
     title: String? = null,
-) {
+) = EmptyColumn(icon, title, message, modifier) {
+    if (actionLabel != null) {
+        FilledTonalButton(onAction, Modifier.padding(top = Spacing.lg)) { ActionContent(actionLabel, actionIcon) }
+    }
+}
+
+/** A next step an empty screen offers. */
+class EmptyAction(val label: String, val icon: ImageVector? = null, val onClick: () -> Unit)
+
+/** The empty state of a screen nothing was put in yet (docs/ui.md): what is missing, what goes there, and the [primary] and [secondary] next steps. */
+@Composable
+fun EmptyState(icon: ImageVector, title: String, message: String, primary: EmptyAction, secondary: EmptyAction, modifier: Modifier = Modifier) = EmptyColumn(icon, title, message, modifier) { NextSteps(primary, secondary, Modifier.padding(top = Spacing.xl)) }
+
+/** [primary] as a filled button and [secondary] as a text one: side by side from [SideBySideSteps] of room, one under the other below it. */
+@Composable
+fun NextSteps(primary: EmptyAction, secondary: EmptyAction, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val first: @Composable () -> Unit = { Button(primary.onClick, Modifier.heightIn(min = 48.dp)) { ActionContent(primary.label, primary.icon) } }
+        val second: @Composable () -> Unit = { TextButton(secondary.onClick) { ActionContent(secondary.label, secondary.icon) } }
+        if (maxWidth < SideBySideSteps) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                first()
+                second()
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                first()
+                second()
+            }
+        }
+    }
+}
+
+// why: a phone's page and a card in it are narrower, a pane from medium up is wider
+private val SideBySideSteps = 450.dp
+
+@Composable
+private fun ActionContent(label: String, icon: ImageVector?) {
+    if (icon != null) {
+        Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+    }
+    Text(label)
+}
+
+@Composable
+private fun EmptyColumn(icon: ImageVector, title: String?, message: String, modifier: Modifier, actions: @Composable () -> Unit) {
     // why: scrollable so pull-to-refresh still works over an empty screen
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.xxl),
@@ -486,15 +567,7 @@ fun EmptyState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        if (actionLabel != null) {
-            FilledTonalButton(onAction, Modifier.padding(top = Spacing.lg)) {
-                if (actionIcon != null) {
-                    Icon(actionIcon, null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                }
-                Text(actionLabel)
-            }
-        }
+        actions()
     }
 }
 

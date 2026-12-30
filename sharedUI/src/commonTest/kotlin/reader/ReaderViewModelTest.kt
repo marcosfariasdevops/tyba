@@ -177,6 +177,29 @@ globalThis.extension = {
         assertIs<ChapterLoad.Failed>(vm.uiState.first { it.load !is ChapterLoad.Loading }.load)
     }
 
+    // why: a signed address, a new one each time the source is asked
+    private val signed = comic.replace("async pages(itemId) { return", "async pages(itemId) { const n = Number(store.get(\"asked\") || 0) + 1; store.set(\"asked\", String(n)); return")
+        .replace("\"https://r.test/\" + itemId + \"/\"", "\"https://r.test/\" + itemId + \"/\" + n + \"-\"")
+
+    private fun ReaderViewModel.firstUrl(): String? = (uiState.value.load as? ChapterLoad.Ready)?.pages?.images?.first()?.url
+
+    @Test fun aFailedPageAsksTheSourceForTheAddressesAgain() = runTest {
+        val vm = viewModel(seededGraph(signed), chapter(1))
+        vm.uiState.first { it.load is ChapterLoad.Ready }
+        assertEquals("https://r.test/c1/1-1.png", vm.firstUrl())
+        vm.renewPages()
+        vm.uiState.first { vm.firstUrl() == "https://r.test/c1/2-1.png" }
+    }
+
+    @Test fun aSourceThatFailsToAnswerAgainKeepsThePagesItGave() = runTest {
+        // why: it answers once and then is offline
+        val once = signed.replace("store.set(\"asked\", String(n));", "store.set(\"asked\", String(n)); if (n > 1) throw new Error(\"offline\");")
+        val vm = viewModel(seededGraph(once), chapter(1))
+        vm.uiState.first { it.load is ChapterLoad.Ready }
+        vm.renewPages()
+        assertEquals("https://r.test/c1/1-1.png", vm.firstUrl())
+    }
+
     @Test fun theWorkAndTheChaptersAroundItAreLookedUp() = runTest {
         val state = viewModel(seededGraph(), chapter(2)).uiState.first { it.around.looked && it.series != null && it.mode != null }
         assertEquals("Work", state.series?.title)
@@ -233,22 +256,24 @@ globalThis.extension = {
 
     @Test fun leavingTheChapterStopsItsLookups() = runTest {
         val lib = seededGraph()
-        var stopped = 0
         val started = List(2) { CompletableDeferred<Unit>() }
+        val stopped = List(2) { CompletableDeferred<Unit>() }
         suspend fun endlessly(side: Int): Nothing = try {
             started[side].complete(Unit)
             awaitCancellation()
         } finally {
-            stopped++
+            stopped[side].complete(Unit)
         }
         val vm = testReaderViewModel(lib, chapter(2), series = Beside(lib.seriesRepository, { endlessly(0) }) { endlessly(1) }).also { made += it }
         val screen = backgroundScope.launch { vm.uiState.collect {} }
         started.awaitAll()
-        assertEquals(0, stopped)
+        assertTrue(stopped.none { it.isCompleted })
         screen.cancel()
         advanceTimeBy(LEFT_MILLIS)
         runCurrent()
-        assertEquals(2, stopped)
+        // why: a lookup runs on the thread that answered the database and says it started before it suspends, so its cancellation can still be on its way
+        // there. The thread is blocked for it, since a suspension would let the virtual clock run on to a stop that comes later than the one asserted
+        runBlocking { withTimeout(WAIT_MILLIS) { stopped.awaitAll() } }
     }
 
     @Test fun aChapterOutsideAWorkNeedsNoLookups() = runTest {

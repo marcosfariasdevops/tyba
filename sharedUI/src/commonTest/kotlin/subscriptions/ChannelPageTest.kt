@@ -173,7 +173,7 @@ globalThis.extension = {
         onNodeWithText("Short pieces about lamps.").assertExists()
         onNodeWithText("lamps").assertExists()
         onNodeWithText("Source").assertExists()
-        onNodeWithText("Open in browser").assertExists()
+        onNodeWithContentDescription("Open in browser").assertExists()
     }
 
     private val more = hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-more"))
@@ -584,7 +584,7 @@ globalThis.extension = {
         waitForIdle()
         onNodeWithText("Letters from the pier.").assertExists()
         // why: a feed's address is its file, not a page of the channel
-        onNodeWithText("Open in browser").assertDoesNotExist()
+        onNodeWithContentDescription("Open in browser").assertDoesNotExist()
     }
 
     /** A header, a tab and a further page that failed say the first line of why, and the rest under Details. */

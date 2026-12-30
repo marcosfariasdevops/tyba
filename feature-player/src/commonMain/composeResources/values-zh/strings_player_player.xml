@@ -121,4 +121,16 @@
     <string name="player_subtitle_delay_more">字幕延后</string>
     <string name="player_ad_close">关闭广告</string>
     <string name="player_ad_closes_in">此广告可在 %1$d 秒后关闭</string>
+    <plurals name="player_subtitle_count">
+        <item quantity="other">%1$d 条字幕</item>
+    </plurals>
+    <string name="player_subtitle_in_use">%1$s · 正在使用 %2$s</string>
+    <string name="player_subtitle_numbered">字幕 %1$d</string>
+    <string name="player_ai_from">%1$s，译自%2$s</string>
+    <string name="player_ai_ahead">已提前译好 %1$d 分钟</string>
+    <string name="player_ai_running">正在翻译</string>
+    <string name="player_ai_source">来自来源</string>
+    <string name="player_ai_unread">无法读取来源的字幕</string>
+    <string name="player_ai_with">翻译方</string>
+    <string name="player_ai_nobody">不翻译</string>
 </resources>

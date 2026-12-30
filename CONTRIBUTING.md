@@ -8,7 +8,7 @@ For anything beyond a small fix, open an issue first and say what you plan, so w
 
 ## Building and checking
 
-You need JDK 25 (`jdk` in `gradle/libs.versions.toml`) and the Android SDK (`local.properties` with `sdk.dir`). Then:
+You need JDK 25 (`jdk` in `gradle/libs.versions.toml`) and the Android SDK (`local.properties` with `sdk.dir`). Running the desktop app and building the APK also need [Rust](https://rustup.rs), and the APK the NDK ([translation](docs/translation.md#building-it)). Then:
 
 ```sh
 sh scripts/dev/setup.sh                       # once: the git hooks and tyba-gradle

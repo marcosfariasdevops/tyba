@@ -212,7 +212,7 @@ private const val GROUND_ALPHA = 0.92f
 @ReadOnlyComposable
 internal fun hudGround(): Color = MaterialTheme.colorScheme.surfaceContainer.let { if (LocalAccessibility.current.highContrast) it else it.copy(alpha = GROUND_ALPHA) }
 
-// why: a Surface would clip the seek bar's frames, moment cards and comment heat, which draw above the bar
+// why: a Surface would clip the seek bar's frames and moment cards, which draw above the bar
 @Composable
 internal fun Modifier.floats(shape: Shape): Modifier = background(hudGround(), shape).pointerHoverIcon(PointerIcon.Default).pointerInput(Unit) { detectTapGestures {} }
 
@@ -732,9 +732,10 @@ fun HudPickers(c: ControlState, selected: String?, open: PlayerDrawerTab?, apart
     }
     if (c.subtitlesMenu || c.audioMenu) {
         picker(PlayerDrawerTab.TRACKS, stringResource(tracksLabel(c)), Sizes.touchTarget) {
+            val ai = c.ai?.takeIf { it.selected }
             val track = c.subtitles.firstOrNull { it.id == selected }
             Icon(
-                if (track != null) {
+                if (ai != null || track != null) {
                     Icons.Default.ClosedCaption
                 } else if (c.subtitlesMenu) {
                     Icons.Default.ClosedCaptionOff
@@ -743,7 +744,11 @@ fun HudPickers(c: ControlState, selected: String?, open: PlayerDrawerTab?, apart
                 },
                 null,
             )
-            if (track != null) LanguageFlag(track.language, height = 16.dp)
+            if (ai != null) {
+                LanguageFlag(ai.target, height = 16.dp)
+            } else if (track != null) {
+                LanguageFlag(track.language, height = 16.dp)
+            }
         }
     }
     if (!apart && c.speedMenu) {

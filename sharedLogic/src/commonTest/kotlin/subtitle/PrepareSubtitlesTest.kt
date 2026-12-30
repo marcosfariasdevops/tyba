@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -70,16 +72,30 @@ class PrepareSubtitlesTest {
     }
 
     @Test fun hungTracksHoldTheStartForOneTimeoutInAll() = runBlocking {
+        // why: the four handlers run at once, and appends to a list from them are lost
+        val asked = AtomicInt(0)
         val hung = HttpClient(
             MockEngine {
-                requests += it
+                asked.incrementAndFetch()
                 awaitCancellation()
             },
         )
         val subs = List(12) { Subtitle("https://e/sub$it", "en", format = "bcc") }
-        assertEquals(subs, prepareSubtitles(subs, emptyMap(), vtt, hung, dir(), timeoutMillis = 500))
+        // why: long enough for the first four to reach the engine on a loaded runner
+        assertEquals(subs, prepareSubtitles(subs, emptyMap(), vtt, hung, dir(), timeoutMillis = 3_000))
         // why: the four that were asked for used up the wait, so the other eight are not asked for at all
-        assertEquals(4, requests.size)
+        assertEquals(4, asked.load())
+    }
+
+    @Test fun theWantedLanguagesArePreparedFirstAndTheOrderIsKept() = runBlocking {
+        // why: only the wanted tracks are answered, so any other one asked for before them holds its permit to the end
+        val slow = HttpClient(MockEngine { if (it.url.encodedPath.startsWith("/wanted")) respond(bcc) else awaitCancellation() })
+        val others = List(5) { Subtitle("https://e/other$it", "en", format = "bcc") }
+        val subs = others + Subtitle("https://e/wanted-de", "de", format = "bcc") + Subtitle("https://e/wanted-pt", "pt-BR", format = "bcc")
+        val out = prepareSubtitles(subs, emptyMap(), vtt, slow, dir(), timeoutMillis = 3_000, first = listOf("pt", "de"))
+        assertEquals(subs.map { it.language }, out.map { it.language })
+        assertEquals(others, out.take(5))
+        assertEquals(listOf("vtt", "vtt"), out.drop(5).map { it.format })
     }
 
     @Test fun secondCallUsesCache() = runBlocking {

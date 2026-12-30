@@ -45,7 +45,7 @@ class RejectedExtensionTest {
         val library = rejectedLibrary()
         val widened = loadable.replace("example.org", """example.org","new.example.org""")
         val update = parseUnsignedExtension(widened.encodeToByteArray(), code.encodeToByteArray())
-        assertEquals(InstallResult.NeedsApproval(setOf("new.example.org")), library.extensions.installUnsigned(update))
+        assertEquals(InstallResult.NeedsApproval(update.manifest, setOf("new.example.org"), hiddenBrowser = false, isUpdate = true), library.extensions.installUnsigned(update))
         assertEquals(InstallResult.Installed, library.extensions.installUnsigned(update, approved = setOf("new.example.org")))
         assertNull(library.db.extensions().installed("old.ext")!!.loadRejection())
     }

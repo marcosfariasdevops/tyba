@@ -187,7 +187,8 @@ public class JlibtorrentEngine(
         return handle
     }
 
-    private fun TorrentHandle.isChecking() = status().state().let { it == State.CHECKING_FILES || it == State.CHECKING_RESUME_DATA }
+    // why: asked anew, since the wrapper's answer can be from before the check began
+    private fun TorrentHandle.isChecking() = status(true).state().let { it == State.CHECKING_FILES || it == State.CHECKING_RESUME_DATA }
 
     /** Takes the torrent out of the session; with [forGood], what it keeps of files nobody chose goes too. */
     private suspend fun Session.letGo(handle: TorrentHandle, forGood: Boolean = false) {
@@ -479,8 +480,13 @@ public class JlibtorrentEngine(
         private fun File.hasTwoNames() = isFile && runCatching { Files.getAttribute(toPath(), "unix:nlink") as Int > 1 }.getOrDefault(false)
 
         /** Starts to fetch the file at [place]; the caller calls [leave] for it. */
-        // why: a caller cancelled once the file is wanted would never leave it
-        private suspend fun want(place: Place) = withContext(NonCancellable) { native { start(place) } }
+        private suspend fun want(place: Place) {
+            // why: libtorrent stops looking through what is on the disk when the priorities change meanwhile, and fetches what it had not reached.
+            // One at rest only starts to look once it goes on, so there is nothing to wait for
+            session.await { true.takeUnless { open().let { !it.hasFlag(TorrentFlags.PAUSED) && it.isChecking() } } }
+            // why: a caller cancelled once the file is wanted would never leave it
+            withContext(NonCancellable) { native { start(place) } }
+        }
 
         private suspend fun start(place: Place) {
             if (session.ended) throw EngineException("The engine stopped")

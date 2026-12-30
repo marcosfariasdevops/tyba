@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -64,6 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.begunFraction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.chapterAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
@@ -332,7 +332,7 @@ private fun TranscriptList(cues: List<TranscriptCue>, positionMillis: Long, onSe
     // why: while no search is typed the list follows the playing line, so reading along needs no scrolling
     LaunchedEffect(playingIndex, query.isEmpty()) { if (query.isEmpty() && playingIndex >= 0) list.animateScrollToItem(playingIndex) }
     Column(modifier) {
-        OutlinedTextField(
+        VoiceTextField(
             query,
             { query = it },
             Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.xs),

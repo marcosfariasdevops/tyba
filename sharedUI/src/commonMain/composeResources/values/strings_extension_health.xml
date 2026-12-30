@@ -1,0 +1,87 @@
+<resources>
+    <string name="health_attention">Needs attention</string>
+    <string name="health_slow_group">Slow, but working</string>
+    <string name="health_working_group">Working</string>
+    <string name="health_subtitle">What this device saw from each extension in the last 24 h</string>
+    <string name="health_empty">No extensions yet.</string>
+    <string name="health_verify">Verify</string>
+    <string name="health_sign_in">Sign in</string>
+    <string name="health_limited">Limited</string>
+    <string name="health_not_answering">Not answering</string>
+    <string name="health_failing">Failing</string>
+    <string name="health_slow">Slow</string>
+    <string name="health_working">Working</string>
+    <string name="health_line_verify">Asks for a check in the browser</string>
+    <string name="health_line_sign_in">Asks you to sign in</string>
+    <string name="health_line_limited">The site asked to slow down</string>
+    <string name="health_line_not_answering">The site did not answer the last refresh</string>
+    <plurals name="health_line_failing_channels">
+        <item quantity="one">%1$s channel failed in the last refresh</item>
+        <item quantity="other">%1$s channels failed in the last refresh</item>
+    </plurals>
+    <string name="health_line_failing">%1$s of %2$s requests failed</string>
+    <string name="health_line_slow">Videos take long to start · waits up to %1$s s</string>
+    <string name="health_banner_verify">The site asks for a check</string>
+    <string name="health_banner_verify_text">Pass it in the browser and this extension answers again.</string>
+    <string name="health_banner_sign_in">The site asks you to sign in</string>
+    <string name="health_banner_sign_in_text">Sign in in the browser and this extension answers again.</string>
+    <string name="health_banner_limited">The site asked Tyba to slow down</string>
+    <plurals name="health_banner_limited_text">
+        <item quantity="one">%1$s request was refused. Tyba spaces them out.</item>
+        <item quantity="other">%1$s requests were refused. Tyba spaces them out.</item>
+    </plurals>
+    <plurals name="health_banner_limited_retry">
+        <item quantity="one">%1$s request was refused. Tyba tries the rest at %2$s.</item>
+        <item quantity="other">%1$s requests were refused. Tyba tries the rest at %2$s.</item>
+    </plurals>
+    <string name="health_banner_not_answering">The site is not answering</string>
+    <string name="health_banner_not_answering_text">The last refresh got no answer.</string>
+    <string name="health_banner_failing">Something is failing</string>
+    <string name="health_banner_slow">Slow, but it works</string>
+    <string name="health_banner_slow_text">Videos can take a while to start. Tyba gives this extension more time.</string>
+    <string name="health_try_now">Try now</string>
+    <string name="health_extension_settings">Extension settings</string>
+    <string name="health_requests">Requests, last 24 h</string>
+    <string name="health_requests_label">requests</string>
+    <string name="health_refused_label">refused by the site</string>
+    <string name="health_answer_label">typical answer</string>
+    <string name="health_seconds">%1$s s</string>
+    <string name="health_hours_from">24 h ago</string>
+    <string name="health_hours_to">now</string>
+    <string name="health_pace">Pace now</string>
+    <string name="health_pace_full">Full speed</string>
+    <string name="health_pace_gap">1 request every %1$s s</string>
+    <string name="health_pace_fixed">%1$d requests per minute</string>
+    <string name="health_pace_off">No limit</string>
+    <string name="health_video">Video start</string>
+    <string name="health_video_limit">Up to %1$s s</string>
+    <string name="health_video_limit_label">How long Tyba waits before showing an error</string>
+    <string name="health_video_note">Last waits that ended well. The limit is twice the longest, between 20 and 60 s.</string>
+    <string name="health_refresh">Refresh</string>
+    <string name="health_last_full">Last full refresh</string>
+    <string name="health_failed">Channels that failed</string>
+    <string name="health_skipped">Skipped, not due yet</string>
+    <string name="health_next_try">Next try</string>
+    <string name="health_not_needed">Not needed</string>
+    <string name="health_thumbnails">Thumbnails</string>
+    <string name="health_thumbnails_lower">One step lower</string>
+    <string name="health_thumbnails_set">As set</string>
+    <string name="health_follows">Channels you follow · %1$s</string>
+    <plurals name="health_summary_attention">
+        <item quantity="one">%1$d needs attention</item>
+        <item quantity="other">%1$d need attention</item>
+    </plurals>
+    <plurals name="health_summary_slow">
+        <item quantity="one">%1$d slow</item>
+        <item quantity="other">%1$d slow</item>
+    </plurals>
+    <string name="health_addresses">By address, last 24 h</string>
+    <string name="health_addresses_note">What the extension asked for. Images and the video itself are not counted.</string>
+    <string name="health_paths_note">Parts that look like an id or a name appear as … in the path. What comes after ? is never kept.</string>
+    <string name="health_address_none_refused">none refused</string>
+    <string name="health_address_typical">typical %1$s s</string>
+    <plurals name="health_address_refused">
+        <item quantity="one">%1$s refused</item>
+        <item quantity="other">%1$s refused</item>
+    </plurals>
+</resources>

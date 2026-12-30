@@ -1,0 +1,81 @@
+<resources>
+    <string name="health_attention">需要处理</string>
+    <string name="health_slow_group">较慢但可用</string>
+    <string name="health_working_group">正常</string>
+    <string name="health_subtitle">本设备在过去 24 小时内看到的各扩展情况</string>
+    <string name="health_empty">还没有扩展。</string>
+    <string name="health_verify">验证</string>
+    <string name="health_sign_in">登录</string>
+    <string name="health_limited">受限</string>
+    <string name="health_not_answering">无响应</string>
+    <string name="health_failing">出错</string>
+    <string name="health_slow">慢</string>
+    <string name="health_working">正常</string>
+    <string name="health_line_verify">需要在浏览器中验证</string>
+    <string name="health_line_sign_in">需要登录</string>
+    <string name="health_line_limited">网站要求放慢速度</string>
+    <string name="health_line_not_answering">上次刷新时网站没有响应</string>
+    <plurals name="health_line_failing_channels">
+        <item quantity="other">上次刷新有 %1$s 个频道失败</item>
+    </plurals>
+    <string name="health_line_failing">%2$s 次请求中有 %1$s 次失败</string>
+    <string name="health_line_slow">视频起播较慢 · 最多等待 %1$s 秒</string>
+    <string name="health_banner_verify">网站要求验证</string>
+    <string name="health_banner_verify_text">在浏览器中完成验证后，扩展即可继续响应。</string>
+    <string name="health_banner_sign_in">网站要求登录</string>
+    <string name="health_banner_sign_in_text">在浏览器中登录后，扩展即可继续响应。</string>
+    <string name="health_banner_limited">网站要求 Tyba 放慢速度</string>
+    <plurals name="health_banner_limited_text">
+        <item quantity="other">有 %1$s 次请求被拒绝。Tyba 正在拉开间隔。</item>
+    </plurals>
+    <plurals name="health_banner_limited_retry">
+        <item quantity="other">有 %1$s 次请求被拒绝。Tyba 将在 %2$s 重试其余部分。</item>
+    </plurals>
+    <string name="health_banner_not_answering">网站没有响应</string>
+    <string name="health_banner_not_answering_text">上次刷新没有得到回应。</string>
+    <string name="health_banner_failing">有些请求失败了</string>
+    <string name="health_banner_slow">较慢，但可用</string>
+    <string name="health_banner_slow_text">视频可能需要一些时间才能开始。Tyba 会给这个扩展更多时间。</string>
+    <string name="health_try_now">立即重试</string>
+    <string name="health_extension_settings">扩展设置</string>
+    <string name="health_requests">过去 24 小时的请求</string>
+    <string name="health_requests_label">次请求</string>
+    <string name="health_refused_label">次被网站拒绝</string>
+    <string name="health_answer_label">典型响应时间</string>
+    <string name="health_seconds">%1$s 秒</string>
+    <string name="health_hours_from">24 小时前</string>
+    <string name="health_hours_to">现在</string>
+    <string name="health_pace">当前节奏</string>
+    <string name="health_pace_full">全速</string>
+    <string name="health_pace_gap">每 %1$s 秒一次请求</string>
+    <string name="health_pace_fixed">每分钟 %1$d 次请求</string>
+    <string name="health_pace_off">不限</string>
+    <string name="health_video">视频起播</string>
+    <string name="health_video_limit">最多 %1$s 秒</string>
+    <string name="health_video_limit_label">Tyba 在显示错误前等待的时间</string>
+    <string name="health_video_note">最近几次成功的等待时间。上限为最长一次的两倍，介于 20 到 60 秒之间。</string>
+    <string name="health_refresh">刷新</string>
+    <string name="health_last_full">上次完整刷新</string>
+    <string name="health_failed">失败的频道</string>
+    <string name="health_skipped">未到时间而跳过</string>
+    <string name="health_next_try">下次重试</string>
+    <string name="health_not_needed">无需</string>
+    <string name="health_thumbnails">缩略图</string>
+    <string name="health_thumbnails_lower">降低一档</string>
+    <string name="health_thumbnails_set">按设置</string>
+    <string name="health_follows">你关注的频道 · %1$s</string>
+    <plurals name="health_summary_attention">
+        <item quantity="other">%1$d 个需要处理</item>
+    </plurals>
+    <plurals name="health_summary_slow">
+        <item quantity="other">%1$d 个较慢</item>
+    </plurals>
+    <string name="health_addresses">按地址，过去 24 小时</string>
+    <string name="health_addresses_note">扩展发出的请求。图片和视频本身不计入。</string>
+    <string name="health_paths_note">看起来像 ID 或名称的部分在路径中显示为 …。? 之后的内容从不保存。</string>
+    <string name="health_address_none_refused">无拒绝</string>
+    <string name="health_address_typical">通常 %1$s 秒</string>
+    <plurals name="health_address_refused">
+        <item quantity="other">%1$s 次被拒绝</item>
+    </plurals>
+</resources>

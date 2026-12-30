@@ -60,7 +60,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -203,6 +202,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
@@ -245,6 +245,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -737,7 +738,7 @@ fun GroupEditor(
         Box(Modifier.fillMaxSize()) {
             val formItems: LazyListScope.() -> Unit = {
                 item {
-                    OutlinedTextField(
+                    VoiceTextField(
                         draft.name,
                         { draft.name = it },
                         Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.lg),
@@ -785,19 +786,21 @@ fun GroupEditor(
             val channelItems: LazyListScope.() -> Unit = {
                 if (!draft.allChannels) {
                     item {
+                        val selected = members.count { it.key !in hidden }
                         Row(Modifier.fillMaxWidth().padding(end = Spacing.gutter), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { SectionHeader(stringResource(CoreRes.string.groups_channels)) }
                             Text(
-                                stringResource(SubscriptionsRes.string.groups_selected_count, members.count { it.key !in hidden }),
+                                pluralStringResource(SubscriptionsRes.plurals.groups_selected_count, selected, selected),
                                 Modifier.testTag("selected-count"),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        OutlinedTextField(
+                        VoiceTextField(
                             draft.query,
                             { draft.query = it },
-                            Modifier.testTag("channel-search").fillMaxWidth().padding(horizontal = Spacing.gutter),
+                            Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter),
+                            fieldModifier = Modifier.testTag("channel-search"),
                             placeholder = { Text(stringResource(SubscriptionsRes.string.groups_channel_search)) },
                             leadingIcon = { Icon(Icons.Default.Search, null) },
                             trailingIcon = if (draft.query.isEmpty()) {
@@ -943,10 +946,12 @@ private fun RuleSection(
             Text(stringResource(SubscriptionsRes.string.groups_rule_regex), Modifier.weight(1f))
             Switch(regex, null)
         }
-        OutlinedTextField(
+        VoiceTextField(
             text,
             onText,
-            Modifier.testTag("rule-text").fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.xs),
+            Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.xs),
+            fieldModifier = Modifier.testTag("rule-text"),
+            dictates = !regex,
             label = { Text(stringResource(if (regex) SubscriptionsRes.string.groups_rule_pattern else SubscriptionsRes.string.groups_rule_terms)) },
             isError = regexError != null,
             supportingText = {

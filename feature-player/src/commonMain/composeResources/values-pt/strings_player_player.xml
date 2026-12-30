@@ -121,4 +121,17 @@
     <string name="player_subtitle_delay_more">Atrasar legendas</string>
     <string name="player_ad_close">Fechar anúncio</string>
     <string name="player_ad_closes_in">Este anúncio pode ser fechado em %1$d s</string>
+    <plurals name="player_subtitle_count">
+        <item quantity="one">%1$d legenda</item>
+        <item quantity="other">%1$d legendas</item>
+    </plurals>
+    <string name="player_subtitle_in_use">%1$s · %2$s em uso</string>
+    <string name="player_subtitle_numbered">Legenda %1$d</string>
+    <string name="player_ai_from">%1$s, do %2$s</string>
+    <string name="player_ai_ahead">%1$d min à frente</string>
+    <string name="player_ai_running">traduzindo</string>
+    <string name="player_ai_source">Da fonte</string>
+    <string name="player_ai_unread">Não foi possível ler as legendas da fonte</string>
+    <string name="player_ai_with">Traduzir com</string>
+    <string name="player_ai_nobody">Ninguém</string>
 </resources>

@@ -1,0 +1,32 @@
+# A new library's introduction: welcome, install an official source, pass over the import and the preferences, and land on Browse,
+# which searches the source just installed. The official repo is an offline stand-in that offers fake-channel.
+seed first-run
+
+expect Everything you watch, listen to and read, in one app
+shot welcome
+tag first-run-next
+
+expect Where does what you like come from?
+expect Accesses fake-channel.example.com
+shot sources
+tag source-install-fake-channel
+expect Installed
+shot installed
+tag first-run-next
+
+expect Already have a collection?
+shot bring
+tag first-run-next
+
+expect Your way
+shot preferences
+tag first-run-next
+
+absent Already have a collection?
+absent Your way
+expect Browse
+shot browse
+ctrl-k
+submit cats
+expect-card cats 1
+shot results

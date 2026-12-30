@@ -25,6 +25,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -174,6 +175,10 @@ globalThis.extension = {
         onNodeWithContentDescription(description).performClick()
     }
 
+    // why: the shelf shows the source's seasons until the own ones are read and every episode walked, and a menu opened on one of them holds nothing of an
+    // own season and closes as the walk starts on a blurred page
+    private fun ComposeUiTest.awaitOwnSeason(volume: CustomVolume) = waitUntilAtLeastOneExists(hasTestTag("volume-custom:${volume.id}") and isSelected(), 5_000)
+
     private fun watched(s: Int, n: Int, finished: Boolean, positionMillis: Long = 0) = watched("e$s-$n", EntryRef("a", "Anime", "s$s", s, n.toDouble()), finished, positionMillis, n.toLong())
 
     private fun watched(id: String, entry: EntryRef, finished: Boolean, positionMillis: Long, at: Long) = runBlocking {
@@ -248,7 +253,7 @@ globalThis.extension = {
         }
     }
 
-    @Test fun theHeadingOrganizesAndDownloadsFromAMediumWidth() = runComposeUiTest(1300, 1400) {
+    @Test fun theHeadingOrganizesAndDownloadsAtEveryWidth() = runComposeUiTest(1300, 1400) {
         val lib = seededGraph()
         var width by mutableIntStateOf(420)
         setContent {
@@ -257,8 +262,7 @@ globalThis.extension = {
             }
         }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
-        onNodeWithTag("group-organize").assertDoesNotExist()
-        for (w in listOf(620, 1300)) {
+        for (w in listOf(420, 620, 1300)) {
             width = w
             waitUntilAtLeastOneExists(hasTestTag("group-organize"), 5_000)
             waitForIdle()
@@ -415,10 +419,10 @@ globalThis.extension = {
     @Test fun aBlurredShowsOwnSeasonsTellNothingInTheRowAndTheList() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(namedCode("video"))
         lib.allow(sfw = true)
-        runBlocking { (1..7).forEach { lib.seriesRepository.addCustomVolume("v.ext", "a", "Private pile $it", itemIds = if (it == 1) listOf("e1-1", "e1-2") else emptyList()) } }
+        val own = runBlocking { (1..7).map { lib.seriesRepository.addCustomVolume("v.ext", "a", "Private pile $it", itemIds = if (it == 1) listOf("e1-1", "e1-2") else emptyList()) } }
         watched(1, 1, finished = true)
         show(lib, blurredGate)
-        waitUntilAtLeastOneExists(hasTestTag("volume-shelf"), 5_000)
+        awaitOwnSeason(own.first())
         openOptions("Season options")
         waitUntilAtLeastOneExists(hasTestTag("volume-see-all"), 5_000)
         assertNowhere("Private pile", "1 of 2")
@@ -431,11 +435,11 @@ globalThis.extension = {
     @Test fun aBlurredShowsOwnSeasonHasNoFormThatOpensOnItsName() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(namedCode("video"))
         lib.allow(sfw = true)
-        runBlocking { lib.seriesRepository.addCustomVolume("v.ext", "a", "Private pile", itemIds = listOf("e1-1", "e1-2")) }
+        val own = runBlocking { lib.seriesRepository.addCustomVolume("v.ext", "a", "Private pile", itemIds = listOf("e1-1", "e1-2")) }
         watched(1, 1, finished = true)
         show(lib, blurredGate)
-        waitUntilAtLeastOneExists(hasContentDescription("Season options"), 5_000)
-        onNodeWithContentDescription("Season options").performClick()
+        awaitOwnSeason(own)
+        openOptions("Season options")
         waitUntilAtLeastOneExists(hasTestTag("volume-delete"), 5_000)
         onNodeWithTag("volume-rename").assertDoesNotExist()
         onNodeWithTag("volume-change-entries").assertDoesNotExist()
@@ -507,9 +511,7 @@ globalThis.extension = {
     @Test fun theGroupSizesCountInTheSourcesTerm() = runComposeUiTest(420, 2000) {
         show(seededGraph(arcsCode))
         waitUntilAtLeastOneExists(hasContentDescription("Arc options"), 5_000)
-        onNode(hasContentDescription("Arc options")).performClick()
-        waitUntilAtLeastOneExists(hasTestTag("volume-organize"), 5_000)
-        onNodeWithTag("volume-organize").performClick()
+        onNodeWithTag("group-organize").performClick()
         waitUntilAtLeastOneExists(hasText("Organize arcs"), 5_000)
         waitUntilAtLeastOneExists(hasText("Default · 2 arcs, 1 chapter each", substring = true), 5_000)
     }

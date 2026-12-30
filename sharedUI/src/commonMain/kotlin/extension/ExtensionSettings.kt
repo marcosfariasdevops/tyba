@@ -2,21 +2,17 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
@@ -52,8 +47,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNewerVersion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.loadRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.ExtensionHealth
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.health.HealthState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
@@ -64,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
@@ -81,15 +78,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.settingHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SourceOrderSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_repo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_already_added
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_text
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_fingerprint
@@ -110,13 +105,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_url_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_source_order_entry
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_warning
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_update
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_updates_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_summary_attention
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.health_summary_slow
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_add_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_add_title
@@ -174,10 +167,11 @@ internal fun visibleOffers(offers: List<Available>, adultShown: Boolean): List<A
 
 internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? = if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
 
-// why: Settings > Notifications & refresh links to an extension's rate limit, which lives on its page, so the link leaves the id here for this screen to open
+// why: an error elsewhere links to an extension's settings, which live on its page, so the link leaves the id here for this screen to open
 internal val requestedExtensionPage = mutableStateOf<String?>(null)
 
 private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
+    SettingsSection.HEALTH -> ExtPage.HEALTH
     SettingsSection.INSTALLED -> ExtPage.INSTALLED
     SettingsSection.SOURCE_ORDER -> ExtPage.SOURCE_ORDER
     SettingsSection.REPOS -> ExtPage.REPOS
@@ -187,7 +181,10 @@ private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
 
 /** Settings › Sources & extensions: a short entry page, one tile for each of its pages, so it does not grow with the sources installed. [section] is the page a search result or a deep link opens. */
 @Composable
-internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel: ExtensionsViewModel = koinViewModel()) {
+internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel: ExtensionsViewModel = koinViewModel(), healthModel: ExtensionHealthViewModel = koinViewModel()) {
+    val health by healthModel.health.collectAsStateWithLifecycle()
+    val healthOpen by healthModel.open.collectAsStateWithLifecycle()
+    val healthActions: HealthActions = healthModel
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val repos = state.repos.filter { !it.isLocal }
     val installedList = state.installed
@@ -199,7 +196,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     var arrived by remember { mutableStateOf<List<Available>>(emptyList()) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var mismatched by remember { mutableStateOf<List<String>>(emptyList()) }
-    var approval by remember { mutableStateOf<Triple<String, IndexEntry, Set<String>>?>(null) }
+    var approval by remember { mutableStateOf<Pair<Available, InstallResult.NeedsApproval>?>(null) }
     var message by remember { mutableStateOf<StringResource?>(null) }
     var input by remember { mutableStateOf("") }
     val page = state.page
@@ -246,7 +243,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
         if (page != null && page == pageOf(section)) focus.toResults()
     }
 
-    // why: Settings > Notifications & refresh links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
+    // why: an error elsewhere links to an extension's settings, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
     DisposableEffect(requestedExtensionPage.value) {
         requestedExtensionPage.value?.let {
             viewModel.openPage(ExtPage.INSTALLED)
@@ -262,10 +259,10 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
         onDispose {}
     }
 
-    fun doInstall(repoUrl: String, entry: IndexEntry, approved: Set<String>) = r.run {
-        when (val res = viewModel.install(repoUrl, entry, approved)) {
+    fun doInstall(offer: Available, approved: InstallResult.NeedsApproval? = null) = r.run {
+        when (val res = viewModel.install(offer.repoUrl, offer.entry, approved)) {
             InstallResult.Installed -> approval = null
-            is InstallResult.NeedsApproval -> approval = Triple(repoUrl, entry, res.domains)
+            is InstallResult.NeedsApproval -> approval = offer to res
         }
     }
 
@@ -313,6 +310,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
             null -> {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     val count = pluralStringResource(Res.plurals.ext_installed_count, installed.size, installed.size)
+                    NavRow(Setting.extHealthTitle, healthSummary(health)) { viewModel.openPage(ExtPage.HEALTH) }
                     NavRow(
                         stringResource(CoreRes.string.ext_installed_title),
                         if (updates > 0) count + " · " + pluralStringResource(Res.plurals.ext_updates_count, updates, updates) else count,
@@ -329,6 +327,8 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 SearchKeysSection(null, state.sources.browseSources, state.keys, viewModel::setSearchTrigger)
             }
 
+            ExtPage.HEALTH -> ExtensionHealthPage(health, healthOpen, healthActions, installed, viewModel::openWebView, viewModel::openExtension, leave)
+
             ExtPage.INSTALLED -> SubPage(stringResource(CoreRes.string.ext_installed_title), leave) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
@@ -344,7 +344,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                             { viewModel.openExtension(ext.id) },
                         ) {
                             if (update != null) {
-                                FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, emptySet()) }) {
+                                FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update) }) {
                                     Text(stringResource(Res.string.ext_update))
                                 }
                             }
@@ -390,7 +390,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                     // why: what a late answer brings goes below the rows, so none of them moves under the finger
                     if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
                     actionError()
-                    available.forEach { a -> key(a.repoUrl, a.entry.id) { AvailableRow(a, r.busy) { doInstall(a.repoUrl, a.entry, emptySet()) } } }
+                    available.forEach { a -> key(a.repoUrl, a.entry.id) { AvailableRow(a, r.busy) { doInstall(a) } } }
                     if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
                     loadNotes()
                     if (loaded && available.isEmpty()) {
@@ -405,50 +405,23 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                         )
                     }
                 }
-                ManualInstallSection(null) { ext, approved -> viewModel.installUnsigned(ext, approved) }
+                ManualInstallSection(null, installed, viewModel::installUnsigned)
             }
         }
     }
 
-    approval?.let { (url, entry, domains) ->
-        AlertDialog(
-            onDismissRequest = { approval = null },
-            title = { Text(stringResource(Res.string.ext_approve_title)) },
-            text = {
-                Column {
-                    Text(stringResource(Res.string.ext_approve_text))
-                    domains.sorted().forEach { Text(it, fontFamily = FontFamily.Monospace) }
-                }
-            },
-            confirmButton = {
-                ConfirmButton(stringResource(Res.string.ext_approve), Icons.Default.Check, {
-                    approval = null
-                    doInstall(url, entry, domains)
-                })
-            },
-            dismissButton = { TextButton({ approval = null }) { Text(stringResource(CoreRes.string.common_cancel)) } },
-        )
+    approval?.let { (offer, asked) ->
+        key(offer, asked) { ApproveInstallDialog(asked, offer.repoUrl, { doInstall(offer, asked) }, { approval = null }) }
     }
 
     firstUse?.let { p ->
-        AlertDialog(
-            onDismissRequest = { firstUse = null },
-            title = { Text(stringResource(Res.string.ext_trust_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(p.url)
-                    Text((p.key as KeyCheck.FirstUse).fingerprint, fontFamily = FontFamily.Monospace)
-                    Text(stringResource(Res.string.ext_trust_warning))
-                }
+        TrustRepoDialog(
+            p,
+            onTrust = {
+                input = ""
+                r.run { viewModel.trustRepo(p) }
             },
-            confirmButton = {
-                ConfirmButton(stringResource(Res.string.ext_trust), Icons.Default.Check, {
-                    firstUse = null
-                    input = ""
-                    r.run { viewModel.trustRepo(p) }
-                })
-            },
-            dismissButton = { TextButton({ firstUse = null }) { Text(stringResource(CoreRes.string.common_cancel)) } },
+            onDismiss = { firstUse = null },
         )
     }
     removeRepoUrl?.let { url ->
@@ -534,3 +507,15 @@ internal const val ROWS_PER_FRAME = 8
 
 // why: no row is shorter than a list item with one line
 private val MIN_ROW = 56.dp
+
+/** How many extensions need a look, for the row that opens their health; its hint while none does. */
+@Composable
+private fun healthSummary(health: List<ExtensionHealth>?): String? {
+    val attention = health.orEmpty().count { it.state.needsAttention }
+    val slow = health.orEmpty().count { it.state == HealthState.SLOW }
+    val parts = listOfNotNull(
+        if (attention > 0) pluralStringResource(Res.plurals.health_summary_attention, attention, attention) else null,
+        if (slow > 0) pluralStringResource(Res.plurals.health_summary_slow, slow, slow) else null,
+    )
+    return if (parts.isEmpty()) settingHint(Setting.extHealthTitle) else parts.joinToString(" · ")
+}

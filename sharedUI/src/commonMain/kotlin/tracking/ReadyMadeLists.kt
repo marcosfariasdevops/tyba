@@ -37,14 +37,14 @@ internal data class ReadyMadeList(val kind: ReadyMade, val value: String, val qu
  * The ready-made lists that hold a work, never stored: completed in each year from the latest, top rated, added this month, then the genres with the most works.
  * They are made of what [gate] leaves, so a hidden work is in none and adds none.
  */
-internal fun TrackingUiState.readyMadeLists(gate: ContentGate): List<ReadyMadeList> {
+internal fun TrackingUiState.readyMadeLists(gate: ContentGate, facets: WorkFacets = WorkFacets(facts)): List<ReadyMadeList> {
     val works = shown(gate).rows.orEmpty()
-    val held = works.map(facts::facetsOf)
+    val held = works.map(facets::of)
     fun counts(kind: FacetKind) = held.flatMap { it.getValue(kind) }.groupingBy { it }.eachCount()
     fun list(kind: ReadyMade, value: FacetValue, sort: TrackSort = TrackSort.UPDATED, also: FacetValue? = null): ReadyMadeList? {
         val picks = listOfNotNull(also, value).fold(FacetSelection()) { all, pick -> all.include(pick, collectionFacets) }
         val query = ViewQuery(picks.toViewFacets(), sort = sort.name)
-        return works.collection(query.collectionFilter(facts), sort).takeIf { it.isNotEmpty() }?.let { ReadyMadeList(kind, value.id, query, it) }
+        return works.collection(query.collectionFilter(facts), sort, facets).takeIf { it.isNotEmpty() }?.let { ReadyMadeList(kind, value.id, query, it) }
     }
     val years = counts(FacetKind.FINISHED_YEAR).keys.sortedByDescending { it.id }.map { list(ReadyMade.FINISHED_IN_YEAR, it, also = statusFacet(TrackStatus.COMPLETED)) }
     val top = list(ReadyMade.TOP_RATED, FacetValue(FacetKind.SCORE, TOP_SCORE), TrackSort.SCORE)
@@ -65,9 +65,32 @@ private fun ReadyMadeList.name(): String = when (kind) {
 /** Every list of My lists that [collection] and [gate] make ([allLists]). */
 @Composable
 internal fun rememberAllLists(collection: TrackingUiState, gate: ContentGate): List<WorkList>? {
-    // why: no list depends on what narrows All works, and a search changes that with every key
-    val held = collection.copy(picks = CollectionFilter(), draft = null)
-    val ready = remember(held, gate) { held.readyMadeLists(gate) }
+    val read = collection.asListsRead()
+    // why: this keeps the first of equal states, so the two below compare its works once and not each on its own
+    val held = remember(read) { read }
+    val facets = remember(held) { WorkFacets(held.facts) }
+    val ready = remember(held, gate) { held.readyMadeLists(gate, facets) }
     val named = ready.map { it.name() to it }
-    return remember(held, gate, named) { held.allLists(gate, named) }
+    return remember(held, gate, named) { held.allLists(gate, named, facets) }
 }
+
+/**
+ * This state without what no list reads. The player stores its progress every few seconds, which changes [TrackingUiState.reading] and
+ * [TrackingUiState.continuing], and a search changes the picks with every key.
+ */
+// why: it names what is left out and not what is kept, so a new part of the state makes the lists again until someone finds that they do not read it
+private fun TrackingUiState.asListsRead() = copy(
+    continuing = emptyList(),
+    reading = emptyMap(),
+    covers = emptyMap(),
+    picks = CollectionFilter(),
+    draft = null,
+    sort = TrackSort.UPDATED,
+    stats = false,
+    renaming = false,
+    deleting = false,
+    scales = emptyMap(),
+    listing = null,
+    editing = null,
+    sources = emptyMap(),
+)

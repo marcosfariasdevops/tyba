@@ -39,7 +39,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRequestHeaders
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.explicitRequestHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
@@ -79,11 +78,12 @@ private val MEDIA_REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
 
 /**
  * Follows redirects by hand for Media3's OkHttp calls, resolving the owning extension's allowlisted session Cookie/User-Agent per hop so
- * they never reach a host the extension's policy does not allow; explicit extension headers stay on every hop.
+ * they never reach a host the extension's policy does not allow; explicit extension headers stay on every hop. A redirect from HTTPS to HTTP fails
+ * the request.
  */
-private class WebViewSessionRedirectInterceptor(
+internal class WebViewSessionRedirectInterceptor(
     private val explicit: Map<String, String>,
-    private val session: WebViewSessionRequest,
+    private val sessionHeaders: (url: String, explicit: Collection<String>) -> Map<String, String>,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()
@@ -93,7 +93,7 @@ private class WebViewSessionRedirectInterceptor(
         while (true) {
             val builder = original.newBuilder().url(url)
             if (method != original.method) builder.method(method, null)
-            session.headersFor(url.toString(), explicit.keys).forEach { (name, value) -> builder.header(name, value) }
+            sessionHeaders(url.toString(), explicit.keys).forEach { (name, value) -> builder.header(name, value) }
             val response = chain.proceed(builder.build())
             val location = response.header("Location")
             if (response.code in MEDIA_REDIRECT_STATUSES && location != null) {
@@ -101,6 +101,7 @@ private class WebViewSessionRedirectInterceptor(
                 val next = url.resolve(location)
                 response.close()
                 if (next == null) throw java.io.IOException("bad redirect from ${original.url}")
+                if (url.isHttps && !next.isHttps) throw java.io.IOException("redirect from HTTPS to HTTP refused from ${original.url}")
                 if (++redirects > MAX_MEDIA_REDIRECTS) throw java.io.IOException("too many redirects from ${original.url}")
                 url = next
                 method = if (status == 307 || status == 308) original.method else "GET"
@@ -120,7 +121,7 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         return base.newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)
-            .addInterceptor(WebViewSessionRedirectInterceptor(owned.explicit, session))
+            .addInterceptor(WebViewSessionRedirectInterceptor(owned.explicit, session::headersFor))
             .build()
     }
 
@@ -575,9 +576,19 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
     // why: ExoPlayer takes a subtitle only with a new source, which would stop the sound and fill its buffer again; a reload has the track in its source
     override fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>) {
         if (exo.mediaItemCount == 0) return
-        added += AddedCaptions(Track("added:${added.size}", track.label, track.language), lines)
+        added += AddedCaptions(Track(addedId(track), track.label, track.language), lines)
         publish()
     }
+
+    override fun updateSubtitles(track: Subtitle, lines: List<TranscriptCue>) {
+        val id = addedId(track)
+        added = added.map { if (it.track.id == id) AddedCaptions(it.track, lines) else it }
+        if (shownAdded?.track?.id != id) return
+        shownAdded = added.first { it.track.id == id }
+        drawAdded()
+    }
+
+    private fun addedId(track: Subtitle) = "added:${track.url}"
 
     private fun dropAdded() {
         added = emptyList()

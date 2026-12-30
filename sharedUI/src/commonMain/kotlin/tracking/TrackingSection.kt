@@ -108,6 +108,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberFilterTap
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryFirstRun
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_blocked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_count_by_rules
@@ -292,19 +293,17 @@ internal fun CollectionContinue(items: List<ContinueItem>, state: TrackingUiStat
  * The saved works of [list] (docs/library.md): a Continue row of what was opened last, over a poster grid, both as the content gate leaves them. The search, the filters (media, status, tag and source, each
  * offered when it has something to choose), a sort and Statistics work on the saved works alone. An entry to continue goes to [onPlay]. One of the user's
  * lists, which is a tag, is also pinned, renamed and deleted here; [onTag] moves to the renamed one, or away (null) once it is gone. A list its rules fill finds its works by them, says so under its
- * title, and keeps a sort of its own. With [startSearch] the list opens on its search, and [onSearchStarted] says it did.
+ * title, and keeps a sort of its own: it is [rules], as My lists found it in [stored], or null once it is gone. With [startSearch] the list opens on its search, and [onSearchStarted] says it did. With [untouched], nothing kept or played outside the saved works, an empty All works says the library is empty.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, onPlay: (PlayItem) -> Unit, onTag: (String?) -> Unit, startSearch: Boolean = false, onSearchStarted: () -> Unit = {}, viewModel: TrackingViewModel = koinViewModel()) {
-    val stored by viewModel.uiState.collectAsStateWithLifecycle()
+internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, onPlay: (PlayItem) -> Unit, onTag: (String?) -> Unit, startSearch: Boolean = false, onSearchStarted: () -> Unit = {}, viewModel: TrackingViewModel = koinViewModel(), stored: TrackingUiState = viewModel.uiState.collectAsStateWithLifecycle().value, rules: WorkList? = null, untouched: Boolean = false) {
     val rows = stored.rows
     val gate = LocalContentGate.current
     // why: the list, its chips, its counts and Statistics all start from what the gate leaves, so none tells of a hidden work
     val state = remember(stored, gate) { stored.shown(gate) }
     val tag = list.tag
     val onTagNow by rememberUpdatedState(onTag)
-    val rules = if (list.rules == null) null else rememberAllLists(stored, gate)?.firstOrNull { it.id == list.rules }
     val gone = rows != null && if (tag != null) !stored.hasList(tag) else list.rules != null && rules == null
     DisposableEffect(gone) {
         if (gone) onTagNow(null)
@@ -419,7 +418,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                             } else {
                                 Res.string.tracking_empty
                             }
-                            EmptyState(list.section.icon, stringResource(empty))
+                            if (untouched && list == CollectionList() && continuing.isEmpty()) LibraryFirstRun() else EmptyState(list.section.icon, stringResource(empty))
                         }
                     } else {
                         EmptyState(

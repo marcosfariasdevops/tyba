@@ -18,6 +18,7 @@
     <string name="comments_pinned">Fixado</string>
     <string name="comments_hearted">Curtido pelo criador</string>
     <string name="comments_read_more">Ler mais</string>
+    <string name="comments_show_translation">Mostrar tradução</string>
     <string name="comments_order_liked">Mais curtidos</string>
     <string name="comments_order_recent">Mais recentes</string>
     <string name="comments_order_hearted">Curtidos pelo criador</string>

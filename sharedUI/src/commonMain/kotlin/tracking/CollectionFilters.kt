@@ -72,7 +72,7 @@ internal fun CollectionStatusChips(statuses: List<TrackStatus>, counts: Map<Trac
 @Composable
 internal fun CollectionAppliedFilters(picks: FacetSelection, type: ContentType?, installed: List<InstalledExtension>, onRemove: (FacetValue) -> Unit, onClear: () -> Unit, views: SavedViewsPicker? = null) {
     AppliedFilters(appliedFilters(picks.besideChips(), type, installed), COLLECTION_TAG, onRemove, onClear, view = views)
-    if (views != null) SavedViewNotice(views.views)
+    if (views != null) SavedViewNotice(views)
 }
 
 /** These picks without the single status a quick chip shows. */

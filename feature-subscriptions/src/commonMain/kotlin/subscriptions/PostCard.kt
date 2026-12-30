@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -59,10 +61,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MaskedArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MaskedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MembersOnlyBadge
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwCover
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
@@ -74,7 +78,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.membersOnlyOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
@@ -109,7 +112,6 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
     val visibility = LocalContentGate.current.visibility(source, post.video?.contentRating, creatorId)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
-    val context = LocalPlatformContext.current
     val uri = LocalUriHandler.current
     val shell = LocalShell.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -156,14 +158,13 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
                 )
                 if (overflow && !expanded) TextButton({ expanded = true }) { Text(stringResource(SubscriptionsRes.string.channel_post_show_more)) }
             }
-            val image = stringResource(SubscriptionsRes.string.channel_post_image)
             when (post.images.size) {
                 0 -> {}
 
-                1 -> AsyncImage(sourceImageModel(context, post.images[0], source), image, Modifier.fillMaxWidth().testTag("post-image").aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop)
+                1 -> PostImage(post.images[0], source, blurred, whole = false, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
 
                 else -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    post.images.forEach { AsyncImage(sourceImageModel(context, it, source), image, Modifier.height(200.dp).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Fit) }
+                    post.images.forEach { PostImage(it, source, blurred, whole = true, Modifier.height(200.dp)) }
                 }
             }
             post.video?.let { v ->
@@ -188,6 +189,22 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
                 post.comments?.let { Stat(Icons.Outlined.ChatBubbleOutline, stringResource(SubscriptionsRes.string.channel_post_comments, compactCount(it)), compactCount(it)) }
             }
         }
+    }
+}
+
+/** A picture of a post in the frame [modifier] gives: cropped to it, or [whole], in a frame as wide as the picture then is. [blurred] by the content gate, only its masked copy is drawn. */
+@Composable
+private fun PostImage(url: String, source: String, blurred: Boolean, whole: Boolean, modifier: Modifier) {
+    val art = sourceImageModel(LocalPlatformContext.current, url, source)
+    val description = stringResource(SubscriptionsRes.string.channel_post_image)
+    val shape = MaterialTheme.shapes.medium
+    if (blurred) {
+        Box(modifier.testTag("post-image").clip(shape)) {
+            MaskedArt(art, (if (whole) Modifier.fillMaxHeight() else Modifier.fillMaxSize()).mediaCorrection(), description, sized = whole)
+            SfwCover()
+        }
+    } else {
+        AsyncImage(art, description, modifier.testTag("post-image").clip(shape).mediaCorrection(), contentScale = if (whole) ContentScale.Fit else ContentScale.Crop)
     }
 }
 

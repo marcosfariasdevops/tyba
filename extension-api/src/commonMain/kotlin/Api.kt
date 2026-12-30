@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "2.5.0"
+public const val API_VERSION: String = "2.7.0"
 
 @Serializable
 public enum class Capability {
@@ -664,6 +664,19 @@ public data class Subtitle(
 
 public val SUBTITLE_FORMATS: List<String> = listOf("vtt", "srt", "ass", "ttml", "bcc")
 
+/**
+ * What the player will do with the streams it asks for (API 2.6.0), read by a script as the `playback` global while `streams` runs. A hint: the answer still
+ * holds every variant, since a change of quality asks for nothing. [maxHeight] is the tallest picture that will play (null: the tallest there is),
+ * [audioLanguage] and [subtitleLanguages] are what the user wants most first, and [failedUrls] are the addresses of this item that did not play.
+ */
+@Serializable
+public data class PlaybackHint(
+    val maxHeight: Int? = null,
+    val audioLanguage: String? = null,
+    val subtitleLanguages: List<String> = emptyList(),
+    val failedUrls: List<String> = emptyList(),
+)
+
 @Serializable
 public data class Streams(
     val streams: List<Stream>,
@@ -871,6 +884,8 @@ public data class WebViewRequest(
     val timeoutMillis: Long? = null,
     /** Capture bounded response bodies for matched SPA fetch/XHR responses (API 2.3.0); false by default. */
     val captureResponseBody: Boolean = false,
+    /** Code run in the top frame before the page's own scripts, in the hidden browser only (API 2.7.0). */
+    val initScript: String? = null,
 )
 
 /**
@@ -889,6 +904,8 @@ public data class InterceptedRequest(
     val responseBody: String? = null,
     /** True when [responseBody] was cut or dropped at a host response-body cap (API 2.3.0). */
     val responseBodyTruncated: Boolean = false,
+    /** Response headers the page could read, captured with [WebViewRequest.captureResponseBody]; never set-cookie (API 2.7.0). */
+    val responseHeaders: Map<String, String> = emptyMap(),
 )
 
 /** One HTTP cookie held in an extension's isolated WebView cookie jar (API 1.39.0, ADR 0003). */
@@ -911,4 +928,6 @@ public data class WebViewResult(
     val scriptResult: String? = null,
     val intercepted: List<InterceptedRequest> = emptyList(),
     val userAgent: String? = null,
+    /** Why [WebViewRequest.script] threw or rejected, so [scriptResult] is null (API 2.7.0). */
+    val scriptError: String? = null,
 )

@@ -1,0 +1,15 @@
+<resources>
+    <string name="empty_feed_no_sources_title">添加一个来源，订阅动态就开始了</string>
+    <string name="empty_feed_no_sources_body">安装扩展并关注你喜欢的内容。更新会显示在这里。</string>
+    <string name="empty_feed_no_follows_title">你还没有关注任何内容</string>
+    <string name="empty_feed_no_follows_body">关注频道、剧集和播客。它们的更新会显示在这里。</string>
+    <string name="empty_library_title">你的媒体库是空的</string>
+    <string name="empty_library_body">你保存、开始或看完的内容都会留在这里。</string>
+    <string name="empty_sources_title">尚未安装任何来源</string>
+    <string name="empty_sources_body">扩展告诉 Tyba 去哪里查找视频、图书、播客和漫画。</string>
+    <string name="empty_install_extensions">安装扩展</string>
+    <string name="empty_search_explore">在浏览中搜索</string>
+    <string name="empty_import_subscriptions">导入订阅</string>
+    <string name="empty_restore_backup">恢复备份</string>
+    <string name="empty_add_repo">添加仓库</string>
+</resources>

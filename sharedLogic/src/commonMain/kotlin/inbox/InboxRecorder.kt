@@ -58,7 +58,8 @@ internal class InboxRecorder(private val db: TybaDatabase) {
             }
         }
         val follows = HashMap<SubKey, FollowSnapshot>()
-        for (key in unique.mapTo(HashSet()) { SubKey(it.source, it.creatorId) } + checked) {
+        // why: of every item, since two follows of a source can deliver one item in the same store
+        for (key in items.mapTo(HashSet()) { SubKey(it.source, it.creatorId) } + checked) {
             val state = db.followStates().get(key.source, key.creatorId) ?: FollowState(key.source, key.creatorId)
             follows[key] = FollowSnapshot(state, hadFeedRows = db.feed().recent(key.source, key.creatorId, 1).isNotEmpty())
         }
@@ -97,12 +98,49 @@ internal class InboxRecorder(private val db: TybaDatabase) {
             // why: written at once, so the next item of this store finds it among its copies
             db.inbox().insertIgnore(listOf(eventOf(item, state, logical.entryKey, at, discovery)))
         }
+        moveToShown(items) { snapshot.follows[it]?.state }
         for (key in checked) {
             val follow = snapshot.follows[key] ?: continue
             if (follow.state.baselineComplete) continue
             if (db.subscriptions().get(key.source, key.creatorId) == null) continue
             db.followStates().upsert(follow.state.copy(baselineComplete = true, baselineAtMillis = at))
         }
+    }
+
+    /** The Inbox hides the follow now: another one that delivered the same items gets its pending events. */
+    suspend fun hidden(source: String, creatorId: String) = moveToShown(db.inbox().pendingDeliveredByOthers(source, creatorId)) { db.followStates().get(it.source, it.creatorId) }
+
+    /**
+     * Moves the pending event of each of [items] that a hidden follow has to the follow that delivered the item, when the Inbox shows that one and the item
+     * is news to it. An item id has one event (docs/library.md), so it would else be hidden with the follow that recorded it first.
+     */
+    private suspend fun moveToShown(items: List<FeedItem>, stateOf: suspend (SubKey) -> FollowState?) {
+        for ((source, delivered) in items.groupBy { it.source }) {
+            val byId = delivered.groupBy { it.itemId }
+            for (event in byId.keys.chunked(KEY_CHUNK).flatMap { db.inbox().pendingOfHidden(source, it) }) {
+                for (item in byId.getValue(event.itemId)) {
+                    val state = stateOf(SubKey(item.source, item.creatorId))
+                    if (state != null && takes(state, event) && moveTo(state, item, event)) break
+                }
+            }
+        }
+    }
+
+    private suspend fun takes(follow: FollowState, event: InboxEvent): Boolean {
+        val baseline = follow.baselineAtMillis
+        if (!follow.baselineComplete || baseline == null || (event.publishedAtMillis ?: event.firstSeenAtMillis) < baseline) return false
+        return db.subscriptions().get(follow.source, follow.creatorId)?.showInInbox == true
+    }
+
+    /** Returns false when [follow] has another copy of the entry already. */
+    private suspend fun moveTo(follow: FollowState, item: FeedItem, event: InboxEvent): Boolean {
+        val logical = logicalEntry(db, item.source, item.itemId, item.creatorId, item.entry, db.feed()::entriesOfNumber)
+        val copies = currentEvents(db, logical)
+        if (copies.any { it.subSource == follow.source && it.subCreatorId == follow.creatorId }) return false
+        // why: the item can be an entry of a series in one follow and a plain item in the other, which gives another key
+        if (event.entryKey != logical.entryKey) db.inbox().rekey(listOf(event.entryKey), logical.entryKey)
+        db.inbox().upsertAll(listOf(eventOf(item, follow, logical.entryKey, event.firstSeenAtMillis, event.discovery).copy(ackOrigin = event.ackOrigin)))
+        return true
     }
 
     /** How the item at [index] of the fetched list [unique] counts as a new publication of the follow [state], or null when it does not. */

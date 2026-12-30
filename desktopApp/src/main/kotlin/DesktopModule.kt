@@ -4,6 +4,8 @@ import androidx.compose.ui.window.WindowState
 import io.gitlab.marcosfariasdev.tyba.desktop.download.DesktopDownloadHost
 import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.desktop.secrets.desktopSecretVault
+import io.gitlab.marcosfariasdev.tyba.desktop.voice.DesktopMicrophoneAccess
+import io.gitlab.marcosfariasdev.tyba.desktop.voice.openDesktopMicrophone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
@@ -40,6 +42,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.JniTinyTranslate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.TinyTranslateAdapter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.JniTinyAsr
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.MicrophoneAccess
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.MicrophoneRecorder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.SpeechRecognizer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.TinyAsrAdapter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import kotlinx.coroutines.CoroutineScope
 import okio.Path
@@ -80,8 +91,18 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<Tunnel> { desktopTunnel(get()) }
     // why: jlibtorrent has no build for Windows on ARM; without an engine the app says torrents are unavailable
     if (!System.getProperty("os.name").startsWith("Windows") || System.getProperty("os.arch") != "aarch64") single<TorrentEngine> { JlibtorrentEngine(get(IoDispatcher)) { it.usableSpace } }
+    single<DeviceTranslator> { TinyTranslateAdapter(JniTinyTranslate { loadDeviceLibrary("tybatranslation") }, get(IoDispatcher)) }
+    single<SpeechRecognizer> { TinyAsrAdapter(JniTinyAsr { loadDeviceLibrary("tybaspeech") }, get(IoDispatcher)) }
     single { ProxyBridge(get(), get()) }
     single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }
     single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered, get<AppNetwork>()) }
+    single<MicrophoneAccess> { DesktopMicrophoneAccess() }
+    single<VoiceRecorder> { MicrophoneRecorder(get(IoDispatcher)) { openDesktopMicrophone() } }
+}
+
+// why: Compose names this folder both to a packaged app and to :desktopApp:run; a hot run and the tests have none, and neither library
+private fun loadDeviceLibrary(name: String) {
+    val resources = System.getProperty("compose.application.resources.dir") ?: throw UnsatisfiedLinkError("no app resources")
+    System.load(File(resources, System.mapLibraryName(name)).absolutePath)
 }

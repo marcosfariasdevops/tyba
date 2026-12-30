@@ -55,7 +55,7 @@ public data class Applied(
     // why: the lowest seq among changes rejected for a timestamp over a day ahead of this clock, so the cursor can stop before it; null when none
     val clockAheadSeq: Long? = null,
     /**
-     * Changes that wait on a page that is not the last: a row whose parent is not here, and the deletion of a group, playlist or folder.
+     * Changes that wait on a page that is not the last: a row whose parent is not here, and the deletion of a row that merges by name.
      * Not written, to be applied again with the next page.
      */
     val held: List<Change> = emptyList(),
@@ -388,8 +388,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
      * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions;
      * those whose parent was deleted here come back with it when a later change does ([Orphans]).
      * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
-     * next page, and nothing is merged, since a merge could delete a parent that a later page's children need. A deletion of a group,
-     * playlist or folder waits there too: when a same-named row takes its place here, the merge moves the children the peer never had.
+     * next page, and nothing is merged, since a merge could delete a parent that a later page's children need. A deletion of a row that
+     * merges by name waits there too: when a same-named row takes its place here, the merge moves the children the peer never had.
      */
     public suspend fun apply(changes: List<Change>, last: Boolean = true): Applied = db.useWriterConnection { tx ->
         tx.immediateTransaction {
@@ -463,7 +463,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 if (mergeable != null) {
                     // why: a peer interrupted in the middle of a pull may have merged the row with only some of its children (#2068), and deleting it
                     // here would take the others; the merge below moves them instead. Only the last page tells whether the row it merges into is here
-                    if (!last) {
+                    if (!last && mergesByName(this, ch.table, mergeable)) {
                         waiting += ch
                         continue
                     }
@@ -683,7 +683,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         }
     }
 
-    // why: the same rules as checkInstall (extension/Trust.kt), minus domain approval, which a paired device already gave (ADR 0007); keep the two in step
+    // why: the same rules as checkInstall (extension/Trust.kt), minus the approval of domains and of the hidden browser, which a paired device already gave (ADR 0007); keep the two in step
     private suspend fun followsInstallRules(c: PooledConnection, row: JsonObject, id: String): Boolean {
         fun text(k: String) = row[k]?.jsonPrimitive?.contentOrNull
         val manifest = runCatching { lenientJson.decodeFromString<Manifest>(text("manifest").orEmpty()) }.getOrNull() ?: return false

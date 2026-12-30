@@ -32,6 +32,9 @@ public interface SavedViewRepository {
     /** Makes the view [id] ask [query]. */
     public suspend fun update(surface: ViewSurface, id: String, query: ViewQuery)
 
+    /** Takes the picks [gone] out of the view [id] for good, but never the only ones it includes of a facet, without which it would show every value. */
+    public suspend fun removeFacets(surface: ViewSurface, id: String, gone: List<ViewFacet>)
+
     /** Deletes the view [id], here and on every synced device. */
     public suspend fun delete(surface: ViewSurface, id: String)
 
@@ -90,6 +93,8 @@ internal class StoredSavedViewRepository(private val prefs: PrefStore, private v
     override suspend fun rename(surface: ViewSurface, id: String, name: String) = edit(surface, id) { it.withViewName(name.trim()) }
 
     override suspend fun update(surface: ViewSurface, id: String, query: ViewQuery) = edit(surface, id) { it.withViewQuery(query) }
+
+    override suspend fun removeFacets(surface: ViewSurface, id: String, gone: List<ViewFacet>) = edit(surface, id) { it.withoutViewFacets(gone) }
 
     override suspend fun delete(surface: ViewSurface, id: String) {
         prefs.set(savedViewPref(surface, id), null)

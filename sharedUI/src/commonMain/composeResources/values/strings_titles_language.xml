@@ -4,7 +4,7 @@
     <string name="ext_titles_default">Use default (%1$s)</string>
     <string name="ext_titles_romanized">%1$s (romanized)</string>
     <string name="ext_ai">Translate with AI</string>
-    <string name="ext_ai_hint">For titles and descriptions this source does not have in your language</string>
+    <string name="ext_ai_hint">For text this source does not have in your language</string>
     <string name="ext_ai_same">Same as the app</string>
     <string name="ext_ai_manual">Only on demand</string>
     <string name="ext_ai_never">Never</string>

@@ -24,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentAccess
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerSignIns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.SourceOverview
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -140,8 +139,6 @@ interface SettingsModel {
     fun refreshLater()
 
     fun stopRefresh()
-
-    fun updateOverview(): Flow<List<SourceOverview>>
 
     suspend fun channelUpdates(source: String): List<ChannelUpdate>
 }

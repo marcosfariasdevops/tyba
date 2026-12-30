@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaybackHint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * Built-in sources under [id], one per channel in [listed], which a test changes while the graph runs. They answer from [items], each item in
  * the channel its creator names, a stream being an address on this device; [failure] fails every call. [opened] and [closed] count the runtimes.
  * [onUploads] runs before the uploads of a channel are answered, which it can hold up or fail; [uploadsAsked] are the channels asked for.
+ * [onCreator] and [creatorsAsked] are the same for a channel's details, whose picture is [avatar].
  */
 public class FakeBuiltInSources(
     override val id: String = "@fake",
@@ -29,8 +31,14 @@ public class FakeBuiltInSources(
     override val sources: MutableStateFlow<List<BrowseSource>> = MutableStateFlow(channels.map { listed(it) })
 
     public var failure: Exception? = null
+
+    /** Where the first page of a channel's uploads says that the next one starts; null when it has them all. */
+    public var nextUploads: String? = null
     public var onUploads: suspend (creatorId: String) -> Unit = {}
     public val uploadsAsked: MutableList<String> = copyOnWriteList()
+    public var onCreator: suspend (creatorId: String) -> Unit = {}
+    public val creatorsAsked: MutableList<String> = copyOnWriteList()
+    public var avatar: (creatorId: String) -> String? = { null }
     override var keepsPages: Boolean = true
 
     /** The media its channels have, for those that a test gives any. */
@@ -63,15 +71,19 @@ public class FakeBuiltInSources(
         override suspend fun search(query: String, cursor: String?): Page<Item> = Page(ofChannel(sourceId).filter { query in it.title })
         override suspend fun feeds(): List<FeedSection> = listOf(FeedSection("newest", "Newest"))
         override suspend fun feed(cursor: String?, section: String?): Page<Item> = Page(ofChannel(sourceId))
-        override suspend fun creator(id: String): Creator = Creator(id, "Channel $id", "https://fake.test/$id")
+        override suspend fun creator(id: String): Creator {
+            creatorsAsked += id
+            onCreator(id)
+            return Creator(id, "Channel $id", "https://fake.test/$id", avatar = avatar(id))
+        }
         override suspend fun uploads(creatorId: String, cursor: String?): Page<Item> {
             uploadsAsked += creatorId
             onUploads(creatorId)
-            return Page(ofChannel(creatorId))
+            return Page(ofChannel(creatorId), nextUploads)
         }
 
         override suspend fun detail(id: String): Detail = Detail(ofChannel(null).first { it.id == id }, description = "About $id")
-        override suspend fun streams(id: String): Streams = Streams(listOf(Stream("http://127.0.0.1:8080/$id", StreamKind.PROGRESSIVE)))
+        override suspend fun streams(id: String, playback: PlaybackHint?): Streams = Streams(listOf(Stream("http://127.0.0.1:8080/$id", StreamKind.PROGRESSIVE)))
 
         override fun close() {
             closed++

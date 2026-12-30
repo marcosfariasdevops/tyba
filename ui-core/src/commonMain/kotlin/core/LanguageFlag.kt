@@ -72,9 +72,12 @@ fun flagMark(tag: String): FlagMark {
 fun flagCountry(tag: String): String? = (flagMark(tag) as? FlagMark.Country)?.code
 
 /** [tag]'s name in the app's language, with its region or script ("Portuguese (Brazil)"); the tag itself when Java does not know it. */
-fun languageName(tag: String): String {
+fun languageName(tag: String): String = languageNameInText(tag).replaceFirstChar { it.uppercase() }
+
+/** [languageName] as it is written inside a sentence, which many languages do in lower case. */
+fun languageNameInText(tag: String): String {
     val t = tag.replace('_', '-').let { if (it.equals("es-la", true)) "es-419" else it }
-    return deviceLanguageNameOf(t).ifEmpty { tag }.replaceFirstChar { it.uppercase() }
+    return deviceLanguageNameOf(t).ifEmpty { tag }
 }
 
 /** [tag]'s mark, 3:2 with rounded corners, [height] tall: a flag (with an "R" when romanized) or the language's letters; a generic language icon for a blank tag. Decorative: the name is shown beside it. */

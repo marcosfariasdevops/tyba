@@ -11,16 +11,24 @@ import { access } from "./screens/access.mjs";
 import { sections } from "./screens/sections.mjs";
 import { player } from "./screens/player.mjs";
 import { sources } from "./screens/sources.mjs";
+import { placeEntries } from "./screens/place-entries.mjs";
 import { suggestions } from "./screens/suggestions.mjs";
+import { upcoming } from "./screens/upcoming.mjs";
 import { status } from "./screens/status.mjs";
 import { lists } from "./screens/lists.mjs";
+import { missingPicks } from "./screens/missing-picks.mjs";
+import { extensionUses } from "./screens/extension-uses.mjs";
 import { aiSettings } from "./screens/ai-settings.mjs";
 import { aiHistory } from "./screens/ai-history.mjs";
 import { aiContent } from "./screens/ai-content.mjs";
+import { voice } from "./screens/voice.mjs";
+import { aiChoose } from "./screens/ai-choose.mjs";
+import { aiDevice } from "./screens/ai-device.mjs";
 import { aiComponents, aiFuture } from "./screens/ai-more.mjs";
 
 export const pages = [
   ["Feed", feed],
+  ["Upcoming", upcoming],
   ["Works", works],
   ["Players and readers", players],
   ["Library", library],
@@ -32,12 +40,18 @@ export const pages = [
   ["Sections", sections],
   ["New player", player],
   ["One work, several sources", sources],
+  ["Placing an entry by hand", placeEntries],
   ["Same-work suggestions", suggestions],
   ["Status", status],
   ["Lists", lists],
+  ["Missing picks of a saved view", missingPicks],
+  ["What an extension uses", extensionUses],
   ["AI settings", aiSettings],
   ["AI translation history", aiHistory],
   ["AI translation in content", aiContent],
+  ["AI on this device", aiDevice],
+  ["AI for each kind of text", aiChoose],
+  ["Voice typing", voice],
   ["AI components", aiComponents],
   ["AI future concepts", aiFuture],
   ["AI settings, light", aiSettings, "light"],

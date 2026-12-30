@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaybackHint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
@@ -33,17 +34,20 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.ktor.http.Url
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -78,12 +82,14 @@ private val PRELUDE = """
 (() => {
   const h = globalThis.__host;
   delete globalThis.__host;
+  // why: read before the bundle runs, which could put something else in the global
+  const EngineError = globalThis.InternalError;
   const http = Object.freeze({
     async fetch(url, opts = {}) {
       const req = { url: String(url), method: opts.method ?? "GET", headers: opts.headers ?? {}, body: opts.body ?? null };
       if (opts.binary === true) req.binary = true;
       if (typeof opts.timeoutMillis === "number") req.timeoutMillis = Math.trunc(opts.timeoutMillis);
-      return JSON.parse(h.takeResponse(await h.fetch(JSON.stringify(req))));
+      return JSON.parse(await h.fetch(JSON.stringify(req)));
     },
     get(url, opts = {}) { return http.fetch(url, { ...opts, method: "GET" }); },
   });
@@ -99,6 +105,9 @@ private val PRELUDE = """
     http: { value: http }, html: { value: html }, store: { value: store }, grants: { value: grants }, settings: { value: settings },
     contentLanguage: { value: String(h.contentLanguage()) },
     keptLanguages: { value: Object.freeze(JSON.parse(h.keptLanguages())) },
+    // why: set per call, as only streams has one
+    // why: configurable, so a bundle that declares a playback of its own at the top level still loads
+    playback: { get: () => JSON.parse(h.playback()), configurable: true },
     // why: a refresh runs every followed series of a source through one runtime, so the list has to be read per call
     readingLanguages: { get: () => Object.freeze(JSON.parse(h.readingLanguages())) },
     contentRatings: { value: Object.freeze(JSON.parse(h.contentRatings())) },
@@ -115,8 +124,9 @@ private val PRELUDE = """
           intercept: Array.isArray(o.intercept) ? o.intercept.map(String) : [],
           timeoutMillis: typeof o.timeoutMillis === "number" ? Math.trunc(o.timeoutMillis) : null,
           captureResponseBody: o.captureResponseBody === true,
+          initScript: typeof o.initScript === "string" ? o.initScript : null,
         };
-        return JSON.parse(h.takeResponse(await h.webViewLoad(JSON.stringify(req))));
+        return JSON.parse(await h.webViewLoad(JSON.stringify(req)));
       },
       cookies: (url) => JSON.parse(h.webViewCookies(String(url))),
       userAgent: () => h.webViewUserAgent() ?? null,
@@ -124,41 +134,29 @@ private val PRELUDE = """
     });
     Object.defineProperty(globalThis, "webview", { value: webview });
   }
+  // why: QuickJS rejects an async call that ran out of memory with null, or with an InternalError whose message found no memory either and
+  // is no string; both would reach Kotlin without the reason
+  const outOfMemory = (e) => {
+    try { return e === null || (e instanceof EngineError && typeof e.message !== "string"); } catch (unreadable) { return true; }
+  };
   globalThis.__tybaCall = async (fn, args) => {
     const ext = globalThis.extension;
     if (!ext || typeof ext[fn] !== "function") throw new Error("extension does not implement " + fn);
-    // why: QuickJS rejects an async call that ran out of memory with null, which would reach Kotlin with no message
     // why: a call with no result (setProgress) resolves undefined, which JSON.stringify would pass on as no string at all
-    try { return JSON.stringify((await ext[fn](...args)) ?? null); } catch (e) { throw e === null ? new Error("$QUICKJS_OUT_OF_MEMORY") : e; }
+    try { return JSON.stringify((await ext[fn](...args)) ?? null); } catch (e) { throw outOfMemory(e) ? new Error("$QUICKJS_OUT_OF_MEMORY") : e; }
   };
 })();
 """
 
 private const val MEMORY_LIMIT = 64L * 1024 * 1024
 
+/** The longest `initScript` a `webview.load` takes. */
+public const val MAX_WEBVIEW_INIT_SCRIPT_CHARS: Int = 64 * 1024
+
 // why: a WebView page lands in QuickJS whole; cap it well under MEMORY_LIMIT so one large page cannot exhaust the runtime
 private const val MAX_WEBVIEW_HTML_CHARS = 8 * 1024 * 1024
 
 private const val QUICKJS_OUT_OF_MEMORY = "out of memory"
-
-// why: quickjs-kt 1.0.18 never frees the value an asyncFunction resolves with, so a runtime that fetched 1 MB pages ran out of its
-// MEMORY_LIMIT after ~50 calls (a refresh reuses one runtime per source, #50). The async call resolves with a short key and the
-// body crosses through a plain function, whose result is freed.
-private class PendingResponses {
-    private val bodies = HashMap<String, String>()
-    private val lock = newLock()
-    private var next = 0L
-
-    fun put(body: String): String = lock.withLock { (next++).toString().also { bodies[it] = body } }
-
-    fun take(key: String): String = lock.withLock { checkNotNull(bodies.remove(key)) { "no response $key" } }
-}
-
-// why: quickjs-kt 1.0.18 counts its open engines without a lock and drops the references they all use when it counts none, so engines
-// that opened or closed at the same moment could take them from one still running, whose call then failed; upstream stopped counting by 1.1.4
-private val engines = newLock()
-
-private fun QuickJs.shut() = engines.withLock { close() }
 
 public const val CALL_TIMEOUT_MILLIS: Long = 30_000
 
@@ -171,6 +169,16 @@ internal class CallLanguages(val default: List<String>) {
     @Volatile var current: List<String>? = null
     fun now(): List<String> = current ?: default
 }
+
+// why: one call at a time runs on a runtime, as for [CallLanguages]
+internal class CallPlayback {
+    @Volatile var current: PlaybackHint? = null
+
+    fun now(): String = current?.let { hintJson.encodeToString(it) } ?: "null"
+}
+
+// why: a script reads every field, so one left at its default is written too
+private val hintJson = Json { encodeDefaults = true }
 
 internal class HostFailures {
     @Volatile private var last: Throwable? = null
@@ -206,6 +214,14 @@ internal class HostFailures {
     }
 }
 
+// why: the engine throws an error that a script named after a Throwable class as that class, so a script could pass its own error off as
+// the VM running out of memory, which callers rethrow, or as a cancelled call. An Error of the app itself in here also ends only this call;
+// a cancellation counts only when the coroutine is no longer active
+private suspend inline fun <reified T> QuickJs.evaluateScript(extensionId: String, code: String, file: String): T = runCatching { evaluate<T>(code, file) }.getOrElse { e ->
+    val scripted = e !is Exception || (e is CancellationException && currentCoroutineContext().isActive)
+    throw if (scripted) ExtensionRejected("$extensionId threw ${e::class.simpleName}: ${e.message}") else e
+}
+
 /** An extension in its own QuickJS engine (docs/extensions.md): each call is a function of its bundle, whose answer goes through the host's rules. */
 public class QuickJsRuntime internal constructor(
     public val manifest: Manifest,
@@ -220,6 +236,7 @@ public class QuickJsRuntime internal constructor(
     private val images: ImagePrefs = ImagePrefs(),
     private val filter: ContentFilter = ContentFilter(),
     private val languages: CallLanguages = CallLanguages(filter.readingLanguages),
+    private val playback: CallPlayback = CallPlayback(),
     private val hostFailures: HostFailures = HostFailures(),
 ) : ExtensionRuntime {
     @Volatile private var js: QuickJs = initial
@@ -264,7 +281,7 @@ public class QuickJsRuntime internal constructor(
 
     private suspend fun implements(fn: String): Boolean = withContext(dispatcher) {
         try {
-            js.evaluate<Boolean>("typeof globalThis.extension?.[${lenientJson.encodeToString(fn)}] === \"function\"", "has.js")
+            js.evaluateScript<Boolean>(manifest.id, "typeof globalThis.extension?.[${lenientJson.encodeToString(fn)}] === \"function\"", "has.js")
         } catch (e: QuickJsInterruptedException) {
             throw ExtensionTimedOut("${manifest.id}.$fn timed out")
         }
@@ -364,7 +381,14 @@ public class QuickJsRuntime internal constructor(
     override suspend fun posts(creatorId: String, cursor: String?): Page<Post> = pickPosts(call("posts", JsonPrimitive(creatorId), cursor.js()))
     override suspend fun detail(id: String): Detail = pickDetail(call("detail", JsonPrimitive(id)))
 
-    override suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
+    override suspend fun streams(id: String, playback: PlaybackHint?): Streams {
+        this.playback.current = playback
+        return try {
+            call("streams", JsonPrimitive(id))
+        } finally {
+            this.playback.current = null
+        }
+    }
     override suspend fun segments(source: String, itemId: String, url: String): List<Segment> = call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))
 
     /** Whether the bundle has `localizedText` (API 2.1.0). */
@@ -405,7 +429,7 @@ public class QuickJsRuntime internal constructor(
                 withTimeoutOrNull(callTimeoutMillis) {
                     try {
                         this@QuickJsRuntime.languages.current = languages
-                        js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
+                        js.evaluateScript<String>(manifest.id, "await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
                     } catch (e: QuickJsInterruptedException) {
                         // why: a synchronous loop never suspends, so withTimeoutOrNull cannot end it; the engine's own deadline does
                         null
@@ -436,11 +460,11 @@ public class QuickJsRuntime internal constructor(
     private suspend fun replaceContext() {
         val old = js
         js = fresh()
-        old.shut()
+        old.close()
     }
 
     override fun close() {
-        js.shut()
+        js.close()
     }
 }
 
@@ -525,7 +549,9 @@ public interface ExtensionRuntime : AutoCloseable {
     public suspend fun setProgress(itemId: String, partId: String, positionSeconds: Double, finished: Boolean): Unit = notOffered("setProgress")
 
     public suspend fun detail(id: String): Detail = notOffered("detail")
-    public suspend fun streams(id: String): Streams = notOffered("streams")
+
+    /** [playback]: what the player will do with the answer; null when nothing plays it. */
+    public suspend fun streams(id: String, playback: PlaybackHint? = null): Streams = notOffered("streams")
     public suspend fun segments(source: String, itemId: String, url: String): List<Segment> = emptyList()
     public suspend fun timedComments(id: String, fromSeconds: Double): TimedComments = notOffered("timedComments")
 
@@ -559,6 +585,7 @@ public interface ExtensionRuntime : AutoCloseable {
             pacers: Pacers = Pacers(),
             rateLimit: RateLimit = RateLimit.Auto,
             sourceRelay: SourceRelay? = null,
+            usage: ExtensionUsageRecorder? = null,
         ): QuickJsRuntime {
             val sources = ext.manifest.sources
             val source = when {
@@ -581,14 +608,15 @@ public interface ExtensionRuntime : AutoCloseable {
             val guarded = AllowlistedHttp(allowed, server.exact, sessionHttp)
             val storageDir = webViewStorageDir ?: FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-webview" / sanitizedExtensionStorageName(ext.manifest.id)
             val languages = CallLanguages(filter.readingLanguages)
+            val playback = CallPlayback()
             val hostFailures = HostFailures()
             val build: suspend () -> QuickJs = {
                 newContext(
-                    ext, guarded, store, grants, picked, contentLanguage, lenientJson.encodeToString(keptLanguages), filter, languages, dispatcher, timeoutMillis,
-                    hasWebView, policy, webView, webViewProxies, session, storageDir, clock, pacers, rateLimit, sourceRelay, hostFailures,
+                    ext, guarded, store, grants, picked, contentLanguage, lenientJson.encodeToString(keptLanguages), filter, languages, playback, dispatcher, timeoutMillis,
+                    hasWebView, policy, webView, webViewProxies, session, storageDir, clock, pacers, rateLimit, sourceRelay, hostFailures, usage,
                 )
             }
-            return QuickJsRuntime(ext.manifest, build(), build, dispatcher, timeoutMillis, allowed, source, images, filter, languages, hostFailures)
+            return QuickJsRuntime(ext.manifest, build(), build, dispatcher, timeoutMillis, allowed, source, images, filter, languages, playback, hostFailures)
         }
 
         private suspend fun newContext(
@@ -601,6 +629,7 @@ public interface ExtensionRuntime : AutoCloseable {
             keptLanguagesJson: String,
             filter: ContentFilter,
             languages: CallLanguages,
+            playback: CallPlayback,
             dispatcher: CoroutineDispatcher,
             callTimeoutMillis: Long,
             hasWebView: Boolean,
@@ -614,9 +643,9 @@ public interface ExtensionRuntime : AutoCloseable {
             rateLimit: RateLimit,
             sourceRelay: SourceRelay?,
             hostFailures: HostFailures,
+            usage: ExtensionUsageRecorder?,
         ): QuickJs {
-            val js = engines.withLock { QuickJs.create(dispatcher) }
-            val responses = PendingResponses()
+            val js = QuickJs.create(dispatcher)
             var loaded = false
             try {
                 js.memoryLimit = MEMORY_LIMIT
@@ -625,17 +654,21 @@ public interface ExtensionRuntime : AutoCloseable {
                     asyncFunction("fetch") { args ->
                         hostFailures.tracked {
                             val response = guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String))
-                            ChallengeDetector.detect(ext.manifest.id, response)?.let { throw it }
-                            responses.put(lenientJson.encodeToString(response))
+                            ChallengeDetector.detect(ext.manifest.id, response)?.let {
+                                pacers.challenged(ext.manifest.id, it.kind, it.url)
+                                throw it
+                            }
+                            if (response.status < 400) pacers.challenged(ext.manifest.id, null)
+                            lenientJson.encodeToString(response)
                         }
                     }
-                    function("takeResponse") { args -> responses.take(args[0] as String) }
                     function("select") { args -> lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) }
                     function("grants") { lenientJson.encodeToString(grants) }
                     function("settings") { lenientJson.encodeToString(picked) }
                     function("contentLanguage") { contentLanguage }
                     function("keptLanguages") { keptLanguagesJson }
                     function("readingLanguages") { lenientJson.encodeToString(languages.now()) }
+                    function("playback") { playback.now() }
                     function("contentRatings") { lenientJson.encodeToString(filter.maxRating.andBelow().map { it.name.lowercase() }) }
                     function("storeGet") { args -> store.get(args[0] as String) }
                     function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }
@@ -647,6 +680,7 @@ public interface ExtensionRuntime : AutoCloseable {
                             // why: a backend without proxies is a wiring bug of the caller, not a device without a WebView engine
                             val proxies = checkNotNull(webViewProxies) { "The extension runtime was loaded with a WebView backend but no WebView proxies" }
                             val rawReq = lenientJson.decodeFromString<WebViewRequest>(args[0] as String)
+                            if ((rawReq.initScript?.length ?: 0) > MAX_WEBVIEW_INIT_SCRIPT_CHARS) throw ExtensionRejected("initScript is over $MAX_WEBVIEW_INIT_SCRIPT_CHARS characters")
                             val canonicalUrl = policy.canonicalAllowedUrl(rawReq.url)
                             val host = Url(canonicalUrl).host.lowercase()
                             val loadCap = minOf(callTimeoutMillis, CALL_TIMEOUT_MILLIS)
@@ -662,6 +696,7 @@ public interface ExtensionRuntime : AutoCloseable {
                                 val snap = session.snapshot()
                                 val loaded = withTimeoutOrNull(cappedTimeout) {
                                     proxies.open(policy, relay).use { proxy ->
+                                        usage?.record(ext.manifest.id, host, normalizedReq.uses())
                                         backend.loadHeadless(policy, proxy, normalizedReq, snap.cookies, storageDir)
                                     }
                                 } ?: throw ExtensionTimedOut("${ext.manifest.id}.webViewLoad timed out")
@@ -681,7 +716,13 @@ public interface ExtensionRuntime : AutoCloseable {
                                 ),
                                 userAgent = outcome.userAgent,
                             )
-                            responses.put(lenientJson.encodeToString(filteredResult))
+                            ChallengeDetector.detectPage(ext.manifest.id, filteredResult.url, filteredResult.html)?.let {
+                                pacers.challenged(ext.manifest.id, it.kind, it.url)
+                                throw it
+                            }
+                            // why: only a check is looked for on a load, so only a noted one is answered by it
+                            if (pacers.challenge(ext.manifest.id) == ChallengeKind.VERIFY) pacers.challenged(ext.manifest.id, null)
+                            lenientJson.encodeToString(filteredResult)
                         }
                     }
                     function("webViewCookies") { args ->
@@ -698,7 +739,7 @@ public interface ExtensionRuntime : AutoCloseable {
                 }
                 js.evaluate<Any?>(PRELUDE, "prelude.js")
                 try {
-                    js.evaluate<Any?>(ext.code, "${ext.manifest.id}.js")
+                    js.evaluateScript<Any?>(ext.manifest.id, ext.code, "${ext.manifest.id}.js")
                 } catch (e: QuickJsInterruptedException) {
                     throw ExtensionRejected("${ext.manifest.id}: load timed out")
                 }
@@ -706,9 +747,20 @@ public interface ExtensionRuntime : AutoCloseable {
                 return js
             } finally {
                 // why: a script that fails to load, or a load that is cancelled, leaves no engine open
-                if (!loaded) js.shut()
+                if (!loaded) js.close()
             }
         }
+    }
+}
+
+/** What a load of this request uses of the hidden browser. */
+private fun WebViewRequest.uses(): Set<ExtensionUse> = buildSet {
+    add(ExtensionUse.HIDDEN_PAGE)
+    if (!initScript.isNullOrBlank()) add(ExtensionUse.INIT_SCRIPT)
+    if (intercept.isNotEmpty()) {
+        add(ExtensionUse.INTERCEPT)
+        // why: bodies are captured only of the requests a pattern matches
+        if (captureResponseBody) add(ExtensionUse.RESPONSE_BODY)
     }
 }
 

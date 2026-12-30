@@ -41,7 +41,7 @@ class TranslationSenderTest {
 
     private suspend fun TestGraph.provider(id: String): SavedProvider = get<TranslationProviders>().saved.first().single { it.id == id }
 
-    private suspend fun TestGraph.translate(): TranslationResult? = (get<TranslationSender>().attempt(request) as? TranslationAnswer.Translated)?.result
+    private suspend fun TestGraph.translate(): TranslationResult? = (get<TranslationSender>().attempt(request, TranslatedField.TITLE) as? TranslationAnswer.Translated)?.result
 
     private suspend fun TestGraph.end() {
         stop()
@@ -89,19 +89,19 @@ class TranslationSenderTest {
         assertEquals("Model 1", assertNotNull(graph.translate()).model)
         val service = graph.save(cloud)
         providers.allow(service, true)
-        providers.use(service)
+        providers.choose(service)
         val result = assertNotNull(graph.translate())
         assertEquals("Olá", result.text)
         assertEquals(service, result.provider.id)
         providers.replaceKey(service, "second-token")
         assertEquals(2, graph.translate()?.provider?.keyVersion)
-        providers.use(local)
+        providers.choose(local)
         graph.translate()
         assertEquals(listOf("127.0.0.1 null", "127.0.0.1 null", "example.org Bearer first-token", "example.org Bearer second-token", "127.0.0.1 null"), seen)
         assertEquals(5, translationCount(graph.prefs.prefValue(AiUsagePref)))
         assertEquals(listOf("Home" to 3, "Router" to 2), graph.get<TranslationUsage>().lastDays().first().map { it.provider to it.requests })
         graph.prefs.set(AiDailyLimitPref, "5")
-        assertEquals(TranslationFailure.LIMIT, (graph.get<TranslationSender>().attempt(request) as? TranslationAnswer.Failed)?.reason)
+        assertEquals(TranslationFailure.LIMIT, (graph.get<TranslationSender>().attempt(request, TranslatedField.TITLE) as? TranslationAnswer.Failed)?.reason)
         assertNull(graph.provider(local).health?.problem)
         graph.end()
     }

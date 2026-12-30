@@ -1,54 +1,34 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.updates
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReuseHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WatchTier
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
@@ -61,47 +41,30 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.SourceOverview
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopNotifications
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.clockTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.drawn
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundLimit
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_days
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_never
@@ -121,8 +84,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_often
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_ios_blocked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_often_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_refresh_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allowed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_blocked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_delayed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_none
@@ -132,18 +97,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_ios_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_cadence
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_no_cadence
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_slot
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_heavy
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_last_full
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_last_round
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_never
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_next_in
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_next_now
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_no_sources
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_fixed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_full
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_gap
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_off
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_section_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_friday
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_monday
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_saturday
@@ -151,9 +106,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_sunday
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_thursday
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_tuesday
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_wednesday
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_source_tiers
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_stat_calls
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_stat_refused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_frequent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_occasional
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_rare
@@ -161,7 +113,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.autoload_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_refresh_now_hint
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_retry
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
 import org.jetbrains.compose.resources.StringResource
@@ -224,8 +175,18 @@ private fun SystemRefreshNote(checks: SystemChecks) {
 @Composable
 private fun SystemNotificationsRow(reach: BackgroundReach) {
     val allowed by reach.notificationsAllowed.collectAsStateWithLifecycle()
-    SettingRow(Setting.notifySystem, stringResource(if (allowed) Res.string.notify_system_allowed else Res.string.notify_system_blocked)) {
-        if (!allowed) TextButton(reach::openNotificationSettings, Modifier.testTag("notify-system-open")) { Text(stringResource(Res.string.notify_system_open)) }
+    val missing = !allowed && reach.needsNotificationPermission
+    val status = when {
+        allowed -> Res.string.notify_system_allowed
+        missing -> Res.string.notify_system_missing
+        else -> Res.string.notify_system_blocked
+    }
+    SettingRow(Setting.notifySystem, stringResource(status)) {
+        if (missing) {
+            FilledTonalButton(reach::allowNotifications, Modifier.testTag("notify-system-open")) { Text(stringResource(Res.string.notify_system_allow)) }
+        } else if (!allowed) {
+            TextButton(reach::openNotificationSettings, Modifier.testTag("notify-system-open")) { Text(stringResource(Res.string.notify_system_open)) }
+        }
     }
 }
 
@@ -288,11 +249,10 @@ private fun checkLabel(c: BackgroundCheck): String = if (c.minutes < 60) {
 @Composable
 internal fun NotificationsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.NOTIFICATIONS, shown) { NotificationRows(model) }
 
-/** Notifications & refresh › Refresh: now, in the background and smart updates, then a card for each source. */
+/** Notifications & refresh › Refresh: now, in the background and smart updates. What each source did is on its health page. */
 @Composable
 internal fun SmartUpdatesSection(model: SettingsModel, shown: SettingsSection?) {
     Section(SettingsSection.UPDATES_SMART, shown) { SmartRows(model) }
-    if (shown == null || shown == SettingsSection.UPDATES_SMART) SourceCards(model)
 }
 
 /** Notifications & refresh › Load more as you scroll. */
@@ -348,118 +308,6 @@ private const val DAY_MINUTES = 24 * 60L
 private const val WEEK_MINUTES = 7 * DAY_MINUTES
 
 @Composable
-private fun SourceCards(model: SettingsModel) {
-    val overview by remember { model.updateOverview() }.collectAsStateWithLifecycle(null)
-    HoldLanding(overview == null)
-    val installed = rememberInstalledExtensions(model).orEmpty()
-    val icons = rememberInstalledIcons(model)
-    // why: the cards are the Sources subheading of Refresh, each its own segmented group like Material's grouped lists
-    SectionHeader(stringResource(Res.string.updates_section_sources), GroupInset)
-    if (overview?.isEmpty() == true) SettingsGroup { SettingNote(stringResource(Res.string.updates_no_sources)) }
-    overview?.forEach { o ->
-        SettingsGroup { SourceCard(model, o, sourceLabel(o.source, installed), icons[o.source]) }
-    }
-}
-
-@Composable
-@ReadOnlyComposable
-private fun tierColor(tier: WatchTier): Color = when (tier) {
-    WatchTier.FREQUENT -> MaterialTheme.colorScheme.primary
-    WatchTier.OCCASIONAL -> MaterialTheme.colorScheme.tertiary
-    WatchTier.RARE -> MaterialTheme.colorScheme.outline
-}
-
-@Composable
-private fun SourceCard(model: SettingsModel, o: SourceOverview, name: String, icon: ByteArray?) {
-    val shell = LocalShell.current
-    var channels by remember(o.source) { mutableStateOf(false) }
-    Column(
-        Modifier.groupTile().testTag("source-stats-${o.source}").padding(horizontal = TileInset, vertical = Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            ExtensionIcon(name, icon, 40.dp)
-            Column {
-                Text(name, style = MaterialTheme.typography.titleMedium)
-                if (o.source != RSS_SOURCE) Text(pace(o), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        TierBar(o)
-        StatLines(o)
-    }
-    SettingRow(Setting.updatesChannels, onClick = { channels = true }) { OpensIcon() }
-    if (o.source != RSS_SOURCE) {
-        SettingRow(
-            Setting.updatesRateLimit,
-            onClick = {
-                requestedExtensionPage.value = o.source
-                shell.nav.openSettings(SettingsCategory.SOURCES)
-            },
-        ) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }
-    }
-    if (channels) ChannelsList(model, o.source, name) { channels = false }
-}
-
-/** How many of the source's channels are watched frequently, occasionally and rarely: a stacked bar and its legend. */
-@Composable
-private fun TierBar(o: SourceOverview) {
-    val tiers = WatchTier.entries.map { it to (o.tiers[it] ?: 0) }
-    val total = tiers.sumOf { it.second }
-    val description = stringResource(Res.string.updates_source_tiers, count(o.subscriptions), count(tiers[0].second), count(tiers[1].second), count(tiers[2].second))
-    Column(Modifier.semantics(mergeDescendants = true) { contentDescription = description }, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (total > 0) tiers.filter { it.second > 0 }.forEach { (tier, n) -> Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(tierColor(tier))) }
-        }
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            tiers.forEach { (tier, n) ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(tierColor(tier)))
-                    Text("${count(n)} ${stringResource(tier.title)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatLines(o: SourceOverview) {
-    val error = MaterialTheme.colorScheme.error
-    val sep = " · "
-    val line1 = buildAnnotatedString {
-        if (o.source != RSS_SOURCE) {
-            append(stringResource(Res.string.updates_stat_calls, count(o.calls24h.calls)))
-            append(sep)
-            val refused = stringResource(Res.string.updates_stat_refused, count(o.calls24h.refusals))
-            if (o.calls24h.refusals > 0) withStyle(SpanStyle(color = error)) { append(refused) } else append(refused)
-        }
-    }
-    val rest = buildList {
-        add(stringResource(Res.string.updates_last_full, o.stats.lastFullRefreshMillis?.let(::dateTime) ?: stringResource(Res.string.updates_never)))
-        if (o.stats.lastRoundMillis != null && (o.stats.failures > 0 || o.stats.skippedByCadence > 0)) add(stringResource(Res.string.updates_last_round, count(o.stats.failures), count(o.stats.skippedByCadence)))
-        o.stats.retryAtMillis?.let { add(stringResource(CoreRes.string.updates_retry, clockTime(it))) }
-        if (o.heavy) add(stringResource(Res.string.updates_heavy))
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        if (line1.isNotEmpty()) Text(line1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(rest.joinToString(sep), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun pace(o: SourceOverview): String = when (val l = o.limit) {
-    RateLimit.Off -> stringResource(Res.string.updates_pace_off)
-
-    is RateLimit.Fixed -> stringResource(Res.string.updates_pace_fixed, l.perMinute)
-
-    RateLimit.Auto -> if (o.autoGapMillis == 0L) {
-        stringResource(Res.string.updates_pace_full)
-    } else {
-        stringResource(Res.string.updates_pace_gap, localized("%.1f", o.autoGapMillis / 1000.0))
-    }
-}
-
-@Composable
 private fun slotDay(day: DayOfWeek): String = stringResource(
     when (day) {
         DayOfWeek.MONDAY -> Res.string.updates_slot_monday
@@ -484,9 +332,10 @@ internal fun channelCadenceLine(c: ChannelUpdate, now: Long): String {
 }
 
 @Composable
-internal fun ChannelsList(model: SettingsModel, source: String, name: String, onDismiss: () -> Unit) {
-    val lines by produceState<List<ChannelUpdate>?>(null, source) { value = model.channelUpdates(source) }
-    val now = remember { model.now() }
+internal fun ChannelsList(source: String, name: String, load: suspend (String) -> List<ChannelUpdate>, clock: () -> Long, onDismiss: () -> Unit) {
+    val read by rememberUpdatedState(load)
+    val lines by produceState<List<ChannelUpdate>?>(null, source) { value = read(source) }
+    val now = remember { clock() }
     val gate = LocalContentGate.current
     val shown = remember(lines, gate) { lines.orEmpty().filter { gate.visibility(it.sub) != ContentVisibility.HIDE } }
     val leftOut = lines.orEmpty().size - shown.size

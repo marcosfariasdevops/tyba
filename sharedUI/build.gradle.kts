@@ -109,6 +109,18 @@ configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclud
 tasks.named<Test>("jvmTest") {
     filter.excludeTestsMatching("*.screenshots.*")
     filter.excludeTestsMatching("*.captures.*")
+    // why: in the light gate the tests run in halves, on a runner each (#2249). UI_TEST_SHARD says which half this run keeps; a class goes
+    // by the hash of its file's name up to the first '$', so it is in exactly one half, with its nested classes, and a new test needs no
+    // list. Here and not in an init script: a reused configuration cache entry could not load an init script's filter (#2331)
+    val shard = providers.environmentVariable("UI_TEST_SHARD").orNull?.toInt()
+    if (shard != null) {
+        exclude(
+            Spec<FileTreeElement> { element ->
+                !element.isDirectory && element.name.endsWith(".class") &&
+                    Math.floorMod(element.name.removeSuffix(".class").substringBefore('$').hashCode(), 2) != shard
+            },
+        )
+    }
 }
 
 // why: one JVM runs all of this module's UI tests, and Gradle's default heap of 512 MB ran out at about 1800 of them: the worker then hung
@@ -160,6 +172,12 @@ tasks.withType<Test>().named { it.startsWith("recordScreenshots") }.configureEac
 }
 val verifyScreenshots = screenshotTasks("verifyScreenshots", "verify")
 
+// why: a translation's words are longer than the goldens' English ones, so the same scenes are also laid out in Portuguese on a phone,
+// where a line is shortest. Nothing is compared to a picture: LayoutCheck reads the text on screen
+val verifyLayoutPt = screenshotPart("verifyLayoutPt", "verify") { includeTestsMatching("*.screenshots.*") }
+verifyLayoutPt.configure { systemProperty("layout.language", "pt-BR") }
+verifyScreenshots.configure { dependsOn(verifyLayoutPt) }
+
 // why: the captures the home page and the README show (docs/site.md). Every release records them from its own code (release.yml), in each
 // of the page's languages, so the language is the JVM's
 val captures = mapOf("en" to "US", "pt" to "BR", "zh" to "CN").mapValues { (language, country) ->
@@ -169,7 +187,7 @@ val captures = mapOf("en" to "US", "pt" to "BR", "zh" to "CN").mapValues { (lang
         testClassesDirs = compilation.output.classesDirs
         filter.includeTestsMatching("*.captures.*")
         // why: one more test JVM beside the goldens' would slow them towards their limit for a screen to settle
-        mustRunAfter(tasks.named("jvmTest"), (screenshotParts.keys + "Rest").map { tasks.named("verifyScreenshots$it") })
+        mustRunAfter(tasks.named("jvmTest"), (screenshotParts.keys + "Rest").map { tasks.named("verifyScreenshots$it") }, tasks.named("verifyLayoutPt"))
         val dir = layout.projectDirectory.dir("src/jvmTest/captures")
         inputs.dir(dir)
         val recorded = layout.buildDirectory.dir("captures/$language")

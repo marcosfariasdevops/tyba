@@ -41,7 +41,7 @@ changed() {
             .github/actions/flatpak .github/workflows/nightly.yml .github/workflows/release.yml) || exit 1
         [ -z "$paths" ] || return 0
         paths=$(git diff --no-renames --name-only "$range") || exit 1
-        paths=$(printf '%s\n' "$paths" | sed -e '/^[^/]*\/src\/[^/]*Test\//d' -e '/^[^/]*\/src\/androidMain\//d' -e '/^desktopApp\/src\/test\//d')
+        paths=$(printf '%s\n' "$paths" | sed -e '/^[^/]*\/src\/[^/]*Test\//d' -e '/^[^/]*\/src\/androidMain\//d' -e '/^desktopApp\/src\/test\//d' -e '/^desktop-webview\/src\/test\//d')
         outputs=$(printf '%s\n' "$paths" | sh scripts/ci/affected.sh -) || exit 1
     else
         outputs=$(sh scripts/ci/affected.sh "$range") || exit 1
@@ -51,7 +51,7 @@ changed() {
         # why: a detekt config change names detekt alone there, and changes nothing the app is built from
         case $(printf '%s\n' "$outputs" | sed -n 's/^ios=//p') in *:iosApp:compileKotlin*) return 0 ;; esac
         # why: the gate runs nothing for the proofs' scripts and the workflow, which are what the night runs
-        paths=$(git diff --no-renames --name-only "$range" -- scripts/ios .github/workflows/ios.yml) || exit 1
+        paths=$(git diff --no-renames --name-only "$range" -- scripts/ios scripts/package/device-library.sh .github/workflows/ios.yml) || exit 1
         [ -n "$paths" ]
         return
     fi

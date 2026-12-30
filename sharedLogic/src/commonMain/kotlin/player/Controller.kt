@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaybackHint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
@@ -20,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Opening
@@ -27,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.PlaybackAsk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.PodcastExtras
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.prepareSubtitles
@@ -213,9 +216,16 @@ public class PlayerController internal constructor(
     private val _notices = MutableSharedFlow<PlayerNotice>(extraBufferCapacity = 16)
     public val notices: SharedFlow<PlayerNotice> = _notices
 
+    private val translated = TranslatedSubtitles(
+        SubtitleHost(engine, nowPlaying, parts.gatekeeper.contentGate(), streamRepository::captionLines, wanted = { session?.takeIf { it.captions == null }?.subtitleLanguage }, onGone = ::showOwnSubtitles),
+        parts.subtitles,
+        subtitleDir,
+        ioDispatcher,
+    )
+
     /** The controls' state; null while nothing plays. */
     public val controls: StateFlow<ControlState?> =
-        combine(nowPlaying, engine.state, prefs.prefState(KeptLanguagesPref).map { keptLanguagesFor(it, systemLanguage()) }) { np, s, read -> np?.let { controlState(it, s, read) } }
+        combine(nowPlaying, engine.state, prefs.prefState(KeptLanguagesPref).map { keptLanguagesFor(it, systemLanguage()) }, prefs.prefState(OpenSubtitleGroupsPref), translated.state) { np, s, read, open, ai -> np?.let { controlState(it, s, read, ai).copy(openSubtitleGroups = open) } }
             .stateIn(scope, SharingStarted.Eagerly, null)
 
     private val navigation = Navigation(navigationSource)
@@ -223,8 +233,8 @@ public class PlayerController internal constructor(
         private set
     private var session: PlaybackSession? = null
 
-    /** What a start loads: [partIndex] of [item] with its detail in [reuse], at [startMillis] instead of its resume point, with [captions] that have no language. */
-    private class Start(var item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false, val captions: UnnamedCaptions? = null) {
+    /** What a start loads: [partIndex] of [item] with its detail in [reuse], at [startMillis] instead of its resume point, with [captions] picked in the session. */
+    private class Start(var item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false, val captions: CaptionsPick? = null, val failedUrls: List<String> = emptyList(), val askedAgain: Boolean = false, val quality: Quality? = null) {
         /** The server is still to change for this item, a new one. */
         var changesServer = false
 
@@ -268,6 +278,12 @@ public class PlayerController internal constructor(
 
     /** Whether the item being loaded plays once it is ready: as it was opened, or as [setPlaying] asked since. A failed start keeps it for its retry. */
     private var playWhenLoaded = true
+
+    /** Whether the loaded item is meant to be playing, for an engine that does not tell ([EngineState.playWhenReady]) once it has failed. */
+    private var meantToPlay = true
+
+    /** Another item, or none, has been asked for and is not on yet. */
+    private var switching = false
     private var segmentsJob: Job? = null
     private var extrasJob: Job? = null
     private val _loop = MutableStateFlow(false)
@@ -305,8 +321,7 @@ public class PlayerController internal constructor(
             if (c == null || np == null) null else playerOptions(np, c, l, s, skip, norm, engine.audioFilters)
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    /** [STALL_MILLIS]; a test waits less. */
-    internal var stallMillis: Long = STALL_MILLIS
+    internal val patience = StallPatience(prefs)
 
     init {
         scope.launch { prefs.pref(SkipSilencePref).collect { engine.setSkipSilence(it) } }
@@ -317,7 +332,8 @@ public class PlayerController internal constructor(
                 .collect { engine.setSubtitleAppearance(it) }
         }
         scope.launch { engine.state.collect { guarded { onState(it) } } }
-        scope.launch { stalls(nowPlaying, engine.state) { stallMillis }.collect { guarded { onStall() } } }
+        scope.launch { guarded { translated.run() } }
+        scope.launch { patience.stalls(nowPlaying, engine.state).collect { guarded { onStall() } } }
         scope.launch { engine.events.collect { guarded { onEvent(it) } } }
         scope.launch { combine(nowPlaying, engine.state) { np, s -> np != null && !s.ended }.distinctUntilChanged().collect { tunnelControl.playbackActive(it) } }
         scope.launch { streamRepository.segmentActions().collect { actions = it } }
@@ -341,7 +357,7 @@ public class PlayerController internal constructor(
         }
     }
 
-    private suspend fun prepared(subs: List<Subtitle>, headers: Map<String, String>): List<Subtitle> = prepareSubtitles(subs, headers, engine.subtitleFormats, http, subtitleDir, io = ioDispatcher)
+    private suspend fun prepared(subs: List<Subtitle>, headers: Map<String, String>, first: List<String> = emptyList()): List<Subtitle> = prepareSubtitles(subs, headers, engine.subtitleFormats, http, subtitleDir, io = ioDispatcher, first = first)
 
     private fun updateNavigation() {
         val (previous, next) = if (_nowPlaying.value?.clip == true) false to false else navigation.buttons(_nowPlaying.value)
@@ -459,12 +475,14 @@ public class PlayerController internal constructor(
     private fun launchLoad(block: suspend () -> Unit): Job {
         val prev = loadJob
         prev?.cancel()
+        switching = true
         segmentsJob?.cancel()
         // why: the previous load finishes its non-cancellable move before this one reads the playing item or the queue
         return scope.launch {
             prev?.cancelAndJoin()
             block()
             finishLoad()
+            switching = false
         }.also { loadJob = it }
     }
 
@@ -612,6 +630,7 @@ public class PlayerController internal constructor(
         engine.pause()
         letGo()
         dropLateDetail()
+        translated.clear()
         _abLoop.value = AbLoop()
         abLoopWaitingForReturn = false
         engine.setSubtitleDelay(0L)
@@ -630,29 +649,37 @@ public class PlayerController internal constructor(
 
     private suspend fun load(from: Start) {
         val item = from.item
+        switching = false
         // why: the server must change before the stream URL is resolved, because the URL may be bound to the exit IP; parts and reloads of the same item keep the server
         if (from.changesServer) tunnelControl.beforeNewVideo()
         from.changesServer = false
         var entry: EntryRef? = null
         val s = PlaybackSession(item, clock()).also { session = it }
-        s.unnamedCaptions = from.captions
+        // why: a load that fails before its plan is retried with the pick it came with
+        s.captions = from.captions
         var index: Int? = null
         runCatchingExceptions {
             // why: a load that was cancelled and taken up again left the detail of its first try
             dropLateDetail()
             // why: everyone in a watch session starts the same part, so there the detail comes first
-            val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse, later = scope.takeIf { watchControl == null })
+            val ask: PlaybackAsk = { detail -> playbackHint(item, detail, from) }
+            val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse, later = scope.takeIf { watchControl == null }, playback = ask)
+            s.askedAgain = from.askedAgain
+            s.failedUrls = from.failedUrls
             lateDetail = r.later?.let(::LateDetail)
             index = r.partIndex
             r.arriving?.let(::follow)
-            val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles + r.arriving?.subtitles().orEmpty(), r.streams.playerHeaders))
-            r.arriving?.arrival?.value?.failure?.let { throw it }
             // why: a clip is watched where its picture would be, so it has one whatever the player is set to
-            val playback = prefs.playbackPrefs(device.metered.value, seriesKey(item, r.detail)).let { if (from.clip) it.copy(audioOnly = false, musicAudioOnly = false) else it }
+            val playback = prefs.playbackPrefs(device.metered.value, seriesKey(item, r.detail)).let { if (from.quality != null) it.copy(quality = from.quality) else it }
+                .let { if (from.clip) it.copy(audioOnly = false, musicAudioOnly = false) else it }
+            val wanted = captionLanguages(playback, systemLanguage(), keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), systemLanguage()))
+            val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles + r.arriving?.subtitles().orEmpty(), r.streams.playerHeaders, wanted))
+            r.arriving?.arrival?.value?.failure?.let { throw it }
             val part = r.detail?.parts?.getOrNull(index ?: -1)
             val start = from.startMillis ?: if (part != null) history.resumePartPosition(item, part.id) else history.resumePosition(item)
             val p = plan(item, r.copy(streams = streams), playback, systemLanguage(), start, translatedLabel)
             s.subtitleLanguage = p.subtitleLanguage
+            s.captions = from.captions ?: playback.seriesSubtitleTrack?.let(CaptionsPick::decode)
             val translation = p.translation?.let { prepared(listOf(it), streams.playerHeaders).single() }
             s.translation = translation
             val relay = if (r.local != null || r.arriving != null || item.source == RSS_SOURCE) null else sourceRelay.proxyFor(item.source)
@@ -687,6 +714,19 @@ public class PlayerController internal constructor(
         }
     }
 
+    private suspend fun playbackHint(item: PlayItem, detail: Detail?, from: Start): PlaybackHint {
+        val playback = prefs.playbackPrefs(device.metered.value, seriesKey(item, detail))
+        val system = systemLanguage()
+        val read = keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), system)
+        return PlaybackHint(
+            maxHeight = ((from.quality ?: playback.quality) as? Quality.Max)?.height,
+            // why: what the original is spoken in is known only from the streams
+            audioLanguage = (playback.savedAudio ?: system).takeIf { it != ORIGINAL_AUDIO },
+            subtitleLanguages = captionLanguages(playback, system, read).distinct(),
+            failedUrls = from.failedUrls,
+        )
+    }
+
     /**
      * Gives the playing item of session [s], started as [from] without its detail, what [detail] adds: chapters, facts, what is up next and the entry it is.
      * One that turns out to have parts starts over as if the detail had come first, so a part that has no streams is the error it would have been. Null when
@@ -699,7 +739,7 @@ public class PlayerController internal constructor(
             lateDetail?.restart = scope.launch {
                 // why: whoever asked for something else meanwhile goes first, and what they ask for may keep this item
                 while (loadJob?.isActive == true) loadJob?.join()
-                if (session === s) launchLoad { start(Start(from.item, reuse = detail, startMillis = from.startMillis, clip = from.clip, captions = s.unnamedCaptions), push = false, autoplay = engine.state.value.let { it.playWhenReady ?: it.playing }) }
+                if (session === s) launchLoad { start(Start(from.item, reuse = detail, startMillis = from.startMillis, clip = from.clip, captions = s.captions, failedUrls = s.failedUrls, askedAgain = s.askedAgain), push = false, autoplay = engine.state.value.let { it.playWhenReady ?: it.playing }) }
             }
             return
         }
@@ -749,9 +789,12 @@ public class PlayerController internal constructor(
         val following = watchControl != null
         if (following) engine.pause()
         s.loaded(source.startMillis)
+        s.playedUrls = listOfNotNull(source.url, source.audioUrl)
         engine.load(source.copy(relay = s.relay, servedBy = arriving?.server))
+        translated.loaded()
         engine.setSpeed(s.speed)
-        if (play && !following) engine.play() else engine.pause()
+        meantToPlay = play && !following
+        if (meantToPlay) engine.play() else engine.pause()
     }
 
     private suspend fun saveSession() {
@@ -795,7 +838,10 @@ public class PlayerController internal constructor(
             // why: until the load ends the engine holds the item before this one
             np?.loading == true -> playWhenLoaded = playing
 
-            !playing -> engine.pause()
+            !playing -> {
+                meantToPlay = false
+                engine.pause()
+            }
 
             np?.error != null -> {
                 playWhenLoaded = true
@@ -805,6 +851,7 @@ public class PlayerController internal constructor(
             else -> {
                 // why: both engines stay at the end they reached until something seeks, and Play there means the item again
                 if (engine.state.value.ended && np?.live != true) startOver()
+                meantToPlay = true
                 engine.play()
             }
         }
@@ -1067,20 +1114,23 @@ public class PlayerController internal constructor(
     /** Shows captions [trackId] (null: off) and remembers its language for the next items. */
     public fun selectSubtitle(trackId: String?) {
         engine.selectSubtitle(trackId)
+        leaveTranslated()
         val s = session ?: return
         s.autoPicked = null
-        val tracks = engine.state.value.subtitleTracks
+        val tracks = engine.state.value.ownSubtitles
         val track = tracks.firstOrNull { it.id == trackId }
         val language = track?.language.orEmpty()
         s.subtitleLanguage = language
-        s.unnamedCaptions = track?.takeIf { language.isEmpty() }?.let { UnnamedCaptions.of(it, tracks) }
+        s.captions = track?.let { CaptionsPick.of(it, tracks) }
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
         // why: "" keeps captions off in every episode, so it takes someone turning them off: a track without a language, or an episode without captions, is not that
         val turnedOff = trackId == null && tracks.isNotEmpty()
         if (language.isNotEmpty() || turnedOff) {
             keepForSeries(::seriesSubtitlesPref, language)
+            keepForSeries(::seriesSubtitleTrackPref, s.captions?.takeIf { language.isNotEmpty() }?.encode())
         } else if (trackId != null) {
             keepForSeries(::seriesSubtitlesPref, null)
+            keepForSeries(::seriesSubtitleTrackPref, null)
         }
     }
 
@@ -1095,10 +1145,12 @@ public class PlayerController internal constructor(
         val own = subtitleTrack(engine.state.value, language)
         if (own != null && np.subtitleTranslation != language) return selectSubtitle(own.id)
         if (translatedSubtitle(streams, language, null) == null) return
+        leaveTranslated()
         s.subtitleLanguage = language
-        s.unnamedCaptions = null
+        s.captions = null
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
         keepForSeries(::seriesSubtitlesPref, language)
+        keepForSeries(::seriesSubtitleTrackPref, null)
         if (np.subtitleTranslation == language) {
             own?.let { engine.selectSubtitle(it.id) }
             return
@@ -1113,21 +1165,66 @@ public class PlayerController internal constructor(
         }
     }
 
-    /** `c`: captions off, or on in the remembered language (else the first track). */
+    /**
+     * Shows the subtitles that AI makes of what plays ([ControlState.ai]) as soon as the first of them is there, and remembers their language; asked for again, it tries again
+     * what failed. [from] is the language of what is said, which the person named where the source does not say it.
+     */
+    public fun translateSubtitlesWithAi(from: String? = null) {
+        val s = session ?: return
+        val language = translated.state.value?.target ?: return
+        s.translatedOff = false
+        s.autoPicked = null
+        s.subtitleLanguage = language
+        s.captions = null
+        scope.launch { prefs.set(SubtitlesLanguagePref, language) }
+        keepForSeries(::seriesSubtitlesPref, language)
+        keepForSeries(::seriesSubtitleTrackPref, null)
+        translated.pick(from)
+        engine.state.value.aiTrack?.let { showTranslated(s, it) }
+    }
+
+    private fun showTranslated(s: PlaybackSession, track: Track) {
+        val es = engine.state.value
+        es.ownSubtitles.firstOrNull { it.id == es.selectedSubtitle }?.let { s.beforeTranslated = CaptionsPick.of(it, es.ownSubtitles) }
+        s.translatedTrack = track.id
+        engine.selectSubtitle(track.id)
+    }
+
+    /** Other subtitles than the ones by AI are picked, or none. */
+    private fun leaveTranslated() {
+        translated.leave()
+        session?.translatedOff = false
+    }
+
+    private fun showOwnSubtitles() {
+        val es = engine.state.value
+        val own = subtitleTrack(es) ?: session?.beforeTranslated?.among(es.ownSubtitles) ?: unnamedTrack(es)
+        engine.selectSubtitle(own?.id)
+        session?.autoPicked = own?.id
+    }
+
+    /** `c`: captions off, or on as they were turned off: the ones by AI, else in the remembered language (else the first track). */
     public fun toggleSubtitles() {
         val s = engine.state.value
-        selectSubtitle(if (s.selectedSubtitle != null) null else (subtitleTrack(s) ?: s.subtitleTracks.firstOrNull())?.id)
+        val on = s.selectedSubtitle != null || translated.selected
+        val again = !on && session?.translatedOff == true && translated.state.value?.let { it.providerId != null && it.need == null } == true
+        if (again) return translateSubtitlesWithAi()
+        val byAi = translated.selected
+        selectSubtitle(if (on) null else (subtitleTrack(s) ?: s.ownSubtitles.firstOrNull())?.id)
+        session?.translatedOff = on && byAi
     }
 
     private fun subtitleTrack(s: EngineState, language: String? = session?.subtitleLanguage): Track? {
         val want = primary(language.orEmpty()).orEmpty().ifEmpty { return null }
-        val matches = s.subtitleTracks.filter { primary(it.language) == want }
+        val matches = s.ownSubtitles.filter { primary(it.language) == want }
         // why: the translated track is added last; once loaded it is the one asked for
-        return if (_nowPlaying.value?.subtitleTranslation?.let(::primary) == want) matches.lastOrNull() else matches.firstOrNull()
+        if (_nowPlaying.value?.subtitleTranslation?.let(::primary) == want) return matches.lastOrNull()
+        return session?.captions?.takeIf { primary(it.language) == want }?.among(matches)
+            ?: matches.firstOrNull { it.language == language } ?: matches.firstOrNull()
     }
 
     /** The captions without a language picked in this session, after a reload or a retry. */
-    private fun unnamedTrack(s: EngineState): Track? = session?.unnamedCaptions?.among(s.subtitleTracks)
+    private fun unnamedTrack(s: EngineState): Track? = session?.captions?.takeIf { it.language.isEmpty() }?.among(s.ownSubtitles)
 
     public fun acceptSkip(segment: Segment): Unit = seekTo((segment.endSeconds * 1000).toLong())
     public fun undoSkip(segment: Segment): Unit = seekTo((segment.startSeconds * 1000).toLong())
@@ -1234,7 +1331,10 @@ public class PlayerController internal constructor(
 
     public suspend fun close() {
         loadJob?.cancel()
+        // why: the saves suspend, and a failure that comes meanwhile must not start the item again
+        switching = true
         shut()
+        switching = false
     }
 
     private suspend fun shut() {
@@ -1249,6 +1349,7 @@ public class PlayerController internal constructor(
         saveSession()
         failedStart = null
         session = null
+        translated.clear()
         _abLoop.value = AbLoop()
         abLoopWaitingForReturn = false
         engine.setSubtitleDelay(0L)
@@ -1260,6 +1361,8 @@ public class PlayerController internal constructor(
     internal suspend fun onState(es: EngineState) {
         val np = _nowPlaying.value ?: return
         if (np.loading || np.error != null) return
+        // why: a pause from outside the app's own buttons, such as the sleep timer's, is only told here
+        if (es.error == null && es.loaded && es.started && !es.ended) meantToPlay = es.playWhenReady ?: es.playing
         val failure = es.error
         if (failure != null && es.loaded) {
             if (es.started) record(np, es.positionMillis, es.durationMillis)
@@ -1283,7 +1386,11 @@ public class PlayerController internal constructor(
         }
         val segmentActions = if (watch == null || (watch.isHost && sameItem(np.item, watch.state.value?.item))) actions else emptyMap()
         val t = s.tick(es, clock(), np.live, np.segments, segmentActions)
-        if (t.pickCaptions) {
+        val byAi = es.aiTrack?.takeIf { translated.selected }
+        if (byAi != null) {
+            // why: the engine has it after each load again, and may give it another id with its new lines
+            if (byAi.id != s.translatedTrack) showTranslated(s, byAi)
+        } else if (t.pickCaptions) {
             (subtitleTrack(es) ?: unnamedTrack(es))?.let {
                 engine.selectSubtitle(it.id)
                 s.autoPicked = it.id
@@ -1318,7 +1425,8 @@ public class PlayerController internal constructor(
     /** [np] failed with [message] while it played: [retry] and Play start it again at its part, where [es] left it. */
     private suspend fun stopped(np: NowPlaying, es: EngineState, message: String) {
         // why: the engine and a file that arrives can both say that the same item ended, and it is told once
-        if (_nowPlaying.value?.let { it.playId == np.playId && it.error != null } == true) return
+        // why: the callers save the place first, which suspends, and another item may have been opened or this one closed meanwhile
+        if (_nowPlaying.value?.let { it.playId == np.playId && !it.loading && it.error == null } != true) return
         // why: a live item starts at its edge, and one that failed at its very end has nothing left to go on with, so those start as an open does;
         // until the engine starts its position says nothing, so the place is the one it was to start at
         val left = when {
@@ -1328,7 +1436,20 @@ public class PlayerController internal constructor(
         }
         // why: the engine only knows that its connection ended, and the file knows why
         val cause = np.arriving?.arrival?.value?.failure
-        failedStart = FailedStart(Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, np.clip, session?.unnamedCaptions), cause)
+        val s = session
+        val again = !switching && s != null && asksAgain(np, s)
+        // why: what failed before a long stretch that played says nothing about the source now
+        val earlier = s?.takeIf { it.watchedMillis < PLAYED_WELL_MILLIS }?.failedUrls.orEmpty()
+        val failedUrls = (earlier + s?.playedUrls.orEmpty()).distinct()
+        val next = Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, np.clip, s?.captions, failedUrls, askedAgain = again || s?.askedAgain == true, quality = np.quality.takeIf { again })
+        if (again) {
+            val autoplay = es.playWhenReady ?: meantToPlay
+            // why: the load saves no place of an item that is loading, so none from an engine that is giving up
+            _nowPlaying.value = np.copy(loading = true)
+            launchLoad { start(next, push = false, autoplay = autoplay) }
+            return
+        }
+        failedStart = FailedStart(next, cause)
         // why: it played, however it was opened
         playWhenLoaded = true
         if (np.arriving != null) engine.pause()
@@ -1337,6 +1458,13 @@ public class PlayerController internal constructor(
         _nowPlaying.value = np.copy(error = told, errorCause = cause, arriving = null)
         _notices.emit(PlayerNotice.Failed(told))
     }
+
+    /**
+     * Whether a failure of [np] has the source asked once more before it is shown: only an extension's stream, since a file or a feed would answer the same,
+     * and once, until what that brought has played for a while.
+     */
+    private fun asksAgain(np: NowPlaying, s: PlaybackSession): Boolean = watchControl == null && !np.offline && np.arriving == null &&
+        np.item.source != RSS_SOURCE && !isBuiltInSource(np.item.source) && (!s.askedAgain || s.watchedMillis >= PLAYED_WELL_MILLIS)
 
     internal suspend fun onEvent(e: EngineEvent) {
         when (e) {
@@ -1387,6 +1515,9 @@ public class PlayerController internal constructor(
 
 // why: a dropped connection makes the engine report EOF before the real end; a real end can also come a little early (duration rounding)
 private const val PREMATURE_END_MILLIS = 2_000L
+
+/** A playback that was watched this long after the source was asked again may have it asked once more. */
+private const val PLAYED_WELL_MILLIS = 60_000L
 private const val PREMATURE_END_FRACTION = 20
 private const val PREMATURE_END_CAP_MILLIS = 60_000L
 

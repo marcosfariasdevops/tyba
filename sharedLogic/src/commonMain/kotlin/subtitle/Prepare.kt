@@ -6,10 +6,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.primary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.parseVttCues
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.async
@@ -21,12 +23,15 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.Path
 import okio.Path.Companion.toPath
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * [subs] made readable for [readable]: a track whose declared or URL format is readable passes through untouched (format filled in);
  * any other is read (local path, `file://`, or HTTP GET with [headers]), converted by forEngine and written to [dir] as
  * `<sha1(url)>.<ext>` (reused when it exists); on any failure the original track passes through. At most [parallelism] at a time, and
- * [timeoutMillis] for all of them: playback waits for this, so a track not ready by then passes through.
+ * [timeoutMillis] for all of them: playback waits for this, so a track not ready by then passes through. Tracks in the languages of [first]
+ * are taken up before the others, in the order of [first]; the returned list keeps the order of [subs].
  */
 public suspend fun prepareSubtitles(
     subs: List<Subtitle>,
@@ -37,17 +42,25 @@ public suspend fun prepareSubtitles(
     parallelism: Int = 4,
     timeoutMillis: Long = 5_000,
     io: CoroutineDispatcher = Dispatchers.IO,
+    first: List<String> = emptyList(),
 ): List<Subtitle> {
     val gate = Semaphore(parallelism)
+    // why: the timeouts below end together, and the one that frees a permit first must not let a late track start
+    val deadline = TimeSource.Monotonic.markNow() + timeoutMillis.milliseconds
+    val wanted = first.mapNotNull { primary(it)?.ifEmpty { null } }
+    val queue = subs.indices.sortedBy { i -> wanted.indexOf(primary(subs[i].language)).let { if (it < 0) wanted.size else it } }
     return coroutineScope {
-        subs.map { s ->
-            async {
+        val prepared = queue.associateWith { i ->
+            val s = subs[i]
+            // why: undispatched, each asks the gate for its permit before the next starts, and the gate serves them in that order
+            async(start = CoroutineStart.UNDISPATCHED) {
                 val known = resolveSubtitleFormat(s.format, s.url, null)?.takeIf { it in readable }
                 known?.let { s.withFormat(it) }
-                    ?: withTimeoutOrNull(timeoutMillis) { gate.withPermit { withContext(io) { prepareOne(s, headers, readable, http, dir) } } }
+                    ?: withTimeoutOrNull(timeoutMillis) { gate.withPermit { if (deadline.hasPassedNow()) null else withContext(io) { prepareOne(s, headers, readable, http, dir) } } }
                     ?: s
             }
-        }.awaitAll()
+        }
+        subs.indices.map { prepared.getValue(it) }.awaitAll()
     }
 }
 

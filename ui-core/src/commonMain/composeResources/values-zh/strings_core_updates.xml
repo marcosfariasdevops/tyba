@@ -23,4 +23,6 @@
     <string name="cache_reuse_headers">频道头部复用时长</string>
     <string name="cache_reuse_headers_hint">频道头部和探索分区，很少变化。</string>
     <string name="updates_retry">来源限制，将于 %1$s 重试</string>
+    <string name="health_title">扩展健康状况</string>
+    <string name="health_hint">每个扩展的运行情况：请求、速度和问题</string>
 </resources>

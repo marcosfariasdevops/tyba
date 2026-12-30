@@ -61,7 +61,9 @@ internal val conditionalSettings = setOf(
     // AI is on, and some of them once it has a provider
     Setting.aiWhat, Setting.aiLanguages, Setting.aiProvider, Setting.aiHistory, Setting.aiUsage, Setting.aiPrivacy,
     // on the AI page's own pages
-    Setting.aiTitles, Setting.aiDescriptions, Setting.aiDailyLimit, Setting.aiMaxLength, Setting.aiMetered,
+    Setting.aiTitles, Setting.aiDescriptions, Setting.aiComments, Setting.aiSubtitles, Setting.aiDailyLimit, Setting.aiMaxLength, Setting.aiMetered,
+    // this device can write down speech
+    Setting.voiceTyping,
     // the lock is on
     Setting.lockTimeout, Setting.lockChange, Setting.lockNow,
 )
@@ -92,12 +94,13 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.HISTORY to listOf("playback_pause_history", "history_keep", "history_per_source", "history_source_record", "history_source_keep", "history_source_clear"),
         SettingsSection.RATING to listOf("rating_max", "sfw_mode", "sfw_style"),
         SettingsSection.READING to listOf("lang_reading"),
-        SettingsSection.TITLES to listOf("lang_kept", "lang_other", "ai_entry"),
+        SettingsSection.TITLES to listOf("lang_kept", "lang_open_subtitles", "lang_other", "ai_entry"),
         SettingsSection.DISTRACTIONS to listOf("distractions_shorts", "distractions_lives", "distractions_up_next", "distractions_explore", "distractions_members_only", "hidden_words_title", "hidden_channels_title"),
         SettingsSection.NOTIFICATIONS to listOf("notify_uploads", "notify_system", "notify_for", "notify_follows"),
-        SettingsSection.UPDATES_SMART to listOf("updates_refresh_now", "notify_background_refresh", "notify_every", "refresh_battery", "updates_smart", "updates_channels", "cache_reuse_pages", "cache_reuse_headers", "updates_rate_limit"),
+        SettingsSection.UPDATES_SMART to listOf("updates_refresh_now", "notify_background_refresh", "notify_every", "refresh_battery", "updates_smart", "cache_reuse_pages", "cache_reuse_headers"),
         SettingsSection.AUTOLOAD to listOf("autoload_feed", "autoload_comments", "autoload_search", "autoload_channel", "autoload_explore"),
         SettingsSection.SEARCH_KEYS to listOf("search_keys_title", "search_keys_trigger"),
+        SettingsSection.HEALTH to listOf("health_title", "updates_channels", "updates_rate_limit"),
         SettingsSection.INSTALLED to listOf("ext_installed_title", "ext_search_key"),
         SettingsSection.SOURCE_ORDER to listOf("source_order_title"),
         SettingsSection.REPOS to listOf("ext_repos_title"),
@@ -109,7 +112,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.DEARROW to listOf("dearrow_enable", "dearrow_titles", "dearrow_thumbnails", "dearrow_random_frame", "dearrow_thumbnail_server"),
         SettingsSection.RYD to listOf("ryd_enable"),
         SettingsSection.ANISKIP to listOf("aniskip_enable"),
-        SettingsSection.AI to listOf("ai_use", "ai_what", "ai_languages", "ai_provider", "ai_history", "ai_usage", "ai_privacy", "ai_titles", "ai_descriptions", "ai_daily_limit", "ai_max_length", "ai_metered"),
+        SettingsSection.AI to listOf("ai_use", "ai_what", "ai_languages", "ai_provider", "ai_history", "ai_usage", "ai_privacy", "ai_titles", "ai_descriptions", "ai_comments", "ai_subtitles", "ai_daily_limit", "ai_max_length", "ai_metered", "voice_typing"),
         SettingsSection.ARCHIVE to listOf("dlset_archive", "dlset_cap", "dlset_wifi", "dlset_rules", "dlset_removed_title"),
         SettingsSection.MANUAL to listOf("dlset_quality", "dlset_save_variants"),
         SettingsSection.CHAPTERS to listOf("dlset_ahead", "dlset_delete_read"),
@@ -127,6 +130,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.WIREGUARD to listOf("net_tunnel", "net_tunnel_source", "net_tunnel_provider", "net_tunnel_add_mullvad", "net_tunnel_add_windscribe", "net_tunnel_country", "net_tunnel_city", "net_tunnel_free_plan", "net_tunnel_servers", "net_tunnel_import", "net_tunnel_rotate_video", "net_tunnel_rotate_every", "net_tunnel_rotate_start"),
         SettingsSection.APP_LOCK to listOf("lock_switch", "lock_timeout", "lock_change", "lock_now", "secrets_title"),
         SettingsSection.SEARCH_PRIVACY to listOf("privacy_search_history", "privacy_search_suggestions", "privacy_search_clear"),
+        SettingsSection.FIRST_STEPS to listOf("first_steps_intro", "first_steps_hints"),
         SettingsSection.ABOUT to listOf("about_changelog", "about_license", "about_libraries", "about_source", "diagnostics"),
     )
 

@@ -1,10 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ExtensionRestore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.KdfParams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.restoreTrustingRepos
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressHour
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AddressLogPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
@@ -106,17 +113,20 @@ class ReposTest {
         val l = lib()
         assertFailsWith<ExtensionRejected> { l.extensions.install(url, entry()) }
         l.extensions.trustRepo(l.extensions.previewRepo("repo.test"))
-        assertEquals(InstallResult.NeedsApproval(setOf("example.org")), l.extensions.install(url, entry()))
+        assertEquals(InstallResult.NeedsApproval(man, setOf("example.org"), hiddenBrowser = false, isUpdate = false), l.extensions.install(url, entry()))
         assertNull(l.db.extensions().installed("test.ext"))
         assertEquals(InstallResult.Installed, l.extensions.install(url, entry(), approved = ALL))
         assertEquals(InstallResult.Installed, l.extensions.install(url, entry()))
         man = manifest(domains = listOf("example.org", "new.org"))
-        assertEquals(InstallResult.NeedsApproval(setOf("new.org")), l.extensions.install(url, entry()))
+        assertEquals(InstallResult.NeedsApproval(man, setOf("new.org"), hiddenBrowser = false, isUpdate = true), l.extensions.install(url, entry()))
         tampered = true
         assertFailsWith<ExtensionRejected> { l.extensions.install(url, entry(), approved = ALL) }
         tampered = false
+        val asked = listOf(AddressHour(0, listOf(AddressCount("a.example", "/browse", 1))))
+        l.prefs.set(AddressLogPref, mapOf("test.ext" to asked, "other" to asked))
         l.extensions.uninstall("test.ext")
         assertNull(l.db.extensions().installed("test.ext"))
+        assertEquals(setOf("other"), l.prefs.prefValue(AddressLogPref).keys)
     }
 
     @Test fun grants() = runBlocking<Unit> {
@@ -218,7 +228,7 @@ class ReposTest {
         val l = lib()
         l.extensions.trustRepo(l.extensions.previewRepo("repo.test"))
         man = manifest(domains = listOf("example.org", "new.org"))
-        assertEquals(InstallResult.NeedsApproval(setOf("example.org", "new.org")), l.extensions.install(url, entry(), approved = setOf("example.org")))
+        assertEquals(InstallResult.NeedsApproval(man, setOf("example.org", "new.org"), hiddenBrowser = false, isUpdate = false), l.extensions.install(url, entry(), approved = setOf("example.org")))
         assertNull(l.db.extensions().installed("test.ext"))
     }
 
@@ -247,7 +257,7 @@ class ReposTest {
         val bytes = (src.backup as RoomBackupRepository).export(BackupSection.entries.toSet(), "password", KdfParams(1, 8, 1))
         val dst = lib()
         val r = dst.backup.previewRestore(bytes, "password").let { dst.backup.restore(it, trusted = it.repos.map { r -> r.url }.toSet()) }
-        assertEquals(listOf(io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ExtensionRestore("test.ext", "Test", true)), r.extensions)
+        assertEquals(listOf(ExtensionRestore("test.ext", "Test", true)), r.extensions)
         assertEquals(listOf("video.example.org"), dst.db.extensions().grantsOf("test.ext"))
         assertEquals(listOf("t1"), dst.db.extensions().storeOf("test.ext").map { it.value })
         assertTrue(dst.db.extensions().installed("test.ext")!!.code.isNotEmpty())
@@ -275,6 +285,66 @@ class ReposTest {
         assertEquals(false, r.extensions.single().installed)
         assertTrue("new.org" in r.extensions.single().reason!!)
         assertEquals(null, dst.db.extensions().installed("test.ext"))
+    }
+
+    private fun hidden(m: Manifest) = m.copy(capabilities = m.capabilities + Capability.WEBVIEW)
+
+    @Test fun theHiddenBrowserIsApprovedOnceAndAgainAfterAnUninstall() = runBlocking<Unit> {
+        man = hidden(manifest())
+        val l = lib()
+        l.extensions.trustRepo(l.extensions.previewRepo("repo.test"))
+        val asked = InstallResult.NeedsApproval(man, setOf("example.org"), hiddenBrowser = true, isUpdate = false)
+        assertEquals(asked, l.extensions.install(url, entry()))
+        assertEquals(asked, l.extensions.install(url, entry(), approved = ALL), "the addresses alone do not approve it")
+        assertNull(l.db.extensions().installed("test.ext"))
+        assertEquals(InstallResult.Installed, l.extensions.install(url, entry(), approved = ALL, approvedHiddenBrowser = true))
+        assertEquals(InstallResult.Installed, l.extensions.install(url, entry()))
+        l.extensions.uninstall("test.ext")
+        assertEquals(asked, l.extensions.install(url, entry()))
+    }
+
+    @Test fun anUpdateThatAddsTheHiddenBrowserAsksWithNoNewAddress() = runBlocking<Unit> {
+        val l = lib()
+        l.extensions.trustRepo(l.extensions.previewRepo("repo.test"))
+        l.extensions.install(url, entry(), approved = ALL)
+        man = hidden(manifest()).copy(version = "1.1.0")
+        assertEquals(InstallResult.NeedsApproval(man, emptySet(), hiddenBrowser = true, isUpdate = true), l.extensions.install(url, entry()))
+        assertEquals("1.0.0", l.db.extensions().installed("test.ext")!!.version)
+        assertEquals(InstallResult.Installed, l.extensions.install(url, entry(), approvedHiddenBrowser = true))
+        assertEquals("1.1.0", l.db.extensions().installed("test.ext")!!.version)
+    }
+
+    @Test fun aRestoredExtensionKeepsTheHiddenBrowserItHad() = runBlocking<Unit> {
+        man = hidden(manifest())
+        val src = lib()
+        src.extensions.trustRepo(src.extensions.previewRepo("repo.test"))
+        src.extensions.install(url, entry(), approved = ALL, approvedHiddenBrowser = true)
+        val dst = lib()
+        assertEquals(true, dst.restoreTrustingRepos(src.backup.export()).extensions.single().installed)
+    }
+
+    @Test fun aRestoreDoesNotBringTheHiddenBrowserToAnExtensionThatHadNone() = runBlocking<Unit> {
+        val src = lib()
+        src.extensions.trustRepo(src.extensions.previewRepo("repo.test"))
+        src.extensions.install(url, entry(), approved = ALL)
+        val bytes = src.backup.export()
+        man = hidden(manifest())
+        val dst = lib()
+        val r = dst.restoreTrustingRepos(bytes).extensions.single()
+        assertEquals(false, r.installed)
+        assertTrue("hidden browser" in r.reason!!)
+        assertNull(dst.db.extensions().installed("test.ext"))
+    }
+
+    // why: a backup made before the hidden browser needed approval has no such field
+    @Test fun aBackupThatDoesNotSayCountsTheHiddenBrowserAsApproved() = runBlocking<Unit> {
+        man = hidden(manifest())
+        val l = lib()
+        l.extensions.trustRepo(l.extensions.previewRepo("repo.test"))
+        val backed = BExtension("test.ext", url, "Test", "1.0.0", domains = listOf("example.org"))
+        assertNull(backed.hiddenBrowser)
+        assertEquals(listOf(ExtensionRestore("test.ext", "Test", true)), reinstallExtensions(l.db, l.extensions, listOf(backed)))
+        assertTrue(l.db.extensions().installed("test.ext") != null)
     }
 
     @Test fun anUntrustedRepoIsNotFetched() = runBlocking<Unit> {

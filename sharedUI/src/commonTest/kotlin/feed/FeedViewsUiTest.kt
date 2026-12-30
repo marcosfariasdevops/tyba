@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -180,6 +182,34 @@ class FeedViewsUiTest : UiTest() {
         onNode(hasText("Open the default") and hasClickAction()).performClick()
         waitUntilAtLeastOneExists(item(ContentType.VIDEO), 10_000)
         onNodeWithTag("feed-active-view").assertDoesNotExist()
+    }
+
+    @Test fun whatIsGoneLeavesTheViewOnceItIsConfirmed() = listOf(411 to true, 1300 to false).forEach { (width, compact) ->
+        runComposeUiTest(width, 900) {
+            val graph = seeded()
+            val id = graph.saved("Morning", ViewFacet(FacetKind.MEDIA.name, ContentType.VIDEO.name), ViewFacet(GROUP_FACET, "404", excluded = true, name = "News"), ViewFacet(FacetKind.SOURCE_CATEGORY.name, "sports", excluded = true, name = "Sports"))
+            runBlocking {
+                graph.views.setStartView(ViewSurface.FEED, id)
+                graph.views.startView(ViewSurface.FEED).first { it == id }
+            }
+            open(graph, compact)
+            waitUntilAtLeastOneExists(hasText("Not here any more: News, Sports"), 10_000)
+            click("feed-view-gone-remove")
+            waitUntilAtLeastOneExists(hasText("Remove from “Morning”?"), 10_000)
+            onNode(hasText("Group · hidden") and isToggleable()).assertIsOn()
+            onNode(hasText("Category · hidden") and isToggleable()).performClick()
+            click("feed-view-gone-confirm")
+            waitUntilAtLeastOneExists(hasText("Not here any more: Sports"), 10_000)
+            assertEquals(listOf(ContentType.VIDEO.name, "sports"), graph.views.views(ViewSurface.FEED).value.single().query.facets.map { it.id })
+
+            click("feed-view-gone-remove")
+            waitUntilAtLeastOneExists(hasTestTag("feed-view-gone-confirm"), 10_000)
+            onNode(hasText("Sports") and isToggleable()).performClick()
+            onNodeWithTag("feed-view-gone-confirm").assertIsNotEnabled()
+            onNode(hasText("Cancel") and hasClickAction()).performClick()
+            waitUntilDoesNotExist(hasTestTag("feed-view-gone-confirm"), 10_000)
+            onNodeWithText("Not here any more: Sports").assertExists()
+        }
     }
 
     @Test fun viewsAreRenamedPinnedAndDeletedInTheirDialog() = runComposeUiTest(1300, 900) {

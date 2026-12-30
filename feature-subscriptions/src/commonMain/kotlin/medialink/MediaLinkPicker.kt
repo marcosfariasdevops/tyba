@@ -21,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -97,6 +96,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dialogFits
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.drawn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
@@ -305,10 +305,11 @@ private fun ColumnScope.LinkStep(state: LinkPickerState, member: NewMember, othe
         style = MaterialTheme.typography.titleLarge,
     )
     error?.let { Text(stringResource(SubscriptionsRes.string.media_link_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
-    OutlinedTextField(
+    VoiceTextField(
         query,
         { query = it },
-        Modifier.testTag("link-picker-filter").fillMaxWidth().padding(top = Spacing.md),
+        Modifier.fillMaxWidth().padding(top = Spacing.md),
+        fieldModifier = Modifier.testTag("link-picker-filter"),
         label = { Text(stringResource(SubscriptionsRes.string.media_link_filter)) },
         singleLine = true,
     )
@@ -380,10 +381,11 @@ private fun ColumnScope.NewLinkStep(
     }
     Text(stringResource(SubscriptionsRes.string.media_link_new_body), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     error?.let { Text(stringResource(SubscriptionsRes.string.media_link_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
-    OutlinedTextField(
+    VoiceTextField(
         query,
         { query = it },
-        Modifier.testTag("link-picker-search").fillMaxWidth().padding(top = Spacing.md),
+        Modifier.fillMaxWidth().padding(top = Spacing.md),
+        fieldModifier = Modifier.testTag("link-picker-search"),
         label = { Text(stringResource(SubscriptionsRes.string.media_link_search)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

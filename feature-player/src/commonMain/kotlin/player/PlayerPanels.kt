@@ -3,8 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.player
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +41,8 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.SubtitlesOff
 import androidx.compose.material.icons.filled.Translate
@@ -51,6 +56,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
@@ -71,6 +77,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,21 +94,26 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ai_source
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_audio
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_audio_is_original
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_chapters
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_options
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_speed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_background
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_count
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_delay
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_delay_less
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_delay_more
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_delay_reset
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_in_use
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_numbered
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_sample
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_size
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_style
@@ -114,6 +126,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguageFlag
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
@@ -122,11 +135,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_collapsed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_off
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_subtitles
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -158,11 +174,18 @@ class TrackLists(
     val subtitle: String?,
     val audio: String?,
     val onSubtitle: (String?) -> Unit,
+    /** Uses the subtitles that AI makes, from the language the person named where the source does not say it. */
+    val onAiSubtitles: (from: String?) -> Unit,
     val onAudio: (AudioChoice) -> Unit,
     /** Opens the machine-translation languages; null when the source offers none. */
     val onTranslate: (() -> Unit)?,
     val onLanguages: () -> Unit,
-)
+) {
+    private val byAi = c.ai?.selected == true
+
+    /** Whether the subtitle [track] of what plays is in use, or none is for null. */
+    fun uses(track: Track?): Boolean = !byAi && subtitle == track?.id
+}
 
 /** The look and the timing of the subtitles, and what changes them. */
 class SubtitleStyle(
@@ -360,6 +383,9 @@ private fun TranslateButton(onTranslate: (() -> Unit)?) {
 @Composable
 private fun LanguagesButton(onLanguages: () -> Unit) = FilledTonalButton(onLanguages, colors = ButtonDefaults.filledTonalButtonColors(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface)) { Text(stringResource(PlayerRes.string.player_tracks_edit)) }
 
+/** The room of a language's flag before its name. */
+internal val FlagWidth = 27.dp
+
 /** One track of a list: its language's name after the flag, and a [note] where the source says more. */
 private class TrackRow(val language: String?, val title: String, val note: String?, val selected: Boolean, val pick: () -> Unit)
 
@@ -375,12 +401,88 @@ private fun AudioList(lists: TrackLists) {
 
 @Composable
 private fun SubtitleList(lists: TrackLists) {
-    TrackGroup(null, listOf(TrackRow(null, stringResource(CoreRes.string.common_off), null, lists.subtitle == null) { lists.onSubtitle(null) }), off = true)
-    val rows = lists.c.subtitles.map { t ->
-        val name = trackName(t.language, t.label)
-        TrackRow(t.language, name, t.label?.takeIf { it != name }, t.id == lists.subtitle) { lists.onSubtitle(t.id) }
+    TrackGroup(null, listOf(TrackRow(null, stringResource(CoreRes.string.common_off), null, lists.uses(null)) { lists.onSubtitle(null) }), off = true)
+    val ai = lists.c.ai
+    if (ai?.providerId != null) AiSubtitleRow(ai, lists.onAiSubtitles)
+    val named = lists.c.subtitles.map { it to trackName(it.language, it.label) }
+    val (yours, others) = named.partition { lists.c.reads(it.first.language) }
+    val split = yours.isNotEmpty() && others.isNotEmpty()
+    SubtitleSection(PlayerRes.string.player_tracks_yours.takeIf { split }, yours, lists)
+    SubtitleSection(PlayerRes.string.player_tracks_other.takeIf { split }, others, lists)
+    if (ai != null) TranslateWithRow(ai)
+}
+
+/** One side of the subtitles, by language: a language with one track is a row, one with several is a group of its own that opens and closes. */
+@Composable
+private fun SubtitleSection(label: StringResource?, tracks: List<Pair<Track, String>>, lists: TrackLists) {
+    if (tracks.isEmpty()) return
+    if (label != null) GroupLabel(stringResource(label))
+    val source = if (lists.c.ai?.providerId != null) stringResource(PlayerRes.string.player_ai_source) else null
+    // why: rows of one track each that follow one another share a segmented list, as Material draws an expandable item as its own
+    val runs = mutableListOf<MutableList<List<Pair<Track, String>>>>()
+    tracks.groupBy { it.second }.values.forEach { language ->
+        val last = runs.lastOrNull()
+        if (language.size == 1 && last != null && last.first().size == 1) last.add(language) else runs.add(mutableListOf(language))
     }
-    ByLanguage(lists.c, rows)
+    Column(Modifier.padding(bottom = Spacing.md), Arrangement.spacedBy(Spacing.sm)) {
+        runs.forEach { run ->
+            if (run.first().size == 1) {
+                TrackSegments(
+                    run.map { (only) ->
+                        val (track, name) = only
+                        TrackRow(track.language, name, track.label?.takeIf { it != name } ?: source, lists.uses(track)) { lists.onSubtitle(track.id) }
+                    },
+                )
+            } else {
+                val name = run.first().first().second
+                // why: a list of groups is keyed by language, so what one was opened to does not move to another when tracks arrive
+                key(name) { SubtitleGroup(run.first().map { it.first }, name, lists) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SubtitleGroup(tracks: List<Track>, name: String, lists: TrackLists) {
+    val language = tracks.first().language
+    val open = lists.c.openSubtitleGroups && lists.c.reads(language)
+    var expanded by rememberSaveable(open) { mutableStateOf(open) }
+    val rows = tracks.mapIndexed { i, track ->
+        val label = track.label?.takeIf { it != name }
+        val title = when {
+            label == null -> stringResource(PlayerRes.string.player_subtitle_numbered, i + 1)
+            tracks.count { it.label == label } > 1 -> "$label ${i + 1}"
+            else -> label
+        }
+        TrackRow(null, title, null, lists.uses(track)) { lists.onSubtitle(track.id) }
+    }
+    val count = pluralStringResource(PlayerRes.plurals.player_subtitle_count, tracks.size, tracks.size)
+    val inUse = rows.firstOrNull { it.selected }?.takeIf { !expanded }
+    val note = inUse?.let { stringResource(PlayerRes.string.player_subtitle_in_use, count, it.title) } ?: count
+    val state = stringResource(if (expanded) CoreRes.string.common_expanded else CoreRes.string.common_collapsed)
+    val shown = 1 + if (expanded) rows.size else 0
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        SegmentedListItem(
+            onClick = { expanded = !expanded },
+            shapes = rowShapes(0, shown),
+            modifier = Modifier.fillMaxWidth().semantics { stateDescription = state },
+            leadingContent = { Box(Modifier.width(FlagWidth), Alignment.Center) { LanguageFlag(language, height = 18.dp) } },
+            trailingContent = { Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) },
+            supportingContent = { Text(note) },
+            colors = rowColors(highlighted = inUse != null),
+        ) { Text(name) }
+        AnimatedVisibility(
+            expanded,
+            enter = expandVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+            exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+        ) {
+            Column(Modifier.selectableGroup(), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                // why: an empty leading slot keeps a track's name under its language's
+                rows.forEachIndexed { i, row -> TrackItem(row, rowShapes(i + 1, rows.size + 1)) { Spacer(Modifier.width(FlagWidth)) } }
+            }
+        }
+    }
 }
 
 /** The language's own name; a track of no known language goes by its [label]. */
@@ -396,35 +498,53 @@ private fun ByLanguage(c: ControlState, rows: List<TrackRow>) {
     TrackGroup(PlayerRes.string.player_tracks_other.takeIf { split }, others)
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TrackGroup(label: StringResource?, rows: List<TrackRow>, off: Boolean = false) {
     if (rows.isEmpty()) return
     if (label != null) GroupLabel(stringResource(label))
-    Column(Modifier.selectableGroup().padding(bottom = Spacing.md), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+    Box(Modifier.padding(bottom = Spacing.md)) { TrackSegments(rows, off) }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun TrackSegments(rows: List<TrackRow>, off: Boolean = false) {
+    Column(Modifier.selectableGroup(), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
         rows.forEachIndexed { i, row ->
-            SegmentedListItem(
-                row.selected,
-                row.pick,
-                rowShapes(i, rows.size),
-                Modifier.fillMaxWidth(),
-                leadingContent = { Box(Modifier.width(27.dp), Alignment.Center) { if (off) Icon(Icons.Default.SubtitlesOff, null) else LanguageFlag(row.language, height = 18.dp) } },
-                trailingContent = if (row.selected) ({ Icon(Icons.Default.Check, null) }) else null,
-                supportingContent = row.note?.let { { Text(it) } },
-                colors = rowColors(),
-            ) { Text(row.title) }
+            TrackItem(row, rowShapes(i, rows.size)) {
+                Box(Modifier.width(FlagWidth), Alignment.Center) { if (off) Icon(Icons.Default.SubtitlesOff, null) else LanguageFlag(row.language, height = 18.dp) }
+            }
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun rowColors() = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+private fun TrackItem(row: TrackRow, shapes: ListItemShapes, leading: @Composable () -> Unit) {
+    SegmentedListItem(
+        row.selected,
+        row.pick,
+        shapes,
+        Modifier.fillMaxWidth(),
+        leadingContent = leading,
+        trailingContent = if (row.selected) ({ Icon(Icons.Default.Check, null) }) else null,
+        supportingContent = row.note?.let { { Text(it) } },
+        colors = rowColors(),
+    ) { Text(row.title) }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun rowColors(highlighted: Boolean = false) = if (highlighted) {
+    val on = MaterialTheme.colorScheme.onSecondaryContainer
+    ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = on, supportingContentColor = on, trailingContentColor = on)
+} else {
+    ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+}
 
 // why: Material gives a list of one its small corners, as if it had neighbours
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun rowShapes(index: Int, count: Int) = if (count == 1) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else ListItemDefaults.segmentedShapes(index, count)
+internal fun rowShapes(index: Int, count: Int) = if (count == 1) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else ListItemDefaults.segmentedShapes(index, count)
 
 /** Material's segmented row leaves 4dp less after its icon than the plain one the switches use. */
 private val LEAD = Modifier.padding(end = 4.dp)

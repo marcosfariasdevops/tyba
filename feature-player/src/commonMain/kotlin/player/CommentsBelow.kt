@@ -49,6 +49,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -159,8 +160,15 @@ fun CommentsBelow(
     chapters: CommentChapters? = null,
     onUseChapters: (Comment, List<Chapter>) -> Unit = { _, _ -> },
     onStopChapters: () -> Unit = {},
+    /** What the comments are translated by. */
+    language: CommentLanguage = rememberCommentLanguage(item, null),
 ) {
-    val use = ChaptersUse(chapters, onUseChapters, onStopChapters)
+    val seekNow by rememberUpdatedState(onSeek)
+    val useNow by rememberUpdatedState(onUseChapters)
+    val stopNow by rememberUpdatedState(onStopChapters)
+    // why: the page recomposes on every tick of the position, and a new object here would compose every loaded comment again
+    val seek = remember { { millis: Long -> seekNow(millis) } }
+    val use = remember(chapters) { ChaptersUse(chapters, { c, list -> useNow(c, list) }, { stopNow() }) }
     val state by threads.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val prefetch = with(LocalDensity.current) { PREFETCH_DISTANCE.roundToPx() }
@@ -170,14 +178,14 @@ fun CommentsBelow(
     LaunchedEffect(threads, state.threads.size, end) {
         snapshotFlow { nearEnd }.filter { it }.collect { threads.nearEnd() }
     }
-    val context = LinkContext(item.source, item.sourceId)
+    val context = remember(item.source, item.sourceId) { LinkContext(item.source, item.sourceId) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         if (chapters != null) ChaptersBanner(chapters, onStopChapters)
         // why: the page recomposes on every tick of the position, and the sort is over every loaded comment
         val shown = remember(state.threads, order, offered) { orderThreads(state.threads, order, offered) }
         shown.forEach { t ->
             key(t.comment.id) {
-                ThreadView(t, context, links, item, onSeek, use, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
+                ThreadView(t, context, links, language, seek, use, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
             }
         }
         Footer(
@@ -227,7 +235,7 @@ private fun OrderMenu(order: CommentOrder, onOrder: (CommentOrder) -> Unit) = Bo
  * list with [onOpen]. An item with none has nothing to open.
  */
 @Composable
-fun CommentsCard(comments: CommentsUi, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun CommentsCard(comments: CommentsUi, language: CommentLanguage, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val threads = comments.below
     val state = threads?.state?.collectAsStateWithLifecycle()?.value
     // why: the list that loads its pages is not drawn here, so the card asks for the first one
@@ -236,12 +244,13 @@ fun CommentsCard(comments: CommentsUi, onOpen: () -> Unit, modifier: Modifier = 
     val loaded = state?.threads.orEmpty()
     // why: the page recomposes on every tick of the position, and the sort is over every loaded comment
     val first = remember(loaded, comments.order, comments.offered) {
-        orderThreads(loaded, comments.order, comments.offered).firstNotNullOfOrNull { t -> t.comment.text.lineSequence().firstOrNull { it.isNotBlank() } }
+        orderThreads(loaded, comments.order, comments.offered).firstOrNull { it.comment.text.isNotBlank() }?.comment
     }
+    val start = first?.let { rememberCommentField(it, language)?.shown ?: it.text }?.lineSequence()?.firstOrNull { it.isNotBlank() }
     val none = state != null && state.end && loaded.isEmpty()
     val noneHearted = state != null && state.end && comments.order == CommentOrder.HEARTED && loaded.none { it.comment.hearted }
     val line = when {
-        first != null -> first
+        start != null -> start
         none -> stringResource(PlayerRes.string.comments_below_none)
         noneHearted -> stringResource(PlayerRes.string.comments_order_hearted_none)
         state?.failed == true -> stringResource(PlayerRes.string.comments_below_failed)
@@ -298,9 +307,9 @@ private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, noneHearte
 }
 
 @Composable
-private fun ThreadView(t: CommentThread, context: LinkContext, links: CommentLinks, item: PlayItem, onSeek: (Long) -> Unit, use: ChaptersUse, onToggle: () -> Unit, onMore: () -> Unit) {
+private fun ThreadView(t: CommentThread, context: LinkContext, links: CommentLinks, about: CommentLanguage, onSeek: (Long) -> Unit, use: ChaptersUse, onToggle: () -> Unit, onMore: () -> Unit) {
     Column {
-        CommentView(t.comment, context, links, item, onSeek, use)
+        CommentView(t.comment, context, links, about, onSeek, use)
         val count = t.comment.replies
         if (t.comment.repliesCursor != null) {
             TextButton(onToggle, Modifier.padding(start = REPLY_INDENT)) {
@@ -317,7 +326,7 @@ private fun ThreadView(t: CommentThread, context: LinkContext, links: CommentLin
         }
         if (t.expanded) {
             Column(Modifier.padding(start = REPLY_INDENT), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                t.replies.forEach { CommentView(it, context, links, item, onSeek, use, reply = true) }
+                t.replies.forEach { CommentView(it, context, links, about, onSeek, use, reply = true) }
                 when {
                     t.loadingReplies -> LoadingIndicator(Modifier.size(32.dp))
                     t.repliesFailed -> TextButton(onMore) { Text(stringResource(PlayerRes.string.player_retry)) }
@@ -329,7 +338,9 @@ private fun ThreadView(t: CommentThread, context: LinkContext, links: CommentLin
 }
 
 @Composable
-private fun CommentView(c: Comment, context: LinkContext, links: CommentLinks, item: PlayItem, onSeek: (Long) -> Unit, use: ChaptersUse, reply: Boolean = false) {
+private fun CommentView(c: Comment, context: LinkContext, links: CommentLinks, about: CommentLanguage, onSeek: (Long) -> Unit, use: ChaptersUse, reply: Boolean = false) {
+    val item = about.item
+    val ai = rememberCommentField(c, about)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val author = c.author
     val name = author?.name.orEmpty()
@@ -356,7 +367,7 @@ private fun CommentView(c: Comment, context: LinkContext, links: CommentLinks, i
                 var expanded by remember(c.id) { mutableStateOf(false) }
                 var overflow by remember(c.id) { mutableStateOf(false) }
                 LinkedText(
-                    c.text,
+                    ai?.shown ?: c.text,
                     context,
                     links.links,
                     links.menu,
@@ -369,6 +380,7 @@ private fun CommentView(c: Comment, context: LinkContext, links: CommentLinks, i
                     onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
                 )
                 if (overflow && !expanded) TextButton({ expanded = true }) { Text(stringResource(PlayerRes.string.comments_read_more)) }
+                if (ai != null) CommentTranslation(ai, about)
                 if (c.likes != null || c.hearted) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         c.likes?.let { Text(stringResource(CoreRes.string.channel_post_likes, compactCount(it)), style = MaterialTheme.typography.bodySmall, color = muted) }

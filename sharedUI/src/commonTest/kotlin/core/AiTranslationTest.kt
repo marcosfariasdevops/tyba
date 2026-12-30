@@ -161,6 +161,8 @@ globalThis.extension = {
         val name = onNodeWithTag("detail-title").getUnclippedBoundsInRoot()
         val action = onNodeWithTag("translate-action").getUnclippedBoundsInRoot()
         assertTrue(action.left >= name.right && action.top < name.bottom && action.bottom > name.top, "title $name, icon $action")
+        val more = onNode(hasTestTag("detail-more") and hasAnyAncestor(hasTestTag("detail-header-card"))).getUnclippedBoundsInRoot()
+        assertTrue(action.right <= more.left || action.top >= more.bottom, "icon $action, menu $more")
         pick("English")
         waitUntilAtLeastOneExists(title("Lighthouse"), 5_000)
     }
