@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import com.dokar.quickjs.QuickJsException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -15,6 +17,10 @@ globalThis.extension = {
     const parts = [];
     for (let i = 0; i < 1e8; i++) parts.push("item " + i);
     return { items: [], nextCursor: null };
+  },
+  async detail() {
+    const deeper = (n) => deeper(n + 1) + 1;
+    return deeper(0);
   },
 };
 """
@@ -35,6 +41,14 @@ class RuntimeMemoryTest {
         load().use { rt ->
             val e = assertFailsWith<ExtensionRejected> { rt.search("q") }
             assertEquals("test.ext.search ran out of memory", e.message)
+            assertEquals("c:${page.length}", rt.uploads("c").items.single().id)
+        }
+    }
+
+    @Test fun endlessRecursionFailsTheCallAndTheRuntimeGoesOn() = runTest {
+        load().use { rt ->
+            val e = assertFailsWith<QuickJsException> { rt.detail("d") }
+            assertContains(e.message.orEmpty(), "stack overflow")
             assertEquals("c:${page.length}", rt.uploads("c").items.single().id)
         }
     }
