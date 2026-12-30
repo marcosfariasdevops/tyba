@@ -38,6 +38,8 @@ private val copyNumber = Regex("""\(\d+\)$""")
 private val videosSuffix = Regex("""[- ]v[ií]d[eé]os?$""", RegexOption.IGNORE_CASE)
 private val titleColumns = setOf("title", "playlist title", "playlist title (original)")
 
+private const val LIKED_VIDEOS = "liked videos"
+
 // why: below this many titles, words that all of them share can be the user's own and not Google's
 private const val MIN_TITLES = 10
 
@@ -148,7 +150,8 @@ private fun named(lists: List<TakeoutList>, titles: List<Pair<String, String>>, 
     return lists.map { list ->
         val file = fileForm(list.file)
         val about = titles.filter { (_, title) -> fileForm(title).let { it == file || file.startsWith("${it}_") } }.maxByOrNull { (_, title) -> title.length }
-        val name = list.title ?: about?.second ?: list.file.replace(videosSuffix, "")
+        // why: "Liked videos" is a whole name, not a list called "Liked" with the ending
+        val name = list.title ?: about?.second ?: list.file.takeIf { it.lowercase() == LIKED_VIDEOS } ?: list.file.replace(videosSuffix, "")
         val builtin = builtinOf(list.id ?: about?.first.orEmpty(), setOf(name.lowercase(), list.file.lowercase()))
         val items = list.videos.map { (id, at) ->
             val url = "https://www.youtube.com/watch?v=$id"
@@ -162,7 +165,7 @@ private fun fileForm(title: String): String = title.trim().lowercase().map { if 
 
 private fun builtinOf(id: String, names: Set<String>): BuiltinPlaylist? = when {
     id == "WL" || "watch later" in names -> BuiltinPlaylist.WATCH_LATER
-    id.startsWith("LL") || "liked videos" in names -> BuiltinPlaylist.LIKED
+    id.startsWith("LL") || LIKED_VIDEOS in names -> BuiltinPlaylist.LIKED
     else -> null
 }
 
