@@ -7,7 +7,7 @@
     <string name="mihon_fetch">获取来源列表</string>
     <string name="mihon_fetch_failed">无法读取：%1$s</string>
     <string name="mihon_no_repos">此备份没有列出仓库；来源按名称匹配。</string>
-    <string name="mihon_kotatsu_note">来源按作品的地址匹配。Kotatsu 的备份不写明章节，因此你读到的章节是根据你在列表中的位置推算的，书签不会导入。</string>
+    <string name="mihon_kotatsu_note">来源按作品的地址匹配。Kotatsu 的备份不写明章节，因此已读章节是根据你在列表中的位置估算的，可能相差几章。书签不会导入。</string>
     <string name="mihon_match_domain">按地址匹配</string>
     <string name="mihon_match_name">按名称匹配</string>
     <string name="mihon_match_picked">由你选择</string>

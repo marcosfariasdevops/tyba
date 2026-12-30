@@ -7,7 +7,7 @@
     <string name="mihon_fetch">Buscar listas de fontes</string>
     <string name="mihon_fetch_failed">Não foi possível ler: %1$s</string>
     <string name="mihon_no_repos">Este backup não lista repositórios; as fontes são associadas pelo nome.</string>
-    <string name="mihon_kotatsu_note">As fontes são associadas pelo endereço das obras. O Kotatsu não diz o nome dos capítulos no backup, então o capítulo em que você estava é calculado pela sua posição na lista, e os marcadores ficam de fora.</string>
+    <string name="mihon_kotatsu_note">As fontes são associadas pelo endereço das obras. O Kotatsu não diz o nome dos capítulos no backup, então os capítulos lidos são estimados pela sua posição na lista e podem errar por alguns capítulos. Os marcadores ficam de fora.</string>
     <string name="mihon_match_domain">Associada pelo endereço</string>
     <string name="mihon_match_name">Associada pelo nome</string>
     <string name="mihon_match_picked">Escolhida por você</string>

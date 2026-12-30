@@ -7,7 +7,7 @@
     <string name="mihon_fetch">Fetch source lists</string>
     <string name="mihon_fetch_failed">Could not read: %1$s</string>
     <string name="mihon_no_repos">This backup lists no repositories; sources are matched by name.</string>
-    <string name="mihon_kotatsu_note">Sources are matched by the address of their works. Kotatsu does not name the chapters in a backup, so the chapter you were on is worked out from your place in the list, and bookmarks are left out.</string>
+    <string name="mihon_kotatsu_note">Sources are matched by the address of their works. Kotatsu does not name the chapters in a backup, so which chapters you read is estimated from your place in the list and can be some chapters off. Bookmarks are left out.</string>
     <string name="mihon_match_domain">Matched by address</string>
     <string name="mihon_match_name">Matched by name</string>
     <string name="mihon_match_picked">Picked by you</string>

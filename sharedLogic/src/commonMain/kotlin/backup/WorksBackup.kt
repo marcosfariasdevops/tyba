@@ -17,11 +17,11 @@ internal class BackupWork(val type: ContentType, val entry: MManga, val categori
     val chapters: List<MChapter> get() = place?.marks() ?: entry.chapters
 }
 
-/** A place in a list of chapters by its 1-based [position]: every chapter before it was read, and it was too when [finished], else up to [page]. */
-internal data class ListPlace(val position: Int, val finished: Boolean, val page: Long) {
+/** A place in a list of chapters by its 1-based [position]: every chapter before it was read, and it up to [page]. */
+internal data class ListPlace(val position: Int, val page: Long) {
     // why: made when they are written and not kept, since a library can have hundreds of thousands
     fun marks(): List<MChapter> = (1..position).map { n ->
-        val read = n < position || finished
+        val read = n < position
         MChapter(url = "$PLACE_LINK$n", read = read, lastPageRead = if (read) 0 else page, chapterNumber = n.toFloat())
     }
 }

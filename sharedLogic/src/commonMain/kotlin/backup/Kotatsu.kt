@@ -19,7 +19,7 @@ private const val CATEGORIES = "categories"
 /** The longest list a place is worked out for; a longer one is a damaged count. */
 private const val MAX_CHAPTERS = 10_000
 
-// why: the percent was rounded to a 32-bit float, so a place at the end of a chapter can come out a little after it
+// why: the percent was rounded to a 32-bit float, so a place at the end of a chapter can come out a little after it, in the next one
 private const val ROUNDING = 1e-3
 
 /** Whether [file] is a Kotatsu backup: a zip whose entries, JSON arrays without a file ending, are named after what they hold. */
@@ -63,7 +63,7 @@ private fun favouriteOf(row: JsonObject): Favourite? {
         id,
         link,
         manga.text("title").orEmpty(),
-        manga.text("large_cover_url") ?: manga.text("cover_url"),
+        webAddress(manga.text("large_cover_url")) ?: webAddress(manga.text("cover_url")),
         manga.text("source") ?: ForeignApp.KOTATSU.label,
         row.long("category_id"),
         row.long("created_at")?.takeIf { it > 0 },
@@ -72,24 +72,24 @@ private fun favouriteOf(row: JsonObject): Favourite? {
 
 /**
  * How far the work of a history [row] was read: `ceil(percent * chapters)` is the position of its current chapter, as
- * https://github.com/TripShuti/kotatsu-syncserver documents. Null when the row does not tell.
+ * https://github.com/TripShuti/kotatsu-syncserver documents. That chapter stays in progress even at its end: the position is an estimate, and a
+ * wrong read mark is worse than a missing one. Null when the row does not tell.
  */
 private fun placeOf(row: JsonObject): ListPlace? {
     val chapters = (row["chapters"] as? JsonPrimitive)?.intOrNull?.takeIf { it in 1..MAX_CHAPTERS } ?: return null
     val percent = (row["percent"] as? JsonPrimitive)?.doubleOrNull?.takeIf { it in 0.0..1.0 } ?: return null
-    val read = percent * chapters
-    val position = ceil(read - ROUNDING).toInt().coerceIn(1, chapters)
-    return ListPlace(position, finished = read >= position - ROUNDING, page = row.long("page")?.coerceAtLeast(0) ?: 0)
+    val position = ceil(percent * chapters - ROUNDING).toInt().coerceIn(1, chapters)
+    return ListPlace(position, row.long("page")?.coerceAtLeast(0) ?: 0)
 }
 
-/** The rows of the entry [name]; none when the backup was made without it. */
+/** The rows of the entry [name] that were not deleted in the app; none when the backup was made without it. */
 private fun ImportFile.rows(name: String): List<JsonObject> {
     if (name !in entries) return emptyList()
     val rows: JsonArray = runCatching { Json.parseToJsonElement(text(name).removePrefix(BOM)).jsonArray }.getOrElse { e ->
         if (e is BackupRejected) throw e
         throw IllegalArgumentException("not a Kotatsu backup", e)
     }
-    return rows.mapNotNull { it as? JsonObject }
+    return rows.mapNotNull { it as? JsonObject }.filter { (it.long("deleted_at") ?: 0) <= 0 }
 }
 
 private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.ifEmpty { null }
