@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
@@ -195,17 +197,18 @@ fun downloadAgain(problem: ModelProblem): String = when (problem) {
 @Composable
 private fun ListeningBar(voice: VoiceTyping, step: VoiceStep.Listening, modifier: Modifier) {
     val ink = MaterialTheme.colorScheme.onPrimaryContainer
-    Surface(modifier.testTag("voice-listening").fillMaxWidth(), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, contentColor = ink) {
-        Row(Modifier.heightIn(min = BarHeight).padding(start = 20.dp, end = Spacing.lg), Arrangement.spacedBy(Spacing.lg), Alignment.CenterVertically) {
+    Surface(modifier.testTag("voice-listening").fillMaxWidth(), shape = RoundedCornerShape(BarHeight / 2), color = MaterialTheme.colorScheme.primaryContainer, contentColor = ink) {
+        Row(Modifier.heightIn(min = BarHeight).padding(start = 20.dp, top = Spacing.xs, end = Spacing.lg, bottom = Spacing.xs), Arrangement.spacedBy(Spacing.lg), Alignment.CenterVertically) {
             LevelBars(voice, ink)
-            Text(
-                stringResource(if (step.finishing) CoreRes.string.voice_finishing else CoreRes.string.voice_listening),
-                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            SpeakIn(voice, step, ink)
+            // why: a narrow field or a large font puts the language under the word instead of cutting it short
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(if (step.finishing) CoreRes.string.voice_finishing else CoreRes.string.voice_listening),
+                    Modifier.padding(end = Spacing.sm).semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                SpeakIn(voice, step, ink)
+            }
         }
     }
 }
@@ -290,8 +293,11 @@ private fun VoiceCard(message: String, closeLabel: String, onClose: () -> Unit, 
         Row(Modifier.heightIn(min = BarHeight), verticalAlignment = Alignment.CenterVertically) {
             // why: the numbers of a download change all the time, which a screen reader would read out each time
             val spoken = if (progress == null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
-            Text(message, Modifier.weight(1f).padding(vertical = Spacing.sm).then(spoken), style = MaterialTheme.typography.titleSmall)
-            action()
+            // why: with a large font the message and the action do not fit side by side, and words would be split
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(message, Modifier.padding(vertical = Spacing.sm).then(spoken), style = MaterialTheme.typography.titleSmall)
+                action()
+            }
             IconAction(Icons.Default.Close, closeLabel, onClose, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // why: the numbers above say the same to a screen reader
