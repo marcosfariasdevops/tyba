@@ -25,7 +25,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchGuest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchInvite
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -131,6 +134,8 @@ class WatchTogetherViewModel(val watch: WatchTogether, private val deviceSync: S
         val invite = try {
             host.invite()
         } catch (e: IllegalStateException) {
+            // why: a cancellation is an IllegalStateException too, and one of this coroutine is not the host's to explain
+            if (e is CancellationException) currentCoroutineContext().ensureActive()
             if ((watch.active.value as? ActiveWatch.Hosting)?.host !== host || host.port.value == null) return
             throw e
         }

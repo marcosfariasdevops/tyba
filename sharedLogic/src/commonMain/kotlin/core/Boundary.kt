@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * [block]'s result, with an [Exception] it throws as the failure; a [CancellationException] and an [Error] are not caught.
@@ -24,6 +26,16 @@ public inline fun <T> runCatchingExceptions(block: () -> T): Result<T> = runCatc
  * goes on, or records it and rethrows it when [isFatal]. [runCatchingExceptions] is the default, for a call whose caller is not such a loop.
  */
 public inline fun <T> runCatchingContained(block: () -> T): Result<T> = runCatching(block).onFailure { if (it is CancellationException) throw it }
+
+/**
+ * [block]'s result, with anything it throws as the failure, unless the calling coroutine itself was cancelled: then that cancellation leaves.
+ *
+ * why: a [CancellationException] does not always mean that this coroutine must stop. A timeout is one, and so is what a closed channel, a
+ * cancelled client or another coroutine's result throws, and to the caller that is a failure like any other. For the site that has to tell
+ * these apart (an accept loop, a connection of a proxy, a decode others wait for); [runCatchingContained] and [runCatchingExceptions] let every
+ * cancellation leave.
+ */
+public suspend inline fun <T> runCatchingUnlessCancelled(block: () -> T): Result<T> = runCatching(block).onFailure { currentCoroutineContext().ensureActive() }
 
 /**
  * Whether this is an [Error] that leaves the process unable to go on, so a loop that contains the other Errors still lets it leave: on the

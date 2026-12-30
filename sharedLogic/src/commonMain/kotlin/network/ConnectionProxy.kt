@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.undoOnFailure
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.readAvailable
@@ -11,7 +13,6 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -84,9 +85,9 @@ internal class ConnectionProxy(
         var failures = 0
         while (failures < MAX_ACCEPT_FAILURES) {
             connections.acquire()
-            val client = runCatching { listener.accept() }.onFailure { connections.release() }.getOrNull()
+            // why: the iOS engine's proxies share the permits, so one that closes while it waits for a client gives its own back
+            val client = runCatchingUnlessCancelled { undoOnFailure({ connections.release() }) { listener.accept() } }.getOrNull()
             if (client == null) {
-                ensureActive()
                 failures++
                 delay(ACCEPT_RETRY)
             } else {
@@ -108,18 +109,14 @@ internal class ConnectionProxy(
 
     private suspend fun serve(client: Connection) {
         // why: one side leaving mid-transfer is how connections end, and there is nobody to tell
-        runCatching {
+        runCatchingUnlessCancelled {
             val step = withTimeoutOrNull(HEAD_TIMEOUT) { admit(client) } ?: return
-            val upstream = runCatching { dial(step.host, step.port) }.getOrElse {
-                currentCoroutineContext().ensureActive()
-                return client.output.writeHead(gatewayFailure(it))
-            }
+            val upstream = runCatchingUnlessCancelled { dial(step.host, step.port) }.getOrElse { return client.output.writeHead(gatewayFailure(it)) }
             upstream.use { opened ->
                 if (step.forward == null) client.output.writeHead(CONNECTION_ESTABLISHED) else opened.output.writeHead(step.forward)
                 splice(client, opened)
             }
         }
-        currentCoroutineContext().ensureActive()
     }
 
     /** Reads heads until one carries the login and names a target to dial; null once the client was refused, with its reply sent. */
