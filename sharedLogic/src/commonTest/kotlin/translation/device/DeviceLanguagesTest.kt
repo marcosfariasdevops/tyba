@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiMeteredPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderDraft
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderSave
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -57,7 +59,7 @@ class DeviceLanguagesTest {
         val graph = graph()
         assertNull(graph.device())
         graph.languages.download("en", "pt-BR")
-        assertEquals(SavedProvider(DEVICE_PROVIDER, "This device", "", "TinyTranslate", inUse = true, device = OnDevice("pt-BR", DeviceFiles.COMING)), graph.device())
+        assertEquals(SavedProvider(DEVICE_PROVIDER, "This device", "", "TinyTranslate", translates = TranslatedField.entries.toSet(), device = OnDevice("pt-BR", DeviceFiles.COMING)), graph.device())
         models.arrive(english)
         assertEquals(OnDevice("pt-BR", DeviceFiles.READY), graph.device()?.device)
         assertTrue(graph.device()?.ready == true)
@@ -75,8 +77,19 @@ class DeviceLanguagesTest {
         graph.providers.save(home)
         graph.languages.download("en", "pt-BR")
         assertEquals(listOf("This device" to false, "Home" to true), graph.providers.saved.first().map { it.name to it.inUse })
-        graph.providers.use(DEVICE_PROVIDER)
+        graph.providers.choose(DEVICE_PROVIDER)
         assertEquals(listOf(true, false), graph.providers.saved.first().map { it.inUse })
+        graph.end()
+    }
+
+    @Test fun aDownloadDoesNotTakeAKindOfTextThatNobodyTranslatesAnyMore() = runTest {
+        val graph = graph()
+        graph.providers.save(home)
+        val second = graph.providers.save(home.copy(name = "Second"))
+        graph.providers.choose((second as ProviderSave.Saved).id, listOf(TranslatedField.DESCRIPTION))
+        graph.providers.delete(second.id)
+        graph.languages.download("en", "pt-BR")
+        assertEquals(mapOf("This device" to emptySet(), "Home" to setOf(TranslatedField.TITLE)), graph.providers.saved.first().associate { it.name to it.translates })
         graph.end()
     }
 

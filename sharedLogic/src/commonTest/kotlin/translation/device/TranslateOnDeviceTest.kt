@@ -51,7 +51,7 @@ class TranslateOnDeviceTest {
     private var requests = 0
     private var now = 1_000L
 
-    /** A graph where this device is the provider in use and [pairs] are here. */
+    /** A graph where this device translates and [pairs] are here. */
     private suspend fun TestScope.graph(vararg pairs: ModelPair = arrayOf(english)): TestGraph {
         val http = HttpClient(MockEngine) {
             engine {
@@ -75,7 +75,7 @@ class TranslateOnDeviceTest {
         graph.prefs.set(KeptLanguagesPref, "pt")
         graph.prefs.set(OtherLanguagesPref, "pt-BR")
         pairs.forEach(models::arrive)
-        graph.get<TranslationProviders>().use(DEVICE_PROVIDER)
+        graph.get<TranslationProviders>().choose(DEVICE_PROVIDER)
         return graph
     }
 
@@ -249,12 +249,12 @@ class TranslateOnDeviceTest {
         val graph = graph()
         val providers = graph.get<TranslationProviders>()
         providers.save(ProviderDraft(name = "Home", baseUrl = "http://127.0.0.1:11434/v1", model = "m1"))
-        providers.use(providers.saved.first().last().id)
+        providers.choose(providers.saved.first().last().id)
         show(graph, "1", language = null)
         graph.await("1", FieldStatus.OFFERED)
         graph.fields.translate(title("1"), "Title 1")
         assertNull(graph.await("1", FieldStatus.DONE).need)
-        providers.use(DEVICE_PROVIDER)
+        providers.choose(DEVICE_PROVIDER)
         assertEquals("from the server", graph.fields.state(title("1")).first { it?.need == DeviceNeed.LANGUAGE }?.shown)
         graph.fields.translate(title("1"), "Title 1", from = "en")
         val again = assertNotNull(graph.fields.state(title("1")).first { it?.shown == "Title 1 pt-BR" && it.status == FieldStatus.DONE })
@@ -311,9 +311,40 @@ class TranslateOnDeviceTest {
         graph.await("1", FieldStatus.FAILED)
         providers.save(ProviderDraft(name = "Home", baseUrl = "http://127.0.0.1:11434/v1", model = "m1"))
         assertEquals(0, requests)
-        providers.use(providers.saved.first().last().id)
+        providers.choose(providers.saved.first().last().id)
         assertEquals("from the server", graph.await("1", FieldStatus.DONE).shown)
         assertEquals(1, requests)
+        end(graph)
+    }
+
+    @Test fun titlesHereAndDescriptionsOnAServerEachKeepTheirOwnRules() = runTest {
+        val graph = graph()
+        val providers = graph.get<TranslationProviders>()
+        providers.save(ProviderDraft(name = "Home", baseUrl = "http://127.0.0.1:11434/v1", model = "m1"))
+        val home = providers.saved.first().last().id
+        providers.choose(home, listOf(TranslatedField.DESCRIPTION), automatic = true)
+        val description = title("1").copy(field = TranslatedField.DESCRIPTION)
+        show(graph, "1")
+        show(graph, "1", text = "About 1", key = description)
+        assertEquals("Title 1 pt-BR", graph.await("1", FieldStatus.DONE).shown)
+        assertEquals("from the server", graph.fields.state(description).first { it?.status == FieldStatus.DONE }?.shown)
+        assertEquals(listOf("Title 1"), translator.texts)
+        assertEquals(1, requests)
+        // only this device lacks the files of a language, and only a server is asked what is no translation
+        show(graph, "2", language = "ja")
+        assertEquals(DeviceNeed.FILES, graph.await("2", FieldStatus.OFFERED).need)
+        val other = title("2").copy(field = TranslatedField.DESCRIPTION)
+        show(graph, "2", language = "ja", text = "About 2", key = other)
+        assertNull(graph.fields.state(other).first { it?.status == FieldStatus.DONE }?.need)
+        assertEquals("Home", graph.get<AiAssistant>().provider.first { it != null })
+        // a metered connection holds back only what is sent
+        graph.device.metered.value = true
+        show(graph, "3")
+        graph.await("3", FieldStatus.DONE)
+        val third = title("3").copy(field = TranslatedField.DESCRIPTION)
+        show(graph, "3", text = "About 3", key = third)
+        testScheduler.advanceUntilIdle()
+        assertEquals(FieldStatus.OFFERED, graph.fields.stateNow(third)?.status)
         end(graph)
     }
 
@@ -350,7 +381,7 @@ class TranslateOnDeviceTest {
         translator.available = false
         show(graph, "1")
         assertNull(graph.fields.stateNow(title("1")))
-        assertEquals("" to null, graph.fields.providerName() to graph.fields.providerId())
+        assertEquals("" to null, graph.fields.providerName(TranslatedField.TITLE) to graph.fields.providerId(TranslatedField.TITLE))
         end(graph)
     }
 }
