@@ -264,12 +264,12 @@ class ToLinkRepositoryTest {
     @Test fun aWorkAddedAgainIsFilledInAndNotRepeated() = runTest {
         val l = testGraph()
         fun work(ids: Map<String, String>, score: Int?, title: String = "Harbor") = ImportedWork(ContentType.COMIC, title, "", null, TrackStatus.PLANNED, score, emptyList(), null, null, 1, ids = ids)
-        assertEquals(1, l.db.addWaiting(listOf(NewWaiting("one", "Mihon", null) { work(mapOf("mal" to "7"), null) }), 1))
+        assertEquals(1, addWaiting(l.db, listOf(NewWaiting("one", "Mihon", null) { work(mapOf("mal" to "7"), null) }), 1))
         val again = listOf(
             NewWaiting("one", "Mihon", null) { work(mapOf("mal" to "7"), null) },
             NewWaiting("two", "MyAnimeList", "https://a.test/title/h") { work(mapOf("mal" to "7", "anilist" to "3"), 90, "Kami") },
         )
-        assertEquals(0, l.db.addWaiting(again, 2))
+        assertEquals(0, addWaiting(l.db, again, 2))
         val row = l.list().single().work
         assertEquals(listOf<Any?>("one", "Harbor", 90, "https://a.test/title/h", "anilist:3\nmal:7"), listOf(row.id, row.title, row.score, row.link, row.externalIds))
     }
