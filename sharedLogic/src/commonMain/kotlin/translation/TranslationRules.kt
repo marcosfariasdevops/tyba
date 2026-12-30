@@ -64,5 +64,8 @@ internal fun PrefStore.holdingsInUse(device: DeviceTranslation): Flow<DeviceHold
 /** The longest text that is translated on its own, in characters ([AiLengthPref]). */
 internal fun Map<String, String>.longest(): Int = read(AiLengthPref).toIntOrNull() ?: 0
 
+/** Whether [field] of [source] may be translated now: AI is on, for this source too, and the person did not leave that kind of text to nobody. */
+internal suspend fun PrefStore.translates(source: String, field: TranslatedField): Boolean = prefValue(AiEnabledPref) && translatable(source) && prefValue(sourceAiPref(parseSourceKey(source).first)) != AI_FOR_SOURCE_NEVER && prefValue(field.mode) != AI_MODE_OFF
+
 /** Whether text of [source] may go to a model: never Telegram's, whose terms rule it out (docs/telegram.md). */
 internal fun translatable(source: String): Boolean = parseSourceKey(source).first != TELEGRAM_SOURCE
