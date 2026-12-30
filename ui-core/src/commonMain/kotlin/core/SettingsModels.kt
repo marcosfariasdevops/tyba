@@ -201,6 +201,7 @@ enum class SettingsSection(val category: SettingsCategory, val title: StringReso
     AI(SettingsCategory.AI, CoreRes.string.ai_section),
     ARCHIVE(SettingsCategory.DOWNLOADS, CoreRes.string.downloads_section_archive),
     MANUAL(SettingsCategory.DOWNLOADS, CoreRes.string.downloads_section_manual),
+    DOWNLOAD_SUBTITLES(SettingsCategory.DOWNLOADS, CoreRes.string.player_subtitles),
     CHAPTERS(SettingsCategory.DOWNLOADS, CoreRes.string.dlset_chapters),
     LOCATION(SettingsCategory.DOWNLOADS, CoreRes.string.dlset_location),
     IMAGES(SettingsCategory.DOWNLOADS, CoreRes.string.appearance_images),

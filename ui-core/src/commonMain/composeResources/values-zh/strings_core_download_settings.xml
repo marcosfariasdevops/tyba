@@ -17,4 +17,7 @@
     <string name="dlset_delete_read">读完后删除章节</string>
     <string name="dlset_delete_read_hint">打开同一作品的另一章时，已读章节的下载会被删除。已固定的章节会保留。</string>
     <string name="pickers_auto">自动</string>
+    <string name="dlset_subtitles">下载保留的字幕</string>
+    <string name="dlset_subtitles_hint">适用于手动下载和归档。“我的语言”即“我能阅读的语言”。所选语言都没有时，保留原语言字幕。</string>
+    <string name="dlset_subtitle_languages">语言</string>
 </resources>

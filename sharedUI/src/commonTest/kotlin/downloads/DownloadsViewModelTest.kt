@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
@@ -11,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FakeDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
@@ -254,5 +256,33 @@ class DownloadsViewModelTest : UiTest() {
         vm.setDensity(FeedDensity.AUTO)
         assertFalse(vm.uiState.first { !it.density.list }.density.list)
         assertEquals(FeedDensity.AUTO, graph.prefs.pref(LayoutScreen.DOWNLOADS.pref).first { it?.list == false })
+    }
+
+    @Test fun theSubtitlesAskedForAreFetchedAndTheDialogCloses() = runTest {
+        val video = chapter("v", 1.0).copy(type = ContentType.VIDEO)
+        val french = Subtitle("u", "fr")
+        val repo = FakeDownloads(listOf(video))
+        repo.offered = DownloadSubtitles(emptyList(), listOf(Subtitle("e", "es"), french))
+        val vm = downloadsViewModel(repo)
+        vm.askSubtitles(video, blurred = true)
+        assertEquals(true, vm.subtitlePick.value?.blurred)
+        runCurrent()
+        assertEquals(listOf("es", "fr"), vm.subtitlePick.value?.found?.offered?.map { it.language })
+        vm.pickSubtitle(1)
+        vm.fetchSubtitles()
+        runCurrent()
+        assertEquals(listOf("addSubtitles v fr"), repo.calls)
+        assertNull(vm.subtitlePick.value)
+        assertEquals(1, vm.subtitlesSaved.value)
+    }
+
+    @Test fun aSourceThatFailsSaysSoInTheDialog() = runTest {
+        val video = chapter("v", 1.0).copy(type = ContentType.VIDEO)
+        val vm = downloadsViewModel(FakeDownloads(listOf(video)))
+        vm.askSubtitles(video)
+        runCurrent()
+        assertEquals("no subtitles here", vm.subtitlePick.value?.error)
+        vm.dismissSubtitles()
+        assertNull(vm.subtitlePick.value)
     }
 }

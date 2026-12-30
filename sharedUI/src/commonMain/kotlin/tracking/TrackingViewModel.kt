@@ -9,6 +9,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.densityState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
@@ -70,7 +74,7 @@ import kotlinx.coroutines.launch
  * [continuing] is what the Continue row offers, [reading] the entry opened last of each work started and not completed, [sources] the number of sources of each work that has several, and [ratings] the age ratings known of the works, which the content gate reads; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
  * [picks] is the filters and the search of the list they were made in, and [draft] what the open filter editor holds. [installed] names the sources, and [facts] is what the works do not say of themselves.
  * [marks] is what is kept of the user's lists besides their works, and [listing] the work whose lists are being picked. [views] are the saved views of All works,
- * which are the lists by rules, and [pinnedRules] the ids of the pinned ones. [films] is what the content gate goes by for each film, and [editing] the film whose editor is open.
+ * which are the lists by rules, and [pinnedRules] the ids of the pinned ones. [films] is what the content gate goes by for each film, [editing] the film whose editor is open, and [density] the layout of every list of works.
  */
 @Immutable
 internal data class TrackingUiState(
@@ -95,6 +99,7 @@ internal data class TrackingUiState(
     val films: Map<SubKey, FilmFacts> = emptyMap(),
     val editing: FilmEdit? = null,
     val sources: Map<SubKey, Int> = emptyMap(),
+    val density: FeedDensity = LayoutScreen.LIBRARY.default,
 ) {
     /** Everything that narrows [list], which is what was picked in it, with [facts] when a pick needs them. */
     fun filter(list: CollectionList): CollectionFilter = picks.over(list).let { if (it.facets.asksFacts) it.copy(facts = facts) else it }
@@ -211,7 +216,9 @@ internal class TrackingViewModel(
 
     private val works = combine(tracking.savedWorks(), artwork.customCovers(), tracking.listMarks(), viewEvents.stored, tracking.pinnedRules(), ::Works)
 
-    private val narrowing = combine(picked, draftLines, sort) { p, d, order -> Narrowing(filterOf(p), draftOf(d), sortOf(order)) }
+    private val density = prefs.densityState(LayoutScreen.LIBRARY)
+
+    private val look = combine(picked, draftLines, sort, density) { p, d, order, layout -> Look(filterOf(p), draftOf(d), sortOf(order), layout) }
 
     private val dialogs = combine(stats, renaming, deleting, listing, editing) { s, r, d, l, e -> Dialogs(s, r, d, workOf(l), filmOf(e)) }
 
@@ -220,8 +227,8 @@ internal class TrackingViewModel(
 
     private val scales = combine(scaleStates) { ScoreScaleTypes.zip(it.toList()).toMap() }
 
-    val uiState: StateFlow<TrackingUiState> = combine(works, narrowing, dialogs, scales, extensions.installed()) { w, n, d, s, installed ->
-        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s, w.marks, d.listing, CollectionFacts(w.saved.genres, w.saved.today), w.views, w.pinnedRules, w.saved.films, d.editing, w.saved.sources)
+    val uiState: StateFlow<TrackingUiState> = combine(works, look, dialogs, scales, extensions.installed()) { w, n, d, s, installed ->
+        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s, w.marks, d.listing, CollectionFacts(w.saved.genres, w.saved.today), w.views, w.pinnedRules, w.saved.films, d.editing, w.saved.sources, n.density)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
@@ -236,6 +243,7 @@ internal class TrackingViewModel(
             scales = ScoreScaleTypes.zip(scaleStates.map { it.value }).toMap(),
             listing = workOf(listing.value),
             editing = filmOf(editing.value),
+            density = density.value,
         ),
     )
 
@@ -382,6 +390,11 @@ internal class TrackingViewModel(
         sort.value = order.name
     }
 
+    /** Lays out every list of works as [layout] says. */
+    fun setDensity(layout: FeedDensity) {
+        viewModelScope.launch { prefs.set(LayoutScreen.LIBRARY.pref, layout) }
+    }
+
     fun showStats(show: Boolean) {
         stats.value = show
     }
@@ -463,7 +476,7 @@ internal class TrackingViewModel(
 
     private data class Works(val saved: SavedWorks, val covers: Map<Pair<String, String>, KeptImage>, val marks: Map<String, ListMark>, val views: List<SavedView>, val pinnedRules: Set<String>)
 
-    private data class Narrowing(val picks: CollectionFilter, val draft: CollectionFilter?, val sort: TrackSort)
+    private data class Look(val picks: CollectionFilter, val draft: CollectionFilter?, val sort: TrackSort, val density: FeedDensity)
 
     private data class Dialogs(val stats: Boolean, val renaming: Boolean, val deleting: Boolean, val listing: SubKey?, val editing: FilmEdit?)
 

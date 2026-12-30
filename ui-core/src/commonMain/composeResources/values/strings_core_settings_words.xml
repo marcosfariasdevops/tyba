@@ -81,4 +81,5 @@
     <string name="settings_words_health">health status slow rate limit requests errors calls refused</string>
     <string name="settings_words_voice">dictation, dictate, speech to text, speech recognition, microphone, keyboard, TinyASR</string>
     <string name="settings_words_first_steps_hints">hints, tips, tooltips, help</string>
+    <string name="settings_words_download_subtitles">Downloads, subtitles, captions, languages, offline</string>
 </resources>

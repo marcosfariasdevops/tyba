@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,7 +10,17 @@ public class FakeDownloads(rows: List<DownloadEntry> = emptyList(), public var r
     public val rows: MutableStateFlow<List<DownloadEntry>> = MutableStateFlow(rows)
     public val calls: MutableList<String> = mutableListOf()
 
+    /** What [subtitles] answers; while null it fails. */
+    public var offered: DownloadSubtitles? = null
+
     override fun downloads(): Flow<List<DownloadEntry>> = rows
+
+    override suspend fun subtitles(source: String, itemId: String): DownloadSubtitles = checkNotNull(offered) { "no subtitles here" }
+
+    override suspend fun addSubtitles(source: String, itemId: String, found: DownloadSubtitles, picked: List<Subtitle>): Int {
+        calls += "addSubtitles $itemId " + picked.joinToString { it.language }
+        return picked.size
+    }
 
     override suspend fun pause(source: String, itemId: String) {
         calls += "pause $itemId"
