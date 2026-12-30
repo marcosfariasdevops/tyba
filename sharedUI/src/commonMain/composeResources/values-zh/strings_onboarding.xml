@@ -37,8 +37,10 @@
     <string name="onboarding_bring_restore_hint">选择文件以及要带过来的内容</string>
     <string name="onboarding_bring_mihon">从 Mihon 导入</string>
     <string name="onboarding_bring_mihon_hint">作品、分类和进度</string>
+    <string name="onboarding_bring_trackers">从追踪服务导入</string>
+    <string name="onboarding_bring_trackers_hint">你的 AniList 或 MyAnimeList 列表</string>
     <string name="onboarding_bring_apps">从其他应用导入</string>
-    <string name="onboarding_bring_apps_hint">NewPipe、LibreTube、FreeTube、YouTube Takeout、AntennaPod、Kotatsu 或 MyAnimeList 的文件</string>
+    <string name="onboarding_bring_apps_hint">NewPipe、LibreTube、FreeTube、YouTube Takeout、AntennaPod 或 Kotatsu 的文件</string>
     <string name="onboarding_bring_podcasts">导入播客</string>
     <string name="onboarding_bring_podcasts_hint">来自其他应用的 OPML 文件</string>
     <string name="onboarding_bring_note">每个选项会打开各自的页面，完成后回到这里。</string>

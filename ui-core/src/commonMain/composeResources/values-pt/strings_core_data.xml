@@ -9,6 +9,8 @@
     <string name="data_restore_hint">Escolha um arquivo de backup e depois o que restaurar dele</string>
     <string name="data_import_app">Importar de outro app</string>
     <string name="data_import_app_hint">NewPipe, LibreTube, FreeTube, YouTube Takeout, AntennaPod, Mihon, Aniyomi, Kotatsu, MyAnimeList ou OPML. Veja o que o arquivo tem antes de adicionar</string>
+    <string name="data_import_tracker">Importar de um serviço de acompanhamento</string>
+    <string name="data_import_tracker_hint">Suas listas do AniList ou do MyAnimeList, da sua conta ou de um arquivo</string>
     <string name="data_auto">Backup automático</string>
     <string name="data_section_subscriptions">Inscrições</string>
     <string name="data_section_backup">Backup</string>

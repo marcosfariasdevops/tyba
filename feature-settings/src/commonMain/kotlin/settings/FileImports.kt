@@ -37,8 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 
-/** What a picked file brought in: [SUBSCRIPTIONS] an OPML file, [APP] the file of an app of [ForeignApp]. */
-enum class ImportKind { SUBSCRIPTIONS, APP, BACKUP, MIHON }
+/** What an import brought in: [SUBSCRIPTIONS] an OPML file, [APP] the file of an app of [ForeignApp], [LISTS] the lists of a tracking service, of its account or a file. */
+enum class ImportKind { SUBSCRIPTIONS, APP, LISTS, BACKUP, MIHON }
 
 /** What an import tells once it ends: [words], and what it [brought] in, null when it brought nothing. [read]: a report on screen says it already. */
 class ImportReport(val words: String, val brought: ImportKind? = null, val read: Boolean = false)
@@ -49,7 +49,7 @@ class ImportReport(val words: String, val brought: ImportKind? = null, val read:
  */
 @Stable
 class FileImports internal constructor(private val model: SettingsModel, private val ops: ActionRunner, private val tell: suspend (ImportReport) -> Unit) {
-    /** An opened file of another app, until [ForeignImportScreen] takes it. */
+    /** An opened file of another app, or the lists read from an account, until [ForeignImportScreen] takes it. */
     internal var foreign by mutableStateOf<ForeignPreview?>(null)
     internal var mihon by mutableStateOf<MihonPreview?>(null)
     internal var mihonResult by mutableStateOf<MihonImportResult?>(null)
@@ -114,7 +114,11 @@ class FileImports internal constructor(private val model: SettingsModel, private
         val counts = report.counts.values
         val imported = counts.sumOf { it.imported }
         val merged = counts.sumOf { it.merged }
-        val brought = if (app == ForeignApp.OPML) ImportKind.SUBSCRIPTIONS else ImportKind.APP
+        val brought = when (app) {
+            ForeignApp.OPML -> ImportKind.SUBSCRIPTIONS
+            ForeignApp.MYANIMELIST, ForeignApp.ANILIST -> ImportKind.LISTS
+            else -> ImportKind.APP
+        }
         model.launchInBackground {
             val words = listOfNotNull(
                 getString(SettingsRes.string.import_result, imported, merged, counts.sumOf { it.skipped }),
