@@ -82,7 +82,8 @@ class BrowseFilterTest : UiTest() {
 
     @Test fun filmsAreAMediaOfTheirOwnBesideTheVideos() = runComposeUiTest(1000, 1600) {
         show(listOf(item("one", "film", ContentType.VIDEO, ItemKind.WORK), item("one", "clip", ContentType.VIDEO)))
-        await(1, "results-media-FILMS")
+        // why: the row also composes each chip to measure it, without semantics, and only the merged tree leaves that one out
+        waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag("results-media-FILMS").fetchSemanticsNodes().size == 1 }
         onNodeWithTag("results-media-FILMS").performClick()
         waitUntil(timeoutMillis = WAIT) { cards("Title clip") == 0 }
         assertEquals(1, cards("Title film"))
