@@ -5,6 +5,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
@@ -50,7 +51,7 @@ import kotlin.test.assertTrue
 
 private const val EXT = "two.ext"
 
-// why: "film" has parts, "ep" is an entry that only its detail names, "song" is music by its category, and "keyed" gives its streams only to a detail that came before; streams() echoes the id, so a test sees what loaded
+// why: "film" has parts, "ep" is an entry that only its detail names, "work" is a whole work that only its detail names, "song" is music by its category, and "keyed" gives its streams only to a detail that came before; streams() echoes the id, so a test sees what loaded
 private const val BUNDLE = """
 async function ask(path) {
   const r = await http.get("https://example.org/" + path);
@@ -62,6 +63,7 @@ globalThis.extension = {
     if (id === "keyed") store.set("key", "k");
     const item = { id, type: "video", title: id, url: "https://e/" + id };
     if (id === "ep") item.entry = { seriesId: "s", seriesTitle: "Show" };
+    if (id === "work") item.kind = "work";
     return { item, description: "about " + id, category: id === "song" ? "Music" : null, chapters: [{ title: "One", startSeconds: 0 }],
       parts: id === "film" ? [{ id: "p1", title: "A" }, { id: "p2", title: "B" }] : [] };
   },
@@ -203,6 +205,25 @@ class StreamsBesideDetailTest {
         val np = awaitNowPlaying { it.entryRef != null }
         assertEquals("s", np.entryRef?.seriesId)
         assertEquals("s", np.item.entry?.seriesId)
+    }
+
+    @Test fun aDetailThatNamesAWholeWorkLateMakesTheItemOne() = player {
+        val detail = server.gate("detail/work")
+        main.run { controller.play(item("work")) }
+        assertEquals(ItemKind.MEDIA, playing.item.kind)
+        detail.complete(Unit)
+        assertEquals(ItemKind.WORK, awaitNowPlaying { it.detail != null }.item.kind)
+    }
+
+    @Test fun aDetailThatComesFirstNamesAWholeWorkToo() = player {
+        graph.prefs.set(MusicAudioOnlyPref, true)
+        waitsForItsDetail(item("work"))
+        assertEquals(ItemKind.WORK, playing.item.kind)
+    }
+
+    @Test fun aWholeWorkStaysOneWhenItsDetailDoesNotSaySo() = player {
+        main.run { controller.play(item("a").copy(kind = ItemKind.WORK)) }
+        assertEquals(ItemKind.WORK, awaitNowPlaying { it.detail != null }.item.kind)
     }
 
     @Test fun partsThatOnlyALateDetailTellsOfStartAtTheFirst() = player {

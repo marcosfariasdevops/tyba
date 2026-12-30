@@ -94,6 +94,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewOptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.filmRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneDirective
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
@@ -129,6 +130,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_audiobooks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_comics
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_films
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_podcasts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_series
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_works
@@ -255,6 +257,7 @@ private fun CollectionList.title(type: ContentType?): String = tag ?: status?.le
 @Composable
 private fun worksCount(family: FeedKind?, count: Int): String = pluralStringResource(
     when (family) {
+        FeedKind.FILMS -> Res.plurals.tracking_count_films
         FeedKind.SERIES -> Res.plurals.tracking_count_series
         FeedKind.COMICS -> Res.plurals.tracking_count_comics
         FeedKind.PODCASTS -> Res.plurals.tracking_count_podcasts
@@ -316,6 +319,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
         onDispose {}
     }
     val scope = rememberCoroutineScope()
+    val nav = LocalShell.current.nav
     val runner = rememberActionRunner()
     // why: everything in the list before the chips narrow it, so the chips offer what the list holds
     val held = if (list.rules == null) state.rows.orEmpty() else rules?.works.orEmpty()
@@ -459,7 +463,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                             item("works", { GridItemSpan(maxLineSpan) }, contentType = "heading") { CollectionHeading(worksCount(family, shown.size), Modifier.padding(top = Spacing.lg + Spacing.xs, bottom = Spacing.sm)) }
                         }
                         items(shown, key = { "${it.source}/${it.seriesId}" }, contentType = { "work" }) { w ->
-                            val film = if (w.isFilm) FilmCardEvents({ runner.runIfIdle { viewModel.next(w)?.let(onPlay) } }) { viewModel.editFilm(w) } else null
+                            val film = if (w.isFilm) FilmCardEvents({ runner.runIfIdle { viewModel.next(w)?.let { nav.openFilm(it.filmRoute()) } } }) { viewModel.editFilm(w) } else null
                             TrackedCard(w, type, state.reading[SubKey(w.source, w.seriesId)], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR, { viewModel.pickLists(w) }, sources = state.sources[SubKey(w.source, w.seriesId)] ?: 1, film = film, list = state.density.list, info = state.workInfo(gate, w)) { s -> viewModel.setStatus(w, s) }
                         }
                     }

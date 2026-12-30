@@ -64,11 +64,17 @@ public interface TrackingRepository {
     /** Stores the user's edit, with the progress counted from history and the update time set; under the home of the work when [row] is of another source. */
     public suspend fun save(row: TrackedWork)
 
+    /** A new row for the film [item] as history knows it, not stored: its page's dialog edits it before [saveFilm] and [save]. */
+    public suspend fun newFilm(item: PlayItem): TrackedWork
+
     /**
      * Puts the film [item] in the library (docs/library.md), with the status, progress and dates history has of it. One that is there keeps what the user set on it.
      * Nothing else saves a film, since nothing tells one from any other video.
      */
     public suspend fun saveFilm(item: PlayItem)
+
+    /** Keeps the rating [item] came with, when the film is in the library and the one kept with it is laxer or missing; it puts nothing in the library. */
+    public suspend fun rateFilm(item: PlayItem)
 
     /** What plays the film [work], from history or from its own row; null for any other work. */
     public suspend fun filmItem(work: TrackedWork): PlayItem?
@@ -264,6 +270,8 @@ internal class RoomTrackingRepository(
         return if (db.history().get(home.source, film)?.finished == true) 1 else 0
     }
 
+    override suspend fun newFilm(item: PlayItem): TrackedWork = newFilm(item, filmId(item.itemId), db.history().get(item.source, item.itemId))
+
     override suspend fun saveFilm(item: PlayItem) {
         require(item.isFilm) { "Only a video of no series is a film" }
         prefs.atOnce {
@@ -273,6 +281,10 @@ internal class RoomTrackingRepository(
             raiseFacts(item.source, item.itemId, item.filmFacts.strictest(seen?.filmFacts))
             if (db.tracked().get(item.source, id) == null) db.tracked().upsert(newFilm(item, id, seen))
         }
+    }
+
+    override suspend fun rateFilm(item: PlayItem): Unit = prefs.atOnce {
+        if (item.isFilm && db.tracked().get(item.source, filmId(item.itemId)) != null) raiseFacts(item.source, item.itemId, item.filmFacts)
     }
 
     /** A row for the film [item], as far as [seen], its row of history, says it was watched. */

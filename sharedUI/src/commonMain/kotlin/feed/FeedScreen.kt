@@ -256,11 +256,11 @@ private val OneLineBar = 1000.dp
 private val TightBar = 480.dp
 
 /**
- * The Feed destination (docs/ui.md): Recent and the Inbox, and Upcoming, the release calendar beside them, which keeps a state of its own. An item's tap and a
- * copy's Play on go to [onPlay].
+ * The Feed destination (docs/ui.md): Recent and the Inbox, and Upcoming, the release calendar beside them, which keeps a state of its own. An item's tap goes
+ * to [onOpen], and a copy's Play on to [onPlay].
  */
 @Composable
-internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}) {
+internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}, onOpen: (PlayItem) -> Unit = onPlay) {
     val viewModel: FeedViewModel = koinViewModel()
     val mode by viewModel.shownMode.collectAsStateWithLifecycle()
     val pending by viewModel.inboxBadge.collectAsStateWithLifecycle(0)
@@ -271,9 +271,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val modes: @Composable () -> Unit = { FeedModeButtons(mode, pending, viewModel::selectMode, focus) }
     val held = rememberSaveableStateHolder()
     if (mode == FeedMode.UPCOMING) {
-        held.SaveableStateProvider("upcoming") { UpcomingScreen(onPlay, onOpenSubscriptions, modifier, modes = modes) }
+        held.SaveableStateProvider("upcoming") { UpcomingScreen(onOpen, onOpenSubscriptions, modifier, modes = modes) }
     } else {
-        held.SaveableStateProvider("lists") { FeedListsScreen(onPlay, onOpenSubscriptions, onSearchSources, modifier, modes = modes) }
+        held.SaveableStateProvider("lists") { FeedListsScreen(onPlay, onOpenSubscriptions, onSearchSources, modifier, onOpen = onOpen, modes = modes) }
     }
 }
 
@@ -285,6 +285,7 @@ internal fun FeedListsScreen(
     onOpenSubscriptions: () -> Unit,
     onSearchSources: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpen: (PlayItem) -> Unit = onPlay,
     // why: the destination's ViewModel again, from the same owner
     viewModel: FeedViewModel = koinViewModel(),
     modes: @Composable () -> Unit,
@@ -424,7 +425,7 @@ internal fun FeedListsScreen(
         val ui = remember(play, state.statuses) { state.statuses.of(play) }
         val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
         val creator = creatorLine(play, extras.copies)
-        val open = remember(play, onPlay) { { onPlay(play) } }
+        val open = remember(play, onOpen) { { onOpen(play) } }
         val artist = avatars[item.source to item.creatorId]
         val avatar = remember(artist) { CreatorAvatar(artist) }
         MediaEntry(
@@ -627,7 +628,7 @@ internal fun FeedListsScreen(
                             state,
                             today,
                             zone,
-                            onPlay,
+                            onOpen,
                             opened = openInboxCards,
                             onShow = { id, shown -> openInboxCards = if (shown == null) openInboxCards - id else openInboxCards + (id to shown) },
                             ask = olderAsk,
@@ -762,7 +763,7 @@ internal fun FeedListsScreen(
                                             val ui = remember(play, state.statuses) { state.statuses.of(play) }
                                             val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
                                             val creator = creatorLine(play, extras.copies)
-                                            val open = remember(play, onPlay) { { onPlay(play) } }
+                                            val open = remember(play, onOpen) { { onOpen(play) } }
                                             val avatar = remember(avatars[followed]) { CreatorAvatar(avatars[followed]) }
                                             val shape = item.cardShape(series)
                                             val badge = badgeFamily(item, series, presented)?.let { stringResource(it.itemLabel) }

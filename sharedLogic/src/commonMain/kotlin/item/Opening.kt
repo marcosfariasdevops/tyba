@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.item
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 
 /**
  * How an item opens, decided in one place (ADR 0019, docs/reader.md): every surface that opens an item asks [of] and the app runs the answer,
@@ -33,3 +34,9 @@ public sealed interface Opening {
         }
     }
 }
+
+/**
+ * The card of this item opens the page of the film it stands for and not the film itself, which plays from there. Only a tap on a card asks: whatever
+ * goes on with a film (Continue, the queue, history, a playlist) plays it, as [Opening.of] says.
+ */
+public val PlayItem.opensFilmPage: Boolean get() = isMarkedFilm && isFilm && unavailable == null

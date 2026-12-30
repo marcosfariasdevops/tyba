@@ -1,5 +1,6 @@
 <resources>
     <string name="series_badge">Série</string>
+    <string name="film_badge">Filme</string>
     <string name="series_follow_title">Seguir %1$s</string>
     <string name="series_open">Ir para a série</string>
     <string name="series_views">%1$s visualizações</string>
