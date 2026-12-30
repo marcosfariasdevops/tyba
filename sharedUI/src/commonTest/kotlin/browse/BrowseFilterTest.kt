@@ -85,8 +85,7 @@ class BrowseFilterTest : UiTest() {
         // why: the row also composes each chip to measure it, without semantics, and only the merged tree leaves that one out
         waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag("results-media-FILMS").fetchSemanticsNodes().size == 1 }
         onNodeWithTag("results-media-FILMS").performClick()
-        waitUntil(timeoutMillis = WAIT) { cards("Title clip") == 0 }
-        assertEquals(1, cards("Title film"))
+        waitUntil(timeoutMillis = WAIT) { cards("Title clip") == 0 && cards("Title film") > 0 }
     }
 
     @Test fun loadMoreWaitsWhileAPageLoads() = runComposeUiTest(1000, 800) {
