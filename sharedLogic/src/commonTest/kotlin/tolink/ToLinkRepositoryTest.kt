@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SourceOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ImportedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.placeLink
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -341,8 +342,8 @@ class ToLinkRepositoryTest {
 
     private fun mark(link: String, number: Double?, finished: Boolean = true) = PendingProgress("", "", link, number, "", finished, 0, 5)
 
-    private fun new(id: String, ids: Map<String, String>, marks: List<PendingProgress> = emptyList(), score: Int? = null, title: String = "Harbor", app: String = "Mihon", link: String? = null) = NewWaiting(id, app, ContentType.COMIC, ids, link) {
-        ImportedWork(ContentType.COMIC, title, "", null, TrackStatus.PLANNED, score, emptyList(), null, null, 1, marks = marks, ids = ids)
+    private fun new(id: String, ids: Map<String, String>, marks: List<PendingProgress> = emptyList(), score: Int? = null, title: String = "Harbor", app: String = "Mihon", link: String? = null, progress: Int = 0) = NewWaiting(id, app, ContentType.COMIC, ids, link) {
+        ImportedWork(ContentType.COMIC, title, "", null, TrackStatus.PLANNED, score, emptyList(), null, null, 1, progress = progress, marks = marks, ids = ids)
     }
 
     private suspend fun TestGraph.marked(source: String, seriesId: String) = db.pendingProgress().forWork(source, seriesId).map { it.chapterUrl to it.finished }.toSet()
@@ -369,6 +370,22 @@ class ToLinkRepositoryTest {
         l.toLink.link(mapOf("w" to harbor))
         assertEquals(setOf(1.0 to true, 2.0 to true, 3.0 to true), l.db.pendingProgress().forWork("a.ext", "h").map { it.number to it.finished }.toSet())
         assertEquals(3, l.db.tracked().get("a.ext", "h")?.progress)
+    }
+
+    @Test fun aCountThatComesAfterTheMarksIsMarkedBesideThem() = runTest {
+        val l = testGraph()
+        val ids = mapOf("mal" to "7")
+        addWaiting(l.db, listOf(new("one", ids, listOf(mark("/a/1", 1.0), mark("/b/1", 1.0), mark("/a/2", 2.0), mark("/b/2", 2.0), mark("/a/3", 3.0, finished = false)))), 1)
+        repeat(2) { addWaiting(l.db, listOf(new("two", ids, app = "MyAnimeList", progress = 4)), 2) }
+        assertEquals(setOf("/a/1" to true, "/b/1" to true, "/a/2" to true, "/b/2" to true, placeLink(3) to true, placeLink(4) to true), l.marked(WAITING_SOURCE, "one"))
+    }
+
+    @Test fun twoCountsOfOneWorkKeepTheHigher() = runTest {
+        val l = testGraph()
+        val ids = mapOf("mal" to "7")
+        for ((i, count) in listOf(4, 6, 5).withIndex()) addWaiting(l.db, listOf(new("one", ids, app = "MyAnimeList", progress = count)), i + 1L)
+        assertEquals(6, l.list().single().work.progress)
+        assertEquals(emptySet(), l.marked(WAITING_SOURCE, "one"))
     }
 
     @Test fun aMarkBegunGivesWayToTheOneThatFinishedTheEntry() = runTest {
