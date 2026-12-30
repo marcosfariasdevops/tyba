@@ -134,14 +134,15 @@ fun KindOfTextScreen(field: TranslatedField, onDismiss: () -> Unit, vm: Translat
     state?.let { KindDialog(koinInject(), it, field, vm.actionsFor(listOf(field)), onDismiss) }
 }
 
-/** Who translates and when, on a page outside Settings: a row that says it and opens the one choice for every kind of text, which also turns AI on. */
+/**
+ * Who translates and when, on a page outside Settings: a row that says it of the [providers], null while they are read, and opens the one choice for every kind of text, which also
+ * turns AI on. [onChoose] gets the provider's id, whether texts are translated as they show, and whether the person let text go to it just now.
+ */
 @Composable
-fun TranslatorRow(prefs: PrefStore, vm: TranslationHubViewModel, modifier: Modifier = Modifier) {
-    val state by vm.state.collectAsStateWithLifecycle()
+fun TranslatorRow(prefs: PrefStore, providers: List<SavedProvider>?, modifier: Modifier = Modifier, onChoose: (id: String?, automatic: Boolean, allow: Boolean) -> Unit) {
     val enabled = rememberPref(prefs, AiEnabledPref)
     var open by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(SettingsRes.string.ai_choose_who_when)
-    val providers = state?.providers
     Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         NavRow(title, providers?.let { if (enabled.value) whoAndWhen(prefs, it) else stringResource(SettingsRes.string.ai_panel_off) }) { open = true }
     }
@@ -149,7 +150,7 @@ fun TranslatorRow(prefs: PrefStore, vm: TranslationHubViewModel, modifier: Modif
         EverythingDialog(title, prefs, providers, { open = false }) {
             open = false
             enabled.set(true)
-            vm.actionsFor(TranslatedField.entries).choose(it)
+            onChoose(it.provider?.id, it.automatic, it.allowed)
         }
     }
 }

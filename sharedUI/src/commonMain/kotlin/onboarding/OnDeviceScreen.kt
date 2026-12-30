@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DownloadLanguageDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceDownloadDialog
@@ -81,6 +82,7 @@ import org.koin.compose.viewmodel.koinViewModel
 internal fun OnDeviceScreen(page: FirstRunPage, modifier: Modifier = Modifier, viewModel: OnDeviceViewModel = koinViewModel(), translators: TranslationHubViewModel = koinViewModel()) {
     val prefs = koinInject<PrefStore>()
     val loaded by viewModel.state.collectAsStateWithLifecycle()
+    val hub by translators.state.collectAsStateWithLifecycle()
     val metered by viewModel.metered.collectAsStateWithLifecycle()
     val state = loaded ?: return
     val hint = when {
@@ -90,7 +92,9 @@ internal fun OnDeviceScreen(page: FirstRunPage, modifier: Modifier = Modifier, v
     }
     StepPage(page, Res.string.onboarding_device_title, hint, modifier) {
         state.translation?.let { offer ->
-            TranslationCard(offer, { viewModel.translate(offer, it) }, { viewModel.cancel(offer) }) { TranslatorRow(prefs, translators) }
+            TranslationCard(offer, { viewModel.translate(offer, it) }, { viewModel.cancel(offer) }) {
+                TranslatorRow(prefs, hub?.providers) { id, automatic, allow -> translators.choose(id, TranslatedField.entries, automatic, allow) }
+            }
         }
         state.dictation?.let { offer -> DictationCard(offer, metered, { viewModel.dictate(offer, it) }) { viewModel.cancel(offer) } }
         val note = when {
