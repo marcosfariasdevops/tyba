@@ -52,9 +52,9 @@
         <item quantity="other">已将 %1$d 部作品移至“尚无来源”</item>
     </plurals>
     <plurals name="to_link_marks_watched">
-        <item quantity="other">前 %1$d 集会标记为已看。</item>
+        <item quantity="other">%1$d 集会标记为已看。</item>
     </plurals>
     <plurals name="to_link_marks_read">
-        <item quantity="other">前 %1$d 章会标记为已读。</item>
+        <item quantity="other">%1$d 章会标记为已读。</item>
     </plurals>
 </resources>

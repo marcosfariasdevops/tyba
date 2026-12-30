@@ -56,11 +56,11 @@
         <item quantity="other">%1$d works moved to No source yet</item>
     </plurals>
     <plurals name="to_link_marks_watched">
-        <item quantity="one">The first episode is marked as watched.</item>
-        <item quantity="other">The first %1$d episodes are marked as watched.</item>
+        <item quantity="one">%1$d episode is marked as watched.</item>
+        <item quantity="other">%1$d episodes are marked as watched.</item>
     </plurals>
     <plurals name="to_link_marks_read">
-        <item quantity="one">The first chapter is marked as read.</item>
-        <item quantity="other">The first %1$d chapters are marked as read.</item>
+        <item quantity="one">%1$d chapter is marked as read.</item>
+        <item quantity="other">%1$d chapters are marked as read.</item>
     </plurals>
 </resources>

@@ -114,12 +114,13 @@ internal fun ToLinkSearchPage(
     onFindExtensions: () -> Unit,
     onPick: (target: LinkTarget, from: String, blurred: Boolean) -> Unit,
 ) {
-    var query by rememberSaveable(row.id) { mutableStateOf(row.work.title) }
+    // why: the field shows its text, so the title of a blurred work is left for the user to type
+    var query by rememberSaveable(row.id) { mutableStateOf(if (row.blurred) "" else row.work.title) }
     var typed by rememberSaveable(row.id) { mutableStateOf(true) }
     val keys = state.installed.browseSources?.filter { Capability.SEARCH in it.capabilities }?.map { it.key }
     SideEffect(search, keys) { search.setScope(keys.orEmpty()) }
     // why: a page drawn again after a resize keeps the search it had
-    SideEffect(search, row.id) { if (search.state.value.searched.isEmpty()) search.submit(query, remember = false) }
+    SideEffect(search, row.id) { if (query.isNotBlank() && search.state.value.searched.isEmpty()) search.submit(query, remember = false) }
     val results by search.state.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
     val margin = LocalGridMargin.current

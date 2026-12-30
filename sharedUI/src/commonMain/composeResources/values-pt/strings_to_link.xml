@@ -56,11 +56,11 @@
         <item quantity="other">%1$d obras foram para Ainda sem fonte</item>
     </plurals>
     <plurals name="to_link_marks_watched">
-        <item quantity="one">O primeiro episódio fica marcado como visto.</item>
-        <item quantity="other">Os primeiros %1$d episódios ficam marcados como vistos.</item>
+        <item quantity="one">%1$d episódio fica marcado como visto.</item>
+        <item quantity="other">%1$d episódios ficam marcados como vistos.</item>
     </plurals>
     <plurals name="to_link_marks_read">
-        <item quantity="one">O primeiro capítulo fica marcado como lido.</item>
-        <item quantity="other">Os primeiros %1$d capítulos ficam marcados como lidos.</item>
+        <item quantity="one">%1$d capítulo fica marcado como lido.</item>
+        <item quantity="other">%1$d capítulos ficam marcados como lidos.</item>
     </plurals>
 </resources>

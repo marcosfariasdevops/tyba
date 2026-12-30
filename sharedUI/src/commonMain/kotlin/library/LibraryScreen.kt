@@ -110,6 +110,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_now_playing
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_remove
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_removed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_up_next
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okio.Buffer
@@ -137,8 +138,9 @@ internal fun LibraryScreen(
     val collection by tracking.uiState.collectAsStateWithLifecycle()
     val kept by viewModel.counts.collectAsStateWithLifecycle()
     val waiting by suggestions.uiState.collectAsStateWithLifecycle()
-    val unlinked by toLink.uiState.collectAsStateWithLifecycle()
-    val counts = remember(kept, waiting.total, unlinked.total) { kept.copy(suggestions = waiting.total, toLink = unlinked.total) }
+    // why: the number alone, so an answer of a running search draws nothing here
+    val unlinked by remember(toLink) { toLink.uiState.map { it.total }.distinctUntilChanged() }.collectAsStateWithLifecycle(0)
+    val counts = remember(kept, waiting.total, unlinked) { kept.copy(suggestions = waiting.total, toLink = unlinked) }
     val gate = LocalContentGate.current
     val visible = remember(collection, gate) { collection.shown(gate) }
     val tracked = visible.rows.orEmpty()

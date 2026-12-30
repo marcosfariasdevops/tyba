@@ -66,6 +66,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -368,7 +370,7 @@ private fun FoundCard(row: ToLinkRow, find: WorkFind, state: ToLinkUiState, wide
     val colors = MaterialTheme.colorScheme
     val pick = { events.toggle(row.id) }
     WorkCard("to-link-found", if (selecting) Role.Checkbox else Role.Button, { if (selecting) pick() else events.open(row) }, pick, color = if (on) colors.secondaryContainer else colors.surfaceContainer) {
-        if (wide) Checkbox(on, { pick() }, Modifier.size(CheckboxSlot).testTag("to-link-check"))
+        if (wide) Checkbox(on, { pick() }, Modifier.size(CheckboxSlot).testTag("to-link-check").semantics { contentDescription = row.title })
         Cover(find, row.blurred)
         Column(Modifier.weight(1f)) {
             Text(row.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -384,7 +386,7 @@ private fun FoundCard(row: ToLinkRow, find: WorkFind, state: ToLinkUiState, wide
             Text(evidenceLine(row, find), style = MaterialTheme.typography.bodySmall, color = colors.tertiary)
         }
         when {
-            selecting -> if (!wide) Checkbox(on, { pick() }, Modifier.testTag("to-link-check"))
+            selecting -> if (!wide) Checkbox(on, { pick() }, Modifier.testTag("to-link-check").semantics { contentDescription = row.title })
 
             else -> {
                 if (wide) {
