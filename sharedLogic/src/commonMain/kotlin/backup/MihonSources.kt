@@ -13,7 +13,7 @@ import kotlinx.serialization.json.Json
  * [base], with a leading slash or not ([slash]). [before] and [after] are what stands around a work's id there, null when its addresses do not have it.
  */
 @Serializable
-internal data class MihonSourceLink(
+public data class MihonSourceLink(
     val id: Long,
     val name: String,
     val extension: String,
@@ -24,10 +24,10 @@ internal data class MihonSourceLink(
     val after: String = "",
 ) {
     /** Mihon's address of the work [seriesId], whose page is [url]; null when neither tells it. */
-    fun linkOf(seriesId: String, url: String): String? = before?.let { it + seriesId + after } ?: pageOf(url)
+    internal fun linkOf(seriesId: String, url: String): String? = before?.let { it + seriesId + after } ?: pageOf(url)
 
     /** The page [url] as Mihon writes it; null for a blank one. */
-    fun pageOf(url: String): String? = when {
+    internal fun pageOf(url: String): String? = when {
         url.isBlank() -> null
         base == null -> url
         else -> (if (slash) "/" else "") + (pathUnder(base, url) ?: withoutHost(url)).trimStart('/')
