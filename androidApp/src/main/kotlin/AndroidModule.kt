@@ -40,12 +40,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTrans
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.JniTinyTranslate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.TinyTranslateAdapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.JniTinyAsr
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.MicrophoneAccess
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.MicrophoneRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.SpeechRecognizer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.TinyAsrAdapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.trackers.SignInRedirects
+import io.gitlab.marcosfariasdev.tyba.voice.AndroidMicrophoneAccess
 import io.gitlab.marcosfariasdev.tyba.voice.openAndroidMicrophone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
@@ -102,5 +104,6 @@ internal val androidModule: Module get() = module {
     single { AndroidPlayerPlatform(androidContext(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<AndroidPlayerPlatform>().engine }
     single<DownloadHost> { AndroidDownloadHost(androidContext()) }
+    single { AndroidMicrophoneAccess(androidContext()) } bind MicrophoneAccess::class
     single<VoiceRecorder> { MicrophoneRecorder(get(IoDispatcher)) { openAndroidMicrophone(androidContext()) } }
 }

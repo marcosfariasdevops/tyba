@@ -77,4 +77,5 @@
     <string name="settings_words_refresh_battery">Doze, otimização, economia de bateria, restrito, atraso</string>
     <string name="settings_words_ai">IA, LLM, Ollama, tradução automática</string>
     <string name="settings_words_health">saúde estado lenta limite requisições erros chamadas recusadas</string>
+    <string name="settings_words_voice">ditado, ditar, fala, voz para texto, reconhecimento de voz, microfone, teclado, TinyASR</string>
 </resources>

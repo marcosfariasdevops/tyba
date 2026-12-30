@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.ExpandedDockedSearchBar
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,10 +70,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchHint
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchVoicePanel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberQueryState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSpokenField
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.searchTrailing
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_close
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
@@ -105,10 +107,11 @@ fun BookSearch(doc: BookDocument, onDismiss: () -> Unit, onPick: (Int) -> Unit, 
         onDismiss()
     }
     val hint = stringResource(ReaderRes.string.book_search_hint)
+    val text = rememberQueryState({ query }) { query = it }
+    val voice = rememberSpokenField(text)
     val input: @Composable () -> Unit = {
         SearchBarDefaults.InputField(
-            query = query,
-            onQueryChange = { query = it },
+            state = text,
             onSearch = { results?.chapters?.firstOrNull()?.matches?.firstOrNull()?.let { select(it.offset) } },
             expanded = true,
             onExpandedChange = { if (!it) onDismiss() },
@@ -119,14 +122,11 @@ fun BookSearch(doc: BookDocument, onDismiss: () -> Unit, onPick: (Int) -> Unit, 
             },
             placeholder = { SearchHint(hint) },
             leadingIcon = { IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.search_close), onDismiss) },
-            trailingIcon = if (query.isEmpty()) {
-                null
-            } else {
-                { IconAction(Icons.Default.Clear, stringResource(CoreRes.string.search_clear), { query = "" }) }
-            },
+            trailingIcon = searchTrailing(voice, query, { query = "" }),
         )
     }
     val panel: @Composable ColumnScope.() -> Unit = {
+        SearchVoicePanel(voice)
         if (needle.isNotEmpty()) BookSearchResultsList(doc, results, select)
     }
     Box(modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {

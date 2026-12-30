@@ -20,7 +20,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,10 +59,11 @@ import org.jetbrains.compose.resources.stringResource
 fun ListSearchField(query: String, onQuery: (String) -> Unit, label: String, takeFocus: () -> Boolean, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     SideEffect { if (takeFocus()) focus.requestFocus() }
-    OutlinedTextField(
+    VoiceTextField(
         query,
         onQuery,
-        modifier.widthIn(max = Sizes.textMax).fillMaxWidth().focusRequester(focus).testTag("entry-search"),
+        modifier.widthIn(max = Sizes.textMax).fillMaxWidth(),
+        fieldModifier = Modifier.focusRequester(focus).testTag("entry-search"),
         label = { Text(label) },
         leadingIcon = { Icon(Icons.Default.Search, null) },
         trailingIcon = if (query.isEmpty()) null else ({ IconAction(Icons.Default.Close, stringResource(CoreRes.string.search_clear), { onQuery("") }) }),

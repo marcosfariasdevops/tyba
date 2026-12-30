@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ios
 
 import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ios.voice.IosMicrophoneAccess
 import io.gitlab.marcosfariasdev.tyba.ios.voice.openIosMicrophone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
@@ -25,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.IosLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.MicrophoneAccess
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.MicrophoneRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.SpeechRecognizer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceRecorder
@@ -70,6 +72,7 @@ internal fun iosModule(scope: CoroutineScope, network: NetworkEngine.Factory, ap
     single { IosPlayerPlatform(scope, get(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<IosPlayerPlatform>().engine }
     single<DownloadHost> { IosDownloadHost(dataDir(), get(), appRemuxer, get(), get(), IosSystemDownloads(dataDir(), get(), handOver, scope, ::transfersDelivered)) }
+    single<MicrophoneAccess> { IosMicrophoneAccess() }
     single<VoiceRecorder> {
         val player = get<PlayerEngine>()
         MicrophoneRecorder(get(IoDispatcher)) { openIosMicrophone { player.state.value.loaded } }

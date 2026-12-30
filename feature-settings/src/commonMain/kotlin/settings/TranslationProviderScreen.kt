@@ -77,6 +77,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentShapes
 import org.jetbrains.compose.resources.stringResource
 
 /** Settings › Artificial intelligence › Provider: the saved providers, or the form of the one that is open. The form of the [first] one goes [back] when it is left with none saved. */
@@ -203,11 +204,6 @@ private fun SavedProviders(saved: List<SavedProvider>, onOpen: (String) -> Unit,
         }
     }
 }
-
-// why: Material gives a list of one its small corners, as if it had neighbours
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun segmentShapes(index: Int, count: Int) = if (count == 1) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else ListItemDefaults.segmentedShapes(index, count)
 
 /** Where the provider runs, its model and the name of its key. */
 private fun providerSummary(provider: SavedProvider): String = listOfNotNull(providerHost(provider.baseUrl).takeIf { !provider.external }, provider.modelName, provider.key?.alias).joinToString(" · ")

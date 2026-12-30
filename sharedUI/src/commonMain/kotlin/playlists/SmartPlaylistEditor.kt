@@ -60,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.drawn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -129,7 +130,7 @@ internal fun SmartPlaylistEditor(
         }
         LazyColumn(Modifier.align(Alignment.CenterHorizontally).widthIn(max = Sizes.formMax).fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
             item {
-                OutlinedTextField(
+                VoiceTextField(
                     viewModel.name,
                     viewModel::rename,
                     Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.lg),
@@ -225,7 +226,7 @@ private fun TitleConditionRow(row: TitleDraft, onChange: ((TitleDraft) -> TitleD
             }
             IconAction(Icons.Default.Close, stringResource(Res.string.smart_title_remove), onRemove)
         }
-        OutlinedTextField(row.text, { text -> onChange { it.copy(text = text) } }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.smart_title_text)) }, singleLine = true)
+        VoiceTextField(row.text, { text -> onChange { it.copy(text = text) } }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.smart_title_text)) }, singleLine = true)
     }
 }
 
