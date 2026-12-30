@@ -53,6 +53,8 @@ internal fun speechModel(group: String): String = "$group.tzf"
 /** Tags whose code in TinyASR's models is not their first part, in small letters. */
 // why: with the first part alone a model writes its first variant, such as simplified characters for someone who writes traditional ones
 private val variants = listOf("ar-EG", "ar-IQ", "ar-MA", "ar-DZ", "ar-TN", "ar-LY", "ar-SD", "ar-YE", "ar-MR", "sr-Latn", "uz-Cyrl").associateBy(String::lowercase) +
+    listOf("ar-jo", "ar-lb", "ar-ps", "ar-sy").associateWith { "ar-Levantine" } +
+    listOf("ar-ae", "ar-bh", "ar-kw", "ar-om", "ar-qa").associateWith { "ar-Gulf" } +
     listOf("zh-hant", "zh-tw", "zh-hk", "zh-mo").associateWith { "zh-Hant" } +
     mapOf(
         "ckb" to "ku-Sorani",

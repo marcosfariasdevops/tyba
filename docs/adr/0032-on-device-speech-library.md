@@ -19,6 +19,6 @@ The specification is in [docs/speech-recognition.md](../speech-recognition.md).
 - **One crate for translation and speech:** one library fewer to load, but a change to either would build and risk both.
 
 ## Consequences
-- An APK and a desktop package grow by about 1.4 MB for each ABI or machine, and take longer to build.
+- An APK and a desktop package grow by 0.7 to 1.5 MB for each ABI or machine, and take longer to build.
 - A crash inside the library, unlike a panic, takes the app down.
-- The upstream project is young and has one author; if it stops, the pinned commit keeps building, and the interface lets another library take its place.
+- The upstream project is young and has one author; if it stops, the pinned commit keeps building for as long as its repository stays public, since each clean build fetches it, and the interface lets another library take its place.

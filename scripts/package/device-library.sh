@@ -121,10 +121,12 @@ case $kind in
         bin=$(find "$ndk/toolchains/llvm/prebuilt" -mindepth 1 -maxdepth 1 2>/dev/null | head -1)/bin
         [ -d "$bin" ] || { echo "device-library.sh: no Android NDK; set ANDROID_NDK_HOME or install one in the SDK (sdkmanager 'ndk;28.2.13676358')" >&2; exit 1; }
         # why: Android 15 has devices whose memory pages are 16 KB, and an NDK before 28 aligns to 4
-        export RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
+        flags="-C link-arg=-Wl,-z,max-page-size=16384"
+        # why: RUSTFLAGS would replace what the crate's .cargo/config.toml asks for a target, and the variable of the target adds to it
+        unset RUSTFLAGS
         while read -r abi target clang; do
-            linker=CARGO_TARGET_$(echo "$target" | tr a-z- A-Z_)_LINKER
-            export "$linker=$bin/$clang$min_sdk-clang"
+            variable=CARGO_TARGET_$(echo "$target" | tr a-z- A-Z_)
+            export "${variable}_LINKER=$bin/$clang$min_sdk-clang" "${variable}_RUSTFLAGS=$flags"
             build cdylib "$target" "lib$name.so" "$out/$abi/lib$name.so"
         done <<'ABIS'
 arm64-v8a aarch64-linux-android aarch64-linux-android

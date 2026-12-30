@@ -1,8 +1,8 @@
 name: device-libraries
 
 # Builds the libraries of on-device translation and speech recognition for every platform the app runs on, and works with real model files on
-# each one a runner can run: it translates a sentence and writes down a recording (docs/translation.md, docs/speech-recognition.md). Outside the gate, since only a change to a library can break it: the packages
-# build them again (desktop.yml, release.yml, ios.yml).
+# each one a runner can run: it translates a sentence and writes down a recording (docs/translation.md, docs/speech-recognition.md). Outside
+# the gate, since only a change to a library can break it: the packages build them again (desktop.yml, release.yml, ios.yml).
 on:
   pull_request:
     paths:
