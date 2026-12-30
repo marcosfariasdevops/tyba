@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ExternalRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ImportedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.finishedPlaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.notAmong
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.placeLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.recountImported
@@ -53,7 +54,14 @@ internal suspend fun placeWorks(db: TybaDatabase, works: List<NewWaiting>, now: 
         refs[LocalKeys.tracked(row.source, row.seriesId)].orEmpty().map { (row.type.readable to ExternalRef(it.scheme, it.id)) to WorkKey(row.source, row.seriesId) }
     }.toMap()
     val placed = works.map { new -> new to new.ids.firstNotNullOfOrNull { (scheme, id) -> homes[new.type.readable to ExternalRef(scheme, id)] } }
-    val saved = placed.mapNotNull { (new, home) -> home?.let { saveImported(db, it, new.read().withoutFinished(db, it), now) } }
+    val saved = placed.mapNotNull { (new, home) ->
+        home?.let {
+            val work = new.read()
+            // why: the row of an earlier import may hold marks of another file too, and it leaves the list below
+            val waited = db.pendingProgress().forWork(WAITING_SOURCE, new.id).newBeside(work.marks, work.type.readable)
+            saveImported(db, it, work.copy(marks = work.marks + waited).withoutFinished(db, it), now)
+        }
+    }
     recountImported(db, saved.map { it.row })
     val (waits, known) = placed.partition { (_, home) -> home == null }
     // why: a work that waited since an earlier import and was saved by hand since
@@ -87,6 +95,9 @@ internal suspend fun addWaiting(db: TybaDatabase, works: List<NewWaiting>, now: 
         val marks = work.marks.map { it.copy(source = WAITING_SOURCE, seriesId = old?.id ?: row.id) }.newBeside(here, work.type.readable)
         val next = old?.filledFrom(row)?.countedWith(here, marks) ?: row
         keep(if (old != null && next != old) next.copy(updatedAtMillis = now) else next)
+        // why: the one begun would take the entry from the one that finished it
+        val finished = marks.finishedPlaces()
+        db.pendingProgress().delete(here.filter { !it.finished }.let { begun -> begun - begun.notAmong(finished, work.type.readable).toSet() })
         db.pendingProgress().insertAll(marks)
         db.trackerRecords().upsertAll(work.records.map { it.copy(source = WAITING_SOURCE, seriesId = next.id) })
     }
@@ -96,9 +107,8 @@ internal suspend fun addWaiting(db: TybaDatabase, works: List<NewWaiting>, now: 
 
 /** The marks that say more than those [here], so an entry two files have is there once: a new one, or a finished one in the place of one begun. */
 private fun List<PendingProgress>.newBeside(here: List<PendingProgress>, readable: Boolean): List<PendingProgress> {
-    val finished = here.filter { it.finished }.mapNotNull { mark -> mark.number?.let { it to mark.section } }.groupBy({ it.first }, { it.second })
     val byLink = here.associateBy { it.chapterUrl }
-    return notAmong(finished, readable).filter { mark -> byLink[mark.chapterUrl]?.let { mark.finished && !it.finished } ?: true }
+    return notAmong(here.finishedPlaces(), readable).filter { mark -> byLink[mark.chapterUrl]?.let { mark.finished && !it.finished } ?: true }
 }
 
 private fun PendingWork.countedWith(here: List<PendingProgress>, marks: List<PendingProgress>) = copy(progress = maxOf(progress, (here + marks).filter { it.finished }.distinctBy { it.chapterUrl }.size))

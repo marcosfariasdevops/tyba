@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.finishedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.movedTo
+import kotlin.math.roundToLong
 
 /**
  * What another app's file says of a work, before or after a source here has it. [ids]: its ids in other catalogues, by scheme. The key of
@@ -81,14 +82,22 @@ internal suspend fun saveImported(db: TybaDatabase, key: WorkKey, work: Imported
 /** This work without the marks of entries that the work of the series [key] has finished already, on any of its sources, so linking or importing it there counts none twice. */
 internal suspend fun ImportedWork.withoutFinished(db: TybaDatabase, key: WorkKey): ImportedWork {
     if (marks.isEmpty()) return this
-    val read = db.history().marksOfAnySource(key.source, key.seriesId).filter { it.finished }.mapNotNull { mark -> mark.entry.number?.let { it to mark.entry.section } }
-    val waiting = db.pendingProgress().ofAnySource(key.source, key.seriesId).filter { it.finished }.mapNotNull { mark -> mark.number?.let { it to mark.section } }
-    return copy(marks = marks.notAmong((read + waiting).groupBy({ it.first }, { it.second }), type.readable))
+    val read = db.history().finishedOfAnySource(key.source, key.seriesId).mapNotNull { mark -> numberKey(mark.entry.number)?.let { it to mark.entry.section } }.groupBy({ it.first }, { it.second })
+    val waiting = db.pendingProgress().ofAnySource(key.source, key.seriesId).finishedPlaces()
+    return copy(marks = marks.notAmong(read, type.readable).notAmong(waiting, type.readable))
 }
 
-/** The marks whose entry is not one of [finished], which holds the sections each number is finished in. A mark with no number always stays, since only its link names its entry. */
-internal fun List<PendingProgress>.notAmong(finished: Map<Double, List<Int?>>, readable: Boolean): List<PendingProgress> = filter { mark ->
-    mark.number?.let(finished::get).orEmpty().none { section ->
+// why: Mihon keeps a chapter number as a Float, whose 10.1 is not the 10.1 of a source
+private const val NUMBER_STEPS = 10_000
+
+private fun numberKey(number: Double?): Long? = number?.takeIf { it.isFinite() }?.let { (it * NUMBER_STEPS).roundToLong() }
+
+/** The sections in which the marks finish an entry, by the key of its number. */
+internal fun List<PendingProgress>.finishedPlaces(): Map<Long, List<Int?>> = filter { it.finished }.mapNotNull { mark -> numberKey(mark.number)?.let { it to mark.section } }.groupBy({ it.first }, { it.second })
+
+/** The marks whose entry is not one of [finished] ([finishedPlaces]). A mark with no number always stays, since only its link names its entry. */
+internal fun List<PendingProgress>.notAmong(finished: Map<Long, List<Int?>>, readable: Boolean): List<PendingProgress> = filter { mark ->
+    numberKey(mark.number)?.let(finished::get).orEmpty().none { section ->
         // why: as matchPending: an episode with no season is of the first, and chapters count on through the volumes, so one with no volume is the one of its number
         if (readable) section == null || mark.section == null || section == mark.section else (section ?: 1) == (mark.section ?: 1)
     }
