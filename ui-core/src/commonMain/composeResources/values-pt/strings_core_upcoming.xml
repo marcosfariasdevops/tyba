@@ -1,0 +1,42 @@
+<resources>
+    <string name="upcoming_next_release">Próximo lançamento</string>
+    <string name="upcoming_entry_episode">Episódio %1$s</string>
+    <string name="upcoming_entry_chapter">Capítulo %1$s</string>
+    <string name="upcoming_entry_issue">Edição %1$s</string>
+    <string name="upcoming_entry_track">Faixa %1$s</string>
+    <string name="upcoming_weekday_date">%1$s, %2$s</string>
+    <string name="upcoming_range">%1$s – %2$s</string>
+    <string name="upcoming_around">Por volta de %1$s</string>
+    <string name="upcoming_about_time">Por volta das %1$s</string>
+    <string name="upcoming_date_time">%1$s, %2$s</string>
+    <string name="upcoming_date_about_time">%1$s, por volta das %2$s</string>
+    <string name="upcoming_late">Atrasado · previsto para %1$s</string>
+    <string name="upcoming_expected">%1$s: previsão %2$s</string>
+    <string name="upcoming_expected_around">%1$s: previsão por volta de %2$s</string>
+    <string name="upcoming_expected_late">%1$s: atrasado · previsto para %2$s</string>
+    <string name="upcoming_see">Ver em Próximos</string>
+    <string name="upcoming_every_day">todo dia</string>
+    <string name="upcoming_monday">às segundas</string>
+    <string name="upcoming_tuesday">às terças</string>
+    <string name="upcoming_wednesday">às quartas</string>
+    <string name="upcoming_thursday">às quintas</string>
+    <string name="upcoming_friday">às sextas</string>
+    <string name="upcoming_saturday">aos sábados</string>
+    <string name="upcoming_sunday">aos domingos</string>
+    <string name="upcoming_why_scheduled">A fonte informou esta data.</string>
+    <string name="upcoming_why_weekday">Costuma sair %1$s.</string>
+    <string name="upcoming_why_gap">Sai mais ou menos %1$s.</string>
+    <string name="upcoming_why_daily">Sai mais ou menos todo dia.</string>
+    <plurals name="upcoming_every_days">
+        <item quantity="one">a cada %1$d dia</item>
+        <item quantity="other">a cada %1$d dias</item>
+    </plurals>
+    <plurals name="upcoming_every_weeks">
+        <item quantity="one">toda semana</item>
+        <item quantity="other">a cada %1$d semanas</item>
+    </plurals>
+    <plurals name="upcoming_every_months">
+        <item quantity="one">todo mês</item>
+        <item quantity="other">a cada %1$d meses</item>
+    </plurals>
+</resources>

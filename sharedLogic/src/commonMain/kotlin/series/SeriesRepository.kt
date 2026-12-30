@@ -59,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.entries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.work
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberSeriesIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.releaseDates
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.EntryKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.EntryPlace
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.ListedEntries
@@ -330,11 +331,12 @@ internal class RoomSeriesRepository(
 
     /** Keeps which entries [items] of a section are, so what another source of the work has of them is found. */
     private suspend fun remember(series: WorkKey, sectionId: String, items: List<Item>) {
-        val sections = sourceCalls.read(CacheEntry.series(series.source, series.seriesId))?.value?.sections.orEmpty()
-        val section = sections.firstOrNull { it.id == sectionId }?.number
+        val section = numberOf(series, sectionId)
         val entries = items.mapNotNull { item -> item.entry?.let { item.id to it.copy(seriesId = series.seriesId, section = it.section ?: section) } }
         listed.put(series, entries.toMap())
     }
+
+    private suspend fun numberOf(series: WorkKey, sectionId: String): Int? = sourceCalls.read(CacheEntry.series(series.source, series.seriesId))?.value?.sections.orEmpty().firstOrNull { it.id == sectionId }?.number
 
     private suspend fun askOf(source: String, seriesId: String, sectionId: String, series: Series?): SectionAsk {
         val work = series ?: sourceCalls.read(CacheEntry.series(source, seriesId))?.value
@@ -355,7 +357,18 @@ internal class RoomSeriesRepository(
         if (cursor == null) sourceCalls.write(CacheEntry.section(ask.source, ask.seriesId, ask.sectionId), page)
         remember(WorkKey(ask.source, ask.seriesId), ask.sectionId, page.items)
         seriesFeed.applyPendingSafely(ask.source, ask.seriesId, EntryRef(ask.seriesId, db.tracked().get(ask.source, ask.seriesId)?.title.orEmpty(), ask.sectionId), page.items)
+        keepReleases(ask, page.items)
         return page.copy(items = page.items.inLanguageOrder(ask.order)).also { keptPages.put(ask, cursor, it) }
+    }
+
+    // why: a refresh reads one page of the last section, so what the person opens of the other ones tells a follow's rhythm at no cost
+    private suspend fun keepReleases(ask: SectionAsk, items: List<Item>) {
+        if (items.none { it.publishedAtMillis != null }) return
+        val sub = db.subscriptions().get(ask.source, ask.seriesId)?.takeIf { it.kind == SubscriptionKind.SERIES } ?: return
+        // why: dates that cannot be kept must never fail the section that the person opened
+        runCatchingExceptions {
+            feedWrites.store(emptyList(), releases = items.releaseDates(sub.key, numberOf(WorkKey(ask.source, ask.seriesId), ask.sectionId)))
+        }.onFailure { e -> println("(tyba.upcoming) keeping the release dates of ${ask.seriesId} failed: ${e.errorText()}") }
     }
 
     /**
@@ -437,8 +450,8 @@ internal class RoomSeriesRepository(
         require(canFollow(source)) { "a book on this device or a torrent cannot be followed" }
         val row = Subscription(
             source, series.id, series.title, url = series.url, avatar = series.poster, addedAtMillis = clock(),
-            description = series.description.orEmpty(), tags = tagsText(series.genres), kind = SubscriptionKind.SERIES,
-        ).let { row -> followsOfWork(db, source, series.id).firstOrNull()?.let { row.copy(notify = it.notify, showInInbox = it.showInInbox, alwaysArchiveSinceMillis = it.alwaysArchiveSinceMillis?.let { clock() }) } ?: row }
+            description = series.description.orEmpty(), tags = tagsText(series.genres), kind = SubscriptionKind.SERIES, ongoing = series.ongoing,
+        ).let { row -> followsOfWork(db, source, series.id).firstOrNull()?.let { row.copy(notify = it.notify, showInInbox = it.showInInbox, showInUpcoming = it.showInUpcoming, alwaysArchiveSinceMillis = it.alwaysArchiveSinceMillis?.let { clock() }) } ?: row }
         val created = groups.addSubscription(row, groupIds, newGroups)
         val sub = db.subscriptions().get(source, series.id) ?: return created
         rememberSeriesIds(db, clock, source, series)
@@ -450,7 +463,10 @@ internal class RoomSeriesRepository(
         val source = sub.source
         val now = clock()
         val error = runCatchingExceptions {
-            sourceCalls.callSource(source) { rt -> feedWrites.store(seriesFeed.items(rt, sub, now, series), at = now, checked = setOf(sub.key)) }
+            sourceCalls.callSource(source) { rt ->
+                val fetched = seriesFeed.fetch(rt, sub, now, series)
+                feedWrites.store(fetched.items, at = now, checked = mapOf(sub.key to fetched.listed), releases = fetched.releases)
+            }
             null
         }.getOrElse { e ->
             // why: what the app's own source lacks is of this device alone, and the row syncs

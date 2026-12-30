@@ -156,6 +156,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaViewing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NextReleaseLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchSpec
@@ -400,6 +401,10 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
             }
         },
         { layout, _ ->
+            // why: the media keeps its own order of days, which a line of another kind would push down
+            state.next?.takeIf { find == null && !showsMedia && it.visibility == ContentVisibility.SHOW }?.let { expected ->
+                item(key = "next-release", span = { GridItemSpan(maxLineSpan) }, contentType = "note") { NextReleaseLine(expected, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) }
+            }
             when {
                 showsWorks -> channelWorks(worksView, layout)
                 showsMedia -> channelMedia(mediaView, layout)

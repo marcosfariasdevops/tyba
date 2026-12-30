@@ -76,6 +76,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
+import io.gitlab.marcosfariasdev.tyba.testing.upcomingShowcase
 import jdk.jfr.Configuration
 import jdk.jfr.Recording
 import kotlinx.coroutines.CoroutineDispatcher
@@ -217,7 +218,7 @@ class Journey {
         val header = steps.takeWhile { (_, l) -> l.startsWith("size ") || l.startsWith("seed ") }.associate { (_, l) -> l.substringBefore(' ') to l.substringAfter(' ').trim() }
         val size = sizes[header["size"] ?: "desktop"] ?: error("size must be one of ${sizes.keys}")
         val seed = header["seed"] ?: "showcase"
-        require(seed in setOf("showcase", "showcase+chapter", "showcase+bulk", "empty")) { "seed must be showcase, showcase+chapter, showcase+bulk or empty" }
+        require(seed in setOf("showcase", "showcase+chapter", "showcase+bulk", "showcase+upcoming", "empty")) { "seed must be showcase, showcase+chapter, showcase+bulk, showcase+upcoming or empty" }
         log("journey ${file.path} size=${header["size"] ?: "desktop"} seed=$seed")
 
         val scheduler = TestCoroutineScheduler()
@@ -240,7 +241,8 @@ class Journey {
             threads.scope(),
             newGraph = { d, clock -> TestGraph(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work.toOkioPath()) },
         )
-        val showcase = Showcase(Thumbs(File(work, "thumbs")))
+        val thumbs = Thumbs(File(work, "thumbs"))
+        val showcase = Showcase(thumbs)
         if (seed != "empty") runBlocking { fixture.seed(showcase.all(fixtures, File(work, "comic")) + Showcase.stableLook) }
         // why: forty uploads fit in a few screens; the frame timings of a long scroll need a feed as long as a real one
         if (seed == "showcase+bulk") {
@@ -252,6 +254,7 @@ class Journey {
                 bulk.take(BULK_HISTORY).forEachIndexed { i, it -> fixture.at(now - (i + 1) * DAY / 4) { history.recordProgress(it.toPlayItem(), 60_000, 600_000, live = false) } }
             }
         }
+        if (seed == "showcase+upcoming") runBlocking { fixture.seed(upcomingShowcase(thumbs, System.currentTimeMillis())) }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
         // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
         fixture.graph.startup.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
