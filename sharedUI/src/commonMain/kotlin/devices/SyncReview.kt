@@ -41,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
@@ -146,7 +147,7 @@ private fun ReviewDialog(type: SyncType, rows: List<ReviewRow>, deviceName: (Str
                 ListItem(
                     supportingContent = { Text(stringResource(Res.string.sync_review_row_device, deviceName(row.device))) },
                     trailingContent = {
-                        Row {
+                        ListItemActions {
                             IconAction(Icons.Default.Restore, stringResource(Res.string.sync_review_restore), { onRestore(listOf(row.key)) }, Modifier.testTag("sync-review-restore-$tag"))
                             IconAction(Icons.Default.Delete, stringResource(Res.string.sync_review_delete), { onDelete(listOf(row.key)) }, Modifier.testTag("sync-review-delete-$tag"), tint = MaterialTheme.colorScheme.error)
                         }

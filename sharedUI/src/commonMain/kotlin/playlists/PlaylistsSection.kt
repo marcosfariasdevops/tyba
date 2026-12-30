@@ -54,6 +54,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -99,6 +100,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.FabItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
@@ -437,10 +439,11 @@ fun CollectionCardSkeleton(modifier: Modifier = Modifier) {
 fun CollectionRowSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
     ListItem(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.testTag("collection-row-skeleton").clearAndSetSemantics {}.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
         supportingContent = { SkeletonLines(type.bodySmall, Modifier, 0.6f) },
         leadingContent = { ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.width(Sizes.rowThumbnail), CardShape.LANDSCAPE.aspect) },
-        trailingContent = { Box(Modifier.offset(x = Spacing.md)) { SkeletonBlock(Modifier.size(40.dp), CircleShape) } },
+        trailingContent = { ListItemActions(Modifier.offset(x = Spacing.md)) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(40.dp), CircleShape) } },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     ) { SkeletonLines(type.titleMedium, Modifier, 1f) }
 }
@@ -460,11 +463,13 @@ internal fun CollectionRow(
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClick = onClick).collectionSemantics(description)) {
         ListItem(
+            // why: Material puts the words of a tall row at its top, and beside a cover they belong at its middle
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
             supportingContent = { Text(line, Modifier.clearAndSetSemantics {}, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingContent = { art(Modifier.width(Sizes.rowThumbnail).clearAndSetSemantics {}.aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.medium)) },
             // why: the trailing button's own 12dp inset completes the end gutter, so it shifts out of the item's 16dp end padding
-            trailingContent = trailing?.let { t -> { Box(Modifier.offset(x = Spacing.md)) { t(Modifier) } } },
+            trailingContent = trailing?.let { t -> { ListItemActions(Modifier.offset(x = Spacing.md)) { t(Modifier) } } },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         ) { Text(title, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }

@@ -304,7 +304,7 @@ private fun RowTile(
         1 -> lines.single()
         else -> ({ Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { lines.forEach { it() } } })
     }
-    val trail: (@Composable () -> Unit)? = { Row(verticalAlignment = Alignment.CenterVertically, content = trailing) }
+    val trail: (@Composable () -> Unit)? = { ListItemActions(content = trailing) }
     val lead = leading
     val row = modifier.then(landing.modifier).then(place).fillMaxWidth()
     val padding = PaddingValues(horizontal = if (inGroup) TileInset else Spacing.gutter, vertical = if (inGroup) Spacing.lg else Spacing.md)

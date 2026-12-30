@@ -179,7 +179,7 @@ internal fun SecretField(
     supporting: String? = null,
     isError: Boolean = false,
     enabled: Boolean = true,
-    onDone: () -> Unit = {},
+    onDone: (() -> Unit)? = null,
     whenEmpty: (@Composable () -> Unit)? = null,
 ) {
     var shown by remember { mutableStateOf(false) }

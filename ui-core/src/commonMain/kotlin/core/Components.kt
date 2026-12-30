@@ -627,8 +627,10 @@ fun DelayedSkeleton(delayMillis: Long = 200, content: @Composable () -> Unit) {
 @Composable
 fun SkeletonRow(modifier: Modifier = Modifier, thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE) {
     val type = MaterialTheme.typography
+    // why: 10dp is what a Material list item leaves above and below its content
+    val vertical = if (large) Spacing.sm else 10.dp
     Row(
-        modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+        modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = vertical, bottom = vertical),
         verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
     ) {
         ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.width(rowThumbnailWidth(thumbnail, shape)), shape.aspect)

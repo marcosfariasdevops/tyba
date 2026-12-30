@@ -1040,7 +1040,7 @@ fun MediaRow(
                 leadingContent = leading ?: thumb,
                 // why: the overflow button's own 12dp inset completes the end gutter, so it shifts out of the item's 16dp end padding
                 trailingContent = {
-                    Row(Modifier.offset(x = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+                    ListItemActions(Modifier.offset(x = Spacing.md)) {
                         trailing()
                         overflow()
                     }

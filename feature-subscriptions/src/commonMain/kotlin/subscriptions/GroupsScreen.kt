@@ -192,6 +192,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
@@ -1010,7 +1011,7 @@ private fun ChannelRow(
         },
         leadingContent = { Avatar(shown.name, shown.avatar, Modifier.clearAndSetSemantics {}.then(fade), source = sub.source) },
         trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            ListItemActions {
                 Box(fade) { Row(verticalAlignment = Alignment.CenterVertically) { ReasonIcons(matched, added) } }
                 OpenChannelButton(shown.name, onOpen)
                 Checkbox(checked, null)

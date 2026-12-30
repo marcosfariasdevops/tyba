@@ -67,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DragGrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ReorderableItems
@@ -444,7 +445,7 @@ private fun ManagedView(picker: SavedViewsPicker, view: SavedViewEntry, reorder:
             else -> null
         },
         trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            ListItemActions {
                 IconAction(
                     if (first) Icons.Default.PushPin else Icons.Outlined.PushPin,
                     stringResource(CoreRes.string.views_start, view.name),

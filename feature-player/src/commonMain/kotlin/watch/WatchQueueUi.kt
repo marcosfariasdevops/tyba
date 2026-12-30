@@ -61,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.canChangeItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.movedQueueOrder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateEmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSfwSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -135,7 +136,7 @@ fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: ()
                         }
                     },
                     trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        ListItemActions {
                             if (!current && canChange) {
                                 TextButton({ send(Command.PlayEntry(entry.id, autoplay = true)) }) {
                                     Text(stringResource(PlayerRes.string.watch_queue_play))
@@ -177,7 +178,7 @@ fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: ()
                         },
                         trailingContent = if (isHost) {
                             {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                ListItemActions {
                                     TextButton({ send(Command.ResolveSuggestion(suggestion.id, accept = true)) }) {
                                         Text(stringResource(PlayerRes.string.watch_queue_accept))
                                     }

@@ -99,7 +99,7 @@ fun BookmarkRow(b: Bookmark, onGo: () -> Unit, onEdit: () -> Unit, onDelete: () 
             )
         },
         trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            ListItemActions {
                 IconAction(Icons.Default.Edit, stringResource(CoreRes.string.bookmarks_edit), onEdit)
                 IconAction(Icons.Default.Delete, stringResource(CoreRes.string.bookmarks_delete), onDelete)
             }

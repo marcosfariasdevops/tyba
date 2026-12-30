@@ -97,6 +97,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
@@ -406,7 +407,7 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
         Modifier.padding(horizontal = Spacing.sm),
         leadingContent = { Icon(Icons.Outlined.Replay, null) },
         trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            ListItemActions(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 FilledTonalIconButton({ onChange(row.copy(repeats = (row.repeats - 1).coerceAtLeast(0))) }, Modifier.size(IconButtonDefaults.extraSmallContainerSize()), enabled = row.repeats > 0) {
                     Icon(Icons.Default.Remove, stringResource(Res.string.tracking_repeats_less))
                 }
