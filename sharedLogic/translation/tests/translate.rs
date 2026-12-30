@@ -73,7 +73,7 @@ fn nothing_is_safe_to_translate_with_and_to_free() {
     }
 }
 
-/// `TYBA_TRANSLATION_MODELS` names the folder of the model files (`scripts/package/translation.sh models`).
+/// `TYBA_TRANSLATION_MODELS` names the folder of the model files (`scripts/package/device-library.sh translation models`).
 #[test]
 #[ignore = "needs the model files"]
 fn a_model_translates() {

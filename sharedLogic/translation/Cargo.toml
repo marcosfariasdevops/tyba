@@ -1,5 +1,5 @@
 # The translation library of the app (docs/translation.md): TinyTranslate behind the few calls the app makes, for JNI and for Swift.
-# scripts/package/translation.sh builds it and fetches the pinned TinyTranslate it reads from build/.
+# scripts/package/device-library.sh builds it and fetches the pinned TinyTranslate it reads from build/.
 [package]
 name = "tybatranslation"
 version = "0.0.0"

@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.IosLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.SpeechRecognizer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import kotlinx.coroutines.CoroutineScope
 import okio.Path
@@ -61,6 +62,7 @@ internal fun iosModule(scope: CoroutineScope, network: NetworkEngine.Factory, ap
     single<LoopbackProxies> { IosLoopbackProxies() }
     single { iosTunnel(appWireGuard, get()) } bind Tunnel::class
     single<DeviceTranslator> { iosTranslator(appTinyTranslate) }
+    single<SpeechRecognizer> { iosSpeechRecognizer(appTinyAsr) }
     single { IosPlayerPlatform(scope, get(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<IosPlayerPlatform>().engine }
     single<DownloadHost> { IosDownloadHost(dataDir(), get(), appRemuxer, get(), get(), IosSystemDownloads(dataDir(), get(), handOver, scope, ::transfersDelivered)) }

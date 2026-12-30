@@ -60,7 +60,7 @@ changing() {
 NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing config/detekt/detekt.yml)" false
 NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing scripts/ios/proof.sh)" true
 NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing .github/workflows/ios.yml)" true
-NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing scripts/package/translation.sh)" true
+NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing scripts/package/device-library.sh)" true
 
 # Capture what the nightly passes to Gradle without running the mutation tests.
 fixture="$NIGHTLY_STATE/fixture"

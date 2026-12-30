@@ -33,7 +33,7 @@ flowchart LR
 
 ## Building it
 
-`scripts/package/translation.sh` fetches TinyTranslate at the commit it names and builds the library for one target. It needs `git` and [Rust](https://rustup.rs), which installs the compiler version of `sharedLogic/translation/rust-toolchain.toml` by itself, and for Android the NDK.
+`scripts/package/device-library.sh translation` fetches TinyTranslate at the commit it names and builds the library for one target; the same script builds the one of [speech recognition](speech-recognition.md). It needs `git` and [Rust](https://rustup.rs), which installs the compiler version of `sharedLogic/translation/rust-toolchain.toml` by itself, and for Android the NDK.
 
 | Platform | Who runs it | Where the library goes |
 |---|---|---|
@@ -42,6 +42,6 @@ flowchart LR
 | iOS | a build phase of `iosApp/Tyba.xcodeproj` | linked into the app |
 
 - Compiling and testing the app need neither Rust nor the NDK. The hot run and the tests have no library, so there `available` is false.
-- `.github/workflows/translation-library.yml` builds it for every platform when it changes, and translates a sentence with real model files on each one: on the five desktop runners, on an Android emulator for each ABI and on an iOS simulator. The same workflow runs `JniTinyTranslateTest`, which the gate skips.
-- By hand: `translation.sh desktop build/translation/desktop`, `translation.sh models build/translation/models`, then `translation.sh check` with both folders.
+- `.github/workflows/device-libraries.yml` builds both libraries for every platform when one changes, and translates a sentence with real model files on each one: on the five desktop runners, on an Android emulator for each ABI and on an iOS simulator. The same workflow runs `JniTinyTranslateTest`, which the gate skips.
+- By hand: `device-library.sh translation desktop build/translation/desktop`, `device-library.sh translation models build/translation/models`, then `device-library.sh translation check` with both folders.
 - To move to another commit, change it in the script and in `docs/licenses/tinytranslate.txt`. The model files are pinned to a commit too, and the two move together.

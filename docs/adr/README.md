@@ -35,3 +35,4 @@ Each record states a decision that holds now, and why. When a decision changes, 
 | [0029](0029-telegram-channels-built-in.md) | Telegram channels are a built-in, read-only source with the person's own API key | Accepted |
 | [0030](0030-a-work-holds-several-sources.md) | A work holds several sources | Accepted |
 | [0031](0031-on-device-translation-library.md) | On-device translation is TinyTranslate, built from pinned source | Accepted |
+| [0032](0032-on-device-speech-library.md) | On-device speech recognition is TinyASR, built from pinned source | Accepted |

@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 
 private val toPortuguese = LanguagePair("en", "pt-BR")
 
-/** The library itself, which the translation-library workflow builds and names with -PtranslationLibrary, and its models with -PtranslationModels. */
+/** The library itself, which the device-libraries workflow builds and names with -PtranslationLibrary, and its models with -PtranslationModels. */
 class JniTinyTranslateTest {
     private fun given(property: String): String {
         val path = System.getProperty(property)

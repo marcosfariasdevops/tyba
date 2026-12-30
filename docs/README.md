@@ -30,6 +30,7 @@ How Tyba works today, one doc per area. What it is for: [PRD](PRD.md). Why it is
 - [Torrents](torrents.md): opening, playing and sharing a torrent, and its network rules
 - [Telegram](telegram.md): the channels a person picks, their key and session, and Telegram's terms
 - [Translation on the device](translation.md): the translation library, its interface and how it is built
+- [Speech recognition on the device](speech-recognition.md): the speech recognition library and its interface
 - [Device sync](sync.md): peer-to-peer sync between a user's own devices
 - [Backup and restore](backup.md): the backup format, restore and the Mihon import
 - [Network and cache](network.md): proxy, DNS-over-HTTPS, the WireGuard tunnel and the cache
