@@ -39,7 +39,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -155,6 +154,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
@@ -524,7 +524,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
         AlertDialog(
             onDismissRequest = { events.onRenaming(false) },
             title = { Text(stringResource(SubscriptionsRes.string.media_link_rename)) },
-            text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(SubscriptionsRes.string.media_link_name)) }, singleLine = true) },
+            text = { VoiceTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(SubscriptionsRes.string.media_link_name)) }, singleLine = true) },
             confirmButton = {
                 ConfirmButton(stringResource(CoreRes.string.common_save), Icons.Default.Check, {
                     events.onRename(name)

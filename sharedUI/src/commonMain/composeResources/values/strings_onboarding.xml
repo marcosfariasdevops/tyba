@@ -53,4 +53,19 @@
     <string name="onboarding_prefs_titles_hint">Descriptions too, when the source has a translation.</string>
     <string name="onboarding_prefs_rating">Show content up to</string>
     <string name="onboarding_prefs_rating_hint">Anything above this limit stays hidden.</string>
+    <string name="onboarding_device_title">Everything on your device</string>
+    <string name="onboarding_device_hint">Translate and dictate without sending anything to the internet. Both are optional.</string>
+    <string name="onboarding_device_hint_translation">Translate without sending anything to the internet. It is optional.</string>
+    <string name="onboarding_device_hint_dictation">Dictate without sending anything to the internet. It is optional.</string>
+    <string name="onboarding_device_translation">Translation</string>
+    <string name="onboarding_device_translation_pair">From %1$s to %2$s</string>
+    <string name="onboarding_device_translation_text">Titles and descriptions, translated right here. Expect some mistakes, above all in names.</string>
+    <string name="onboarding_device_translation_ready">Ready. The original stays available.</string>
+    <string name="onboarding_device_dictation_text">Speak instead of typing. The microphone is only asked for when you dictate.</string>
+    <string name="onboarding_device_dictation_ready">Ready. Use the microphone in a text field.</string>
+    <string name="onboarding_device_download">Download %1$s</string>
+    <string name="onboarding_device_progress">Downloading · %1$s of %2$s MB</string>
+    <string name="onboarding_device_note_later">Nothing is downloaded unless you ask. You can also download later, in Settings.</string>
+    <string name="onboarding_device_note_running">You can finish: the download goes on.</string>
+    <string name="onboarding_device_note_ready">You can delete or change this in Settings.</string>
 </resources>

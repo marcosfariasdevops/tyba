@@ -1,4 +1,4 @@
-Tyba (GPL-3.0-or-later) contains these libraries as scripts/package/translation.sh builds them with sharedLogic/translation. Their source is
+Tyba (GPL-3.0-or-later) contains these libraries as scripts/package/device-library.sh builds them with sharedLogic/translation. Their source is
 unchanged. All three are under the Apache License 2.0, whose text follows; the last two may also be used under the MIT licence.
 
 TinyTranslate 7a5531ca12c0             Apache-2.0          https://github.com/dkaraush/tinytranslate

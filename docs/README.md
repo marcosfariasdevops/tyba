@@ -25,11 +25,13 @@ How Tyba works today, one doc per area. What it is for: [PRD](PRD.md). Why it is
 - [Library](library.md): shelves and series, media links, history, tracking, covers and filters
 - [Player](player.md): playback, controls, the video page, subtitles, comments and live rewind
 - [Reader](reader.md): comics and books
+- [Voice typing](voice-typing.md): speaking into text fields, its settings and its models
 - [Extensions](extensions.md): the sandbox, the API and signed repos
 - [Downloads and archive](downloads.md): downloading streams and chapters, archiving what was watched
 - [Torrents](torrents.md): opening, playing and sharing a torrent, and its network rules
 - [Telegram](telegram.md): the channels a person picks, their key and session, and Telegram's terms
 - [Translation on the device](translation.md): the translation library, its interface and how it is built
+- [Speech recognition on the device](speech-recognition.md): the speech recognition library and its interface
 - [Device sync](sync.md): peer-to-peer sync between a user's own devices
 - [Backup and restore](backup.md): the backup format, restore and the Mihon import
 - [Network and cache](network.md): proxy, DNS-over-HTTPS, the WireGuard tunnel and the cache

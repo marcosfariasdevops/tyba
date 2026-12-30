@@ -53,4 +53,19 @@
     <string name="onboarding_prefs_titles_hint">当来源提供翻译时，也适用于简介。</string>
     <string name="onboarding_prefs_rating">显示内容上限</string>
     <string name="onboarding_prefs_rating_hint">超过此限制的内容将被隐藏。</string>
+    <string name="onboarding_device_title">一切都在你的设备上</string>
+    <string name="onboarding_device_hint">翻译和语音输入都不会向互联网发送任何内容。两项都是可选的。</string>
+    <string name="onboarding_device_hint_translation">翻译时不会向互联网发送任何内容。此项可选。</string>
+    <string name="onboarding_device_hint_dictation">语音输入时不会向互联网发送任何内容。此项可选。</string>
+    <string name="onboarding_device_translation">翻译</string>
+    <string name="onboarding_device_translation_pair">从%1$s到%2$s</string>
+    <string name="onboarding_device_translation_text">标题和简介直接在本机翻译。可能出错，尤其是名称。</string>
+    <string name="onboarding_device_translation_ready">已就绪。原文仍可查看。</string>
+    <string name="onboarding_device_dictation_text">用说话代替打字。只有在你开始语音输入时才会请求麦克风权限。</string>
+    <string name="onboarding_device_dictation_ready">已就绪。请使用文本框中的麦克风。</string>
+    <string name="onboarding_device_download">下载 %1$s</string>
+    <string name="onboarding_device_progress">正在下载 · %1$s / %2$s MB</string>
+    <string name="onboarding_device_note_later">未经你同意不会下载任何内容。之后也可以在设置中下载。</string>
+    <string name="onboarding_device_note_running">可以点“完成”，下载会继续。</string>
+    <string name="onboarding_device_note_ready">可以在设置中删除或更改。</string>
 </resources>

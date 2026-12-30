@@ -131,8 +131,14 @@ androidHostTestOnJUnitPlatform()
 
 tasks.named<Test>("jvmTest") {
     useJUnitPlatform()
-    // why: the tests of the translation library need it built and its models, which only the translation-library workflow has (docs/translation.md)
-    mapOf("translationLibrary" to "tyba.translation.library", "translationModels" to "tyba.translation.models").forEach { (given, property) ->
+    // why: the tests of these libraries need them built and their models, which only the device-libraries workflow has (docs/translation.md,
+    // docs/speech-recognition.md)
+    mapOf(
+        "translationLibrary" to "tyba.translation.library",
+        "translationModels" to "tyba.translation.models",
+        "speechLibrary" to "tyba.speech.library",
+        "speechModels" to "tyba.speech.models",
+    ).forEach { (given, property) ->
         providers.gradleProperty(given).orNull?.let { systemProperty(property, it) }
     }
     // why: without -Pfuzz Jazzer only replays the committed seeds (seconds); with it each @FuzzTest mutates inputs for its time budget

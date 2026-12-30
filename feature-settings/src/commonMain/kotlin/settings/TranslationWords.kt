@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_choose_only_asked
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_no_limit
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_route
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_bad_key
@@ -55,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.translatorName
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
@@ -77,6 +79,17 @@ private fun modeWord(mode: String): String = stringResource(
         else -> SettingsRes.string.ai_panel_mode_off
     },
 )
+
+/** The one provider and time that every translated kind of text shares, or each kind with its own where they differ. */
+@Composable
+internal fun whoAndWhen(prefs: PrefStore, providers: List<SavedProvider>): String {
+    val modes = TranslatedField.entries.associateWith { rememberPref(prefs, it.mode).value }
+    val translated = TranslatedField.entries.filter { providers.translatorOf(it) != null }
+    val who = translated.mapNotNull { providers.translatorOf(it) }.distinct().singleOrNull()
+    val mode = translated.map { modes.getValue(it) }.distinct().singleOrNull()
+    if (who == null || mode == null) return modesLabel(prefs, providers)
+    return stringResource(SettingsRes.string.ai_panel_state, translatorName(who.id, who.name), stringResource(if (mode == AI_MODE_AUTO) SettingsRes.string.ai_panel_mode_auto else SettingsRes.string.ai_choose_only_asked))
+}
 
 /** The language AI translates to; null where texts in other languages stay in the original. */
 @Composable

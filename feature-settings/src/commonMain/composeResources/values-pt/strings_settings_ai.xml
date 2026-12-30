@@ -60,6 +60,8 @@
     <string name="ai_choose_each">Cada tipo de texto</string>
     <string name="ai_choose_who">Quem traduz</string>
     <string name="ai_choose_when">Quando</string>
+    <string name="ai_choose_who_when">Quem traduz e quando</string>
+    <string name="ai_choose_only_asked">só quando você pedir</string>
     <string name="ai_choose_names">Nomes costumam sair errados</string>
     <string name="ai_choose_nobody">Ninguém</string>
     <string name="ai_choose_nobody_hint">Fica como a fonte escreve</string>

@@ -1,6 +1,6 @@
 import TybaKit
 
-/// The translation library that `scripts/package/translation.sh` builds from `sharedLogic/translation`, which Kotlin cannot reach from a Linux build.
+/// The translation library that `scripts/package/device-library.sh` builds from `sharedLogic/translation`, which Kotlin cannot reach from a Linux build.
 final class LinkedTinyTranslate: TinyTranslateClient {
     func load(files: [String], language: String, failed: @escaping (String) -> Void) -> Int64 {
         let size = 256
