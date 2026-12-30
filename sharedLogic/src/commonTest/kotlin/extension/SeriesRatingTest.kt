@@ -18,7 +18,7 @@ globalThis.extension = {
   ] })
 };"""
 
-    private suspend fun runtime(filter: ContentFilter = ContentFilter()) = ExtensionRuntime.load(
+    private suspend fun runtime(filter: ContentFilter = ContentFilter()) = QuickJsRuntime.load(
         VerifiedExtension(manifest(), code),
         { error("no http") },
         MemoryStore(),

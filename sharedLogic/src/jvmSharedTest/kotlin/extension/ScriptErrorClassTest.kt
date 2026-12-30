@@ -26,7 +26,7 @@ class ScriptErrorClassTest {
               async search() { throw Object.assign(new Error(${lenientJson.encodeToString(file.toString())}), { name: "java.io.PrintWriter" }); },
             };
         """
-        ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), { error("no request") }, MemoryStore()).use { rt ->
+        QuickJsRuntime.load(VerifiedExtension(manifest(), bundle), { error("no request") }, MemoryStore()).use { rt ->
             assertFailsWith<QuickJsException> { rt.search("q") }
         }
         assertEquals("kept", file.readText())

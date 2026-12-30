@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.RoomSettingsStorage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -34,7 +35,7 @@ private val NAMES = listOf("Mix", "mix ", "Tunes")
 private class SimDevice(val id: String, private val scope: TestScope, private val start: Long) {
     val db: TybaDatabase = testDatabase()
     val peers = mutableListOf<String>()
-    private val prefs = PrefStore(db, scope.backgroundScope)
+    private val prefs = PrefStore(RoomSettingsStorage(db), scope.backgroundScope)
     val off = mutableSetOf<Switch>()
     var store = SyncStore(db, clock = { start })
     var selection = newSelection()

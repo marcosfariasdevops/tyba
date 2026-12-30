@@ -3,13 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 /** A channel under this share of the Feed's volume is drowned when it posts weekly or rarely ([UploadFrequency.WEEKLY] is the weekly or rarer bar for videos, [UploadFrequency.RARELY] for the other families). */
 public const val DROWNED_CHANNEL_SHARE: Double = 0.02
@@ -63,18 +58,4 @@ private fun Subscription.drownedByCadence(): Boolean {
 public interface FeedShares {
     /** Each subscription's [FeedShare] by key: recomputed when the subscriptions change outside a round and when a round ends. */
     public fun shares(): Flow<Map<SubKey, FeedShare>>
-}
-
-internal class RoomFeedShares(
-    private val db: TybaDatabase,
-    // why: a round rewrites every upload gap when it ends, so the shares wait for it instead of reading one mid-round
-    private val refreshState: RefreshState,
-) : FeedShares {
-    override fun shares(): Flow<Map<SubKey, FeedShare>> = combine(
-        db.subscriptions().observe(),
-        refreshState.updates.map { it.running }.distinctUntilChanged(),
-    ) { subs, running -> subs to running }
-        .filter { (_, running) -> !running }
-        .map { (subs, _) -> feedShares(subs) }
-        .distinctUntilChanged()
 }

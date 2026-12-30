@@ -24,16 +24,6 @@ private const val CLOSING_MILLIS = 3_000L
 /** How long what goes through another device waits for its own to connect after a return to the screen, before it tries and says that it did not. */
 private const val RELAY_WAIT_MILLIS = 15_000L
 
-/** Work that goes through another device, which has no way out while device sync is closed. */
-public interface RelayedWork {
-    /** Stops it, as if it had not started, until [goOnRelayed]. */
-    public suspend fun holdRelayed()
-
-    /** Device sync is back: lets go on what has a device to go through now, and keeps the rest waiting. Called again whenever a device offers to relay, or no longer does. */
-    public suspend fun goOnWhereRelayed()
-    public suspend fun goOnRelayed()
-}
-
 /**
  * Device sync and watch together on a platform that suspends the app soon after it leaves the screen (iOS, docs/sync.md): they are
  * closed with a goodbye before that, since a suspended app answers nobody and loses its listening sockets.

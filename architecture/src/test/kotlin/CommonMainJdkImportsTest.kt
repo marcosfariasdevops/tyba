@@ -9,8 +9,8 @@ import kotlin.test.assertTrue
 class CommonMainJdkImportsTest {
     private val forbiddenPackages = listOf("java", "javax", "okhttp3", "org.bouncycastle", "com.google.zxing", "kotlin.jvm")
 
-    // why: skiaMain also compiles for iOS, which only a build with -Pios does (#1625)
-    private val neutralSets = listOf("/src/commonMain/", "/src/skiaMain/")
+    // why: skiaMain and nonWebMain also compile for iOS, which only a build with -Pios does (#1625)
+    private val neutralSets = listOf("/src/commonMain/", "/src/nonWebMain/", "/src/skiaMain/")
     private val allowedKotlinJvm = setOf("kotlin.jvm.JvmInline")
 
     // why: comments and strings may name a JVM type without using it; strings include raw strings and char literals
@@ -34,7 +34,7 @@ class CommonMainJdkImportsTest {
 
     @Test fun commonMainImportsNoJvmApis() {
         val files = Konsist.scopeFromProject().files.filter { f -> neutralSets.any { it in f.path } }
-        assertTrue(files.isNotEmpty(), "no commonMain or skiaMain files found: is the project root right?")
+        assertTrue(files.isNotEmpty(), "no platform-neutral files found: is the project root right?")
         val found = files.flatMap { file ->
             val imports = file.imports.map { it.name }
             val violations = mutableListOf<String>()
@@ -62,9 +62,59 @@ class CommonMainJdkImportsTest {
         assertTrue(found.isEmpty(), "Move these JVM APIs behind a platform interface or expect/actual: $found")
     }
 
+    // why: room-runtime, sqlite-bundled and quickjs-kt have no web artifact, and Okio has no gzip or zip there, so the code over them is in
+    // nonWebMain (ADR 0002). room-common has one, and shares its package with room-runtime, so its annotations are named here
+    private val roomCommon = setOf(
+        "ColumnInfo", "Dao", "Delete", "Embedded", "Entity", "ForeignKey", "Index", "Insert", "OnConflictStrategy",
+        "PrimaryKey", "Query", "Transaction", "TypeConverter", "Update", "Upsert",
+    )
+    private val webless = Regex(
+        """(?<![\w.])(?:androidx\.room\.(?!(?:${roomCommon.joinToString("|")})\b)|androidx\.sqlite\.|com\.dokar\.quickjs\.|okio\.(?:GzipSource|GzipSink|gzip|openZip)\b)[\w.*]*""",
+    )
+
+    private fun weblessIn(text: String) = webless.findAll(commentsAndStrings.replace(text, " ")).map { it.value }.toList()
+
+    @Test fun commonMainUsesNoLibraryWithoutAWebArtifact() {
+        // why: :testing builds its fakes over the real database for the tests of every target and ships in no app
+        val files = Konsist.scopeFromProject().files.filter { "/src/commonMain/" in it.path && "/testing/src/" !in it.path }
+        assertTrue(files.size > 500, "found only ${files.size} commonMain files: is the project root right?")
+        val found = files.flatMap { f -> weblessIn(f.text).map { "${f.path}: $it" } }
+        assertTrue(found.isEmpty(), "Move the code over these to nonWebMain, behind an interface commonMain keeps: $found")
+    }
+
+    @Test fun weblessDetectorTellsRoomCommonFromRoomRuntime() {
+        val source = """
+            package sample
+            import androidx.room.Dao
+            import androidx.room.Index as RoomIndex
+            import androidx.room.RoomDatabase
+            import androidx.room.migration.Migration
+            import androidx.room.*
+            import androidx.sqlite.SQLiteConnection
+            import com.dokar.quickjs.QuickJs
+            import okio.GzipSource
+            import okio.Path
+            import okio.openZip
+            // androidx.room.RoomDatabase
+            @androidx.room.Entity class Row
+            fun run(db: androidx.room.RoomDatabase) = Unit
+        """.trimIndent()
+        val expected = listOf(
+            "androidx.room.RoomDatabase",
+            "androidx.room.migration.Migration",
+            "androidx.room.*",
+            "androidx.sqlite.SQLiteConnection",
+            "com.dokar.quickjs.QuickJs",
+            "okio.GzipSource",
+            "okio.openZip",
+            "androidx.room.RoomDatabase",
+        )
+        assertEquals(expected, weblessIn(source))
+    }
+
     @Test fun commonMainUsesNoJvmOnlyCollectionCalls() {
         val files = Konsist.scopeFromProject().files.filter { f -> neutralSets.any { it in f.path } }
-        assertTrue(files.isNotEmpty(), "no commonMain or skiaMain files found: is the project root right?")
+        assertTrue(files.isNotEmpty(), "no platform-neutral files found: is the project root right?")
         val found = files.flatMap { jvmCollectionCallViolations(it.path, it.text) }
         assertTrue(found.isEmpty(), "Use common Kotlin collections in commonMain: $found")
     }

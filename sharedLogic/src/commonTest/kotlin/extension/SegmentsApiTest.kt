@@ -21,7 +21,7 @@ class SegmentsApiTest {
         val code = """globalThis.extension = { segments(source, itemId, url) {
             return [{ startSeconds: 1.5, endSeconds: 9, category: "sponsor" }, { startSeconds: 20, endSeconds: 30, category: source === "youtube" ? "intro" : "outro" }];
         } };"""
-        val rt = ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore())
+        val rt = QuickJsRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore())
         rt.use {
             assertEquals(
                 listOf(Segment(1.5, 9.0, SegmentCategory.SPONSOR), Segment(20.0, 30.0, SegmentCategory.INTRO)),

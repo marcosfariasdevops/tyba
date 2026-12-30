@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.RoomSettingsStorage
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -154,7 +155,7 @@ class TunnelControlProviderTest {
     @Test fun `a port that answers for an account replaced meanwhile is not kept`() = runBlocking {
         val lib = TestGraph(testDatabase())
         val rows = CoroutineScope(SupervisorJob() + lib.ioDispatcher)
-        val prefs = PrefStore(lib.db, rows)
+        val prefs = PrefStore(RoomSettingsStorage(lib.db), rows)
         val fake = FakeTunnel().apply { noAnswerPorts = setOf(443) }
         val replacing = object : Tunnel by fake {
             override suspend fun start(server: WireGuardConfig): TunnelRoute = fake.start(server).also {

@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.readerModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.RoomSettingsStorage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.startupModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
@@ -220,7 +221,7 @@ public fun TestGraph(
     builtInSources: List<BuiltInSources> = emptyList(),
     lockCheck: LockCheck = LockCheck.SECRET,
 ): TestGraph {
-    val prefs = PrefStore(db, scope, secretVault)
+    val prefs = PrefStore(RoomSettingsStorage(db), scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
     // why: the modules are fresh per graph (getters), since Koin keeps a single's instance in its module
     return TestGraph(

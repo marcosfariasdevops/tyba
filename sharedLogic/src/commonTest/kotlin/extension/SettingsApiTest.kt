@@ -13,7 +13,7 @@ class SettingsApiTest {
 
     private suspend fun picked(key: String, settings: Map<String, String>): String {
         val m = manifest().copy(settings = listOf(SettingSpec("region", "region")))
-        return ExtensionRuntime.load(VerifiedExtension(m, bundle), none, MemoryStore(), settings = settings).use { it.search(key).items.single().id }
+        return QuickJsRuntime.load(VerifiedExtension(m, bundle), none, MemoryStore(), settings = settings).use { it.search(key).items.single().id }
     }
 
     @Test fun readsDeclaredSettingsOnly() = runTest {
@@ -24,7 +24,7 @@ class SettingsApiTest {
 
     @Test fun anUnsetChoiceReadsItsDefault() = runTest {
         val m = manifest().copy(settings = listOf(SettingSpec("q", "choice", "Quality", options = listOf(SettingOption("hd", "HD"), SettingOption("sd", "SD")), default = "sd")))
-        suspend fun read(s: Map<String, String>) = ExtensionRuntime.load(VerifiedExtension(m, bundle), none, MemoryStore(), settings = s).use { it.search("q").items.single().id }
+        suspend fun read(s: Map<String, String>) = QuickJsRuntime.load(VerifiedExtension(m, bundle), none, MemoryStore(), settings = s).use { it.search("q").items.single().id }
         assertEquals("sd", read(emptyMap()))
         assertEquals("hd", read(mapOf("q" to "hd")))
     }

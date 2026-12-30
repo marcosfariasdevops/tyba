@@ -50,7 +50,7 @@ class ApiV13Test {
     }
 
     @Test fun detailRelated() = runTest {
-        ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore()).use {
+        QuickJsRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore()).use {
             assertEquals(listOf("r1", "r2"), it.detail("x").related.map { r -> r.id })
             assertEquals(emptyList(), it.detail("none").related)
             assertEquals(42, it.detail("x").likes)

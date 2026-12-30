@@ -41,7 +41,7 @@ class ApiV14Test {
     };
     """
 
-    private suspend fun rt(sourceId: String? = null, sources: List<SourceSpec> = m().sources) = ExtensionRuntime.load(VerifiedExtension(m(sources), code), { error("no http") }, MemoryStore(), sourceId = sourceId)
+    private suspend fun rt(sourceId: String? = null, sources: List<SourceSpec> = m().sources) = QuickJsRuntime.load(VerifiedExtension(m(sources), code), { error("no http") }, MemoryStore(), sourceId = sourceId)
 
     private fun arity(id: String, n: Int, last: String?) = assertEquals("""{"n":$n${last?.let { ",\"last\":\"$it\"" } ?: ""}}""", id)
 

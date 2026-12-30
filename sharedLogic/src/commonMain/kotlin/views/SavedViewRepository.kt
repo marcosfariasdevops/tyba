@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.views
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
@@ -65,7 +66,7 @@ internal fun savedViewOrderPref(surface: ViewSurface): Pref<String> = stringPref
 /** The view [surface] opens with on this device. */
 internal fun startViewPref(surface: ViewSurface): Pref<String?> = optionalStringPref("${DEVICE_PREFIX}ui.startView.${surface.key}", PrefScope.DEVICE)
 
-internal class StoredSavedViewRepository(private val prefs: PrefStore, private val clock: () -> Long) : SavedViewRepository {
+internal class StoredSavedViewRepository(private val prefs: PrefStore, private val groups: GroupDao, private val clock: () -> Long) : SavedViewRepository {
     override fun views(surface: ViewSurface): StateFlow<List<SavedView>> {
         val prefix = savedViewPref(surface, "").key
         return prefs.rowsState { rows ->
@@ -109,7 +110,7 @@ internal class StoredSavedViewRepository(private val prefs: PrefStore, private v
     override suspend fun renameFacet(surface: ViewSurface, kind: String, from: String, to: String) = editFacets(surface, kind) { it.takeIf { f -> f.id == from }?.copy(id = to) }
 
     override suspend fun renameGroup(id: Long, from: String, to: String) {
-        val others = prefs.db.groups().list().mapTo(HashSet()) { it.id.toString() } - id.toString()
+        val others = groups.list().mapTo(HashSet()) { it.id.toString() } - id.toString()
         editFacets(ViewSurface.FEED, GROUP_FACET) { facet ->
             val picked = facet.id == id.toString() || (facet.id !in others && facet.name.equals(from, ignoreCase = true))
             if (picked) facet.copy(id = id.toString(), name = to) else null
@@ -118,7 +119,7 @@ internal class StoredSavedViewRepository(private val prefs: PrefStore, private v
 
     private suspend fun editFacets(surface: ViewSurface, kind: String, change: (ViewFacet) -> ViewFacet?) {
         val prefix = savedViewPref(surface, "").key
-        for (row in prefs.db.settings().list().filter { it.key.startsWith(prefix) }) {
+        for (row in prefs.storage.rows.list().filter { it.key.startsWith(prefix) }) {
             edit(surface, row.key.removePrefix(prefix)) { stored -> stored.withViewFacets(kind, change) }
         }
     }

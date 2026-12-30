@@ -38,9 +38,6 @@ internal class TorrentNotNowException : IOException("Torrents cannot go on now")
 /** What a finished download wrote. */
 internal class TorrentFetched(val file: Path, val size: Long, val subtitles: List<Subtitle>)
 
-/** How much of what was downloaded of a torrent was [sent] on, in times its size, and the [goal] where that ends. */
-public data class TorrentSharing(val sent: Double, val goal: Double)
-
 /**
  * Fetches files of the added torrents for the download queue and shares them afterwards, until the ratio of the settings (docs/torrents.md). What
  * arrived of a download that stopped stays with the torrent's data ([Torrents]), so the next try goes on from there.

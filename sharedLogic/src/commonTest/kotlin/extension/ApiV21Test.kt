@@ -26,7 +26,7 @@ class ApiV21Test {
     private val code = "globalThis.extension = { comments: (id, cursor, sort, source) => ({ items: [{ id: \"c\", text: id + \"|\" + cursor + \"|\" + sort + \"|\" + source }] }) };"
     private val oldCode = "globalThis.extension = { comments: (id, cursor, source) => ({ items: [{ id: \"c\", text: id + \"|\" + cursor + \"|\" + source }] }) };"
 
-    private suspend fun rt(c: String, sorts: List<String>, sources: List<SourceSpec> = emptyList(), sourceId: String? = null) = ExtensionRuntime.load(
+    private suspend fun rt(c: String, sorts: List<String>, sources: List<SourceSpec> = emptyList(), sourceId: String? = null) = QuickJsRuntime.load(
         VerifiedExtension(manifest().copy(commentSorts = sorts, sources = sources), c),
         { error("no http") },
         MemoryStore(),
