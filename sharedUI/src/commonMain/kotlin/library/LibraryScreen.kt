@@ -139,7 +139,7 @@ internal fun LibraryScreen(
     val kept by viewModel.counts.collectAsStateWithLifecycle()
     val waiting by suggestions.uiState.collectAsStateWithLifecycle()
     // why: the number alone, so an answer of a running search draws nothing here
-    val unlinked by remember(toLink) { toLink.uiState.map { it.total }.distinctUntilChanged() }.collectAsStateWithLifecycle(0)
+    val unlinked by remember(toLink) { toLink.uiState.map { it.total }.distinctUntilChanged() }.collectAsStateWithLifecycle(toLink.uiState.value.total)
     val counts = remember(kept, waiting.total, unlinked) { kept.copy(suggestions = waiting.total, toLink = unlinked) }
     val gate = LocalContentGate.current
     val visible = remember(collection, gate) { collection.shown(gate) }
