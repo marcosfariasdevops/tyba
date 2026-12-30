@@ -17,6 +17,7 @@ private const val ATTRIBUTE_STRING = 0
 private const val SEARCH_ALL = 1 shl 1
 private const val GERROR_MESSAGE_OFFSET = 8L
 
+// why: JNA binds by name, so these are libsecret's C symbols
 @Suppress("FunctionName")
 private interface SecretLib : Library {
     fun secret_schema_new(name: String, flags: Int, vararg attributes: Any?): Pointer
@@ -30,6 +31,7 @@ private interface SecretLib : Library {
     fun secret_password_free(password: Pointer)
 }
 
+// why: JNA binds by name, so these are GLib's C symbols
 @Suppress("FunctionName")
 private interface GLibLib : Library {
     fun g_list_free_full(list: Pointer, freeFunc: Pointer)

@@ -266,6 +266,7 @@ private class WindowsWebViewJob private constructor(private val job: Pointer) : 
     }
 }
 
+// why: JNA binds by name, so these are kernel32's functions
 @Suppress("FunctionName")
 internal interface WebViewKernel32 : StdCallLibrary {
     fun CreateJobObjectW(attributes: Pointer?, name: Pointer?): Pointer?

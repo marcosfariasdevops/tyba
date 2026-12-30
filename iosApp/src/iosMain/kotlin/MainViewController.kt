@@ -1,3 +1,6 @@
+// why: the Swift shell calls each factory here by the name of the view controller it makes, in PascalCase as Swift writes a type
+@file:Suppress("FunctionName", "ktlint:standard:function-naming")
+
 package io.gitlab.marcosfariasdev.tyba.ios
 
 import androidx.compose.ui.window.ComposeUIViewController
@@ -88,7 +91,6 @@ internal fun startOffScreen() {
 }
 
 /** The app's one screen, for the Swift shell. */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun MainViewController(): UIViewController {
     val appLock = lock
     val scanner = CameraScanner.orNull(links)
@@ -124,26 +126,21 @@ public fun openLink(link: String): Unit = links.open(link, scanned = false)
 
 /** A screen that only plays [url], for a debug build's proof that the player works (`TybaApp.swift`). */
 // why: it takes the graph from the lock's start, as the app does, so the proof plays through the app's own network
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun PlayerProofViewController(url: String): UIViewController = lock.let { proofScreen(KoinPlatform.getKoin().get(), url) }
 
 /** The same for [url], a sound, with Skip silence and Normalize volume on. */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun FiltersProofViewController(url: String): UIViewController = lock.let { filtersProofScreen(KoinPlatform.getKoin().get(), url) }
 
 /** The same for the clip at [url], with and without the colour correction for media. */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun ColourProofViewController(url: String): UIViewController = lock.let { colourProofScreen(KoinPlatform.getKoin().get(), url) }
 
 /** The same for the clip at [url], with a picture-in-picture window when the app leaves the screen. */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun FloatingProofViewController(url: String): UIViewController = lock.let { floatingProofScreen(KoinPlatform.getKoin().get(), url) }
 
 /**
  * Installs the first of [ids] (separated by commas) that answers a search, and asks for each address of [refused], for a debug build's proof
  * that extensions work and stay off the local network (`TybaApp.swift`).
  */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun ExtensionProofViewController(ids: String, refused: String): UIViewController {
     val traffic = ProofTraffic()
     network = DarwinNetworkEngine.watchedBy(traffic)
@@ -151,19 +148,15 @@ public fun ExtensionProofViewController(ids: String, refused: String): UIViewCon
 }
 
 /** Proves device sync against the ports [silent] and [java] of this machine, for a debug build (`TybaApp.swift`). */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun SyncProofViewController(silent: String, java: String): UIViewController = lock.let { syncProofScreen(KoinPlatform.getKoin(), SyncProofPeers(silent.toInt(), java.toInt())) }
 
 /** Proves what protects the user's data and accounts, for a debug build (`TybaApp.swift`). */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun AccountsProofViewController(): UIViewController = lock.let { accountsProofScreen(KoinPlatform.getKoin()) }
 
 /** Downloads what comes in more than one file: [video] with [audio], and the playlists of the server at [server], for a debug build (`TybaApp.swift`). */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun DownloadsProofViewController(video: String, audio: String, server: String): UIViewController = lock.let { downloadsProofScreen(KoinPlatform.getKoin(), DownloadsProofMedia(video, audio, server)) }
 
 /** Proves the WireGuard tunnel with the server that [config], a file, leads to, for a debug build (`TybaApp.swift`). */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun TunnelProofViewController(config: String, inside: String, outside: String): UIViewController = lock.let { tunnelProofScreen(KoinPlatform.getKoin(), TunnelProofServers(config, inside, outside)) }
 
 @Volatile private var knownVersion = "unknown"

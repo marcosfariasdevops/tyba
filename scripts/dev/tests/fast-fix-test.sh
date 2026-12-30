@@ -46,4 +46,14 @@ for l in en_US.UTF-8 C.UTF-8 C; do
         [ "$(jq -r '.permissions.deny[]' .claude/settings.json)" = "$(jq -r '.permissions.deny[]' .claude/settings.json | LC_ALL=C sort -u)" ]
 done
 
+# why: settings.gradle.kts includes iosApp only with -Pios, and its Kotlin reached review unformatted when this script missed it (#1750).
+# A stand-in for java and for the ktlint jar records the files ktlint is given, so the test needs no download
+mkdir -p "$tmp/bin" "$tmp/cache/tyba" iosApp/src/iosMain/kotlin
+: > "$tmp/cache/tyba/ktlint-cli-$(sed -n 's/^ktlint = "\(.*\)"$/\1/p' gradle/libs.versions.toml)-all.jar"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" >> "%s"\n' "$tmp/java-args" > "$tmp/bin/java"
+chmod +x "$tmp/bin/java"
+echo "val unchecked = 1" > iosApp/src/iosMain/kotlin/Unchecked.kt
+PATH="$tmp/bin:$PATH" XDG_CACHE_HOME="$tmp/cache" sh scripts/check/fast.sh HEAD > /dev/null 2>&1 || true
+expect "ktlint checks a Kotlin file of iosApp" grep -qx iosApp/src/iosMain/kotlin/Unchecked.kt "$tmp/java-args"
+
 finish_tests

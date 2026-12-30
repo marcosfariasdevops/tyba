@@ -91,6 +91,7 @@ internal class StatusNotifierItem(private val id: String, private val title: Str
         "Menu" to Variant(DBusPath(MENU_PATH), "o"),
     )
 
+    // why: D-Bus Properties.Get is generic and the caller picks A; the map holds each property with the type the interface declares
     @Suppress("UNCHECKED_CAST")
     override fun <A : Any?> Get(interfaceName: String, propertyName: String): A = all()[propertyName] as A
 

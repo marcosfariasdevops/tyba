@@ -405,7 +405,7 @@ class ArchitectureTest {
             "sharedLogic/src/commonMain/kotlin/feed/Rss.kt",
             "sharedLogic/src/commonMain/kotlin/subtitle/Convert.kt",
         ),
-        "com.frostwire" to listOf("sharedLogic/src/jvmSharedMain/kotlin/torrent/JlibtorrentEngine.kt"),
+        "com.frostwire" to listOf("sharedLogic/src/jvmSharedMain/kotlin/torrent/JlibtorrentEngine.jvmShared.kt"),
         "com.github.panpf.zoomimage" to listOf("feature-reader/src/commonMain/kotlin/reader/PageRequests.kt", "feature-reader/src/commonMain/kotlin/reader/PagedReader.kt"),
         "com.google.common" to listOf("androidApp/src/main/kotlin/player/"),
         "com.google.zxing" to listOf(
@@ -424,8 +424,8 @@ class ArchitectureTest {
             "desktopApp/src/main/kotlin/secrets/",
             "desktopApp/src/main/kotlin/webview/",
         ),
-        "com.traneptora.jxlatte" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.kt"),
-        "dev.g000sha256" to listOf("sharedLogic/src/jvmSharedMain/kotlin/telegram/TdlTelegramClient.kt"),
+        "com.traneptora.jxlatte" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.jvm.kt"),
+        "dev.g000sha256" to listOf("sharedLogic/src/jvmSharedMain/kotlin/telegram/TdlTelegramClient.jvmShared.kt"),
         "dev.whyoleg.cryptography" to listOf("sharedLogic/src/iosMain/kotlin/crypto/", "sharedLogic/src/iosMain/kotlin/sync/Identity.ios.kt"),
         "io.github.vinceglb.filekit" to listOf(
             "feature-reader/src/commonMain/kotlin/book/BookNotes.kt",
@@ -440,7 +440,7 @@ class ArchitectureTest {
             "sharedUI/src/commonMain/kotlin/torrents/AddTorrent.kt",
             "ui-core/src/commonMain/kotlin/core/CoverViewer.kt",
         ),
-        "javax.jmdns" to listOf("sharedLogic/src/jvmSharedMain/kotlin/sync/MdnsDiscovery.kt"),
+        "javax.jmdns" to listOf("sharedLogic/src/jvmSharedMain/kotlin/sync/MdnsDiscovery.jvmShared.kt"),
         "okhttp3" to listOf(
             "androidApp/src/main/kotlin/player/Media3Engine.kt",
             "desktopApp/src/main/kotlin/SessionMediaBridge.kt",
@@ -448,11 +448,11 @@ class ArchitectureTest {
             "desktopApp/src/main/kotlin/player/",
             "sharedLogic/src/jvmSharedMain/kotlin/extension/PublicOnlyDns.jvmShared.kt",
             "sharedLogic/src/jvmSharedMain/kotlin/network/",
-            "sharedLogic/src/jvmSharedMain/kotlin/sync/OkHttpRelayClients.kt",
+            "sharedLogic/src/jvmSharedMain/kotlin/sync/OkHttpRelayClients.jvmShared.kt",
         ),
         "org.bouncycastle" to listOf("harness/src/main/kotlin/Harness.kt", "sharedLogic/src/jvmSharedMain/kotlin/crypto/", "sharedLogic/src/jvmSharedMain/kotlin/sync/Identity.jvmShared.kt"),
         "org.freedesktop.dbus" to listOf("desktopApp/src/main/kotlin/Inhibit.kt", "desktopApp/src/main/kotlin/SessionBus.kt", "desktopApp/src/main/kotlin/secrets/LinuxSecretVault.kt", "desktopApp/src/main/kotlin/tray/"),
-        "org.glavo.avif" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.kt"),
+        "org.glavo.avif" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.jvm.kt"),
         "org.intellij.markdown" to listOf("sharedLogic/src/commonMain/kotlin/book/Markdown.kt"),
     )
 
