@@ -44,6 +44,7 @@ flowchart LR
 | iOS | a build phase of `iosApp/Tyba.xcodeproj` | linked into the app |
 
 - Compiling and testing the app need neither Rust nor the NDK. The hot run and the tests have no library, so there `available` is false.
-- `.github/workflows/translation-library.yml` builds it for every platform when it changes, and translates a sentence with real model files on each one: on the five desktop runners, on an Android emulator for each ABI and on an iOS simulator. The same workflow runs `JniTinyTranslateTest`, which the gate skips.
+- `.github/workflows/translation-library.yml` builds it for every platform when it changes, and translates a sentence with real model files on each one: on the five desktop runners, on an Android emulator and on an iOS simulator. The emulator loads the libraries of `x86_64` and `x86`; for the two ARM ABIs only the crate's own tests run there. The same workflow runs `JniTinyTranslateTest`, which the gate skips.
+- Each desktop package is checked where it is built, since a library that does not load only shows as unavailable: `translation.sh check` loads the one inside it into Java. The Flatpak builds its own in the Fedora image, so `.github/actions/flatpak` runs the check in the sandbox, with the app's own Java.
 - By hand: `translation.sh desktop build/translation/desktop`, `translation.sh models build/translation/models`, then `translation.sh check` with both folders.
 - To move to another commit, change it in the script and in `docs/licenses/tinytranslate.txt`. The model files are pinned to a commit too, and the two move together.

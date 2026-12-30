@@ -7,10 +7,13 @@ on:
   pull_request:
     paths:
       - 'sharedLogic/translation/**'
+      - 'sharedLogic/src/commonMain/kotlin/translation/device/DeviceTranslator.kt'
+      - 'sharedLogic/src/commonMain/kotlin/translation/device/TinyTranslateAdapter.kt'
       - 'sharedLogic/src/jvmSharedMain/kotlin/translation/device/**'
       - 'sharedLogic/src/jvmTest/kotlin/translation/device/**'
       - 'scripts/package/translation.sh'
       - 'scripts/package/TranslationSmoke.java'
+      - 'scripts/ci/translation-android.sh'
       - '.github/workflows/translation-library.yml'
   workflow_dispatch:
 
