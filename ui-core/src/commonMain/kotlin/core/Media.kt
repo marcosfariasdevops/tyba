@@ -165,6 +165,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.QueueChange
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.isMarkedFilm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
@@ -195,6 +196,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_play_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_playing_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.film_added
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.film_badge
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hidden_notice
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_mark_unwatched
@@ -247,6 +249,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -274,6 +277,22 @@ fun relativeTime(millis: Long, now: Long = Clock.System.now().toEpochMillisecond
 /** "Creator · 3h ago", either part optional. */
 @Composable
 fun metaLine(creator: String?, publishedAtMillis: Long?): String? = listOfNotNull(creator, publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null }
+
+/** The year of a release date. */
+// why: a source gives the day as midnight UTC, which is the day before west of it
+fun releaseYear(publishedAtMillis: Long): String = localDateOf(publishedAtMillis, TimeZone.UTC).year.toString()
+
+/** The words under the title of [item]: a film adds its length to [meta], since its cover does not have it. */
+@Composable
+private fun underTitle(item: PlayItem, meta: String?): String? = if (item.isMarkedFilm) listOfNotNull(meta, item.durationSeconds?.let { watchTime(it * 1000) }).joinToString(" · ").ifEmpty { null } else meta
+
+/** What a card says [item] is, beside its type: a series or a film; null for any other item. */
+@Composable
+private fun kindLabel(item: PlayItem): String? = when {
+    item.kind == ItemKind.SERIES -> stringResource(CoreRes.string.series_badge)
+    item.isMarkedFilm -> stringResource(CoreRes.string.film_badge)
+    else -> null
+}
 
 private val BLUR_BACKDROP_PX = Size(64, 64)
 
@@ -350,8 +369,10 @@ fun Thumbnail(
     blurred: Boolean = false,
     /** The media family on a square cover without a [badge]; a list of one type (the Music feed) leaves it off. */
     typeBadge: Boolean = true,
-    /** Whether a [series] says so on its cover. */
-    seriesBadge: Boolean = true,
+    /** A film, whose length its card has under the title. */
+    film: Boolean = false,
+    /** Whether a [series] or a [film] says so on its cover. */
+    kindBadge: Boolean = true,
     /** The artwork's height in a justified row ([JustifiedCell]), which every card of the row shares to the pixel; the [aspect] decides it elsewhere. */
     height: Dp? = null,
     /** Gets the candidate that is drawn, once it has loaded; never a [pinned] one. */
@@ -434,13 +455,14 @@ fun Thumbnail(
                     if (downloaded) BadgeBox { BadgeIcon(Icons.Default.DownloadDone, stringResource(CoreRes.string.dlmenu_badge)) }
                     if (live) {
                         BadgeBox(color = MaterialTheme.colorScheme.errorContainer) { BadgeText(stringResource(CoreRes.string.media_live), MaterialTheme.colorScheme.onErrorContainer) }
-                    } else if (durationSeconds != null && !series) {
+                    } else if (durationSeconds != null && !series && !film) {
                         BadgeBox { BadgeText(duration(durationSeconds)) }
                     }
                 }
             }
             val family = badge ?: when {
-                series -> if (seriesBadge) stringResource(CoreRes.string.series_badge) else null
+                series -> if (kindBadge) stringResource(CoreRes.string.series_badge) else null
+                film -> if (kindBadge) stringResource(CoreRes.string.film_badge) else null
                 squareArt && typeBadge -> stringResource(typeLabel(type))
                 else -> null
             }
@@ -721,7 +743,7 @@ fun mediaDescription(title: String, meta: String?, durationSeconds: Long?, live:
 
 @Composable
 internal fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, openChannel: (() -> Unit)?, selected: Boolean? = null, moves: List<CustomAccessibilityAction> = emptyList()): Modifier {
-    val description = mediaDescription(title, meta, item.durationSeconds, item.type == ContentType.LIVE, watched, downloaded, status ?: if (item.kind == ItemKind.SERIES) stringResource(CoreRes.string.series_badge) else null)
+    val description = mediaDescription(title, meta, item.durationSeconds.takeUnless { item.isMarkedFilm && meta != null }, item.type == ContentType.LIVE, watched, downloaded, status ?: kindLabel(item))
     val channelLabel = creatorLinkLabel(item)
     val moreLabel = stringResource(CoreRes.string.a11y_media_more)
     return semantics(mergeDescendants = true) {
@@ -777,8 +799,8 @@ fun MediaCard(
     cell: JustifiedCell? = null,
     /** Stands in for the item's own title: the name of the work on a card that puts the entry in [meta]. */
     title: String? = null,
-    /** Whether a series' cover says so; a list that holds only comics and books leaves it off. A screen reader hears it all the same. */
-    seriesBadge: Boolean = true,
+    /** Whether the cover of a series or a film says so; a list that holds only comics and books, or only films, leaves it off. A screen reader hears it all the same. */
+    kindBadge: Boolean = true,
     /** Whether a square cover names its type; a list of one type leaves it off. */
     typeBadge: Boolean = true,
 ) {
@@ -804,7 +826,7 @@ fun MediaCard(
     val interaction = remember { MutableInteractionSource() }
     val far = howFar(ui, progress, indeterminate)
     // why: a translated title is marked at the start of its line, also of one with nothing else to say
-    val line = far.lead(meta) ?: "".takeIf { work.translated }
+    val line = far.lead(underTitle(item, meta)) ?: "".takeIf { work.translated }
     // why: a transfer's bar goes with the words about it, a watch's with the line under the title
     val barOnStatus = status != null && (line == null || progress != null || indeterminate)
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
@@ -828,7 +850,7 @@ fun MediaCard(
                 val text = with(LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() + small.lineHeight.toDp() } + Spacing.sm + 2.dp
                 val h = maxWidth * (9f / 16f) + text
                 Row(Modifier.height(h)) {
-                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * CardShape.PORTRAIT.aspect).testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, typeBadge = typeBadge, aspect = CardShape.PORTRAIT.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * CardShape.PORTRAIT.aspect).testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, film = item.isMarkedFilm, kindBadge = kindBadge, typeBadge = typeBadge, aspect = CardShape.PORTRAIT.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                         TitleRow(work.title)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -846,7 +868,7 @@ fun MediaCard(
             }
         } else {
             Column(Modifier.padding(horizontal = cell?.inset ?: Spacing.sm, vertical = Spacing.sm)) {
-                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, typeBadge = typeBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred, height = cell?.height)
+                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, film = item.isMarkedFilm, kindBadge = kindBadge, typeBadge = typeBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred, height = cell?.height)
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
                     // why: a compact card, or a narrow one of a justified row, has no room beside its title for a picture
@@ -964,8 +986,8 @@ fun MediaRow(
     /** Accessibility actions that move the row ([moveActions]), after the row's own. */
     moveActions: List<CustomAccessibilityAction> = emptyList(),
     copies: List<FeedItem> = emptyList(),
-    /** Whether a series' cover says so; a list that holds only comics and books leaves it off. A screen reader hears it all the same. */
-    seriesBadge: Boolean = true,
+    /** Whether the cover of a series or a film says so; a list that holds only comics and books, or only films, leaves it off. A screen reader hears it all the same. */
+    kindBadge: Boolean = true,
 ) {
     val item = ui.item
     val watched = ui.status.watched
@@ -993,7 +1015,7 @@ fun MediaRow(
     val interaction = remember { MutableInteractionSource() }
     val far = howFar(ui, progress, indeterminate)
     // why: as on a card, the mark needs a line
-    val line = far.lead(meta) ?: "".takeIf { text.translated }
+    val line = far.lead(underTitle(item, meta)) ?: "".takeIf { text.translated }
     val barOnStatus = status != null && (line == null || progress != null || indeterminate)
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
@@ -1003,7 +1025,7 @@ fun MediaRow(
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
     Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line?.ifEmpty { null }, listOfNotNull(byAi, status ?: badge, note).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, film = item.isMarkedFilm, kindBadge = kindBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
         val overflow: @Composable () -> Unit = {
             Box {
@@ -1295,8 +1317,8 @@ fun MediaEntry(
     cell: JustifiedCell? = null,
     /** Stands in for the item's own title on a card: the name of the work where [meta] names the entry. */
     title: String? = null,
-    /** Whether a series' cover says so; a list that holds only comics and books leaves it off. A screen reader hears it all the same. */
-    seriesBadge: Boolean = true,
+    /** Whether the cover of a series or a film says so; a list that holds only comics and books, or only films, leaves it off. A screen reader hears it all the same. */
+    kindBadge: Boolean = true,
     /** Whether a square cover names its type; a list of one type leaves it off. */
     typeBadge: Boolean = true,
 ) {
@@ -1304,7 +1326,7 @@ fun MediaEntry(
         MediaRow(
             ui, menu, onClick, meta = meta, status = status, statusColor = statusColor, progress = progress, indeterminate = indeterminate,
             actions = actions, queueActions = queueActions, creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail,
-            large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies, seriesBadge = seriesBadge,
+            large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies, kindBadge = kindBadge,
             trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
         )
     } else {
@@ -1316,7 +1338,7 @@ fun MediaEntry(
             actions = listOfNotNull(primary) + actions, queueActions = queueActions,
             creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
             beside = beside.takeUnless { compact }, largeAvatar = layout.columns == 1 && !compact && cell == null, cell = cell, title = title,
-            seriesBadge = seriesBadge, typeBadge = typeBadge,
+            kindBadge = kindBadge, typeBadge = typeBadge,
         )
     }
 }

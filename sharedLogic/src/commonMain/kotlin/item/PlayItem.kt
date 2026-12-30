@@ -68,6 +68,9 @@ public data class PlayItem(
 /** This item, a whole work once its source says so in [detail]: a bookmark, a saved film never played and a row from an older version do not know it. */
 internal fun PlayItem.markedBy(detail: Detail?): PlayItem = if (kind == ItemKind.MEDIA && detail?.item?.kind == ItemKind.WORK) copy(kind = ItemKind.WORK) else this
 
+/** A film its source marked as one, whose card shows its cover, says so and has its length under the title; any other video can be saved as a film too. */
+public val PlayItem.isMarkedFilm: Boolean get() = type == ContentType.VIDEO && kind == ItemKind.WORK
+
 /** The channels to show for this item: [creators] when the source gave them, else its single [creatorId]/[creatorName]; empty when it names none. */
 public fun PlayItem.creatorChannels(): List<CreatorRef> = creators.ifEmpty {
     creatorId?.let { listOf(CreatorRef(it, creatorName.orEmpty())) }.orEmpty()
