@@ -227,7 +227,7 @@ internal class RowEvents(
     val onCancel: (DownloadEntry) -> Unit,
     val onPin: (DownloadEntry, Boolean) -> Unit,
     val onAskDelete: (DownloadEntry) -> Unit,
-    val onSubtitles: (DownloadEntry) -> Unit,
+    val onSubtitles: (DownloadEntry, Boolean) -> Unit,
     val menu: ItemMenuEvents,
 )
 

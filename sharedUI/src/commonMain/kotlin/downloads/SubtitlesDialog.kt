@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GatedTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguageFlag
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -66,7 +67,7 @@ internal fun SubtitlesDialog(viewModel: DownloadsViewModel) {
         },
         dismissButton = { TextButton(viewModel::dismissSubtitles) { Text(stringResource(CoreRes.string.common_cancel)) } },
         tag = "download-subtitles",
-        header = { Text(p.entry.title, Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium) },
+        header = { GatedTitle(p.entry.title, p.blurred, MaterialTheme.typography.bodyMedium, Modifier.padding(bottom = Spacing.md)) },
     ) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             p.error?.let {

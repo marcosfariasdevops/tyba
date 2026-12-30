@@ -102,13 +102,12 @@ internal data class DownloadsUiState(
 private fun sayingWhy(rows: List<DownloadEntry>, hold: TorrentHold?) = if (hold == null) rows else rows.map { if (it.source == TORRENT_SOURCE && it.status == DownloadStatus.QUEUED) it.copy(error = hold.error) else it }
 
 /** The download whose subtitles are asked for: what was [found] (null while the source is asked), which of the offered ones are [picked], and why it failed. */
-internal data class SubtitlePick(val entry: DownloadEntry, val found: DownloadSubtitles? = null, val picked: Set<Int> = emptySet(), val saving: Boolean = false, val error: String? = null)
+internal data class SubtitlePick(val entry: DownloadEntry, val found: DownloadSubtitles? = null, val picked: Set<Int> = emptySet(), val saving: Boolean = false, val error: String? = null, val blurred: Boolean = false)
 
 /**
  * The Downloads section's state over [downloads] (docs/ui.md): the rows and the series made of them, the search, the filters and the order, the series that
- * is open and the confirm dialogs. All but the rows live in [handle], so they survive process death.
+ * is open and the confirm dialogs. All but the rows and the subtitles asked for live in [handle], so they survive process death.
  */
-
 internal class DownloadsViewModel(
     private val downloads: DownloadsRepository,
     archiveCap: ArchiveCap,
@@ -246,13 +245,13 @@ internal class DownloadsViewModel(
     private var subtitleJob: Job? = null
 
     /** Asks the source of [e] what subtitles it has. */
-    fun askSubtitles(e: DownloadEntry) {
-        picking.value = SubtitlePick(e)
+    fun askSubtitles(e: DownloadEntry, blurred: Boolean = false) {
+        picking.value = SubtitlePick(e, blurred = blurred)
         subtitleJob?.cancel()
         subtitleJob = viewModelScope.launch {
             runCatchingContained { downloads.subtitles(e.source, e.itemId) }
-                .onSuccess { found -> picking.value = SubtitlePick(e, found) }
-                .onFailure { t -> picking.value = SubtitlePick(e, error = t.errorText()) }
+                .onSuccess { found -> picking.value = SubtitlePick(e, found, blurred = blurred) }
+                .onFailure { t -> picking.value = SubtitlePick(e, error = t.errorText(), blurred = blurred) }
         }
     }
 

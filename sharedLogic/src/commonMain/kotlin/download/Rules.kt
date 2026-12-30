@@ -6,9 +6,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.paged
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 
 /** Stored in DownloadEntry.error when nothing downloadable exists (live, or manifest-only without ffmpeg); the UI shows "Download unavailable". */
 public const val UNAVAILABLE_ERROR: String = "unavailable"
@@ -113,7 +113,7 @@ public data class RowActions(val primary: DownloadAction?, val menu: List<Downlo
 
 /** A finished video or audio file, which its source can give more subtitles for. */
 private val DownloadEntry.takesSubtitles: Boolean
-    get() = status == DownloadStatus.DONE && !type.paged && type != ContentType.BOOK && !type.downloadsChapters && source != TORRENT_SOURCE
+    get() = status == DownloadStatus.DONE && !type.paged && type != ContentType.BOOK && !type.downloadsChapters && !isBuiltInSource(source)
 
 public fun rowActions(e: DownloadEntry): RowActions {
     val primary = when {
