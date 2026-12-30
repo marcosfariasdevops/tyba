@@ -213,7 +213,8 @@ internal class HostFailures {
     fun originalFor(e: QuickJsException): Throwable? {
         val original = last ?: return null
         val expected = original.message?.lineSequence()?.firstOrNull() ?: return null
-        return original.takeIf { expected == quickJsMessageLine(e) }
+        // why: on Kotlin/Native the engine puts the whole stack trace in the message, whose first line starts with the exception's class
+        return original.takeIf { quickJsMessageLine(e).let { it == expected || it == original.toString().lineSequence().first() } }
     }
 
     private fun quickJsMessageLine(e: QuickJsException): String? {
