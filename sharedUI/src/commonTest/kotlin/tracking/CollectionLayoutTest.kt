@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
@@ -137,6 +138,20 @@ class CollectionLayoutTest : UiTest() {
 
     @Test fun besideTheFilterEditorEveryNumberOfColumnsOfferedFits() = runComposeUiTest(1300, 900) {
         open(library((1..9).map { work("w$it", if (it == 1) "Alpha" else "Work $it", TrackStatus.CURRENT, if (it % 2 == 0) ContentType.COMIC else ContentType.VIDEO) }), wide = true)
+        checkOffersBesideTheEditor()
+    }
+
+    @Test fun besideTheFilterEditorEveryNumberOfColumnsOfFilmsFits() = runComposeUiTest(1300, 900) {
+        val graph = library()
+        runBlocking { (1..9).forEach { graph.tracking.saveFilm(PlayItem("source-${it % 2}", "$it", ContentType.VIDEO, "Film $it", "https://x.test/$it")) } }
+        open(graph, wide = true)
+        onNode(hasText("Films") and hasAnyAncestor(hasTestTag("library-list-pane"))).performClick()
+        waitUntilDoesNotExist(work("Alpha"), 10_000)
+        checkOffersBesideTheEditor()
+    }
+
+    /** Opens the filters beside the works on screen, then View: the columns it names are those shown, and its last stop is one the grid reaches. */
+    private fun ComposeUiTest.checkOffersBesideTheEditor() {
         fun across() = onAllNodesWithTag("tracked-card").fetchSemanticsNodes().map { it.boundsInRoot.top }.let { tops -> tops.count { it == tops.first() } }
         val alone = across()
         onNodeWithTag("collection-filter-action").performClick()
