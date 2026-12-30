@@ -73,6 +73,9 @@ public interface TrackingRepository {
      */
     public suspend fun saveFilm(item: PlayItem)
 
+    /** Keeps the rating [item] came with, when the film is in the library and the one kept with it is laxer or missing; it puts nothing in the library. */
+    public suspend fun rateFilm(item: PlayItem)
+
     /** What plays the film [work], from history or from its own row; null for any other work. */
     public suspend fun filmItem(work: TrackedWork): PlayItem?
 
@@ -278,6 +281,10 @@ internal class RoomTrackingRepository(
             raiseFacts(item.source, item.itemId, item.filmFacts.strictest(seen?.filmFacts))
             if (db.tracked().get(item.source, id) == null) db.tracked().upsert(newFilm(item, id, seen))
         }
+    }
+
+    override suspend fun rateFilm(item: PlayItem): Unit = prefs.atOnce {
+        if (item.isFilm && db.tracked().get(item.source, filmId(item.itemId)) != null) raiseFacts(item.source, item.itemId, item.filmFacts)
     }
 
     /** A row for the film [item], as far as [seen], its row of history, says it was watched. */

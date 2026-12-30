@@ -130,6 +130,8 @@ internal fun FilmScreen(route: FilmRoute, onPlay: (PlayItem) -> Unit, onOpen: (P
             onRefresh = viewModel::refresh,
         )
     }
+    // why: a film the gate hides has nothing over it either, which would name it
+    if (visibility == ContentVisibility.HIDE) return
     FilmPageDialogs(state, about.identity.title, visibility == ContentVisibility.BLUR, viewModel)
     if (choosing) SaveToPlaylistScreen(item) { choosing = false }
 }

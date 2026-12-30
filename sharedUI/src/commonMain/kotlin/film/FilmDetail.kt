@@ -85,10 +85,10 @@ private fun identity(state: FilmUiState, beside: Boolean): DetailIdentity {
     val nav = LocalShell.current.nav
     val genres = state.detail?.genres.orEmpty().filter { it.isNotBlank() }
     return DetailIdentity(
-        rememberCardText(item, rememberBranded(item).title).title,
+        rememberCardText(item, rememberBranded(item).title, visible = !state.ratingPending).title,
         item.source,
         art = DetailArt.Cover(listOfNotNull(item.thumbnail), item.type, cardShape(ContentType.VIDEO, ItemKind.WORK), pinned = state.statuses.of(item).pinnedThumbnail),
-        rating = item.contentRating,
+        rating = state.rating,
         ratingPending = state.ratingPending,
         creatorId = item.creatorId,
         sourceName = if (beside) sourceLabel(item.source, state.sources.installed.orEmpty()) else null,
@@ -126,7 +126,7 @@ internal fun filmAbout(state: FilmUiState, synopsis: (String) -> DetailSynopsis)
     val item = state.item
     val uri = LocalUriHandler.current
     return DetailModel(
-        DetailIdentity(item.title, item.source, rating = item.contentRating, ratingPending = state.ratingPending, creatorId = item.creatorId, sourceName = sourceLabel(item.source, state.sources.installed.orEmpty())),
+        DetailIdentity(item.title, item.source, rating = state.rating, ratingPending = state.ratingPending, creatorId = item.creatorId, sourceName = sourceLabel(item.source, state.sources.installed.orEmpty())),
         about = DetailAbout(
             synopsis = state.detail?.description?.takeIf { it.isNotBlank() }?.let(synopsis),
             facts = listOf(

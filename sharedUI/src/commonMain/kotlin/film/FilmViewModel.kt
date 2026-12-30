@@ -32,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitlesChangesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,9 +39,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -76,13 +72,15 @@ internal data class FilmUiState(
 ) {
     /** The rating is still to be known, so the content gate takes the film for the strictest meanwhile. */
     val ratingPending: Boolean get() = !read || (item.contentRating == null && detail == null && loading)
+
+    /** What the content gate goes by. The card's own rating waits for [read], as a laxer one would show the film before the stricter is known. */
+    val rating: ContentRating? get() = item.contentRating.takeIf { read }
 }
 
 /**
  * The page of the film of [route], a Koin parameter ([filmParameters]): the source's detail over [browse], asked for when the ViewModel is made and again on a pull
  * and when the titles change language, beside where the user is in the film ([history]) and its row of the library ([tracking]). Which dialog is open lives in [handle].
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 internal class FilmViewModel(
     private val browse: BrowseRepository,
     private val tracking: TrackingRepository,
@@ -109,7 +107,10 @@ internal class FilmViewModel(
 
     private val seen = history.watched().map { it["$source/${route.itemId}"] }.distinctUntilChanged()
 
-    private val film = combine(load, combine(saved, seen, ::Known).onStart<Known?> { emit(null) }) { load, known ->
+    // why: a state, so a page come back to goes on with what was read and is not masked again while it is read anew
+    private val known: StateFlow<Known?> = combine<Saved, HistoryEntry?, Known?>(saved, seen, ::Known).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
+
+    private val film = combine(load, known) { load, known ->
         FilmUiState(
             route.item().told(load.detail, listOf(known?.saved?.rating, known?.seen?.contentRating)),
             load.detail,
@@ -121,10 +122,8 @@ internal class FilmViewModel(
         )
     }
 
-    // why: the editor keeps the row it opened on, so an edit is not lost to a change made elsewhere meanwhile
-    private val editing = dialog.map { it.isNotEmpty() }.distinctUntilChanged().flatMapLatest { open ->
-        if (open) flow<TrackedWork?> { emit(tracking.work(source, workId).first() ?: tracking.newFilm(uiState.value.item)) } else flowOf(null)
-    }
+    // why: the row the editor opened on, kept here so that neither a change made elsewhere nor the page leaving the screen takes an edit under way with it
+    private val editing = MutableStateFlow<TrackedWork?>(null)
 
     private val around = combine(
         itemStatus.statuses().onStart { emit(itemStatus.statusesNow()) },
@@ -134,7 +133,7 @@ internal class FilmViewModel(
         ::Around,
     )
 
-    val uiState: StateFlow<FilmUiState> = combine(film, around, editing.onStart { emit(null) }, dialog) { film, around, editing, dialog ->
+    val uiState: StateFlow<FilmUiState> = combine(film, around, editing, dialog) { film, around, editing, dialog ->
         film.copy(statuses = around.statuses, sources = around.sources, scale = around.scale, lists = around.lists, editing = editing, removing = dialog == FilmDialog.REMOVE.name)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), FilmUiState(route.item()))
 
@@ -146,6 +145,8 @@ internal class FilmViewModel(
 
     init {
         refresh()
+        // why: the editor of a page restored after process death opens again
+        if (dialog.value.isNotEmpty()) edit()
         viewModelScope.launch { titles.changes(source).collect { if (it > 0) refresh() } }
     }
 
@@ -155,7 +156,10 @@ internal class FilmViewModel(
         load.update { it.copy(busy = true) }
         loading = viewModelScope.launch {
             runCatchingExceptions { browse.detail(source, route.itemId, route.sourceId) }
-                .onSuccess { load.value = Load(it, busy = false) }
+                .onSuccess {
+                    load.value = Load(it, busy = false)
+                    tracking.rateFilm(rated())
+                }
                 // why: a film whose source is down is still in history or the library and may be downloaded, so the page stays with what is known
                 .onFailure { e -> load.update { it.copy(busy = false, error = e) } }
         }
@@ -164,7 +168,23 @@ internal class FilmViewModel(
     /** Opens [dialog], or closes any for null. */
     fun show(dialog: FilmDialog?) {
         this.dialog.value = dialog?.name.orEmpty()
+        if (dialog == null) {
+            editing.value = null
+        } else if (editing.value == null) {
+            edit()
+        }
     }
+
+    private fun edit() {
+        viewModelScope.launch {
+            val row = tracking.work(source, workId).first() ?: tracking.newFilm(uiState.value.item)
+            // why: the dialog may be closed again by the time the row is read
+            if (dialog.value.isNotEmpty()) editing.value = row
+        }
+    }
+
+    /** The film with the rating the source gave it, once it did. */
+    private fun rated(): PlayItem = route.item().told(load.value.detail, emptyList())
 
     /** Stores the edited [row]; a film that is not in the library goes there. */
     fun save(row: TrackedWork) {
@@ -173,6 +193,8 @@ internal class FilmViewModel(
             // why: it puts the film's age rating beside its row, which the row itself does not hold
             tracking.saveFilm(item)
             tracking.save(row)
+            // why: the source may have answered since the page was last drawn, with a stricter rating
+            tracking.rateFilm(rated())
         }
     }
 
