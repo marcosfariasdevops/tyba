@@ -56,13 +56,22 @@ class DesktopDownloadHost(
         val relay = currentCoroutineContext()[RelayContext]?.proxy
         DownloadBridge(network.okHttp(relay)) { hop -> requestHeadersFor(hop, headers) }.use { bridge ->
             val input = bridge.url(url)
-            val probe = run(ffprobe, probeArgs(input), bridge.address)
+            var errors = ""
+            var probe = try {
+                run(ffprobe, probeArgs(input), bridge.address, onErrors = { errors = it })
+            } catch (e: IOException) {
+                if (!refusesSegmentNames(errors)) throw e
+                ""
+            }
+            // why: of a master playlist ffprobe may refuse every segment, list no stream and still exit with 0
+            val anySegmentName = refusesSegmentNames(errors)
+            if (anySegmentName) probe = run(ffprobe, probeArgs(input, anySegmentName), bridge.address)
             val indexes = pickManifestStreams(parseProbe(probe), maxHeight, audioOnly)
             if (indexes.isEmpty()) throw IOException("no streams in manifest")
             val apart = isDash(probe)
             bridge.startSaving(tracksEndApart = apart)
             try {
-                run(ffmpeg, manifestArgs(input, indexes, out.toString(), apart), bridge.address) { line ->
+                run(ffmpeg, manifestArgs(input, indexes, out.toString(), apart, anySegmentName), bridge.address) { line ->
                     progressBytes(line)?.let { bytes ->
                         // why: ffmpeg has its streams before it writes the head of the file
                         if (bytes > 0) bridge.streamsChosen()
@@ -77,8 +86,8 @@ class DesktopDownloadHost(
         }
     }
 
-    /** Runs [cmd], which connects through [proxy] when it is set, feeding stdout lines to [onLine]; returns stdout. Cancelling kills the process. */
-    private suspend fun run(cmd: String, args: List<String>, proxy: String? = null, onLine: (String) -> Unit = {}): String = withContext(ioDispatcher) {
+    /** Runs [cmd], which connects through [proxy] when it is set, feeding stdout lines to [onLine] and the end of stderr to [onErrors]; returns stdout. Cancelling kills the process. */
+    private suspend fun run(cmd: String, args: List<String>, proxy: String? = null, onErrors: (String) -> Unit = {}, onLine: (String) -> Unit = {}): String = withContext(ioDispatcher) {
         val p = ProcessBuilder(listOf(cmd) + args).apply { proxy?.let { environment().throughProxy(it) } }.start()
         try {
             coroutineScope {
@@ -100,6 +109,7 @@ class DesktopDownloadHost(
                 val code = p.waitFor()
                 killer.cancel()
                 val tail = err.await()
+                onErrors(tail)
                 if (code != 0) throw IOException("$cmd exited $code: $tail")
                 sb.toString()
             }
