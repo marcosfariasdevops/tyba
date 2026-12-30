@@ -3,7 +3,7 @@ name: ios
 # Builds the iOS app: the Kotlin framework of :iosApp, which only links on macOS, the Swift app around it for the simulator and for a device,
 # and a start on a simulator with a screenshot. The .ipa is not signed, so it installs only through a tool that signs it with the user's own
 # certificate and profile; the simulator's app is signed ad hoc, which takes no certificate. release.yml starts it on the tag with upload, which
-# builds the .ipa alone and attaches it to the tag's GitHub release. A pull request into dev that changes iOS code or what this workflow runs starts it,
+# builds the .ipa alone and attaches it to the tag's GitHub release. Its tests job runs the common tests on a simulator. A pull request into dev that changes iOS code or what this workflow runs starts it,
 # and so does each night on which something the iOS app is built from changed on dev; it also runs by hand (`gh workflow run ios.yml --ref
 # <branch>`). No gate waits for it, since macOS runners are few; the gate's ios job compiles the Kotlin on Linux.
 on:
