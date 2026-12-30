@@ -88,14 +88,14 @@ class ChoiceTest {
 
     @Test fun anAutomaticSubtitleIsKeptOnlyWhereNoPersonMadeOne() {
         assertEquals(listOf(en, enSdh), picked(SubtitleKeep.MINE, listOf("en"), "en"))
-        assertEquals(listOf(frAuto, de), picked(SubtitleKeep.MINE, listOf("fr"), "de"))
+        assertEquals(listOf(de, frAuto), picked(SubtitleKeep.MINE, listOf("fr"), "de"))
     }
 
-    @Test fun anUnknownOriginalIsTheFirstListedByAPerson() = assertEquals(listOf(de, en, enSdh), picked(SubtitleKeep.MINE, listOf("de")))
+    @Test fun anUnknownOriginalIsTheFirstListedByAPerson() = assertEquals(listOf(en, enSdh, de), picked(SubtitleKeep.MINE, listOf("de")))
 
     @Test fun allKeepsEverySubtitle() = assertEquals(all, picked(SubtitleKeep.ALL))
 
-    @Test fun chosenKeepsThePickedLanguagesAlone() = assertEquals(listOf(frAuto, de), picked(SubtitleKeep.CHOSEN, listOf("fr", "de"), "ja"))
+    @Test fun chosenKeepsThePickedLanguagesAlone() = assertEquals(listOf(de, frAuto), picked(SubtitleKeep.CHOSEN, listOf("fr", "de"), "ja"))
 
     @Test fun chosenKeepsTheOriginalWhenNoPickedLanguageIsThere() = assertEquals(listOf(ja), picked(SubtitleKeep.CHOSEN, listOf("ko"), "ja"))
 
