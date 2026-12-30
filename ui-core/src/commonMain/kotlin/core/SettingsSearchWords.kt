@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_layout
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_library
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_links
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_location
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_download_subtitles
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_manual
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_manual_install
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_metered
@@ -107,6 +108,7 @@ val SettingsSection.words: StringResource
         SettingsSection.ANISKIP -> CoreRes.string.settings_words_aniskip
         SettingsSection.ARCHIVE -> CoreRes.string.settings_words_archive
         SettingsSection.MANUAL -> CoreRes.string.settings_words_manual
+        SettingsSection.DOWNLOAD_SUBTITLES -> CoreRes.string.settings_words_download_subtitles
         SettingsSection.CHAPTERS -> CoreRes.string.settings_words_chapters
         SettingsSection.LOCATION -> CoreRes.string.settings_words_location
         SettingsSection.IMAGES -> CoreRes.string.settings_words_images

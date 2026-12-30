@@ -239,6 +239,7 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
         SettingsSection.ARCHIVE -> ArchiveSection(model, shown)
 
         SettingsSection.MANUAL -> ManualDownloadsSection(model, shown)
+        SettingsSection.DOWNLOAD_SUBTITLES -> DownloadSubtitlesSection(model, shown)
 
         SettingsSection.CHAPTERS -> DownloadChaptersSection(model, shown)
 

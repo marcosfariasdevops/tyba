@@ -15,14 +15,14 @@ import okio.Path.Companion.toPath
 internal data class Artifact(val file: Path, val subtitles: List<Subtitle>)
 
 internal class ArtifactFetcher(private val http: HttpClient, private val host: DownloadHost) {
-    /** Writes [choice] of [streams] into [dir] as `<base>.<ext>`: fetches into `<base>.part` (resuming), or video+audio parts then mux, or the manifest; then the subtitles picked for [language] (converted, else kept with a fallback suffix); then renames the part. [choice] is never Unavailable. */
+    /** Writes [choice] of [streams] into [dir] as `<base>.<ext>`: fetches into `<base>.part` (resuming), or video+audio parts then mux, or the manifest; then the subtitles [subtitleChoice] picks (converted, else kept with a fallback suffix); then renames the part. [choice] is never Unavailable. */
     suspend fun fetch(
         choice: DownloadChoice,
         streams: Streams,
         audioOnly: Boolean,
         dir: Path,
         base: String,
-        language: String,
+        subtitleChoice: SubtitleChoice,
         files: FileFetch = FileFetch(http),
         subtitles: HttpClient = http,
         onProgress: (done: Long, total: Long?) -> Unit,
@@ -66,9 +66,14 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
 
             DownloadChoice.Unavailable -> error("unreachable")
         }
-        val subs = pickSubtitles(streams.subtitles, language).mapNotNull { s ->
+        // why: several subtitles of one language would else be written over each other
+        val count = HashMap<String, Int>()
+        val subs = pickSubtitles(streams.subtitles, subtitleChoice).mapNotNull { s ->
             runCatchingExceptions {
-                val lang = s.language.replace(Regex("[^A-Za-z0-9-]"), "_")
+                val tag = s.language.replace(Regex("[^A-Za-z0-9-]"), "_")
+                val n = count.getOrElse(tag) { 0 } + 1
+                count[tag] = n
+                val lang = if (n == 1) tag else "$tag.$n"
                 val sub = dir / "$base.$lang.sub.part"
                 sub.deleteQuietly()
                 totalFile(sub).deleteQuietly()

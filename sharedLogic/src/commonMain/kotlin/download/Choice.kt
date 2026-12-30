@@ -83,8 +83,26 @@ public fun fileExtension(stream: Stream): String {
     return if (stream.kind == StreamKind.AUDIO_ONLY) "m4a" else "mp4"
 }
 
-/** Sidecar subtitles to keep (grill §9): the system language and the original (first listed), human-made before auto. */
-public fun pickSubtitles(subtitles: List<Subtitle>, systemLanguage: String): List<Subtitle> {
-    val ordered = subtitles.sortedBy { it.auto }
-    return listOfNotNull(ordered.firstOrNull { primary(it.language) == primary(systemLanguage) }, ordered.firstOrNull()).distinct()
+/** Which sidecar subtitles a download keeps (docs/downloads.md). */
+public enum class SubtitleKeep { MINE, ALL, CHOSEN }
+
+/** [languages] are the ones the user reads for [SubtitleKeep.MINE] and the picked ones for [SubtitleKeep.CHOSEN]; [original] is the work's language, null when unknown. */
+public data class SubtitleChoice(val keep: SubtitleKeep, val languages: List<String> = emptyList(), val original: String? = null)
+
+/**
+ * The sidecar subtitles to keep, in the order listed. A language keeps what people made of it, and the automatic ones only when they made none.
+ * An unknown original is the language of the first subtitle a person made. [SubtitleKeep.CHOSEN] falls back to the original when no picked language is there.
+ */
+public fun pickSubtitles(subtitles: List<Subtitle>, choice: SubtitleChoice): List<Subtitle> {
+    if (choice.keep == SubtitleKeep.ALL) return subtitles
+    val byLanguage = subtitles.groupBy { primary(it.language) }
+    val kept = byLanguage.mapValues { (_, list) -> list.filterNot { it.auto }.ifEmpty { list.take(1) } }
+    val original = primary(choice.original ?: subtitles.sortedBy { it.auto }.firstOrNull()?.language)
+    val picked = choice.languages.map { primary(it) }.filter { it in kept }
+    val wanted = when {
+        choice.keep == SubtitleKeep.MINE -> picked + original
+        else -> picked.ifEmpty { listOf(original) }
+    }.toSet()
+    val keep = kept.filterKeys { it in wanted }.values.flatten().toSet()
+    return subtitles.filter { it in keep }
 }

@@ -79,4 +79,5 @@
     <string name="settings_words_ai">AI、人工智能、LLM、Ollama、机器翻译</string>
     <string name="settings_words_health">健康 状态 慢 限速 请求 错误 拒绝</string>
     <string name="settings_words_first_steps_hints">提示、帮助、气泡</string>
+    <string name="settings_words_download_subtitles">下载、字幕、语言、离线</string>
 </resources>
