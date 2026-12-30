@@ -210,14 +210,14 @@ Use `rememberSaveable` for user input such as text fields.
 - Check: `script` (conventions.py)
 - Source: https://developer.android.com/develop/ui/compose/state, "Use this API as the recommended way to collect flows on Android apps."
 
-### STATE-08: Collect a `Flow` in shared (`commonMain`) code with `collectAsState()`.
+### STATE-08: Collect a `Flow` in shared (`commonMain`) code with `collectAsStateWithLifecycle()`.
 
 - Scope: `all`; window: `any`
-- Level: `must`
-- Check: `review`
-- Source: https://developer.android.com/develop/ui/compose/state, "Use `collectAsState` for platform-agnostic code instead of `collectAsStateWithLifecycle`, which is Android-only."
+- Level: `should`
+- Check: `script` (conventions.py)
+- Source: https://kotlinlang.org/docs/multiplatform/compose-lifecycle.html, "To use the multiplatform `Lifecycle` implementation, add the following dependency to your `commonMain` source set"
 
-`collectAsStateWithLifecycle` in `commonMain` breaks non-Android targets.
+The dependency is `org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose`, which has the function for every Compose Multiplatform target. The Android page that calls it Android-only (https://developer.android.com/develop/ui/compose/state) describes the Jetpack artifact. Use `collectAsState()` only where no `LifecycleOwner` exists, such as a desktop tray outside any window.
 
 ### STATE-09: Keep composition free of side effects; run them in an effect API.
 

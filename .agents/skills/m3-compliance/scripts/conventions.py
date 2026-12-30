@@ -21,6 +21,7 @@ Each finding carries the rule ID from references/conventions.md:
   STATE-05    `mutableStateOf` / `mutableStateListOf` / `mutableStateMapOf` in a composable
               body outside a `remember` / `rememberSaveable` call
   STATE-07    `.collectAsState(` in an `androidMain` file
+  STATE-08    `.collectAsState(` in a `commonMain` file
 
 Test source sets are skipped. A function with an expression body and no declared
 return type has an undecidable return type; the name checks skip it unless the
@@ -242,9 +243,10 @@ def scan(paths):
             for m in COMMON_BAD_IMPORT.finditer(text):
                 report.add(path, kt.line_of(text, m.start()), "STRUCT-02",
                            f"commonMain imports platform code: `{m.group(0).strip()}`")
-        if sset == "androidMain":
+        if sset in ("androidMain", "commonMain"):
+            rule, where = ("STATE-07", "on Android") if sset == "androidMain" else ("STATE-08", "in shared code")
             for m in re.finditer(r"\.collectAsState\s*(?:<[^()]*?>)?\s*\(", text):
-                report.add(path, kt.line_of(text, m.start()), "STATE-07", "use `collectAsStateWithLifecycle()` on Android")
+                report.add(path, kt.line_of(text, m.start()), rule, f"use `collectAsStateWithLifecycle()` {where}")
         if "Composable" in text:
             for m in FUN.finditer(text):
                 check_function(report, path, text, m)
