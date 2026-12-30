@@ -273,6 +273,7 @@ jobs:
         env:
           TASKS: ${{ needs.checks.outputs.spotless }}
         run: ./gradlew --continue $TASKS
+      # why: static= also names the ABI check of extension-api (affected.sh)
       - name: detekt
         if: ${{ needs.checks.outputs.static != '' }}
         env:

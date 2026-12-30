@@ -97,7 +97,7 @@ docs/a.md" ":architecture:check :desktopApp:check coverageRatchet"
 
 # Files one root task reads: the floors only coverageRatchet, the detekt config only the detekt tasks
 out=$(printf 'settings.gradle.kts\nconfig/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
-[ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=$bl|lint=lint|" ] || { echo "FAIL detekt config and a global file: $out"; failed=1; }
+[ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks :extension-api:checkKotlinAbi|check=$bl|lint=lint|" ] || { echo "FAIL detekt config and a global file: $out"; failed=1; }
 expect "config/coverage/floors.properties" "coverageRatchet"
 expect "config/coverage/floors.properties
 desktopApp/x.kt" ":architecture:check :desktopApp:check coverageRatchet"
@@ -110,7 +110,7 @@ out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affec
 
 # Unconditional --all (push to master, or fallback when dev's base commit is unavailable)
 out=$(sh scripts/ci/affected.sh --all | grep -v -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
-[ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=check coverageRatchet :build-logic:convention:test|lint=lint|" ] || { echo "FAIL --all: $out"; failed=1; }
+[ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks :extension-api:checkKotlinAbi|check=check coverageRatchet :build-logic:convention:test|lint=lint|" ] || { echo "FAIL --all: $out"; failed=1; }
 
 # A path with a space is one path
 expect "docs/a b.md" ""
@@ -128,11 +128,17 @@ rm -rf "$tmp"
 out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v -e '^check=' -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
 [ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=:architecture:detektChecks :desktopApp:detektChecks|lint=|" ] || { echo "FAIL static: $out"; failed=1; }
 out=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | grep -v -e '^check=' -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
-[ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|lint=lint|" ] || { echo "FAIL static all: $out"; failed=1; }
+[ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks :extension-api:checkKotlinAbi|lint=lint|" ] || { echo "FAIL static all: $out"; failed=1; }
 out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
 [ "$out" = "spotless=|static=|check=|lint=|" ] || { echo "FAIL none: $out"; failed=1; }
 out=$(printf 'site/src/pages/index.astro\nsite/package-lock.json\n.github/workflows/site.yml\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
 [ "$out" = "spotless=|static=|check=|lint=|compile=|android=|goldens=|ios=|" ] || { echo "FAIL site: $out"; failed=1; }
+
+# The extension contract's ABI dumps are checked whenever extension-api is touched, the light gate included (#2397)
+out=$(printf 'extension-api/api/jvm/extension-api.api\n' | sh scripts/ci/affected.sh - | sed -n 's/^static=//p')
+case " $out " in *" :extension-api:checkKotlinAbi "*) ;; *) echo "FAIL ABI check: $out"; failed=1 ;; esac
+out=$(printf 'extension-api/build.gradle.kts\nconfig/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | sed -n 's/^static=//p')
+[ "$out" = "detektChecks :build-logic:convention:detektChecks :extension-api:checkKotlinAbi" ] || { echo "FAIL ABI check beside detekt config: $out"; failed=1; }
 
 # Android lint only for the affected modules that have it (the Android library and app conventions)
 out=$(printf 'sharedLogic/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^lint=//p')
@@ -185,7 +191,7 @@ done
 ios() {
     got=$(printf '%s\n' "$1" | sh scripts/ci/affected.sh - | sed -n 's/^ios=//p')
     case $2 in
-        work) want="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64" ;;
+        work) want="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64 :extension-api:checkKotlinAbi" ;;
         detekt) want="-Pios detektIosChecks" ;;
         *) want= ;;
     esac
