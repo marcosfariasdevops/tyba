@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.placeLink
 
 /**
  * The library of a comic or anime app, in one shape for every app whose works go through the mapping step (docs/backup.md). [categories] are in
@@ -22,12 +23,9 @@ internal data class ListPlace(val position: Int, val page: Long) {
     // why: made when they are written and not kept, since a library can have hundreds of thousands
     fun marks(): List<MChapter> = (1..position).map { n ->
         val read = n < position
-        MChapter(url = "$PLACE_LINK$n", read = read, lastPageRead = if (read) 0 else page, chapterNumber = n.toFloat())
+        MChapter(url = placeLink(n), read = read, lastPageRead = if (read) 0 else page, chapterNumber = n.toFloat())
     }
 }
-
-// why: the mark's key; no chapter has such a link, so the mark finds its chapter by number only
-private const val PLACE_LINK = "place|"
 
 /** The library of a Mihon backup, and of one of Aniyomi or Anikku, which add anime to it. */
 internal fun MBackup.toWorks(): WorksBackup {

@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hostAllowed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.linkDomain
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.servedDomains
 
 /** What each link of an import turned out to be, and why the others are nothing here. */
 internal class MappedLinks(private val claims: Map<String, LinkClaim>, private val reasons: Map<String, SkipReason>) {
@@ -29,7 +30,7 @@ internal class LinkMapper(private val extensions: ExtensionDao, private val sour
         val granted = extensions.listGrants().groupBy({ it.extensionId }, { it.domain })
         return extensions.list().sortedBy { it.installedAtMillis }.mapNotNull { e ->
             // why: a bundle that never names resolveUrl cannot implement it, so its runtime need not start
-            e.manifestOrNull()?.let { m -> Candidate(e.id, (m.domains + granted[e.id].orEmpty()).map { it.lowercase().removePrefix("www.") }, resolves = "resolveUrl" in e.code) }
+            e.manifestOrNull()?.let { m -> Candidate(e.id, m.servedDomains(granted[e.id].orEmpty()), resolves = "resolveUrl" in e.code) }
         }
     }
 

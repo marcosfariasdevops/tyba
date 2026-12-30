@@ -85,6 +85,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.telegramModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.RoomToLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.ToLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
@@ -231,6 +233,7 @@ public val repositoryModule: Module get() = module {
     single { FirstFetches(get(BackgroundScope)) }
     single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
+    single<ToLinkRepository> { RoomToLinkRepository(get(), get(Clock), get(), get(), get(), get(DefaultDispatcher)) }
     single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get(), get(), get(), get(), get(), get()) }
     single<ForeignImports> { RoomForeignImports(get(), get(Clock), get(), get(), get(), get(DefaultDispatcher)) }
     single { RefreshState() }

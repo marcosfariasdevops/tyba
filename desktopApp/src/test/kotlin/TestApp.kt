@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.ToLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
@@ -100,6 +101,7 @@ internal fun desktopTestAppModule(
             single<SeriesRepository> { graph.seriesRepository }
             single<PlaylistRepository> { graph.playlistRepository }
             single<TrackingRepository> { graph.tracking }
+            single<ToLinkRepository> { graph.get() }
             single<ArtworkRepository> { graph.artwork }
             single<UpcomingRepository> { graph.get() }
             single<LocalBookRepository> { graph.localBooks }

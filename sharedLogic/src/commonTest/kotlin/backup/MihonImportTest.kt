@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WAITING_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -283,5 +284,45 @@ class MihonImportTest {
         assertEquals(0, r.pendingChapters)
         assertEquals(tracked, l.db.tracked().list().sortedBy { it.seriesId })
         assertEquals(pending, l.db.pendingProgress().list().sortedBy { it.chapterUrl })
+    }
+
+    @Test fun aWorkOfASkippedSourceWaitsForOne() = runTest {
+        val l = graph()
+        val p = l.preview()
+        val skipped = MihonMapping(laterPaused, emptyMap(), l.hosts().baseUrls)
+        val r = l.backup.importMihon(p, skipped)
+        assertEquals(listOf(0, 3, 3), listOf(r.added, r.notImported.size, r.toLink))
+        val alpha = l.db.pendingWorks().listAll().single { it.title == "Alpha" }
+        assertEquals(listOf<Any?>("Mihon", ContentType.COMIC, "https://www.mangasite.test/manga/alpha", "mal:1234", TrackStatus.CURRENT, 80, 2, "Favourites\nReading"), listOf(alpha.app, alpha.type, alpha.link, alpha.externalIds, alpha.status, alpha.score, alpha.progress, alpha.tags))
+        assertEquals(TrackStatus.PAUSED, l.db.pendingWorks().listAll().single { it.title == "Beta" }.status)
+        assertEquals(setOf("/chapter/a1", "/chapter/a2", "/chapter/a3"), l.db.pendingProgress().forWork(WAITING_SOURCE, alpha.id).map { it.chapterUrl }.toSet())
+        assertEquals(listOf("mal"), l.db.trackerRecords().forWork(WAITING_SOURCE, alpha.id).map { it.service })
+        assertEquals(0, l.backup.importMihon(p, skipped).toLink, "the same file again adds nothing")
+        assertEquals(3, l.db.pendingWorks().listAll().size)
+    }
+
+    @Test fun aWorkSavedFromAnotherSourceIsFilledInAndDoesNotWait() = runTest {
+        val l = graph()
+        val p = l.preview()
+        l.db.tracked().upsert(TrackedWork("b.ext", "x", ContentType.COMIC, "Mine", status = TrackStatus.PAUSED, addedAtMillis = 1, updatedAtMillis = 1))
+        l.db.externalIds().put(ExternalId("tracked|b.ext|x", "mal", "1234", ExternalIdOrigin.USER, true, 1))
+        val skipped = MihonMapping(laterPaused, emptyMap(), l.hosts().baseUrls)
+        val r = l.backup.importMihon(p, skipped)
+        assertEquals(listOf(0, 1, 2, 2), listOf(r.added, r.merged, r.notImported.size, r.toLink))
+        assertTrue(l.db.pendingWorks().listAll().none { it.title == "Alpha" })
+        val saved = l.db.tracked().get("b.ext", "x")!!
+        assertEquals(listOf<Any?>("Mine", TrackStatus.PAUSED, 80, 2), listOf(saved.title, saved.status, saved.score, saved.progress))
+        assertEquals(0, l.backup.importMihon(p, skipped).pendingChapters, "the same file again adds nothing")
+        assertEquals(2, l.db.tracked().get("b.ext", "x")!!.progress)
+    }
+
+    @Test fun aSourceMappedLaterTakesItsWorksOffTheList() = runTest {
+        val l = graph()
+        val p = l.preview()
+        l.backup.importMihon(p, MihonMapping(laterPaused, emptyMap()))
+        val r = l.backup.importMihon(p, l.mapping(p, categories = laterPaused))
+        assertEquals(listOf(2, 0), listOf(r.added, r.toLink))
+        assertEquals(listOf("Gamma"), l.db.pendingWorks().listAll().map { it.title })
+        assertTrue(l.db.pendingProgress().list().none { it.source == WAITING_SOURCE })
     }
 }

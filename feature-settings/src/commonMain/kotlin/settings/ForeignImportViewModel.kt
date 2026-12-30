@@ -12,9 +12,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SkipReason
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -44,15 +48,22 @@ data class ForeignImportUiState(
     val canRetry: Boolean get() = waiting + failed > 0
 }
 
+/** How many works wait in Library › To link, and for how many of them an extension has something. */
+data class ToLinkCount(val total: Int = 0, val found: Int = 0)
+
 /**
  * The import of another app's file (docs/backup.md): the picks over the file handed to [start], the import and its report. It lives as long as the
  * page that opened the file, so an import goes on while another section shows, and what waits for a source can be tried again after installing one.
+ * [toLink] is what the report says of the works it had no source for.
  */
-class ForeignImportViewModel(private val imports: ForeignImports) : ViewModel() {
+class ForeignImportViewModel(private val imports: ForeignImports, toLink: Flow<ToLinkCount> = flowOf(ToLinkCount())) : ViewModel() {
     private val state = MutableStateFlow(ForeignImportUiState())
 
     /** What the page and its dialog draw. */
     val uiState: StateFlow<ForeignImportUiState> = state.asStateFlow()
+
+    /** The works that wait for a source, live, since the search for them goes on after the import. */
+    val waitingWorks: StateFlow<ToLinkCount> = toLink.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), ToLinkCount())
 
     private var running: Job? = null
 
@@ -99,5 +110,10 @@ class ForeignImportViewModel(private val imports: ForeignImports) : ViewModel() 
     /** Gives up what still waits. */
     fun forget() {
         state.value = ForeignImportUiState()
+    }
+
+    private companion object {
+        // why: the state keeps running through a configuration change, then stops once nothing reads it
+        const val STOP_AFTER_MILLIS = 5_000L
     }
 }

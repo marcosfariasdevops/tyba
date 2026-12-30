@@ -19,6 +19,7 @@
     <string name="import_card_hint">安装适用于这些网站的扩展，然后重试</string>
     <string name="import_see_report">查看报告</string>
     <string name="import_dismiss">忽略</string>
+    <string name="import_open_to_link">打开“待关联”</string>
     <plurals name="import_imported">
         <item quantity="other">已导入 %1$d</item>
     </plurals>
@@ -63,5 +64,17 @@
     </plurals>
     <plurals name="import_card">
         <item quantity="other">%2$s 文件中有 %1$d 条内容尚未导入</item>
+    </plurals>
+    <plurals name="import_to_link">
+        <item quantity="other">待关联 %1$d</item>
+    </plurals>
+    <plurals name="import_works">
+        <item quantity="other">%1$d 部作品</item>
+    </plurals>
+    <plurals name="import_to_link_waiting">
+        <item quantity="other">%1$d 部作品尚无来源。它们会在媒体库中等待，并保留状态、评分、进度和日期。</item>
+    </plurals>
+    <plurals name="import_to_link_found">
+        <item quantity="other">已在你的扩展中找到 %1$d 部。</item>
     </plurals>
 </resources>

@@ -17,7 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
-import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.seriesVisibility
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine

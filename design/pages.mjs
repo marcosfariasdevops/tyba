@@ -13,6 +13,7 @@ import { player } from "./screens/player.mjs";
 import { sources } from "./screens/sources.mjs";
 import { placeEntries } from "./screens/place-entries.mjs";
 import { suggestions } from "./screens/suggestions.mjs";
+import { toLink } from "./screens/to-link.mjs";
 import { upcoming } from "./screens/upcoming.mjs";
 import { status } from "./screens/status.mjs";
 import { lists } from "./screens/lists.mjs";
@@ -40,6 +41,7 @@ export const pages = [
   ["One work, several sources", sources],
   ["Placing an entry by hand", placeEntries],
   ["Same-work suggestions", suggestions],
+  ["To link", toLink],
   ["Status", status],
   ["Lists", lists],
   ["Missing picks of a saved view", missingPicks],

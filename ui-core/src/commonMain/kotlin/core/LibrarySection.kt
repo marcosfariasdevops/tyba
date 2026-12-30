@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.AddLink
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -37,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_telegram
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.suggestions_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.to_link_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_current
 import org.jetbrains.compose.resources.StringResource
@@ -66,6 +68,9 @@ enum class LibrarySection(val label: StringResource, val icon: ImageVector, val 
 
     /** The works that look like one, to join or keep separate (docs/library.md). */
     SUGGESTIONS(CoreRes.string.suggestions_title, Icons.Outlined.Link),
+
+    /** The imported works that no source here has yet (docs/library.md); it stands with the lists while one waits. */
+    TO_LINK(CoreRes.string.to_link_title, Icons.Outlined.AddLink),
 
     /** The user's own lists of works, or one of them; which one shows is the screen's own state. */
     LISTS(CoreRes.string.library_my_lists, Icons.Outlined.FavoriteBorder),

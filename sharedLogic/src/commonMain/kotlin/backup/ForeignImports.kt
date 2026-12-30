@@ -26,6 +26,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toQueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.NewWaiting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.placeWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.waitingId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -69,6 +72,12 @@ public enum class ForeignKind(internal val targets: Set<UrlKind>) {
     HISTORY(setOf(UrlKind.ITEM)),
     PROGRESS(setOf(UrlKind.ITEM)),
     QUEUE(setOf(UrlKind.ITEM)),
+
+    /** The series and films of the user's lists. */
+    SERIES(emptySet()),
+
+    /** The comics and books of the user's lists. */
+    COMICS(emptySet()),
 }
 
 /** What a picked file turned out to be, from [ForeignImports.open]. */
@@ -106,7 +115,7 @@ public class ForeignPreview internal constructor(public val app: ForeignApp, int
     /** Rows of the file with nothing to go by; no extension changes that. */
     public val unreadable: Int = library.unreadable
 
-    private val waiting: Map<ForeignKind, List<String>> = counts.keys.associateWith { kind ->
+    private val waiting: Map<ForeignKind, List<String>> = (counts.keys - WORK_KINDS).associateWith { kind ->
         library.entries(kind).filter { it.link.claim == null }.mapNotNull { linkDomain(it.link.url) }.filter { it in unserved }
     }
 
@@ -114,8 +123,11 @@ public class ForeignPreview internal constructor(public val app: ForeignApp, int
     public fun needs(kinds: Set<ForeignKind> = counts.keys): List<NeededSource> = neededSources(kinds.flatMap { waiting[it].orEmpty() })
 }
 
-/** How the entries of one kind ended: [imported] are new here, [merged] were here already, and [skipped] are in [ForeignReport.skipped]. */
-public data class KindCount(val imported: Int = 0, val merged: Int = 0, val skipped: Int = 0)
+/**
+ * How the entries of one kind ended: [imported] are new here, [merged] were here already, [skipped] are in [ForeignReport.skipped] and [toLink]
+ * are new in Library › To link.
+ */
+public data class KindCount(val imported: Int = 0, val merged: Int = 0, val skipped: Int = 0, val toLink: Int = 0)
 
 /** Why an entry was not imported. */
 public enum class SkipReason {
@@ -148,6 +160,9 @@ public data class ForeignReport(
 ) {
     /** The sites that need an extension before [skipped] can come in, the one with most entries first. */
     val needs: List<NeededSource> get() = neededSources(skipped.filter { it.reason == SkipReason.NO_SOURCE }.mapNotNull { linkDomain(it.url) })
+
+    /** How many works wait for a source now. */
+    val toLink: Int get() = counts.values.sumOf { it.toLink }
 }
 
 private fun neededSources(hosts: List<String>): List<NeededSource> = hosts.groupingBy { it }.eachCount().map { (host, n) -> NeededSource(host, n) }.sortedByDescending { it.entries }
@@ -178,7 +193,7 @@ internal class RoomForeignImports(
         val library = preview.library
         val picked = preview.counts.keys intersect kinds
         val links = mapper.map(library.links(picked))
-        val skipped = picked.flatMapTo(mutableListOf<SkippedImport>()) { kind ->
+        val skipped = (picked - WORK_KINDS).flatMapTo(mutableListOf<SkippedImport>()) { kind ->
             library.entries(kind).filter { links.claim(it.link, it.targets) == null }.map { SkippedImport(kind, it.title, it.link.url, links.reason(it.link)) }
         }
         val caller = currentCoroutineContext()
@@ -193,6 +208,7 @@ internal class RoomForeignImports(
                         merge.bookmarks(library.bookmarks)
                     }
                     if (ForeignKind.QUEUE in picked) merge.queue(library.queue)
+                    for (kind in picked intersect WORK_KINDS) merge.works(kind, library.works(kind), preview.app.label)
                     merge.history(library, watches = ForeignKind.HISTORY in picked, progress = ForeignKind.PROGRESS in picked)
                     // why: Room would commit what a cancelled caller no longer waits for
                     caller.ensureActive()
@@ -295,6 +311,12 @@ private class ForeignMerge(private val db: TybaDatabase, private val links: Mapp
         val start = (db.queue().maxPosition() ?: -1) + 1
         fresh.forEachIndexed { i, item -> db.queue().insert(item.toQueueEntry(start + i).copy(id = newRowId())) }
         counts[ForeignKind.QUEUE] = KindCount(fresh.size, placed.size - fresh.size)
+    }
+
+    /** Fills in the saved works that have an id of one of [works], and puts the others on the list of works without a source. */
+    suspend fun works(kind: ForeignKind, works: List<ForeignWork>, app: String) {
+        val added = placeWorks(db, works.map { w -> NewWaiting(waitingId(app, kind.name, w.ref), app, w.work.type, w.work.ids, w.link) { w.work } }, now).added
+        counts[kind] = KindCount(merged = works.size - added, toLink = added)
     }
 
     private suspend fun among(playlistId: Long, items: List<PlayItem>): Set<ItemKey> = items.groupBy({ it.source }, { it.itemId }).flatMap { (source, ids) ->

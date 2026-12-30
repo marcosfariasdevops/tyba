@@ -19,6 +19,7 @@
     <string name="import_card_hint">Instale uma extensão para os sites e tente de novo</string>
     <string name="import_see_report">Ver o relatório</string>
     <string name="import_dismiss">Dispensar</string>
+    <string name="import_open_to_link">Abrir A vincular</string>
     <plurals name="import_imported">
         <item quantity="one">%1$d importado</item>
         <item quantity="other">%1$d importados</item>
@@ -78,5 +79,21 @@
     <plurals name="import_card">
         <item quantity="one">%1$d entrada do arquivo do %2$s ainda não entrou</item>
         <item quantity="other">%1$d entradas do arquivo do %2$s ainda não entraram</item>
+    </plurals>
+    <plurals name="import_to_link">
+        <item quantity="one">%1$d a vincular</item>
+        <item quantity="other">%1$d a vincular</item>
+    </plurals>
+    <plurals name="import_works">
+        <item quantity="one">%1$d obra</item>
+        <item quantity="other">%1$d obras</item>
+    </plurals>
+    <plurals name="import_to_link_waiting">
+        <item quantity="one">%1$d obra ainda não tem fonte. Ela espera na Biblioteca, com o status, a nota, o progresso e as datas.</item>
+        <item quantity="other">%1$d obras ainda não têm fonte. Elas esperam na Biblioteca, com o status, a nota, o progresso e as datas.</item>
+    </plurals>
+    <plurals name="import_to_link_found">
+        <item quantity="one">%1$d foi encontrada nas suas extensões.</item>
+        <item quantity="other">%1$d foram encontradas nas suas extensões.</item>
     </plurals>
 </resources>

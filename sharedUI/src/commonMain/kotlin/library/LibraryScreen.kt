@@ -17,6 +17,7 @@ import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -131,12 +132,16 @@ internal fun LibraryScreen(
     viewModel: LibraryViewModel = koinViewModel(),
     tracking: TrackingViewModel = koinViewModel(),
     suggestions: SuggestionsViewModel = koinViewModel(),
+    toLink: ToLinkViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val collection by tracking.uiState.collectAsStateWithLifecycle()
     val kept by viewModel.counts.collectAsStateWithLifecycle()
     val waiting by suggestions.uiState.collectAsStateWithLifecycle()
-    val counts = remember(kept, waiting.total) { kept.copy(suggestions = waiting.total) }
+    // why: the number alone, so an answer of a running search draws nothing here
+    val unlinkedState = toLink.uiState.collectAsStateWithLifecycle()
+    val unlinked by remember(unlinkedState) { derivedStateOf { unlinkedState.value.total } }
+    val counts = remember(kept, waiting.total, unlinked) { kept.copy(suggestions = waiting.total, toLink = unlinked) }
     val gate = LocalContentGate.current
     val visible = remember(collection, gate) { collection.shown(gate) }
     val tracked = visible.rows.orEmpty()
@@ -237,6 +242,8 @@ internal fun LibraryScreen(
                         }
 
                         LibrarySection.SUGGESTIONS -> SuggestionsScreen(width, bar)
+
+                        LibrarySection.TO_LINK -> ToLinkScreen(width, bar)
 
                         LibrarySection.QUEUE -> QueueScreen(onPlay, onShowPlayer, width, bar)
 

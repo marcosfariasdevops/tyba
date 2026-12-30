@@ -74,6 +74,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.ToLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
@@ -367,6 +368,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<SeriesRepository> { graph.seriesRepository }
     single<PlaylistRepository> { graph.playlistRepository }
     single<TrackingRepository> { graph.tracking }
+    single<ToLinkRepository> { graph.get() }
     single<ArtworkRepository> { graph.artwork }
     single<UpcomingRepository> { graph.get() }
     single<LocalBookRepository> { graph.localBooks }

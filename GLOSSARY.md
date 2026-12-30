@@ -12,6 +12,10 @@ _Avoid_: shelf item, list entry
 A series, comic or book in the library with every source that has it (ADR 0030). One medium: a series and its comic are two works.
 _Avoid_: title, merged series, media link (which joins what is not one work)
 
+**Waiting work**:
+A work an import brought that no source here has. It stands in Library › To link and is no tracked work until it is linked to a series (docs/library.md).
+_Avoid_: pending work (outside the table's name), unmatched entry
+
 **Home source**:
 The source whose key names a work: what is saved of the work is kept under it. Removing it hands that to the next source. Not the preferred source, which plays the entries.
 _Avoid_: main source, primary source

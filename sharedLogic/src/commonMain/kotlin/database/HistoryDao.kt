@@ -167,6 +167,10 @@ public interface HistoryDao {
     )
     public suspend fun marksOfWork(homeSource: String, homeSeriesId: String): List<HistoryMark>
 
+    /** The finished entries of every source of the work that the series is a source of. */
+    @Query("SELECT h.source, h.itemId, h.episode, h.title, h.finished FROM $WORK_SERIES w CROSS JOIN history h ON h.source = w.source AND h.finished = 1 AND json_extract(h.episode, '$.seriesId') = w.seriesId")
+    public suspend fun finishedOfAnySource(source: String, seriesId: String): List<HistoryMark>
+
     /** The chapters read or begun of every comic. */
     @Query("SELECT source, itemId, episode, title, url, positionMillis, finished FROM history WHERE type = 'COMIC' AND episode IS NOT NULL AND (finished = 1 OR positionMillis > 0)")
     public suspend fun readChapters(): List<ReadChapter>

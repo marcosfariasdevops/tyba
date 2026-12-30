@@ -8,19 +8,14 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
@@ -42,14 +37,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.NewWaiting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.placeWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.takeOffList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.recountImported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.saveImported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.finishedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.flattenWorks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.movedTo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -348,20 +343,18 @@ internal class RoomBackupRepository(
         val installed = db.extensions().list().associateBy { it.id }
         val sourceNames = preview.sources.associate { it.id to it.name }
         val zone = systemTimeZone()
-        val notImported = mutableListOf<NotImported>()
+        val now = clock()
+        val left = mutableListOf<Pair<NewWaiting, NotImported>>()
         val resolved = mutableListOf<ResolvedWork>()
         for (work in preview.backup.works) {
             val m = work.entry
             val name = sourceNames[m.source] ?: "Source ${m.source}"
             val ext = mapping.sources[m.source]?.let { installed[it] }
-            if (ext == null) {
-                notImported += NotImported(m.displayTitle(), name, NotImportedReason.NO_SOURCE)
-                continue
-            }
-            val domain = runCatching { ext.parsedManifest().domains.firstOrNull() }.getOrNull()
-            val base = mapping.baseUrls[m.source] ?: domain?.let { "https://$it" }
-            val link = if (base == null && !(m.url.startsWith("http://") || m.url.startsWith("https://"))) null else absoluteLink(base.orEmpty(), m.url)
-            val id = if (link == null || "resolveUrl" !in ext.code) {
+            val domain = ext?.let { runCatching { it.parsedManifest().domains.firstOrNull() }.getOrNull() }
+            // why: a skipped source has no extension to name its site, so its works are known by the address of one of them, if any has a whole one
+            val base = mapping.baseUrls[m.source] ?: domain?.let { "https://$it" } ?: preview.links[m.source]?.takeIf { ext == null }?.let(::siteOf)
+            val link = if (base == null && webAddress(m.url) == null) null else absoluteLink(base.orEmpty(), m.url)
+            val id = if (link == null || ext == null || "resolveUrl" !in ext.code) {
                 null
             } else {
                 // why: user-triggered (an import); a source that cannot resolve the link leaves the entry unmatched, whatever it throws
@@ -369,94 +362,30 @@ internal class RoomBackupRepository(
                     sourceCalls.callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
                 }.getOrNull()
             }
-            if (id == null || link == null) {
-                notImported += NotImported(m.displayTitle(), name, NotImportedReason.NOT_RECOGNISED)
-                continue
+            if (id == null || link == null || ext == null) {
+                val waiting = NewWaiting(preview.waitingIdOf(work), preview.app.label, work.type, work.catalogueIds(), link) { work.imported(preview, mapping, "", zone, now) }
+                left += waiting to NotImported(m.displayTitle(), name, if (ext == null) NotImportedReason.NO_SOURCE else NotImportedReason.NOT_RECOGNISED)
+            } else {
+                resolved += ResolvedWork(ext.id, id, link, work)
             }
-            resolved += ResolvedWork(ext.id, id, link, work)
         }
 
-        val now = clock()
         var added = 0
         var merged = 0
         var pendingChapters = 0
-        db.useWriterConnection { tx ->
+        val placed = db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val written = mutableListOf<TrackedWork>()
-                for (w in resolved) {
-                    val m = w.work.entry
-                    val chapters = w.work.chapters
-                    val inCategories = preview.categories.filter { it.order in w.work.categories }
-                    val status = inCategories.firstNotNullOfOrNull { (mapping.categories[it.order] as? CategoryTarget.Status)?.status }
-                        ?: m.tracking.firstNotNullOfOrNull { trackerStatus(it.syncId, it.status) }
-                        ?: if (chapters.any { it.read }) TrackStatus.CURRENT else TrackStatus.PLANNED
-                    val tags = inCategories.mapNotNull { (mapping.categories[it.order] as? CategoryTarget.Tag)?.name?.trim()?.takeIf(String::isNotEmpty) }
-                    val score = m.tracking.firstNotNullOfOrNull { trackerScore(it.syncId, it.score) }
-                    val started = m.tracking.firstNotNullOfOrNull { trackerDate(it.startedReadingDate, zone) }
-                    val finished = m.tracking.firstNotNullOfOrNull { trackerDate(it.finishedReadingDate, zone) }
-                    val home = db.workSources().homeKey(w.source, w.seriesId)
-                    val old = db.tracked().get(home.source, home.seriesId)
-                    val row = if (old == null) {
-                        added++
-                        TrackedWork(
-                            w.source, w.seriesId, w.work.type, m.displayTitle(), w.link, m.thumbnailUrl, status, score,
-                            startedOn = started, finishedOn = finished, addedAtMillis = if (m.dateAdded > 0) m.dateAdded else now, updatedAtMillis = now,
-                        ).let { new -> db.workSources().get(home.source, home.seriesId)?.let(new::movedTo) ?: new }.withTags(tags.distinct().sortedBy { it.lowercase() })
-                    } else {
-                        merged++
-                        val next = old.withTags((old.tagList + tags).distinct().sortedBy { it.lowercase() })
-                            .copy(score = old.score ?: score, startedOn = old.startedOn ?: started, finishedOn = old.finishedOn ?: finished)
-                        if (next != old) next.copy(updatedAtMillis = now) else old
-                    }
-                    db.tracked().upsert(row)
-                    written += row
-
-                    val pending = chapters.filter { (it.read || it.lastPageRead > 0) && it.url.isNotBlank() }.map { c ->
-                        PendingProgress(
-                            w.source,
-                            w.seriesId,
-                            chapterPath(c.url),
-                            c.chapterNumber.takeIf { it >= 0 }?.toDouble(),
-                            c.name,
-                            finished = c.read,
-                            page = if (c.read) 0 else c.lastPageRead.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(),
-                            addedAtMillis = now,
-                        )
-                    }
-                    pendingChapters += db.pendingProgress().insertIgnore(pending).count { it != -1L }
-
-                    val key = LocalKeys.tracked(home.source, home.seriesId)
-                    for (t in m.tracking) {
-                        val scheme = trackerScheme(t.syncId)
-                        val remote = t.remoteId
-                        if (scheme != null && remote != null && db.externalIds().get(key, scheme) == null) {
-                            db.externalIds().put(ExternalId(key, scheme, remote, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = now))
-                        }
-                    }
-                    // why: a record of another title than the one the work is linked to would be sent to that one
-                    val atHome = home == WorkKey(w.source, w.seriesId)
-                    val linked = db.externalIds().of(key).associate { it.scheme to it.id }
-                    val records = m.tracking.filter { t -> atHome || linked[trackerService(t.syncId)].let { it == null || it == t.remoteId } }
-                    db.trackerRecords().upsertAll(
-                        records.map { t ->
-                            TrackerRecord(
-                                home.source, home.seriesId, trackerService(t.syncId), t.remoteId.orEmpty(), t.libraryId.takeIf { it > 0 }, t.title, t.trackingUrl,
-                                t.status, t.score.takeIf { it.isFinite() }?.toDouble() ?: 0.0, t.lastChapterRead.toDouble(), t.totalChapters,
-                                trackerDate(t.startedReadingDate, zone), trackerDate(t.finishedReadingDate, zone), now,
-                            )
-                        },
-                    )
+                // why: made when they are written and not kept, since a library can have hundreds of thousands of chapters
+                val written = resolved.map { w ->
+                    val saved = saveImported(db, WorkKey(w.source, w.seriesId), w.work.imported(preview, mapping, w.link, zone, now), now)
+                    if (saved.old == null) added++ else merged++
+                    pendingChapters += saved.marks.size
+                    saved.row
                 }
-                // why: one grouped count per source instead of a history scan per work
-                val joined = db.workSources().links().map { WorkKey(it.homeSource, it.homeSeriesId) }.toSet()
-                for (source in written.map { it.source }.distinct()) {
-                    val counts = db.tracked().finishedEntriesBySeries(source).associate { it.seriesId to it.n }
-                    for (row in written.filter { it.source == source }) {
-                        val work = WorkKey(source, row.seriesId)
-                        val progress = if (work in joined) finishedEntries(db, work) else counts[row.seriesId] ?: 0
-                        if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress))
-                    }
-                }
+                recountImported(db, written)
+                // why: a source mapped now may be the one a work of an earlier import waits for
+                takeOffList(db, resolved.map { preview.waitingIdOf(it.work) })
+                placeWorks(db, left.map { (waiting, _) -> waiting }, now)
             }
         }
 
@@ -474,6 +403,7 @@ internal class RoomBackupRepository(
         } else {
             0
         }
-        return MihonImportResult(added, merged, followed, pendingChapters, notImported)
+        val notImported = left.filter { (waiting, _) -> waiting.id !in placed.filled }.map { (_, why) -> why }
+        return MihonImportResult(added, merged + placed.filled.size, followed, pendingChapters + placed.marks, notImported, placed.added)
     }
 }
