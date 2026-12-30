@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -45,7 +45,10 @@ class ForeignImportScreenTest : UiTest() {
         setContent {
             TestHost(graph, shell = testShell(expanded = true)) {
                 val imports = rememberFileImports(model) { reports += it }
-                LaunchedEffect(Unit) { imports.open(name) { content.encodeToByteArray() } }
+                DisposableEffect(Unit) {
+                    imports.open(name) { content.encodeToByteArray() }
+                    onDispose {}
+                }
                 ForeignImportScreen(imports, onFindExtensions = { extensionsAsked++ }, viewModel = remember { ForeignImportViewModel(scripted) })
             }
         }
