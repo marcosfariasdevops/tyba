@@ -31,6 +31,8 @@ Read the pages each time rather than rely on memory; guidance and tested version
 | Code conventions | naming and platform suffixes, very large files, public surface, KDoc on `extension-api`, suppressions without `why:` | [coding conventions](https://kotlinlang.org/docs/coding-conventions.html), [API guidelines](https://kotlinlang.org/docs/api-guidelines-introduction.html) |
 | Compose and architecture | screens reading repositories, ViewModels passed down, work in composition scope, `modifier`, previews | [architecture recommendations](https://developer.android.com/topic/architecture/recommendations), [state hoisting](https://developer.android.com/develop/ui/compose/state-hoisting), `m3-compliance` |
 
+For structure, also run `sh scripts/dev/feature-modules.sh` and read it against [when a feature moves out](../../../docs/build-performance.md#feature-modules). It only warns: tell the person which packages meet the rule, and leave the decision to them.
+
 A documented deviation (an ADR or a topic doc) is not a finding. One agent per area may run in parallel for a full audit; a release audit of a small diff needs none.
 
 ## Report
