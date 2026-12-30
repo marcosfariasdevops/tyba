@@ -22,9 +22,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.FilmRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -38,7 +38,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** docs/library.md: a film in Library plays from its card, is edited from its menu and stays under the content gate. */
+/** docs/library.md: a film in Library opens its page from its card, is edited from its menu and stays under the content gate. */
 @OptIn(ExperimentalTestApi::class)
 class FilmsScreenTest : UiTest() {
     // why: the width a dialog with a text field is tested at has room for both panes on some hosts, where All is open from the start
@@ -69,14 +69,15 @@ class FilmsScreenTest : UiTest() {
 
     private fun ComposeUiTest.click(text: String) = onAllNodes(hasText(text) and hasClickAction()).onLast().performClick()
 
-    @Test fun aTapOnAFilmPlaysItAndOpensNoPage() = runComposeUiTest(1300, 900) {
+    @Test fun aTapOnAFilmOpensItsPageAndPlaysNothing() = runComposeUiTest(1300, 900) {
         val stack = NavState()
         val played = mutableListOf<PlayItem>()
         open(library(), stack = stack) { played += it }
         onNode(card("Lantern")).performClick()
-        waitUntil(timeoutMillis = 10_000) { played.isNotEmpty() }
-        assertEquals(listOf("b" to "https://x.test/b"), played.map { it.itemId to it.url })
-        assertTrue(stack.shown.none { it is SeriesRoute })
+        waitUntil(timeoutMillis = 10_000) { stack.shown.any { it is FilmRoute } }
+        val route = stack.shown.filterIsInstance<FilmRoute>().single()
+        assertEquals(listOf("x", "b", "Lantern", "https://x.test/b"), listOf(route.source, route.itemId, route.title, route.url))
+        assertTrue(played.isEmpty())
     }
 
     @Test fun anAdultFilmIsNeitherInTheLibraryNorInMyLists() {

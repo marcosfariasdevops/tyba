@@ -452,7 +452,7 @@ internal fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, fallba
 private const val SKELETON_CARDS = 8
 
 /** The place of a [shape] card [width] wide in a shelf's row, half a [gap] on each side of it. */
-private fun shelfCell(width: Dp, shape: CardShape, gap: Dp) = JustifiedCell(width, width / shape.aspect, gap / 2, 0f, 1f)
+internal fun shelfCell(width: Dp, shape: CardShape, gap: Dp) = JustifiedCell(width, width / shape.aspect, gap / 2, 0f, 1f)
 
 /** A shelf in list form: the first [LIST_SHELF_ROWS] rows of the Browse list layout, loading rows while the feed is empty. */
 @Composable

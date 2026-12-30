@@ -1,16 +1,20 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
@@ -21,8 +25,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -58,6 +64,29 @@ class CardBadgesTest : UiTest() {
         setContent { TestHost(testGraph()) { MediaRow(MediaItemUi(film), NoMenu, {}, kindBadge = false) } }
         onNodeWithText("Film", useUnmergedTree = true).assertDoesNotExist()
         onNode(hasContentDescription("Harbor lights, 1 h 29 min, Film")).assertExists()
+    }
+
+    @Test fun aTapOnTheYearOfAFilmOpensTheFilmAndNotWhoMadeIt() = runComposeUiTest {
+        val stack = NavState()
+        var tapped = 0
+        val made = film.copy(creatorId = "c", creatorName = "Dockside")
+        setContent {
+            TestHost(testGraph(), shell = testShell(stack = stack)) {
+                Column(Modifier.width(176.dp)) {
+                    MediaCard(MediaItemUi(made), NoMenu, { tapped++ }, Modifier.testTag("year"), meta = "2022")
+                    MediaCard(MediaItemUi(made), NoMenu, { tapped++ }, Modifier.testTag("maker"), meta = "Dockside")
+                }
+            }
+        }
+        // why: the line under the title is the last of the card
+        onNodeWithTag("year").performTouchInput { click(Offset(24.dp.toPx(), height - 14.dp.toPx())) }
+        waitForIdle()
+        assertEquals(1, tapped)
+        assertTrue(stack.channels.isEmpty())
+        onNodeWithTag("maker").performTouchInput { click(Offset(24.dp.toPx(), height - 14.dp.toPx())) }
+        waitForIdle()
+        assertEquals(1, tapped)
+        assertEquals(listOf("c"), stack.channels.map { it.creatorId })
     }
 
     @Test fun aLiveSaysSoWhereALengthWouldBe() = runComposeUiTest {

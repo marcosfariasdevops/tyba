@@ -17,7 +17,7 @@ The source whose key names a work: what is saved of the work is kept under it. R
 _Avoid_: main source, primary source
 
 **Film**:
-A video of no series that the user saved to the library; its only entry is itself, and it has no page.
+A video of no series, marked as a whole work by its source or saved to the library by the user; its only entry is itself, and its page plays it.
 _Avoid_: movie, standalone video
 
 **Tracking tag**:

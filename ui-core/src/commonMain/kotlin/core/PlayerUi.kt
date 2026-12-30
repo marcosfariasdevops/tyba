@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.opensFilmPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.UnplayableSink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
@@ -60,6 +61,9 @@ class PlayerUi(internal val watch: WatchTogether, val controller: PlayerControll
     /** Shows a series' page; the app wires it to its navigation, which a [PlayerUi] does not know. */
     var showSeries: (Opening.SeriesPage) -> Unit = {}
 
+    /** Shows a film's page; wired as [showSeries] is. */
+    var showFilm: (PlayItem) -> Unit = {}
+
     /** The last entry an open was refused for because its source lists it unavailable; the app tells why and clears it. */
     var blocked: PlayItem? by mutableStateOf(null)
     init {
@@ -94,6 +98,9 @@ class PlayerUi(internal val watch: WatchTogether, val controller: PlayerControll
             Opening.Unavailable -> blocked = item
         }
     }
+
+    /** What a tap on the card of [item] does: a film its source marked as a whole work shows its page, from which it plays, and anything else opens as [open] says. */
+    fun openCard(item: PlayItem) = if (item.opensFilmPage) showFilm(item) else open(item)
 
     /** Shows what plays over the app; a clip leaves its viewer for it and is then as anything else that plays. */
     fun expand() {

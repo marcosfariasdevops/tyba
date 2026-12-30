@@ -259,13 +259,13 @@ internal fun rememberSavedText(work: TrackedWork, info: WorkInfo, blurred: Boole
     return rememberWorkText(work.source, item ?: work.seriesId, work.title, info, visible = !blurred, kind = if (item == null) TextVariantKind.SERIES else TextVariantKind.ITEM)
 }
 
-/** What the card of a film does where a series opens its page: plays it, and opens its library editor. */
-internal class FilmCardEvents(val onPlay: () -> Unit, val onEdit: () -> Unit)
+/** What the card of a film does: opens its page, and its library editor, which a series has on its page alone. */
+internal class FilmCardEvents(val onOpen: () -> Unit, val onEdit: () -> Unit)
 
 /**
  * A saved work in the grid (docs/ui.md): its cover with the score and one signal of its status, its title, and a line with what the cover does not say and, for a work of several, its number of [sources]. A tap opens the work;
  * the menu, also on a right click, moves it to another status and picks its lists ([onLists]). [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
- * Its status words are those of a list of [listType], null being a mixed one. A film has no page, so [film] says what its tap and its editor do.
+ * Its status words are those of a list of [listType], null being a mixed one. For a film, [film] says what its tap and its editor do.
  * [info] is what the history of translations keeps of the work.
  */
 @Composable
@@ -310,7 +310,7 @@ internal fun TrackedCard(w: TrackedWork, listType: ContentType?, last: HistoryEn
     ContextMenuBox(statuses, Modifier.padding(bottom = Spacing.lg)) { right ->
         // why: the card has no clip, which would cut the menu button's target; its state layer is a node of its own
         Box(
-            right.testTag("tracked-card").clickable(interaction, null) { if (film == null) nav.openSeries(w.route()) else film.onPlay() }.semantics(mergeDescendants = true) {
+            right.testTag("tracked-card").clickable(interaction, null) { if (film == null) nav.openSeries(w.route()) else film.onOpen() }.semantics(mergeDescendants = true) {
                 contentDescription = label
                 stateDescription = state
             },

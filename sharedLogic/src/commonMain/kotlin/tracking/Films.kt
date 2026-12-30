@@ -25,7 +25,7 @@ public fun filmId(itemId: String): String = FILM_PREFIX + itemId
 /** A video of no series, which can be a work of the library by itself. A torrent's files are the entries of the torrent, and a live has no end. */
 public val PlayItem.isFilm: Boolean get() = type == ContentType.VIDEO && entry == null && kind != ItemKind.SERIES && source != TORRENT_SOURCE
 
-/** This work is a film: one video, with no page of its own. */
+/** This work is a film: one video. */
 public val TrackedWork.isFilm: Boolean get() = filmItemId != null
 
 /** The id of the video this work is; null for a series. */
