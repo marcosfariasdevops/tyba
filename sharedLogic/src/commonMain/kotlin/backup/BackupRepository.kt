@@ -379,15 +379,15 @@ internal class RoomBackupRepository(
             tx.immediateTransaction {
                 // why: made when they are written and not kept, since a library can have hundreds of thousands of chapters
                 val written = resolved.map { w ->
-                    val saved = db.saveImported(WorkKey(w.source, w.seriesId), w.work.imported(preview, mapping, w.link, zone, now), now)
+                    val saved = saveImported(db, WorkKey(w.source, w.seriesId), w.work.imported(preview, mapping, w.link, zone, now), now)
                     if (saved.old == null) added++ else merged++
                     pendingChapters += saved.marks.size
                     saved.row
                 }
-                db.recountImported(written)
+                recountImported(db, written)
                 // why: a source mapped now may be the one a work of an earlier import waits for
-                db.takeOffList(resolved.map { preview.waitingIdOf(it.work) })
-                toLink = db.addWaiting(waiting, now)
+                takeOffList(db, resolved.map { preview.waitingIdOf(it.work) })
+                toLink = addWaiting(db, waiting, now)
             }
         }
 

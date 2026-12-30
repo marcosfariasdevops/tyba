@@ -35,7 +35,7 @@ internal class NewWaiting(val id: String, val app: String, val link: String?, va
  * Puts [works] on the list, in the caller's transaction, and returns how many are new there. One that waits already, by its id or by an id in a
  * catalogue that both have, keeps what it has and is filled in with what it lacks.
  */
-internal suspend fun TybaDatabase.addWaiting(works: List<NewWaiting>, now: Long): Int {
+internal suspend fun addWaiting(db: TybaDatabase, works: List<NewWaiting>, now: Long): Int {
     val byId = HashMap<String, PendingWork>()
     val byRef = HashMap<Pair<Boolean, ExternalRef>, String>()
 
@@ -46,7 +46,7 @@ internal suspend fun TybaDatabase.addWaiting(works: List<NewWaiting>, now: Long)
         byId[row.id] = row
         row.keys().forEach { byRef.getOrPut(it) { row.id } }
     }
-    pendingWorks().listAll().forEach(::keep)
+    db.pendingWorks().listAll().forEach(::keep)
     val here = byId.toMap()
     for (new in works) {
         val work = new.read()
@@ -54,10 +54,10 @@ internal suspend fun TybaDatabase.addWaiting(works: List<NewWaiting>, now: Long)
         val old = byId[new.id] ?: row.keys().firstNotNullOfOrNull { byRef[it] }?.let(byId::get)
         val next = old?.filledFrom(row) ?: row
         keep(if (old != null && next != old) next.copy(updatedAtMillis = now) else next)
-        pendingProgress().insertIgnore(work.marks.map { it.copy(source = WAITING_SOURCE, seriesId = next.id) })
-        trackerRecords().upsertAll(work.records.map { it.copy(source = WAITING_SOURCE, seriesId = next.id) })
+        db.pendingProgress().insertIgnore(work.marks.map { it.copy(source = WAITING_SOURCE, seriesId = next.id) })
+        db.trackerRecords().upsertAll(work.records.map { it.copy(source = WAITING_SOURCE, seriesId = next.id) })
     }
-    byId.values.filter { it != here[it.id] }.chunked(SAVEPOINT_ROWS).forEach { pendingWorks().upsertAll(it) }
+    byId.values.filter { it != here[it.id] }.chunked(SAVEPOINT_ROWS).forEach { db.pendingWorks().upsertAll(it) }
     return byId.size - here.size
 }
 
@@ -78,28 +78,28 @@ private fun PendingWork.filledFrom(other: PendingWork) = copy(
 )
 
 /** Everything kept of the works [ids]; those not on the list are left out. */
-internal suspend fun TybaDatabase.waitingRows(ids: Collection<String>): List<WaitingRows> = ids.chunked(SAVEPOINT_ROWS).flatMap { chunk ->
-    val finds = pendingFinds().ofWorks(chunk).groupBy { it.workId }
-    pendingWorks().among(chunk).map { WaitingRows(it, pendingProgress().forWork(WAITING_SOURCE, it.id), trackerRecords().forWork(WAITING_SOURCE, it.id), finds[it.id].orEmpty()) }
+internal suspend fun waitingRows(db: TybaDatabase, ids: Collection<String>): List<WaitingRows> = ids.chunked(SAVEPOINT_ROWS).flatMap { chunk ->
+    val finds = db.pendingFinds().ofWorks(chunk).groupBy { it.workId }
+    db.pendingWorks().among(chunk).map { WaitingRows(it, db.pendingProgress().forWork(WAITING_SOURCE, it.id), db.trackerRecords().forWork(WAITING_SOURCE, it.id), finds[it.id].orEmpty()) }
 }
 
-internal suspend fun TybaDatabase.takeOffList(ids: Collection<String>) {
+internal suspend fun takeOffList(db: TybaDatabase, ids: Collection<String>) {
     for (id in ids) {
-        pendingProgress().deleteForWork(WAITING_SOURCE, id)
-        trackerRecords().deleteForWork(WAITING_SOURCE, id)
+        db.pendingProgress().deleteForWork(WAITING_SOURCE, id)
+        db.trackerRecords().deleteForWork(WAITING_SOURCE, id)
     }
     ids.chunked(SAVEPOINT_ROWS).forEach { chunk ->
-        pendingFinds().deleteForWorks(chunk)
-        pendingWorks().delete(chunk)
+        db.pendingFinds().deleteForWorks(chunk)
+        db.pendingWorks().delete(chunk)
     }
 }
 
-internal suspend fun TybaDatabase.putBackOnList(rows: List<WaitingRows>) {
-    pendingWorks().upsertAll(rows.map { it.work })
+internal suspend fun putBackOnList(db: TybaDatabase, rows: List<WaitingRows>) {
+    db.pendingWorks().upsertAll(rows.map { it.work })
     for (row in rows) {
-        pendingProgress().insertAll(row.marks)
-        trackerRecords().upsertAll(row.records)
-        pendingFinds().insertAll(row.finds)
+        db.pendingProgress().insertAll(row.marks)
+        db.trackerRecords().upsertAll(row.records)
+        db.pendingFinds().insertAll(row.finds)
     }
 }
 

@@ -46,47 +46,47 @@ internal class SavedImport(val row: TrackedWork, val old: TrackedWork?, val mark
  * Saves [work] as the series [key], in the caller's transaction. A series saved already keeps what it has: only its tags are added to, and a
  * score or a date it lacks filled. The caller ends with [recountImported], since the marks count as progress.
  */
-internal suspend fun TybaDatabase.saveImported(key: WorkKey, work: ImportedWork, now: Long): SavedImport {
-    val home = workSources().homeKey(key.source, key.seriesId)
-    val old = tracked().get(home.source, home.seriesId)
+internal suspend fun saveImported(db: TybaDatabase, key: WorkKey, work: ImportedWork, now: Long): SavedImport {
+    val home = db.workSources().homeKey(key.source, key.seriesId)
+    val old = db.tracked().get(home.source, home.seriesId)
     val row = if (old == null) {
         TrackedWork(
             key.source, key.seriesId, work.type, work.title, work.url, work.poster, work.status, work.score, total = work.total, repeats = work.repeats,
             startedOn = work.startedOn, finishedOn = work.finishedOn, notes = work.notes, addedAtMillis = work.addedAtMillis, updatedAtMillis = now,
-        ).let { new -> workSources().get(home.source, home.seriesId)?.let(new::movedTo) ?: new }.withTags(work.tags.distinct().sortedBy { it.lowercase() })
+        ).let { new -> db.workSources().get(home.source, home.seriesId)?.let(new::movedTo) ?: new }.withTags(work.tags.distinct().sortedBy { it.lowercase() })
     } else {
         val next = old.withTags((old.tagList + work.tags).distinct().sortedBy { it.lowercase() })
             .copy(score = old.score ?: work.score, startedOn = old.startedOn ?: work.startedOn, finishedOn = old.finishedOn ?: work.finishedOn)
         if (next != old) next.copy(updatedAtMillis = now) else old
     }
-    tracked().upsert(row)
+    db.tracked().upsert(row)
 
     val marks = work.marks.map { it.copy(source = key.source, seriesId = key.seriesId) }
-    val written = pendingProgress().insertIgnore(marks)
+    val written = db.pendingProgress().insertIgnore(marks)
 
     val localKey = LocalKeys.tracked(home.source, home.seriesId)
-    val linked = externalIds().of(localKey).associate { it.scheme to it.id }
+    val linked = db.externalIds().of(localKey).associate { it.scheme to it.id }
     val ids = work.ids.filterKeys { it !in linked }.map { (scheme, id) -> ExternalId(localKey, scheme, id, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = now) }
-    ids.forEach { externalIds().put(it) }
+    ids.forEach { db.externalIds().put(it) }
 
     // why: a record of another title than the one the work is linked to would be sent to that one
     val known = linked + ids.associate { it.scheme to it.id }
     val records = work.records.filter { r -> home == key || known[r.service].let { it == null || it == r.remoteId } }.map { it.copy(source = home.source, seriesId = home.seriesId, updatedAtMillis = now) }
-    val oldRecords = trackerRecords().forWork(home.source, home.seriesId)
-    trackerRecords().upsertAll(records)
+    val oldRecords = db.trackerRecords().forWork(home.source, home.seriesId)
+    db.trackerRecords().upsertAll(records)
     return SavedImport(row, old, marks.filterIndexed { i, _ -> written[i] != NOT_WRITTEN }, ids, oldRecords, records)
 }
 
 /** Counts the finished entries of [written] again, now that all their marks are, and returns each work once, as it is then. */
-internal suspend fun TybaDatabase.recountImported(written: List<TrackedWork>): List<TrackedWork> {
+internal suspend fun recountImported(db: TybaDatabase, written: List<TrackedWork>): List<TrackedWork> {
     val rows = written.associateBy { WorkKey(it.source, it.seriesId) }.values
     // why: one grouped count per source instead of a history scan per work
-    val joined = workSources().links().map { WorkKey(it.homeSource, it.homeSeriesId) }.toSet()
-    val counts = rows.map { it.source }.distinct().associateWith { source -> tracked().finishedEntriesBySeries(source).associate { it.seriesId to it.n } }
+    val joined = db.workSources().links().map { WorkKey(it.homeSource, it.homeSeriesId) }.toSet()
+    val counts = rows.map { it.source }.distinct().associateWith { source -> db.tracked().finishedEntriesBySeries(source).associate { it.seriesId to it.n } }
     return rows.map { row ->
         val work = WorkKey(row.source, row.seriesId)
-        val progress = if (work in joined) finishedEntries(this, work) else counts.getValue(row.source)[row.seriesId] ?: 0
-        if (progress == row.progress) row else row.copy(progress = progress).also { tracked().upsert(it) }
+        val progress = if (work in joined) finishedEntries(db, work) else counts.getValue(row.source)[row.seriesId] ?: 0
+        if (progress == row.progress) row else row.copy(progress = progress).also { db.tracked().upsert(it) }
     }
 }
 

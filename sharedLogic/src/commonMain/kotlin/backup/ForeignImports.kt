@@ -326,8 +326,8 @@ private class ForeignMerge(private val db: TybaDatabase, private val links: Mapp
         val saved = db.tracked().works().filter { it.type.readable == (kind == ForeignKind.COMICS) }
             .flatMap { row -> here[LocalKeys.tracked(row.source, row.seriesId)].orEmpty().map { ExternalRef(it.scheme, it.id) to WorkKey(row.source, row.seriesId) } }.toMap()
         val (known, unknown) = works.map { w -> w to w.work.ids.firstNotNullOfOrNull { (scheme, id) -> saved[ExternalRef(scheme, id)] } }.partition { (_, home) -> home != null }
-        db.recountImported(known.mapNotNull { (w, home) -> home?.let { db.saveImported(it, w.work, now).row } })
-        val added = db.addWaiting(unknown.map { (w, _) -> NewWaiting(waitingId(app, kind.name, w.ref), app, w.link) { w.work } }, now)
+        recountImported(db, known.mapNotNull { (w, home) -> home?.let { saveImported(db, it, w.work, now).row } })
+        val added = addWaiting(db, unknown.map { (w, _) -> NewWaiting(waitingId(app, kind.name, w.ref), app, w.link) { w.work } }, now)
         counts[kind] = KindCount(merged = works.size - added, toLink = added)
     }
 

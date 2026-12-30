@@ -77,15 +77,15 @@ internal class RoomToLinkRepository(
 
     override suspend fun link(targets: Map<String, LinkTarget>): LinkedWorks = write {
         val now = clock()
-        val waiting = db.waitingRows(targets.keys)
+        val waiting = waitingRows(db, targets.keys)
         val saved = waiting.map { rows ->
             val target = targets.getValue(rows.work.id)
             val home = db.workSources().homeKey(target.source, target.seriesId)
             val progress = db.tracked().get(home.source, home.seriesId)?.progress ?: 0
-            db.saveImported(WorkKey(target.source, target.seriesId), rows.importedAs(target, progress, now), now)
+            saveImported(db, WorkKey(target.source, target.seriesId), rows.importedAs(target, progress, now), now)
         }
-        val rows = db.recountImported(saved.map { it.row }).associateBy { WorkKey(it.source, it.seriesId) }
-        db.takeOffList(waiting.map { it.work.id })
+        val rows = recountImported(db, saved.map { it.row }).associateBy { WorkKey(it.source, it.seriesId) }
+        takeOffList(db, waiting.map { it.work.id })
         LinkedWorks(waiting.zip(saved) { w, s -> LinkedWork(w, s, rows.getValue(WorkKey(s.row.source, s.row.seriesId))) })
     }
 
@@ -104,12 +104,12 @@ internal class RoomToLinkRepository(
                     db.trackerRecords().upsertAll(saved.oldRecords)
                 }
             }
-            db.putBackOnList(same.map { it.waiting })
+            putBackOnList(db, same.map { it.waiting })
         }
     }
 
     override suspend fun refuse(ids: Set<String>): RefusedFinds = write {
-        val finds = db.waitingRows(ids).filter { rows -> rows.finds.any { it.seriesId.isNotEmpty() } }
+        val finds = waitingRows(db, ids).filter { rows -> rows.finds.any { it.seriesId.isNotEmpty() } }
         val before = finds.associate { it.work.id to it.work.refused }
         db.pendingWorks().upsertAll(
             finds.map { rows ->
@@ -121,15 +121,15 @@ internal class RoomToLinkRepository(
     }
 
     override suspend fun offerAgain(refused: RefusedFinds) {
-        write { db.pendingWorks().upsertAll(db.waitingRows(refused.before.keys).map { it.work.withRefused(refused.before.getValue(it.work.id)) }) }
+        write { db.pendingWorks().upsertAll(waitingRows(db, refused.before.keys).map { it.work.withRefused(refused.before.getValue(it.work.id)) }) }
     }
 
     private fun PendingWork.withRefused(lines: String) = copy(refused = lines, updatedAtMillis = clock())
 
-    override suspend fun remove(id: String): RemovedWork? = write { db.waitingRows(listOf(id)).firstOrNull()?.also { db.takeOffList(listOf(id)) }?.let(::RemovedWork) }
+    override suspend fun remove(id: String): RemovedWork? = write { waitingRows(db, listOf(id)).firstOrNull()?.also { takeOffList(db, listOf(id)) }?.let(::RemovedWork) }
 
     override suspend fun restore(removed: RemovedWork) {
-        write { db.putBackOnList(listOf(removed.rows)) }
+        write { putBackOnList(db, listOf(removed.rows)) }
     }
 
     private suspend fun <R> write(block: suspend () -> R): R = db.useWriterConnection { tx -> tx.immediateTransaction { block() } }
