@@ -7,7 +7,7 @@ style:
 
 standard-library:
   # why: which of two equal standard library calls reads better is a convention, not a bug, as with the style set these rules were part of
-  # until detekt 2.0.0-alpha.7; the set's other rules find calls that do nothing or fail, so they stay on
+  # until detekt 2.0.0-alpha.7; the set's other rules stay on
   UseCheckOrError:
     active: false
   UseEmptyCounterpart:
