@@ -134,7 +134,7 @@ The screen is `ForeignImportScreen` over `ForeignImportViewModel` (`feature-sett
   - a series or comic of a list of works (`ForeignWork`) joins the tracked work with one of its catalogue ids, which takes a score and dates only where it has none. Any other goes to [To link](library.md#works-that-wait-for-a-source); no extension is asked while the file is imported.
 - Playlists, the queue, works, history and progress are one transaction; the subscriptions follow it, since they start a refresh.
 - **Report** (`ForeignReport`): imported, merged, skipped and to link for each kind, which add up to the preview, and each skipped entry with its reason: `NO_SOURCE`, `NOT_RECOGNISED`, `FAILED` or `KEPT_HERE`. Applying the same preview again after installing an extension brings in what waited for it.
-- **Limits:** a text, or a zip entry read as one, has at most what a Mihon backup may unpack to; a SQLite database at most 256 MB, on the disk (`ImportFile`).
+- **Limits:** a text, or a zip entry read as one, has at most what a Mihon backup may unpack to; a SQLite database at most 256 MB, on the disk (`ImportFile`). A gzip of any format is unpacked first, up to the same limit as a text, and a damaged one is refused.
 - **A new format** is an `ImportFormat` in `ImportFormats.kt` (`recognises` and `read`, which gives a `ForeignLibrary`) and its line in `importFormats`; it touches no table and calls no extension.
 
 How a file of another app gets into the library.

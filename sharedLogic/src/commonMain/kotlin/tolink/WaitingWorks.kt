@@ -95,11 +95,18 @@ internal suspend fun addWaiting(db: TybaDatabase, works: List<NewWaiting>, now: 
         val old = byId[new.id] ?: row.keys().firstNotNullOfOrNull { byRef[it] }?.let(byId::get)
         val here = if (old == null) emptyList() else db.pendingProgress().forWork(WAITING_SOURCE, old.id)
         val marks = work.marks.map { it.copy(source = WAITING_SOURCE, seriesId = old?.id ?: row.id) }.newBeside(here, work.type.readable)
-        val next = old?.filledFrom(row)?.countedWith(here, marks, work.progress) ?: row
+        // why: once one file has marks, the entries that the other only counts are marked beside them, so a row has either marks or a count
+        val counted = if (old == null || here.isEmpty() == marks.isEmpty()) {
+            emptyList()
+        } else {
+            countedMarks(old.id, 1..(if (marks.isEmpty()) work.progress else old.progress), now).notAmong((here + marks).finishedPlaces(), work.type.readable)
+        }
+        val added = marks - marks.begunIn(counted, work.type.readable) + counted
+        val next = old?.filledFrom(row)?.countedWith(here, added, work.progress) ?: row
         keep(if (old != null && next != old) next.copy(updatedAtMillis = now) else next)
         // why: the one begun would take the entry from the one that finished it
-        db.pendingProgress().delete(here.begunIn(marks, work.type.readable).toList())
-        db.pendingProgress().insertAll(marks)
+        db.pendingProgress().delete(here.begunIn(added, work.type.readable).toList())
+        db.pendingProgress().insertAll(added)
         db.trackerRecords().upsertAll(work.records.map { it.copy(source = WAITING_SOURCE, seriesId = next.id) })
     }
     byId.values.filter { it != here[it.id] }.chunked(SAVEPOINT_ROWS).forEach { db.pendingWorks().upsertAll(it) }
@@ -116,6 +123,11 @@ private fun List<PendingProgress>.newBeside(here: List<PendingProgress>, readabl
 private fun List<PendingProgress>.begunIn(finishing: List<PendingProgress>, readable: Boolean): Set<PendingProgress> = filter { !it.finished }.let { begun -> begun.toSet() - begun.notAmong(finishing.finishedPlaces(), readable).toSet() }
 
 private fun PendingWork.countedWith(here: List<PendingProgress>, marks: List<PendingProgress>, counted: Int) = copy(progress = maxOf(progress, counted, (here + marks).finishedLinks()))
+
+/** The [entries] that a file only counts, each marked as finished by its number. */
+private fun countedMarks(id: String, entries: IntRange, now: Long): List<PendingProgress> = (entries.first..minOf(entries.last, MAX_MARKS)).map { n ->
+    PendingProgress(WAITING_SOURCE, id, placeLink(n), n.toDouble(), "", finished = true, page = 0, addedAtMillis = now)
+}
 
 private fun List<PendingProgress>.finishedLinks(): Int = filter { it.finished }.distinctBy { it.chapterUrl }.size
 
@@ -166,22 +178,11 @@ internal suspend fun putBackOnList(db: TybaDatabase, rows: List<WaitingRows>) {
  * that only counts the entries. A series of the other kind, watched and not read or the other way round, takes neither the marks nor the ids, which are of another thing there.
  */
 internal fun WaitingRows.importedAs(target: LinkTarget, progress: Int, now: Long): ImportedWork {
-    val readable = target.type.readable
-    val same = readable == work.type.readable
-    val counted = (progress + 1..minOf(work.progress, MAX_MARKS)).map { n ->
-        PendingProgress(WAITING_SOURCE, work.id, placeLink(n), n.toDouble(), "", finished = true, page = 0, addedAtMillis = now)
-    }
+    val same = target.type.readable == work.type.readable
     return ImportedWork(
         target.type, target.title, target.url, target.poster ?: work.poster, work.status, work.score, work.tags.lines().filter { it.isNotBlank() }, work.startedOn, work.finishedOn, now,
         total = target.entries ?: work.total.takeIf { same }, repeats = work.repeats, notes = work.notes,
-        marks = when {
-            !same -> emptyList()
-
-            // why: a work of two files can have marks from one and a count from the other that goes further
-            work.progress > marks.finishedLinks() -> marks - marks.begunIn(counted, readable) + counted.notAmong(marks.finishedPlaces(), readable)
-
-            else -> marks
-        },
+        marks = if (same) marks.ifEmpty { countedMarks(work.id, progress + 1..work.progress, now) } else emptyList(),
         ids = if (same) work.ids else emptyMap(),
         records = if (same) records else emptyList(),
     )
