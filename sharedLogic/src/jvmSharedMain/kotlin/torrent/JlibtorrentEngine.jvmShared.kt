@@ -23,12 +23,11 @@ import com.frostwire.jlibtorrent.swig.libtorrent
 import com.frostwire.jlibtorrent.swig.settings_pack.bool_types
 import com.frostwire.jlibtorrent.swig.settings_pack.int_types
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -85,7 +84,7 @@ public class JlibtorrentEngine(
 ) : TorrentEngine {
     private class Session(val setup: TorrentSetup, ioDispatcher: CoroutineDispatcher) {
         val manager = SessionManager(false)
-        val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
+        val scope = reportingScope(ioDispatcher)
         val open = mutableMapOf<String, JlibtorrentTorrent>()
 
         /** Moves whenever something arrived, or the session ended: what waits looks again. */

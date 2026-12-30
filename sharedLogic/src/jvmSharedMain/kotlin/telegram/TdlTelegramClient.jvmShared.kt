@@ -68,14 +68,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdReportOption
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.VideoAd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.VideoAdBreaks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
@@ -142,7 +141,7 @@ public class TdlTelegramClient private constructor(
     dispatcher: CoroutineDispatcher,
     private val ioDispatcher: CoroutineDispatcher,
 ) : TelegramClient {
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val scope = reportingScope(dispatcher)
     override val step: MutableStateFlow<TelegramStep> = MutableStateFlow(TelegramStep.Starting)
     private var opened = false
 

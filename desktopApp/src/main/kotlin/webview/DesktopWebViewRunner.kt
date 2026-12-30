@@ -2,16 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.desktop.webview
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -46,7 +45,7 @@ internal class ProcessDesktopWebViewRunner(
     private val onFailure: (String) -> Unit = { Diagnostics.fact("last webview failure", it) },
 ) : DesktopWebViewRunner {
     private val entries = mutableMapOf<String, ExtensionWorker>()
-    private val workerScope = CoroutineScope(ioDispatcher + SupervisorJob())
+    private val workerScope = reportingScope(ioDispatcher)
 
     override suspend fun run(command: HelperCommand, timeoutMillis: Long?): HelperResult = withEntry(command.extensionId) { entry ->
         val generation = entry.generation

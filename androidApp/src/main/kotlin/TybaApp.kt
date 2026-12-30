@@ -7,14 +7,13 @@ import android.os.Build
 import android.os.Debug
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.MemoryProbe
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import okio.Path.Companion.toOkioPath
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -68,7 +67,7 @@ class TybaApp(private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : 
             }
         }
         Diagnostics.addProbe(androidProbe)
-        Diagnostics.start(CoroutineScope(SupervisorJob() + ioDispatcher))
+        Diagnostics.start(reportingScope(ioDispatcher))
     }
 
     // why: a trim request is the system saying memory is short; in the history it explains a drop or a kill that follows

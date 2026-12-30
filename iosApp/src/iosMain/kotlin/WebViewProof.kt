@@ -104,7 +104,7 @@ internal suspend fun proveWebView(network: AppNetwork, proxies: LoopbackProxies,
     suspend fun load(url: String, cookies: List<WebViewCookie> = emptyList(), script: String? = null): WebViewLoadOutcome = WebViewProxy(policy, proxies) { host, port ->
         dialed += host
         network.dialWebViewUpstream(host, port)
-    }.use { proxy -> IosWebViewBackend.loadHeadless(policy, proxy, WebViewRequest(url, script = script), cookies, dataDir() / "proof-webview") }
+    }.use { proxy -> IosWebViewBackend().loadHeadless(policy, proxy, WebViewRequest(url, script = script), cookies, dataDir() / "proof-webview") }
 
     val blocked = refused + local + OTHER_SITE
     val first = load("https://$SITE/", script = script(blocked, refused))
@@ -165,7 +165,7 @@ private suspend fun proveWindowCloses(policy: WebViewPolicy, proxies: LoopbackPr
         val page = coroutineScope {
             val window = launch {
                 WebViewProxy(policy, proxies) { host, port -> network.dialWebViewUpstream(host, port) }.use { proxy ->
-                    IosWebViewBackend.openInteractive(policy, proxy, "https://$SITE/", "Proof", emptyList(), dataDir() / "proof-webview")
+                    IosWebViewBackend().openInteractive(policy, proxy, "https://$SITE/", "Proof", emptyList(), dataDir() / "proof-webview")
                 }
             }
             withTimeout(WINDOW) { while (topController() == under) delay(POLL) }

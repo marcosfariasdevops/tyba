@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewInitScript
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewInterceptHookScript
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -32,16 +33,19 @@ private const val WIDTH = 1024.0
 private const val HEIGHT = 720.0
 
 /** iOS's web view for extensions, WKWebView (ADR 0003). The app keeps the cookies itself, so a session leaves nothing in the folder it is given. */
-internal object IosWebViewBackend : WebViewBackend {
-    override suspend fun loadHeadless(policy: WebViewPolicy, proxy: WebViewProxy, request: WebViewRequest, cookies: List<WebViewCookie>, storageDir: Path): WebViewLoadOutcome = withContext(Dispatchers.Main) {
+internal class IosWebViewBackend(
+    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : WebViewBackend {
+    override suspend fun loadHeadless(policy: WebViewPolicy, proxy: WebViewProxy, request: WebViewRequest, cookies: List<WebViewCookie>, storageDir: Path): WebViewLoadOutcome = withContext(mainDispatcher) {
         val hook = if (request.intercept.isEmpty()) null else webViewInterceptHookScript(policy.domains, policy.exactHosts, request.intercept, request.captureResponseBody)
         val initScript = request.initScript?.takeIf { it.isNotBlank() }?.let(::webViewInitScript)
-        val page = WebPage.open(policy, proxy, cookies, listOfNotNull(hook, initScript))
+        val page = WebPage.open(policy, proxy, defaultDispatcher, cookies, listOfNotNull(hook, initScript))
         try {
             page.hideUnderTheApp()
             page.start(request.url, sanitizeWebViewRequestHeaders(request.headers))
             val payload = withTimeoutOrNull(request.timeoutMillis ?: LOAD_MILLIS) { page.settle(request) } ?: throw ExtensionRejected("webview load timed out for ${request.url}")
-            val seen = withContext(Dispatchers.Default) { boundedInterceptedRequests(payload.intercepted, policy, request.intercept, request.captureResponseBody) }
+            val seen = withContext(defaultDispatcher) { boundedInterceptedRequests(payload.intercepted, policy, request.intercept, request.captureResponseBody) }
             WebViewLoadOutcome(
                 WebViewResult(
                     url = page.address(payload) ?: request.url,
@@ -59,8 +63,8 @@ internal object IosWebViewBackend : WebViewBackend {
         }
     }
 
-    override suspend fun openInteractive(policy: WebViewPolicy, proxy: WebViewProxy, url: String, title: String, cookies: List<WebViewCookie>, storageDir: Path): WebViewSessionSnapshot = withContext(Dispatchers.Main) {
-        val page = WebPage.open(policy, proxy, cookies)
+    override suspend fun openInteractive(policy: WebViewPolicy, proxy: WebViewProxy, url: String, title: String, cookies: List<WebViewCookie>, storageDir: Path): WebViewSessionSnapshot = withContext(mainDispatcher) {
+        val page = WebPage.open(policy, proxy, defaultDispatcher, cookies)
         try {
             page.start(url)
             val done = BrowserScreen(page, title).show()

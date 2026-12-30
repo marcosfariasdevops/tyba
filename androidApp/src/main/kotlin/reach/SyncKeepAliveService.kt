@@ -21,14 +21,18 @@ import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
@@ -38,6 +42,7 @@ import org.koin.android.ext.android.get
  * A foreground service of type connectedDevice, holding the multicast lock for a minute after start and after each network change (no Wi-Fi lock: it does nothing in the background since Android 10); the sync service itself runs in the process as before.
  */
 class SyncKeepAliveService : Service() {
+    private val scope = reportingScope(Dispatchers.Main)
     private var multicast: WifiManager.MulticastLock? = null
     private var multicastRelease: Job? = null
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -60,7 +65,7 @@ class SyncKeepAliveService : Service() {
         get<AndroidStart>()
         val deviceSync = get<SyncService>()
         if (intent?.action == ACTION_STOP) {
-            MainScope().launch { get<PrefStore>().set(SyncReachablePref, false) }
+            get<CoroutineScope>(AppScope).launch { get<PrefStore>().set(SyncReachablePref, false) }
             stopSelf()
             return START_NOT_STICKY
         }
@@ -68,7 +73,7 @@ class SyncKeepAliveService : Service() {
         startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         verdictJob?.cancel()
         // why: the service stays while paused, since Android may refuse to start it again from the background
-        verdictJob = MainScope().launch {
+        verdictJob = scope.launch {
             get<NetworkPolicy>().syncNetworkVerdict().collect { v ->
                 if (v == NetworkVerdict.NONE) {
                     // why: loop-bound (the verdict collector); a failed stop or start must not end it; a cancellation is not caught
@@ -88,13 +93,13 @@ class SyncKeepAliveService : Service() {
     }
 
     override fun onDestroy() {
-        verdictJob?.cancel()
+        scope.cancel()
         if (watching) runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(networkCallback) }
         releaseLocks()
         // why: with the activity on screen its own lifecycle owns sync; otherwise nothing else would stop it
         if (!AndroidUploads.inForeground) {
             val deviceSync = get<SyncService>()
-            MainScope().launch { runCatchingContained { deviceSync.stop() } }
+            get<CoroutineScope>(AppScope).launch { runCatchingContained { deviceSync.stop() } }
         }
         super.onDestroy()
     }
@@ -110,7 +115,7 @@ class SyncKeepAliveService : Service() {
         multicast?.acquire()
         multicastRelease?.cancel()
         // why: mDNS finds and announces in the first seconds; afterwards the last and manual addresses keep dialing working
-        multicastRelease = MainScope().launch {
+        multicastRelease = scope.launch {
             delay(MULTICAST_WINDOW_MILLIS)
             multicast?.takeIf { it.isHeld }?.release()
         }

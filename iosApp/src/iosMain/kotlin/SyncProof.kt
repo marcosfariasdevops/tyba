@@ -6,7 +6,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.window.ComposeUIViewController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DarwinNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -24,10 +26,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.deviceIdOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -83,7 +84,7 @@ internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewControlle
     check(Platform.isDebugBinary) { "only a debug build proves device sync" }
     return ComposeUIViewController {
         LaunchedEffect(Unit) {
-            withContext(Dispatchers.IO) {
+            withContext(koin.get<CoroutineDispatcher>(IoDispatcher)) {
                 prove("links") { proveLinks() }
                 prove("discovery") { proveDiscovery() }
                 prove("sockets") { proveSockets() }
@@ -258,7 +259,7 @@ private fun shakeHands(socket: TlsSocket) {
 
 /** The app's own device sync pairs with that of a second graph over its own new library, and a setting travels each way. */
 private suspend fun provePairing(koin: Koin) {
-    val scope = MainScope()
+    val scope = reportingScope(Dispatchers.Main)
     val file = dataDir() / "proof-${Uuid.random()}.db"
     val other = secondDevice(scope, file)
     val here = koin.get<SyncService>()

@@ -2,6 +2,7 @@
 
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Connection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.asIoFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.resolveLiteral
@@ -18,10 +19,9 @@ import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.IOException
@@ -72,9 +72,6 @@ private const val LINGER_SECONDS = 10
 internal class NetworkFailure(val domain: UInt, val code: Int) : IOException("network error $code of domain $domain")
 
 private fun failureOf(error: nw_error_t): IOException = if (error == null) IOException("the connection ended") else NetworkFailure(nw_error_get_error_domain(error), nw_error_get_error_code(error))
-
-/** Holds the coroutines that carry a tunnel's bytes. */
-private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /** One `nw_connection`, dialed or accepted, with its calls as suspending ones. Nothing is sent before [open]. Every failure is an [IOException]. */
 internal class NetworkLink(private val connection: NSObject) {
@@ -176,7 +173,9 @@ internal class NetworkLink(private val connection: NSObject) {
 }
 
 /** An open [link] as the connection a proxy or the relay copies bytes with; [head] was read from it before. */
-internal class LinkConnection(private val link: NetworkLink, head: ByteArray) : Connection {
+internal class LinkConnection(private val link: NetworkLink, head: ByteArray, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : Connection {
+    // why: nothing cancels it, since what is still on its way goes out after [close]; each of its coroutines ends with the link
+    private val scope = reportingScope(ioDispatcher)
     override val input = ByteChannel()
     override val output = ByteChannel()
 

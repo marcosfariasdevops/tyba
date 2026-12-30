@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import androidx.room.RoomDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
@@ -19,7 +20,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.SupervisorJob
 import okio.Path
 import org.koin.core.module.Module
 import org.koin.core.qualifier.Qualifier
@@ -127,7 +127,7 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single(IoDispatcher) { ioDispatcher }
     single(DefaultDispatcher) { defaultDispatcher }
     // why: process-wide, so nothing cancels it; tests that build a graph cancel it themselves
-    single<CoroutineScope>(BackgroundScope) { CoroutineScope(SupervisorJob() + get<CoroutineDispatcher>(IoDispatcher)) }
+    single<CoroutineScope>(BackgroundScope) { reportingScope(get(IoDispatcher)) }
     single<() -> Long>(Clock) { { TimeClock.System.now().toEpochMilliseconds() } }
     single { Pacers() }
     single<ChatConnector> { KtorChatConnector(get<AppNetwork>()) }

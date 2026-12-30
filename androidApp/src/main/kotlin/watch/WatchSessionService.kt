@@ -14,10 +14,12 @@ import androidx.core.content.ContextCompat
 import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -32,7 +34,7 @@ internal class WatchNotificationTarget(val session: ActiveWatch) {
 
 /** Keeps an active watch session connected when the activity goes off screen. */
 class WatchSessionService : Service() {
-    private val scope = MainScope()
+    private val scope = reportingScope(Dispatchers.Main)
     private var stopWhenClosed: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -105,9 +107,9 @@ class WatchSessionService : Service() {
         internal fun creatorForEndRequest(identifier: String?, watch: WatchTogether): ActiveWatch.Hosting? = notificationTarget?.match(identifier, watch.active.value) as? ActiveWatch.Hosting
 
         /** Attaches the foreground service to the process library's session lifetime. */
-        fun attach(context: Context, watch: WatchTogether) {
+        fun attach(context: Context, watch: WatchTogether, scope: CoroutineScope) {
             val app = context.applicationContext
-            MainScope().launch {
+            scope.launch {
                 watch.active.collect { active ->
                     notificationTarget = active?.let(::WatchNotificationTarget)
                     if (active != null) {

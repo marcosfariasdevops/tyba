@@ -15,6 +15,7 @@ import androidx.work.WorkerParameters
 import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
@@ -66,7 +67,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
     override suspend fun doWork(): Result {
         get<AndroidStart>()
         // after a process death this recreates the manager, whose start() resumes queued rows
-        val m = AndroidDownloads.start(applicationContext, get())
+        val m = AndroidDownloads.start(applicationContext, get(), get(AppScope))
         val torrents = get<TorrentDownloads>()
         val gates = get<ContentGatekeeper>().contentGate()
         setForeground(info(emptyList(), false))
