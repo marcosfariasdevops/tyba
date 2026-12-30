@@ -53,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.FakeLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -116,7 +117,7 @@ class KoinModulesTest {
         module { includes(sharedLogicModules + uiModule) }.verify(
             // why: the HttpClient's engine is the one AppNetwork.httpClient picks, not a definition of the graph; uiParameterTypes are what the destinations
             // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir) and the FileSystem is systemFileSystem(); the sync sockets,
-            // the loopback redirects, the network engine, the loopback proxies, the SOCKS5 server, the torrent engine, the file server and the Telegram host are what each platform module declares
+            // the loopback redirects, the network engine, the loopback proxies, the SOCKS5 server, the torrent engine, the file server, the Telegram host and the device's translator are what each platform module declares
             extraTypes = listOf(
                 FileSystem::class,
                 TorrentEngine::class,
@@ -134,6 +135,7 @@ class KoinModulesTest {
                 CoroutineScope::class,
                 HttpClientEngine::class,
                 Path::class,
+                DeviceTranslator::class,
             ) + uiParameterTypes,
         )
     }
