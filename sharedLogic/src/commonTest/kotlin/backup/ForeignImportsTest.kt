@@ -34,6 +34,8 @@ private const val VIDEO_SITE = """globalThis.extension = { async resolveUrl(url)
   if (/\/broken/.test(url)) throw new Error("broken");
   const v = /\/watch\/(\w+)/.exec(url);
   if (v) return { kind: "item", id: v[1] };
+  const l = /\/list\/(\w+)/.exec(url);
+  if (l) return { kind: "playlist", id: l[1] };
   const c = /\/channel\/(\w+)/.exec(url);
   return c ? { kind: "creator", id: c[1] } : null; } };"""
 
@@ -266,6 +268,32 @@ class ForeignImportsTest {
         assertTrue(l.db.playlists().entries(l.playlistRepository.builtinPlaylist(BuiltinPlaylist.LIKED).id).isEmpty())
     }
 
+    @Test fun aListThatGetsNothingNewIsNotCountedAsTouched() = runTest {
+        val l = testGraph()
+        l.install("video", "video.test")
+        assertEquals(2, l.imports.apply(preview(everything), setOf(ForeignKind.PLAYLISTS)).playlists)
+        assertEquals(0, l.imports.apply(preview(everything), setOf(ForeignKind.PLAYLISTS)).playlists)
+    }
+
+    @Test fun aBookmarkedPlaylistIsSavedOnceAndFollowsItsSource() = runTest {
+        val l = testGraph()
+        l.install("video", "video.test")
+        fun bookmark(url: String) = ForeignBookmark(ForeignLink(url), "Theirs")
+        val p = preview(ForeignLibrary(bookmarks = listOf("https://video.test/list/p1", "https://video.test/watch/a", "https://gone.test/list/p2").map(::bookmark)))
+        assertEquals(3, p.counts[ForeignKind.PLAYLISTS])
+        assertEquals(3, p.playlists)
+        val r = l.imports.apply(p)
+        assertEquals(KindCount(1, 0, 2), r.counts[ForeignKind.PLAYLISTS])
+        assertEquals(1, r.playlists)
+        assertEquals(listOf(SkipReason.NOT_RECOGNISED, SkipReason.NO_SOURCE), r.skipped.map { it.reason })
+        val saved = assertNotNull(l.db.playlists().byRemote("video", "p1"))
+        assertEquals("Theirs" to true, saved.name to saved.synced)
+        assertNull(saved.syncedAtMillis, "the next round of the playlist sync loads its items")
+        val again = l.imports.apply(p)
+        assertEquals(KindCount(0, 1, 2) to 0, again.counts[ForeignKind.PLAYLISTS] to again.playlists)
+        assertEquals(1, l.db.playlists().listSynced().size)
+    }
+
     @Test fun aPlaylistNothingOfWhichCouldBePlacedIsNotMade() = runTest {
         val l = testGraph()
         l.imports.apply(preview(everything), setOf(ForeignKind.PLAYLISTS))
@@ -297,6 +325,15 @@ class ForeignImportsTest {
         assertEquals(finished, withProgress(finished, video, place(700_000), null, now = 900))
         val inParts = empty.copy(partId = "p1")
         assertEquals(inParts, withProgress(inParts, video, place(700_000), 600, now = 900))
+    }
+
+    @Test fun aLaterPlaceAtTheStartDoesNotEraseAResumePoint() {
+        assertEquals(here, withProgress(here, video, place(0), 600, now = 900))
+        assertEquals(here, withProgress(here, video, place(0, finished = false), 600, now = 900))
+        val finished = here.copy(positionMillis = 0, finished = true)
+        assertEquals(finished, withProgress(finished, video, place(0), 600, now = 900))
+        assertTrue(withProgress(here, video, place(0, finished = true), 600, now = 900).finished)
+        assertEquals(600L, withProgress(here.copy(positionMillis = 0), video, place(0), 600, now = 900).lastWatchedAtMillis)
     }
 
     @Test fun aPlaceIsFinishedAsTheFileSaysOrByItsLength() {

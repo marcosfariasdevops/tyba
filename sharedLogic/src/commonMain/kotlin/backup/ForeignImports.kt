@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.remotePlaylistId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkClaim
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -85,14 +86,14 @@ public data class NeededSource(val host: String, val entries: Int)
 
 /** A read file of [app], waiting for the user's picks; nothing is written. */
 public class ForeignPreview internal constructor(public val app: ForeignApp, internal val library: ForeignLibrary, unserved: Set<String> = emptySet()) {
-    /** How many entries of each kind the file has: channels, playlist items, or items watched. A kind it has nothing of is left out. */
+    /** How many entries of each kind the file has: channels, playlist items and bookmarked playlists, or items watched. A kind it has nothing of is left out. */
     public val counts: Map<ForeignKind, Int> = ForeignKind.entries.associateWith { library.entries(it).size }.filterValues { it > 0 }
 
     /** How many groups come with the subscriptions. */
     public val groups: Int = library.groups.size
 
     /** How many playlists hold the entries of [ForeignKind.PLAYLISTS]. */
-    public val playlists: Int = library.playlists.size
+    public val playlists: Int = library.playlists.size + library.bookmarks.size
 
     /** Rows of the file with nothing to go by; no extension changes that. */
     public val unreadable: Int = library.unreadable
@@ -172,7 +173,7 @@ internal class RoomForeignImports(
         val picked = preview.counts.keys intersect kinds
         val links = mapper.map(library.links(picked))
         val skipped = picked.flatMapTo(mutableListOf<SkippedImport>()) { kind ->
-            library.entries(kind).filter { links.claim(it.link, kind.targets) == null }.map { SkippedImport(kind, it.title, it.link.url, links.reason(it.link)) }
+            library.entries(kind).filter { links.claim(it.link, it.targets) == null }.map { SkippedImport(kind, it.title, it.link.url, links.reason(it.link)) }
         }
         val caller = currentCoroutineContext()
         val merge = ForeignMerge(db, links, clock())
@@ -181,7 +182,10 @@ internal class RoomForeignImports(
         if (picked.any { it != ForeignKind.SUBSCRIPTIONS }) {
             db.useWriterConnection { tx ->
                 tx.immediateTransaction {
-                    if (ForeignKind.PLAYLISTS in picked) skipped += merge.playlists(library.playlists, preview.app.label)
+                    if (ForeignKind.PLAYLISTS in picked) {
+                        skipped += merge.playlists(library.playlists, preview.app.label)
+                        merge.bookmarks(library.bookmarks)
+                    }
                     merge.history(library, watches = ForeignKind.HISTORY in picked, progress = ForeignKind.PROGRESS in picked)
                     // why: Room would commit what a cancelled caller no longer waits for
                     caller.ensureActive()
@@ -255,10 +259,25 @@ private class ForeignMerge(private val db: TybaDatabase, private val links: Mapp
             fresh.mapIndexed { at, (item, addedAt) -> item.toPlaylistEntry(id, start + at, addedAt ?: now) }.chunked(SAVEPOINT_ROWS).forEach { db.playlists().insertEntries(it) }
             imported += fresh.size
             merged += wanted.size - fresh.size
-            playlistsTouched++
+            if (fresh.isNotEmpty()) playlistsTouched++
         }
         counts[ForeignKind.PLAYLISTS] = KindCount(imported, merged)
         return kept
+    }
+
+    /** Saves each playlist the user does not have as one that follows its source; the next round of [PlaylistRepository.runPlaylistSync] loads its items. */
+    suspend fun bookmarks(bookmarks: List<ForeignBookmark>) {
+        val placed = bookmarks.mapNotNull { b -> links.claim(b.link, BOOKMARK_TARGETS)?.let { b.name to it } }
+        var imported = 0
+        for ((name, claim) in placed) {
+            val id = claim.target.id
+            if (db.playlists().byRemote(claim.source, id) != null) continue
+            db.playlists().insert(Playlist(id = remotePlaylistId(claim.source, id), name = name, createdAtMillis = now, remoteSource = claim.source, remoteId = id))
+            imported++
+        }
+        playlistsTouched += imported
+        val items = counts[ForeignKind.PLAYLISTS] ?: KindCount()
+        counts[ForeignKind.PLAYLISTS] = KindCount(items.imported + imported, items.merged + placed.size - imported)
     }
 
     private suspend fun among(playlistId: Long, items: List<PlayItem>): Set<ItemKey> = items.groupBy({ it.source }, { it.itemId }).flatMap { (source, ids) ->
@@ -308,17 +327,19 @@ private fun PlayItem.openedAt(atMillis: Long): HistoryEntry = HistoryEntry(
 
 /**
  * [local], the row of [item] here if any, with the place [place] has for it: a place from a later time than the row's wins, and one from an
- * earlier or unknown time ([atMillis] null) only fills a row that has none. An item watched in parts keeps its row.
+ * earlier or unknown time ([atMillis] null) only fills a row that has none. A place at the start says nothing, so it never replaces one. An
+ * item watched in parts keeps its row.
  */
 internal fun withProgress(local: HistoryEntry?, item: PlayItem, place: ForeignProgress, atMillis: Long?, now: Long): HistoryEntry {
     val row = local ?: item.openedAt(atMillis ?: now)
     val later = atMillis != null && atMillis > row.lastWatchedAtMillis
-    if (row.partId != null || (row.hasPlace && !later)) return row
     val duration = place.durationMillis ?: row.durationMillis
+    val finished = place.finished ?: Progress.reached(row.type, place.positionMillis, duration)
+    if (row.partId != null || (row.hasPlace && (!later || (place.positionMillis <= 0 && !finished)))) return row
     return row.copy(
         positionMillis = place.positionMillis,
         durationMillis = duration,
-        finished = place.finished ?: Progress.reached(row.type, place.positionMillis, duration),
+        finished = finished,
         lastWatchedAtMillis = maxOf(row.lastWatchedAtMillis, atMillis ?: row.lastWatchedAtMillis),
         deviceId = row.deviceId.takeUnless { later },
         deviceName = row.deviceName.takeUnless { later },

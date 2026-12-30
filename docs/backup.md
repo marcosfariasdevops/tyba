@@ -104,17 +104,21 @@ flowchart TD
 | Format | Told by its content | Read |
 |---|---|---|
 | OPML | an `<opml` element | feeds, folders as groups |
-| YouTube Takeout `subscriptions.csv` | channel addresses in the second column, since the header is translated | subscriptions |
-| NewPipe | `newpipe.db` in the zip, or JSON with `app_version` or `service_id` | subscriptions, groups |
-| FreeTube | JSON lines with `_id`, `channelId` or a profile's `subscriptions` | subscriptions, profiles as groups |
+| YouTube Takeout | a zip with a YouTube folder, or one of its files: channel addresses or a video id and a date in the columns, since Google translates the names and headers; JSON whose `header` is YouTube | subscriptions, playlists, history |
+| NewPipe | `newpipe.db` in the zip, or JSON with `app_version` or `service_id` | subscriptions, groups, playlists, bookmarked playlists, history, progress |
+| FreeTube | JSON lines, or an array, with `_id`, `channelId`, `videoId`, `playlistName` or a profile's `subscriptions` | subscriptions, profiles as groups, playlists, history, progress |
 
+- **Takeout:** both playlist layouts are read (a file for each playlist beside a table of all, or one with its own header). A playlist takes its title from the table, else from its file's name, and a video its title from the history, since a playlist file has only ids. Watch later and Liked are told by their id or their English name. The words Google puts around each title ("Watched X") go; ads and posts are left out. A history exported as HTML is not read, and an export with nothing else says so.
+- **NewPipe:** the database is read up to version 9 and 250,000 rows; a newer version is refused with its number. PipePipe, a fork that counts from 900, has the same tables; a table or column that a fork adds is passed over. A needed column that is missing leaves out its table and counts its rows as unreadable. A channel of another service goes to the extension that knows its address. `newpipe.settings` is ignored.
+- **FreeTube:** a data file is a log, so the last line of each `_id` counts and a deleted record is gone. Favorites goes to Liked and Watch Later to the built-in one.
 - **Detection:** the content decides, and a file no format knows goes by its name's ending. One with neither is `Unknown`; one that does not read is `Rejected` with the reason.
-- **Preview:** the entries of each kind (subscriptions, playlist items, history, progress), and the sites no installed extension serves (`needs`). A repeated subscription counts once, and an item opened several times once, by its last time.
+- **Preview:** the entries of each kind (subscriptions, playlist items and bookmarked playlists, history, progress), and the sites no installed extension serves (`needs`). A repeated subscription counts once, and an item opened several times once, by its last time.
 - **Links:** a feed and a YouTube channel id name their source themselves. Any other link goes to the installed extensions whose domains (or addresses the user granted) hold its host, the exact host first and then the oldest installed, until the `resolveUrl` of one claims it. No other extension sees the link.
 - **Merge only**, so the same file twice changes nothing:
   - subscriptions and groups join as for any import, by source id and by name;
   - a playlist joins the user's own of the same name, ignoring case (never a synced or a smart one), or the built-in it stands for, and gets the items it lacks at its end. A new one is made only when some item could be placed. An item in the opposite of Liked and Disliked stays there;
-  - history keeps one row an item. A later time in the file moves the row's time; a place from a later time wins, and one that is earlier or undated only fills a row without a place. An item watched in parts keeps its row. Imported rows name no device.
+  - a bookmarked playlist of someone else becomes one that follows its source, and the next round of the playlist sync (every 30 minutes, and at launch) loads its items;
+  - history keeps one row an item. A later time in the file moves the row's time; a place from a later time wins, and one that is earlier or undated only fills a row without a place, and one at the start of the item never replaces a place. An item watched in parts keeps its row. Imported rows name no device.
 - Playlists, history and progress are one transaction; the subscriptions follow it, since they start a refresh.
 - **Report** (`ForeignReport`): imported, merged and skipped for each kind, which add up to the preview, and each skipped entry with its reason: `NO_SOURCE`, `NOT_RECOGNISED`, `FAILED` or `KEPT_HERE`. Applying the same preview again after installing an extension brings in what waited for it.
 - **Limits:** a text, or a zip entry read as one, has at most what a Mihon backup may unpack to; a SQLite database at most 256 MB, on the disk (`ImportFile`).

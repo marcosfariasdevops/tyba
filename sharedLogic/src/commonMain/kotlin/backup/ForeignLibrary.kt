@@ -39,6 +39,9 @@ internal data class ForeignListed(val item: ForeignItem, val addedAtMillis: Long
 /** [builtin]: the list of the app it stands for, whatever its [name]. */
 internal data class ForeignPlaylist(val name: String, val items: List<ForeignListed>, val builtin: BuiltinPlaylist? = null)
 
+/** A playlist of someone else that the user kept there: only its [link], since its items stay with its source. */
+internal data class ForeignBookmark(val link: ForeignLink, val name: String)
+
 /** [item] was last opened at [atMillis]. */
 internal data class ForeignWatch(val item: ForeignItem, val atMillis: Long)
 
@@ -48,8 +51,10 @@ internal data class ForeignWatch(val item: ForeignItem, val atMillis: Long)
  */
 internal data class ForeignProgress(val item: ForeignItem, val positionMillis: Long, val durationMillis: Long? = null, val finished: Boolean? = null, val atMillis: Long? = null)
 
-/** One thing the user can have imported or left out, of any [ForeignKind]. */
-internal class ForeignEntry(val link: ForeignLink, val title: String)
+/** One thing the user can have imported or left out, of any [ForeignKind]. [targets]: what [link] must name for it to come in. */
+internal class ForeignEntry(val link: ForeignLink, val title: String, val targets: Set<UrlKind>)
+
+internal val BOOKMARK_TARGETS: Set<UrlKind> = setOf(UrlKind.PLAYLIST)
 
 /**
  * What an [ImportFormat] read from a file, in the app's words and before anything is mapped or written. A repeated subscription counts once,
@@ -61,6 +66,7 @@ internal class ForeignLibrary(
     val playlists: List<ForeignPlaylist> = emptyList(),
     history: List<ForeignWatch> = emptyList(),
     progress: List<ForeignProgress> = emptyList(),
+    val bookmarks: List<ForeignBookmark> = emptyList(),
     val unreadable: Int = 0,
 ) {
     val subscriptions: List<ForeignChannel> = subscriptions.distinctBy { it.link.identity }
@@ -75,9 +81,9 @@ internal class ForeignLibrary(
     }
 
     fun entries(kind: ForeignKind): List<ForeignEntry> = if (kind == ForeignKind.SUBSCRIPTIONS) {
-        subscriptions.map { ForeignEntry(it.link, it.name) }
+        subscriptions.map { ForeignEntry(it.link, it.name, kind.targets) }
     } else {
-        items(kind).map { ForeignEntry(it.link, it.title) }
+        items(kind).map { ForeignEntry(it.link, it.title, kind.targets) } + if (kind == ForeignKind.PLAYLISTS) bookmarks.map { ForeignEntry(it.link, it.name, BOOKMARK_TARGETS) } else emptyList()
     }
 
     /** Every link that importing [kinds] uses: of the entries, of the members of groups and of the channels of items. */

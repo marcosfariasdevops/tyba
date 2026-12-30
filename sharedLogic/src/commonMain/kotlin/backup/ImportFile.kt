@@ -36,6 +36,8 @@ internal class ImportFile(
     // why: a text is held whole next to what it decodes to, as a Mihon backup is
     private val maxTextBytes: Long = MIHON_MAX_BYTES.toLong(),
     private val maxDatabaseBytes: Long = IMPORT_MAX_DATABASE_BYTES,
+    /** What the file is called, for a format that names something after it. */
+    val name: String = "",
 ) : AutoCloseable {
     private val stem = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "import-${Random.nextLong().toULong()}"
     private var archive: Path? = null
@@ -97,7 +99,8 @@ internal class ImportFile(
                 }
             }
         } finally {
-            runCatching { systemFileSystem().delete(file, mustExist = false) }
+            // why: SQLite leaves the last two beside a database in WAL mode that it opened read-only
+            for (end in listOf("", "-wal", "-shm")) runCatching { systemFileSystem().delete("$file$end".toPath(), mustExist = false) }
         }
     }
 
