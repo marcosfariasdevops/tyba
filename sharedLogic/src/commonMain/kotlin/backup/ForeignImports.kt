@@ -63,6 +63,7 @@ public enum class ForeignApp(public val label: String) {
     MIHON("Mihon"),
     ANIYOMI("Aniyomi"),
     KOTATSU("Kotatsu"),
+    MYANIMELIST("MyAnimeList"),
 }
 
 /** What the user can tick in a preview. The groups of a file come with its subscriptions. */

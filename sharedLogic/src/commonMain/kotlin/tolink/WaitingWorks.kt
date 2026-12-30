@@ -59,7 +59,8 @@ internal suspend fun placeWorks(db: TybaDatabase, works: List<NewWaiting>, now: 
             val work = new.read()
             // why: the row of an earlier import may hold marks of another file too, and it leaves the list below
             val waited = db.pendingProgress().forWork(WAITING_SOURCE, new.id).newBeside(work.marks, work.type.readable)
-            val marks = work.marks - work.marks.begunIn(waited, work.type.readable) + waited
+            // why: of two marks with one link the first is kept, so one that waited goes before the one only begun in this file
+            val marks = waited + (work.marks - work.marks.begunIn(waited, work.type.readable))
             saveImported(db, it, work.copy(marks = marks).withoutFinished(db, it), now)
         }
     }
@@ -94,11 +95,18 @@ internal suspend fun addWaiting(db: TybaDatabase, works: List<NewWaiting>, now: 
         val old = byId[new.id] ?: row.keys().firstNotNullOfOrNull { byRef[it] }?.let(byId::get)
         val here = if (old == null) emptyList() else db.pendingProgress().forWork(WAITING_SOURCE, old.id)
         val marks = work.marks.map { it.copy(source = WAITING_SOURCE, seriesId = old?.id ?: row.id) }.newBeside(here, work.type.readable)
-        val next = old?.filledFrom(row)?.countedWith(here, marks) ?: row
+        // why: once one file has marks, the entries that the other only counts are marked beside them, so a row has either marks or a count
+        val counted = if (old == null || here.isEmpty() == marks.isEmpty()) {
+            emptyList()
+        } else {
+            countedMarks(old.id, 1..(if (marks.isEmpty()) work.progress else old.progress), now).notAmong((here + marks).finishedPlaces(), work.type.readable)
+        }
+        val added = marks - marks.begunIn(counted, work.type.readable) + counted
+        val next = old?.filledFrom(row)?.countedWith(here, added, work.progress) ?: row
         keep(if (old != null && next != old) next.copy(updatedAtMillis = now) else next)
         // why: the one begun would take the entry from the one that finished it
-        db.pendingProgress().delete(here.begunIn(marks, work.type.readable).toList())
-        db.pendingProgress().insertAll(marks)
+        db.pendingProgress().delete(here.begunIn(added, work.type.readable).toList())
+        db.pendingProgress().insertAll(added)
         db.trackerRecords().upsertAll(work.records.map { it.copy(source = WAITING_SOURCE, seriesId = next.id) })
     }
     byId.values.filter { it != here[it.id] }.chunked(SAVEPOINT_ROWS).forEach { db.pendingWorks().upsertAll(it) }
@@ -114,11 +122,18 @@ private fun List<PendingProgress>.newBeside(here: List<PendingProgress>, readabl
 /** The marks of entries only begun here that [finishing] has finished. */
 private fun List<PendingProgress>.begunIn(finishing: List<PendingProgress>, readable: Boolean): Set<PendingProgress> = filter { !it.finished }.let { begun -> begun.toSet() - begun.notAmong(finishing.finishedPlaces(), readable).toSet() }
 
-private fun PendingWork.countedWith(here: List<PendingProgress>, marks: List<PendingProgress>) = copy(progress = maxOf(progress, (here + marks).filter { it.finished }.distinctBy { it.chapterUrl }.size))
+private fun PendingWork.countedWith(here: List<PendingProgress>, marks: List<PendingProgress>, counted: Int) = copy(progress = maxOf(progress, counted, (here + marks).finishedLinks()))
+
+/** The [entries] that a file only counts, each marked as finished by its number. */
+private fun countedMarks(id: String, entries: IntRange, now: Long): List<PendingProgress> = (entries.first..minOf(entries.last, MAX_MARKS)).map { n ->
+    PendingProgress(WAITING_SOURCE, id, placeLink(n), n.toDouble(), "", finished = true, page = 0, addedAtMillis = now)
+}
+
+private fun List<PendingProgress>.finishedLinks(): Int = filter { it.finished }.distinctBy { it.chapterUrl }.size
 
 private fun NewWaiting.toRow(work: ImportedWork, now: Long) = PendingWork(
     id = id, app = app, type = work.type, title = work.title, link = link, poster = work.poster, externalIds = idsText(work.ids), status = work.status, score = work.score,
-    progress = maxOf(work.progress, work.marks.count { it.finished }), total = work.total, repeats = work.repeats, startedOn = work.startedOn, finishedOn = work.finishedOn,
+    progress = maxOf(work.progress, work.marks.finishedLinks()), total = work.total, repeats = work.repeats, startedOn = work.startedOn, finishedOn = work.finishedOn,
     notes = work.notes, tags = tagsText(work.tags.distinct().sortedBy { it.lowercase() }), addedAtMillis = now, updatedAtMillis = now,
 )
 
@@ -164,13 +179,10 @@ internal suspend fun putBackOnList(db: TybaDatabase, rows: List<WaitingRows>) {
  */
 internal fun WaitingRows.importedAs(target: LinkTarget, progress: Int, now: Long): ImportedWork {
     val same = target.type.readable == work.type.readable
-    val counted = (progress + 1..minOf(work.progress, MAX_MARKS)).map { n ->
-        PendingProgress(WAITING_SOURCE, work.id, placeLink(n), n.toDouble(), "", finished = true, page = 0, addedAtMillis = now)
-    }
     return ImportedWork(
         target.type, target.title, target.url, target.poster ?: work.poster, work.status, work.score, work.tags.lines().filter { it.isNotBlank() }, work.startedOn, work.finishedOn, now,
         total = target.entries ?: work.total.takeIf { same }, repeats = work.repeats, notes = work.notes,
-        marks = if (same) marks.ifEmpty { counted } else emptyList(),
+        marks = if (same) marks.ifEmpty { countedMarks(work.id, progress + 1..work.progress, now) } else emptyList(),
         ids = if (same) work.ids else emptyMap(),
         records = if (same) records else emptyList(),
     )

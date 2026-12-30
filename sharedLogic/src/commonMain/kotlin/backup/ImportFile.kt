@@ -7,6 +7,7 @@ import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import okio.Buffer
 import okio.FileSystem
+import okio.GzipSource
 import okio.IOException
 import okio.Path
 import okio.Path.Companion.toPath
@@ -133,6 +134,18 @@ internal class ImportFile(
     override fun close() {
         archive?.let { file -> runCatching { systemFileSystem().delete(file, mustExist = false) } }
         archive = null
+    }
+}
+
+/** [bytes], or what they unpack to when they are gzip, as the export of MyAnimeList comes; IllegalArgumentException when they are damaged. */
+internal fun ungzipped(bytes: ByteArray, maxBytes: Long = MIHON_MAX_BYTES.toLong()): ByteArray {
+    if (bytes.size < 2 || bytes[0] != 0x1f.toByte() || bytes[1] != 0x8b.toByte()) return bytes
+    val out = Buffer()
+    return reading {
+        GzipSource(Buffer().write(bytes)).use { input ->
+            while (input.read(out, COPY_BYTES) >= 0) if (out.size > maxBytes) throw tooLarge("The file", maxBytes)
+        }
+        out.readByteArray()
     }
 }
 

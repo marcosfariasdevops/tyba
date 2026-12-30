@@ -25,11 +25,11 @@ internal interface ImportFormat {
 }
 
 /** In the order they are asked, so a format whose content looks like another's comes before it. */
-internal val importFormats: List<ImportFormat> = listOf(OpmlFormat, LibreTubeFormat, TakeoutFormat, NewPipeFormat, FreeTubeFormat, AntennaPodFormat)
+internal val importFormats: List<ImportFormat> = listOf(OpmlFormat, LibreTubeFormat, TakeoutFormat, NewPipeFormat, FreeTubeFormat, AntennaPodFormat, MalFormat)
 
 /** What the file [name] holds, read by the format that knows its content, else by the one its name says; null when neither finds one. */
-internal fun readForeignFile(name: String, bytes: ByteArray): Pair<ForeignApp, ForeignLibrary>? = ImportFile(bytes, name = name).use { file ->
-    val lower = name.lowercase()
+internal fun readForeignFile(name: String, bytes: ByteArray): Pair<ForeignApp, ForeignLibrary>? = ImportFile(ungzipped(bytes), name = name).use { file ->
+    val lower = name.lowercase().removeSuffix(".gz")
     val format = importFormats.firstOrNull { it.recognises(file) } ?: importFormats.firstOrNull { f -> f.endings.any { lower.endsWith(it) } }
     format?.let { it.app to it.read(file) }
 }
@@ -74,6 +74,13 @@ private object AntennaPodFormat : ImportFormat {
     override val endings: List<String> = emptyList()
     override fun recognises(file: ImportFile): Boolean = file.isDatabase && file.database { looksLikeAntennaPod(it) }
     override fun read(file: ImportFile): ForeignLibrary = file.database { readAntennaPod(it) }
+}
+
+private object MalFormat : ImportFormat {
+    override val app: ForeignApp = ForeignApp.MYANIMELIST
+    override val endings: List<String> = emptyList()
+    override fun recognises(file: ImportFile): Boolean = looksLikeMal(file)
+    override fun read(file: ImportFile): ForeignLibrary = readMal(file.text())
 }
 
 private const val GZIP_HEAD_BYTES = 8 * 1024
