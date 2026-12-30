@@ -51,7 +51,7 @@ class PeerRecordsTest {
         assertEquals(1_000L, live.lastSeenAtMillis)
 
         now = 5_000
-        records.disconnected("p", current = true)
+        records.disconnected("p") { true }
         val gone = peer()
         assertEquals(false, gone.status.connected)
         assertEquals(5_000L, gone.lastSeenAtMillis)
@@ -74,7 +74,7 @@ class PeerRecordsTest {
             try {
                 awaitCancellation()
             } finally {
-                dispatchingRecords.disconnected("p", current = true)
+                dispatchingRecords.disconnected("p") { true }
             }
         }
         yield()
@@ -91,7 +91,7 @@ class PeerRecordsTest {
         records.offered("p", Message.Offer(true))
         records.counted("p", 2, 2)
         records.idle()
-        records.disconnected("p", current = true)
+        records.disconnected("p") { true }
 
         now = 9_000
         records.connected("p", dialed = false, address = null, inboundHost = "10.0.0.9", hello = Message.Hello("Phone", DB_VERSION, app = "2"))
@@ -110,7 +110,7 @@ class PeerRecordsTest {
         records.connected("p", true, "a:1", null, null)
         records.offered("p", Message.Offer(true))
         now = 4_000
-        records.disconnected("p", current = false)
+        records.disconnected("p") { false }
         assertEquals(true, peer().status.connected)
         assertEquals(1_000L, peer().lastSeenAtMillis)
         assertTrue(peer().relays)
@@ -124,7 +124,7 @@ class PeerRecordsTest {
         records.unreachable("p")
         assertEquals(PeerStatus(true, "10.0.0.9", caughtUp = true), records.status.value["p"])
 
-        records.disconnected("p", current = true)
+        records.disconnected("p") { true }
         records.unreachable("p")
         assertEquals(PeerStatus(false, "10.0.0.9", caughtUp = true, unreachable = true), records.status.value["p"])
     }
@@ -147,7 +147,7 @@ class PeerRecordsTest {
         assertTrue(records.status.value.isEmpty() && records.offers.value.isEmpty() && records.tunnels.value.isEmpty() && records.remote.value.isEmpty())
         assertNull(records.heard("p", playback(atMillis = 6, playing = true)))
         // why: the closing connection reports after the peer is forgotten, and must not bring it back
-        records.disconnected("p", current = false)
+        records.disconnected("p") { false }
         assertTrue(records.status.value.isEmpty())
         assertTrue(records.overview("me").first().isEmpty())
     }
@@ -161,7 +161,7 @@ class PeerRecordsTest {
         member()
         records.connected("p", true, "a:1", null, null)
         assertNull(records.heard("p", playback(atMillis = 1, playing = true)))
-        records.disconnected("p", current = true)
+        records.disconnected("p") { true }
         assertEquals(false, records.remote.value["p"]?.playing)
         records.connected("p", true, "a:1", null, null)
         assertEquals(true, records.heard("p", playback(atMillis = 2, playing = true))?.playing)

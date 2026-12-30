@@ -200,10 +200,10 @@ internal class PeerRecords(
         }
     }
 
-    /** The connection to [peer] ended; [current]: it was the one registered for [peer], not one a newer connection replaced. */
-    suspend fun disconnected(peer: String, current: Boolean) {
+    /** The connection to [peer] ended. [leave] ends its registration; it answers, and this returns, whether it was still the one registered for [peer] and not one a newer connection replaced. */
+    suspend fun disconnected(peer: String, leave: () -> Boolean): Boolean {
         // why: a replaced connection ends after the one that replaced it is up, which must keep showing as connected
-        if (!current) return
+        if (!leave()) return false
         _offers.update { it - peer }
         val last = counts.value[peer]
         // why: the session reports its end from a finally, which stop() reaches by cancelling it, so the record is written under NonCancellable; a failed write leaves the rest of the cleanup running
@@ -215,6 +215,7 @@ internal class PeerRecords(
         _remote.update { m -> m[peer]?.let { m + (peer to it.copy(playing = false)) } ?: m }
         // why: a peer forgotten while its connection closes must not get a status again
         _status.update { m -> m[peer]?.let { m + (peer to it.copy(connected = false, received = 0, toReceive = 0)) } ?: m }
+        return true
     }
 
     /** No address of [peer] answered in the last dial round; ignored while [peer] is connected. */
