@@ -153,7 +153,7 @@ TYBA_APPIMAGE_DEPS=1 sh scripts/package/appimage.sh tyba.AppImage   # 在 Ubuntu
 
 构建 Flatpak 需要 `org.flatpak.Builder`；它会从 Flathub 安装 `org.gnome.Platform//51` 运行时和 `org.gnome.Sdk//51`。Windows MSI 和 macOS DMG 需在各自系统上构建；MSI 所需的 WiX 工具集由 Gradle 自动下载。
 
-`./gradlew :harness:installDist` 会构建 `tyba-harness`，用于录制和回放扩展的 HTTP 流量，并为存储库的 `index.json` 签名。
+`./gradlew :harness:installDist` 会构建 `tyba-harness`，用于录制和回放扩展的 HTTP 流量和 WebView 页面，并为存储库的 `index.json` 签名。
 
 <a id="documentation"></a>
 
