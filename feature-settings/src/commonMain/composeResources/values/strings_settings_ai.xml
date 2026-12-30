@@ -14,7 +14,7 @@
     <string name="ai_panel_first_target">AI translates only what it does not offer in %1$s.</string>
     <string name="ai_panel_first_original">Texts in other languages stay in the original, so nothing is translated. Change this in Languages.</string>
     <string name="ai_panel_choose">You choose where it runs</string>
-    <string name="ai_panel_choose_hint">On a server of yours, such as Ollama or LM Studio, or on an outside service with your own key.</string>
+    <string name="ai_panel_choose_hint">On this device, on a server of yours such as Ollama or LM Studio, or on an outside service with your own key.</string>
     <string name="ai_panel_consent">Nothing leaves without your word</string>
     <string name="ai_panel_consent_hint">Turning this on sends nothing. An outside service asks for permission first.</string>
     <string name="ai_panel_original">The original is always there</string>

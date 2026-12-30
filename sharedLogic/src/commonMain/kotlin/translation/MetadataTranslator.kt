@@ -589,8 +589,7 @@ public class MetadataTranslator internal constructor(
     /** [TranslationHistories.translateAgain] for [entry]. */
     internal suspend fun translateAgain(entry: TranslationHistory): Retranslation {
         val field = TranslatedField.entries.firstOrNull { it.id == entry.field }
-        val refused = !prefs.prefValue(AiEnabledPref) || !translatable(entry.source) || prefs.prefValue(sourceAiPref(parseSourceKey(entry.source).first)) == AI_FOR_SOURCE_NEVER
-        if (field == null || refused || prefs.prefValue(field.mode) == AI_MODE_OFF) return Retranslation.Failed(TranslationFailure.NO_ANSWER)
+        if (field == null || !prefs.translates(entry.source, field)) return Retranslation.Failed(TranslationFailure.NO_ANSWER)
         if (field == TranslatedField.SUBTITLE) return subtitles.translateAgain(entry, prefs.prefValue(AiLengthPref).toIntOrNull() ?: 0)
         return when (val answer = sender.attempt(TranslationRequest(entry.sourceText, entry.sourceLanguage, entry.targetLanguage), field)) {
             is TranslationAnswer.Failed -> Retranslation.Failed(answer.reason)

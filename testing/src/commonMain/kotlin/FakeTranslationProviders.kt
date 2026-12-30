@@ -55,7 +55,7 @@ public class FakeTranslationProviders(saved: List<SavedProvider> = emptyList(), 
             external = draft.external,
             key = draft.key?.let { ProviderKey(it.alias, version) },
             allowedAtMillis = before?.allowedAtMillis.takeIf { sameHost && draft.external },
-            translates = before?.translates ?: if (saved.value.isEmpty()) TranslatedField.entries.toSet() else emptySet(),
+            translates = before?.translates ?: if (saved.value.isEmpty()) setOf(TranslatedField.TITLE, TranslatedField.DESCRIPTION) else emptySet(),
             health = before?.health,
         )
         versions[next.id] = version

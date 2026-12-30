@@ -1,14 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.screenshots
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
@@ -43,6 +48,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -50,16 +56,24 @@ import coil3.annotation.DelicateCoilApi
 import coil3.request.ImageRequest
 import com.github.takahirom.roborazzi.RoborazziOptions
 import io.github.takahirom.roborazzi.captureRoboImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_choose_all
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -75,7 +89,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
@@ -86,7 +102,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AiSubtitles
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramChannelDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramCodeWay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramContent
@@ -96,6 +118,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramStep
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.FieldStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderDraft
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DEVICE_PROVIDER
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.FakeDeviceModels
@@ -123,6 +152,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DeviceNeeds
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -136,6 +166,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaLight
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.richDetail
@@ -164,9 +195,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.officialFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.openBooks
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayerEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentLinks
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsBelow
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.HudPanel
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.HudPanels
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalSubtitleTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.OpenVideoDetails
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerDrawerTab
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerOptionGroups
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.SubtitleStyle
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.TrackLists
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.emptyQueue
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.rememberCommentLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.richPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.InfoWork
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfoDialog
@@ -188,6 +229,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_source_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.testSeriesViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.KindOfTextScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSearchResults
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
@@ -204,6 +246,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramForm
 import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramUiState
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
+import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -215,9 +258,14 @@ import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.testing.upcomingShowcase
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_device
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_subtitles
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_translate
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_what
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
@@ -225,6 +273,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh_filter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_show_original
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_manage
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.work_source_actions
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1657,4 +1706,165 @@ class ScreenshotTest {
         onAllNodes(hasText(s(CoreRes.string.settings_section_screen_layouts)) and hasClickAction()).onFirst().performScrollTo().performClick()
         waitForIdle()
     }
+
+    private lateinit var deviceModels: FakeDeviceModels
+    private val fromEnglish = ModelPair("en", "pt")
+
+    /** AI in use by somebody who reads Portuguese, with the files of [here] on this device, which [translates] or not. */
+    private suspend fun seedAi(graph: TestGraph, vararg here: ModelPair, translates: Collection<TranslatedField> = emptyList()) {
+        deviceModels = FakeDeviceModels()
+        graph.koin.loadModules(
+            listOf(
+                module {
+                    single<DeviceModels> { deviceModels }
+                    single<DeviceTranslator> { FakeDeviceTranslator() }
+                },
+            ),
+        )
+        graph.prefs.set(AiEnabledPref, true)
+        graph.prefs.set(KeptLanguagesPref, "pt")
+        graph.prefs.set(OtherLanguagesPref, "pt-BR")
+        here.forEach(deviceModels::arrive)
+        if (translates.isNotEmpty()) graph.get<TranslationProviders>().choose(DEVICE_PROVIDER, translates, automatic = false)
+    }
+
+    /** A server of the person's own and an outside service that text may not go to yet, beside this device. */
+    private suspend fun seedProviders(graph: TestGraph) {
+        seedAi(graph, fromEnglish, translates = TranslatedField.entries)
+        val providers = graph.get<TranslationProviders>()
+        providers.save(ProviderDraft(name = "Harbor server", baseUrl = "http://127.0.0.1:11434/v1", model = "gemma3:4b"))
+        providers.save(ProviderDraft(name = "Lighthouse Cloud", baseUrl = "https://api.example.com/v1", model = "beacon-1", modelName = "Beacon 1", external = true))
+    }
+
+    /** Settings › Artificial intelligence and what [steps] open there. */
+    private fun aiShot(name: String, seed: suspend (TestGraph) -> Unit, widths: List<Width> = listOf(Width.COMPACT, Width.EXPANDED), steps: ComposeUiTest.() -> Unit = {}) = widths.forEach { w ->
+        listOf(false, true).forEach { dark ->
+            shot(w, dark, "settings-ai-$name", { graph, _ -> seed(graph) }) {
+                open(s(CoreRes.string.nav_settings))
+                category(SettingsCategory.AI)
+                steps()
+                parkPointer()
+            }
+        }
+    }
+
+    /** Presses the row that says [label], once it is there. */
+    private fun ComposeUiTest.row(label: String) {
+        val row = hasText(label) and hasClickAction()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(row).onFirst().performScrollTo().performClick()
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.openThisDevice() {
+        row(s(CoreRes.string.ai_device))
+        waitForTag("ai-device-en")
+    }
+
+    @Test fun settingsAiFirst() = aiShot("first", { seedAi(it) }) { waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(s(CoreRes.string.ai_device)) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() } }
+
+    @Test fun settingsAi() = aiShot("on", { seedAi(it, fromEnglish, translates = TranslatedField.entries) })
+
+    @Test fun settingsAiDeviceEmpty() = aiShot("device-empty", { seedAi(it) }) { openThisDevice() }
+
+    /** The question before a download over a metered connection, which says the most. */
+    @Test fun settingsAiDownload() = aiShot(
+        "download",
+        {
+            seedAi(it)
+            it.device.metered.value = true
+        },
+    ) {
+        openThisDevice()
+        clickTag("ai-device-en")
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(s(CoreRes.string.dlmenu_download)) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun settingsAiDownloadStopped() = aiShot("download-stopped", { seedAi(it) }, listOf(Width.COMPACT)) {
+        openThisDevice()
+        deviceModels.progress(fromEnglish, 18_000_000)
+        waitForIdle()
+        deviceModels.fail(fromEnglish, ModelProblem.STOPPED)
+        waitForTag("ai-device-import")
+    }
+
+    /** A language that is here and one on its way. */
+    @Test fun settingsAiDevice() = aiShot(
+        "device",
+        {
+            seedAi(it, fromEnglish, translates = TranslatedField.entries)
+            deviceModels.progress(ModelPair("ja", "pt"), 4_000_000)
+        },
+    ) {
+        row(s(CoreRes.string.ai_device))
+        clickTag("ai-provider-$DEVICE_PROVIDER")
+        waitForTag("ai-device-ja")
+    }
+
+    @Test fun settingsAiProviders() = aiShot("providers", ::seedProviders) {
+        row(s(CoreRes.string.ai_device))
+        waitForTag("ai-provider-$DEVICE_PROVIDER")
+    }
+
+    /** Who translates subtitles and when, with the test of this device that only they have. */
+    @Test fun settingsAiChoose() = aiShot("choose", ::seedProviders) {
+        row(s(CoreRes.string.ai_what))
+        row(s(CoreRes.string.ai_subtitles))
+        waitForTag("ai-test-device")
+    }
+
+    @Test fun settingsAiChooseAll() = aiShot("choose-all", ::seedProviders, listOf(Width.COMPACT)) {
+        row(s(CoreRes.string.ai_what))
+        row(s(SettingsRes.string.ai_choose_all))
+        waitForTag("ai-choose-$DEVICE_PROVIDER")
+    }
+
+    /** The player's list of subtitles with the ones AI makes, a while ahead of what plays. */
+    @Test fun playerAiSubtitles() = sceneShot(
+        "player-ai-subtitles",
+        listOf(Width.COMPACT, Width.EXPANDED),
+        seed = { graph, _ -> seedAi(graph, fromEnglish, translates = listOf(TranslatedField.SUBTITLE)) },
+        steps = { waitForTag("ai-subtitles-with") },
+    ) { _, _ ->
+        val item = PlayItem("t.ext", "v", ContentType.VIDEO, "Splicing a wet rope", "u")
+        val made = AiSubtitles("en", "pt-BR", DEVICE_PROVIDER, "This device", FieldStatus.RUNNING, selected = true, aheadMillis = 200_000)
+        CompositionLocalProvider(LocalSubtitleTranslator provides { onDismiss -> KindOfTextScreen(TranslatedField.SUBTITLE, onDismiss) }) {
+            val c = controlState(NowPlaying(item, loading = false, streams = Streams(emptyList())), EngineState(subtitleTracks = listOf(Track("1", null, "en"), Track("2", null, "ja")), selectedSubtitle = "1"), listOf("pt"), made)
+            val tracks = TrackLists(c, "1", null, onSubtitle = {}, onAiSubtitles = {}, onAudio = {}, onTranslate = null, onLanguages = {})
+            val style = SubtitleStyle(SubtitleAppearance(), 0, 0L..0L, {}, {}, {})
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                HudPanel(PlayerDrawerTab.TRACKS, HudPanels(tracks, style, 1f, {}, PlayerOptionGroups(emptyList(), emptyList()), null) {}, sheet = maxWidth < 600.dp, maxWidth, maxHeight, 12.dp, 56.dp, {}, {})
+            }
+        }
+    }
+
+    /** Comments with the control of their translation: one translated, the others not yet. */
+    @Test fun commentsTranslated() = sceneShot(
+        "comments-translated",
+        listOf(Width.COMPACT),
+        seed = { graph, _ -> seedAi(graph, fromEnglish, translates = listOf(TranslatedField.COMMENT)) },
+        steps = {
+            open(s(CoreRes.string.ai_text_translate))
+            waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(s(CoreRes.string.title_language_show_original)) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        },
+    ) { graph, _ ->
+        val page = rememberScrollState()
+        val scope = rememberCoroutineScope()
+        val item = PlayItem("t.ext", "v", ContentType.VIDEO, "Splicing a wet rope", "u")
+        val texts = listOf("I have used this splice for twenty years and never had one slip.", "Does it hold in salt water?", "Best channel on the pier.")
+        val threads = remember {
+            CommentThreads(scope, graph.prefs.pref(autoloadPref(AutoloadList.COMMENTS))) { Page(texts.mapIndexed { i, text -> Comment("c$i", text, CreatorRef("UC$i", "@deckhand$i")) }) }
+        }
+        Column(Modifier.fillMaxSize().verticalScroll(page).padding(16.dp)) {
+            CommentsBelow(threads, item, {}, page, CommentLinks(testLinkEvents(graph), testItemActions(graph).menuEvents(), {}), language = rememberCommentLanguage(item, "en"))
+        }
+    }
+
+    /** What is asked where a source does not say what language a text is in, with a language here and the way to the others. */
+    @Test fun aiLanguageQuestion() = sceneShot(
+        "ai-language-question",
+        listOf(Width.COMPACT, Width.EXPANDED),
+        seed = { graph, _ -> seedAi(graph, fromEnglish, translates = listOf(TranslatedField.TITLE)) },
+        steps = { waitForTag("device-language-other") },
+    ) { graph, _ -> Box(Modifier.fillMaxSize()) { DeviceNeeds(null, "pt-BR", graph.get<DeviceLanguages>(), {}, {}) } }
 }

@@ -190,18 +190,21 @@ internal class TranslatedSubtitles(private val host: SubtitleHost, private val t
         val cues = host.lines(offer.track, media.streams.playerHeaders)
         if (cues.isEmpty()) return failed(null)
 
-        // why: the page of an item, which may rate it higher, can come after it started
-        fun work() = (host.nowPlaying.value?.takeIf { it.key == media.item } ?: playing).rated().workInfo()
+        // why: the page of an item, which may rate it higher, can come after it started, and what was made is also kept once something else plays
+        val seen = MutableStateFlow(playing)
+        fun work() = (host.nowPlaying.value?.takeIf { it.key == media.item } ?: seen.value).rated().workInfo()
         val text = SubtitleText(item.source, item.itemId, item.title, ::work, offer.state.from, cues)
         val position = engine.state.map { it.positionMillis }.distinctUntilChanged()
         val made = MutableStateFlow(List<String?>(cues.size) { null })
         val name = sha1Of("${media.item.source}\n${media.item.playId}".encodeToByteArray()).toHexString()
         val track = Subtitle(url = (dir / "ai-$name-${rules.target}.vtt").toString(), language = rules.target, label = AI_TRACK, format = "vtt")
         coroutineScope {
+            val following = launch { host.nowPlaying.collect { now -> if (now?.key == media.item) seen.value = now } }
             val showing = launch { show(track, cues, made, position) }
             val failure = translator.translate(text, rules, position) { made.value = it }
             // why: it may be writing the same file
             showing.cancelAndJoin()
+            following.cancel()
             // why: a try that made nothing leaves the subtitles in use alone
             if (failure == null || sent?.track == track) write(track, cues, made.value)
             if (failure == null) _state.update { it?.copy(status = FieldStatus.DONE, aheadMillis = null) } else failed(failure)

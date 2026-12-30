@@ -168,7 +168,7 @@ internal class StoredTranslationProviders(
     private suspend fun add(provider: StoredProvider) {
         val all = prefs.translationProviders()
         prefs.setTranslationProviders(all + provider)
-        if (all.isEmpty() && TranslatedField.entries.all { sender.translator(it) == null }) prefs.setTranslator(provider.id, TranslatedField.entries)
+        if (all.isEmpty() && TranslatedField.entries.all { sender.translator(it) == null }) prefs.setTranslator(provider.id, firstFields)
     }
 
     private suspend fun find(id: String): StoredProvider? = prefs.translationProviders().firstOrNull { it.id == id }

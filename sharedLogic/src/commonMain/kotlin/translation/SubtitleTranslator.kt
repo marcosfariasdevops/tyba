@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
@@ -121,7 +122,7 @@ public class SubtitleTranslator internal constructor(
         private var entry: TranslationHistory? = null
         private var last: TranslationResult? = null
 
-        // how many lists came back with another number of lines, and how many lines one may have since
+        // how many lists came back with another number of lines since one of full length kept it, and how many lines one may have
         private var slips = 0
         private var listSize = CHUNK
 
@@ -165,6 +166,8 @@ public class SubtitleTranslator internal constructor(
                     is TranslationAnswer.Translated -> {
                         val texts = textsOf(answer.result.text, chunk.size)
                         if (texts == null) return inHalves(chunk)
+                        // why: a model that loses count now and then would end up with one request for each line of a long film
+                        if (chunk.size == listSize) slips = 0
                         last = answer.result
                         chunk.forEachIndexed { i, line -> made[line] = texts[i].oneLine() }
                         return null
@@ -197,20 +200,26 @@ public class SubtitleTranslator internal constructor(
         private suspend fun ask(text: String, list: Boolean): TranslationAnswer {
             val request = TranslationRequest(text, this.text.language, target, list)
             for (wait in WAITS) {
+                if (turnedOff()) return TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, null)
                 val answer = sender.attempt(request, TranslatedField.SUBTITLE)
                 if ((answer as? TranslationAnswer.Failed)?.reason != TranslationFailure.NO_ANSWER) return answer
                 delay(wait)
             }
-            return sender.attempt(request, TranslatedField.SUBTITLE)
+            return if (turnedOff()) TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, null) else sender.attempt(request, TranslatedField.SUBTITLE)
         }
+
+        // why: a track anew takes many requests and nothing cancels it, while what plays stops with its rules
+        private suspend fun turnedOff(): Boolean = again != null && !prefs.translates(text.source, TranslatedField.SUBTITLE)
 
         /** Keeps what was made since the last time, and gives the id it is kept under; null where nothing was, or could be, or the person deleted what was kept before. */
         suspend fun keep(): String? {
-            val result = last ?: return null
-            last = null
-            entry?.let { if (!saves.has(it.id)) return null }
             val before = entry ?: again
             val work = text.work()
+            // why: SFW mode goes by it, and the page that gives the stricter one may come after the last line, or not yet be there this time
+            val rating = listOfNotNull(work?.rating, before?.contentRating).maxOrNull()
+            val result = last ?: return rate(rating)
+            last = null
+            entry?.let { if (!saves.has(it.id)) return null }
             val now = result.sign(
                 TranslationHistory(
                     id = entry?.id ?: newTranslationId(),
@@ -232,7 +241,7 @@ public class SubtitleTranslator internal constructor(
                     workType = work?.type ?: before?.workType,
                     workCover = work?.cover ?: before?.workCover,
                     workUrl = work?.url ?: before?.workUrl,
-                    contentRating = work?.rating ?: before?.contentRating,
+                    contentRating = rating,
                     entry = work?.entry ?: before?.entry,
                     creatorId = work?.creatorId ?: before?.creatorId,
                     creatorName = work?.creatorName ?: before?.creatorName,
@@ -240,6 +249,13 @@ public class SubtitleTranslator internal constructor(
             )
             entry = now
             return now.id.takeIf { saves.keep(TranslatedField.SUBTITLE, now) }
+        }
+
+        /** Gives the entry kept before the [rating] its work has by now. */
+        private suspend fun rate(rating: ContentRating?): String? {
+            val rated = entry?.takeIf { it.contentRating != rating && saves.has(it.id) }?.copy(contentRating = rating) ?: return null
+            entry = rated
+            return rated.id.takeIf { saves.keep(TranslatedField.SUBTITLE, rated) }
         }
     }
 
