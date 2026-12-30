@@ -1,0 +1,78 @@
+<resources>
+    <string name="import_title">Import from %1$s</string>
+    <string name="import_report_title">%1$s import</string>
+    <string name="import_action">Import</string>
+    <string name="import_note">What is here stays: the file is added to it, and importing it twice changes nothing.</string>
+    <string name="import_kinds">What to import</string>
+    <string name="import_kind_progress">Progress</string>
+    <string name="import_sources">Sources needed</string>
+    <string name="import_sources_hint">No installed extension opens these sites. Import the rest now, and try these again once one is installed.</string>
+    <string name="import_find_extensions">Find extensions</string>
+    <string name="import_not_imported">Not imported (%1$d)</string>
+    <string name="import_and_more">and %1$d more</string>
+    <string name="import_reason_no_source">No extension for its site</string>
+    <string name="import_reason_not_recognised">The extension does not recognise its link</string>
+    <string name="import_reason_failed">The extension failed on its link</string>
+    <string name="import_reason_kept_here">Here it is in the opposite list, Liked or Disliked</string>
+    <string name="import_nothing">The file holds nothing to import</string>
+    <string name="import_result">Imported %1$d, already here %2$d, not imported %3$d</string>
+    <string name="import_card_hint">Install an extension for their sites, then try again</string>
+    <string name="import_see_report">See the report</string>
+    <string name="import_dismiss">Dismiss</string>
+    <plurals name="import_imported">
+        <item quantity="one">%1$d imported</item>
+        <item quantity="other">%1$d imported</item>
+    </plurals>
+    <plurals name="import_merged">
+        <item quantity="one">%1$d already here</item>
+        <item quantity="other">%1$d already here</item>
+    </plurals>
+    <plurals name="import_left">
+        <item quantity="one">%1$d not imported</item>
+        <item quantity="other">%1$d not imported</item>
+    </plurals>
+    <plurals name="import_channels">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+    <plurals name="import_groups">
+        <item quantity="one">%1$d group</item>
+        <item quantity="other">%1$d groups</item>
+    </plurals>
+    <plurals name="import_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="import_playlists">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <plurals name="import_watched">
+        <item quantity="one">%1$d watched item</item>
+        <item quantity="other">%1$d watched items</item>
+    </plurals>
+    <plurals name="import_started">
+        <item quantity="one">%1$d started item</item>
+        <item quantity="other">%1$d started items</item>
+    </plurals>
+    <plurals name="import_entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="import_unreadable">
+        <item quantity="one">%1$d row of the file could not be read</item>
+        <item quantity="other">%1$d rows of the file could not be read</item>
+    </plurals>
+    <plurals name="import_waiting">
+        <item quantity="one">%1$d entry waits for an extension that opens its site. Install one, then try again.</item>
+        <item quantity="other">%1$d entries wait for an extension that opens their site. Install one, then try again.</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="one">%1$d entry failed. Another try may bring it in.</item>
+        <item quantity="other">%1$d entries failed. Another try may bring them in.</item>
+    </plurals>
+    <plurals name="import_card">
+        <item quantity="one">%1$d entry of the %2$s file is not in yet</item>
+        <item quantity="other">%1$d entries of the %2$s file are not in yet</item>
+    </plurals>
+</resources>

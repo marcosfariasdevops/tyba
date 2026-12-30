@@ -99,6 +99,7 @@ class SettingsSearchTest : UiTest() {
             "magnet" to Setting.torrentsOn,
             "closed captions" to Setting.playbackCaptions,
             "OPML" to Setting.dataImport,
+            "NewPipe" to Setting.dataImportApp,
             "fingerprint" to Setting.lockSwitch,
             "inbox" to Setting.feedRecentWindow,
             "all works" to Setting.libraryStart,

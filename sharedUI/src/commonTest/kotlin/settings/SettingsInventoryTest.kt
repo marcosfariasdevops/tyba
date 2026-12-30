@@ -122,7 +122,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.PAIRED_DEVICES to listOf("devices_section_paired"),
         SettingsSection.SYNC_DATA to listOf("devices_section_data", "sync_type_settings", "sync_type_subscriptions", "sync_type_playlists", "sync_type_history", "sync_type_queue", "sync_type_extensions", "sync_type_feed", "sync_type_handoff"),
         SettingsSection.CONNECTION to listOf("firewall_title"),
-        SettingsSection.BACKUP to listOf("data_backup", "data_restore", "data_auto", "data_auto_interval", "data_auto_keep", "data_auto_sections"),
+        SettingsSection.BACKUP to listOf("data_backup", "data_restore", "data_import_app", "data_auto", "data_auto_interval", "data_auto_keep", "data_auto_sections"),
         SettingsSection.TRANSFER to listOf("data_import", "data_export"),
         SettingsSection.NETWORK to listOf("net_proxy", "net_doh", "net_doh_filter", "net_doh_url"),
         SettingsSection.WIREGUARD to listOf("net_tunnel", "net_tunnel_source", "net_tunnel_provider", "net_tunnel_add_mullvad", "net_tunnel_add_windscribe", "net_tunnel_country", "net_tunnel_city", "net_tunnel_free_plan", "net_tunnel_servers", "net_tunnel_import", "net_tunnel_rotate_video", "net_tunnel_rotate_every", "net_tunnel_rotate_start"),

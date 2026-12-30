@@ -26,6 +26,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.window.core.layout.WindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignImports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
@@ -231,6 +232,7 @@ internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()
     channels = graph.channels,
     gatekeeper = graph.gatekeeper,
     backup = graph.backup,
+    foreignImports = graph.get(),
     groups = graph.groups,
     subscriptions = graph.subscriptions,
     extensions = graph.extensions,
@@ -342,6 +344,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<ChannelRepository> { graph.channels }
     single<SubscriptionRepository> { graph.subscriptions }
     single<BackupRepository> { graph.backup }
+    single<ForeignImports> { graph.get() }
     single { graph.gatekeeper }
     single<BuiltInSourceRegistry> { graph.get() }
     single { graph.tunnelControl }

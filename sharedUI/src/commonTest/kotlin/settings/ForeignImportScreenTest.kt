@@ -1,0 +1,107 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
+
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_unknown_type
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignImports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignReport
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Importing another app's file (docs/backup.md), from the picked file to its report. */
+@OptIn(ExperimentalTestApi::class)
+class ForeignImportScreenTest : UiTest() {
+    private val reports = mutableListOf<ImportReport>()
+    private var extensionsAsked = 0
+
+    /** The page's part of the import, with the file [name] picked at once. */
+    private fun ComposeUiTest.pick(name: String, content: String, answer: suspend (Int) -> ForeignReport = { WaitingReport }) {
+        val graph = testGraph()
+        val scripted = ScriptedImports(graph.get<ForeignImports>(), answer)
+        val model = testSettingsModel(graph)
+        setContent {
+            TestHost(graph, shell = testShell(expanded = true)) {
+                val imports = rememberFileImports(model) { reports += it }
+                DisposableEffect(Unit) {
+                    imports.open(name) { content.encodeToByteArray() }
+                    onDispose {}
+                }
+                ForeignImportScreen(imports, onFindExtensions = { extensionsAsked++ }, viewModel = remember { ForeignImportViewModel(scripted) })
+            }
+        }
+    }
+
+    private fun ComposeUiTest.shows(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun aFileIsPreviewedImportedAndReported() = runComposeUiTest(900, 1200) {
+        pick("newpipe.json", NEWPIPE_FILE)
+        waitFor { shows("foreign-import-go") }
+        assertEquals(emptyList(), reports.toList(), "nothing is imported before the user says so")
+        onNodeWithText("Import from NewPipe").assertExists()
+        onNodeWithTag("foreign-kind-SUBSCRIPTIONS").assertIsOn()
+        onNodeWithTag("foreign-import-go").performClick()
+        waitFor { shows("foreign-import-done") }
+        onNodeWithText("media.test").assertExists()
+        onNodeWithTag("foreign-import-list").assertExists()
+        onNode(hasText("Waiting channel")).performScrollTo().assertExists()
+        waitFor { reports.isNotEmpty() }
+        assertEquals(ImportKind.APP, reports.single().brought)
+        assertTrue(reports.single().read, "the report on screen already says it")
+    }
+
+    @Test fun aKindCanBeLeftOut() = runComposeUiTest(900, 1200) {
+        pick("newpipe.json", NEWPIPE_FILE)
+        waitFor { shows("foreign-import-go") }
+        onNodeWithTag("foreign-kind-SUBSCRIPTIONS").performClick()
+        onNodeWithTag("foreign-kind-SUBSCRIPTIONS").assertIsOff()
+        onNodeWithTag("foreign-import-go").assertIsNotEnabled()
+    }
+
+    @Test fun whatWaitsStaysOnThePageAndCanBeTriedAgain() = runComposeUiTest(900, 1200) {
+        pick("newpipe.json", NEWPIPE_FILE) { n -> if (n == 1) WaitingReport else WholeReport }
+        waitFor { shows("foreign-import-go") }
+        onNodeWithTag("foreign-import-go").performClick()
+        waitFor { shows("foreign-import-find") }
+        onNodeWithTag("foreign-import-find").performScrollTo().performClick()
+        assertEquals(1, extensionsAsked)
+        waitFor { shows("foreign-import-waiting") }
+        onNodeWithTag("foreign-import-report").performClick()
+        waitFor { shows("foreign-import-retry") }
+        onNodeWithTag("foreign-import-retry").performScrollTo().performClick()
+        waitFor { !shows("foreign-import-retry") }
+        onNodeWithTag("foreign-import-done").performClick()
+        waitFor { !shows("foreign-import-done") }
+        assertEquals(false, shows("foreign-import-waiting"))
+    }
+
+    @Test fun aFileOfNoKnownAppOnlySaysSo() = runComposeUiTest(900, 1200) {
+        pick("notes.txt", "hello")
+        waitFor { reports.isNotEmpty() }
+        assertEquals(runBlocking { getString(SettingsRes.string.data_unknown_type) }, reports.single().words)
+        assertNull(reports.single().brought)
+        assertEquals(false, reports.single().read)
+    }
+}

@@ -1,0 +1,64 @@
+<resources>
+    <string name="import_title">从 %1$s 导入</string>
+    <string name="import_report_title">%1$s 导入结果</string>
+    <string name="import_action">导入</string>
+    <string name="import_note">这里已有的内容会保留：文件内容会合并进来，重复导入不会有任何变化。</string>
+    <string name="import_kinds">导入内容</string>
+    <string name="import_kind_progress">进度</string>
+    <string name="import_sources">需要的来源</string>
+    <string name="import_sources_hint">已安装的扩展都无法打开这些网站。可以先导入其余内容，安装扩展后再重试。</string>
+    <string name="import_find_extensions">查找扩展</string>
+    <string name="import_not_imported">未导入（%1$d）</string>
+    <string name="import_and_more">以及另外 %1$d 项</string>
+    <string name="import_reason_no_source">没有适用于该网站的扩展</string>
+    <string name="import_reason_not_recognised">扩展无法识别其链接</string>
+    <string name="import_reason_failed">扩展处理其链接时失败</string>
+    <string name="import_reason_kept_here">在此处它位于相反的列表（已点赞或已点踩）中</string>
+    <string name="import_nothing">文件中没有可导入的内容</string>
+    <string name="import_result">已导入 %1$d，已存在 %2$d，未导入 %3$d</string>
+    <string name="import_card_hint">安装适用于这些网站的扩展，然后重试</string>
+    <string name="import_see_report">查看报告</string>
+    <string name="import_dismiss">忽略</string>
+    <plurals name="import_imported">
+        <item quantity="other">已导入 %1$d</item>
+    </plurals>
+    <plurals name="import_merged">
+        <item quantity="other">已存在 %1$d</item>
+    </plurals>
+    <plurals name="import_left">
+        <item quantity="other">未导入 %1$d</item>
+    </plurals>
+    <plurals name="import_channels">
+        <item quantity="other">%1$d 个频道</item>
+    </plurals>
+    <plurals name="import_groups">
+        <item quantity="other">%1$d 个分组</item>
+    </plurals>
+    <plurals name="import_items">
+        <item quantity="other">%1$d 个项目</item>
+    </plurals>
+    <plurals name="import_playlists">
+        <item quantity="other">%1$d 个播放列表</item>
+    </plurals>
+    <plurals name="import_watched">
+        <item quantity="other">%1$d 个已看项目</item>
+    </plurals>
+    <plurals name="import_started">
+        <item quantity="other">%1$d 个已开始的项目</item>
+    </plurals>
+    <plurals name="import_entries">
+        <item quantity="other">%1$d 条</item>
+    </plurals>
+    <plurals name="import_unreadable">
+        <item quantity="other">文件中有 %1$d 行无法读取</item>
+    </plurals>
+    <plurals name="import_waiting">
+        <item quantity="other">%1$d 条内容需要能打开其网站的扩展。安装后再重试。</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="other">%1$d 条内容失败，重试可能会成功。</item>
+    </plurals>
+    <plurals name="import_card">
+        <item quantity="other">%2$s 文件中有 %1$d 条内容尚未导入</item>
+    </plurals>
+</resources>

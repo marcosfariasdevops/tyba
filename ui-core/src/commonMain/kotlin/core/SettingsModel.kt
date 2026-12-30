@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ImportOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.OpenedImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreResult
@@ -110,6 +111,10 @@ interface SettingsModel {
 
     suspend fun setLinkDomainTrusted(domain: String, trusted: Boolean)
 
+    /** What the picked file [name] is, and what another app's file holds; writes nothing. */
+    suspend fun openImport(name: String, bytes: ByteArray): OpenedImport
+
+    /** Opens a backup of this app, which [openImport] told apart. */
     suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome
 
     suspend fun exportOpml(): String
