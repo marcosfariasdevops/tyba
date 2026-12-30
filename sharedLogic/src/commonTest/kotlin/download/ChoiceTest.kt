@@ -70,14 +70,34 @@ class ChoiceTest {
         assertEquals("m4a", fileExtension(Stream("https://x/a", StreamKind.AUDIO_ONLY)))
     }
 
-    @Test fun subtitles() {
-        val enAuto = Subtitle("1", "en", auto = true)
-        val en = Subtitle("2", "en", auto = false)
-        val de = Subtitle("3", "de", auto = false)
-        val fr = Subtitle("4", "fr", auto = false)
-        val all = listOf(enAuto, en, de, fr)
-        assertEquals(listOf(de, en), pickSubtitles(all, "de"))
-        assertEquals(listOf(en), pickSubtitles(all, "en"))
-        assertEquals(emptyList(), pickSubtitles(emptyList(), "en"))
+    private val enAuto = Subtitle("1", "en", auto = true)
+    private val en = Subtitle("2", "en")
+    private val enSdh = Subtitle("3", "en-US", label = "SDH")
+    private val de = Subtitle("4", "de")
+    private val frAuto = Subtitle("5", "fr", auto = true)
+    private val ja = Subtitle("6", "ja")
+    private val all = listOf(enAuto, en, enSdh, de, frAuto, ja)
+
+    private fun picked(keep: SubtitleKeep, languages: List<String> = emptyList(), original: String? = null, subtitles: List<Subtitle> = all) =
+        pickSubtitles(subtitles, SubtitleChoice(keep, languages, original))
+
+    @Test fun mySubtitlesAreThoseOfMyLanguagesAndOfTheOriginal() {
+        assertEquals(listOf(de, ja), picked(SubtitleKeep.MINE, listOf("de"), "ja"))
+        assertEquals(listOf(en, enSdh, de), picked(SubtitleKeep.MINE, listOf("en-GB", "de"), "en"))
     }
+
+    @Test fun anAutomaticSubtitleIsKeptOnlyWhereNoPersonMadeOne() {
+        assertEquals(listOf(en, enSdh), picked(SubtitleKeep.MINE, listOf("en"), "en"))
+        assertEquals(listOf(frAuto, de), picked(SubtitleKeep.MINE, listOf("fr"), "de"))
+    }
+
+    @Test fun anUnknownOriginalIsTheFirstListedByAPerson() = assertEquals(listOf(de, en, enSdh), picked(SubtitleKeep.MINE, listOf("de")))
+
+    @Test fun allKeepsEverySubtitle() = assertEquals(all, picked(SubtitleKeep.ALL))
+
+    @Test fun chosenKeepsThePickedLanguagesAlone() = assertEquals(listOf(frAuto, de), picked(SubtitleKeep.CHOSEN, listOf("fr", "de"), "ja"))
+
+    @Test fun chosenKeepsTheOriginalWhenNoPickedLanguageIsThere() = assertEquals(listOf(ja), picked(SubtitleKeep.CHOSEN, listOf("ko"), "ja"))
+
+    @Test fun nothingListedKeepsNothing() = SubtitleKeep.entries.forEach { assertEquals(emptyList(), picked(it, listOf("en"), subtitles = emptyList())) }
 }
