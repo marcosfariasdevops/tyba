@@ -843,6 +843,44 @@ class ManagerTest {
         )
     }
 
+    private suspend fun downloadedWith(vararg listed: Subtitle): Env {
+        val t = Env()
+        t.streams = Streams(listOf(prog("https://m/v.mp4")), subtitles = listed.toList())
+        t.m.download(item("1"))
+        t.m.runNext()
+        return t
+    }
+
+    @Test fun aFinishedDownloadFetchesMoreSubtitlesAlone() = runTest {
+        val t = downloadedWith(Subtitle("https://m/en.vtt", "en"), Subtitle("https://m/fr.vtt", "fr"), Subtitle("https://m/es.vtt", "es"))
+        val found = t.m.subtitles("ext", "1")
+        assertEquals(listOf("en"), found.kept.map { it.language })
+        assertEquals(listOf("fr", "es"), found.offered.map { it.language })
+        assertEquals(1, t.m.addSubtitles("ext", "1", found, found.offered.take(1)))
+        val kept = decodeSubtitles(t.row("1").subtitlesJson)
+        assertEquals(listOf("en", "fr"), kept.map { it.language })
+        assertTrue(kept.all { testFile(it.url).exists() })
+        assertEquals(1, t.requests.count { it.first == "https://m/v.mp4" })
+    }
+
+    @Test fun aSubtitleAddedInAKeptLanguageHasItsOwnFile() = runTest {
+        val t = downloadedWith(Subtitle("https://m/en.vtt", "en"))
+        t.streams = t.streams.copy(subtitles = t.streams.subtitles + Subtitle("https://m/sdh.vtt", "en", label = "SDH"))
+        val found = t.m.subtitles("ext", "1")
+        t.m.addSubtitles("ext", "1", found, found.offered)
+        val kept = decodeSubtitles(t.row("1").subtitlesJson)
+        assertEquals(2, kept.map { it.url }.toSet().size)
+        assertTrue(kept.all { testFile(it.url).exists() })
+    }
+
+    @Test fun subtitlesOfADeletedDownloadAreNotKept() = runTest {
+        val t = downloadedWith(Subtitle("https://m/en.vtt", "en"), Subtitle("https://m/fr.vtt", "fr"))
+        val found = t.m.subtitles("ext", "1")
+        t.m.delete("ext", "1")
+        assertFails { t.m.addSubtitles("ext", "1", found, found.offered) }
+        assertEquals(emptyList(), t.files())
+    }
+
     private suspend fun stored(body: String, sub: Subtitle): Subtitle {
         val t = Env()
         t.bodies[sub.url] = body.encodeToByteArray()
