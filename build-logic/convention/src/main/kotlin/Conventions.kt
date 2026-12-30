@@ -85,7 +85,7 @@ fun Project.optInExperimentalCoroutinesApiInTests() {
     }
 }
 
-/** Kotlin Multiplatform with the jvm() target on the catalog's JDK. */
+/** Kotlin Multiplatform with the jvm() target on the catalog's JDK and, in a build with `-Pios`, the iOS targets. */
 class KmpPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
@@ -95,6 +95,12 @@ class KmpPlugin : Plugin<Project> {
             dependencyFloors()
             extensions.configure<KotlinMultiplatformExtension> {
                 jvm()
+                // why: behind -Pios so no other build downloads the Kotlin/Native compiler or its libraries
+                // why: the simulator target too, which is what a runner can start and photograph, and the one the tests run on
+                if (providers.gradleProperty("ios").isPresent) {
+                    iosArm64()
+                    iosSimulatorArm64()
+                }
             }
         }
     }
@@ -108,12 +114,6 @@ class KmpLibraryPlugin : Plugin<Project> {
             pluginManager.apply("com.android.kotlin.multiplatform.library")
             // why: ADR 0002, code the JVM and Android targets share byte for byte sits in jvmSharedMain; the rest of the default hierarchy stays
             extensions.configure<KotlinMultiplatformExtension> {
-                // why: behind -Pios so no other build downloads the Kotlin/Native compiler or its libraries
-                // why: the simulator target too, which is what a runner can start and photograph
-                if (providers.gradleProperty("ios").isPresent) {
-                    iosArm64()
-                    iosSimulatorArm64()
-                }
                 applyDefaultHierarchyTemplate {
                     common {
                         group("jvmShared") {
