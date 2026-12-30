@@ -39,9 +39,7 @@ class SecretKeysTest {
         // why: the hostname of the relay in use, not the account
         TunnelProviderCurrentPref.key,
         // why: the id of who translates each kind of text, not its key, which is a setting of its own
-        TranslatedField.TITLE.provider.key,
-        TranslatedField.DESCRIPTION.provider.key,
-    )
+    ) + TranslatedField.entries.map { it.provider.key }
 
     @Test fun theSecretSettingsAreExactlyTheListedOnes() {
         for (p in AllPrefs) assertEquals(p.key in secret, isSecretKey(p.key), p.key)

@@ -240,16 +240,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmFactsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.listMarkPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.viewMarkPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiCommentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDailyLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDescriptionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiLengthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiMeteredPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiSubtitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiTitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiUsagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationInUsePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProvidersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceSpeedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.sourceAiPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.translationHealthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.translationKeyPref
@@ -309,7 +312,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID), waitsPref(SAMPLE_ID),
         AiDailyLimitPref, AiLengthPref, AiMeteredPref, AiUsagePref, sourceAiPref(SAMPLE_ID),
         TranslationProvidersPref, TranslationInUsePref, translationKeyPref("sample-1"), translationHealthPref("sample-1"),
-        AiEnabledPref, AiTitlesPref, AiDescriptionsPref, TranslatedField.TITLE.provider, TranslatedField.DESCRIPTION.provider, TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
+        AiEnabledPref, AiTitlesPref, AiDescriptionsPref, AiCommentsPref, AiSubtitlesPref, DeviceSpeedPref, TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
     ) +
         ViewSurface.entries.flatMap { listOf(savedViewPref(it, SAMPLE_ID), savedViewOrderPref(it), startViewPref(it)) } +
         SyncType.entries.map { it.onPref } +
@@ -321,6 +324,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         TrackerService.entries.map(::trackerAccountPref) +
         TrackerService.entries.map(::trackerClientIdPref) +
         TrackerService.entries.map(::trackerPushedPref) +
+        TranslatedField.entries.map { it.provider } +
         IntegrationServer.entries.map { it.pref } +
         SegmentCategory.entries.flatMap { listOf(segmentActionPref(it), segmentColorPref(it)) }
 }

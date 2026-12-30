@@ -59,7 +59,7 @@ class DeviceLanguagesTest {
         val graph = graph()
         assertNull(graph.device())
         graph.languages.download("en", "pt-BR")
-        assertEquals(SavedProvider(DEVICE_PROVIDER, "This device", "", "TinyTranslate", translates = TranslatedField.entries.toSet(), device = OnDevice("pt-BR", DeviceFiles.COMING)), graph.device())
+        assertEquals(SavedProvider(DEVICE_PROVIDER, "This device", "", "TinyTranslate", translates = setOf(TranslatedField.TITLE, TranslatedField.DESCRIPTION), device = OnDevice("pt-BR", DeviceFiles.COMING)), graph.device())
         models.arrive(english)
         assertEquals(OnDevice("pt-BR", DeviceFiles.READY), graph.device()?.device)
         assertTrue(graph.device()?.ready == true)

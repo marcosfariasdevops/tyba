@@ -129,6 +129,19 @@ class TranslationHistoryScreenTest : UiTest() {
         onNodeWithText("Low tide").assertExists()
     }
 
+    @Test fun commentsAndSubtitlesAreCalledWhatTheyAre() = wide {
+        val comment = entry(1).copy(field = "comment", sourceText = "Marée basse", result = "Low tide")
+        show(FakeTranslationHistories(listOf(comment, entry(2).copy(field = "subtitle", sourceText = "Bonsoir", result = "Good evening"))), wide = true, entry = "1")
+        onNodeWithText("Comment translation").assertIsDisplayed()
+        onNodeWithContentDescription("Delete").performClick()
+        onNodeWithText("Its saved text goes too. The comment shows in French until it is translated again.").assertIsDisplayed()
+        onNodeWithText("Delete").performClick()
+        onNodeWithText("Original 2").performClick()
+        onNodeWithText("Subtitle translation").assertIsDisplayed()
+        onNodeWithContentDescription("Delete").performClick()
+        onNodeWithText("Its saved text goes too. The subtitles show in French until they are translated again.").assertIsDisplayed()
+    }
+
     @Test fun translatingAgainCanBeStopped() = wide {
         val histories = FakeTranslationHistories(listOf(entry(1))).apply { again = { awaitCancellation() } }
         show(histories, wide = true, entry = "1")

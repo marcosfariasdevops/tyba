@@ -76,6 +76,22 @@ class AddedCaptionsTest {
         assertEquals(emptyList(), at(5_500))
     }
 
+    @Test fun newLinesTakeThePlaceOfTheOnesOnScreen() = engine {
+        addSubtitles(transcript, lines)
+        val other = transcript.copy(url = "/c/other.vtt", label = "Other")
+        addSubtitles(other, lines)
+        val (one, two) = state.value.subtitleTracks
+        selectSubtitle(one.id)
+        assertEquals(listOf("One"), at(1_500))
+        updateSubtitles(other, listOf(TranscriptCue(1_000, 3_000, "Dois")))
+        assertEquals(listOf("One"), cues.value)
+        updateSubtitles(transcript, listOf(TranscriptCue(1_000, 3_000, "Um")))
+        assertEquals(listOf("Um"), cues.value)
+        assertEquals(one.id, state.value.selectedSubtitle)
+        selectSubtitle(two.id)
+        assertEquals(listOf("Dois"), cues.value)
+    }
+
     @Test fun theNextItemHasNoneOfThem() = engine {
         addSubtitles(transcript, lines)
         selectSubtitle(state.value.subtitleTracks.single().id)

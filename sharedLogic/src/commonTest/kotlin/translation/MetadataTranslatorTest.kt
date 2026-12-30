@@ -490,7 +490,7 @@ class MetadataTranslatorTest {
         gate.complete(Unit)
         assertEquals(spare, translator.await(description("1"), FieldStatus.DONE).entry?.providerId)
         assertEquals(listOf("127.0.0.2", "127.0.0.1"), model.hosts)
-        assertEquals(listOf("Home", "Spare"), TranslatedField.entries.map { translator.providerName(it) })
+        assertEquals(listOf("Home", "Spare"), listOf(TranslatedField.TITLE, TranslatedField.DESCRIPTION).map { translator.providerName(it) })
         (shown + title).forEach { it.cancel() }
         graph.end()
     }

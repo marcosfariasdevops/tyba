@@ -16,6 +16,7 @@ public fun playerParts(graph: TestGraph): PlayerParts = PlayerParts(
     graph.sourceRelay,
     graph.tunnelControl,
     graph.watchTogether,
+    graph.get(),
     graph.http,
     graph.ioDispatcher,
     graph.cacheDir,
