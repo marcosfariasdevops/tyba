@@ -28,7 +28,7 @@ internal enum class LayoutRules {
 /**
  * The text and alignment problems of what is on screen, read from the semantics tree, one line each:
  * text cut off by its box or a parent, a word of a label split over two lines, a label shortened, two texts over each other and
- * a text button whose label is off center.
+ * a text button whose label is off center vertically.
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.layoutProblems(rules: LayoutRules): List<String> {
@@ -115,7 +115,7 @@ private fun offCenter(button: SemanticsNode): String? {
     if (inside.height <= 1 || button.size.height - around.height > SLACK || left < SIDE_ROOM || right < SIDE_ROOM || abs(left - right) > 2 * SLACK) return null
     val off = inside.center.y - around.center.y
     val text = label.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
-    return if (abs(off) > CENTER_SLACK) "label off center by ${"%.1f".format(off)} px: \"$text\" at ${around.describe()}" else null
+    return if (abs(off) > CENTER_SLACK) "label off center by ${"%.1f".format(Locale.ROOT, off)} px: \"$text\" at ${around.describe()}" else null
 }
 
 private const val SLACK = 1.5f

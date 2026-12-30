@@ -280,7 +280,7 @@ class ScreenshotTest {
     }
 
     // why: the compare image of a failed run needs a download, and a screen that differs only now and then is gone by the next run
-    private fun ComposeUiTest.compareToGolden(name: String) {
+    private fun ComposeUiTest.compareToGolden(name: String, darkOnly: Boolean = false) {
         if (layoutLanguage != null) return checkLayout(name, LayoutRules.ALL)
         val file = File(golden, name)
         try {
@@ -289,8 +289,8 @@ class ScreenshotTest {
             throw AssertionError("${e.message}\n${differenceTo(file)}\nOn the screen: ${textsOnScreen()}", e)
         }
         checkLayout(name, LayoutRules.ALL)
-        // why: a theme changes no layout, so the light scene alone is laid out again
-        if ("-light-" in name) {
+        // why: a theme changes no layout, so one theme of a scene is laid out again: the light one, or the dark one of a scene that has no other
+        if ("-light-" in name || darkOnly) {
             fontScale.floatValue = LARGE_FONT
             waitForIdle()
             checkLayout("$name at font $LARGE_FONT", LayoutRules.LARGE_FONT)
@@ -304,8 +304,8 @@ class ScreenshotTest {
     @AfterTest
     fun layoutHolds() = assertTrue(layoutFound.isEmpty(), "Layout problems:\n${layoutFound.joinToString("\n")}")
 
-    /** Whether this run lays the scene out: a layout-only run takes the phone's light one. */
-    private fun runs(width: Width, dark: Boolean) = layoutLanguage == null || (width == Width.COMPACT && !dark)
+    /** Whether this run lays the scene out: a layout-only run takes the phone's light one, or its dark one for a [darkOnly] scene. */
+    private fun runs(width: Width, dark: Boolean, darkOnly: Boolean = false) = layoutLanguage == null || (width == Width.COMPACT && (!dark || darkOnly))
 
     private fun density() = Density(1f, fontScale.floatValue)
 
@@ -331,8 +331,8 @@ class ScreenshotTest {
     // why: a focused search field blinks its caret on the animation clock, so no two frames match
     private fun ComposeUiTest.settle(what: String = "") = settle(what, 12.seconds) { focus?.clearFocus(force = true) }
 
-    private fun shot(width: Width, dark: Boolean, name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, dp: Int = width.dp, steps: ComposeUiTest.() -> Unit = {}) {
-        if (!runs(width, dark)) return
+    private fun shot(width: Width, dark: Boolean, name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, dp: Int = width.dp, darkOnly: Boolean = false, steps: ComposeUiTest.() -> Unit = {}) {
+        if (!runs(width, dark, darkOnly)) return
         fontScale.floatValue = 1f
         val thumbs = Thumbs(File(work, "thumbs"))
         val showcase = Showcase(thumbs, now = NOW)
@@ -356,7 +356,7 @@ class ScreenshotTest {
             warmThumbnails(thumbs)
             steps()
             settle("$name ${width.label} dark=$dark")
-            compareToGolden("${width.label}-${if (dark) "dark" else "light"}-$name.png")
+            compareToGolden("${width.label}-${if (dark) "dark" else "light"}-$name.png", darkOnly)
         }
         runBlocking { fixture.close() }
     }
@@ -544,7 +544,7 @@ class ScreenshotTest {
     }
 
     // why: the medium shots are 840 dp wide, which is already the expanded width class, so these medium shots are 700 dp, inside the medium class
-    private fun everyClass(name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, steps: ComposeUiTest.() -> Unit) = Width.entries.forEach { w -> listOf(false, true).forEach { shot(w, it, name, seedMore, if (w == Width.MEDIUM) 700 else w.dp, steps) } }
+    private fun everyClass(name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, steps: ComposeUiTest.() -> Unit) = Width.entries.forEach { w -> listOf(false, true).forEach { shot(w, it, name, seedMore, if (w == Width.MEDIUM) 700 else w.dp, steps = steps) } }
 
     @Test fun feedInbox() = everyClass("feed-inbox", ::seedInbox) {
         clickTag("feed-mode-inbox")
@@ -817,14 +817,14 @@ class ScreenshotTest {
     }
 
     @Test fun libraryMusicSongs() = listOf(Width.COMPACT, Width.EXPANDED).forEach { w ->
-        shot(w, true, "library-music-songs", ::seedKeptMusic) {
+        shot(w, true, "library-music-songs", ::seedKeptMusic, darkOnly = true) {
             open(s(Res.string.nav_library))
             clickTag("media-part-ITEMS")
         }
     }
 
     @Test fun libraryVideos() = listOf(Width.COMPACT, Width.EXPANDED).forEach { w ->
-        shot(w, true, "library-videos", seedMore = { graph, _ -> graph.prefs.set(StartSectionPref, LibrarySection.VIDEOS) }) {
+        shot(w, true, "library-videos", seedMore = { graph, _ -> graph.prefs.set(StartSectionPref, LibrarySection.VIDEOS) }, darkOnly = true) {
             open(s(Res.string.nav_library))
             waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("media-parts").fetchSemanticsNodes().isNotEmpty() }
         }
@@ -908,6 +908,19 @@ class ScreenshotTest {
         val special = """{"id":"$id-sp-1","type":"video","title":"The missing reel","url":"$url/sp/1","durationSeconds":2700,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"sp"}}"""
         val sections = (1..3).associate { s -> "s$s" to """{"items":[${(1..4).joinToString(",") { n -> episode(s, n) }}]}""" } + ("sp" to """{"items":[$special]}""")
         serve(graph, source, "Harbor Shows", id, series, sections)
+    }
+
+    /** A followed and saved show of one list of episodes, from a source that sets no seasons. */
+    private suspend fun seedSeasonless(graph: TestGraph, thumbs: Thumbs) {
+        val id = "nl-show"
+        val title = "The Night Lantern"
+        val source = "harbor.shows"
+        val url = "https://fake-tube.example.com/$id"
+        graph.db.subscriptions().insertIgnore(listOf(publisher(id, title, thumbs.thumb(4)).copy(source = source, kind = SubscriptionKind.SERIES)))
+        graph.db.tracked().upsert(TrackedWork(source, id, ContentType.VIDEO, title, url, thumbs.thumb(4), TrackStatus.CURRENT, null, 0, null, addedAtMillis = NOW, updatedAtMillis = NOW))
+        val episodes = (1..3).joinToString(",") { n -> """{"id":"$id-$n","type":"video","title":"Night $n","url":"$url/$n","thumbnail":"${thumbs.thumb(n)}","durationSeconds":1440,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"all","number":$n}}""" }
+        val series = """{"id":"$id","title":"$title","url":"$url","type":"video","poster":"${thumbs.thumb(4)}","description":"A lantern that is lit every night, on film.","sections":[{"id":"all","title":"Episodes","entryCount":3}]}"""
+        serve(graph, source, "Harbor Shows", id, series, mapOf("all" to """{"items":[$episodes]}"""))
     }
 
     /** The show of [seedShow] as a work of two sources: the second one, of another name, has a season and an episode more and one without a number. The comic of it is saved too. */
@@ -1036,6 +1049,12 @@ class ScreenshotTest {
 
     /** A show whose seasons have no art of their own: each is the poster over its name, above the episodes of the one being watched. */
     @Test fun seriesSeasons() = everyClass("series-seasons", { graph, thumbs -> seedShow(graph, thumbs, art = false) }) { openWork("The Tidewatch Tapes") }
+
+    /** A show from a source that sets no seasons: its shelf ends with the tile that makes one. */
+    @Test fun seriesNoSeasons() = everyClass("series-no-seasons", ::seedSeasonless) {
+        openWork("The Night Lantern")
+        waitForTag("volume-new")
+    }
 
     /** The same show from a source that has a picture of each season. */
     @Test fun seriesSeasonCovers() = everyClass("series-season-covers", { graph, thumbs -> seedShow(graph, thumbs, art = true) }) { openWork("The Tidewatch Tapes") }
