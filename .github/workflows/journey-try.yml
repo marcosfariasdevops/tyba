@@ -1,0 +1,39 @@
+name: journey-try
+
+# Temporary, for #835: runs journeys on a runner. Never merged.
+on:
+  push:
+    branches: [ci/835-journey]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: journey-try
+  cancel-in-progress: true
+
+jobs:
+  journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          fallback-job: goldens
+      - name: desktop-libs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6 >/dev/null
+      - name: journeys
+        run: |
+          for j in import-other-apps onboarding; do
+            out="$PWD/build/verify/$j"; mkdir -p "$out"
+            printf 'file=%s\nout=%s\njfr=false\n' "$PWD/.agents/skills/verify-tyba/journeys/$j.journey" "$out" > build/verify/journey-request.properties
+            ./gradlew :desktopApp:journey --console=plain > "$out/gradle.log" 2>&1 || { rc=1; grep -n "^e: \|error:\|FAILED\|Exception" "$out/gradle.log" | head -40; }
+            echo "=== $j"; cat "$out/transcript.txt" || tail -40 "$out/gradle.log"
+            for t in "$out"/*.tree.txt; do echo "--- $(basename "$t")"; grep -o "Text = '\[[^]]*\]'\|ContentDescription = '\[[^]]*\]'\|EditableText = '[^']*'" "$t" | sort -u | cut -c1-220 | head -70; done
+          done
+          exit ${rc:-0}
