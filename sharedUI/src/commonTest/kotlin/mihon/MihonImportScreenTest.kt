@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -88,6 +89,19 @@ class MihonImportScreenTest : UiTest() {
         assertEquals(0, done?.second)
         assertEquals(0, runBlocking { db.subscriptions().list().size })
         assertNotNull(runBlocking { db.tracked().get("ms.ext", "alpha") })
+    }
+
+    @Test fun aBackupWithNoMatchedSourceIsImportedAndItsWorksWait() = runComposeUiTest(900, 1200) {
+        val l = testGraph()
+        val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
+        var done: MihonImportResult? = null
+        setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportScreen(preview, {}, { r, _ -> done = r }, remember { testMihonImportViewModel(l) }) } }
+        waitFor { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("mihon-source-1001").assertTextContains("its works wait in To link", substring = true)
+        onNodeWithTag("mihon-import").performClick()
+        waitFor { done != null }
+        assertEquals(listOf(0, 3), done?.run { listOf(added, notImported.size) })
+        assertEquals(setOf("Alpha", "Beta", "Gamma"), runBlocking { l.db.pendingWorks().listAll().map { it.title }.toSet() })
     }
 
     @Test fun aniyomiIsNamedAndItsCategoriesHaveTheWordsOfVideo() = runComposeUiTest(900, 1200) {

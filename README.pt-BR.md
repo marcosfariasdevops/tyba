@@ -104,7 +104,7 @@ Alguns recursos ainda não existem no iOS: a lista está em [Plataformas](docs/p
 | | Playlists inteligentes | Reúnem itens do seu feed por canal, tipo, título e duração; as pastas de playlist funcionam como tags |
 | | Links de mídia | Juntam canais e séries de qualquer fonte em uma página, como os canais de um criador ou uma série e sua adaptação em quadrinhos; um duplicado conta como assistido uma vez |
 | | Listas de acompanhamento | Em andamento, Planejado, Concluído e mais, com nota e progresso; enviadas ao AniList e ao MyAnimeList quando você entra na conta |
-| | Importação e backup | Importe OPML, YouTube Takeout, FreeTube, NewPipe, Mihon, Aniyomi e Kotatsu; exporte inscrições como OPML, CSV do YouTube ou JSON do NewPipe, quadrinhos para o Mihon e listas de animes e mangás como XML do MyAnimeList; backup por seção, com criptografia opcional e backup automático opcional |
+| | Importação e backup | Importe OPML, YouTube Takeout, FreeTube, NewPipe, LibreTube, AntennaPod, Mihon, Aniyomi e Kotatsu, e suas listas de animes e mangás de um arquivo do MyAnimeList ou de uma conta do AniList ou do MyAnimeList; exporte inscrições como OPML, CSV do YouTube ou JSON do NewPipe, quadrinhos para o Mihon e listas de animes e mangás como XML do MyAnimeList; backup por seção, com criptografia opcional e backup automático opcional |
 | Player | Pular trechos | SponsorBlock e AniSkip, além de trechos vindos de extensões |
 | | Títulos e avaliações | Títulos e miniaturas do DeArrow, contagens do Return YouTube Dislike |
 | | Controles | Capítulos, pré-visualização de quadros na barra de progresso, velocidade de 0,25× a 3×, repetição A–B, aumento de volume até 200%, gestos de toque, atalhos de teclado |

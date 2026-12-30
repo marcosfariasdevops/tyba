@@ -39,10 +39,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
@@ -73,6 +69,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.FileImportDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ForeignImportScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ImportKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.LocalFilePick
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerImportScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerKeyScreen
@@ -80,14 +77,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.rememberFileImports
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-
-/** Asks the user for a file and hands its name and bytes to [onPicked]; returns what starts the asking. */
-internal typealias FilePick = @Composable (onPicked: (name: String, read: suspend () -> ByteArray) -> Unit) -> () -> Unit
-
-private val SystemFilePick: FilePick = { onPicked ->
-    val picker = rememberFilePickerLauncher(type = FileKitType.File()) { file -> if (file != null) onPicked(file.name) { file.readBytes() } }
-    ({ picker.launch() })
-}
 
 private val Shortcut.icon: ImageVector get() = when (this) {
     Shortcut.PAIR -> Icons.Outlined.Devices
@@ -129,7 +118,7 @@ private val ImportKind.shortcut: Shortcut get() = when (this) {
  * the lists of a tracking service, another app's file or an OPML file, each in the dialogs Settings has for it. The files open alike, so the row marked is the one of what the file turned out to be.
  */
 @Composable
-internal fun BringScreen(page: FirstRunPage, modifier: Modifier = Modifier, pick: FilePick = SystemFilePick) {
+internal fun BringScreen(page: FirstRunPage, modifier: Modifier = Modifier) {
     val intro = koinViewModel<FirstRunViewModel>()
     val model = koinViewModel<SettingsViewModel>().model
     val pairingUi = koinViewModel<PairingViewModel>()
@@ -139,7 +128,7 @@ internal fun BringScreen(page: FirstRunPage, modifier: Modifier = Modifier, pick
         if (intro.open.value) intro.told(report.brought?.shortcut, report.words, page.onImported) else notices.show(report.words)
     }
     val brought by intro.brought.collectAsStateWithLifecycle()
-    val choose = pick(imports::open)
+    val choose = LocalFilePick.current(imports::open)
     // why: the introduction covers the app's own pages, so the page of the Client ID shows in its place; saved, since its sign-in is in the browser
     var clientIdOf by rememberSaveable { mutableStateOf<String?>(null) }
     var pairing by rememberSaveable { mutableStateOf(false) }

@@ -11,7 +11,7 @@
     <string name="mihon_match_domain">按地址匹配</string>
     <string name="mihon_match_name">按名称匹配</string>
     <string name="mihon_match_picked">由你选择</string>
-    <string name="mihon_match_none">未匹配：其作品不会被导入</string>
+    <string name="mihon_match_none">未匹配：其作品会在“待关联”中等待</string>
     <string name="mihon_skip">跳过</string>
     <string name="mihon_categories">分类</string>
     <string name="mihon_target_tag">标签：%1$s</string>

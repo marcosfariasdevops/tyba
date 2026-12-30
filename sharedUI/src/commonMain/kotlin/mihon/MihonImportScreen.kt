@@ -146,7 +146,7 @@ internal fun MihonImportScreen(
                 Button(
                     { viewModel.import(onDone) },
                     Modifier.testTag("mihon-import"),
-                    enabled = !state.importing && (loaded?.importable ?: 0) > 0,
+                    enabled = !state.importing && loaded != null && preview.works > 0,
                 ) {
                     Icon(Icons.Default.FileDownload, null)
                     Spacer(Modifier.width(Spacing.sm))

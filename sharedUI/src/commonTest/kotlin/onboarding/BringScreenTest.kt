@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.onboarding
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.isDialog
@@ -28,6 +29,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_restor
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_trackers
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.FilePick
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.LocalFilePick
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.NEWPIPE_FILE
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
@@ -52,7 +55,7 @@ class BringScreenTest : UiTest() {
     private fun ComposeUiTest.step(name: String = "", bytes: ByteArray = ByteArray(0), graph: TestGraph = testGraph()) {
         runBlocking { graph.prefs.setAndShow(FirstRunPref, FirstRun.DUE) }
         val pick: FilePick = { onPicked -> { onPicked(name) { bytes } } }
-        setContent { TestHost(graph) { BringScreen(FirstRunPage(wide = false, onImported = { imported++ }), pick = pick) } }
+        setContent { TestHost(graph) { CompositionLocalProvider(LocalFilePick provides pick) { BringScreen(FirstRunPage(wide = false, onImported = { imported++ })) } } }
     }
 
     private fun ComposeUiTest.press(r: StringResource) {

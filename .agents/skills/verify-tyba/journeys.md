@@ -11,6 +11,7 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `nth <n> <text>` | Clicks the n-th clickable node whose text is exactly `<text>` (several `Link` buttons) |
 | `more <title part>` | Opens the `More` menu of the card whose description contains the text |
 | `type <text>` / `submit <text>` | Types into the last text field on screen; `submit` also presses Enter |
+| `pick <file>` | Names the file that the next import gets when it asks for one, since a journey cannot reach the system's picker: a file of `harness/fixtures/imports`, a folder there as the zip of its files, an `.sql` file as the SQLite database it makes, or `mihon.tachibk`, the backup that the tests read |
 | `clear` | Empties the last text field (a prefilled search) |
 | `fill <label>\|<text>` | Types into the field labelled `<label>` when a form has several (a group's `Name`) |
 | `settings [category]` | Opens Settings (gear or rail item), then a category by its full title, such as `Sources & extensions`, `Content & languages`, `Devices, sync & backup` or `About & diagnostics`; `click` opens a page inside it (`click Backup`, `click Keyboard shortcuts`) |

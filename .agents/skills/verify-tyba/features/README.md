@@ -45,4 +45,5 @@ These starters in `journeys/` belong to a feature but are not walked through in 
 - `series.journey`, `series-continue.journey`: a series from Browse's "Latest episodes" section, adding it to the library and following it, then Start watching and Continue on its page (docs/library.md). Feature: Library.
 - `tracking-desktop.journey`, `tracking-phone.journey`: adding a series to the library from its page, marking an episode watched and finding it in Library's lists and Statistics (docs/library.md). Feature: Library.
 - `onboarding.journey`: the introduction on a new library (`seed first-run`): each step, installing an official source, landing on Browse and searching it (docs/ui.md). Feature: The introduction.
+- `import-other-apps.journey`: a made-up file of each app that can be imported, one after the other on a new library (docs/backup.md). Feature: Settings.
 - `perf-*.journey`: frame and heap timings, described in SKILL.md under Evidence.

@@ -60,6 +60,8 @@ dependencies {
     // why: ADR 0028, the torrent engine finds its native library on the class path, and jpackage packages only for the host
     fetchJlibtorrent?.let { runtimeOnly(files(it)) }
     testImplementation(projects.testing)
+    // why: a journey puts its own files in the place of the system's picker (LocalFilePick)
+    testImplementation(projects.featureSettings)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)
     testImplementation(libs.koin.compose)

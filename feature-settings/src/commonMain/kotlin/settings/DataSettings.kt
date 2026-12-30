@@ -39,15 +39,12 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.bookmarkData
 import io.github.vinceglb.filekit.delete
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
-import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.github.vinceglb.filekit.div
 import io.github.vinceglb.filekit.fromBookmarkData
 import io.github.vinceglb.filekit.list
 import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.write
 import io.github.vinceglb.filekit.writeString
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
@@ -180,10 +177,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     }
 
     fun launchOp(block: suspend () -> String?) = imports.run { block()?.let { ImportReport(it) } }
-    val open: (PlatformFile?) -> Unit = { file ->
-        if (file != null) imports.open(file.name) { file.readBytes() }
-    }
-    val importer = rememberFilePickerLauncher(type = FileKitType.File(), onResult = open)
+    val choose = LocalFilePick.current(imports::open)
     val opmlSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
         if (file != null) {
             launchOp {
@@ -229,7 +223,6 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
             }
         }
     }
-    val restorePicker = rememberFilePickerLauncher(type = FileKitType.File(), onResult = open)
     val folderPicker = rememberDirectoryPickerLauncher { dir ->
         if (dir != null) {
             launchOp {
@@ -253,7 +246,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     if (section != SettingsSection.SUBSCRIPTIONS) {
         val nav = LocalShell.current.nav
         ForeignImportScreen(imports, Modifier.padding(horizontal = GroupInset, vertical = Spacing.xs), onFindExtensions = { nav.openSettings(SettingsSection.AVAILABLE) }, onOpenToLink = { nav.openLibrary(LibrarySection.TO_LINK) })
-        TrackerImportScreen(imports, { importer.launch() }, nav::openTrackerKey)
+        TrackerImportScreen(imports, choose, nav::openTrackerKey)
     }
     if (section == SettingsSection.SUBSCRIPTIONS) {
         Section(SettingsSection.SUBSCRIPTIONS, shown) {
@@ -305,7 +298,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
 
     if (section == SettingsSection.TRANSFER) {
         Section(SettingsSection.TRANSFER, shown) {
-            ActionRow(Setting.dataImport, stringResource(SettingsRes.string.data_choose_file), !imports.busy) { importer.launch() }
+            ActionRow(Setting.dataImport, stringResource(SettingsRes.string.data_choose_file), !imports.busy, onClick = choose)
             val groupChoices = listOf<Pair<Long?, String>>(null to stringResource(SettingsRes.string.data_export_all)) + userGroups.orEmpty().map { it.id to it.name }
             ChoiceRow(Setting.dataExportGroup, groupChoices, exportGroup, !imports.busy) { pickedGroup = it }
             ActionRow(Setting.dataExport, stringResource(SettingsRes.string.data_export_action), !imports.busy) { opmlSaver.launch("tyba-subscriptions", defaultExtension = "opml") }
@@ -326,8 +319,8 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     if (section == SettingsSection.BACKUP) {
         Section(SettingsSection.BACKUP, shown) {
             ActionRow(Setting.dataBackup, stringResource(SettingsRes.string.data_backup_action), !imports.busy) { pickingBackup = true }
-            ActionRow(Setting.dataRestore, stringResource(SettingsRes.string.data_choose_file), !imports.busy) { restorePicker.launch() }
-            ActionRow(Setting.dataImportApp, stringResource(SettingsRes.string.data_choose_file), !imports.busy) { importer.launch() }
+            ActionRow(Setting.dataRestore, stringResource(SettingsRes.string.data_choose_file), !imports.busy, onClick = choose)
+            ActionRow(Setting.dataImportApp, stringResource(SettingsRes.string.data_choose_file), !imports.busy, onClick = choose)
             ActionRow(Setting.dataImportTracker, stringResource(SettingsRes.string.import_action), !imports.busy) { imports.askLists() }
             val last = lastValue?.toLongOrNull()?.let { stringResource(SettingsRes.string.data_last_backup, localizedDateTime(Instant.fromEpochMilliseconds(it), systemTimeZone(), TextLength.MEDIUM, TextLength.MEDIUM)) }
             ActionRow(
