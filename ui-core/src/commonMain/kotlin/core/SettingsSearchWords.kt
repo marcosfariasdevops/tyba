@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_chapters
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_connection
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_dearrow
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_distractions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_download_subtitles
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_first_steps
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_gestures
@@ -27,7 +28,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_layout
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_library
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_links
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_location
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_download_subtitles
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_manual
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_manual_install
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_metered

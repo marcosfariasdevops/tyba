@@ -36,9 +36,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadSubtitleLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadSubtitlesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SubtitleKeep
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SubtitleKeep
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
