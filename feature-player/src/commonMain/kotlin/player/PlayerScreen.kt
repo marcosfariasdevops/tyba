@@ -921,6 +921,7 @@ private fun Controls(
                     // why: before a pick the source's original audio plays, so it is the one shown as chosen
                     audio = n.audioLanguage ?: c.audio.firstOrNull { it.original }?.id,
                     onSubtitle = controller::selectSubtitle,
+                    onAiSubtitles = controller::translateSubtitlesWithAi,
                     onAudio = { controller.perform(PlayerCommand.SetAudio(it)) },
                     onTranslate = { onTranslating(true) }.takeIf { c.translations.isNotEmpty() },
                     onLanguages = {

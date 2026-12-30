@@ -69,7 +69,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_any_d
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_clear_filters
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_count
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_count_of
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_description
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_empty
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_empty_body
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_error
@@ -84,7 +83,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_none_
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_pair
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_provider
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_search
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_type
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
@@ -113,6 +111,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextAndVoice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.searchTrailing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLanguageName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.translatorName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_what
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
@@ -233,7 +232,7 @@ private fun FilterChips(state: TranslationHistoryState, events: TranslationHisto
         Alignment.CenterVertically,
     ) {
         filter.dates?.let { AppliedChip(datesLabel(it)) { events.applyFilter(filter.copy(dates = null)) } }
-        filter.providerId?.let { id -> AppliedChip(state.facets.providers.firstOrNull { it.id == id }?.name ?: id) { events.applyFilter(filter.copy(providerId = null)) } }
+        filter.providerId?.let { id -> AppliedChip(translatorName(id, state.facets.providers.firstOrNull { it.id == id }?.name ?: id)) { events.applyFilter(filter.copy(providerId = null)) } }
         filter.model?.let { AppliedChip(it) { events.applyFilter(filter.copy(model = null)) } }
         filter.key?.let { AppliedChip(keyLabel(it)) { events.applyFilter(filter.copy(key = null)) } }
         filter.field?.let { AppliedChip(fieldsLabel(it)) { events.applyFilter(filter.copy(field = null)) } }
@@ -359,7 +358,7 @@ private fun EntryRow(entry: TranslationHistory, zone: TimeZone, index: Int, coun
     val scheme = MaterialTheme.colorScheme
     val blurred = LocalContentGate.current.visibilityOf(entry) != ContentVisibility.SHOW
     val time = localizedTime(Instant.fromEpochMilliseconds(entry.createdAtMillis).toLocalDateTime(zone).time, TextLength.SHORT)
-    val field = stringResource(if (entry.isTitle) SettingsRes.string.ai_history_title else SettingsRes.string.ai_history_description)
+    val field = stringResource(entry.words.name)
     val line = "$field · ${stringResource(SettingsRes.string.ai_history_pair, sourceLanguageName(entry.sourceLanguage), languageName(entry.targetLanguage))}"
     SegmentedListItem(
         onClick = onOpen,

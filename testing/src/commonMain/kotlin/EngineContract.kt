@@ -104,6 +104,37 @@ public abstract class EngineContract {
         e.release()
     }
 
+    @Test fun captionsWithNewLinesStayTheTrackTheyAreAndTheOnesInUseStayInUse() = runTest {
+        val e = engine()
+        e.load(source(1))
+        startPlayback(e)
+        val (one, other) = listOf("One", "Other").map { Subtitle("/contract/$it.vtt", "und", it, format = "vtt") }
+        e.addSubtitles(one, listOf(TranscriptCue(0, 1_000, "Hi")))
+        e.addSubtitles(other, listOf(TranscriptCue(0, 1_000, "Hello")))
+        publish(e)
+        suspend fun picked(): String? {
+            publish(e)
+            val now = e.state.value
+            assertEquals(listOf("One", "Other"), now.subtitleTracks.map { it.label })
+            return now.subtitleTracks.firstOrNull { it.id == now.selectedSubtitle }?.label
+        }
+        e.updateSubtitles(one, listOf(TranscriptCue(0, 1_000, "Oi")))
+        assertNull(picked())
+        e.selectSubtitle(e.state.value.subtitleTracks.first { it.label == "One" }.id)
+        assertEquals("One", picked())
+        e.updateSubtitles(other, listOf(TranscriptCue(0, 1_000, "Olá")))
+        assertEquals("One", picked())
+        e.updateSubtitles(one, listOf(TranscriptCue(0, 1_000, "Oi!")))
+        assertEquals("One", picked())
+        // why: a line can come after the item that it was for
+        e.load(source(2))
+        startPlayback(e)
+        e.updateSubtitles(one, listOf(TranscriptCue(0, 1_000, "Oi?")))
+        publish(e)
+        assertEquals(emptyList(), e.state.value.subtitleTracks)
+        e.release()
+    }
+
     @Test fun endedFiresOncePerSource() = runTest {
         val e = engine()
         val got = mutableListOf<EngineEvent>()

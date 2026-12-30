@@ -93,7 +93,7 @@ public interface TranslationHistories {
     public fun summary(): Flow<HistorySummary>
 
     /**
-     * Translates the text of the entry [id] once more with the provider in use, and suspends until there is an answer; to cancel it stops the request. The person asked for it,
+     * Translates the text of the entry [id] once more with the provider its kind of text has now, and suspends until there is an answer; to cancel it stops the request. The person asked for it,
      * so the length and metered connection rules for automatic text do not hold it back; the daily limit does. The new text takes the place of the saved one wherever it shows.
      */
     public suspend fun translateAgain(id: String): Retranslation

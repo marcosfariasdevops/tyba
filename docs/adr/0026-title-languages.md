@@ -10,7 +10,7 @@ A source such as YouTube translates titles and descriptions into the language it
 - A source sends what it has: the text in the target language, the original text and the original's language (extension API 2.1.0 for items, 2.2.0 for a series header). It receives the target as `contentLanguage` and the list as `keptLanguages`.
 - The host picks: the original when its language is one the user reads (compared by primary language subtag, so `pt` and `pt-BR` match), else the text the source sent. When the source does not name the original's language, the target text shows.
 - A detail page and a series page can switch a title between the user's languages, the original and the target, and load any other language the source offers on demand (`localizedText`, `localizedSeriesText`). Fetched variants are cached; the pick lasts for the session.
-- **A model may supply a translated title or description** where the text is in none of the user's languages. This is off by default, on each device. The text goes only to the provider in use: the user's own server on their network, or an outside service after consent to its host. When it fails no other provider is asked, and what the content gate masks is never sent.
+- **A model may supply a translated title or description** where the text is in none of the user's languages. This is off by default, on each device. Each goes only to the provider picked for it: the device, the user's own server on their network, or an outside service after consent to its host. When it fails no other provider is asked, and what the content gate masks is never sent.
 - The specification is in [docs/library.md](../library.md#languages-and-titles) and [docs/extensions.md](../extensions.md).
 
 ## Alternatives

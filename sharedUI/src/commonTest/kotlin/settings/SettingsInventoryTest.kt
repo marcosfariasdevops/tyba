@@ -61,7 +61,7 @@ internal val conditionalSettings = setOf(
     // AI is on, and some of them once it has a provider
     Setting.aiWhat, Setting.aiLanguages, Setting.aiProvider, Setting.aiHistory, Setting.aiUsage, Setting.aiPrivacy,
     // on the AI page's own pages
-    Setting.aiTitles, Setting.aiDescriptions, Setting.aiDailyLimit, Setting.aiMaxLength, Setting.aiMetered,
+    Setting.aiTitles, Setting.aiDescriptions, Setting.aiComments, Setting.aiSubtitles, Setting.aiDailyLimit, Setting.aiMaxLength, Setting.aiMetered,
     // this device can write down speech
     Setting.voiceTyping,
     // the lock is on
@@ -112,7 +112,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.DEARROW to listOf("dearrow_enable", "dearrow_titles", "dearrow_thumbnails", "dearrow_random_frame", "dearrow_thumbnail_server"),
         SettingsSection.RYD to listOf("ryd_enable"),
         SettingsSection.ANISKIP to listOf("aniskip_enable"),
-        SettingsSection.AI to listOf("ai_use", "ai_what", "ai_languages", "ai_provider", "ai_history", "ai_usage", "ai_privacy", "ai_titles", "ai_descriptions", "ai_daily_limit", "ai_max_length", "ai_metered", "voice_typing"),
+        SettingsSection.AI to listOf("ai_use", "ai_what", "ai_languages", "ai_provider", "ai_history", "ai_usage", "ai_privacy", "ai_titles", "ai_descriptions", "ai_comments", "ai_subtitles", "ai_daily_limit", "ai_max_length", "ai_metered", "voice_typing"),
         SettingsSection.ARCHIVE to listOf("dlset_archive", "dlset_cap", "dlset_wifi", "dlset_rules", "dlset_removed_title"),
         SettingsSection.MANUAL to listOf("dlset_quality", "dlset_save_variants"),
         SettingsSection.CHAPTERS to listOf("dlset_ahead", "dlset_delete_read"),
