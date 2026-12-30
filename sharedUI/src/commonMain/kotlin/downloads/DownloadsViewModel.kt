@@ -10,11 +10,13 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DEFAULT_ARCHIVE_CAP_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadsRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadKey
@@ -23,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.usedBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -43,9 +46,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetRows
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -54,6 +60,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The archive cap (Settings › Downloads & storage), which the Archive section shows beside the bytes used. */
@@ -94,10 +101,14 @@ internal data class DownloadsUiState(
 
 private fun sayingWhy(rows: List<DownloadEntry>, hold: TorrentHold?) = if (hold == null) rows else rows.map { if (it.source == TORRENT_SOURCE && it.status == DownloadStatus.QUEUED) it.copy(error = hold.error) else it }
 
+/** The download whose subtitles are asked for: what was [found] (null while the source is asked), which of the offered ones are [picked], and why it failed. */
+internal data class SubtitlePick(val entry: DownloadEntry, val found: DownloadSubtitles? = null, val picked: Set<Int> = emptySet(), val saving: Boolean = false, val error: String? = null)
+
 /**
  * The Downloads section's state over [downloads] (docs/ui.md): the rows and the series made of them, the search, the filters and the order, the series that
  * is open and the confirm dialogs. All but the rows live in [handle], so they survive process death.
  */
+
 internal class DownloadsViewModel(
     private val downloads: DownloadsRepository,
     archiveCap: ArchiveCap,
@@ -220,6 +231,59 @@ internal class DownloadsViewModel(
 
     fun cancelAll(rows: List<DownloadEntry>) {
         viewModelScope.launch { downloads.cancelAll(rows) }
+    }
+
+    private val picking = MutableStateFlow<SubtitlePick?>(null)
+
+    /** The dialog that fetches more subtitles for a download, while it is open. */
+    val subtitlePick: StateFlow<SubtitlePick?> = picking.asStateFlow()
+
+    private val saved = MutableStateFlow<Int?>(null)
+
+    /** How many subtitles just arrived, until [subtitlesSavedShown]. */
+    val subtitlesSaved: StateFlow<Int?> = saved.asStateFlow()
+
+    private var subtitleJob: Job? = null
+
+    /** Asks the source of [e] what subtitles it has. */
+    fun askSubtitles(e: DownloadEntry) {
+        picking.value = SubtitlePick(e)
+        subtitleJob?.cancel()
+        subtitleJob = viewModelScope.launch {
+            runCatchingContained { downloads.subtitles(e.source, e.itemId) }
+                .onSuccess { found -> picking.value = SubtitlePick(e, found) }
+                .onFailure { t -> picking.value = SubtitlePick(e, error = t.errorText()) }
+        }
+    }
+
+    /** Picks or drops the offered subtitle at [index]. */
+    fun pickSubtitle(index: Int) {
+        picking.update { p -> p?.copy(picked = if (index in p.picked) p.picked - index else p.picked + index) }
+    }
+
+    fun fetchSubtitles() {
+        val p = picking.value ?: return
+        val found = p.found ?: return
+        picking.value = p.copy(saving = true, error = null)
+        subtitleJob = viewModelScope.launch {
+            val picked = p.picked.sorted().map { found.offered[it] }
+            runCatchingContained { downloads.addSubtitles(p.entry.source, p.entry.itemId, found, picked) }
+                .onSuccess { n ->
+                    // why: a subtitle that fails is left out, so none at all keeps the dialog open to try again
+                    picking.value = if (n == 0) p.copy(saving = false, error = "") else null
+                    if (n > 0) saved.value = n
+                }
+                .onFailure { t -> picking.value = p.copy(saving = false, error = t.errorText()) }
+        }
+    }
+
+    fun dismissSubtitles() {
+        subtitleJob?.cancel()
+        picking.value = null
+    }
+
+    fun subtitlesSavedShown() {
+        saved.value = null
     }
 
     /** Asks before deleting [e]. */

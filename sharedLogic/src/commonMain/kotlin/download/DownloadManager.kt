@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
@@ -608,6 +609,39 @@ public class DownloadManager(
             if (t.isFatal()) throw t
         }
     }
+
+    /** What the source of a finished download lists beside the subtitles kept with it; throws when the source cannot be asked. */
+    public suspend fun subtitles(source: String, itemId: String): DownloadSubtitles {
+        val e = finished(source, itemId)
+        val (detail, streams) = resolve(e.toPlayItem())
+        val kept = decodeSubtitles(e.subtitlesJson)
+        // why: a kept one has a local address, so it is known by what the source called it; each stands for one listed
+        val have = kept.map { Triple(it.language, it.label, it.auto) }.toMutableList()
+        val offered = streams.subtitles.filterNot { have.remove(Triple(it.language, it.label, it.auto)) }
+        return DownloadSubtitles(kept, offered, subtitleChoice(streams, detail).original, streams.playerHeaders)
+    }
+
+    /** Fetches [picked] of [found] beside a finished download, without its media, and answers how many arrived. */
+    public suspend fun addSubtitles(source: String, itemId: String, found: DownloadSubtitles, picked: List<Subtitle>): Int {
+        val e = finished(source, itemId)
+        val path = checkNotNull(e.path)
+        val base = fileBase(e)
+        val taken = decodeSubtitles(e.subtitlesJson).mapNotNull { s -> s.url.toPath().name.takeIf { it.startsWith("$base.") }?.removePrefix("$base.")?.substringBeforeLast('.') }.toSet()
+        val relay = sourceRelay.proxyFor(source)
+        val saved = fetcher.saveSubtitles(picked, found.headers, checkNotNull(path.toPath().parent), base, relay?.http ?: http, taken)
+        // why: deleted, replaced or being moved meanwhile, so these files belong to no row
+        val stored = lock.withLock {
+            val row = dao.get(source, itemId)
+            val same = !moving && row?.status == DownloadStatus.DONE && row.path == path
+            if (same) dao.setSubtitlesJson(source, itemId, encodeSubtitles(decodeSubtitles(row.subtitlesJson) + saved))
+            same
+        }
+        if (!stored) saved.forEach { it.url.toPath().deleteQuietly() }
+        check(stored) { "The download changed" }
+        return saved.size
+    }
+
+    private suspend fun finished(source: String, itemId: String): DownloadEntry = checkNotNull(dao.get(source, itemId)?.takeIf { it.status == DownloadStatus.DONE }) { "Not a finished download" }
 
     private suspend fun subtitleChoice(streams: Streams, detail: Detail?): SubtitleChoice {
         val keep = prefs.prefValue(DownloadSubtitlesPref)

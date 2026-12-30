@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
@@ -115,6 +116,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_retry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_subtitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unpin
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
@@ -258,6 +260,7 @@ internal fun rowAction(a: DownloadAction, e: DownloadEntry, events: RowEvents): 
         DownloadAction.CANCEL -> ItemAction(stringResource(CoreRes.string.common_cancel), Icons.Default.Close) { events.onCancel(e) }
         DownloadAction.DELETE -> ItemAction(stringResource(CoreRes.string.common_delete), Icons.Default.Delete) { events.onAskDelete(e) }
         DownloadAction.PIN -> ItemAction(stringResource(Res.string.downloads_pin), Icons.Default.PushPin) { events.onPin(e, true) }
+        DownloadAction.SUBTITLES -> ItemAction(stringResource(Res.string.downloads_subtitles), Icons.Default.ClosedCaption) { events.onSubtitles(e) }
         DownloadAction.UNPIN -> ItemAction(stringResource(Res.string.downloads_unpin), Icons.Outlined.PushPin) { events.onPin(e, false) }
     }
 }

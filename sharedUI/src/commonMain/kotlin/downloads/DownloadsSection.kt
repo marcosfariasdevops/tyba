@@ -210,13 +210,14 @@ internal fun DownloadsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         viewModel::search,
         viewModel::sortBy,
         viewModel::select,
-        RowEvents(viewModel::pause, viewModel::resume, viewModel::cancel, viewModel::pin, viewModel::askDelete, viewModel.menu),
+        RowEvents(viewModel::pause, viewModel::resume, viewModel::cancel, viewModel::pin, viewModel::askDelete, viewModel::askSubtitles, viewModel.menu),
         SeriesEvents(viewModel::pauseAll, viewModel::resumeAll, viewModel::cancelAll, viewModel::readRows, viewModel::askRead, viewModel::askAll),
         DialogEvents(viewModel::dismissDelete, viewModel::delete, viewModel::dismissRead, viewModel::deleteRead, viewModel::dismissAll, viewModel::deleteAll),
         viewModel::setDensity,
         viewModel::turnSfwOff,
     )
     DownloadsContent(state, viewModel.query, viewModel.filters, events, onPlay, width, bar)
+    SubtitlesDialog(viewModel)
 }
 
 /** What a download row asks of its ViewModel; each is one of [DownloadsViewModel]'s functions. */
@@ -226,6 +227,7 @@ internal class RowEvents(
     val onCancel: (DownloadEntry) -> Unit,
     val onPin: (DownloadEntry, Boolean) -> Unit,
     val onAskDelete: (DownloadEntry) -> Unit,
+    val onSubtitles: (DownloadEntry) -> Unit,
     val menu: ItemMenuEvents,
 )
 
