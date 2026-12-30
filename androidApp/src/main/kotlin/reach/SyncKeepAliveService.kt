@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.reportingScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
@@ -75,18 +76,21 @@ class SyncKeepAliveService : Service() {
         // why: the service stays while paused, since Android may refuse to start it again from the background
         verdictJob = scope.launch {
             get<NetworkPolicy>().syncNetworkVerdict().collect { v ->
-                if (v == NetworkVerdict.NONE) {
-                    // why: loop-bound (the verdict collector); a failed stop or start must not end it; a cancellation is not caught
-                    runCatchingContained { deviceSync.stop() }
-                    releaseLocks()
-                    getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused = true))
-                } else {
-                    deviceSync.dialManualOnly(v == NetworkVerdict.MANUAL_ONLY)
-                    // why: after a reboot nothing else has started device sync, as no activity exists
-                    runCatchingContained { deviceSync.start() }
-                    holdMulticast()
-                    getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused = false))
-                }
+                val paused = v == NetworkVerdict.NONE
+                // why: loop-bound (the verdict collector); a step that fails must not end it, or sync would stay on a network it may not use; a cancellation is not caught
+                runCatchingContained {
+                    if (paused) {
+                        deviceSync.stop()
+                    } else {
+                        deviceSync.dialManualOnly(v == NetworkVerdict.MANUAL_ONLY)
+                        // why: after a reboot nothing else has started device sync, as no activity exists
+                        deviceSync.start()
+                    }
+                }.onFailure { CrashReports.error("reachable", it) }
+                runCatchingContained {
+                    if (paused) releaseLocks() else holdMulticast()
+                    getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused))
+                }.onFailure { CrashReports.error("reachable", it) }
             }
         }
         return START_STICKY

@@ -190,7 +190,7 @@ stateDiagram-v2
 ## Android
 - Sync runs while the app is on screen (and a minute after) and before each background new-upload check.
 - The service type is `connectedDevice`, not `dataSync`, which Android 15 limits to 6 hours a day.
-- "Keep this device reachable" (`device.sync.reachable`, off by default) runs a foreground service (`SyncKeepAliveService`, type `connectedDevice`) with a low-priority notification and a Stop action. Turning it on asks the system for the battery-optimisation exemption; settings shows whether it is granted and links to dontkillmyapp.com. The service restarts after a reboot while the switch is on. Outside the network policy it stays with a "Paused" notification.
+- "Keep this device reachable" (`device.sync.reachable`, off by default) runs a foreground service (`SyncKeepAliveService`, type `connectedDevice`) with a low-priority notification and a Stop action. Turning it on asks the system for the battery-optimisation exemption; settings shows whether it is granted and links to dontkillmyapp.com. The service restarts after a reboot while the switch is on. Outside the network policy, and while its settings cannot be read, it stays with a "Paused" notification.
 
 ## iOS
 - Sync and watch together run while the app is on screen or plays, and 20 s after (`OffScreenSync`). Then downloads that go through another device stop, and both close with a goodbye, before iOS suspends the app: it is not reachable until it is opened again, when it listens and dials at once and a stream through another device opens again by itself (see [Stream relay](#stream-relay)). Only a background refresh has sync up in between, for as long as the round takes. A peer's dials fail meanwhile and back off.

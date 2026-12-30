@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.SOURCE_LIMIT_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.keptUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicyPref
@@ -36,6 +37,8 @@ public class NetworkPolicy(
     /** True while the network is metered and the Data saver turns network images off. */
     public fun networkImagesBlocked(): Flow<Boolean> = combine(device.metered, prefs.pref(MeteredImagesOffPref)) { m, off -> m && off }
 
-    /** What device sync may do, now and on every change, from the sync network settings and [SyncHost.network] / [SyncHost.onScreen]. */
-    public fun syncNetworkVerdict(): Flow<NetworkVerdict> = combine(prefs.pref(SyncNetworkPolicyPref), prefs.pref(SyncWifiNetworksPref), prefs.pref(SyncWifiVpnPref), syncHost.network, syncHost.onScreen, ::networkVerdict).distinctUntilChanged()
+    /** What device sync may do, now and on every change, from the sync network settings and [SyncHost.network] / [SyncHost.onScreen]; nothing while those settings cannot be read. */
+    public fun syncNetworkVerdict(): Flow<NetworkVerdict> = combine(prefs.pref(SyncNetworkPolicyPref), prefs.pref(SyncWifiNetworksPref), prefs.pref(SyncWifiVpnPref), syncHost.network, syncHost.onScreen, ::networkVerdict)
+        .keptUp { emit(NetworkVerdict.NONE) }
+        .distinctUntilChanged()
 }

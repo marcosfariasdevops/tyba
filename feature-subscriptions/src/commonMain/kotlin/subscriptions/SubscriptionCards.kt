@@ -210,7 +210,7 @@ private fun FollowCard(
     ContextMenuBox(menu, modifier) { contextMenu ->
         FollowFrame(
             list,
-            // why: the ripple follows the rounded shape, so the frame clips before the click
+            // why: the ripple follows the rounded shape, so the shape is clipped before the click
             contextMenu.clip(MaterialTheme.shapes.large).openOrHold({ open = true }, onOpen).testTag(tag),
         ) {
             avatar()

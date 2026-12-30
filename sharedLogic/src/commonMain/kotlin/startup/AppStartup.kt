@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.decideFirstRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicArchives
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.keptUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.sealPlainSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
@@ -177,8 +178,8 @@ public class AppStartup internal constructor(
 
     /** Keeps device sync running while it is on and the platform allows it. */
     internal suspend fun runDeviceSync() = coroutineScope {
-        launch { syncHost.network.drop(1).collect { if (deviceSync.isRunning) deviceSync.networkChanged() } }
-        val shouldRun = combine(prefs.pref(SyncOnPref), syncHost.deviceSyncAllowed, prefs.pref(SyncReachablePref), ::syncShouldRun)
+        launch { syncHost.network.drop(1).collect { if (deviceSync.isRunning) attempt { deviceSync.networkChanged() } } }
+        val shouldRun = combine(prefs.pref(SyncOnPref), syncHost.deviceSyncAllowed, prefs.pref(SyncReachablePref), ::syncShouldRun).keptUp { emit(false) }
         val verdict = combine(shouldRun, networkPolicy.syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }
         // why: a start without a stored identity starts nothing, so sync starts again once the secret store has one; while sync is off that
         // changes nothing, or it would stop the server a pairing dialog started

@@ -178,19 +178,22 @@ public class AppNetwork(engineFactory: NetworkEngine.Factory) {
     /** The start-up coroutine of [startAppNetwork] that applies the stored settings; null where none runs, as in tests that set [settings] themselves. */
     @Volatile internal var startup: Job? = null
 
-    /** True while a connection may not leave directly: the stored settings have not applied yet, or a proxy, resolver or tunnel is set. */
+    // why: apart from startup, which says how the first read went and stays as it ended
+    @Volatile private var lost = false
+
+    /** True while a connection may not leave directly: the stored settings have not applied yet or cannot be read, or a proxy, resolver or tunnel is set. */
     public val routed: Boolean get() = storedPending || settings.routed
 
-    /** True while a server may not learn the user's own address: a proxy or a tunnel is set, or the stored settings, which may hold one, have not applied yet. */
+    /** True while a server may not learn the user's own address: a proxy or a tunnel is set, or the stored settings, which may hold one, have not applied yet or cannot be read. */
     internal val addressHidden: Boolean get() = storedPending || settings.proxy != null || settings.tunnel != null
 
-    private val storedPending: Boolean get() = startup.let { it != null && (!it.isCompleted || it.isCancelled) }
+    private val storedPending: Boolean get() = lost || startup.let { it != null && (!it.isCompleted || it.isCancelled) }
 
     /** Waits until the stored settings apply; throws [IOException] when they could not be read, so the connection fails closed. */
     internal suspend fun awaitStored() {
-        val job = startup ?: return
-        job.join()
-        if (job.isCancelled) throw IOException("The network settings could not be read")
+        val job = startup
+        job?.join()
+        if (lost || job?.isCancelled == true) throw IOException("The network settings could not be read")
     }
 
     // why: built after settings, so its clients and the process-wide SOCKS5 login read them from the first request
@@ -249,6 +252,21 @@ public class AppNetwork(engineFactory: NetworkEngine.Factory) {
     }
 
     public fun apply(next: NetworkSettings) {
+        change(next)
+        lost = false
+    }
+
+    /**
+     * Closes the network while the stored settings cannot be read, since the user may have turned on a proxy or a tunnel meanwhile: every new
+     * connection fails ([awaitStored]) until the next [apply] (ADR 0009).
+     */
+    internal fun loseStored() {
+        lost = true
+        // why: torrents and Telegram hold their own connections and follow [changes], where a tunnel that is not up blocks them
+        change(settings.copy(tunnel = TunnelRoute(null)))
+    }
+
+    private fun change(next: NetworkSettings) {
         if (next == settings) return
         engine.reconfigure(next)
         applied.value = next
