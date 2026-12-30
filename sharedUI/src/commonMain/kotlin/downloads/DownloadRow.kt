@@ -250,7 +250,7 @@ internal fun bulkRowAction(rows: List<DownloadEntry>, events: SeriesEvents): Ite
 
 /** What [a] is called on a row and does to [e]. */
 @Composable
-internal fun rowAction(a: DownloadAction, e: DownloadEntry, events: RowEvents, blurred: Boolean = false): ItemAction {
+internal fun rowAction(a: DownloadAction, e: DownloadEntry, events: RowEvents, blurred: Boolean): ItemAction {
     val resume = { events.onResume(e) }
     return when (a) {
         DownloadAction.PAUSE -> ItemAction(stringResource(Res.string.downloads_pause), Icons.Default.Pause) { events.onPause(e) }

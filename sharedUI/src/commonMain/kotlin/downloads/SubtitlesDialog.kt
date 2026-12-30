@@ -16,12 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GatedTitle
@@ -46,26 +44,27 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
 
+/** What the subtitle dialog asks of its ViewModel. */
+internal class SubtitleEvents(val onPick: (Int) -> Unit, val onFetch: () -> Unit, val onDismiss: () -> Unit, val onSavedShown: () -> Unit)
+
 /** Fetches more subtitles for a finished download (docs/downloads.md): those kept, fixed, and those the source has besides, to pick from. */
 @Composable
-internal fun SubtitlesDialog(viewModel: DownloadsViewModel) {
-    val saved by viewModel.subtitlesSaved.collectAsStateWithLifecycle()
+internal fun SubtitlesDialog(pick: SubtitlePick?, saved: Int?, events: SubtitleEvents) {
     val notices = LocalNotices.current
     LaunchedEffect(saved) {
         saved?.let {
             notices.show(getPluralString(Res.plurals.downloads_subtitles_saved, it, it))
-            viewModel.subtitlesSavedShown()
+            events.onSavedShown()
         }
     }
-    val pick by viewModel.subtitlePick.collectAsStateWithLifecycle()
     val p = pick ?: return
     AdaptiveDialog(
         stringResource(Res.string.downloads_subtitles),
-        viewModel::dismissSubtitles,
+        events.onDismiss,
         confirmButton = {
-            Button(viewModel::fetchSubtitles, enabled = p.picked.isNotEmpty() && !p.saving) { Text(stringResource(Res.string.downloads_subtitles_fetch, p.picked.size)) }
+            Button(events.onFetch, enabled = p.picked.isNotEmpty() && !p.saving) { Text(stringResource(Res.string.downloads_subtitles_fetch, p.picked.size)) }
         },
-        dismissButton = { TextButton(viewModel::dismissSubtitles) { Text(stringResource(CoreRes.string.common_cancel)) } },
+        dismissButton = { TextButton(events.onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
         tag = "download-subtitles",
         header = { GatedTitle(p.entry.title, p.blurred, MaterialTheme.typography.bodyMedium, Modifier.padding(bottom = Spacing.md)) },
     ) {
@@ -88,7 +87,7 @@ internal fun SubtitlesDialog(viewModel: DownloadsViewModel) {
                 Text(stringResource(Res.string.downloads_subtitles_none), Modifier.padding(vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium)
             } else {
                 Heading(stringResource(Res.string.downloads_subtitles_offered))
-                found.offered.forEachIndexed { i, s -> SubtitleRow(s, found.original, i in p.picked, { viewModel.pickSubtitle(i) }.takeUnless { p.saving }) }
+                found.offered.forEachIndexed { i, s -> SubtitleRow(s, found.original, i in p.picked, { events.onPick(i) }.takeUnless { p.saving }) }
             }
         }
     }

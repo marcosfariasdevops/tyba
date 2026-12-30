@@ -129,6 +129,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumbers
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
@@ -217,7 +218,9 @@ internal fun DownloadsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         viewModel::turnSfwOff,
     )
     DownloadsContent(state, viewModel.query, viewModel.filters, events, onPlay, width, bar)
-    SubtitlesDialog(viewModel)
+    val pick by viewModel.subtitlePick.collectAsStateWithLifecycle()
+    val saved by viewModel.subtitlesSaved.collectAsStateWithLifecycle()
+    SubtitlesDialog(pick, saved, SubtitleEvents(viewModel::pickSubtitle, viewModel::fetchSubtitles, viewModel::dismissSubtitles, viewModel::subtitlesSavedShown))
 }
 
 /** What a download row asks of its ViewModel; each is one of [DownloadsViewModel]'s functions. */
@@ -694,6 +697,7 @@ private fun DownloadEntryItem(e: DownloadEntry, shown: MediaItemUi?, layout: Gri
     val audio = stringResource(Res.string.downloads_audio)
     val problem = e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING
     val row = rowActions(e)
+    val blurred = rememberVisibility(item) == ContentVisibility.BLUR
 
     MediaEntry(
         ui,
@@ -708,8 +712,8 @@ private fun DownloadEntryItem(e: DownloadEntry, shown: MediaItemUi?, layout: Gri
         statusColor = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         progress = if (done || problem) null else fraction,
         indeterminate = e.status == DownloadStatus.RUNNING && fraction == null,
-        actions = row.menu.map { rowAction(it, e, events) },
-        primary = row.primary?.let { rowAction(it, e, events) },
+        actions = row.menu.map { rowAction(it, e, events, blurred) },
+        primary = row.primary?.let { rowAction(it, e, events, blurred) },
         // why: queueing needs the file
         queueActions = done,
     )
