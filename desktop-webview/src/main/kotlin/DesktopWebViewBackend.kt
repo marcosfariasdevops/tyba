@@ -19,15 +19,28 @@ import java.net.URI
 /**
  * Multi-OS desktop [WebViewBackend] driving WebKitGTK (Linux), Edge WebView2 (Windows), and WKWebView (macOS)
  * inside a reusable helper JVM per extension behind [WebViewProxy] (ADR 0003).
+ *
+ * With [keepsSessions] off nothing of a session stays outside the folder each call is given, which on macOS means a store in memory.
  */
-internal class DesktopWebViewBackend(
-    private val cacheDir: File,
-    private val osProvider: () -> DesktopOs = DesktopOs::current,
-    private val engineAvailable: (DesktopOs) -> Boolean = ::isNativeEngineAvailable,
-    private val runner: DesktopWebViewRunner = ProcessDesktopWebViewRunner(),
+class DesktopWebViewBackend internal constructor(
+    private val cacheDir: File?,
+    private val osProvider: () -> DesktopOs,
+    private val missingEngine: (DesktopOs) -> String?,
+    private val keepsSessions: Boolean = true,
+    private val runner: DesktopWebViewRunner,
 ) : WebViewBackend {
+    /** The app's backend, whose sessions last. [cacheDir] is the app's cache folder. */
+    constructor(cacheDir: File) : this(cacheDir, DesktopOs::current, ::missingNativeEngine, keepsSessions = true, runner = ProcessDesktopWebViewRunner())
+
+    /** A backend that keeps no session and hands [onFailure] one line about each failed load, without addresses or logins. */
+    constructor(onFailure: (String) -> Unit) : this(null, DesktopOs::current, ::missingNativeEngine, keepsSessions = false, runner = ProcessDesktopWebViewRunner(onFailure = onFailure))
+
     override val available: Boolean
-        get() = engineAvailable(osProvider())
+        get() = missingEngine(osProvider()) == null
+
+    private fun requireEngine() {
+        missingEngine(osProvider())?.let { throw ExtensionRejected("No WebView engine: $it") }
+    }
 
     override suspend fun loadHeadless(
         policy: WebViewPolicy,
@@ -36,7 +49,7 @@ internal class DesktopWebViewBackend(
         cookies: List<WebViewCookie>,
         storageDir: Path,
     ): WebViewLoadOutcome {
-        if (!available) throw ExtensionRejected("No native WebView engine is available on this system")
+        requireEngine()
         val command = HelperCommand(
             mode = "headless",
             extensionId = policy.extensionId,
@@ -57,6 +70,7 @@ internal class DesktopWebViewBackend(
             timeoutMillis = request.timeoutMillis,
             cookies = cookies.filter(policy::isCookieAllowed),
             storageDir = storageDir.toFile().absolutePath,
+            keepsSessions = keepsSessions,
         )
         val res = runner.run(command, request.timeoutMillis)
         if (!res.ok) throw ExtensionRejected(res.error ?: "WebView load failed")
@@ -85,7 +99,7 @@ internal class DesktopWebViewBackend(
         cookies: List<WebViewCookie>,
         storageDir: Path,
     ): WebViewSessionSnapshot {
-        if (!available) throw ExtensionRejected("No native WebView engine is available on this system")
+        requireEngine()
         val command = HelperCommand(
             mode = "interactive",
             extensionId = policy.extensionId,
@@ -99,6 +113,7 @@ internal class DesktopWebViewBackend(
             exactHosts = policy.exactHosts,
             cookies = cookies.filter(policy::isCookieAllowed),
             storageDir = storageDir.toFile().absolutePath,
+            keepsSessions = keepsSessions,
         )
         val res = runner.run(command, timeoutMillis = null)
         if (!res.ok) throw ExtensionRejected(res.error ?: "WebView session failed")
@@ -113,7 +128,7 @@ internal class DesktopWebViewBackend(
     override suspend fun clearStorage(extensionId: String, storageDir: Path): Unit = runner.clear(extensionId) {
         storageDir.toFile().deleteRecursively()
         // why: remove any legacy cache dir left under the top-level cacheDir/webview as well
-        cacheDir.resolve("webview").takeIf { it.isDirectory && it.list().isNullOrEmpty() }?.delete()
+        cacheDir?.resolve("webview")?.takeIf { it.isDirectory && it.list().isNullOrEmpty() }?.delete()
     }
 }
 
@@ -135,9 +150,10 @@ internal fun helperCookies(res: HelperResult, pageUrl: String, policy: WebViewPo
     return cookies.filter(policy::isCookieAllowed)
 }
 
-internal fun isNativeEngineAvailable(os: DesktopOs): Boolean = when (os) {
-    DesktopOs.LINUX -> WebKitGtkDriver.isAvailable()
-    DesktopOs.WINDOWS -> WebView2Driver.isAvailable()
-    DesktopOs.MACOS -> WkWebViewDriver.isAvailable()
-    DesktopOs.OTHER -> false
+/** The engine [os] lacks, as the end of a sentence, or null when it is there. */
+internal fun missingNativeEngine(os: DesktopOs): String? = when (os) {
+    DesktopOs.LINUX -> WebKitGtkDriver.missing()
+    DesktopOs.WINDOWS -> WebView2Driver.missing()
+    DesktopOs.MACOS -> WkWebViewDriver.missing()
+    DesktopOs.OTHER -> "Tyba drives none on this system"
 }

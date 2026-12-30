@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -80,7 +81,8 @@ internal fun WelcomeStep(page: FirstRunPage, modifier: Modifier = Modifier) = Bo
     ) {
         MediaMosaic(Modifier.widthIn(max = MosaicWidth))
         Text(stringResource(Res.string.onboarding_welcome_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-        if (page.wide) {
+        // why: three columns are too narrow for a word such as "recommendation" once the font grows
+        if (page.wide && LocalDensity.current.fontScale < COLUMNS_FONT) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) { Point.entries.forEach { PointColumn(it, Modifier.weight(1f)) } }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) { Point.entries.forEach { PointRow(it) } }
@@ -90,6 +92,9 @@ internal fun WelcomeStep(page: FirstRunPage, modifier: Modifier = Modifier) = Bo
 }
 
 private val MosaicWidth = 440.dp
+
+/** The font scale from which the welcome's points go under each other. */
+private const val COLUMNS_FONT = 1.3f
 
 // why: every tile keeps the shape its media has on a card, and a row's widths share it in the ratio of those shapes, so its tiles are as tall as each other
 private const val WIDE_ART = 16f / 9

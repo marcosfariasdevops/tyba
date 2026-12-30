@@ -7,6 +7,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
@@ -165,6 +166,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.testRemotePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_add_from
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_match_episodes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.work_source_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.testSeriesViewModel
@@ -195,6 +199,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.testing.upcomingShowcase
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
@@ -202,8 +207,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh_filter
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_manage
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.work_source_actions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -213,9 +220,18 @@ import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.nio.file.Files
+import java.util.Locale
 import javax.imageio.ImageIO
+import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+
+/** The larger font every light scene is also laid out at. */
+private const val LARGE_FONT = 1.5f
+
+/** The language of a run that only checks the layout, on a phone, since a translation's words are longer than the goldens' English ones. */
+private val layoutLanguage = System.getProperty("layout.language")
 
 private const val NOW = 1_760_000_000_000L
 
@@ -232,13 +248,21 @@ private enum class Width(val label: String, val dp: Int, val height: Int, val de
 // why: ADR 0015 goldens in src/jvmTest/screenshots/golden; `./gradlew :sharedUI:verifyScreenshots` compares, `:sharedUI:recordScreenshots` rewrites.
 @OptIn(ExperimentalTestApi::class)
 class ScreenshotTest {
+    init {
+        layoutLanguage?.let { Locale.setDefault(Locale.forLanguageTag(it)) }
+    }
+
+    private val fontScale = mutableFloatStateOf(1f)
+
+    // why: a test draws several scenes, and one run should name the problems of all of them
+    private val layoutFound = mutableListOf<String>()
     private val golden = File(checkNotNull(System.getProperty("screenshots.dir")) { "run through :sharedUI:verifyScreenshots" })
     private val work = Files.createTempDirectory("screenshots").toFile()
 
     // why: a thumbnail that a request decoded at its own size, and not from the warmed cache, differs in the anti-aliased edges of a few cards; a moved or missing element changes far more than 1% of the pixels
     private val tolerance = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))
 
-    private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
+    private fun s(r: org.jetbrains.compose.resources.StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
     private fun ComposeUiTest.open(label: String, description: Boolean = false) {
         val matcher = if (description) hasContentDescription(label) else hasText(label)
@@ -256,14 +280,34 @@ class ScreenshotTest {
     }
 
     // why: the compare image of a failed run needs a download, and a screen that differs only now and then is gone by the next run
-    private fun ComposeUiTest.compareToGolden(name: String) {
+    private fun ComposeUiTest.compareToGolden(name: String, darkOnly: Boolean = false) {
+        if (layoutLanguage != null) return checkLayout(name, LayoutRules.ALL)
         val file = File(golden, name)
         try {
             onAllNodes(isRoot()).onFirst().captureRoboImage(file.path, tolerance)
         } catch (e: AssertionError) {
             throw AssertionError("${e.message}\n${differenceTo(file)}\nOn the screen: ${textsOnScreen()}", e)
         }
+        checkLayout(name, LayoutRules.ALL)
+        // why: a theme changes no layout, so one theme of a scene is laid out again: the light one, or the dark one of a scene that has no other
+        if ("-light-" in name || darkOnly) {
+            fontScale.floatValue = LARGE_FONT
+            waitForIdle()
+            checkLayout("$name at font $LARGE_FONT", LayoutRules.LARGE_FONT)
+        }
     }
+
+    private fun ComposeUiTest.checkLayout(scene: String, rules: LayoutRules) {
+        layoutProblems(rules).forEach { layoutFound.add("$scene: $it") }
+    }
+
+    @AfterTest
+    fun layoutHolds() = assertTrue(layoutFound.isEmpty(), "Layout problems:\n${layoutFound.joinToString("\n")}")
+
+    /** Whether this run lays the scene out: a layout-only run takes the phone's light one, or its dark one for a [darkOnly] scene. */
+    private fun runs(width: Width, dark: Boolean, darkOnly: Boolean = false) = layoutLanguage == null || (width == Width.COMPACT && (!dark || darkOnly))
+
+    private fun density() = Density(1f, fontScale.floatValue)
 
     private fun ComposeUiTest.differenceTo(file: File): String {
         val shot = onAllNodes(isRoot()).onFirst().captureToImage().toPixelMap()
@@ -287,7 +331,9 @@ class ScreenshotTest {
     // why: a focused search field blinks its caret on the animation clock, so no two frames match
     private fun ComposeUiTest.settle(what: String = "") = settle(what, 12.seconds) { focus?.clearFocus(force = true) }
 
-    private fun shot(width: Width, dark: Boolean, name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, dp: Int = width.dp, steps: ComposeUiTest.() -> Unit = {}) {
+    private fun shot(width: Width, dark: Boolean, name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, dp: Int = width.dp, darkOnly: Boolean = false, steps: ComposeUiTest.() -> Unit = {}) {
+        if (!runs(width, dark, darkOnly)) return
+        fontScale.floatValue = 1f
         val thumbs = Thumbs(File(work, "thumbs"))
         val showcase = Showcase(thumbs, now = NOW)
         val db = testDatabase()
@@ -301,7 +347,7 @@ class ScreenshotTest {
         runDesktopComposeUiTest(dp, width.height) {
             val graph: TestGraph = fixture.graph
             setContent {
-                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                CompositionLocalProvider(LocalDensity provides density()) {
                     focus = LocalFocusManager.current
                     TestApp(graph, testPlayerUi(graph), desktop = if (width.desktop) DesktopUi() else null)
                 }
@@ -310,7 +356,7 @@ class ScreenshotTest {
             warmThumbnails(thumbs)
             steps()
             settle("$name ${width.label} dark=$dark")
-            compareToGolden("${width.label}-${if (dark) "dark" else "light"}-$name.png")
+            compareToGolden("${width.label}-${if (dark) "dark" else "light"}-$name.png", darkOnly)
         }
         runBlocking { fixture.close() }
     }
@@ -498,7 +544,7 @@ class ScreenshotTest {
     }
 
     // why: the medium shots are 840 dp wide, which is already the expanded width class, so these medium shots are 700 dp, inside the medium class
-    private fun everyClass(name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, steps: ComposeUiTest.() -> Unit) = Width.entries.forEach { w -> listOf(false, true).forEach { shot(w, it, name, seedMore, if (w == Width.MEDIUM) 700 else w.dp, steps) } }
+    private fun everyClass(name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, steps: ComposeUiTest.() -> Unit) = Width.entries.forEach { w -> listOf(false, true).forEach { shot(w, it, name, seedMore, if (w == Width.MEDIUM) 700 else w.dp, steps = steps) } }
 
     @Test fun feedInbox() = everyClass("feed-inbox", ::seedInbox) {
         clickTag("feed-mode-inbox")
@@ -771,14 +817,14 @@ class ScreenshotTest {
     }
 
     @Test fun libraryMusicSongs() = listOf(Width.COMPACT, Width.EXPANDED).forEach { w ->
-        shot(w, true, "library-music-songs", ::seedKeptMusic) {
+        shot(w, true, "library-music-songs", ::seedKeptMusic, darkOnly = true) {
             open(s(Res.string.nav_library))
             clickTag("media-part-ITEMS")
         }
     }
 
     @Test fun libraryVideos() = listOf(Width.COMPACT, Width.EXPANDED).forEach { w ->
-        shot(w, true, "library-videos", seedMore = { graph, _ -> graph.prefs.set(StartSectionPref, LibrarySection.VIDEOS) }) {
+        shot(w, true, "library-videos", seedMore = { graph, _ -> graph.prefs.set(StartSectionPref, LibrarySection.VIDEOS) }, darkOnly = true) {
             open(s(Res.string.nav_library))
             waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("media-parts").fetchSemanticsNodes().isNotEmpty() }
         }
@@ -862,6 +908,19 @@ class ScreenshotTest {
         val special = """{"id":"$id-sp-1","type":"video","title":"The missing reel","url":"$url/sp/1","durationSeconds":2700,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"sp"}}"""
         val sections = (1..3).associate { s -> "s$s" to """{"items":[${(1..4).joinToString(",") { n -> episode(s, n) }}]}""" } + ("sp" to """{"items":[$special]}""")
         serve(graph, source, "Harbor Shows", id, series, sections)
+    }
+
+    /** A followed and saved show of one list of episodes, from a source that sets no seasons. */
+    private suspend fun seedSeasonless(graph: TestGraph, thumbs: Thumbs) {
+        val id = "nl-show"
+        val title = "The Night Lantern"
+        val source = "harbor.shows"
+        val url = "https://fake-tube.example.com/$id"
+        graph.db.subscriptions().insertIgnore(listOf(publisher(id, title, thumbs.thumb(4)).copy(source = source, kind = SubscriptionKind.SERIES)))
+        graph.db.tracked().upsert(TrackedWork(source, id, ContentType.VIDEO, title, url, thumbs.thumb(4), TrackStatus.CURRENT, null, 0, null, addedAtMillis = NOW, updatedAtMillis = NOW))
+        val episodes = (1..3).joinToString(",") { n -> """{"id":"$id-$n","type":"video","title":"Night $n","url":"$url/$n","thumbnail":"${thumbs.thumb(n)}","durationSeconds":1440,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"all","number":$n}}""" }
+        val series = """{"id":"$id","title":"$title","url":"$url","type":"video","poster":"${thumbs.thumb(4)}","description":"A lantern that is lit every night, on film.","sections":[{"id":"all","title":"Episodes","entryCount":3}]}"""
+        serve(graph, source, "Harbor Shows", id, series, mapOf("all" to """{"items":[$episodes]}"""))
     }
 
     /** The show of [seedShow] as a work of two sources: the second one, of another name, has a season and an episode more and one without a number. The comic of it is saved too. */
@@ -991,6 +1050,12 @@ class ScreenshotTest {
     /** A show whose seasons have no art of their own: each is the poster over its name, above the episodes of the one being watched. */
     @Test fun seriesSeasons() = everyClass("series-seasons", { graph, thumbs -> seedShow(graph, thumbs, art = false) }) { openWork("The Tidewatch Tapes") }
 
+    /** A show from a source that sets no seasons: its shelf ends with the tile that makes one. */
+    @Test fun seriesNoSeasons() = everyClass("series-no-seasons", ::seedSeasonless) {
+        openWork("The Night Lantern")
+        waitForTag("volume-new")
+    }
+
     /** The same show from a source that has a picture of each season. */
     @Test fun seriesSeasonCovers() = everyClass("series-season-covers", { graph, thumbs -> seedShow(graph, thumbs, art = true) }) { openWork("The Tidewatch Tapes") }
 
@@ -1007,7 +1072,7 @@ class ScreenshotTest {
         openFollowedWork("The Tidewatch Tapes")
         waitForSources()
         if (onAllNodesWithTag("detail-sources-chip").fetchSemanticsNodes().isNotEmpty()) clickTag("detail-sources-chip")
-        onNode(hasContentDescription("Options for Pier Archive")).performClick()
+        onNode(hasContentDescription(s(CoreRes.string.work_source_actions, "Pier Archive"))).performClick()
         waitForIdle()
     }
 
@@ -1017,7 +1082,7 @@ class ScreenshotTest {
         waitForSources()
         val row = hasTestTag("episode") and hasContentDescription("Low water", substring = true) or (hasTestTag("episode-current") and hasContentDescription("Low water", substring = true))
         scrollPageTo(row)
-        onNode(hasContentDescription("More") and hasAnyAncestor(row)).performClick()
+        onNode(hasContentDescription(s(CoreRes.string.common_more)) and hasAnyAncestor(row)).performClick()
         clickTag("entry-open-in")
     }
 
@@ -1026,8 +1091,8 @@ class ScreenshotTest {
         openFollowedWork("The Tidewatch Tapes")
         waitForSources()
         if (onAllNodesWithTag("detail-sources-chip").fetchSemanticsNodes().isNotEmpty()) clickTag("detail-sources-chip")
-        onNode(hasContentDescription("Options for Pier Archive")).performClick()
-        onNode(hasText("Match episodes")).performClick()
+        onNode(hasContentDescription(s(CoreRes.string.work_source_actions, "Pier Archive"))).performClick()
+        onNode(hasText(s(Res.string.work_match_episodes))).performClick()
         waitForTag("match-row")
     }
 
@@ -1035,7 +1100,7 @@ class ScreenshotTest {
         openFollowedWork("The Tidewatch Tapes")
         waitForSources()
         if (onAllNodesWithTag("detail-sources-chip").fetchSemanticsNodes().isNotEmpty()) clickTag("detail-sources-chip")
-        onNode(hasText("Add source")).performScrollTo().performClick()
+        onNode(hasText(s(Res.string.work_source_add))).performScrollTo().performClick()
         waitForTag("add-source-result")
         waitForIdle()
     }
@@ -1046,7 +1111,7 @@ class ScreenshotTest {
     /** How the entries of a source would match, before it is added. */
     @Test fun workAddMatch() = everyClass("work-add-match", ::seedSearchableWork) {
         searchForSource()
-        onNode(hasContentDescription("Add Tidewatch Tapes from Dock Library")).performClick()
+        onNode(hasContentDescription(s(Res.string.work_add_from, "Tidewatch Tapes", "Dock Library"))).performClick()
         waitForTag("match-row")
     }
 
@@ -1109,8 +1174,8 @@ class ScreenshotTest {
     /** The list a long shelf opens as. */
     @Test fun seriesVolumePicker() = everyClass("series-volume-picker", ::seedLongComic) {
         openFollowedWork("The Lighthouse Ledger")
-        showTool(hasContentDescription("Volume options"))
-        onNode(hasContentDescription("Volume options")).performClick()
+        showTool(hasContentDescription(s(CoreRes.string.series_volume_options)))
+        onNode(hasContentDescription(s(CoreRes.string.series_volume_options))).performClick()
         clickTag("volume-see-all")
     }
 
@@ -1188,7 +1253,8 @@ class ScreenshotTest {
         steps: ComposeUiTest.() -> Unit = {},
         scene: @Composable (TestGraph, Thumbs) -> Unit,
     ) = widths.forEach { w ->
-        listOf(false, true).forEach { dark ->
+        listOf(false, true).filter { runs(w, it) }.forEach { dark ->
+            fontScale.floatValue = 1f
             val thumbs = Thumbs(File(work, "thumbs"))
             val fixture = testFixture(testDatabase()) { d, _ -> TestGraph(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
             runBlocking { seed(fixture.graph, thumbs) }
@@ -1196,7 +1262,7 @@ class ScreenshotTest {
                 // why: an App shot before this one leaves its loader behind, which refuses files outside that App's own folders
                 SingletonImageLoader.setUnsafe { ImageLoader.Builder(it).build() }
                 setContent {
-                    CompositionLocalProvider(LocalDensity provides Density(1f), LocalContentGate provides gate) {
+                    CompositionLocalProvider(LocalDensity provides density(), LocalContentGate provides gate) {
                         focus = LocalFocusManager.current
                         TestHost(fixture.graph, shell = testShell(rail = w != Width.COMPACT, large = w == Width.EXPANDED)) {
                             TybaTheme(colors = if (dark) TybaDark else TybaLight) {
@@ -1483,11 +1549,12 @@ class ScreenshotTest {
     // why: the search view is a window of its own with a caret that blinks, which a shot of the app's root neither shows nor waits out, so its results are drawn alone
 
     /** What a search of Settings answers: each setting with its place, and what a row that does not always show depends on. */
-    @Test fun settingsSearch() = listOf(false, true).forEach { dark ->
+    @Test fun settingsSearch() = listOf(false, true).filter { runs(Width.COMPACT, it) }.forEach { dark ->
+        fontScale.floatValue = 1f
         val fixture = testFixture()
         runDesktopComposeUiTest(Width.COMPACT.dp, Width.COMPACT.height) {
             setContent {
-                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                CompositionLocalProvider(LocalDensity provides density()) {
                     focus = LocalFocusManager.current
                     TestHost(fixture.graph, shell = testShell()) {
                         TybaTheme(colors = if (dark) TybaDark else TybaLight) {

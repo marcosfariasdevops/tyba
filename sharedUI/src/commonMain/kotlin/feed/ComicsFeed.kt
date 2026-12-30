@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -193,7 +194,7 @@ internal fun ComicWorkCard(work: ComicWork, saved: TrackedWork?, onOpen: () -> U
 private fun ContinueButton(next: FeedItem, blurred: Boolean, onClick: () -> Unit) {
     val terms = remember { Terms.of(ContentType.COMIC) }
     val entry = next.entry
-    // why: the button is one line wide, so it names the chapter alone; the volume stays in what a screen reader says
+    // why: the button is narrow, so it names the chapter alone; the volume stays in what a screen reader says
     val chapter = entry?.number?.let { entryLabel(terms, null, it) }
     val line = if (chapter == null) stringResource(Res.string.comics_continue_plain) else stringResource(Res.string.comics_continue_short, chapter)
     val number = entry?.number?.let(::entryNumberText)
@@ -210,7 +211,8 @@ private fun ContinueButton(next: FeedItem, blurred: Boolean, onClick: () -> Unit
     ) {
         Icon(Icons.Default.PlayArrow, null, Modifier.size(ButtonDefaults.IconSize))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(if (blurred) line.masked() else line, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // why: two lines of this style are as tall as the button, so a longer translation wraps and the row's cards stay level
+        Text(if (blurred) line.masked() else line, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

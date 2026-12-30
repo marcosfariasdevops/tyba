@@ -7,7 +7,6 @@ plugins {
     id("tyba.jvm")
     id("tyba.kover")
     id("tyba.compose")
-    alias(libs.plugins.kotlin.serialization)
     // why: #715, Compose Hot Reload (:desktopApp:hotRun, on a seeded library through scripts/dev/hot.sh); the catalog pins the release matching Compose 1.12.2 (docs/build-performance.md)
     alias(libs.plugins.compose.hot.reload)
 }
@@ -39,6 +38,7 @@ val fetchJlibtorrent = Jlibtorrent.DESKTOP[hostTarget]?.let { artifact ->
 
 dependencies {
     implementation(projects.sharedUI)
+    implementation(projects.desktopWebview)
     implementation(compose.desktop.currentOs)
     // why: decodeToSvgPainter draws the window icon, now that loadSvgPainter is deprecated
     implementation(libs.compose.components.resources)
