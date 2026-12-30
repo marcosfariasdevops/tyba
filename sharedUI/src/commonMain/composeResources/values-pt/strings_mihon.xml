@@ -26,11 +26,13 @@
     <string name="mihon_repo_fingerprint">Chave %1$s</string>
     <string name="mihon_repo_not_tyba">Não é um repositório do Tyba</string>
     <string name="mihon_repo_key_changed">A chave mudou desde que você o adicionou</string>
-    <string name="mihon_not_imported">Não importadas (%1$d)</string>
+    <string name="mihon_not_imported">Sem fonte (%1$d)</string>
     <string name="mihon_and_more">e mais %1$d</string>
     <string name="mihon_reason_no_source">Nenhuma extensão para a fonte</string>
     <string name="mihon_reason_not_recognised">A extensão não reconhece o link</string>
-    <string name="mihon_result_title">Obras não importadas</string>
+    <string name="mihon_result_title">Obras sem fonte</string>
+    <string name="mihon_result_wait">Elas esperam na Biblioteca, em A vincular, com o status, a nota, as datas e os capítulos lidos, até que uma fonte as tenha.</string>
+    <string name="mihon_result_open">Abrir A vincular</string>
     <string name="mihon_close">OK</string>
     <plurals name="mihon_works">
         <item quantity="one">%1$d obra</item>

@@ -104,7 +104,7 @@ flowchart TD
 The screen is `ForeignImportScreen` over `ForeignImportViewModel` (`feature-settings`), one dialog with three states. Settings > Backup > *Import from another app* opens it, and so does any other row that picks a file, since the file says what it is:
 - the preview has a checkbox a kind, all ticked, and the sites that need an extension;
 - the import can be cancelled, and goes on when the dialog is closed, until its page is left;
-- the report has what came of each kind and why each entry stayed out. While entries wait for an extension or one failed on them, it offers *Find extensions* and *Try again*, and the page keeps a card that opens it again. The app does not store the file: once the page is gone, picking it again brings in the rest.
+- the report has what came of each kind and why each entry stayed out. It counts the works that wait for a source, says how many of them an extension has, and leads to [To link](library.md#works-that-wait-for-a-source). While entries wait for an extension or one failed on them, it offers *Find extensions* and *Try again*, and the page keeps a card that opens it again. The app does not store the file: once the page is gone, picking it again brings in the rest.
 
 | Format | Told by its content | Read |
 |---|---|---|
@@ -121,16 +121,17 @@ The screen is `ForeignImportScreen` over `ForeignImportViewModel` (`feature-sett
 - **LibreTube:** its history has no times, only an order (the last one opened at the end), so it goes to the top of the history here and never moves a row that was here. A position of a video that is not in it goes under the oldest entry of the history. A channel in a group counts as followed. Its subscriptions-only exports are files of NewPipe or FreeTube and are read as such.
 - **AntennaPod:** read by its schema version, 1000000 to 3999999 (the version of the app that brought the schema); any other is refused with its number. An episode gets the id its feed gives it (`rssItemId`: by GUID, else by the address of its file), so its progress is there when the feed loads and nothing waits in `pending_progress`. One marked as played without a time counts from the day it came out. Favourites go to Liked. A folder of the device is left out, and a feed the user does not subscribe to there brings only its episodes.
 - **Detection:** the content decides, and a file no format knows goes by its name's ending. One with neither is `Unknown`; one that does not read is `Rejected` with the reason.
-- **Preview:** the entries of each kind (subscriptions, playlist items and bookmarked playlists, history, progress, the queue), and the sites no installed extension serves (`needs`). A repeated subscription counts once, and an item opened several times once, by its last time.
+- **Preview:** the entries of each kind (subscriptions, playlist items and bookmarked playlists, history, progress, the queue, series, comics), and the sites no installed extension serves (`needs`). A repeated subscription counts once, and an item opened several times once, by its last time.
 - **Links:** a feed and a YouTube channel id name their source themselves. Any other link goes to the installed extensions whose domains (or addresses the user granted) hold its host, the exact host first and then the oldest installed, until the `resolveUrl` of one claims it. No other extension sees the link.
 - **Merge only**, so the same file twice changes nothing:
   - subscriptions and groups join as for any import, by source id and by name;
   - a playlist joins the user's own of the same name, ignoring case (never a synced or a smart one), or the built-in it stands for, and gets the items it lacks at its end. A new one is made only when some item could be placed. An item in the opposite of Liked and Disliked stays there;
   - a bookmarked playlist of someone else becomes one that follows its source, and the next round of the playlist sync (every 30 minutes, and at launch) loads its items;
   - history keeps one row an item. A later time in the file moves the row's time; a place from a later time wins, and one that is earlier or undated only fills a row without a place, and one at the start of the item never replaces a place. An item watched in parts keeps its row. Imported rows name no device.
-  - the queue gets the items it lacks at its end, and what plays now stays.
-- Playlists, the queue, history and progress are one transaction; the subscriptions follow it, since they start a refresh.
-- **Report** (`ForeignReport`): imported, merged and skipped for each kind, which add up to the preview, and each skipped entry with its reason: `NO_SOURCE`, `NOT_RECOGNISED`, `FAILED` or `KEPT_HERE`. Applying the same preview again after installing an extension brings in what waited for it.
+  - the queue gets the items it lacks at its end, and what plays now stays;
+  - a series or comic of a list of works (`ForeignWork`) joins the tracked work with one of its catalogue ids, which takes a score and dates only where it has none. Any other goes to [To link](library.md#works-that-wait-for-a-source); no extension is asked while the file is imported.
+- Playlists, the queue, works, history and progress are one transaction; the subscriptions follow it, since they start a refresh.
+- **Report** (`ForeignReport`): imported, merged, skipped and to link for each kind, which add up to the preview, and each skipped entry with its reason: `NO_SOURCE`, `NOT_RECOGNISED`, `FAILED` or `KEPT_HERE`. Applying the same preview again after installing an extension brings in what waited for it.
 - **Limits:** a text, or a zip entry read as one, has at most what a Mihon backup may unpack to; a SQLite database at most 256 MB, on the disk (`ImportFile`).
 - **A new format** is an `ImportFormat` in `ImportFormats.kt` (`recognises` and `read`, which gives a `ForeignLibrary`) and its line in `importFormats`; it touches no table and calls no extension.
 
@@ -146,7 +147,7 @@ flowchart TD
     D --> P["ForeignPreview: counts, needs"]
     P --> K["user ticks kinds"]
     K --> M["apply: LinkMapper asks the extensions that serve each host"]
-    M --> T["one transaction: playlists, queue, progress, history"]
+    M --> T["one transaction: playlists, queue, works, progress, history"]
     T --> S["subscriptions.importAll: channels and groups"]
     S --> R["ForeignReport"]
     R -->|"Try again, after installing what needs names"| M
@@ -156,14 +157,14 @@ flowchart TD
 - The app reads a Mihon `.tachibk` file (gzip protobuf), told by its name or its content, with its own reader; unknown fields are skipped and a file over 64 MiB unpacked (less where memory is small: an eighth of the heap) is refused.
 - A mapping step comes before anything is written:
   - each Mihon category goes to one of the user's lists (a tag), a tracking status or nowhere. A work's status is its first mapped category, else its tracker record's status, else In progress when it has read chapters, else Planned;
-  - sources map by address. With the user's consent at each import ("Fetch source lists"), each Mihon repo's index maps source ids to base URLs. The index is data only. A source's host goes to the installed extension whose manifest domains hold it, then by name, then the user picks or skips. Works of a skipped source are listed as not imported;
-  - a work's series id comes from the extension's `resolveUrl` on the work's link; a work the extension does not claim is not imported;
+  - sources map by address. With the user's consent at each import ("Fetch source lists"), each Mihon repo's index maps source ids to base URLs. The index is data only. A source's host goes to the installed extension whose manifest domains hold it, then by name, then the user picks or skips. Works of a skipped source wait in [To link](library.md#works-that-wait-for-a-source);
+  - a work's series id comes from the extension's `resolveUrl` on the work's link; a work the extension does not claim waits in *To link* too. The dialog after the import lists both;
   - "Follow new chapters" (on by default) subscribes every imported work without loading it;
   - the backup's extension repos are offered unticked and added through the normal repo check, only if they are Tyba repos.
 - Import merges: a work already tracked keeps its row, gains the mapped tags, and takes a score and dates only where it has none.
 - No chapter list loads at import. Read chapters, and unread ones with a page, go to `pending_progress` keyed by work and chapter link, and are matched to history whenever the work's chapters load (by link, or by section and number when exactly one entry has them; a mark with no season is of the first). Library shows Mihon's read count from the start, and applying pending rows never moves a work's status.
 - Tracker links become `external_ids` rows (`mal`, `anilist`, `mangaupdates`) and the record is kept in `tracker_records`. Nothing is sent to a tracker. Mihon's reading history dates are not imported.
-- An extension without `resolveUrl` cannot take imported works.
+- An extension without `resolveUrl` cannot take imported works, so they wait in *To link* as well. Importing the file again with their source mapped takes them off that list.
 
 How a Mihon file becomes tracked works. Nothing is written until the last step.
 
@@ -179,7 +180,7 @@ flowchart TD
     C --> H["importMihon(preview, mapping)"]
     G --> H
     H --> I{"extension resolveUrl claims the work link?"}
-    I -->|"no"| N["listed as not imported"]
+    I -->|"no"| N["pending_works: Library › To link"]
     I -->|"yes"| J["one transaction: merge into tracked works"]
     J --> K["pending_progress, external_ids, tracker_records"]
     K --> O["after it: subscriptions.importAll, if Follow new chapters"]
@@ -254,7 +255,7 @@ flowchart TD
 | Sync identity key and certificate (`device.sync.identity`), its id (`device.sync.id`), sync switches, `device.autobackup.*` | no | no |
 | Sync group and peers (`sync_devices`, `sync_peers`, `sync_state`, `sync_log`) | the group list only; the rest is local | no |
 | Subscriptions, follow states, groups, media links, external ids | `SyncType.SUBSCRIPTIONS` | Titles |
-| Tracked works, `work_sources`, `entry_places`, tracker records, `pending_progress`, custom volumes, series grouping | `SyncType.HISTORY` | Titles |
+| Tracked works, `work_sources`, `entry_places`, tracker records, `pending_progress`, `pending_works`, custom volumes, series grouping | `SyncType.HISTORY` | Titles |
 | History, part progress, watch sessions, inbox events | `SyncType.HISTORY` | History and progress |
 | Downloads rows | no | History and progress (rows only) |
 | Playlists, bookmarks, highlights | `SyncType.PLAYLISTS` | Playlists and bookmarks |
@@ -262,6 +263,7 @@ flowchart TD
 | Repos, extensions, grants | `SyncType.EXTENSIONS` | Extensions (never code) |
 | `extension_store` | no | Secrets, encrypted file only |
 | What extensions used on this device (`extension_usage`, `device.extensionUsage.since`) | no | no |
+| What the sources have for the works in *To link* (`pending_finds`) | no | no |
 | Feed and channel caches, `item_categories` | `SyncType.FEED` | no |
 
 ## Decisions

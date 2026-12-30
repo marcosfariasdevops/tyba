@@ -107,6 +107,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
@@ -250,7 +251,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     if (imports.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     if (section != SettingsSection.SUBSCRIPTIONS) {
         val nav = LocalShell.current.nav
-        ForeignImportScreen(imports, Modifier.padding(horizontal = GroupInset, vertical = Spacing.xs), onFindExtensions = { nav.openSettings(SettingsSection.AVAILABLE) })
+        ForeignImportScreen(imports, Modifier.padding(horizontal = GroupInset, vertical = Spacing.xs), onFindExtensions = { nav.openSettings(SettingsSection.AVAILABLE) }, onOpenToLink = { nav.openLibrary(LibrarySection.TO_LINK) })
     }
     if (section == SettingsSection.SUBSCRIPTIONS) {
         Section(SettingsSection.SUBSCRIPTIONS, shown) {

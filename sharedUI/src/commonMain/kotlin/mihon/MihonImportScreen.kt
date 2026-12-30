@@ -93,7 +93,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_key_changed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_not_tyba
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repos
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repos_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result_wait
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_skip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_summary
@@ -384,12 +386,13 @@ private fun NewTagDialog(initial: String, onDismiss: () -> Unit, onConfirm: (Str
 
 /** The works the import left out, with why. */
 @Composable
-internal fun MihonNotImportedDialog(result: MihonImportResult, onDismiss: () -> Unit) {
+internal fun MihonNotImportedDialog(result: MihonImportResult, onDismiss: () -> Unit, onOpenToLink: (() -> Unit)? = null) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.mihon_result_title)) },
         text = {
             LazyColumn(Modifier.testTag("mihon-result-list")) {
+                item("wait") { Text(stringResource(Res.string.mihon_result_wait), Modifier.padding(bottom = Spacing.sm)) }
                 items(result.notImported.size) { i ->
                     val n = result.notImported[i]
                     ListItem(
@@ -406,6 +409,13 @@ internal fun MihonNotImportedDialog(result: MihonImportResult, onDismiss: () -> 
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.mihon_close)) } },
+        confirmButton = {
+            if (onOpenToLink == null) {
+                TextButton(onDismiss) { Text(stringResource(Res.string.mihon_close)) }
+            } else {
+                TextButton(onOpenToLink, Modifier.testTag("mihon-open-to-link")) { Text(stringResource(Res.string.mihon_result_open)) }
+            }
+        },
+        dismissButton = onOpenToLink?.let { { TextButton(onDismiss) { Text(stringResource(Res.string.mihon_close)) } } },
     )
 }

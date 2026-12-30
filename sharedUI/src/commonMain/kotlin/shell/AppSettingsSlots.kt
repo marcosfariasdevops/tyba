@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesSettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryKeepRow
@@ -42,7 +44,13 @@ internal fun rememberSettingsSlots(lock: LockUi?, onShowIntroduction: () -> Unit
             devices = { pages -> DevicesSettingsScreen(join, pages = pages) },
             lockRows = { model -> LockSettingsRows(model, lock) },
             mihonImport = { preview, onDismiss, onDone -> MihonImportScreen(preview, onDismiss, onDone) },
-            mihonNotImported = { result, onDismiss -> MihonNotImportedDialog(result, onDismiss) },
+            mihonNotImported = { result, onDismiss ->
+                val nav = LocalShell.current.nav
+                MihonNotImportedDialog(result, onDismiss) {
+                    onDismiss()
+                    nav.openLibrary(LibrarySection.TO_LINK)
+                }
+            },
             comicListName = { getString(it.label(ContentType.COMIC)) },
             historyRows = { model, onOpenSources ->
                 HistoryKeepRow(model)

@@ -26,11 +26,13 @@
     <string name="mihon_repo_fingerprint">Key %1$s</string>
     <string name="mihon_repo_not_tyba">Not a Tyba repository</string>
     <string name="mihon_repo_key_changed">Its key changed since you added it</string>
-    <string name="mihon_not_imported">Not imported (%1$d)</string>
+    <string name="mihon_not_imported">Without a source (%1$d)</string>
     <string name="mihon_and_more">and %1$d more</string>
     <string name="mihon_reason_no_source">No extension for its source</string>
     <string name="mihon_reason_not_recognised">The extension does not recognise its link</string>
-    <string name="mihon_result_title">Works not imported</string>
+    <string name="mihon_result_title">Works without a source</string>
+    <string name="mihon_result_wait">They wait in Library, in To link, with their status, score, dates and chapters read, until a source has them.</string>
+    <string name="mihon_result_open">Open To link</string>
     <string name="mihon_close">OK</string>
     <plurals name="mihon_works">
         <item quantity="one">%1$d work</item>

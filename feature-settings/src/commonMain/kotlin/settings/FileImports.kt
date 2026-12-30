@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restored_dr
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_unknown_type
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_nothing
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_result
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_to_link
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mihon_result
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mihon_result_repos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignApp
@@ -115,7 +116,11 @@ class FileImports internal constructor(private val model: SettingsModel, private
         val merged = counts.sumOf { it.merged }
         val brought = if (app == ForeignApp.OPML) ImportKind.SUBSCRIPTIONS else ImportKind.APP
         model.launchInBackground {
-            tell(ImportReport(getString(SettingsRes.string.import_result, imported, merged, counts.sumOf { it.skipped }), brought.takeIf { imported + merged > 0 }, read = true))
+            val words = listOfNotNull(
+                getString(SettingsRes.string.import_result, imported, merged, counts.sumOf { it.skipped }),
+                report.toLink.takeIf { it > 0 }?.let { getPluralString(SettingsRes.plurals.import_to_link, it, it) },
+            ).joinToString(", ")
+            tell(ImportReport(words, brought.takeIf { imported + merged + report.toLink > 0 }, read = true))
         }
     }
 
@@ -153,7 +158,7 @@ fun rememberFileImports(model: SettingsModel, tell: suspend (ImportReport) -> Un
     return remember(model, ops) { FileImports(model, ops) { told(it) } }
 }
 
-/** The dialogs an open file asks with: the Mihon mapping ([mihonImport]) and what it left out ([mihonNotImported]), a password, and what to restore. */
+/** The dialogs an open file asks with: the Mihon mapping ([mihonImport]) and the works it found no source for ([mihonNotImported]), a password, and what to restore. */
 @Composable
 fun FileImportDialogs(
     imports: FileImports,

@@ -19,6 +19,7 @@
     <string name="import_card_hint">Install an extension for their sites, then try again</string>
     <string name="import_see_report">See the report</string>
     <string name="import_dismiss">Dismiss</string>
+    <string name="import_open_to_link">Open To link</string>
     <plurals name="import_imported">
         <item quantity="one">%1$d imported</item>
         <item quantity="other">%1$d imported</item>
@@ -78,5 +79,21 @@
     <plurals name="import_card">
         <item quantity="one">%1$d entry of the %2$s file is not in yet</item>
         <item quantity="other">%1$d entries of the %2$s file are not in yet</item>
+    </plurals>
+    <plurals name="import_to_link">
+        <item quantity="one">%1$d to link</item>
+        <item quantity="other">%1$d to link</item>
+    </plurals>
+    <plurals name="import_works">
+        <item quantity="one">%1$d work</item>
+        <item quantity="other">%1$d works</item>
+    </plurals>
+    <plurals name="import_to_link_waiting">
+        <item quantity="one">%1$d work has no source yet. It waits in Library, with its status, score, progress and dates.</item>
+        <item quantity="other">%1$d works have no source yet. They wait in Library, with their status, score, progress and dates.</item>
+    </plurals>
+    <plurals name="import_to_link_found">
+        <item quantity="one">%1$d was found in your extensions.</item>
+        <item quantity="other">%1$d were found in your extensions.</item>
     </plurals>
 </resources>
