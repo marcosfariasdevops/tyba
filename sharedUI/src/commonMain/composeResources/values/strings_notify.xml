@@ -57,4 +57,20 @@
     <string name="notify_ios_blocked">Not allowed by iOS, so no notification shows. Refresh and the Inbox go on without them.</string>
     <string name="refresh_ios_decides">iOS decides when Tyba may check, mostly by how often you open it, so a release can arrive later than you set here</string>
     <string name="refresh_ios_off">iOS does not let Tyba refresh in the background, so it checks nothing there. It still refreshes while open.</string>
+    <string name="notify_ask_allow">Allow notifications</string>
+    <string name="notify_ask_later">Not now</string>
+    <string name="notify_ask_uploads_title">Tell you when something new is out?</string>
+    <string name="notify_ask_uploads_with">With notifications, Tyba tells you when what you follow publishes.</string>
+    <string name="notify_ask_uploads_without">Without them, everything still reaches Recent and the Inbox.</string>
+    <string name="notify_ask_download_title">Keep track of the download?</string>
+    <string name="notify_ask_download_with">With notifications, you see the progress and know when it finished, even outside the app.</string>
+    <string name="notify_ask_download_without">Without them, the download goes on just the same.</string>
+    <string name="notify_ask_sync_title">Notify while it syncs?</string>
+    <string name="notify_ask_sync_with">Android shows a notification while Tyba syncs with the app closed.</string>
+    <string name="notify_ask_sync_without">Without it, sync goes on, only unannounced.</string>
+    <string name="notify_refused_uploads">Following without notifications</string>
+    <string name="notify_refused_download">Downloading without notifications</string>
+    <string name="notify_refused_sync">Syncing without notifications</string>
+    <string name="notify_system_allow">Allow</string>
+    <string name="notify_system_missing">Not allowed. New uploads, downloads and sync go on, only without notice.</string>
 </resources>

@@ -52,7 +52,6 @@ expect "stops at a published file with other bytes" ! run "core.ttpack.gz sha256
 "
 expect "uploads nothing then" ! gh_called 'release upload *'
 expect "says why" grep -q 'already holds another core.ttpack.gz' "$tmp/log"
-echo changed > "$dir/changed"
 sed -i 's/\(en_in.ttpack.gz [0-9]*\) .*/\1 '"$(printf '%064d' 0)"'/' "$dir/ModelManifest.kt"
 expect "stops at an upstream file that does not match its line" ! run ""
 expect "before looking at the release" ! gh_called 'release *'

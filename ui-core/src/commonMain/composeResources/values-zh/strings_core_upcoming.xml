@@ -1,0 +1,39 @@
+<resources>
+    <string name="upcoming_next_release">下一次更新</string>
+    <string name="upcoming_entry_episode">第 %1$s 集</string>
+    <string name="upcoming_entry_chapter">第 %1$s 话</string>
+    <string name="upcoming_entry_issue">第 %1$s 期</string>
+    <string name="upcoming_entry_track">第 %1$s 首</string>
+    <string name="upcoming_weekday_date">%2$s %1$s</string>
+    <string name="upcoming_range">%1$s – %2$s</string>
+    <string name="upcoming_around">%1$s前后</string>
+    <string name="upcoming_about_time">约 %1$s</string>
+    <string name="upcoming_date_time">%1$s %2$s</string>
+    <string name="upcoming_date_about_time">%1$s 约 %2$s</string>
+    <string name="upcoming_late">延迟 · 原定 %1$s</string>
+    <string name="upcoming_expected">%1$s预计 %2$s</string>
+    <string name="upcoming_expected_around">%1$s预计 %2$s前后</string>
+    <string name="upcoming_expected_late">%1$s已延迟 · 原定 %2$s</string>
+    <string name="upcoming_see">在“即将更新”中查看</string>
+    <string name="upcoming_every_day">每天</string>
+    <string name="upcoming_monday">每周一</string>
+    <string name="upcoming_tuesday">每周二</string>
+    <string name="upcoming_wednesday">每周三</string>
+    <string name="upcoming_thursday">每周四</string>
+    <string name="upcoming_friday">每周五</string>
+    <string name="upcoming_saturday">每周六</string>
+    <string name="upcoming_sunday">每周日</string>
+    <string name="upcoming_why_scheduled">来源给出了此日期。</string>
+    <string name="upcoming_why_weekday">通常%1$s更新。</string>
+    <string name="upcoming_why_gap">大约%1$s更新一次。</string>
+    <string name="upcoming_why_daily">大约每天更新。</string>
+    <plurals name="upcoming_every_days">
+        <item quantity="other">每 %1$d 天</item>
+    </plurals>
+    <plurals name="upcoming_every_weeks">
+        <item quantity="other">每 %1$d 周</item>
+    </plurals>
+    <plurals name="upcoming_every_months">
+        <item quantity="other">每 %1$d 个月</item>
+    </plurals>
+</resources>

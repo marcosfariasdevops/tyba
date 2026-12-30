@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramState
@@ -52,6 +53,7 @@ internal class LibraryViewModel(
     engine: Torrents,
     added: AddedTorrents,
     telegram: Telegram,
+    history: HistoryRepository,
 ) : ViewModel() {
     private val picked = handle.getMutableStateFlow<String?>(PICKED, null)
 
@@ -83,7 +85,10 @@ internal class LibraryViewModel(
     private val torrents = combine(added.count, gate.gate()) { count, gate -> if (gate.visibility(TORRENT_SOURCE, null) == ContentVisibility.HIDE) 0 else count }
 
     /** What the list counts besides the saved works. */
-    val counts: StateFlow<LibraryCounts> = combine(media.counts(), torrents, telegram.state, telegram.picks) { kept, torrents, state, picks -> LibraryCounts(kept, torrents.takeIf { engine.available }, picks.size.takeIf { state != TelegramState.Unavailable }) }
+    val counts: StateFlow<LibraryCounts> = combine(media.counts(), torrents, telegram.state, telegram.picks, history.watched().map { it.isEmpty() }) { kept, torrents, state, picks, unplayed ->
+        val untouched = unplayed && picks.isEmpty() && torrents == 0 && kept.values.all { it == 0 }
+        LibraryCounts(kept, torrents.takeIf { engine.available }, picks.size.takeIf { state != TelegramState.Unavailable }, untouched = untouched)
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), LibraryCounts(torrents = 0.takeIf { engine.available }))
 
     /** Shows [section]'s page; My lists opens on all of them, whichever was open in it. */

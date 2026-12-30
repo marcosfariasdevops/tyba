@@ -28,9 +28,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistr
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RoomExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredExtensionUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedChecks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedReads
@@ -106,6 +108,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTrans
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.MeasuredDeviceSpeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.StoredDeviceLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.StoredDeviceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.ReleaseDates
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.RoomUpcomingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
@@ -173,6 +178,7 @@ public val repositoryModule: Module get() = module {
             clock = get(Clock),
         )
     }
+    single<ExtensionUsageRepository> { StoredExtensionUsage(get(), get(), get(), get(Clock)) }
     single<ExtensionRepository> {
         RoomExtensionRepository(
             db = get(),
@@ -188,6 +194,8 @@ public val repositoryModule: Module get() = module {
             cacheDir = get(CacheDir),
             clock = get(Clock),
             webViewProxies = get(),
+            usage = get<ExtensionUsageRepository>(),
+            backgroundScope = get(BackgroundScope),
         )
     }
     single<BookmarkRepository> { RoomBookmarkRepository(get(), get(), get(), get(Clock)) }
@@ -272,7 +280,8 @@ public val repositoryModule: Module get() = module {
     }
     single { FeedChecks(get(), get()) }
     single { RssFeeds(get(), get(), get(), get(), get(Clock)) }
-    single { FeedWrites(get(), get(), get(), get(), get(Clock)) }
+    single { ReleaseDates(get()) }
+    single { FeedWrites(get(), get(), get(), get(), get(), get(Clock)) }
     single { FeedReads(get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(), get(Clock), get()) }
@@ -281,6 +290,7 @@ public val repositoryModule: Module get() = module {
     single<FeedShares> { RoomFeedShares(get(), get()) }
     single<FeedHighlights> { RoomFeedHighlights(get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
     single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single<UpcomingRepository> { RoomUpcomingRepository(get(), get(), get(), get(), get(BackgroundScope), get(DefaultDispatcher), get(Clock)) }
     single<PlaylistRepository> { RoomPlaylistRepository(get(), get(), get(), get(), get(), get(Clock)) }
     single { LinkResolver(get(), get(), get(BackgroundScope), get(DefaultDispatcher)) }
 }

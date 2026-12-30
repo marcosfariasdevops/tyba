@@ -262,6 +262,24 @@ class TranslateOnDeviceTest {
         end(graph)
     }
 
+    @Test fun aTranslationMadeAgainKeepsTheLanguageItsSourceStated() = runTest {
+        val graph = graph()
+        show(graph, "1")
+        graph.await("1", FieldStatus.DONE)
+        translator.reply = { text, _ -> "$text again" }
+        models.remove("en")
+        graph.fields.state(title("1")).first { it?.need == DeviceNeed.FILES }
+        models.arrive(ModelPair("ja", "pt"))
+        // the page asked one question for this title and a description of no stated language
+        graph.fields.translate(title("1"), "Title 1", from = "ja")
+        advanceTimeBy(5.seconds)
+        assertEquals(listOf("Title 1"), translator.texts)
+        models.arrive(english)
+        val again = assertNotNull(graph.fields.state(title("1")).first { it?.shown == "Title 1 again" && it.status == FieldStatus.DONE })
+        assertEquals("en", again.language)
+        end(graph)
+    }
+
     @Test fun aLanguageNoModelReadsIsNotOffered() = runTest {
         val graph = graph()
         show(graph, "1", language = "tlh")

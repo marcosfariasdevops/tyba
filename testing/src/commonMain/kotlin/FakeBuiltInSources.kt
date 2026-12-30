@@ -31,6 +31,9 @@ public class FakeBuiltInSources(
     override val sources: MutableStateFlow<List<BrowseSource>> = MutableStateFlow(channels.map { listed(it) })
 
     public var failure: Exception? = null
+
+    /** Where the first page of a channel's uploads says that the next one starts; null when it has them all. */
+    public var nextUploads: String? = null
     public var onUploads: suspend (creatorId: String) -> Unit = {}
     public val uploadsAsked: MutableList<String> = copyOnWriteList()
     public var onCreator: suspend (creatorId: String) -> Unit = {}
@@ -76,7 +79,7 @@ public class FakeBuiltInSources(
         override suspend fun uploads(creatorId: String, cursor: String?): Page<Item> {
             uploadsAsked += creatorId
             onUploads(creatorId)
-            return Page(ofChannel(creatorId))
+            return Page(ofChannel(creatorId), nextUploads)
         }
 
         override suspend fun detail(id: String): Detail = Detail(ofChannel(null).first { it.id == id }, description = "About $id")

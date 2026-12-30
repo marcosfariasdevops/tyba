@@ -25,6 +25,12 @@ public expect fun localizedInteger(n: Int): String
 /** The month and year of [date] as the default locale writes them alone ("March 2026"). */
 public expect fun localizedMonthYear(date: LocalDate): String
 
+/** [date] as the default locale writes a medium date, without its year ("Mar 4", "4 de mar."). */
+public expect fun localizedMonthDay(date: LocalDate): String
+
+/** The day the default locale starts a week on. */
+public expect fun firstDayOfWeek(): DayOfWeek
+
 /** The short name of [day] in the default locale ("Mon"). */
 public expect fun shortDayName(day: DayOfWeek): String
 

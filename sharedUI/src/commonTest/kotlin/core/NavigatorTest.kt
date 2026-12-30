@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.navigation3.runtime.NavKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,14 @@ class NavigatorTest {
         nav.openMediaLink(MediaLinkRoute(1, "Alice"))
         nav.select(Destination.Feed)
         assertEquals(listOf<NavKey>(FeedRoute), stack.shown)
+    }
+
+    @Test fun aPagesNextReleaseOpensInUpcomingOnTheFeedsRoot() {
+        nav.openSubscriptions()
+        nav.openChannel(channel)
+        nav.openUpcoming(SubKey("src", "c1"))
+        assertEquals(listOf<NavKey>(FeedRoute), stack.shown)
+        assertEquals(SubKey("src", "c1"), nav.upcomingFocus)
     }
 
     @Test fun reselectingADestinationPopsToItsRoot() {

@@ -180,4 +180,12 @@ class TableRegistryTest {
         assertEquals(listOf("source", "seriesId"), schema.getValue("work_sources").pk)
         assertEquals(listOf("source", "itemId"), schema.getValue("entry_places").pk)
     }
+
+    @Test fun whatExtensionsUsedStaysOnThisDeviceAndLeavesWithTheExtension() {
+        val table = Tables.all.single { it.name == "extension_usage" }
+        assertTrue(table.backup is BackupRole.Left)
+        assertTrue(table.sync is SyncRole.Local)
+        assertEquals(setOf("extensionId", "day", "kind", "host", "count", "lastAtMillis"), columns("extension_usage"))
+        assertEquals(listOf("extensions"), schema.getValue("extension_usage").foreignKeys.map { it.table })
+    }
 }

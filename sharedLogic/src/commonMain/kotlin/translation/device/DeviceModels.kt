@@ -83,7 +83,7 @@ public interface DeviceModels {
      */
     public fun download(pair: ModelPair, overMetered: Boolean = false)
 
-    /** Ends the download of [pair], or forgets that it failed, and deletes the file it was at unless another download goes on from it. The files that arrived whole stay. */
+    /** Ends the download of [pair], or forgets that it failed, and deletes what arrived of the file it was at; one that was not running leaves it to another download of that file. The files that arrived whole stay. */
     public fun cancel(pair: ModelPair)
 
     /** Takes in a file the person picked, packed as it is published, and closes [input]. The content says which file it is, not its name. */

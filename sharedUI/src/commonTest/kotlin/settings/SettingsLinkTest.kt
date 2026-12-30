@@ -29,7 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_none
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.empty_feed_no_sources_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -78,7 +78,7 @@ class SettingsLinkTest : UiTest() {
     @Test fun theEmptySubscriptionsPageOpensTheImportOverThePageLeftOpenAndAgainAfterBack() = runComposeUiTest {
         val graph = testGraph()
         setContent { TestApp(graph, testPlayerUi(graph)) }
-        awaitText(s(Res.string.feed_empty_no_subs))
+        awaitText(s(Res.string.empty_feed_no_sources_title))
         onAllNodes(hasContentDescription(s(CoreRes.string.nav_subscriptions)) and hasClickAction()).onFirst().performClick()
         importFromSubscriptions()
         onNodeWithContentDescription(s(CoreRes.string.nav_back)).performClick()
