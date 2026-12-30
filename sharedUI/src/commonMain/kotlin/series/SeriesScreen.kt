@@ -408,6 +408,8 @@ internal fun SeriesScreen(
         }
     }
 
+    // why: a series the gate hides has nothing over it either, which would name it
+    if (state.visibility(route.source) == ContentVisibility.HIDE) return
     VolumeDialogs(viewModel.volumeEvents, body, volumeDialog) { volumeDialog = it }
     val blurred = state.blurred(route.source)
     SeriesSourcesDialogs(sourcesPage, state, body, viewModel.work, sources?.takeIf { state.shows(SeriesDialog.SOURCES) && !blurred }, { viewModel.hide(SeriesDialog.SOURCES) }, onPlay)
