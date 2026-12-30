@@ -30,6 +30,8 @@ internal class MalTracker(private val api: (clientId: String) -> MalClient, priv
 
     override suspend fun save(account: TrackerAccount, id: String, comic: Boolean, entry: TrackerEntry) = api(account.clientId).save(account.token, id, comic, entry)
 
+    override suspend fun list(account: TrackerAccount, comic: Boolean, onRead: (Int) -> Unit): List<TrackerListed> = api(account.clientId).list(account.token, comic, onRead)
+
     override suspend fun renew(account: TrackerAccount): TrackerAccount? {
         val refresh = account.refreshToken ?: return null
         val tokens = api(account.clientId).refresh(refresh, clock())

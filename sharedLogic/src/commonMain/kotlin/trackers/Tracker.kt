@@ -17,6 +17,12 @@ internal interface Tracker {
     /** Writes [entry] to the list entry of title [id]. Throws [TrackerAuthException] when the service refuses the token. */
     suspend fun save(account: TrackerAccount, id: String, comic: Boolean, entry: TrackerEntry)
 
+    /**
+     * What the lists of [account] hold, anime or (for [comic]) manga; [onRead] gets how many so far. Asked only for an import that the person starts
+     * (ADR 0005). Throws [TrackerAuthException] when the service refuses the token.
+     */
+    suspend fun list(account: TrackerAccount, comic: Boolean, onRead: (Int) -> Unit): List<TrackerListed>
+
     /** [account] with a new token, or null when the service gives none without a new sign-in. */
     suspend fun renew(account: TrackerAccount): TrackerAccount?
 }
