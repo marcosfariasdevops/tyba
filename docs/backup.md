@@ -1,6 +1,6 @@
 # Backup and restore
 
-What a backup file holds, how restore merges it, and how a Mihon backup is imported.
+What a backup file holds, how restore merges it, and how files of other apps are imported.
 
 ## Format
 - A backup lists the sections it holds and carries each table under its name. Only the current format version is read; any other is rejected with "Unsupported backup version". A table the reader does not know is ignored, and a known table that does not decode rejects the whole file before anything is written. A backup made before 0.14 keeps its unread updates in such an unknown table, so they are not restored.
@@ -26,7 +26,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 ## In code
 - `BackupTable` owns one table's name in the file, section, wire shape, export and restore. `BackupTables.all` lists them in restore order, parents first, and `backupSectionOf` routes every settings key to a section. A `RowsTable` can have any number of rows and passes them on a chunk at a time, an `ItemsTable` (the playlists) the items of each row too, and a `LateItemsTable` (the secrets) the stored values of the extensions, which are written once the extensions are installed again; a `WholeTable` is held whole.
 - Adding a table is one entry plus its `Tables.kt` row; the tests require its round trip in merge and replace.
-- Code: `BackupRepository.kt` in `sharedLogic/src/commonMain/kotlin/backup/`, built by Koin in `repositoryModule` from its DAOs, `PrefStore`, `SourceCalls`, `ExtensionRepository` and the playlist and subscription repositories (the table registry reaches every domain's rows through `BackupStores`: the database, `PrefStore` and `ExtensionRepository`), writes and reads a backup (`export`, `previewRestore`, `restore`), runs the auto-backup (`autoBackupIfDue`), opens a picked file (`openFile`, `importFile`), imports subscription files (`importOpml`, `importTakeout`, `importNewPipe`, `importFreeTube`) and exports OPML (`exportOpml`), and maps and merges a Mihon library (`previewMihon`, `matchMihonSources`, `importMihon`). The wire shapes sit in `backup/` too: `Backup.kt`, the file they go in and out of in `BackupFile.kt`, the tables in `BackupTables.kt`, the parsers in `Imports.kt`, `Opml.kt` and `MihonBackup.kt`.
+- Code: `BackupRepository.kt` in `sharedLogic/src/commonMain/kotlin/backup/`, built by Koin in `repositoryModule` from its DAOs, `PrefStore`, `SourceCalls`, `ExtensionRepository` and the playlist and subscription repositories (the table registry reaches every domain's rows through `BackupStores`: the database, `PrefStore` and `ExtensionRepository`), writes and reads a backup (`export`, `previewRestore`, `restore`), runs the auto-backup (`autoBackupIfDue`), opens a picked file (`openFile`, `importFile`, which take only the subscriptions of [another app's file](#importing-other-apps-files)), imports subscription files (`importOpml`, `importTakeout`, `importNewPipe`, `importFreeTube`) and exports OPML (`exportOpml`), and maps and merges a Mihon library (`previewMihon`, `matchMihonSources`, `importMihon`). The wire shapes sit in `backup/` too: `Backup.kt`, the file they go in and out of in `BackupFile.kt`, the tables in `BackupTables.kt`, the parsers in `Imports.kt`, `Opml.kt` and `MihonBackup.kt`, and the import pipeline from `ForeignImports.kt` down.
 
 ## Memory
 A library can be larger than the heap, so no step holds all of it.
@@ -55,12 +55,12 @@ How a picked file reaches `BackupRepository.restore`: which step asks the user, 
 
 ```mermaid
 flowchart TD
-    A["BackupRepository.openFile(name, bytes)"] --> B{"isMihonBackup(name)?"}
+    A["BackupRepository.openFile(name, bytes)"] --> B{"isMihonBackup(name) or looksLikeMihonBackup(bytes)?"}
     B -->|"yes"| M["ImportOutcome.Mihon: see Importing a Mihon backup"]
     B -->|"no"| C{"isEncryptedBackup(bytes)?"}
     C -->|"yes"| L["ImportOutcome.Locked: ask for the password"]
     C -->|"no"| D{"gzip header?"}
-    D -->|"no"| S["importFile: subscription file"]
+    D -->|"no"| S["importFile: subscriptions of another app's file"]
     D -->|"yes"| P["previewRestore(bytes, password)"]
     L --> P
     P --> E["openBackup reads the whole file, keeps no table: version check, bad known table rejects the file, unknown table ignored"]
@@ -98,8 +98,48 @@ flowchart TD
     J --> A
 ```
 
+## Importing other apps' files
+`ForeignImports` is the one way in for a file of another app: `open(name, bytes)` says what it is and holds, and writes nothing; `apply(preview, kinds)` merges the kinds the user ticked. A Mihon backup comes back from `open` for its [mapping step](#importing-a-mihon-backup), a Tyba backup for `BackupRepository.openFile`.
+
+| Format | Told by its content | Read |
+|---|---|---|
+| OPML | an `<opml` element | feeds, folders as groups |
+| YouTube Takeout `subscriptions.csv` | channel addresses in the second column, since the header is translated | subscriptions |
+| NewPipe | `newpipe.db` in the zip, or JSON with `app_version` or `service_id` | subscriptions, groups |
+| FreeTube | JSON lines with `_id`, `channelId` or a profile's `subscriptions` | subscriptions, profiles as groups |
+
+- **Detection:** the content decides, and a file no format knows goes by its name's ending. One with neither is `Unknown`; one that does not read is `Rejected` with the reason.
+- **Preview:** the entries of each kind (subscriptions, playlist items, history, progress), and the sites no installed extension serves (`needs`). A repeated subscription counts once, and an item opened several times once, by its last time.
+- **Links:** a feed and a YouTube channel id name their source themselves. Any other link goes to the installed extensions whose domains (or addresses the user granted) hold its host, the exact host first and then the oldest installed, until the `resolveUrl` of one claims it. No other extension sees the link.
+- **Merge only**, so the same file twice changes nothing:
+  - subscriptions and groups join as for any import, by source id and by name;
+  - a playlist joins the user's own of the same name, ignoring case (never a synced or a smart one), or the built-in it stands for, and gets the items it lacks at its end. A new one is made only when some item could be placed. An item in the opposite of Liked and Disliked stays there;
+  - history keeps one row an item. A later time in the file moves the row's time; a place from a later time wins, and one that is earlier or undated only fills a row without a place. An item watched in parts keeps its row. Imported rows name no device.
+- Playlists, history and progress are one transaction; the subscriptions follow it, since they start a refresh.
+- **Report** (`ForeignReport`): imported, merged and skipped for each kind, which add up to the preview, and each skipped entry with its reason: `NO_SOURCE`, `NOT_RECOGNISED`, `FAILED` or `KEPT_HERE`. Applying the same preview again after installing an extension brings in what waited for it.
+- **Limits:** a text, or a zip entry read as one, has at most what a Mihon backup may unpack to; a SQLite database at most 256 MB, on the disk (`ImportFile`).
+- **A new format** is an `ImportFormat` in `ImportFormats.kt` (`recognises` and `read`, which gives a `ForeignLibrary`) and its line in `importFormats`; it touches no table and calls no extension.
+
+How a file of another app gets into the library.
+
+```mermaid
+flowchart TD
+    A["ForeignImports.open(name, bytes)"] --> B{"a Tyba or a Mihon backup?"}
+    B -->|"yes"| X["OwnBackup or Mihon: its own dialog"]
+    B -->|"no"| C{"an ImportFormat recognises the content, else the name's ending?"}
+    C -->|"no"| U["Unknown"]
+    C -->|"yes"| D["read, through ImportFile's limits: ForeignLibrary"]
+    D --> P["ForeignPreview: counts, needs"]
+    P --> K["user ticks kinds"]
+    K --> M["apply: LinkMapper asks the extensions that serve each host"]
+    M --> T["one transaction: playlists, progress, history"]
+    T --> S["subscriptions.importAll: channels and groups"]
+    S --> R["ForeignReport"]
+    R -->|"after installing what needs names"| M
+```
+
 ## Importing a Mihon backup
-- The app reads a Mihon `.tachibk` file (gzip protobuf) with its own reader; unknown fields are skipped and a file over 64 MiB unpacked (less where memory is small: an eighth of the heap) is refused.
+- The app reads a Mihon `.tachibk` file (gzip protobuf), told by its name or its content, with its own reader; unknown fields are skipped and a file over 64 MiB unpacked (less where memory is small: an eighth of the heap) is refused.
 - A mapping step comes before anything is written:
   - each Mihon category goes to one of the user's lists (a tag), a tracking status or nowhere. A work's status is its first mapped category, else its tracker record's status, else In progress when it has read chapters, else Planned;
   - sources map by address. With the user's consent at each import ("Fetch source lists"), each Mihon repo's index maps source ids to base URLs. The index is data only. A source's host goes to the installed extension whose manifest domains hold it, then by name, then the user picks or skips. Works of a skipped source are listed as not imported;

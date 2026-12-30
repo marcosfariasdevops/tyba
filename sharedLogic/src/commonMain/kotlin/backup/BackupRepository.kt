@@ -27,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.groupModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
@@ -104,15 +103,15 @@ public interface BackupRepository {
     public suspend fun exportOpml(): String
 
     /**
-     * Opens a file the user picked, whatever its kind: a Mihon backup by its name (.tachibk, .proto.gz), an encrypted Tyba backup by its header,
-     * a Tyba backup by its gzip header, else a subscription export by its name ([importFile]). A file of a known kind that does not read is
+     * Opens a file the user picked, whatever its kind: a Mihon backup by its name (.tachibk, .proto.gz) or content, an encrypted Tyba backup by its header,
+     * a Tyba backup by its gzip header, else a subscription export ([importFile]). A file of a known kind that does not read is
      * [ImportOutcome.Rejected]. Writes nothing except for an imported subscription file.
      */
     public suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome
 
     /**
-     * Imports a subscription file, choosing the parser from [name]'s extension; [ImportOutcome.Imported] or [ImportOutcome.Unknown].
-     * why: a .json is NewPipe when it carries "app_version", otherwise FreeTube.
+     * Imports the subscriptions and groups of another app's file at once, told by its content and then by [name]'s extension;
+     * [ImportOutcome.Imported] or [ImportOutcome.Unknown]. [ForeignImports] asks first, and imports the other kinds too.
      */
     public suspend fun importFile(name: String, bytes: ByteArray): ImportOutcome
 
@@ -144,6 +143,8 @@ internal class RoomBackupRepository(
     extensions: ExtensionRepository,
     lockCheck: LockCheck,
     private val copies: Copies,
+    /** What a subscription file goes through. */
+    private val imports: ForeignImports,
 ) : BackupRepository {
     private val tables = BackupStores(db, prefs, extensions, lockCheck)
 
@@ -240,27 +241,17 @@ internal class RoomBackupRepository(
         return (if (zip) parseNewPipeZip(bytes) else parseNewPipeJson(bytes.decodeToString())).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
     }
 
-    override suspend fun importOpml(xml: String): ImportResult {
-        val opml = parseOpml(xml)
-        val urls = opml.feeds.map { it.xmlUrl }.toSet().mapNotNull { u -> runCatching { normalizeFeedUrl(u) }.getOrNull()?.let { u to it } }.toMap()
-        val valid = opml.feeds.filter { it.xmlUrl in urls }
-        val subs = valid.map { f ->
-            val k = opmlKeyOf(urls.getValue(f.xmlUrl))
-            Subscription(k.source, k.creatorId, name = f.title, url = f.htmlUrl)
-        }
-        val groups = opml.folders.map { (name, xs) -> name to xs.mapNotNull { urls[it] }.map(::opmlKeyOf) }
-        return subscriptions.importAll(subs, groups, skipped = opml.feeds.size - valid.size)
-    }
+    override suspend fun importOpml(xml: String): ImportResult = parseOpmlImport(xml).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
 
     override suspend fun exportOpml(): String = groupModel(db).let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = runCatchingExceptions {
         when {
-            isMihonBackup(name) -> ImportOutcome.Mihon(previewMihon(bytes))
+            isMihonBackup(name) || looksLikeMihonBackup(bytes) -> ImportOutcome.Mihon(previewMihon(bytes))
 
             isEncryptedBackup(bytes) -> ImportOutcome.Locked(this, bytes)
 
-            // why: a Tyba backup is told by its content, since users rename it; Mihon's own gzip files were caught by name above.
+            // why: a Tyba backup is told by its content, since users rename it; Mihon's own gzip files were caught above.
             bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte() -> ImportOutcome.Restore(previewRestore(bytes))
 
             else -> importFile(name, bytes)
@@ -270,16 +261,10 @@ internal class RoomBackupRepository(
     }
 
     override suspend fun importFile(name: String, bytes: ByteArray): ImportOutcome {
-        val n = name.lowercase()
-        val result = when {
-            n.endsWith(".opml") || n.endsWith(".xml") -> importOpml(bytes.decodeToString())
-            n.endsWith(".csv") -> importTakeout(bytes.decodeToString())
-            n.endsWith(".zip") -> importNewPipe(bytes)
-            n.endsWith(".json") -> if (bytes.decodeToString().contains("\"app_version\"")) importNewPipe(bytes) else importFreeTube(bytes.decodeToString())
-            n.endsWith(".db") -> importFreeTube(bytes.decodeToString())
-            else -> return ImportOutcome.Unknown
-        }
-        return ImportOutcome.Imported(result)
+        val (app, library) = withContext(defaultDispatcher) { readForeignFile(name, bytes) } ?: return ImportOutcome.Unknown
+        val report = imports.apply(ForeignPreview(app, library), setOf(ForeignKind.SUBSCRIPTIONS))
+        val subs = report.counts[ForeignKind.SUBSCRIPTIONS] ?: KindCount()
+        return ImportOutcome.Imported(ImportResult(subs.imported, subs.merged, report.groups, subs.skipped + report.unreadable))
     }
 
     override suspend fun previewMihon(bytes: ByteArray): MihonPreview = withContext(defaultDispatcher) { MihonPreview(decodeMihonBackup(bytes)) }
