@@ -120,6 +120,7 @@ class FileImports internal constructor(private val model: SettingsModel, private
     }
 
     internal fun mihonDone(result: MihonImportResult, reposAdded: Int) {
+        val brought = if (mihon?.app == ForeignApp.KOTATSU) ImportKind.APP else ImportKind.MIHON
         mihon = null
         if (result.notImported.isNotEmpty()) mihonResult = result
         model.launchInBackground {
@@ -127,7 +128,7 @@ class FileImports internal constructor(private val model: SettingsModel, private
                 getString(SettingsRes.string.mihon_result, result.added, result.merged, result.notImported.size),
                 reposAdded.takeIf { it > 0 }?.let { getPluralString(SettingsRes.plurals.mihon_result_repos, it, it) },
             ).joinToString(". ")
-            tell(ImportReport(words, ImportKind.MIHON))
+            tell(ImportReport(words, brought))
         }
     }
 

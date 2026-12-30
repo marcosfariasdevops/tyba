@@ -4,7 +4,6 @@ import androidx.room.deferredTransaction
 import androidx.room.immediateTransaction
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
@@ -246,8 +245,9 @@ internal class RoomBackupRepository(
     override suspend fun exportOpml(): String = groupModel(db).let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = runCatchingExceptions {
+        val works = withContext(defaultDispatcher) { readWorksBackup(name, bytes) }
         when {
-            isMihonBackup(name) || looksLikeMihonBackup(bytes) -> ImportOutcome.Mihon(previewMihon(bytes))
+            works != null -> ImportOutcome.Mihon(MihonPreview(works))
 
             isEncryptedBackup(bytes) -> ImportOutcome.Locked(this, bytes)
 
@@ -267,7 +267,7 @@ internal class RoomBackupRepository(
         return ImportOutcome.Imported(ImportResult(subs.imported, subs.merged, report.groups, subs.skipped + report.unreadable))
     }
 
-    override suspend fun previewMihon(bytes: ByteArray): MihonPreview = withContext(defaultDispatcher) { MihonPreview(decodeMihonBackup(bytes)) }
+    override suspend fun previewMihon(bytes: ByteArray): MihonPreview = withContext(defaultDispatcher) { MihonPreview(decodeMihonBackup(bytes).toWorks()) }
 
     override suspend fun matchMihonSources(preview: MihonPreview, hosts: SourceHosts?): Map<Long, SourcePick?> {
         val exts = db.extensions().list().mapNotNull { e ->
@@ -275,7 +275,7 @@ internal class RoomBackupRepository(
             ExtensionDomains(e.id, m.name, m.domains, m.sources.map { it.name })
         }
         return preview.sources.associate { s ->
-            val byHost = hosts?.baseUrls?.get(s.id)?.let { matchByHost(it, exts) }
+            val byHost = (hosts?.baseUrls?.get(s.id) ?: preview.links[s.id])?.let { matchByHost(it, exts) }
             val pick = if (byHost != null) {
                 SourcePick(byHost, SourceMatch.DOMAIN)
             } else {
@@ -291,7 +291,8 @@ internal class RoomBackupRepository(
         val zone = systemTimeZone()
         val notImported = mutableListOf<NotImported>()
         val resolved = mutableListOf<ResolvedWork>()
-        for (m in preview.favorites) {
+        for (work in preview.backup.works) {
+            val m = work.entry
             val name = sourceNames[m.source] ?: "Source ${m.source}"
             val ext = mapping.sources[m.source]?.let { installed[it] }
             if (ext == null) {
@@ -313,7 +314,7 @@ internal class RoomBackupRepository(
                 notImported += NotImported(m.displayTitle(), name, NotImportedReason.NOT_RECOGNISED)
                 continue
             }
-            resolved += ResolvedWork(ext.id, id, link, m)
+            resolved += ResolvedWork(ext.id, id, link, work)
         }
 
         val now = clock()
@@ -324,11 +325,12 @@ internal class RoomBackupRepository(
             tx.immediateTransaction {
                 val written = mutableListOf<TrackedWork>()
                 for (w in resolved) {
-                    val m = w.manga
-                    val inCategories = preview.categories.filter { it.order in m.categories }
+                    val m = w.work.entry
+                    val chapters = w.work.chapters
+                    val inCategories = preview.categories.filter { it.order in w.work.categories }
                     val status = inCategories.firstNotNullOfOrNull { (mapping.categories[it.order] as? CategoryTarget.Status)?.status }
                         ?: m.tracking.firstNotNullOfOrNull { trackerStatus(it.syncId, it.status) }
-                        ?: if (m.chapters.any { it.read }) TrackStatus.CURRENT else TrackStatus.PLANNED
+                        ?: if (chapters.any { it.read }) TrackStatus.CURRENT else TrackStatus.PLANNED
                     val tags = inCategories.mapNotNull { (mapping.categories[it.order] as? CategoryTarget.Tag)?.name?.trim()?.takeIf(String::isNotEmpty) }
                     val score = m.tracking.firstNotNullOfOrNull { trackerScore(it.syncId, it.score) }
                     val started = m.tracking.firstNotNullOfOrNull { trackerDate(it.startedReadingDate, zone) }
@@ -338,7 +340,7 @@ internal class RoomBackupRepository(
                     val row = if (old == null) {
                         added++
                         TrackedWork(
-                            w.source, w.seriesId, ContentType.COMIC, m.displayTitle(), w.link, m.thumbnailUrl, status, score,
+                            w.source, w.seriesId, w.work.type, m.displayTitle(), w.link, m.thumbnailUrl, status, score,
                             startedOn = started, finishedOn = finished, addedAtMillis = if (m.dateAdded > 0) m.dateAdded else now, updatedAtMillis = now,
                         ).let { new -> db.workSources().get(home.source, home.seriesId)?.let(new::movedTo) ?: new }.withTags(tags.distinct().sortedBy { it.lowercase() })
                     } else {
@@ -350,7 +352,7 @@ internal class RoomBackupRepository(
                     db.tracked().upsert(row)
                     written += row
 
-                    val pending = m.chapters.filter { (it.read || it.lastPageRead > 0) && it.url.isNotBlank() }.map { c ->
+                    val pending = chapters.filter { (it.read || it.lastPageRead > 0) && it.url.isNotBlank() }.map { c ->
                         PendingProgress(
                             w.source,
                             w.seriesId,
@@ -358,7 +360,7 @@ internal class RoomBackupRepository(
                             c.chapterNumber.takeIf { it >= 0 }?.toDouble(),
                             c.name,
                             finished = c.read,
-                            page = if (c.read) 0 else c.lastPageRead.toInt(),
+                            page = if (c.read) 0 else c.lastPageRead.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(),
                             addedAtMillis = now,
                         )
                     }
@@ -403,7 +405,7 @@ internal class RoomBackupRepository(
         val followed = if (mapping.follow && resolved.isNotEmpty()) {
             subscriptions.importAll(
                 resolved.map { w ->
-                    Subscription(w.source, w.seriesId, w.manga.displayTitle(), url = w.link, avatar = w.manga.thumbnailUrl, kind = SubscriptionKind.SERIES)
+                    Subscription(w.source, w.seriesId, w.work.entry.displayTitle(), url = w.link, avatar = w.work.entry.thumbnailUrl, kind = SubscriptionKind.SERIES)
                 },
             ).added
         } else {

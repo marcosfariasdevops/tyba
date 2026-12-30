@@ -77,5 +77,8 @@ private fun firstUnpackedByte(bytes: ByteArray): Byte? {
 /** Whether [bytes] are a Tyba backup that is not encrypted: gzip JSON. */
 internal fun looksLikeTybaBackup(bytes: ByteArray): Boolean = firstUnpackedByte(bytes) == '{'.code.toByte()
 
-/** Whether [bytes] are a Mihon backup under any name: a gzip protobuf that starts with a manga (field 1) or a category (field 2). */
-internal fun looksLikeMihonBackup(bytes: ByteArray): Boolean = firstUnpackedByte(bytes).let { it == 0x0a.toByte() || it == 0x12.toByte() }
+// why: the first field of the file, by the byte protobuf writes before it: a manga (1) or a category (2), or for an Aniyomi one an anime (3) or its category (4), or the mark of its layout (500)
+private val mihonFirstBytes = byteArrayOf(0x0a, 0x12, 0x1a, 0x22, 0xa0.toByte())
+
+/** Whether [bytes] are a Mihon or Aniyomi backup under any name: a gzip protobuf that starts with the library. */
+internal fun looksLikeMihonBackup(bytes: ByteArray): Boolean = firstUnpackedByte(bytes).let { it != null && it in mihonFirstBytes }

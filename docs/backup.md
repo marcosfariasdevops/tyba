@@ -55,7 +55,7 @@ How a picked file reaches `BackupRepository.restore`: which step asks the user, 
 
 ```mermaid
 flowchart TD
-    A["BackupRepository.openFile(name, bytes)"] --> B{"isMihonBackup(name) or looksLikeMihonBackup(bytes)?"}
+    A["BackupRepository.openFile(name, bytes)"] --> B{"readWorksBackup(name, bytes): of Mihon, Aniyomi or Kotatsu?"}
     B -->|"yes"| M["ImportOutcome.Mihon: see Importing a Mihon backup"]
     B -->|"no"| C{"isEncryptedBackup(bytes)?"}
     C -->|"yes"| L["ImportOutcome.Locked: ask for the password"]
@@ -99,7 +99,7 @@ flowchart TD
 ```
 
 ## Importing other apps' files
-`ForeignImports` is the one way in for a file of another app: `open(name, bytes)` says what it is and holds, and writes nothing; `apply(preview, kinds)` merges the kinds the user ticked. A Mihon backup comes back from `open` for its [mapping step](#importing-a-mihon-backup), a Tyba backup for `BackupRepository.openFile`.
+`ForeignImports` is the one way in for a file of another app: `open(name, bytes)` says what it is and holds, and writes nothing; `apply(preview, kinds)` merges the kinds the user ticked. A backup of Mihon, [Aniyomi](#importing-an-aniyomi-backup) or [Kotatsu](#importing-a-kotatsu-backup) comes back from `open` for the [mapping step](#importing-a-mihon-backup), a Tyba backup for `BackupRepository.openFile`.
 
 The screen is `ForeignImportScreen` over `ForeignImportViewModel` (`feature-settings`), one dialog with three states. Settings > Backup > *Import from another app* opens it, and so does any other row that picks a file, since the file says what it is:
 - the preview has a checkbox a kind, all ticked, and the sites that need an extension;
@@ -133,7 +133,7 @@ How a file of another app gets into the library.
 
 ```mermaid
 flowchart TD
-    A["ForeignImports.open(name, bytes)"] --> B{"a Tyba or a Mihon backup?"}
+    A["ForeignImports.open(name, bytes)"] --> B{"a Tyba backup, or one of Mihon, Aniyomi or Kotatsu?"}
     B -->|"yes"| X["OwnBackup or Mihon: its own dialog"]
     B -->|"no"| C{"an ImportFormat recognises the content, else the name's ending?"}
     C -->|"no"| U["Unknown"]
@@ -179,6 +179,21 @@ flowchart TD
     J --> K["pending_progress, external_ids, tracker_records"]
     K --> O["after it: subscriptions.importAll, if Follow new chapters"]
 ```
+
+## Importing an Aniyomi backup
+Aniyomi's `.tachibk` is a Mihon one with anime in fields of its own, so it is read by the same reader and goes through the same mapping. Manga import as from Mihon.
+- The anime are in fields 501 to 503; Anikku, and Aniyomi before it took Mihon's layout, have them in 3, 4 and 103. An anime, an episode and a tracker number their fields as a manga, a chapter and its tracker do ([Aniyomi](https://github.com/aniyomiorg/aniyomi), Apache-2.0).
+- An anime becomes a tracked video series. Its seen episodes, and the place in one part seen (milliseconds), wait in `pending_progress` for its episode list. Statuses of MyAnimeList and AniList have codes of their own for anime.
+- Aniyomi numbers the categories of anime and manga apart. Two of one name are one in the mapping; the others keep their own.
+- A season that Aniyomi keeps as an entry of its own imports only when it is in the library itself.
+
+## Importing a Kotatsu backup
+A Kotatsu backup is a zip of JSON arrays named `favourites`, `categories`, `history` and so on, without a file ending. Its favourites go through the mapping step of a Mihon backup.
+- A favourite in several categories is one work. The categories map to tags, statuses or nowhere; a source is matched by the web address of its works, so nothing is fetched.
+- **Progress is an estimate.** The backup names a chapter only by an id that Kotatsu makes, and has no list of chapters. History has how much of the work was read (`percent`) and how many chapters it had (`chapters`), and the current chapter is number `ceil(percent * chapters)` in the list ([documented](https://github.com/TripShuti/kotatsu-syncserver) for the sync server). The import marks the chapters numbered before it as read and keeps its page, so in a work whose numbers skip or have extras (10.5) the marks can be some chapters off. A row without both numbers gives no progress.
+- Bookmarks are left out, since nothing says which chapter they are in, and so is the history of works that are not favourites. The mapping step says so about the bookmarks.
+- The field names are those that [mk-bkconv](https://github.com/galpt/mk-bkconv) and [kotatsu2mihon](https://github.com/RodrigoT/kotatsu2mihon) (both MIT) document.
+- In code: each reader gives a `WorksBackup` (`WorksBackup.kt`, `Kotatsu.kt`), which `MihonPreview` shows and `BackupRepository.importMihon` writes.
 
 ## Where each kind of data goes
 Synced to paired devices, in a backup, both or neither, by the code that decides it: `backupSectionOf` for a settings key, the `Tables.kt` registry (`BackupRole`, `SyncRole`) for a table.

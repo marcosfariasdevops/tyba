@@ -53,6 +53,9 @@ public enum class ForeignApp(public val label: String) {
     TAKEOUT("YouTube Takeout"),
     NEWPIPE("NewPipe"),
     FREETUBE("FreeTube"),
+    MIHON("Mihon"),
+    ANIYOMI("Aniyomi"),
+    KOTATSU("Kotatsu"),
 }
 
 /** What the user can tick in a preview. The groups of a file come with its subscriptions. */
@@ -68,7 +71,7 @@ public sealed interface OpenedImport {
     /** Another app's file, read and waiting for the user's picks. */
     public data class Ready(val preview: ForeignPreview) : OpenedImport
 
-    /** A Mihon backup, which has a mapping step of its own ([BackupRepository.importMihon]). */
+    /** A backup of Mihon, Aniyomi or Kotatsu, whose works have a mapping step of their own ([BackupRepository.importMihon]). */
     public data class Mihon(val preview: MihonPreview) : OpenedImport
 
     /** A backup of this app: [BackupRepository.openFile] restores it. */
@@ -160,11 +163,9 @@ internal class RoomForeignImports(
     // why: user-triggered; a file is untrusted, so whatever reading it throws is a refusal the user is told
     override suspend fun open(name: String, bytes: ByteArray): OpenedImport = runCatchingExceptions {
         withContext(defaultDispatcher) {
-            when {
-                isEncryptedBackup(bytes) || looksLikeTybaBackup(bytes) -> OpenedImport.OwnBackup
-                isMihonBackup(name) || looksLikeMihonBackup(bytes) -> OpenedImport.Mihon(MihonPreview(decodeMihonBackup(bytes)))
-                else -> readForeignFile(name, bytes)?.let { (app, library) -> OpenedImport.Ready(ForeignPreview(app, library, mapper.unservedHosts(library.links(ForeignKind.entries.toSet())))) } ?: OpenedImport.Unknown
-            }
+            if (isEncryptedBackup(bytes) || looksLikeTybaBackup(bytes)) return@withContext OpenedImport.OwnBackup
+            readWorksBackup(name, bytes)?.let { return@withContext OpenedImport.Mihon(MihonPreview(it)) }
+            readForeignFile(name, bytes)?.let { (app, library) -> OpenedImport.Ready(ForeignPreview(app, library, mapper.unservedHosts(library.links(ForeignKind.entries.toSet())))) } ?: OpenedImport.Unknown
         }
     }.getOrElse { e -> OpenedImport.Rejected(e.errorText()) }
 

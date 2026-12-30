@@ -1,5 +1,5 @@
 <resources>
-    <string name="mihon_title">Import from Mihon</string>
+    <string name="mihon_title">Import from %1$s</string>
     <string name="mihon_import_action">Import</string>
     <string name="mihon_summary">%1$d works, %2$d categories, %3$d sources</string>
     <string name="mihon_sources">Sources</string>
@@ -7,6 +7,7 @@
     <string name="mihon_fetch">Fetch source lists</string>
     <string name="mihon_fetch_failed">Could not read: %1$s</string>
     <string name="mihon_no_repos">This backup lists no repositories; sources are matched by name.</string>
+    <string name="mihon_kotatsu_note">Sources are matched by the address of their works. Kotatsu does not name the chapters in a backup, so the chapter you were on is worked out from your place in the list, and bookmarks are left out.</string>
     <string name="mihon_match_domain">Matched by address</string>
     <string name="mihon_match_name">Matched by name</string>
     <string name="mihon_match_picked">Picked by you</string>
@@ -19,7 +20,7 @@
     <string name="mihon_follow">Follow new chapters</string>
     <string name="mihon_follow_hint">Adds each work to Subscriptions; its chapters load on the next refresh.</string>
     <string name="mihon_repos">Repositories</string>
-    <string name="mihon_repos_hint">Repositories from Mihon. Tyba adds one only if it is a Tyba repository.</string>
+    <string name="mihon_repos_hint">Repositories from the backup. Tyba adds one only if it is a Tyba repository.</string>
     <string name="mihon_repo_added_already">Already added</string>
     <string name="mihon_repo_checking">Checking…</string>
     <string name="mihon_repo_fingerprint">Key %1$s</string>

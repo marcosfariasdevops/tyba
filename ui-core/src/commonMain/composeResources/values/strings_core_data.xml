@@ -2,13 +2,13 @@
     <string name="data_add_feed">Add podcast or RSS feed</string>
     <string name="data_add_feed_hint">Podcast or any RSS or Atom feed URL</string>
     <string name="data_import">Import subscriptions</string>
-    <string name="data_import_hint">OPML, Takeout CSV, FreeTube, NewPipe or Mihon backup</string>
+    <string name="data_import_hint">OPML, Takeout CSV, FreeTube, NewPipe, Mihon, Aniyomi or Kotatsu backup</string>
     <string name="data_export">Export subscriptions</string>
     <string name="data_backup">Create backup</string>
     <string name="data_restore">Restore backup</string>
     <string name="data_restore_hint">Pick a backup file, then what to restore from it</string>
     <string name="data_import_app">Import from another app</string>
-    <string name="data_import_app_hint">NewPipe, FreeTube, YouTube Takeout, Mihon or OPML. See what a file holds before it is added</string>
+    <string name="data_import_app_hint">NewPipe, FreeTube, YouTube Takeout, Mihon, Aniyomi, Kotatsu or OPML. See what a file holds before it is added</string>
     <string name="data_auto">Automatic backup</string>
     <string name="data_section_subscriptions">Subscriptions</string>
     <string name="data_section_backup">Backup</string>

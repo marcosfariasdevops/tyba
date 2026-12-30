@@ -116,7 +116,7 @@ internal fun ParsedImport.toForeign(): ForeignLibrary = ForeignLibrary(
     unreadable = skipped,
 )
 
-/** Whether [name] is a Mihon backup (.tachibk or .proto.gz). [BackupRepository.openFile] sends such a file to [BackupRepository.previewMihon] and its mapping step. */
+/** Whether [name] is a Mihon or Aniyomi backup (.tachibk or .proto.gz). [BackupRepository.openFile] sends such a file to [BackupRepository.previewMihon] and its mapping step. */
 public fun isMihonBackup(name: String): Boolean = name.lowercase().let { it.endsWith(".tachibk") || it.endsWith(".proto.gz") }
 
 /** What a file the user picked turned out to be, from [BackupRepository.openFile]; the UI shows each one and decides nothing. */
@@ -124,7 +124,7 @@ public sealed interface ImportOutcome {
     /** Subscriptions were imported (OPML, Takeout, NewPipe, FreeTube). */
     public data class Imported(val result: ImportResult) : ImportOutcome
 
-    /** A Mihon backup, read and waiting for its mapping step (docs/backup.md). */
+    /** A backup of Mihon, Aniyomi or Kotatsu, read and waiting for its mapping step (docs/backup.md). */
     public data class Mihon(val preview: MihonPreview) : ImportOutcome
 
     /** A Tyba backup, read and checked, waiting for the user's picks. */
