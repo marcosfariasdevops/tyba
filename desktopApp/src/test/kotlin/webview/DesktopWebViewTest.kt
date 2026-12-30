@@ -530,7 +530,7 @@ class DesktopWebViewTest {
             val backend = DesktopWebViewBackend(
                 cacheDir = root,
                 osProvider = { DesktopOs.LINUX },
-                engineAvailable = { true },
+                missingEngine = { null },
                 runner = DesktopWebViewRunner { cmd, _ ->
                     seenCmd = cmd
                     HelperResult(
@@ -579,7 +579,7 @@ class DesktopWebViewTest {
             val cancelledBackend = DesktopWebViewBackend(
                 cacheDir = root,
                 osProvider = { DesktopOs.LINUX },
-                engineAvailable = { true },
+                missingEngine = { null },
                 runner = DesktopWebViewRunner { _, _ -> HelperResult(ok = true, cancelled = true) },
             )
             val cancelled = proxies.open(policy).use { proxy ->
@@ -602,7 +602,7 @@ class DesktopWebViewTest {
         val root = createTempDirectory("tyba-desktop-wv-page").toFile()
         try {
             val policy = WebViewPolicy("ext.one", listOf("example.org"))
-            val backend = DesktopWebViewBackend(root, { DesktopOs.WINDOWS }, { true }) { _, _ ->
+            val backend = DesktopWebViewBackend(root, { DesktopOs.WINDOWS }, { null }) { _, _ ->
                 HelperResult(
                     ok = true,
                     url = "https://www.example.org/watch",
@@ -638,18 +638,19 @@ class DesktopWebViewTest {
         val root = createTempDirectory("tyba-desktop-wv-fail").toFile()
         try {
             val policy = WebViewPolicy("ext.one", listOf("example.org"))
-            val unavailable = DesktopWebViewBackend(root, { DesktopOs.OTHER }, ::isNativeEngineAvailable) { _, _ -> error("unused") }
+            val unavailable = DesktopWebViewBackend(root, { DesktopOs.OTHER }, ::missingNativeEngine) { _, _ -> error("unused") }
             assertFalse(unavailable.available)
             proxies.open(policy).use { proxy ->
-                assertFailsWith<ExtensionRejected> {
+                val missing = assertFailsWith<ExtensionRejected> {
                     unavailable.loadHeadless(policy, proxy, WebViewRequest("https://example.org"), emptyList(), root.toOkioPath())
                 }
+                assertEquals("No WebView engine: Tyba drives none on this system", missing.message)
                 assertFailsWith<ExtensionRejected> {
                     unavailable.openInteractive(policy, proxy, "https://example.org", "Ext", emptyList(), root.toOkioPath())
                 }
             }
 
-            val failing = DesktopWebViewBackend(root, { DesktopOs.LINUX }, { true }) { _, _ -> HelperResult(ok = false, error = "boom") }
+            val failing = DesktopWebViewBackend(root, { DesktopOs.LINUX }, { null }) { _, _ -> HelperResult(ok = false, error = "boom") }
             proxies.open(policy).use { proxy ->
                 val e = assertFailsWith<ExtensionRejected> {
                     failing.loadHeadless(policy, proxy, WebViewRequest("https://example.org"), emptyList(), root.toOkioPath())
@@ -661,13 +662,46 @@ class DesktopWebViewTest {
         }
     }
 
+    @Test fun eachSystemNamesTheEngineItMisses() {
+        assertEquals("WebKitGTK (webkitgtk-6.0 or webkit2gtk-4.1) is not installed", WebKitGtkDriver.missing { false })
+        assertEquals("WebKitGTK (webkitgtk-6.0 or webkit2gtk-4.1) is not installed", WebKitGtkDriver.missing { it == "webkitgtk-6.0" })
+        assertNull(WebKitGtkDriver.missing { it == "webkit2gtk-4.1" || it == "gtk-3" })
+        assertEquals("WebView2Loader.dll is missing: -Dtyba.webview2 names its full path", WebView2Driver.missing(loader = false, runtime = true))
+        assertEquals("the Microsoft Edge WebView2 Runtime is not installed", WebView2Driver.missing(loader = true, runtime = false))
+        assertNull(WebView2Driver.missing(loader = true, runtime = true))
+        assertEquals("WKWebView needs macOS 14 or later, this is 13.6.9", WkWebViewDriver.missing("13.6.9") { true })
+        assertTrue("sandbox-exec" in WkWebViewDriver.missing("15.1") { false }.orEmpty())
+        assertNull(WkWebViewDriver.missing("15.1") { true })
+    }
+
+    // The harness records on the machine of a person who may use the app: on macOS a store by name outlives the load and is the app's own
+    @Test fun aBackendThatKeepsNoSessionsAsksForAStoreInMemory() = runTest {
+        val root = createTempDirectory("tyba-desktop-wv-memory").toFile()
+        try {
+            val policy = WebViewPolicy("ext.one", listOf("example.org"))
+            val seen = mutableListOf<HelperCommand>()
+            for (keeps in listOf(true, false)) {
+                val backend = DesktopWebViewBackend(root, { DesktopOs.MACOS }, { null }, keepsSessions = keeps) { cmd, _ ->
+                    seen += cmd
+                    HelperResult(ok = true, url = cmd.url)
+                }
+                proxies.open(policy).use { proxy -> backend.loadHeadless(policy, proxy, WebViewRequest("https://example.org"), emptyList(), root.toOkioPath()) }
+            }
+            val (kept, inMemory) = seen.map(WkWebViewDriver::buildWkWebViewScript)
+            assertTrue("dataStoreForIdentifier(uuid)" in kept && "nonPersistentDataStore" !in kept)
+            assertTrue("WKWebsiteDataStore.nonPersistentDataStore" in inMemory && "dataStoreForIdentifier" !in inMemory)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test fun desktopBackendForwardsHeadersAndCapsOptInResponseBodies() = runTest {
         val root = createTempDirectory("tyba-desktop-wv-bodies").toFile()
         try {
             val policy = WebViewPolicy("ext.one", listOf("example.org"))
             var seen: HelperCommand? = null
             val huge = "x".repeat(MAX_WEBVIEW_INTERCEPT_BODY_CHARS + 20)
-            val backend = DesktopWebViewBackend(root, { DesktopOs.LINUX }, { true }) { cmd, _ ->
+            val backend = DesktopWebViewBackend(root, { DesktopOs.LINUX }, { null }) { cmd, _ ->
                 seen = cmd
                 HelperResult(
                     ok = true,
@@ -702,7 +736,7 @@ class DesktopWebViewTest {
             assertEquals(MAX_WEBVIEW_INTERCEPT_BODY_CHARS, entry.responseBody?.length)
             assertTrue(entry.responseBodyTruncated)
 
-            val offBackend = DesktopWebViewBackend(root, { DesktopOs.LINUX }, { true }) { _, _ ->
+            val offBackend = DesktopWebViewBackend(root, { DesktopOs.LINUX }, { null }) { _, _ ->
                 HelperResult(
                     ok = true,
                     url = "https://example.org/watch",
