@@ -11,14 +11,17 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.sizeOf
+import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import okio.Buffer
 import okio.FileSystem
 import okio.Path
+import okio.Path.Companion.toPath
 import platform.Foundation.NSDate
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileModificationDate
 import platform.Foundation.dateWithTimeIntervalSince1970
+import platform.posix.getenv
 import platform.zlib.ZLIB_VERSION
 import platform.zlib.Z_NO_FLUSH
 import platform.zlib.Z_OK
@@ -38,6 +41,9 @@ private const val GZIP_WINDOW_BITS = 15 + 16
 private const val DIRECTORY_ENTRY = 0x02014b50
 private const val END_BYTES = 22
 private const val DIRECTORY_START_OFFSET = 16
+
+/** The process starts in `/`, so `KmpPlugin` names the module's directory. */
+internal actual fun testPath(name: String): Path = checkNotNull(getenv("TYBA_MODULE_DIR")?.toKString()) { "TYBA_MODULE_DIR is not set" }.toPath() / name
 
 // why: nothing deletes it, since a test process has no exit hook here; it is in the simulator's own temporary directory
 private fun fresh(prefix: String, suffix: String = ""): Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "$prefix${Random.nextLong().toULong()}$suffix"

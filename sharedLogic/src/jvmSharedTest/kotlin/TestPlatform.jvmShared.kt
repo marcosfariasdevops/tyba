@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic
 
 import okio.Path
 import okio.Path.Companion.toOkioPath
+import okio.Path.Companion.toPath
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.attribute.FileTime
@@ -10,6 +11,9 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.io.path.toPath
+
+/** Gradle starts the test process in the module's directory. */
+internal actual fun testPath(name: String): Path = name.toPath()
 
 internal actual fun tempDirectory(prefix: String): Path = Files.createTempDirectory(prefix).also { it.toFile().deleteOnExit() }.toOkioPath()
 

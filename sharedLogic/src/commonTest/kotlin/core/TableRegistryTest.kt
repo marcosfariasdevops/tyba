@@ -29,10 +29,9 @@ private class SchemaTable(val columns: Map<String, String>, val pk: List<String>
 
 /** Holds [Tables] against the newest Room schema, so a new table or column cannot leave the device by accident or never sync by omission. */
 class TableRegistryTest {
-    /** The jvm test task runs in core/. */
     private val dir: Path by lazy {
         testPath("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase").also {
-            if (!it.isDirectory()) fail("schema folder not found at " + it + " (expected core/)")
+            if (!it.isDirectory()) fail("schema folder not found at $it")
         }
     }
 

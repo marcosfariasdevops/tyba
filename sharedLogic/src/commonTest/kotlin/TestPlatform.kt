@@ -6,13 +6,13 @@ import okio.Buffer
 import okio.GzipSink
 import okio.GzipSource
 import okio.Path
-import okio.Path.Companion.toPath
 import okio.buffer
 import okio.use
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-internal fun testPath(name: String): Path = name.toPath()
+/** A file the module keeps, by its path from the module's directory. */
+internal expect fun testPath(name: String): Path
 
 /** A fresh temporary directory; the JVM removes it when the tests end, and on iOS it stays in the simulator. */
 internal expect fun tempDirectory(prefix: String = "tyba"): Path
