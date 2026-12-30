@@ -35,6 +35,7 @@ class LibraryScrollBenchmark {
         setupBlock = {
             pressHome()
             startActivityAndWait()
+            skipIntroduction()
             device.wait(Until.hasObject(By.desc("Library")), 10_000)
             openTab("Library")
             openTab("History")

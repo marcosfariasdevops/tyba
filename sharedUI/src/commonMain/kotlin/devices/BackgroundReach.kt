@@ -34,6 +34,15 @@ interface BackgroundReach {
     /** Opens the system's notification settings of this app. */
     fun openNotificationSettings() {}
 
+    /** Whether the permission to notify is missing and the system may be asked for it (Android 13+). */
+    val needsNotificationPermission: Boolean get() = false
+
+    /** Asks the system for it; true once granted. */
+    suspend fun requestNotifications(): Boolean = false
+
+    /** Settings' Allow: asks, or opens the system's settings where the system no longer asks. */
+    fun allowNotifications() = openNotificationSettings()
+
     val backgroundLimit: StateFlow<BackgroundLimit> get() = MutableStateFlow(BackgroundLimit.NONE)
 
     /** Opens the system's page of this app, where a battery restriction is lifted. */

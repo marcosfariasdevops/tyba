@@ -15,7 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.empty_feed_no_sources_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -37,7 +37,7 @@ class SubscriptionsNavTest : UiTest() {
         onAllNodes(hasContentDescription(s(CoreRes.string.nav_subscriptions)) and hasClickAction()).onFirst().performClick()
     }
 
-    private fun ComposeUiTest.onFeed() = waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.feed_empty_no_subs)).fetchSemanticsNodes().isNotEmpty() }
+    private fun ComposeUiTest.onFeed() = waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.empty_feed_no_sources_title)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun threeDestinationsAndSubscriptionsOpensFromTheFeedAndBackReturns() = runComposeUiTest {
         val graph = testGraph()

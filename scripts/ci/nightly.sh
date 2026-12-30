@@ -41,7 +41,7 @@ changed() {
             .github/actions/flatpak .github/workflows/nightly.yml .github/workflows/release.yml) || exit 1
         [ -z "$paths" ] || return 0
         paths=$(git diff --no-renames --name-only "$range") || exit 1
-        paths=$(printf '%s\n' "$paths" | sed -e '/^[^/]*\/src\/[^/]*Test\//d' -e '/^[^/]*\/src\/androidMain\//d' -e '/^desktopApp\/src\/test\//d')
+        paths=$(printf '%s\n' "$paths" | sed -e '/^[^/]*\/src\/[^/]*Test\//d' -e '/^[^/]*\/src\/androidMain\//d' -e '/^desktopApp\/src\/test\//d' -e '/^desktop-webview\/src\/test\//d')
         outputs=$(printf '%s\n' "$paths" | sh scripts/ci/affected.sh -) || exit 1
     else
         outputs=$(sh scripts/ci/affected.sh "$range") || exit 1

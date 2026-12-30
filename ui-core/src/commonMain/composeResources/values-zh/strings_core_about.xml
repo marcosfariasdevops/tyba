@@ -1,4 +1,7 @@
 <resources>
+    <string name="first_steps_title">入门</string>
+    <string name="first_steps_intro">重新查看介绍</string>
+    <string name="first_steps_intro_hint">逐步了解 Tyba 是什么以及如何开始</string>
     <string name="about_title">关于</string>
     <string name="settings_about_hint">版本、更新内容、许可证、诊断</string>
     <string name="about_changelog">更新内容</string>
@@ -10,4 +13,7 @@
     <string name="about_source">源代码</string>
     <string name="diagnostics">诊断</string>
     <string name="diagnostics_hint">崩溃报告和内存历史，仅保存在此设备上</string>
+    <string name="hint_got_it">知道了</string>
+    <string name="first_steps_hints">重新显示提示</string>
+    <string name="first_steps_hints_hint">每条提示会再显示一次</string>
 </resources>

@@ -133,7 +133,7 @@ private suspend fun proveSearch(extensions: ExtensionRepository, browse: BrowseR
     for (id in ids) {
         val entry = extensions.entry(id)
         val asked = extensions.install(OFFICIAL_REPO_URL, entry) as? InstallResult.NeedsApproval ?: error("$id asked for no domain")
-        check(extensions.install(OFFICIAL_REPO_URL, entry, asked.domains) == InstallResult.Installed) { "$id did not install" }
+        check(extensions.install(OFFICIAL_REPO_URL, entry, asked.domains, asked.hiddenBrowser) == InstallResult.Installed) { "$id did not install" }
         println("proof: installed=$id version=${entry.version} domains=${asked.domains}")
         traffic.reset()
         val found = runCatchingExceptions { browse.search(id, QUERY).items }.getOrElse {

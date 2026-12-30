@@ -54,7 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.filterHolds
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.empty_feed_no_sources_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -305,7 +305,7 @@ class FeedActiveFiltersTest : UiTest() {
     @Test fun withNoSubscriptionsSavedHideFinishedShowsNoChipOrFilterAction() = runComposeUiTest(1440, 900) {
         val lib = testGraph(testDatabase())
         runBlocking { lib.prefs.set(HideWatchedPref, true) }
-        val empty = runBlocking { getString(Res.string.feed_empty_no_subs) }
+        val empty = runBlocking { getString(Res.string.empty_feed_no_sources_title) }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasText(empty))
         onNodeWithTag("feed-filter-action").assertDoesNotExist()

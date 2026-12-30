@@ -201,14 +201,15 @@ class BackupTest {
         assertEquals("music", sub.tags)
     }
 
-    @Test fun aBackupWithoutShowInInboxCountsAsOn() = runTest {
+    @Test fun aBackupWithoutWhereAFollowShowsCountsAsOn() = runTest {
         val lib = testGraph()
-        lib.db.subscriptions().insertIgnore(listOf(a.copy(showInInbox = false)))
+        lib.db.subscriptions().insertIgnore(listOf(a.copy(showInInbox = false, showInUpcoming = false)))
         val old = gzip("""{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A2","notifyMode":"NEVER"}]}}""")
         lib.backup.restore(old, RestoreMode.REPLACE)
         val sub = lib.db.subscriptions().get(a.source, a.creatorId)!!
         assertEquals("A2", sub.name)
         assertTrue(sub.showInInbox)
+        assertTrue(sub.showInUpcoming)
     }
 
     @Test fun restoreReplacesBookmarks() = runTest {

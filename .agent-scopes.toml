@@ -19,7 +19,7 @@ read = ["sharedLogic", "extension-api", "testing", "build-logic", "gradle", "doc
 check = "tyba-gradle :sharedUI:compileKotlinJvm --offline -q"
 
 [scope.desktop]
-write = ["desktopApp"]
+write = ["desktopApp", "desktop-webview"]
 read = ["sharedUI", "ui-core", "sharedLogic", "extension-api", "build-logic", "gradle", "packaging", "docs"]
 check = "tyba-gradle :desktopApp:compileKotlin --offline -q"
 

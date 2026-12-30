@@ -37,6 +37,7 @@
     <string name="feed_frequency_biweekly">Biweekly</string>
     <string name="feed_frequency_monthly">Monthly</string>
     <string name="feed_frequency_rarely">Rarely</string>
+    <string name="filter_confidence">How sure</string>
     <string name="filter_status">Status</string>
     <string name="filter_no_match">Nothing matches</string>
 </resources>

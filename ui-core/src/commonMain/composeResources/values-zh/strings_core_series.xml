@@ -55,7 +55,9 @@
     <string name="series_volume_restore_confirm">恢复</string>
     <string name="series_volume_restore_body">将删除你为此系列创建的卷，并重新显示来源提供的卷。</string>
     <string name="series_volume_move">移到卷</string>
-    <string name="series_selected">已选择 %1$d 项</string>
+    <plurals name="series_selected">
+        <item quantity="other">已选择 %1$d 项</item>
+    </plurals>
     <string name="series_selection_clear">取消选择</string>
     <string name="series_season_download_failed">无法将剧集加入队列：%1$s</string>
     <string name="series_season_download_title">下载剧集</string>

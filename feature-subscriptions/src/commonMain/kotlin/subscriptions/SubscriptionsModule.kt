@@ -15,7 +15,7 @@ val subscriptionsModule: Module = module {
     viewModel { SubscriptionsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
     viewModelOf(::GroupsViewModel)
     // why: the channel's page takes the route it opens for, a Koin parameter from its destination, beside the SavedStateHandle of its back stack entry
-    viewModel { params -> ChannelViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), params.get(), get()) }
+    viewModel { params -> ChannelViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), params.get(), get()) }
     viewModel { params -> JointMediaViewModel(get(), get(), get(), get(), params.get()) }
     viewModelOf(::FailedSubscriptionsViewModel)
     viewModelOf(::MediaViewerViewModel)

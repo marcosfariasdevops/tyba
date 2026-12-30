@@ -149,6 +149,8 @@ internal fun sectionExtensionsViewModel(graph: TestGraph, handle: SavedStateHand
     graph.deviceSync,
     graph.sourceRelay,
     graph.device,
+    graph.get(),
+    graph.clock,
 )
 
 /** [shelfEnv] whose density follows [graph]'s Browse layout choice, as the page's ViewModel gives it. */

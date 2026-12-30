@@ -57,6 +57,10 @@ public data class Subscription(
     @ColumnInfo(defaultValue = "'CHANNEL'") val kind: SubscriptionKind = SubscriptionKind.CHANNEL,
     /** Whether the Inbox shows this follow's pending entries (docs/library.md); they are recorded either way, and [notify] does not change it. */
     @ColumnInfo(defaultValue = "1") val showInInbox: Boolean = true,
+    /** Whether Upcoming shows this follow (docs/library.md). */
+    @ColumnInfo(defaultValue = "1") val showInUpcoming: Boolean = true,
+    /** Whether a followed series still gets entries, as its source said last; null for a channel and when the source does not say. */
+    val ongoing: Boolean? = null,
 )
 
 public val Subscription.key: SubKey get() = SubKey(source, creatorId)

@@ -21,6 +21,7 @@ import java.util.stream.Stream;
  */
 public class WebViewSmoke {
     private static final String TEXT = "opened by the packaged helper";
+    private static final String PAGE = "http://webview.test/";
     private static final String LOGIN = Base64.getEncoder().encodeToString("smoke:smoke".getBytes());
     private static final int SECONDS = 60;
 
@@ -71,7 +72,7 @@ public class WebViewSmoke {
     }
 
     private static String command(int port, Path storage) {
-        return "{\"mode\":\"headless\",\"extensionId\":\"smoke\",\"url\":\"http://webview.test/\",\"title\":\"smoke\",\"proxyHost\":\"127.0.0.1\","
+        return "{\"mode\":\"headless\",\"extensionId\":\"smoke\",\"url\":\"" + PAGE + "\",\"title\":\"smoke\",\"proxyHost\":\"127.0.0.1\","
             + "\"proxyPort\":" + port + ",\"proxyUser\":\"smoke\",\"proxyPassword\":\"smoke\",\"domains\":[\"webview.test\"],"
             + "\"timeoutMillis\":" + (SECONDS - 15) * 1000 + ",\"storageDir\":\"" + storage.toString().replace("\\", "\\\\") + "\"}";
     }
@@ -84,7 +85,10 @@ public class WebViewSmoke {
         }
     }
 
-    /** The app's WebView proxy in small: every request with its login gets the page, also one inside a CONNECT tunnel. */
+    /**
+     * The app's WebView proxy in small: a request with its login gets the page, also inside a CONNECT tunnel, but only for the page's
+     * own address. An engine can ask for another one after the login (#2411), and gets a 404.
+     */
     private static void serve(ServerSocket proxy) {
         while (true) {
             try {
@@ -101,6 +105,7 @@ public class WebViewSmoke {
             BufferedReader in = new BufferedReader(new InputStreamReader(client.getInputStream()));
             String request;
             boolean login = false;
+            boolean tunnel = false;
             while ((request = in.readLine()) != null) {
                 String header = in.readLine();
                 while (header != null && !header.isEmpty()) {
@@ -112,10 +117,15 @@ public class WebViewSmoke {
                         + "Content-Length: 0\r\n\r\n").getBytes());
                     continue;
                 }
-                String page = "<!doctype html><title>smoke</title><p>" + TEXT + "</p>";
-                client.getOutputStream().write((request.startsWith("CONNECT ")
-                    ? "HTTP/1.1 200 Connection established\r\n\r\n"
-                    : "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: " + page.length() + "\r\n\r\n" + page).getBytes());
+                if (request.startsWith("CONNECT ")) {
+                    tunnel = true;
+                    client.getOutputStream().write("HTTP/1.1 200 Connection established\r\n\r\n".getBytes());
+                    continue;
+                }
+                boolean found = request.startsWith("GET " + (tunnel ? "/ " : PAGE + " "));
+                String page = "<!doctype html><title>smoke</title><p>" + (found ? TEXT : "not the page") + "</p>";
+                client.getOutputStream().write(("HTTP/1.1 " + (found ? "200 OK" : "404 Not Found") + "\r\nContent-Type: text/html\r\nContent-Length: "
+                    + page.length() + "\r\n\r\n" + page).getBytes());
             }
         } catch (IOException ignored) {
             // why: a browser drops connections it opened ahead of need

@@ -10,9 +10,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OfficialRepoRemovedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRun
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRunPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingSeededPref
@@ -111,6 +115,13 @@ class StartupTest {
         assertEquals(listOf(OFFICIAL_REPO_URL), repos.map { it.url })
     }
 
+    @Test fun theUsageOfExtensionsIsCountedFromTheFirstStart() = startupTest { scope ->
+        val l = testGraph()
+        l.startup.start(scope, backupFolder = MemoryBackupFolder())
+        val usage = withTimeout(10_000) { l.get<ExtensionUsageRepository>().usage("e").first { it.sinceMillis != null } }
+        assertEquals(l.clock(), usage.sinceMillis)
+    }
+
     @Test fun aRemovedOfficialRepoIsNotAddedAtStart() = startupTest { scope ->
         val l = testGraph()
         l.prefs.set(OfficialRepoRemovedPref, true)
@@ -118,6 +129,28 @@ class StartupTest {
         // the seed is the first step of the start-up job: once the tracking seed after it has run, the official seed has run too
         withTimeout(10_000) { l.prefs.pref(TrackingSeededPref).first { it } }
         assertEquals(emptyList(), l.db.extensions().listRepos())
+    }
+
+    @Test fun aNewLibraryIsDueTheIntroductionUntilItIsSeen() = startupTest { scope ->
+        val db = testDatabase()
+        val first = testGraph(db = db)
+        first.startup.start(scope, backupFolder = MemoryBackupFolder())
+        withTimeout(10_000) { first.prefs.pref(TrackingSeededPref).first { it } }
+        assertEquals(FirstRun.DUE, first.prefs.prefValue(FirstRunPref))
+
+        // why: the app was closed in the middle of it, and the first start has left its marks since
+        val second = testGraph(db = db)
+        second.prefs.set(TrackingSeededPref, false)
+        second.startup.start(scope, backupFolder = MemoryBackupFolder())
+        withTimeout(10_000) { second.prefs.pref(TrackingSeededPref).first { it } }
+        assertEquals(FirstRun.DUE, second.prefs.prefValue(FirstRunPref))
+    }
+
+    @Test fun aLibraryFromAnEarlierVersionSkipsTheIntroduction() = startupTest { scope ->
+        val l = testGraph()
+        l.extensions.seedOfficialRepo()
+        l.startup.start(scope, backupFolder = MemoryBackupFolder())
+        assertEquals(FirstRun.SEEN, withTimeout(10_000) { l.prefs.pref(FirstRunPref).first { it != FirstRun.UNDECIDED } })
     }
 
     @Test fun aRefreshReportedFromAScreenOutlivesTheScreen() = startupTest { screen ->
@@ -150,6 +183,7 @@ class StartupTest {
         runCurrent()
         assertTrue(written.isEmpty())
         assertEquals(emptyList(), l.db.extensions().listRepos())
+        assertEquals(FirstRun.UNDECIDED, l.prefs.prefValue(FirstRunPref))
     }
 
     @Test fun anAutoBackupThatIsDueIsWrittenAtStart() = startupTest { scope ->

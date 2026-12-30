@@ -683,7 +683,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         }
     }
 
-    // why: the same rules as checkInstall (extension/Trust.kt), minus domain approval, which a paired device already gave (ADR 0007); keep the two in step
+    // why: the same rules as checkInstall (extension/Trust.kt), minus the approval of domains and of the hidden browser, which a paired device already gave (ADR 0007); keep the two in step
     private suspend fun followsInstallRules(c: PooledConnection, row: JsonObject, id: String): Boolean {
         fun text(k: String) = row[k]?.jsonPrimitive?.contentOrNull
         val manifest = runCatching { lenientJson.decodeFromString<Manifest>(text("manifest").orEmpty()) }.getOrNull() ?: return false

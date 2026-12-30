@@ -1,6 +1,6 @@
 # Feed
 
-The Feed is the home screen: uploads from every subscription, narrowed by its media chips and by the panel of `View and filters`, with types, groups, sources, frequencies and Hide finished (docs/ui.md). The bar holds Recent and Inbox (`feed-mode-recent`, `feed-mode-inbox`), the media chips where they fit, search (`bar-search`), `View and filters` (`feed-filter-action`), Subscriptions, Stop while a refresh runs, and `More options`. The panel has the saved views chip (`feed-views-action`), the layout and the filters.
+The Feed is the home screen: uploads from every subscription, narrowed by its media chips and by the panel of `View and filters`, with types, groups, sources, frequencies and Hide finished (docs/ui.md). The bar holds Recent, Inbox and Upcoming (`feed-mode-recent`, `feed-mode-inbox`, `feed-mode-upcoming`), the media chips where they fit, search (`bar-search`), `View and filters` (`feed-filter-action`), Subscriptions, Stop while a refresh runs, and `More options`. The panel has the saved views chip (`feed-views-action`), the layout and the filters.
 
 ## Sub-features
 
@@ -17,6 +17,7 @@ The Feed is the home screen: uploads from every subscription, narrowed by its me
 ## How to get to it (user POV)
 
 - Launch the app, which opens on the Feed, or choose `Feed` in the top bar.
+- Upcoming (`feed-mode-upcoming`) has its list (`upcoming-view-agenda`) and month (`upcoming-view-month`, days `upcoming-day-<date>`), and `upcoming-filter-action`; seed it with `showcase+upcoming`.
 - The media chips (`feed-media-<family>`) sit beside Recent and Inbox, or under them on a narrow window; the ones with no room go behind a menu (`feed-media-more`). `View and filters` opens the filter editor (test tag `feed-filter-action`).
 
 ## Driving it with journey.sh
@@ -35,4 +36,4 @@ Preconditions:
 ## Gotchas
 
 - `Refresh` and the start-up refresh would reach the network. In a journey they do nothing useful, so a new-uploads claim needs the live path.
-- The empty Feed ("No subscriptions yet", "Go to Subscriptions") needs `seed empty`.
+- The empty Feed ("You don't follow anything yet" or "Your feed starts with a source") needs `seed empty`.

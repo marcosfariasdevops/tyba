@@ -13,9 +13,11 @@ import { player } from "./screens/player.mjs";
 import { sources } from "./screens/sources.mjs";
 import { placeEntries } from "./screens/place-entries.mjs";
 import { suggestions } from "./screens/suggestions.mjs";
+import { upcoming } from "./screens/upcoming.mjs";
 import { status } from "./screens/status.mjs";
 import { lists } from "./screens/lists.mjs";
 import { missingPicks } from "./screens/missing-picks.mjs";
+import { extensionUses } from "./screens/extension-uses.mjs";
 import { aiSettings } from "./screens/ai-settings.mjs";
 import { aiHistory } from "./screens/ai-history.mjs";
 import { aiContent } from "./screens/ai-content.mjs";
@@ -24,6 +26,7 @@ import { aiComponents, aiFuture } from "./screens/ai-more.mjs";
 
 export const pages = [
   ["Feed", feed],
+  ["Upcoming", upcoming],
   ["Works", works],
   ["Players and readers", players],
   ["Library", library],
@@ -40,6 +43,7 @@ export const pages = [
   ["Status", status],
   ["Lists", lists],
   ["Missing picks of a saved view", missingPicks],
+  ["What an extension uses", extensionUses],
   ["AI settings", aiSettings],
   ["AI translation history", aiHistory],
   ["AI translation in content", aiContent],
