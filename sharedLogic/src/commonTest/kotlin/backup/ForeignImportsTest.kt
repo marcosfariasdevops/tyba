@@ -311,6 +311,31 @@ class ForeignImportsTest {
     private val video = PlayItem("video", "a", ContentType.VIDEO, "A", "u", durationSeconds = 1000)
     private val here = HistoryEntry("video", "a", ContentType.VIDEO, "Here", "u", positionMillis = 100_000, durationMillis = 1_000_000, lastWatchedAtMillis = 500, deviceId = "d", deviceName = "Desk")
 
+    @Test fun aHistoryWithoutTimesKeepsItsOrderAndTheTimesHere() = runTest {
+        var now = 1_000_000L
+        val l = testGraph(clock = { now })
+        l.install("video", "video.test")
+        l.db.history().insertAll(listOf(here.copy(itemId = "b")))
+        val p = preview(ForeignLibrary(history = listOf("c", "b", "a").map { ForeignWatch(item(it), null) }, progress = listOf(ForeignProgress(item("a"), 400_000))))
+        l.imports.apply(p)
+        val rows = l.db.history().list()
+        assertEquals(listOf("c", "a", "b"), rows.sortedByDescending { it.lastWatchedAtMillis }.map { it.itemId })
+        assertEquals(500L to 400_000L, rows.first { it.itemId == "b" }.lastWatchedAtMillis to rows.first { it.itemId == "a" }.positionMillis)
+        now += 60_000
+        assertEquals(KindCount(0, 3, 0), l.imports.apply(p).counts[ForeignKind.HISTORY])
+        assertEquals(rows, l.db.history().list())
+    }
+
+    @Test fun theQueueGetsWhatItLacksAtItsEnd() = runTest {
+        val l = testGraph()
+        l.install("video", "video.test")
+        l.queueRepository.enqueue(PlayItem("video", "b", ContentType.VIDEO, "Mine", "https://video.test/watch/b"))
+        val p = preview(ForeignLibrary(queue = listOf(item("a"), item("b"), item("z", "gone.test"), item("c"))))
+        assertEquals(mapOf(ForeignKind.QUEUE to 4), p.counts)
+        assertEquals(KindCount(2, 1, 1), l.imports.apply(p).counts[ForeignKind.QUEUE])
+        assertEquals(listOf("b" to 0, "a" to 1, "c" to 2), l.db.queue().list().map { it.itemId to it.position })
+    }
+
     private fun place(at: Long, finished: Boolean? = null) = ForeignProgress(item("a"), at, finished = finished)
 
     @Test fun aLaterPlaceWinsAndAnEarlierOneOnlyFillsAnEmptyRow() {

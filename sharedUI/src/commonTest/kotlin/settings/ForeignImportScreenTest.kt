@@ -16,7 +16,9 @@ import androidx.compose.ui.test.performScrollTo
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_unknown_type
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignImports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignReport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.KindCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -70,6 +72,15 @@ class ForeignImportScreenTest : UiTest() {
         waitFor { reports.isNotEmpty() }
         assertEquals(ImportKind.APP, reports.single().brought)
         assertTrue(reports.single().read, "the report on screen already says it")
+    }
+
+    @Test fun theReportNamesTheQueue() = runComposeUiTest(900, 1200) {
+        pick("newpipe.json", NEWPIPE_FILE) { WholeReport.copy(counts = mapOf(ForeignKind.QUEUE to KindCount(imported = 2))) }
+        waitFor { shows("foreign-import-go") }
+        onNodeWithTag("foreign-import-go").performClick()
+        waitFor { shows("foreign-import-done") }
+        onNodeWithText("Queue").assertExists()
+        onNodeWithText("2 imported").assertExists()
     }
 
     @Test fun aKindCanBeLeftOut() = runComposeUiTest(900, 1200) {
