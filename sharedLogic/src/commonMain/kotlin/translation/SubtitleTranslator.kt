@@ -200,12 +200,16 @@ public class SubtitleTranslator internal constructor(
         private suspend fun ask(text: String, list: Boolean): TranslationAnswer {
             val request = TranslationRequest(text, this.text.language, target, list)
             for (wait in WAITS) {
+                if (turnedOff()) return TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, null)
                 val answer = sender.attempt(request, TranslatedField.SUBTITLE)
                 if ((answer as? TranslationAnswer.Failed)?.reason != TranslationFailure.NO_ANSWER) return answer
                 delay(wait)
             }
-            return sender.attempt(request, TranslatedField.SUBTITLE)
+            return if (turnedOff()) TranslationAnswer.Failed(TranslationFailure.NO_ANSWER, null) else sender.attempt(request, TranslatedField.SUBTITLE)
         }
+
+        // why: a track anew takes many requests and nothing cancels it, while what plays stops with its rules
+        private suspend fun turnedOff(): Boolean = again != null && !prefs.translates(text.source, TranslatedField.SUBTITLE)
 
         /** Keeps what was made since the last time, and gives the id it is kept under; null where nothing was, or could be, or the person deleted what was kept before. */
         suspend fun keep(): String? {

@@ -14,7 +14,7 @@
     <string name="ai_panel_first_target">AI 只翻译来源没有%1$s版本的内容。</string>
     <string name="ai_panel_first_original">其他语言的文本保留原文，因此不会翻译任何内容。可在“语言”中更改。</string>
     <string name="ai_panel_choose">由你选择运行位置</string>
-    <string name="ai_panel_choose_hint">可在你自己的服务器（如 Ollama 或 LM Studio）上，或使用你自己的密钥连接外部服务。</string>
+    <string name="ai_panel_choose_hint">可在此设备或你自己的服务器（如 Ollama 或 LM Studio）上，或使用你自己的密钥连接外部服务。</string>
     <string name="ai_panel_consent">未经你同意，不会发送任何内容</string>
     <string name="ai_panel_consent_hint">打开此开关不会发送任何内容。使用外部服务前会先请求许可。</string>
     <string name="ai_panel_original">原文始终可用</string>

@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiMeteredPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.firstFields
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.setTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.translationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.translatorId
@@ -135,7 +136,7 @@ internal class StoredDeviceLanguages(
     // why: text never goes to another provider by itself, and with this device none leaves it
     private suspend fun useWhereNoneIs() = prefs.atOnce {
         val known = prefs.translationProviders().map { it.id } + DEVICE_PROVIDER
-        if (TranslatedField.entries.none { prefs.translatorId(it) in known }) prefs.setTranslator(DEVICE_PROVIDER, TranslatedField.entries)
+        if (TranslatedField.entries.none { prefs.translatorId(it) in known }) prefs.setTranslator(DEVICE_PROVIDER, firstFields)
     }
 }
 

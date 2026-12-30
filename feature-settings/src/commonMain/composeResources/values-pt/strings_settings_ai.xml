@@ -14,7 +14,7 @@
     <string name="ai_panel_first_target">A IA só traduz o que ela não oferece em %1$s.</string>
     <string name="ai_panel_first_original">Textos em outros idiomas ficam no original, então nada é traduzido. Mude isso em Idiomas.</string>
     <string name="ai_panel_choose">Você escolhe onde ela roda</string>
-    <string name="ai_panel_choose_hint">Em um servidor seu, como Ollama ou LM Studio, ou em um serviço externo com a sua chave.</string>
+    <string name="ai_panel_choose_hint">Neste aparelho, em um servidor seu, como Ollama ou LM Studio, ou em um serviço externo com a sua chave.</string>
     <string name="ai_panel_consent">Nada sai sem a sua permissão</string>
     <string name="ai_panel_consent_hint">Ativar isto não envia nada. Um serviço externo pede permissão antes.</string>
     <string name="ai_panel_original">O original continua disponível</string>

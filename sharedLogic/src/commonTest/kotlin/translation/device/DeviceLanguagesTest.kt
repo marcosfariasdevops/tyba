@@ -106,6 +106,21 @@ class DeviceLanguagesTest {
         graph.end()
     }
 
+    @Test fun whoComesAfterTheOnlyProviderGetsNeitherCommentsNorSubtitles() = runTest {
+        val first = setOf(TranslatedField.TITLE, TranslatedField.DESCRIPTION)
+        val graph = graph()
+        graph.languages.download("en", "pt-BR")
+        graph.providers.choose(DEVICE_PROVIDER, automatic = true)
+        graph.languages.cancel("en", "pt-BR")
+        val server = assertIs<ProviderSave.Saved>(graph.providers.save(home)).id
+        assertEquals(mapOf("Home" to first), graph.providers.saved.first().associate { it.name to it.translates })
+        graph.providers.choose(server, automatic = true)
+        graph.providers.delete(server)
+        graph.languages.download("en", "pt-BR")
+        assertEquals(mapOf("This device" to first), graph.providers.saved.first().associate { it.name to it.translates })
+        graph.end()
+    }
+
     @Test fun whereTheProgramDoesNotRunItIsNoProvider() = runTest {
         translator.available = false
         val graph = graph()

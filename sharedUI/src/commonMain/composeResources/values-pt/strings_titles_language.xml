@@ -4,7 +4,7 @@
     <string name="ext_titles_default">Usar o padrão (%1$s)</string>
     <string name="ext_titles_romanized">%1$s (romanizado)</string>
     <string name="ext_ai">Traduzir com IA</string>
-    <string name="ext_ai_hint">Para títulos e descrições que esta fonte não tem no seu idioma</string>
+    <string name="ext_ai_hint">Para textos que esta fonte não tem no seu idioma</string>
     <string name="ext_ai_same">Igual ao app</string>
     <string name="ext_ai_manual">Só sob demanda</string>
     <string name="ext_ai_never">Nunca</string>
