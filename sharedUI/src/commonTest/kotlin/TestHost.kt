@@ -81,6 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistori
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
@@ -103,6 +104,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSfwSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTitleLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalVoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
@@ -373,6 +375,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<TranslationUsage> { graph.get() }
     single<AiAssistant> { graph.get() }
     single<MetadataTranslator> { graph.get() }
+    single<VoiceTyping> { graph.get() }
     single { graph.watchTogether }
     single { graph.workReader }
     single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
@@ -459,6 +462,8 @@ internal fun TestHost(
     val titleLanguages = remember(koin) { koin.koin.get<TitleLanguagesUseCase>() }
     val translator = remember(koin) { koin.koin.get<MetadataTranslator>() }
     val translates by translator.available.collectAsStateWithLifecycle(false)
+    val voice = remember(koin) { koin.koin.get<VoiceTyping>() }
+    val dictates by remember(voice) { voice.offered }.collectAsStateWithLifecycle(false)
     val sfwToggle = remember(koin) { koin.koin.get<ContentGateUseCase>().sfw() }
     val sfw by sfwToggle.collectAsState(SfwToggle())
     KoinIsolatedContext(koin) {
@@ -469,6 +474,7 @@ internal fun TestHost(
             LocalGridMargin provides shell.window.windowMargin,
             LocalTitleLanguages provides titleLanguages,
             LocalMetadataTranslator provides translator.takeIf { translates },
+            LocalVoiceTyping provides voice.takeIf { dictates },
             LocalSfwSwitch provides SfwSwitch(sfw) { on -> runBlocking { graph.prefs.set(SfwModePref, on) } },
         ) { Surface { content() } }
     }
