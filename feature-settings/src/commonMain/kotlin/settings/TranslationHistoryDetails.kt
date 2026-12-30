@@ -73,6 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationFailure
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
@@ -115,7 +116,7 @@ internal fun HistoryDetails(entry: TranslationHistory, state: TranslationHistory
         when {
             again == null -> Unit
             again.failure == null -> Translating(events::stopTranslating)
-            else -> NotTranslated(again.failure, state.providers?.firstOrNull { it.inUse }?.let { translatorName(it.id, it.name) })
+            else -> NotTranslated(again.failure, TranslatedField.entries.firstOrNull { it.id == entry.field }?.let { state.providers?.translatorOf(it) }?.let { translatorName(it.id, it.name) })
         }
         Facts(entry, state)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {

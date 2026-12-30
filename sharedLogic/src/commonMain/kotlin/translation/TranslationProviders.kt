@@ -61,13 +61,16 @@ public data class SavedProvider(
     public val key: ProviderKey? = null,
     /** When the person allowed text to go to this outside service; null while they have not, or took it back. Always null when not [external]. */
     public val allowedAtMillis: Long? = null,
-    /** The one provider that translates; at most one is. */
-    public val inUse: Boolean = false,
+    /** The kinds of text it translates; each kind has one provider at most, and one that is off none. */
+    public val translates: Set<TranslatedField> = emptySet(),
     /** Null until it was asked for the first time. */
     public val health: ProviderHealth? = null,
     /** How this device stands, when it is the provider ([DeviceLanguages]); null for a server. */
     public val device: OnDevice? = null,
 ) {
+    /** Whether it translates anything. */
+    public val inUse: Boolean get() = translates.isNotEmpty()
+
     /** Whether text may go to it now: an outside service needs the person's permission, and a provider whose key was removed needs another. */
     public val ready: Boolean get() = (!external || allowedAtMillis != null) && key?.saved != false
 
@@ -152,8 +155,8 @@ public sealed interface ProviderTest {
 }
 
 /**
- * The providers of machine translation saved on this device, of which one is in use (docs/library.md#translation-providers). They are never synced or backed up.
- * This device itself is one of them while it holds a model ([SavedProvider.device]); it is [used][use] like the others, and [DeviceLanguages] has the rest.
+ * The providers of machine translation saved on this device, with the one that translates each kind of text (docs/library.md#translation-providers). They are never synced or backed up.
+ * This device itself is one of them while it holds a model ([SavedProvider.device]); it is [chosen][choose] like the others, and [DeviceLanguages] has the rest.
  *
  * Each key is a secret setting of its own ([translationKeyPref]) and everything else is plain, so a provider without a key works on a device with no secret store. A
  * change of an address and its key is one transaction: no request can pair a key with the host of another provider, or with an address the person has not given it to.
@@ -164,16 +167,20 @@ public interface TranslationProviders {
     public val saved: Flow<List<SavedProvider>>
 
     /**
-     * Adds the provider of [draft], or changes the one with its id. The first one is put in use; another one is not. A typed key of a provider that had one is its next
+     * Adds the provider of [draft], or changes the one with its id. The first one translates every kind of text; another one nothing until it is chosen. A typed key of a provider that had one is its next
      * version. Leaving the key out ([ProviderDraft.key] null) makes it a provider that asks for none: a saved key is deleted, [SavedProvider.key] is null, and only the count
      * of its keys stays, for the next one. Consent stays while the host does, and is asked again for another host.
      */
     public suspend fun save(draft: ProviderDraft): ProviderSave
 
-    /** Puts [id] in use in the place of the one that is. Nothing is sent, and nothing translates until it is [ready][SavedProvider.ready]. */
-    public suspend fun use(id: String)
+    /**
+     * Has the provider [id] translate [fields] in the place of who did, or nobody for null. [automatic] says whether as they show or only when asked; null leaves that as it is, or
+     * as it starts where nobody translated them. The other kinds of text keep theirs, and an [id] that is not saved changes nothing. Nothing is translated until the provider is
+     * [ready][SavedProvider.ready].
+     */
+    public suspend fun choose(id: String?, fields: Collection<TranslatedField> = TranslatedField.entries, automatic: Boolean? = null)
 
-    /** Forgets [id] with its key, its health and its consent. What it translated stays. When it was in use none is after it: text never goes to another provider by itself. */
+    /** Forgets [id] with its key, its health and its consent. What it translated stays. What it was chosen for nobody translates after it: text never goes to another provider by itself. */
     public suspend fun delete(id: String)
 
     /** Gives [id] the key [secret] under the name its key has, as the next version. */

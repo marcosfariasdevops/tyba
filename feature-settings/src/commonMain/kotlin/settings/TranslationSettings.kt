@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -43,7 +44,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_entry_m
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_first
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_first_hint
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_kept
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_modes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_needs
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_off
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_original
@@ -53,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_transla
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_until
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_where
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_where_hint
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_list
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistorySummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiEnabledPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
@@ -72,8 +73,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.translatorName
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_provider
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -97,7 +96,7 @@ internal fun TranslationLink(model: SettingsModel, open: () -> Unit) {
     val hint = when {
         !enabled.value -> stringResource(SettingsRes.string.ai_panel_off)
         state?.providers?.isEmpty() == true -> stringResource(SettingsRes.string.ai_panel_needs)
-        else -> modesLabel(model.prefs, SettingsRes.string.ai_panel_entry_modes)
+        else -> stringResource(SettingsRes.string.ai_panel_entry_modes, modesLabel(model.prefs, state?.providers.orEmpty()))
     }
     NavRow(Setting.aiEntry, hint, open)
 }
@@ -120,22 +119,22 @@ internal fun AiSection(model: SettingsModel) {
         loaded.providers.isEmpty() -> {
             FirstProvider()
             SectionHeader(stringResource(SettingsRes.string.ai_panel_until), GroupInset)
-            TranslationRows(model, ready = false)
+            TranslationRows(model, loaded.providers)
             KeptHistory(loaded.history)
         }
 
         else -> {
             SectionHeader(stringResource(SettingsRes.string.ai_panel_translation), GroupInset)
-            TranslationRows(model, ready = true)
-            SectionHeader(stringResource(CoreRes.string.ai_provider), GroupInset)
-            SettingsGroup { ProviderRow(loaded.inUse) }
+            TranslationRows(model, loaded.providers)
+            SectionHeader(stringResource(SettingsRes.string.ai_provider_list), GroupInset)
+            SettingsGroup { ProviderRows(loaded.translating) }
             SectionHeader(stringResource(SettingsRes.string.ai_panel_activity), GroupInset)
             ActivityRows(model, loaded)
         }
     }
 }
 
-/** Opens the page in place that holds the row a search hit names; with [options], also the one that holds the modes. */
+/** Opens the page in place that holds the row a search hit names; with [options], also the one that says who translates what. */
 @Composable
 private fun OpenHitPage(options: Boolean) {
     val open = LocalOpenPage.current
@@ -212,22 +211,31 @@ private fun FirstProvider() {
     }
 }
 
-/** What is translated and to which language; the first waits for a provider while there is none [ready]. */
+/** What is translated and to which language; the first waits for a provider while there is none of the [providers]. */
 @Composable
-private fun TranslationRows(model: SettingsModel, ready: Boolean) {
+private fun TranslationRows(model: SettingsModel, providers: List<SavedProvider>) {
     val show = rememberOpenPage()
     SettingsGroup {
-        val modes = if (ready) modesLabel(model.prefs, SettingsRes.string.ai_panel_modes) else stringResource(SettingsRes.string.ai_panel_needs)
-        SettingRow(Setting.aiWhat, modes, onClick = { show(AiPage.OPTIONS) }, enabled = ready) { OpensIcon() }
+        val modes = if (providers.isEmpty()) stringResource(SettingsRes.string.ai_panel_needs) else modesLabel(model.prefs, providers)
+        SettingRow(Setting.aiWhat, modes, onClick = { show(AiPage.OPTIONS) }, enabled = providers.isNotEmpty()) { OpensIcon() }
         NavRow(Setting.aiLanguages, languagesLabel(model.prefs)) { show(AiPage.LANGUAGES) }
     }
 }
 
+/** Each provider that is [translating] with how it stands; all of them lead to the page of the providers. */
 @Composable
-private fun ProviderRow(provider: SavedProvider?) {
+private fun ProviderRows(translating: List<SavedProvider>) {
     val show = rememberOpenPage()
-    if (provider == null) return NavRow(Setting.aiProvider, stringResource(SettingsRes.string.ai_panel_pick)) { show(AiPage.PROVIDER) }
-    SettingRow(Setting.aiProvider, providerLabel(provider), onClick = { show(AiPage.PROVIDER) }, leading = { ProviderIcon(provider) }, title = translatorName(provider.id, provider.name)) { OpensIcon() }
+    val open = { show(AiPage.PROVIDER) }
+    if (translating.isEmpty()) return NavRow(Setting.aiProvider, stringResource(SettingsRes.string.ai_panel_pick), open)
+    translating.forEachIndexed { i, provider ->
+        key(provider.id) {
+            val name = translatorName(provider.id, provider.name)
+            val icon = @Composable { ProviderIcon(provider) }
+            // why: a search hit on the setting lands on one row
+            if (i == 0) SettingRow(Setting.aiProvider, providerLabel(provider), onClick = open, leading = icon, title = name) { OpensIcon() } else NavRow(name, providerLabel(provider), icon, open)
+        }
+    }
 }
 
 @Composable
@@ -236,7 +244,7 @@ private fun ActivityRows(model: SettingsModel, state: TranslationHubState) {
     SettingsGroup {
         HistoryRow(historyLabel(state.history))
         NavRow(Setting.aiUsage, usageLabel(model.prefs, state)) { show(AiPage.USAGE) }
-        NavRow(Setting.aiPrivacy, privacyLabel(state.inUse, state.history.savedBytes)) { show(AiPage.PRIVACY) }
+        NavRow(Setting.aiPrivacy, privacyLabel(state.translating, state.history.savedBytes)) { show(AiPage.PRIVACY) }
     }
 }
 

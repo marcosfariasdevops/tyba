@@ -1,6 +1,6 @@
 <resources>
     <string name="ai_provider_list">提供商</string>
-    <string name="ai_provider_intro">同一时间只有一个提供商负责翻译。其他提供商及其设置保留在这里。</string>
+    <string name="ai_provider_intro">在这里设置提供商，然后为每类文本选择一个。</string>
     <string name="ai_provider_intro_empty">文本应在哪里翻译？添加提供商之前不会翻译任何内容。</string>
     <string name="ai_provider_add">添加提供商</string>
     <string name="ai_provider_add_note">你可以保存多个提供商并随时切换。</string>
@@ -8,7 +8,7 @@
     <string name="ai_provider_own_hint">Ollama、LM Studio 等。文本留在你的网络内</string>
     <string name="ai_provider_outside">外部服务</string>
     <string name="ai_provider_outside_hint">任何兼容 OpenAI 的 API，使用你自己的密钥</string>
-    <string name="ai_provider_use">使用 %1$s 翻译</string>
+    <string name="ai_provider_unused">未使用</string>
     <string name="ai_provider_state_connected">已连接，在你的网络内</string>
     <string name="ai_provider_state_local">在你的网络内</string>
     <string name="ai_provider_state_outside">将文本发送到外部服务</string>
@@ -23,7 +23,7 @@
     <string name="ai_provider_state_hidden">代理或隧道开启时不会请求</string>
     <string name="ai_provider_down_silent">%1$s 没有响应</string>
     <string name="ai_provider_down_other">%1$s 现在无法翻译</string>
-    <string name="ai_provider_down_text">标题暂时以原文显示。文本不会自动转到其他提供商。</string>
+    <string name="ai_provider_down_text">它负责翻译的内容暂时以原文显示。文本不会自动转到其他提供商。</string>
     <string name="ai_provider_retry">重试</string>
     <string name="ai_provider_edit">编辑</string>
     <string name="ai_provider_name">名称</string>

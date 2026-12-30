@@ -71,8 +71,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.translatorName
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetGroup
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_descriptions
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_titles
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
@@ -191,7 +189,7 @@ internal fun keyLabel(key: KeyFilter): String = when (key) {
 }
 
 @Composable
-internal fun fieldsLabel(field: TranslatedField): String = stringResource(if (field == TranslatedField.TITLE) CoreRes.string.ai_titles else CoreRes.string.ai_descriptions)
+internal fun fieldsLabel(field: TranslatedField): String = stringResource(field.setting.title)
 
 @Composable
 internal fun workLabel(work: WorkGroup): String = stringResource(

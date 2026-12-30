@@ -16,11 +16,14 @@ public sealed interface AiAnswer {
 }
 
 /**
- * What the person asks of AI beside a translation (docs/library.md#translation-providers): one request to the provider in use, within the same requests of the day. Nothing of
+ * What the person asks of AI beside a translation (docs/library.md#translation-providers): one request to a server that translates, within the same requests of the day. Nothing of
  * it is kept in the history of translations.
  */
 public interface AiAssistant {
-    /** The name of the provider that would answer; null while AI is off on this device, no provider is [ready][SavedProvider.ready], or this device is the one in use, which only translates. */
+    /**
+     * The name of the provider that would answer: the one of the first kind of text that is translated by a server, before one of a kind that is off. Null while AI is off on this
+     * device, that provider is not [ready][SavedProvider.ready], or none is chosen but this device, which only translates.
+     */
     public val provider: Flow<String?>
 
     /** Asks for [task], which holds this app's own words alone, over the [text] the person wrote. While [provider] is null nothing is sent and it fails. */
@@ -29,12 +32,12 @@ public interface AiAssistant {
 
 internal class StoredAiAssistant(private val prefs: PrefStore, private val sender: TranslationSender) : AiAssistant {
     override val provider: Flow<String?> = prefs.prefRows.filterNotNull()
-        .map { rows -> rows.translationProviderInUse { false }?.takeIf { rows.read(AiEnabledPref) && it.ready }?.name }
+        .map { rows -> rows.assistingProvider()?.takeIf { rows.read(AiEnabledPref) && it.ready }?.name }
         .distinctUntilChanged()
 
     override suspend fun ask(task: String, text: String): AiAnswer {
         if (!prefs.prefValue(AiEnabledPref)) return AiAnswer.Failed(TranslationFailure.NO_ANSWER)
-        return when (val answer = sender.attempt(ModelPrompt(task, text))) {
+        return when (val answer = sender.ask(ModelPrompt(task, text))) {
             is TranslationAnswer.Translated -> AiAnswer.Text(answer.result.text)
             is TranslationAnswer.Failed -> AiAnswer.Failed(answer.reason)
         }
