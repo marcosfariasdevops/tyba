@@ -112,14 +112,19 @@ private sealed interface VoiceDialog {
     class Remove(val languages: VoiceLanguages) : VoiceDialog
 }
 
+/** What the rows and dialogs of the page do. */
+private class VoiceEvents(val download: (VoiceModel, overMetered: Boolean) -> Unit, val cancel: (VoiceModel) -> Unit, val remove: (VoiceModel) -> Unit, val import: (List<suspend () -> Source?>) -> Unit)
+
 /** Settings › Artificial intelligence › Voice typing (docs/voice-typing.md): its switch, and while it is on its languages, the one it starts in and the files a person brings. */
 @Composable
 internal fun VoiceTypingScreen(vm: VoiceTypingViewModel, prefs: PrefStore, back: () -> Unit) = SubPage(stringResource(CoreRes.string.voice_typing), back) {
     val on = rememberPref(prefs, VoiceTypingPref)
     VoiceSwitch(on)
     val loaded by vm.state.collectAsStateWithLifecycle()
+    val metered by vm.metered.collectAsStateWithLifecycle()
     val state = loaded
-    if (on.value && state != null) VoiceSettings(vm, prefs, state)
+    val events = remember(vm) { VoiceEvents(vm::download, vm::cancel, vm::remove, vm::import) }
+    if (on.value && state != null) VoiceSettings(state, vm.detector, metered, prefs, events)
 }
 
 @Composable
@@ -132,24 +137,23 @@ private fun VoiceSwitch(on: PrefState<Boolean>) = Surface(
 }
 
 @Composable
-private fun VoiceSettings(vm: VoiceTypingViewModel, prefs: PrefStore, state: VoiceTypingState) {
+private fun VoiceSettings(state: VoiceTypingState, detector: String, metered: Boolean, prefs: PrefStore, events: VoiceEvents) {
     var dialog by remember { mutableStateOf<VoiceDialog?>(null) }
-    ImportNotice(state.picked, vm.detector)
+    ImportNotice(state.picked, detector)
     SectionHeader(stringResource(SettingsRes.string.voice_languages), GroupInset)
     SettingsGroup {
         state.here.forEach { languages -> key(languages.model.name) { HereRow(languages) { dialog = VoiceDialog.Remove(languages) } } }
         val (asked, rest) = state.missing.partition { it.model in state.downloads }
-        asked.forEach { languages -> key(languages.model.name) { AskedRow(languages.model, state.downloads.getValue(languages.model), vm) } }
+        asked.forEach { languages -> key(languages.model.name) { AskedRow(languages.model, state.downloads.getValue(languages.model), events) } }
         if (rest.isNotEmpty()) {
             SettingRow(stringResource(SettingsRes.string.voice_add), addHint(rest), Modifier.testTag("voice-add"), { dialog = VoiceDialog.Add }) { Icon(Icons.Default.Add, null) }
         }
     }
     SettingsGroup {
         StartIn(prefs, state.here)
-        ImportRow(state.picked.running, vm::import)
+        ImportRow(state.picked.running, events.import)
     }
-    val metered by vm.metered.collectAsStateWithLifecycle()
-    dialog?.let { VoiceDialogs(it, state, metered, vm) { next -> dialog = next } }
+    dialog?.let { VoiceDialogs(it, state, metered, events) { next -> dialog = next } }
 }
 
 /** How many languages can still be added and how large their downloads are. */
@@ -166,8 +170,8 @@ private fun HereRow(languages: VoiceLanguages, onRemove: () -> Unit) {
 }
 
 @Composable
-private fun AskedRow(model: VoiceModel, download: ModelDownload, vm: VoiceTypingViewModel) {
-    val cancel: @Composable RowScope.() -> Unit = { IconAction(Icons.Default.Close, stringResource(SettingsRes.string.voice_cancel, voiceTitle(model)), { vm.cancel(model) }) }
+private fun AskedRow(model: VoiceModel, download: ModelDownload, events: VoiceEvents) {
+    val cancel: @Composable RowScope.() -> Unit = { IconAction(Icons.Default.Close, stringResource(SettingsRes.string.voice_cancel, voiceTitle(model)), { events.cancel(model) }) }
     when (download) {
         is ModelDownload.Running -> ModelRow(
             model,
@@ -178,7 +182,7 @@ private fun AskedRow(model: VoiceModel, download: ModelDownload, vm: VoiceTyping
         )
 
         is ModelDownload.Failed -> ModelRow(model, downloadProblem(download.problem), supporting = {
-            TextButton({ vm.download(model, overMetered = download.problem == ModelProblem.METERED) }) { Text(downloadAgain(download.problem)) }
+            TextButton({ events.download(model, download.problem == ModelProblem.METERED) }) { Text(downloadAgain(download.problem)) }
         }, trailing = cancel)
     }
 }
@@ -234,7 +238,7 @@ private fun ImportNotice(picked: VoiceImport, detector: String) {
 }
 
 @Composable
-private fun VoiceDialogs(dialog: VoiceDialog, state: VoiceTypingState, metered: Boolean, vm: VoiceTypingViewModel, show: (VoiceDialog?) -> Unit) {
+private fun VoiceDialogs(dialog: VoiceDialog, state: VoiceTypingState, metered: Boolean, events: VoiceEvents, show: (VoiceDialog?) -> Unit) {
     val close = { show(null) }
     when (dialog) {
         VoiceDialog.Add -> AddLanguages(state.missing.filter { it.model !in state.downloads }, close) { languages ->
@@ -242,19 +246,19 @@ private fun VoiceDialogs(dialog: VoiceDialog, state: VoiceTypingState, metered: 
                 show(VoiceDialog.Metered(languages))
             } else {
                 close()
-                vm.download(languages.model, overMetered = false)
+                events.download(languages.model, false)
             }
         }
 
         is VoiceDialog.Metered -> VoiceDownloadDialog(dialog.languages.model, dialog.languages.bytes, metered = true, close) {
             close()
-            vm.download(dialog.languages.model, overMetered = true)
+            events.download(dialog.languages.model, true)
         }
 
         is VoiceDialog.Remove -> ConfirmDialog(
             stringResource(SettingsRes.string.voice_remove_ask, voiceTitle(dialog.languages.model)),
             stringResource(CoreRes.string.common_delete),
-            { vm.remove(dialog.languages.model) },
+            { events.remove(dialog.languages.model) },
             close,
             stringResource(SettingsRes.string.voice_remove_text, voiceSize(dialog.languages.bytes)),
             destructive = true,
