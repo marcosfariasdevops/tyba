@@ -37,7 +37,8 @@ class PagedTailTest : UiTest() {
                 val end by list.end.collectAsState()
                 val more by list.more.collectAsState()
                 MediaGrid(layout, state) {
-                    items(loaded, key = { "i/$it" }) { Text("Item $it", Modifier.height(80.dp)) }
+                    // why: as tall as the slot it takes the place of, as a real row is, or the place in the list moves by the difference
+                    items(loaded, key = { "i/$it" }) { Text("Item $it", Modifier.height(110.dp)) }
                     pagedTail(list, more, end, loaded, layout)
                 }
             }
