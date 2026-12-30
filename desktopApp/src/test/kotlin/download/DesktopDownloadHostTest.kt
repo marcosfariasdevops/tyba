@@ -144,13 +144,11 @@ class DesktopDownloadHostTest {
         repeat(30) {
             val failure = CompletableDeferred<Throwable?>()
             val job = launch(threads.dispatcher + SupervisorJob()) {
-                try {
-                    host.mux("v".toPath(), "a".toPath(), File(dir, "out.mkv").toOkioPath())
-                } catch (e: Throwable) {
-                    failure.complete(e)
-                    throw e
-                }
+                host.mux("v".toPath(), "a".toPath(), File(dir, "out.mkv").toOkioPath())
+                failure.complete(null)
             }
+            // why: a job that is cancelled and also fails ends with the failure, so an exception of the killed process still shows
+            job.invokeOnCompletion(failure::complete)
             delay(30)
             withTimeout(5_000) { job.cancelAndJoin() }
             val e = failure.await()

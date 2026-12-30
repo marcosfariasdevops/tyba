@@ -51,6 +51,17 @@ class ConnectionProxyTest {
         assertEquals(1, sockets.listening)
     }
 
+    @Test fun aProxyThatClosesWhileItWaitsForAClientGivesItsPlaceBack() = runTest {
+        val places = Semaphore(1)
+        val proxy = ConnectionProxy(sockets, backgroundScope, places) { _, _ -> error("no dial") }
+        proxy.port
+        runCurrent()
+        assertEquals(0, places.availablePermits)
+        proxy.close()
+        runCurrent()
+        assertEquals(1, places.availablePermits)
+    }
+
     @Test fun aConnectIsJoinedToWhatTheDialOpened() = runTest {
         val proxy = proxy()
         val client = sockets.client()

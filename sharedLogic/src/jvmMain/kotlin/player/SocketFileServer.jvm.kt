@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.loopbackSecret
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
 import kotlinx.coroutines.CoroutineDispatcher
@@ -73,7 +74,7 @@ public class SocketFileServer(io: CoroutineDispatcher = Dispatchers.IO) : FileSe
         // why: a connection taken while the file was revoked was not in the set that went through
         if (now.items[token] !== item) return
         client.soTimeout = 0
-        val sending = scope.launch { client.use { runCatching { send(item.file, reply, it) } } }
+        val sending = scope.launch { client.use { runCatchingUnlessCancelled { send(item.file, reply, it) } } }
         // why: a player that seeks hangs up, and only a read of the socket tells while the bytes it waited for have not come
         runCatching {
             do {
@@ -86,7 +87,7 @@ public class SocketFileServer(io: CoroutineDispatcher = Dispatchers.IO) : FileSe
 
     private suspend fun send(file: ArrivingFile, reply: FileReply, client: Socket) {
         val out = client.getOutputStream()
-        val reader = runCatching { file.open(reply.body) }.getOrElse { return out.write(GONE.toByteArray()) }
+        val reader = runCatchingUnlessCancelled { file.open(reply.body) }.getOrElse { return out.write(GONE.toByteArray()) }
         reader.use {
             out.write(reply.head.toByteArray())
             val buffer = ByteArray(BUFFER)

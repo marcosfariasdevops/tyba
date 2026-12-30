@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
@@ -293,7 +295,7 @@ class WebViewLoadPacingTest {
         )
         lib.install(webViewManifest() to SERIAL_CODE)
 
-        val first = async { runCatching { lib.sourceCalls.callSource(EXT) { it.search("fail") } } }
+        val first = async { runCatchingExceptions { lib.sourceCalls.callSource(EXT) { it.search("fail") } } }
         try {
             withTimeout(5_000) { firstStarted.await() }
             val second = async { lib.sourceCalls.callSource(EXT) { it.search("ok") } }
@@ -328,7 +330,7 @@ class WebViewLoadPacingTest {
     @Test fun webViewCapableOuterCallTimesOutAt60s() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         hangingRuntime(webViewManifest(), dispatcher).use { runtime ->
-            val call = async { runCatching { runtime.search("q") } }
+            val call = async { runCatchingUnlessCancelled { runtime.search("q") } }
             runCurrent()
             advanceTimeBy(30_001)
             runCurrent()
@@ -345,7 +347,7 @@ class WebViewLoadPacingTest {
     @Test fun ordinaryOuterCallTimesOutAt30s() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         hangingRuntime(manifest(), dispatcher).use { runtime ->
-            val call = async { runCatching { runtime.search("q") } }
+            val call = async { runCatchingUnlessCancelled { runtime.search("q") } }
             runCurrent()
             advanceTimeBy(29_999)
             runCurrent()

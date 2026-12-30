@@ -1,5 +1,5 @@
 # ADR 0015: detekt runs the rule sets that find bugs. Everything switched off below says why.
-# Rule sets on, every rule at its default: potential-bugs, exceptions, empty-blocks, coroutines, performance.
+# Rule sets on, every rule at its default unless named below: potential-bugs, exceptions, empty-blocks, coroutines, performance.
 
 style:
   # why: ktlint owns formatting and line length (ADR 0015); the other style rules are conventions, not bugs
@@ -17,6 +17,12 @@ empty-blocks:
   EmptyFunctionBlock:
     # why: an override with no body is how a no-op listener or default is written; a function that is not an override still counts
     ignoreOverridden: true
+
+coroutines:
+  SuspendFunSwallowedCancellation:
+    # why: runCatching around a suspending call also catches CancellationException, so a cancelled coroutine goes on; core/Boundary.kt has the
+    # variants that let it leave. detekt leaves the rule off by default
+    active: true
 
 Compose:
   ComposableNaming:

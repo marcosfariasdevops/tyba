@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
@@ -83,7 +85,7 @@ class TorrentsTest {
         withTimeout(30.seconds) { block() }
     }
 
-    private suspend fun eventually(what: String, check: () -> Boolean) = runCatching { withTimeout(10.seconds) { while (!check()) delay(5) } }
+    private suspend fun eventually(what: String, check: () -> Boolean) = runCatchingUnlessCancelled { withTimeout(10.seconds) { while (!check()) delay(5) } }
         .getOrElse { throw AssertionError("never: $what", it) }
 
     @Test fun offMeansNothingRuns() = test(on = false) {
@@ -154,7 +156,7 @@ class TorrentsTest {
         engine.arrived.value = 0
         val torrents = torrents()
         val open = torrents.open(link)
-        val reading = async { runCatching { open.reader(video).read(0, ByteArray(1)) } }
+        val reading = async { runCatchingExceptions { open.reader(video).read(0, ByteArray(1)) } }
         yield()
         prefs.set(TorrentsOnPref, false)
         assertTrue(reading.await().exceptionOrNull() is IOException)
@@ -313,8 +315,8 @@ class TorrentsTest {
         val torrents = torrents()
         val open = torrents.open(link)
         val kept = torrents.open(link)
-        val closed = async { runCatching { open.share(flowOf(video.size)) } }
-        val ended = async { runCatching { kept.share(flowOf(video.size)) } }
+        val closed = async { runCatchingExceptions { open.share(flowOf(video.size)) } }
+        val ended = async { runCatchingExceptions { kept.share(flowOf(video.size)) } }
         yield()
         open.close()
         assertTrue(closed.await().exceptionOrNull() is IOException)

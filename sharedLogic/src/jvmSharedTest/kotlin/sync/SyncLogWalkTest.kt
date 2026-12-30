@@ -6,6 +6,7 @@ import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
@@ -140,9 +141,9 @@ private class AppDied : Exception()
 private class Link(scope: CoroutineScope, val a: Member, val b: Member, val pipe: Pipe = Pipe(), dieAfterPagesAtB: Int = Int.MAX_VALUE) {
     private var stored = 0
     private val jobs: List<Job> = listOf(
-        scope.launch { runCatching { a.session(pipe.a, b.id) } },
+        scope.launch { runCatchingContained { a.session(pipe.a, b.id) } },
         scope.launch {
-            runCatching {
+            runCatchingContained {
                 b.session(pipe.b, a.id) { if (++stored >= dieAfterPagesAtB) throw AppDied() }
             }
             pipe.cut()

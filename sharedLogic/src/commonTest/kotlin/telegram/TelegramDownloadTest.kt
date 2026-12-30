@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
@@ -207,7 +208,7 @@ class TelegramDownloadTest {
 
     @Test fun aPauseGoesOnFromTheLastByte() = signedIn {
         downloads.download(item(1))
-        val running = async { runCatching { downloads.runNext() } }
+        val running = async { runCatchingExceptions { downloads.runNext() } }
         while (sent.fetches.size < 3) delay(5)
         sent.online.value = false
         downloads.pause(TELEGRAM_SOURCE, "$CLIPS:1")

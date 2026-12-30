@@ -20,6 +20,7 @@ import coil3.request.Options
 import coil3.request.SuccessResult
 import coil3.request.transformations
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OneStripDecode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StripSlice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
@@ -197,7 +198,7 @@ class OneStripDecodeTest {
             fail()
         }
         val loader = loader(backgroundScope)
-        val all = (0 until SLICES).map { async { runCatching { loader.execute(request(it)) } } }
+        val all = (0 until SLICES).map { async { runCatchingUnlessCancelled { loader.execute(request(it)) } } }
         while (fetches.get() < 1) runCurrent()
         runCurrent()
         gates.getValue(1).complete(Unit)

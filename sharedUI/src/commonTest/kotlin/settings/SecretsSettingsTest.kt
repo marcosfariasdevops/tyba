@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_un
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_stored_in
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_unreadable
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_warning
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
@@ -79,7 +80,7 @@ class SecretsSettingsTest : UiTest() {
         val graph = testGraph(secretVault = vault)
         runBlocking {
             vault.available = false
-            runCatching { graph.prefs.set(ProxyPasswordPref, "hunter2") }
+            runCatchingExceptions { graph.prefs.set(ProxyPasswordPref, "hunter2") }
         }
         privacy(graph)
         val expected = str(SettingsRes.string.secrets_store_unavailable, str(SettingsRes.string.secrets_store_system_keyring))

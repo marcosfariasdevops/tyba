@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivingFile
@@ -221,7 +222,7 @@ class TelegramPlaybackTest {
         val media = resolve()
         sent.online.value = false
         val reader = served(media).open(0 until sent.size)
-        val reading = async { runCatching { reader.read(0, ByteArray(10)) } }
+        val reading = async { runCatchingExceptions { reader.read(0, ByteArray(10)) } }
         sent.lookups.first { it == 1 }
         assertNotNull(media.arriving).close()
         assertIs<IOException>(reading.await().exceptionOrNull())
@@ -256,7 +257,7 @@ class TelegramPlaybackTest {
             sent.refusals += TelegramRefusal.Full
             val (address, file) = fileServer.files.value.entries.first()
             assertEquals(player.loaded.single().url, address)
-            launch { runCatching { file.open(0 until file.size).read(0, ByteArray(10)) } }
+            launch { runCatchingExceptions { file.open(0 until file.size).read(0, ByteArray(10)) } }
             val failed = controller.nowPlaying.first { it?.error != null }
             assertEquals(TelegramRefusal.Full, assertIs<TelegramException>(failed?.errorCause).refusal)
             assertEquals(emptyMap(), fileServer.files.value)
@@ -276,7 +277,7 @@ class TelegramPlaybackTest {
         val waiting = async { old.check(0, 1000) }
         while (sent.fetches.isEmpty()) yield()
         val new = file.open(GB until file.size)
-        val other = async { runCatching { new.read(GB, ByteArray(10)) } }
+        val other = async { runCatchingExceptions { new.read(GB, ByteArray(10)) } }
         while (sent.fetches.none { it.first == GB }) yield()
         new.close()
         assertIs<IOException>(other.await().exceptionOrNull())
