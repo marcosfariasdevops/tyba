@@ -71,6 +71,10 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     /** The captions picked, for a reload or the series to find the same ones again; null when off. */
     var captions: CaptionsPick? = null
 
+    /** The track with the subtitles by AI that was selected in the current load, and whether they were in use when the captions were last toggled off. */
+    var translatedTrack: String? = null
+    var translatedOff: Boolean = false
+
     /** The machine-translated track, already made readable by the engine; a reload reuses it. */
     var translation: Subtitle? = null
 
@@ -99,6 +103,7 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
         this.startMillis = startMillis
         pickedAmong = 0
         autoPicked = null
+        translatedTrack = null
     }
 
     /** The item starts over (loop): every segment is skipped or offered again. */

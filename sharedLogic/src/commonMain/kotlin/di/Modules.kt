@@ -88,10 +88,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ChatTranslationEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredAiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SubtitleTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
@@ -99,7 +101,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationSender
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceSpeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.MeasuredDeviceSpeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.StoredDeviceLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.StoredDeviceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
@@ -126,6 +130,7 @@ public val repositoryModule: Module get() = module {
     // why: a platform whose module has no translator is one that cannot translate on the device
     single { DeviceTranslation(inject(), getOrNull(), get(BackgroundScope)) }
     single { StoredDeviceLanguages(inject(), getOrNull(), get(), get(), get(BackgroundScope), get(IoDispatcher)) } bind DeviceLanguages::class
+    single<DeviceSpeed> { MeasuredDeviceSpeed(get(), get(), get(BackgroundScope)) }
     single { TranslationSender(get(), get(), get(), get(), get(Clock)) }
     single<TranslationProviders> { StoredTranslationProviders(get(), get(), get(), get(), get<StoredDeviceLanguages>().standing(), get(Clock)) }
     single<TranslationHistories> { StoredTranslationHistories(get(), get()) }
@@ -136,7 +141,9 @@ public val repositoryModule: Module get() = module {
         val books = get<Path>(BooksDir)
         StoredDeviceModels(get(MediaHttpClient), get(), (books.parent ?: books) / "translation-models", get(BackgroundScope), get(IoDispatcher))
     }
-    single { MetadataTranslator(get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
+    single { SavedTranslations(get(), get(Clock)) }
+    single { SubtitleTranslator(get(), get(), get(), get(), get(), get(Clock)) }
+    single { MetadataTranslator(get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<HistoryRepository> {
         RoomHistoryRepository(
             db = get(),
@@ -319,6 +326,7 @@ public val playerModule: Module get() = module {
             sourceRelay = get(),
             tunnelControl = get(),
             watchTogether = get(),
+            subtitles = get(),
             http = get(MediaHttpClient),
             ioDispatcher = get(IoDispatcher),
             cacheDir = get(CacheDir),

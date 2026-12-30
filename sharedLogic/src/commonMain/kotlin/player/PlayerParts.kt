@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SubtitleTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
@@ -27,6 +28,8 @@ public class PlayerParts(
     internal val sourceRelay: SourceRelay,
     internal val tunnelControl: TunnelControl,
     internal val watchTogether: WatchTogether,
+    /** Translates the subtitles of what plays. */
+    internal val subtitles: SubtitleTranslator,
     internal val http: HttpClient,
     /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
     internal val ioDispatcher: CoroutineDispatcher,

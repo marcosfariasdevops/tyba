@@ -30,6 +30,12 @@ public val AiTitlesPref: Pref<String> = stringPref("device.translation.titles", 
 /** When descriptions are translated ([TranslatedField.mode]). */
 public val AiDescriptionsPref: Pref<String> = stringPref("device.translation.descriptions", PrefScope.DEVICE, AI_MODE_MANUAL)
 
+/** When comments are translated ([TranslatedField.mode]). */
+public val AiCommentsPref: Pref<String> = stringPref("device.translation.comments", PrefScope.DEVICE, AI_MODE_OFF)
+
+/** When subtitles are translated ([TranslatedField.mode]). */
+public val AiSubtitlesPref: Pref<String> = stringPref("device.translation.subtitles", PrefScope.DEVICE, AI_MODE_OFF)
+
 public val AiDailyLimitPref: Pref<String> = stringPref("device.translation.limit", PrefScope.DEVICE, "200")
 
 /** The longest text that is translated on its own, in characters; a longer one waits for the person to ask. */
