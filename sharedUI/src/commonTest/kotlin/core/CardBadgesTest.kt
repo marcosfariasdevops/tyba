@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
@@ -42,6 +43,21 @@ class CardBadgesTest : UiTest() {
         setContent { TestHost(testGraph()) { Thumbnail(emptyList(), ContentType.PODCAST, Modifier.width(240.dp).testTag("art"), durationSeconds = 95, badge = "Podcast", aspect = CardShape.SQUARE.aspect) } }
         assertPlaced("Podcast", top = false, start = true)
         assertPlaced("1:35", top = true, start = false)
+    }
+
+    private val film = PlayItem("test", "f", ContentType.VIDEO, "Harbor lights", "https://x/f", durationSeconds = 5_340, kind = ItemKind.WORK)
+
+    @Test fun aFilmSaysWhatItIsOnItsCoverAndHowLongUnderItsTitle() = runComposeUiTest {
+        setContent { TestHost(testGraph()) { Box(Modifier.width(176.dp).testTag("art")) { MediaCard(MediaItemUi(film), NoMenu, {}, meta = "2022") } } }
+        onNodeWithText("Film", useUnmergedTree = true).assertExists()
+        onNodeWithText("1:29:00", useUnmergedTree = true).assertDoesNotExist()
+        onNode(hasContentDescription("Harbor lights, 2022 · 1 h 29 min, Film")).assertExists()
+    }
+
+    @Test fun aFilmInAListOfFilmsAloneLeavesTheWordToAScreenReader() = runComposeUiTest {
+        setContent { TestHost(testGraph()) { MediaRow(MediaItemUi(film), NoMenu, {}, kindBadge = false) } }
+        onNodeWithText("Film", useUnmergedTree = true).assertDoesNotExist()
+        onNode(hasContentDescription("Harbor lights, 1 h 29 min, Film")).assertExists()
     }
 
     @Test fun aLiveSaysSoWhereALengthWouldBe() = runComposeUiTest {
