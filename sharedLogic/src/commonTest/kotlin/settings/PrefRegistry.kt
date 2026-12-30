@@ -261,6 +261,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.savedViewOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.savedViewPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.startViewPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTypingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.separatePref
 
 /**
@@ -306,7 +308,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID), waitsPref(SAMPLE_ID),
         AiDailyLimitPref, AiLengthPref, AiMeteredPref, AiUsagePref, sourceAiPref(SAMPLE_ID),
         TranslationProvidersPref, TranslationInUsePref, translationKeyPref("sample-1"), translationHealthPref("sample-1"),
-        AiEnabledPref, AiTitlesPref, AiDescriptionsPref, TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
+        AiEnabledPref, AiTitlesPref, AiDescriptionsPref, VoiceTypingPref, VoiceLanguagePref, TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
     ) +
         ViewSurface.entries.flatMap { listOf(savedViewPref(it, SAMPLE_ID), savedViewOrderPref(it), startViewPref(it)) } +
         SyncType.entries.map { it.onPref } +

@@ -1,6 +1,6 @@
 # Speech recognition on the device
 
-How Tyba writes down what a person says without sending the sound anywhere. Nothing uses it yet. Why it is built this way: [ADR 0032](adr/0032-on-device-speech-library.md).
+How Tyba writes down what a person says without sending the sound anywhere. [Voice typing](voice-typing.md) uses it. Why it is built this way: [ADR 0032](adr/0032-on-device-speech-library.md).
 
 ## The interface
 

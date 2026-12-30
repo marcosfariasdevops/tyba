@@ -25,7 +25,7 @@ How Tyba works today, one doc per area. What it is for: [PRD](PRD.md). Why it is
 - [Library](library.md): shelves and series, media links, history, tracking, covers and filters
 - [Player](player.md): playback, controls, the video page, subtitles, comments and live rewind
 - [Reader](reader.md): comics and books
-- [Voice typing](voice-typing.md): the speech models on this device
+- [Voice typing](voice-typing.md): speaking into text fields, its settings and its models
 - [Extensions](extensions.md): the sandbox, the API and signed repos
 - [Downloads and archive](downloads.md): downloading streams and chapters, archiving what was watched
 - [Torrents](torrents.md): opening, playing and sharing a torrent, and its network rules

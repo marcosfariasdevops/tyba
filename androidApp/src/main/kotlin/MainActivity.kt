@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentRequest
+import io.gitlab.marcosfariasdev.tyba.voice.AndroidMicrophoneAccess
 import io.gitlab.marcosfariasdev.tyba.watch.WatchSessionService
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -75,6 +76,8 @@ private const val SYNC_GRACE_MILLIS = 60_000L
 // why: BiometricPrompt needs a FragmentActivity
 class MainActivity : FragmentActivity() {
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { backgroundReach?.refresh() }
+
+    private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { get<AndroidMicrophoneAccess>().answered(it) }
 
     // why: use the same inboxes as opened links so the dialogs wait for an unlock
     private val scanned = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -111,6 +114,7 @@ class MainActivity : FragmentActivity() {
             Diagnostics.watchPlayback(ui.controller.nowPlaying, get<CoroutineScope>(AppScope))
         }.also { player = it }
         platform.attach(this)
+        get<AndroidMicrophoneAccess>().asks = microphone
         // without the permission downloads still run; only the notification is hidden
         lifecycleScope.launch {
             get<DownloadManager>().busy.first { it }
@@ -209,6 +213,11 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         // why: the system's battery dialog only pauses the activity, so its answer is read here and not in onStart
         backgroundReach?.refresh()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        get<AndroidMicrophoneAccess>().run { if (asks === microphone) asks = null }
     }
 
     override fun onStop() {

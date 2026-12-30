@@ -1,6 +1,23 @@
 # Voice typing
 
-The speech models that turn what a person says into text on this device. No screen uses them yet.
+Speaking into a text field instead of typing. The sound is turned into text on this device and is neither sent nor kept.
+
+## In a field
+
+A field for words has a microphone at its end, beside the clear button. `VoiceTextField` is the text field with one and [search bars](ui.md) have their own; both use `VoiceButton` and `VoicePanel` (`ui-core/src/commonMain/kotlin/core/VoicePanel.kt`). A field for a password, PIN, key, address, number or code (a group rule's pattern too), and an extension's own settings, stay a plain `OutlinedTextField`.
+
+- **Listening.** The microphone turns into a stop button, and a bar says "Listening", how loud it is and the language, which opens the languages that are here. The choice lasts until the app closes. The bar is under its field, scrolled into view; for a search bar of the page it is over the page, at the bottom.
+- **Text** goes at the cursor (after a selection), with the spaces it needs (`SpokenText`). Each new version replaces the one before. Typing around it goes on, with the cursor where the person put it; changing what was said closes the microphone.
+- **One field at a time.** The microphone of another field closes this one, which still gets its last words. Leaving the field's screen or the app closes it, and so does a player, reader or media viewer that opens over the page.
+- **First use** asks before it downloads, with the size, and says when the connection is metered. The download goes on when the field is left. When it is over, a second press listens.
+- **Problems** (a metered connection, a download that stopped, a file that is not the expected one, no microphone, one that was lost) are said in the same place, with what to do.
+- **No permission.** On Android and iOS the first press has the system ask; a refusal opens a dialog that leads to the system's settings. [Each system's own rules](platforms.md#microphone).
+
+`VoiceTyping` (`sharedLogic/src/commonMain/kotlin/voice/VoiceTyping.kt`) holds all of it as one `VoiceSession`; `App` gives it to the fields through `LocalVoiceTyping`, which is null while voice typing is off or the [library](speech-recognition.md) is missing, and then no field has a microphone.
+
+## Settings
+
+Settings › Artificial intelligence › Voice typing, whether or not AI is used: the switch, the languages that are here with their size and a way to remove them, the languages to add, the one to start in (the app's own unless picked) and import from files. Without the library the page is not offered.
 
 ## Models
 

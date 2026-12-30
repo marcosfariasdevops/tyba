@@ -103,6 +103,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.StoredVoiceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.ListedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkRepository
@@ -133,6 +134,8 @@ public val repositoryModule: Module get() = module {
     single<AiAssistant> { StoredAiAssistant(get(), get()) }
     single<DeviceModels> { StoredDeviceModels(get(MediaHttpClient), get(), modelsFolder("translation-models"), get(BackgroundScope), get(IoDispatcher)) }
     single<VoiceModels> { StoredVoiceModels(get(MediaHttpClient), get(), modelsFolder("voice-models"), get(BackgroundScope), get(IoDispatcher)) }
+    // why: a platform whose module has no recognizer, recorder or microphone is one without voice typing
+    single { VoiceTyping(get(), getOrNull(), getOrNull(), getOrNull(), get(), get(), get(BackgroundScope), get(IoDispatcher)) }
     single { MetadataTranslator(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<HistoryRepository> {
         RoomHistoryRepository(

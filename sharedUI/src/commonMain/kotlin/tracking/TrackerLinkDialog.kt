@@ -19,7 +19,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dialogFits
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_confirm
@@ -97,10 +97,11 @@ private fun LinkBody(work: TrackedWork, service: TrackerService, current: String
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            VoiceTextField(
                 query,
                 { query = it },
-                Modifier.weight(1f).testTag("tracker-query"),
+                Modifier.weight(1f),
+                fieldModifier = Modifier.testTag("tracker-query"),
                 label = { Text(stringResource(Res.string.tracker_link_query)) },
                 supportingText = { Text(if (tooShort) stringResource(Res.string.tracker_link_min, service.minQuery) else stringResource(Res.string.tracker_link_privacy)) },
                 singleLine = true,

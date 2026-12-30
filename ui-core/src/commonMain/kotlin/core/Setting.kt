@@ -157,6 +157,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTypingPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_animations
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_animations_hint
@@ -547,6 +548,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_proxy
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_refresh_battery
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_secrets
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_sfw
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_voice
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_mode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_mode_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_style
@@ -612,6 +614,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_refresh_now
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_refresh_now_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_smart
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_smart_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.voice_typing
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.voice_typing_hint
 import org.jetbrains.compose.resources.StringResource
 
 /**
@@ -818,6 +822,7 @@ class Setting private constructor(
         val aiDailyLimit = add(SettingsSection.AI, CoreRes.string.ai_daily_limit, pref = AiDailyLimitPref)
         val aiMaxLength = add(SettingsSection.AI, CoreRes.string.ai_max_length, pref = AiLengthPref)
         val aiMetered = add(SettingsSection.AI, CoreRes.string.ai_metered, pref = AiMeteredPref)
+        val voiceTyping = add(SettingsSection.AI, CoreRes.string.voice_typing, CoreRes.string.voice_typing_hint, pref = VoiceTypingPref, words = CoreRes.string.settings_words_voice)
         val trackersAnilist = add(SettingsSection.TRACKERS, CoreRes.string.trackers_anilist, CoreRes.string.trackers_anilist_hint, scope = trackerAccountPref(TrackerService.ANILIST).scope)
         val trackersAnilistId = add(SettingsSection.TRACKERS, CoreRes.string.trackers_anilist_id, under = trackersAnilist, scope = trackerClientIdPref(TrackerService.ANILIST).scope)
         val trackersMal = add(SettingsSection.TRACKERS, CoreRes.string.trackers_mal, CoreRes.string.trackers_mal_hint, scope = trackerAccountPref(TrackerService.MAL).scope, words = CoreRes.string.settings_words_mal)

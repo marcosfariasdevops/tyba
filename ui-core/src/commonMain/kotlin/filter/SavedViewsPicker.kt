@@ -35,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -73,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ReorderableItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowReorder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.moveActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.moveKeys
@@ -376,11 +376,12 @@ private fun ViewNameDialog(title: String, initial: String, taken: List<String>, 
         title = { Text(title) },
         text = {
             Column {
-                OutlinedTextField(
+                VoiceTextField(
                     name,
                     // why: menus and dialogs show the name whole
                     { name = it.take(VIEW_NAME_MAX) },
-                    Modifier.fillMaxWidth().testTag("$tag-view-name"),
+                    Modifier.fillMaxWidth(),
+                    fieldModifier = Modifier.testTag("$tag-view-name"),
                     label = { Text(stringResource(CoreRes.string.views_name)) },
                     supportingText = if (used) ({ Text(stringResource(CoreRes.string.views_name_taken)) }) else null,
                     isError = used,

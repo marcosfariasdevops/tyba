@@ -97,17 +97,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.HistoryOrder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DelayedSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSfwSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalVoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoicePanel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextAndVoice
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.searchTrailing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLanguageName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -198,22 +201,26 @@ private fun NothingFound(filter: HistoryFilter, events: TranslationHistoryEvents
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
     val container = MaterialTheme.colorScheme.surfaceContainerHigh
-    TextField(
-        query,
-        onQuery,
-        modifier.fillMaxWidth().testTag("history-search"),
-        placeholder = { Text(stringResource(SettingsRes.string.ai_history_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(Icons.Default.Search, null) },
-        trailingIcon = if (query.isEmpty()) null else ({ IconAction(Icons.Default.Close, stringResource(CoreRes.string.search_clear), { onQuery("") }) }),
-        singleLine = true,
-        shape = CircleShape,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = container,
-            unfocusedContainerColor = container,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-        ),
-    )
+    val input = rememberTextAndVoice(query, onValueChange = onQuery)
+    Column(modifier) {
+        TextField(
+            input.text.shown(query),
+            input.text::typed,
+            Modifier.fillMaxWidth().testTag("history-search"),
+            placeholder = { Text(stringResource(SettingsRes.string.ai_history_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = searchTrailing(input.voice, LocalVoiceTyping.current != null, query, { onQuery("") }),
+            singleLine = true,
+            shape = CircleShape,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = container,
+                unfocusedContainerColor = container,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
+        )
+        VoicePanel(input.voice, Modifier.padding(top = Spacing.sm))
+    }
 }
 
 /** The filters in use, each with a way to remove it, then the ones that can be set, which open the editor. */

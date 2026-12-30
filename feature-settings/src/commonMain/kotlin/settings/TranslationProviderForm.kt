@@ -103,6 +103,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PageBack
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextPaster
@@ -282,7 +283,7 @@ private fun modelError(problem: DraftProblem?, failed: ProviderProblem?): String
 }
 
 @Composable
-private fun FormField(value: String, onValue: (String) -> Unit, label: StringResource, hint: StringResource, modifier: Modifier, error: StringResource?) = OutlinedTextField(
+private fun FormField(value: String, onValue: (String) -> Unit, label: StringResource, hint: StringResource, modifier: Modifier, error: StringResource?) = VoiceTextField(
     value,
     onValue,
     modifier,

@@ -800,7 +800,7 @@ private fun VolumeForm(words: ShelfWords, title: String, initial: CustomVolume?,
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("volume-title"), label = { Text(stringResource(CoreRes.string.series_volume_name)) }, singleLine = true)
+                VoiceTextField(name, { name = it }, Modifier.fillMaxWidth(), fieldModifier = Modifier.testTag("volume-title"), label = { Text(stringResource(CoreRes.string.series_volume_name)) }, singleLine = true)
                 if (ranges) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         OutlinedTextField(from, { from = it }, Modifier.weight(1f).testTag("volume-from"), label = { Text(stringResource(words.from)) }, singleLine = true)
