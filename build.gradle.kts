@@ -38,8 +38,8 @@ plugins {
 // unit tests (Robolectric included) add no coverage and the Android app stays outside the ratchet (docs/testing.md).
 // Each of these modules applies tyba.kover; :architecture has no main code to measure
 val measured = listOf(":extension-api", ":sharedLogic", ":testing", ":sharedUI", ":desktopApp", ":harness")
-// why: ui-core, feature-reader, feature-player, feature-subscriptions and feature-settings keep the sharedui package names, so their classes count under the sharedUI floor; the report measures them without giving them a floor yet
-val reported = listOf(":extension-api", ":sharedLogic", ":testing", ":ui-core", ":feature-reader", ":feature-player", ":feature-subscriptions", ":feature-settings", ":sharedUI", ":desktopApp", ":harness")
+// why: ui-core, feature-reader, feature-player, feature-subscriptions and feature-settings keep the sharedui package names, so their classes count under the sharedUI floor; the report measures them without giving them a floor yet. desktop-webview keeps the desktop package name and counts under the desktopApp floor
+val reported = listOf(":extension-api", ":sharedLogic", ":testing", ":ui-core", ":feature-reader", ":feature-player", ":feature-subscriptions", ":feature-settings", ":sharedUI", ":desktop-webview", ":desktopApp", ":harness")
 dependencies { reported.forEach { kover(project(it)) } }
 
 kover {

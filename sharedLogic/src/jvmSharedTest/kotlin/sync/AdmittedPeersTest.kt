@@ -291,8 +291,8 @@ class AdmittedPeersTest {
         val pb = b.admitted.pauseRequests.value
         first.cut()
         jobs.forEach { it.cancel() }
-        a.records.disconnected("b", current = true)
-        b.records.disconnected("a", current = true)
+        a.records.disconnected("b") { true }
+        b.records.disconnected("a") { true }
         assertEquals(false, a.records.remote.value["b"]?.playing)
         assertEquals(false, b.records.remote.value["a"]?.playing)
         val second = Pipe()

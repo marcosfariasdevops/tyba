@@ -6,10 +6,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.children
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.lastModifiedMillis
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.mkdirs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sha256
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.sourceName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.setLastModified
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import okio.Buffer
@@ -142,6 +144,39 @@ class LocalBooksTest {
             lib.localBooks.prune()
             assertEquals(stays, copy.isFile())
         }
+    }
+
+    @Test fun pruneDeletesTheCachedBooksNotOpenedForTheKeepTime() = runBlocking {
+        var now = 0L
+        val lib = testGraph(clock = { now })
+        val dir = (lib.cacheDir / "books").also { it.mkdirs() }
+        fun cached(name: String, old: Boolean = true) = (dir / name).also {
+            it.writeText("x")
+            if (old) setLastModified(it, 1_000)
+        }
+        val gone = listOf("a.epub", "b.epub.part", "b.epub.part.total", "c.html", "c.json").map { cached(it) }
+        val stays = listOf(cached("d.html", old = false), cached("d.json"))
+        val saved = lib.localBooks.importBook(Buffer().write(testEpub())).hash
+        setLastModified(lib.localBooks.file(saved), 1_000)
+        now = stays.first().lastModifiedMillis()
+        lib.localBooks.prune()
+        assertEquals(emptyList(), gone.filter { it.isFile() })
+        assertEquals(stays, stays.filter { it.isFile() })
+        assertTrue(lib.localBooks.hasCopy(saved))
+    }
+
+    @Test fun aCachedBookReadLatelyStaysHoweverLongAgoItWasFetched() = runBlocking {
+        var now = 0L
+        val lib = testGraph(clock = { now })
+        val dir = (lib.cacheDir / "books").also { it.mkdirs() }
+        val key = cacheKey("test.ext", "b1")
+        writeHtmlBook(dir, key, "<p>Hi</p>", null, emptyMap())
+        val files = listOf(dir / "$key.html", dir / "$key.json")
+        files.forEach { setLastModified(it, 1_000) }
+        lib.localBooks.open("test.ext", "b1").close()
+        now = (dir / "probe").also { it.writeText("x") }.lastModifiedMillis()
+        lib.localBooks.prune()
+        assertEquals(files, files.filter { it.isFile() })
     }
 
     @Test fun localSourceHasItsOwnName() {

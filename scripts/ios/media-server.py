@@ -1,6 +1,7 @@
 """The server of downloads-proof.sh and tunnel-proof.sh: serves over TLS a video and an audio file, both fragmented MP4, and manifests of their fragments.
 
 /master.m3u8 (HLS) and /manifest.mpd (DASH) name them by byte range, as many sites do; /hole.m3u8 names a segment that is not there.
+/images.m3u8 is /master.m3u8 with segments named as images, as some sites name theirs.
 /counted.mpd gives its segments a length and no list, so a player counts them, and asks for one more than there are.
 /whole is 512 MiB, and comes whole whatever range is asked for; every byte of its first mebibyte is 0, of its second 1, and so on. Prints a line for each request.
 /slow is made the same way, but 30 MiB, a mebibyte a second and from the byte asked for; a line says when it was sent to its end.
@@ -94,6 +95,10 @@ def main():
     files["master.m3u8"] = MASTER.encode()
     files["video.m3u8"] = playlist("video.mp4", files["video.mp4"])
     files["audio.m3u8"] = playlist("audio.mp4", files["audio.mp4"])
+    files["images.m3u8"] = MASTER.replace("audio.m3u8", "audio-images.m3u8").replace("video.m3u8", "video-images.m3u8").encode()
+    for kind, name in (("video", "video.jpg"), ("audio", "audio.png")):
+        files[name] = files[f"{kind}.mp4"]
+        files[f"{kind}-images.m3u8"] = playlist(name, files[name])
     files["hole.m3u8"] = playlist("video.mp4", files["video.mp4"], hole=True)
     files["manifest.mpd"] = dash(*(track(kind, f"{kind}.mp4", files[f"{kind}.mp4"]) for kind in ("video", "audio")))
     files["counted.mpd"] = dash(counted("video"), counted("audio"))

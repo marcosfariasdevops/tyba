@@ -31,6 +31,7 @@ on:
     # the nightly run builds the rest (#1549). The AppImages take the Flatpak's launcher, icon, desktop file and metainfo, not its manifest
     paths:
       - 'desktopApp/build.gradle.kts'
+      - 'desktop-webview/build.gradle.kts'
       - 'desktopApp/proguard-rules.pro'
       - 'packaging/**'
       - 'build-logic/**'
@@ -58,6 +59,7 @@ on:
     # why: the same list as pull_request
     paths:
       - 'desktopApp/build.gradle.kts'
+      - 'desktop-webview/build.gradle.kts'
       - 'desktopApp/proguard-rules.pro'
       - 'packaging/**'
       - 'build-logic/**'

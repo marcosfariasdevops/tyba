@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +52,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
@@ -276,7 +279,7 @@ fun FilterAction(applied: Int, filtersOpen: Boolean, tag: String, onToggleFilter
             colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.first, contentColor = colors.second),
         ) {
             if (applied > 0) {
-                BadgedBox(badge = { Badge { Text(badgeText(applied)) } }) {
+                BadgedBox(badge = { CountBadge(badgeText(applied)) }) {
                     Icon(Icons.Default.FilterList, null)
                 }
             } else {
@@ -284,6 +287,13 @@ fun FilterAction(applied: Int, filtersOpen: Boolean, tag: String, onToggleFilter
             }
         }
     }
+}
+
+/** A count over an icon in a button, whose shape would cut a badge grown with the font: the digits keep their size. */
+@Composable
+private fun CountBadge(count: String) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1f))) { Badge { Text(count) } }
 }
 
 @Composable
