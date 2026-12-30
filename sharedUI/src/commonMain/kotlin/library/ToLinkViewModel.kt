@@ -8,8 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -19,21 +17,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.Looking
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.RefusedFinds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.RemovedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.ToLinkRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.WaitingWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.WorkFind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScaleTypes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.totalEntries
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
-import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WaitingWorksUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -85,7 +80,7 @@ private fun ToLinkFilter.takes(row: ToLinkRow) = when (this) {
 internal class ToLinkViewModel(
     handle: SavedStateHandle,
     private val toLink: ToLinkRepository,
-    gate: ContentGateUseCase,
+    works: WaitingWorksUseCase,
     installed: InstalledSourcesUseCase,
     prefs: PrefStore,
     browse: BrowseRepository,
@@ -103,23 +98,10 @@ internal class ToLinkViewModel(
 
     private val scales = combine(ScoreScaleTypes.map { prefs.pref(scoreScalePref(it)) }) { ScoreScaleTypes.map { t -> scoreScalePref(t).key }.zip(it.toList()).toMap() }
 
-    // why: until the follows' ratings are read every series counts as the strictest, and the page would say for a moment that it has nothing
-    private val waiting = combine(toLink.works(), gate.followGate().filter { it.followRatings != null }, installed.sources(), scales) { works, now, sources, scales ->
-        val shown = sources.browseSources.orEmpty().map { it.key }.toSet()
-        Waiting(
-            works.mapNotNull { w ->
-                val seen = w.visibility(now, shown)
-                val scale = scoreScalePref(w.work.type).let { scales[it.key] ?: it.default }
-                // why: a work leaves with what the age limit hides of it, since its title alone would say that it is there
-                if (seen == ContentVisibility.HIDE) null else ToLinkRow(w.work, w.finds, seen == ContentVisibility.BLUR, scale)
-            },
-            sources,
-        )
+    private val waiting = combine(works.works(), installed.sources(), scales) { shown, sources, scales ->
+        val rows = shown.map { (waiting, blurred) -> ToLinkRow(waiting.work, waiting.finds, blurred, scoreScalePref(waiting.work.type).let { scales[it.key] ?: it.default }) }
+        Waiting(rows, sources)
     }
-
-    private fun WaitingWork.visibility(gate: ContentGate, shown: Set<String>): ContentVisibility = finds.maxOfOrNull { f ->
-        if (f.sourceKey in shown) gate.seriesVisibility(f.target.source, f.target.seriesId, f.contentRating) else ContentVisibility.HIDE
-    } ?: ContentVisibility.SHOW
 
     private val byHand = combine(choosing, pick) { id, pick -> id to pick }
 

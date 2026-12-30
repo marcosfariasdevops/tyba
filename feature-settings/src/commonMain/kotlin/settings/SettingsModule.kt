@@ -5,7 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviders
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.ToLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WaitingWorksUseCase
 import kotlinx.coroutines.flow.map
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
@@ -16,7 +16,7 @@ val settingsModule: Module = module {
     factory { TunnelProviders(get(), get(), get(Clock), get<AppNetwork>().outsideTunnelHttp) }
     includes(translationProviderModule, translationHistoryModule, translationHubModule)
     viewModel { params -> TrackerKeyViewModel(params.get(), get(), get()) }
-    viewModel { ForeignImportViewModel(get(), get<ToLinkRepository>().works().map { works -> ToLinkCount(works.size, works.count { it.finds.isNotEmpty() }) }) }
+    viewModel { ForeignImportViewModel(get(), get<WaitingWorksUseCase>().works().map { works -> ToLinkCount(works.size, works.count { it.waiting.finds.isNotEmpty() }) }) }
     // why: the background scope, the clock and the IO dispatcher are qualified definitions, which viewModelOf cannot tell apart
     viewModel {
         SettingsViewModel(
