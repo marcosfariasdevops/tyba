@@ -226,6 +226,9 @@ class MediaPageTest : UiTest() {
         onNode(hasText("List") and hasClickAction()).performClick()
         waitUntilAtLeastOneExists(hasTestTag("tracked-row") and hasContentDescription("Tides"), 10_000)
         assertEquals(FeedDensity.LIST, runBlocking { graph.prefs.density(LayoutScreen.LIBRARY).first() })
+        // why: a tap outside the menu closes it, and does nothing else
+        onNodeWithTag("media-part-ALBUMS").performClick()
+        waitUntilDoesNotExist(hasTestTag("view-options"), 10_000)
         onNodeWithTag("media-part-ITEMS").performClick()
         waitUntilAtLeastOneExists(hasTestTag("media-songs"), 10_000)
         onNode(hasContentDescription("View")).assertDoesNotExist()

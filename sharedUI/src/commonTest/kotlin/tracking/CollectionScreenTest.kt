@@ -395,7 +395,8 @@ class CollectionScreenTest : UiTest() {
         return line.mapIndexed { i, card -> card to menus[i].getUnclippedBoundsInRoot() }
     }
 
-    private fun manyWorks(): TestGraph = testGraph().also { graph -> runBlocking { (1..9).forEach { graph.tracking.save(work("w$it", if (it == 1) "Alpha" else "Work $it", TrackStatus.CURRENT)) } } }
+    // why: the work saved last is the first of the list, so Alpha is on the first line, however few works fit the window
+    private fun manyWorks(): TestGraph = testGraph().also { graph -> runBlocking { (9 downTo 1).forEach { graph.tracking.save(work("w$it", if (it == 1) "Alpha" else "Work $it", TrackStatus.CURRENT)) } } }
 
     private fun assertNoMenuCoversTheNextCard(line: List<Pair<DpRect, DpRect>>) {
         line.zipWithNext { (_, menu), (next, _) -> assertTrue(menu.right <= next.left, "$menu covers $next") }
