@@ -78,8 +78,7 @@ class ChoiceTest {
     private val ja = Subtitle("6", "ja")
     private val all = listOf(enAuto, en, enSdh, de, frAuto, ja)
 
-    private fun picked(keep: SubtitleKeep, languages: List<String> = emptyList(), original: String? = null, subtitles: List<Subtitle> = all) =
-        pickSubtitles(subtitles, SubtitleChoice(keep, languages, original))
+    private fun picked(keep: SubtitleKeep, languages: List<String> = emptyList(), original: String? = null, subtitles: List<Subtitle> = all) = pickSubtitles(subtitles, SubtitleChoice(keep, languages, original))
 
     @Test fun mySubtitlesAreThoseOfMyLanguagesAndOfTheOriginal() {
         assertEquals(listOf(de, ja), picked(SubtitleKeep.MINE, listOf("de"), "ja"))
