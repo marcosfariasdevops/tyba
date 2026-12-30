@@ -28,7 +28,7 @@ internal interface ImportFormat {
 internal val importFormats: List<ImportFormat> = listOf(OpmlFormat, TakeoutFormat, NewPipeFormat, FreeTubeFormat)
 
 /** What the file [name] holds, read by the format that knows its content, else by the one its name says; null when neither finds one. */
-internal fun readForeignFile(name: String, bytes: ByteArray): Pair<ForeignApp, ForeignLibrary>? = ImportFile(bytes).use { file ->
+internal fun readForeignFile(name: String, bytes: ByteArray): Pair<ForeignApp, ForeignLibrary>? = ImportFile(bytes, name = name).use { file ->
     val lower = name.lowercase()
     val format = importFormats.firstOrNull { it.recognises(file) } ?: importFormats.firstOrNull { f -> f.endings.any { lower.endsWith(it) } }
     format?.let { it.app to it.read(file) }
@@ -44,29 +44,22 @@ private object OpmlFormat : ImportFormat {
 private object TakeoutFormat : ImportFormat {
     override val app: ForeignApp = ForeignApp.TAKEOUT
     override val endings: List<String> = listOf(".csv")
-
-    // why: Google translates the header, so an address in the second column tells the file
-    override fun recognises(file: ImportFile): Boolean = file.head.startsWith("Channel Id,", ignoreCase = true) || channelRow.containsMatchIn(file.head)
-    override fun read(file: ImportFile): ForeignLibrary = parseTakeout(file.text()).toForeign()
-
-    private val channelRow = Regex("""\n[A-Za-z0-9_-]+,https?://(?:www\.)?youtube\.com/channel/""")
+    override fun recognises(file: ImportFile): Boolean = looksLikeTakeout(file)
+    override fun read(file: ImportFile): ForeignLibrary = readTakeout(file)
 }
 
 private object NewPipeFormat : ImportFormat {
     override val app: ForeignApp = ForeignApp.NEWPIPE
     override val endings: List<String> = listOf(".zip")
     override fun recognises(file: ImportFile): Boolean = NEWPIPE_DB in file.entries || (file.head.startsWith("{") && ("\"app_version\"" in file.head || "\"service_id\"" in file.head))
-    override fun read(file: ImportFile): ForeignLibrary = (if (file.isZip) file.database(NEWPIPE_DB, ::readNewPipe) else parseNewPipeJson(file.text())).toForeign()
+    override fun read(file: ImportFile): ForeignLibrary = if (file.isZip) file.database(NEWPIPE_DB) { readNewPipe(it) } else readNewPipeJson(file.text())
 }
 
 private object FreeTubeFormat : ImportFormat {
     override val app: ForeignApp = ForeignApp.FREETUBE
     override val endings: List<String> = listOf(".json", ".db")
-    override fun recognises(file: ImportFile): Boolean = file.head.startsWith("{") && ("\"_id\"" in file.head || "\"channelId\"" in file.head || profile.containsMatchIn(file.head))
-    override fun read(file: ImportFile): ForeignLibrary = parseFreeTube(file.text()).toForeign()
-
-    // why: a profile names its "_id" after its channels, which can be past the head
-    private val profile = Regex(""""subscriptions"\s*:\s*\[\s*\{\s*"id"""")
+    override fun recognises(file: ImportFile): Boolean = looksLikeFreeTube(file)
+    override fun read(file: ImportFile): ForeignLibrary = readFreeTube(file.text())
 }
 
 private const val GZIP_HEAD_BYTES = 8 * 1024
