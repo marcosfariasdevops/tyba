@@ -14,6 +14,7 @@ kotlin {
         target.binaries.framework {
             baseName = "TybaKit"
             isStatic = true
+            freeCompilerArgs += "-Xdisable-phases=DevirtualizationAnalysis"
             binaryOption("bundleId", "io.gitlab.marcosfariasdev.tyba.kit")
         }
     }
