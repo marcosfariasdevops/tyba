@@ -41,7 +41,7 @@ internal class UpcomingSeed(private val graph: TestGraph, private val now: Long)
 
     private fun item(id: String, follow: Subscription, type: ContentType, title: String, at: Long, entry: EntryRef? = null, rating: ContentRating? = null) = FeedItem(
         follow.source, id, follow.creatorId, follow.name, type, title, "https://h/$id",
-        publishedAtMillis = at, fetchedAtMillis = minOf(at, now), entry = entry, contentRating = rating,
+        publishedAtMillis = minOf(at, now), fetchedAtMillis = minOf(at, now), entry = entry, contentRating = rating,
     )
 
     /** A comic with four chapters 30 days apart, the last one [last] days ago: the next is 30 days after it. */
