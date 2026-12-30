@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.compositionLocalWithComputedDefaultOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -50,6 +51,13 @@ val LocalExtensionTexts = compositionLocalOf { ExtensionTexts(emptyMap(), "en") 
 @Composable
 expect fun appLocale(tag: String?): ProvidedValue<*>
 
+/** The BCP 47 tag of the language the app is in now: the one last given to [appLocale], or the device's. */
+internal expect fun currentLanguageTag(): String
+
+/** The app's language. */
+// why: Compose's LocalLocale is the device's language, and the app can be in another
+val LocalAppLocale = compositionLocalWithComputedDefaultOf { Locale(currentLanguageTag()) }
+
 val LanguagePref = optionalStringPref(LANGUAGE_SETTING, PrefScope.DEVICE)
 
 @Composable
@@ -63,11 +71,12 @@ private fun telegramTexts(): Map<String, String> = mapOf(
 /** The app in the language [tag] (null follows the system), with the installed extensions' texts translated through their [manifests]. */
 @Composable
 fun AppLanguage(tag: String?, manifests: Map<String, Manifest>, content: @Composable () -> Unit) {
-    CompositionLocalProvider(appLocale(tag)) {
+    CompositionLocalProvider(appLocale(tag), LocalAppLocale provides Locale(currentLanguageTag())) {
         // why: Compose resources read the locale once per composition, so a new language needs a fresh tree
         key(tag) {
             val telegram = telegramTexts()
-            val texts = remember(manifests, telegram) { ExtensionTexts(manifests, tag ?: Locale.current.toLanguageTag(), mapOf(TELEGRAM_SOURCE to telegram)) }
+            val shown = tag ?: LocalAppLocale.current.toLanguageTag()
+            val texts = remember(manifests, telegram, shown) { ExtensionTexts(manifests, shown, mapOf(TELEGRAM_SOURCE to telegram)) }
             CompositionLocalProvider(LocalExtensionTexts provides texts) { content() }
         }
     }

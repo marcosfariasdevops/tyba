@@ -280,7 +280,7 @@ class DetailPageTest : UiTest() {
         val resize = resizable(1300)
         val top = topOf("Row 1")
         resize(420)
-        onNode(contentsGrid).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 150f) }
+        onNode(contentsGrid).performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, 150f) }
         waitForIdle()
         resize(1300)
         assertEquals(top, topOf("Row 1"), 1f)
@@ -436,7 +436,7 @@ class DetailPageTest : UiTest() {
 
     @Test fun aPageScrolledWhileItsContentsLoadStaysWhereItWasScrolledTo() = runComposeUiTest(1300, 1000) {
         leftAndRestored(from = 420, to = 420, index = 42, loading = true) {
-            onNode(contentsGrid).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -300f) }
+            onNode(contentsGrid).performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, -300f) }
         }
     }
 
@@ -458,10 +458,10 @@ class DetailPageTest : UiTest() {
         val pane = onNodeWithTag("t-header-pane").getUnclippedBoundsInRoot()
         val left = (onNodeWithTag("detail-header").getUnclippedBoundsInRoot().bottom - pane.top).value
         val scroll = onNode(hasScrollAction() and (hasTestTag("t-header-pane") or hasAnyAncestor(hasTestTag("t-header-pane"))))
-        scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, left - 2f) }
+        scroll.performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, left - 2f) }
         waitForIdle()
         onNodeWithTag("bar").assertTextEquals("")
-        scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 20f) }
+        scroll.performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, 20f) }
         waitForIdle()
         onNodeWithTag("bar").assertTextEquals(RICH_TITLE)
     }

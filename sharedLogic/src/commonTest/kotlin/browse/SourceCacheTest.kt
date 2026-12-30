@@ -123,7 +123,7 @@ class SourceCacheTest {
         val m = lruMap<String, Int>(2)
         m["a"] = 1
         m["b"] = 2
-        m["a"]
+        val _ = m["a"]
         m["c"] = 3
         assertEquals(setOf("a", "c"), m.keys)
     }

@@ -58,13 +58,13 @@ public class MdnsDiscovery(private val beforeStart: () -> Unit = {}, private val
     override fun stop() {
         val d = dns ?: return
         dns = null
-        runCatching {
+        val _ = runCatching {
             d.removeServiceListener(SYNC_SERVICE_TYPE, listener)
             d.unregisterAllServices()
             d.close()
         }
         // why: JmmDNS keeps one process-wide instance; closing it without this makes the next getInstance return the closed one
-        runCatching { JmmDNS.Factory.close() }
+        val _ = runCatching { JmmDNS.Factory.close() }
         _found.value = emptyList()
         afterStop()
     }

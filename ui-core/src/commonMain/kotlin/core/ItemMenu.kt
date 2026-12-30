@@ -453,7 +453,7 @@ internal fun MenuItem(
         shape = shape,
         modifier = modifier,
         leadingIcon = icon?.let { { Icon(it, null, Modifier.size(MenuDefaults.LeadingIconSize)) } },
-        trailingIcon = if (beside == null && trailing == null) {
+        trailingContent = if (beside == null && trailing == null) {
             null
         } else {
             {

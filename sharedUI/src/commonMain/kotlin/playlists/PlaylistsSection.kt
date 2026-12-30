@@ -437,13 +437,12 @@ fun CollectionCardSkeleton(modifier: Modifier = Modifier) {
 fun CollectionRowSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
     ListItem(
-        headlineContent = { SkeletonLines(type.titleMedium, Modifier, 1f) },
         modifier = modifier.testTag("collection-row-skeleton").clearAndSetSemantics {}.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
         supportingContent = { SkeletonLines(type.bodySmall, Modifier, 0.6f) },
         leadingContent = { ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.width(Sizes.rowThumbnail), CardShape.LANDSCAPE.aspect) },
         trailingContent = { Box(Modifier.offset(x = Spacing.md)) { SkeletonBlock(Modifier.size(40.dp), CircleShape) } },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) { SkeletonLines(type.titleMedium, Modifier, 1f) }
 }
 
 /** The list form of [CollectionCard]. */
@@ -461,14 +460,13 @@ internal fun CollectionRow(
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClick = onClick).collectionSemantics(description)) {
         ListItem(
-            headlineContent = { Text(title, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
             supportingContent = { Text(line, Modifier.clearAndSetSemantics {}, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingContent = { art(Modifier.width(Sizes.rowThumbnail).clearAndSetSemantics {}.aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.medium)) },
             // why: the trailing button's own 12dp inset completes the end gutter, so it shifts out of the item's 16dp end padding
             trailingContent = trailing?.let { t -> { Box(Modifier.offset(x = Spacing.md)) { t(Modifier) } } },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
+        ) { Text(title, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 

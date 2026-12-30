@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
@@ -68,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingCovered
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PrefState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TipSide
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playingMasked
@@ -104,7 +104,7 @@ fun BoxScope.ReaderPlayer(player: PlayerUi, tuckPref: PrefState<ReaderPlayerTuck
         if (tuck == ReaderPlayerTuck.SHOWN) {
             // why: the tooltip box takes its child's place, so the alignment from the reader goes on a box around it
             Box(Modifier.align(Alignment.BottomEnd).padding(end = Spacing.lg, bottom = lift)) {
-                HintTip(Hint.READER_PLAYER, stringResource(ReaderRes.string.reader_player_hint_title), stringResource(ReaderRes.string.reader_player_hint), position = TooltipAnchorPosition.Above, enabled = teach) {
+                HintTip(Hint.READER_PLAYER, stringResource(ReaderRes.string.reader_player_hint_title), stringResource(ReaderRes.string.reader_player_hint), side = TipSide.Above, enabled = teach) {
                     Toolbar(player, cover, label) { tuckPref.set(it) }
                 }
             }

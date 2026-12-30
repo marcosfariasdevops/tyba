@@ -127,7 +127,6 @@ fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: ()
                 val current = entry.id == snapshot.currentQueueId
                 val addedBy = snapshot.participants.firstOrNull { it.id == entry.addedBy }?.name ?: entry.addedBy
                 ListItem(
-                    headlineContent = { SharedTitle(entry.item) },
                     supportingContent = {
                         Column {
                             if (current) Text(stringResource(PlayerRes.string.watch_queue_playing), color = MaterialTheme.colorScheme.primary)
@@ -159,7 +158,7 @@ fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: ()
                             }
                         }
                     },
-                )
+                ) { SharedTitle(entry.item) }
             }
             if (suggestions.isNotEmpty()) {
                 Text(
@@ -170,7 +169,6 @@ fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: ()
                 suggestions.forEach { suggestion ->
                     val suggestedBy = snapshot.participants.firstOrNull { it.id == suggestion.suggestedBy }?.name ?: suggestion.suggestedBy
                     ListItem(
-                        headlineContent = { SharedTitle(suggestion.item) },
                         supportingContent = {
                             Column {
                                 Text(stringResource(PlayerRes.string.watch_queue_suggested_by, suggestedBy))
@@ -191,7 +189,7 @@ fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: ()
                         } else {
                             null
                         },
-                    )
+                    ) { SharedTitle(suggestion.item) }
                 }
             }
             if (isHost) {

@@ -20,7 +20,7 @@ private class CountingDispatcher(private val delegate: CoroutineDispatcher) : Co
     private val dispatches = AtomicInt(0)
 
     override fun dispatch(context: CoroutineContext, block: Runnable) {
-        dispatches.incrementAndFetch()
+        val _ = dispatches.incrementAndFetch()
         delegate.dispatch(context, block)
     }
 

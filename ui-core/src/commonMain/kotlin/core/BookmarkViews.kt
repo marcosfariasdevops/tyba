@@ -89,14 +89,6 @@ fun BookmarkNoteDialog(title: String, initial: String, onSave: (String) -> Unit,
 fun BookmarkRow(b: Bookmark, onGo: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     val go = stringResource(CoreRes.string.bookmarks_go)
     ListItem(
-        headlineContent = {
-            Text(
-                b.note ?: stringResource(CoreRes.string.bookmarks_no_note),
-                color = if (b.note == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
         modifier = modifier.fillMaxWidth().clickable(onClickLabel = go, role = Role.Button, onClick = onGo),
         leadingContent = {
             Text(
@@ -113,7 +105,14 @@ fun BookmarkRow(b: Bookmark, onGo: () -> Unit, onEdit: () -> Unit, onDelete: () 
             }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) {
+        Text(
+            b.note ?: stringResource(CoreRes.string.bookmarks_no_note),
+            color = if (b.note == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** Where a bookmark is: its time in a video or song, the page it was made on in a comic chapter, how far into the book (docs/reader.md). */

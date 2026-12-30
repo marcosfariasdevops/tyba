@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_brightness_
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_brightness_screen_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sliderAt
 import org.jetbrains.compose.resources.stringResource
 
 /** Holds the brightness this session set while the reader shows and gives the screen's own back when it goes (docs/reader.md, [Levels.playerShown]). */
@@ -57,7 +58,7 @@ fun BrightnessRow(levels: Levels, system: Boolean) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Slider(
-            value = level,
+            sliderAt(level),
             onValueChange = {
                 level = it
                 levels.setBrightness(it, system)

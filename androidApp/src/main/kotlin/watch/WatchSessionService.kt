@@ -113,7 +113,7 @@ class WatchSessionService : Service() {
                     notificationTarget = active?.let(::WatchNotificationTarget)
                     if (active != null) {
                         // why: Android can refuse a foreground start if the app goes to the background during a join
-                        runCatching { ContextCompat.startForegroundService(app, Intent(app, WatchSessionService::class.java)) }
+                        val _ = runCatching { ContextCompat.startForegroundService(app, Intent(app, WatchSessionService::class.java)) }
                     }
                 }
             }

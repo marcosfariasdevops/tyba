@@ -44,7 +44,7 @@ class ReaderBrightnessTest : UiTest() {
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.setLevel(tag: String, level: Float) {
-        onNodeWithTag(tag).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(level) }
+        onNodeWithTag(tag).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(level) }
     }
 
     @Test fun theDisplayTabHasABrightnessSliderThatStartsAtTheScreensLevelAndSetsItAppOnly() = runComposeUiTest {

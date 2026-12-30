@@ -17,7 +17,7 @@ import kotlin.test.assertNotEquals
 
 class SocketLoopbackSocksTest {
     private val echo = ServerSocket(0, 5, InetAddress.getLoopbackAddress()).also { server ->
-        thread(isDaemon = true) { while (!server.isClosed) runCatching { server.accept() }.onSuccess { s -> thread(isDaemon = true) { runCatching { s.use { it.getInputStream().copyTo(it.getOutputStream()) } } } } }
+        thread(isDaemon = true) { while (!server.isClosed) runCatching { server.accept() }.onSuccess { s -> thread(isDaemon = true) { val _ = runCatching { s.use { it.getInputStream().copyTo(it.getOutputStream()) } } } } }
     }
     private val dialed = ConcurrentLinkedQueue<Pair<String, Int>>()
     private var failure: IOException? = null

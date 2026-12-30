@@ -42,13 +42,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SecretTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
@@ -184,7 +183,7 @@ internal fun SecretField(
     whenEmpty: (@Composable () -> Unit)? = null,
 ) {
     var shown by remember { mutableStateOf(false) }
-    OutlinedTextField(
+    SecretTextField(
         value,
         onValue,
         modifier.fillMaxWidth(),
@@ -198,10 +197,9 @@ internal fun SecretField(
         },
         supportingText = supporting?.let { { Text(it) } },
         isError = isError,
-        singleLine = true,
-        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+        shown = shown,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        onDone = onDone,
     )
 }
 

@@ -145,7 +145,7 @@ internal class AdmittedPeers(
                 bridge(up)
             }
         } finally {
-            open.decrementAndFetch()
+            val _ = open.decrementAndFetch()
             records.tunnelClosed(peerId)
         }
     }

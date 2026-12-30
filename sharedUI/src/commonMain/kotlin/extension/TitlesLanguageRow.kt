@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ORIGINAL_TEXT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
@@ -12,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AI_FOR_SOURCE_NEVE
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CONTENT_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguageRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAppLocale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageEntryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
@@ -39,7 +39,7 @@ private val ROMANIZABLE = listOf("ja", "ko", "zh")
  */
 @Composable
 internal fun TitlesLanguageRow(sourceLanguages: List<String>, own: String, global: String, onSet: (String) -> Unit) {
-    val appLabel = stringResource(CoreRes.string.playback_captions_app, displayLanguage(Locale.current.language))
+    val appLabel = stringResource(CoreRes.string.playback_captions_app, displayLanguage(LocalAppLocale.current.language))
     val originalLabel = stringResource(CoreRes.string.lang_titles_original)
     val tags = (sourceLanguages + CONTENT_LANGUAGES).distinct().let { base -> (base + ROMANIZABLE.filter { it in base }.map { "$it$ROMANIZED" }).distinct() }
     val current = own.takeIf { it.isNotEmpty() && it != APP_LANGUAGE && it != ORIGINAL_TEXT }

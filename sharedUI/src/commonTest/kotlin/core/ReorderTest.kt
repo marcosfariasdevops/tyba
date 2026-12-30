@@ -108,7 +108,7 @@ class ReorderTest : UiTest() {
         settingsList()
         onNodeWithTag("grip-a").performTouchInput { swipeDown(startY = 10f, endY = 110f) }
         waitForIdle()
-        onNodeWithTag("row-a").fetchSemanticsNode().config[SemanticsActions.CustomActions].last().action()
+        val _ = onNodeWithTag("row-a").fetchSemanticsNode().config[SemanticsActions.CustomActions].last().action()
         waitForIdle()
         onNodeWithTag("grip-a").performTouchInput { swipeUp(startY = 10f, endY = -90f) }
         waitForIdle()
@@ -148,7 +148,7 @@ class ReorderTest : UiTest() {
 
     @Test fun theMoveActionsMoveByOne() = runComposeUiTest {
         list()
-        onNodeWithTag("row-b").fetchSemanticsNode().config[SemanticsActions.CustomActions].forEach { it.action() }
+        onNodeWithTag("row-b").fetchSemanticsNode().config[SemanticsActions.CustomActions].forEach { val _ = it.action() }
         assertEquals(listOf("b" to -1, "b" to 1), moves)
     }
 

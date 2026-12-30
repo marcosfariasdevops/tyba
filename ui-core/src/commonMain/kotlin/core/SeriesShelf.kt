@@ -729,20 +729,18 @@ fun VolumeDialogs(events: VolumeEvents, body: SeriesBody, dialog: VolumeDialog?,
                 Column {
                     body.shelfState?.custom.orEmpty().forEach { v ->
                         ListItem(
-                            { Text(if (blurred) v.title.masked() else v.title, Modifier.sfwBlur(blurred)) },
                             Modifier.clickable(role = Role.Button) {
                                 val ids = body.shelfState?.selected.orEmpty()
                                 events.onMove(v.id, ids)
                                 body.shelf?.clearSelection()
                                 close()
                             },
-                        )
+                        ) { Text(if (blurred) v.title.masked() else v.title, Modifier.sfwBlur(blurred)) }
                     }
                     ListItem(
-                        { Text(stringResource(words.new)) },
                         Modifier.clickable(role = Role.Button) { change(VolumeDialog.Create(body.shelfState?.selected.orEmpty())) },
                         leadingContent = { Icon(Icons.Default.Add, null) },
-                    )
+                    ) { Text(stringResource(words.new)) }
                 }
             },
             confirmButton = {},

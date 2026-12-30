@@ -71,7 +71,7 @@ private class BookDlEnv(bundle: String = BOOK_DL_BUNDLE) {
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         http = HttpClient(MockEngine { req -> serve(req.url.toString()) }) { expectSuccess = true },
         extensionHttp = HttpFetcher {
-            sourceCalls.incrementAndFetch()
+            val _ = sourceCalls.incrementAndFetch()
             HttpResponse(it.url, 200, emptyMap(), "{}")
         },
         scope = CoroutineScope(UnconfinedTestDispatcher()),

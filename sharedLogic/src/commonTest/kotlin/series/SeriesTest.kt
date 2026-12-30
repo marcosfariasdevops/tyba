@@ -93,7 +93,7 @@ class SeriesTest {
         val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher {
-                seriesCalls.incrementAndFetch()
+                val _ = seriesCalls.incrementAndFetch()
                 HttpResponse(it.url, 200, emptyMap(), "{}")
             },
             scope = CoroutineScope(UnconfinedTestDispatcher()),

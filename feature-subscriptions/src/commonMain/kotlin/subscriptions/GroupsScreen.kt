@@ -520,7 +520,6 @@ private fun GroupEntry(
     ContextMenuBox(menu) { right ->
         if (list) {
             ListItem(
-                headlineContent = { Text(name, fade, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = modifier.then(right).testTag("group-row").fillMaxWidth().semantics {
                     this.selected = selected
                     customActions = moveActions
@@ -543,7 +542,7 @@ private fun GroupEntry(
                 },
                 trailingContent = trailing,
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
+            ) { Text(name, fade, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         } else {
             Column(
                 modifier.then(right).testTag("group-card").semantics {
@@ -671,11 +670,10 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
                 items(left, key = { "${it.source}/${it.creatorId}" }) { sub ->
                     val shown = gate.drawn(sub)
                     ListItem(
-                        headlineContent = { Text(shown.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingContent = { Avatar(shown.name, shown.avatar, Modifier.clearAndSetSemantics {}, source = sub.source) },
                         trailingContent = onRemove?.let { remove -> { IconAction(Icons.Default.Close, stringResource(SubscriptionsRes.string.groups_category_remove, shown.name), { remove(sub) }) } },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    )
+                    ) { Text(shown.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 if (left.size < members.size) item(key = "left-out") { LeftOutNote(members.size - left.size, Modifier.padding(vertical = Spacing.sm)) }
             }
@@ -1002,7 +1000,6 @@ private fun ChannelRow(
     val fade = if (leftOutIn.isEmpty()) Modifier else Modifier.alpha(DIMMED)
     val shown = LocalContentGate.current.drawn(sub)
     ListItem(
-        headlineContent = { Text(shown.name, Modifier.then(fade), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = Modifier.testTag("channel-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() },
         supportingContent = {
             Column(fade) {
@@ -1020,7 +1017,7 @@ private fun ChannelRow(
             }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) { Text(shown.name, Modifier.then(fade), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 /** A media link the group can tick (ADR 0006): its avatar, name and each member's source and type icons. Ticking it ticks none of its members. */
@@ -1028,13 +1025,12 @@ private fun ChannelRow(
 private fun MediaLinkTickRow(sources: InstalledSources, link: MediaLinkView, checked: Boolean, onToggle: () -> Unit) {
     val shown = LocalContentGate.current.drawn(link)
     ListItem(
-        headlineContent = { Text(shown.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = Modifier.testTag("media-link-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() },
         supportingContent = { MemberIcons(shown.members.map { it.key to it.member.type }, sources, size = 14.dp) },
         leadingContent = { Avatar(shown.name, shown.avatar, Modifier.clearAndSetSemantics {}, source = shown.avatarMember?.source) },
         trailingContent = { Checkbox(checked, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) { Text(shown.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable

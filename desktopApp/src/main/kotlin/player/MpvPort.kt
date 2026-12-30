@@ -46,7 +46,7 @@ internal val CURL_OPTIONS = mapOf("curl-enabled" to "yes", "curl-max-request-siz
 /** Has a libmpv that started open addresses with its curl, through [set], which answers below 0 what it refuses; false when it has no curl. */
 internal fun useCurl(set: (String, String) -> Int): Boolean {
     if (CURL_OPTIONS.all { (name, value) -> set(name, value) >= 0 }) return true
-    set("stream-lavf-o", "protocol_whitelist=[$MPV_PROTOCOLS_WITHOUT_CURL]")
+    val _ = set("stream-lavf-o", "protocol_whitelist=[$MPV_PROTOCOLS_WITHOUT_CURL]")
     return false
 }
 

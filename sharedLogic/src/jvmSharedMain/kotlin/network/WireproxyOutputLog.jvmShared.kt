@@ -40,7 +40,7 @@ internal class WireproxyOutputLog(private val file: File?, private val maxBytes:
         }
         val w = writer ?: return
         written += size
-        runCatching {
+        val _ = runCatching {
             w.write(text)
             w.write("\n")
             w.flush()
@@ -49,7 +49,7 @@ internal class WireproxyOutputLog(private val file: File?, private val maxBytes:
 
     @Synchronized
     override fun close() {
-        writer?.let { runCatching { it.close() } }
+        val _ = writer?.let { runCatching { it.close() } }
         writer = null
     }
 }

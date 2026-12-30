@@ -36,7 +36,7 @@ internal fun ItemMenuEvents.ofEntry(entry: EntryTranslations, read: List<String>
         { item, action ->
             if (action is ItemOffer.Watched) {
                 val changed = entry.toMark(finished = !action.on) { it.id in read }.map(play)
-                if (action.on) changed.groupBy({ it.source }, { it.itemId }).forEach { (source, ids) -> markUnwatched(source, ids) } else changed.forEach { perform(it, action) }
+                if (action.on) changed.groupBy({ it.source }, { it.itemId }).forEach { (source, ids) -> markUnwatched(source, ids) } else changed.forEach { val _ = perform(it, action) }
                 null
             } else {
                 perform(item, action)

@@ -129,7 +129,9 @@ internal fun TranslationPage(model: SettingsModel, page: String, back: () -> Uni
     val hit = if (page.endsWith(InPlace.AI_HIT)) InPlace.AI_HIT else ""
     val leave = {
         back()
-        if (hit.isNotEmpty()) focus.toResults()
+        if (hit.isNotEmpty()) {
+            val _ = focus.toResults()
+        }
     }
     when (AiPage.entries.first { it.name == page.removePrefix(InPlace.AI).removeSuffix(InPlace.AI_HIT) }) {
         AiPage.PROVIDER -> TranslationProviderScreen(models.provider(), leave)
@@ -201,7 +203,7 @@ private fun ModeButtons(mode: PrefState<String>, modifier: Modifier) = Row(modif
                 AI_MODES.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                 else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
             },
-            colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+            colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
             contentPadding = PaddingValues(Spacing.sm),
         ) { Text(stringResource(label), textAlign = TextAlign.Center) }
     }

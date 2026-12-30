@@ -182,7 +182,7 @@ class ReaderBarsTest : UiTest() {
 
     /** The slider of the pages, which describes the page it stands at. */
     private fun ComposeUiTest.slider() = onNode(hasContentDescription("p. ", substring = true) and hasAnyAncestor(hasTestTag("reader-bottom-bar")))
-    private fun ComposeUiTest.slideTo(screen: Int) = slider().performSemanticsAction(SemanticsActions.SetProgress) { it(screen.toFloat()) }
+    private fun ComposeUiTest.slideTo(screen: Int) = slider().performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(screen.toFloat()) }
 
     /** Lets what a tap or the wheel does to a page happen: a page waits for a second tap before it takes the first. */
     private fun ComposeUiTest.settle() {

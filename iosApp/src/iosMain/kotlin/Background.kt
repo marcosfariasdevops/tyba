@@ -221,7 +221,11 @@ private fun refreshIn(task: BGTask) {
                 withTimeoutOrNull(NETWORK_WAIT_MILLIS) { networkKnown.first { it } }
                 val syncs = prefs.prefValue(SyncOnPref) && koin.get<NetworkPolicy>().syncNetworkVerdict().first() != NetworkVerdict.NONE
                 val refresh = suspend { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }
-                if (syncs) offScreenSync.during(refresh) else refresh()
+                if (syncs) {
+                    offScreenSync.during(refresh)
+                } else {
+                    val _ = refresh()
+                }
                 // why: what the round adds to the queue (always archive) arrives a moment after it, and may need time of its own
                 if (withTimeoutOrNull(QUEUED_WAIT_MILLIS) { koin.get<DownloadManager>().pending().first { it } } == true) askForWork()
             }

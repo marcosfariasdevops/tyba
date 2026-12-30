@@ -14,7 +14,7 @@ public fun Upstream(socket: Socket, input: InputStream): Upstream = SocketUpstre
 
 // why: a socket closed from another thread refuses its stream too, which must end the copy and not the process
 private fun pipe(from: InputStream, to: Socket) {
-    runCatching {
+    val _ = runCatching {
         val output = to.getOutputStream()
         from.copyTo(output)
         output.flush()
@@ -23,7 +23,7 @@ private fun pipe(from: InputStream, to: Socket) {
 
 // why: a TLS socket cannot always half-close (Android's provider refuses), so closing it is how the end reaches the other side
 private fun Socket.endOutput() {
-    runCatching { shutdownOutput() }.onFailure { runCatching { close() } }
+    runCatching { shutdownOutput() }.onFailure { val _ = runCatching { close() } }
 }
 
 /** Copies bytes both ways between [a] and [b] until both directions end; returns when they have. */

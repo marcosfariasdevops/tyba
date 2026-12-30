@@ -400,7 +400,7 @@ private fun ViewButtons(view: UpcomingView, onShow: (UpcomingView) -> Unit) = Ro
                 onCheckedChange = { onShow(v) },
                 modifier = Modifier.widthIn(min = 48.dp).testTag("$TAG-view-${v.name.lowercase()}").semantics { role = Role.RadioButton },
                 shapes = if (agenda) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                colors = ToggleButtonDefaults.toggleButtonColors(
+                colors = ToggleButtonDefaults.colors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,

@@ -67,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueryField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
@@ -158,7 +159,7 @@ internal fun AddSourceDialog(work: SoughtWork, search: SearchSession, installed:
 private fun SourceSearchField(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier, color: Color) {
     val focus = LocalFocusManager.current
     Surface(modifier.fillMaxWidth(), SearchBarDefaults.inputFieldShape, color) {
-        SearchBarDefaults.InputField(
+        QueryField(
             query = query,
             onQueryChange = onQuery,
             onSearch = {

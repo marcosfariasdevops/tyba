@@ -201,7 +201,9 @@ private class Connection(val socket: TlsSocket, val dialed: Boolean, ioDispatche
     /** The peer is a group member: its frames may be as large as a sync page, and it may stay quiet as long as a session allows. */
     fun admit() {
         channel.maxFrameBytes = MAX_FRAME_BYTES
-        if (!dialed) runCatching { socket.soTimeout = READ_TIMEOUT_MILLIS }
+        if (!dialed) {
+            val _ = runCatching { socket.soTimeout = READ_TIMEOUT_MILLIS }
+        }
         pending.exchange(null)?.invoke()
     }
 
@@ -378,13 +380,13 @@ public class SyncService(
             } finally {
                 // why: a start that leaves before its loops run (a cancellation from the discovery, the worker stopped) must not keep the socket or offer its port, since stop() has no job to stop
                 if (!launched) {
-                    runCatching { s.close() }
+                    val _ = runCatching { s.close() }
                     running?.cancel()
                     running = null
                     runScope = null
                     server = null
                     _boundPort.value = null
-                    runCatching { discovery.stop() }
+                    val _ = runCatching { discovery.stop() }
                     _discovering.value = false
                 }
             }
@@ -404,7 +406,7 @@ public class SyncService(
         // why: from here on no connection opens or registers ([opened], [register]), so the ones closed below are all there are
         running = null
         runScope = null
-        runCatching { server?.close() }
+        val _ = runCatching { server?.close() }
         server = null
         _boundPort.value = null
         val connected = sessions.values.copied()
@@ -413,7 +415,7 @@ public class SyncService(
         coroutineScope { connected.forEach { launch { byeThenClose(it) } } }
         job.cancelAndJoin()
         pairingSession.interrupted()
-        runCatching { discovery.stop() }
+        val _ = runCatching { discovery.stop() }
         _discovering.value = false
         records.allDisconnected()
     }
@@ -435,12 +437,12 @@ public class SyncService(
     /** Cancels the service's scope and background writes permanently; [stop] keeps it reusable across restarts. */
     public override fun close() {
         scope.cancel()
-        runCatching { server?.close() }
+        val _ = runCatching { server?.close() }
         server = null
         // why: the scope is cancelled first, so a connection that opens now closes itself ([opened])
         closeSockets()
-        relayProxies.values.forEach { runCatching { it.close() } }
-        runCatching { discovery.stop() }
+        relayProxies.values.forEach { val _ = runCatching { it.close() } }
+        val _ = runCatching { discovery.stop() }
         running = null
         runScope = null
         _boundPort.value = null
@@ -548,7 +550,7 @@ public class SyncService(
 
     /** Closes the tunnel sockets of the peers [peer] accepts. */
     private fun closeTunnels(peer: (String) -> Boolean) {
-        tunnelSockets.forEach { (id, sockets) -> if (peer(id)) sockets.forEach { runCatching { it.close() } } }
+        tunnelSockets.forEach { (id, sockets) -> if (peer(id)) sockets.forEach { val _ = runCatching { it.close() } } }
     }
 
     // why: a tunnel opened while the relay was on must not outlive the switch or the platform's ban (Android leaves an unmetered network)

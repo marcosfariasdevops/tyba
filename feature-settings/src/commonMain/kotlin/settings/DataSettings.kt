@@ -113,6 +113,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sliderAt
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_add_feed
@@ -405,11 +406,9 @@ private fun SliderSetting(
             Text(valueLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Slider(
-            value,
+            sliderAt(value, range, steps),
             onChange,
             Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = title },
-            valueRange = range,
-            steps = steps,
             onValueChangeFinished = onFinished,
         )
     }

@@ -397,7 +397,7 @@ class CollectionScreenTest : UiTest() {
     private fun manyWorks(): TestGraph = testGraph().also { graph -> runBlocking { (1..9).forEach { graph.tracking.save(work("w$it", if (it == 1) "Alpha" else "Work $it", TrackStatus.CURRENT)) } } }
 
     private fun assertNoMenuCoversTheNextCard(line: List<Pair<DpRect, DpRect>>) {
-        line.zipWithNext { (_, menu), (next, _) -> assertTrue(menu.right <= next.left, "$menu covers $next") }
+        val _ = line.zipWithNext { (_, menu), (next, _) -> assertTrue(menu.right <= next.left, "$menu covers $next") }
         line.forEach { (_, menu) -> assertTrue(menu.right - menu.left >= 48.dp && menu.bottom - menu.top >= 48.dp, "$menu is under 48dp") }
     }
 

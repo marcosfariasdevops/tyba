@@ -47,7 +47,7 @@ internal fun inhibitFlags(awake: Awake): Long = when (awake) {
 internal fun <T : Any> portalSleepBlocker(inhibit: (flags: Long) -> T, close: (T) -> Unit): SleepBlocker {
     var held: T? = null
     return SleepBlocker { awake ->
-        held?.let { request -> runCatching { close(request) } }
+        val _ = held?.let { request -> runCatching { close(request) } }
         val flags = inhibitFlags(awake)
         held = if (flags == 0L) null else runCatching { inhibit(flags) }.getOrNull()
     }

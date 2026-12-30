@@ -47,7 +47,7 @@ public class MemoryHistory(
     public val changes: StateFlow<Long> = _changes.asStateFlow()
 
     init {
-        runCatching {
+        val _ = runCatching {
             if (fs.exists(file)) {
                 fs.read(file) {
                     while (true) {
@@ -83,7 +83,7 @@ public class MemoryHistory(
                 val all = entries.joinToString("") { lineOf(it) + "\n" }
                 lineCount = entries.size
                 writer {
-                    runCatching {
+                    val _ = runCatching {
                         file.parent?.let { fs.createDirectories(it) }
                         fs.writeText(file, all)
                     }
@@ -91,7 +91,7 @@ public class MemoryHistory(
             } else {
                 val line = lineOf(entry) + "\n"
                 writer {
-                    runCatching {
+                    val _ = runCatching {
                         file.parent?.let { fs.createDirectories(it) }
                         fs.appendText(file, line)
                     }

@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -38,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CONTENT_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagePicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAppLocale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
@@ -81,7 +81,7 @@ internal fun PreferencesScreen(page: FirstRunPage, modifier: Modifier = Modifier
 private fun ReadingCard(prefs: PrefStore) {
     val reading = rememberPref(prefs, ReadingLanguagesPref)
     val kept = rememberPref(prefs, KeptLanguagesPref)
-    val appTag = Locale.current.toLanguageTag()
+    val appTag = LocalAppLocale.current.toLanguageTag()
     val picked = readingLanguagesFor(reading.value, appTag)
     val pick = { languages: List<String> ->
         val stored = languages.joinToString(",")
@@ -90,7 +90,7 @@ private fun ReadingCard(prefs: PrefStore) {
     }
     var more by remember { mutableStateOf(false) }
     PreferenceCard(Res.string.onboarding_prefs_reading, Res.string.onboarding_prefs_reading_hint) {
-        (listOf(Locale.current.language) + OfferedLanguages + picked).distinct().forEach { tag ->
+        (listOf(LocalAppLocale.current.language) + OfferedLanguages + picked).distinct().forEach { tag ->
             val on = tag in picked
             // why: the last language stays, as in Settings
             Choice(languageName(tag), on, "reading-$tag") {
@@ -114,7 +114,7 @@ private fun TitlesCard(prefs: PrefStore) {
     val language = rule.takeIf { it != APP_LANGUAGE && it != ORIGINAL_TEXT }
     var more by remember { mutableStateOf(false) }
     PreferenceCard(Res.string.onboarding_prefs_titles, Res.string.onboarding_prefs_titles_hint) {
-        Choice(stringResource(Res.string.onboarding_prefs_titles_in, displayLanguage(Locale.current.language)), rule == APP_LANGUAGE, "titles-app") { other.set(APP_LANGUAGE) }
+        Choice(stringResource(Res.string.onboarding_prefs_titles_in, displayLanguage(LocalAppLocale.current.language)), rule == APP_LANGUAGE, "titles-app") { other.set(APP_LANGUAGE) }
         Choice(stringResource(Res.string.onboarding_prefs_titles_original), rule == ORIGINAL_TEXT, "titles-original") { other.set(ORIGINAL_TEXT) }
         Choice(
             language?.let { languageName(it) } ?: stringResource(Res.string.onboarding_prefs_titles_other),

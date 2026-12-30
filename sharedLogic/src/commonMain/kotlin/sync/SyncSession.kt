@@ -47,8 +47,8 @@ private const val CLOSE_WAIT_MILLIS = 1
 internal fun TlsSocket.closeNow() {
     // why: closing a TLS socket reads until the peer answers its close_notify or the read timeout ends, and a peer waiting on its
     // user (a pairing code, up to 2 min) or a silent member (90 s) answers late. Nothing is read after close, so the wait is cut short (#541)
-    runCatching { soTimeout = CLOSE_WAIT_MILLIS }
-    runCatching { close() }
+    val _ = runCatching { soTimeout = CLOSE_WAIT_MILLIS }
+    val _ = runCatching { close() }
 }
 
 /** The production [MessageChannel]: length-prefixed frames over a TLS socket. */
@@ -70,7 +70,7 @@ internal class SocketChannel(private val socket: TlsSocket, private val ioDispat
     override suspend fun receive(): Message? = withContext(ioDispatcher) { socket.input.readMessage(maxFrameBytes) }
     override fun close() = socket.closeNow()
     override fun readTimeout(millis: Int) {
-        runCatching { socket.soTimeout = millis }
+        val _ = runCatching { socket.soTimeout = millis }
     }
 }
 
@@ -252,7 +252,7 @@ internal class SyncSession(
                         // why: before the page is stored, so a session cancelled as it commits still counts it
                         taken.mapTo(touched) { it.table }
                         val r = store.apply(taken, last = !m.more)
-                        r.held.zip(store.parentsOf(r.held)) { ch, parents ->
+                        val _ = r.held.zip(store.parentsOf(r.held)) { ch, parents ->
                             // why: a parent of a type this device does not take never comes, so its rows are not kept in memory for the last page
                             if (parents.isEmpty() || parents.any { it.table in selection.tables }) waiting.hold(ch, parents) else waiting.drop(ch)
                         }

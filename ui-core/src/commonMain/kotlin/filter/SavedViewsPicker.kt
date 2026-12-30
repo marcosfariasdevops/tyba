@@ -436,7 +436,6 @@ private fun ManagedView(picker: SavedViewsPicker, view: SavedViewEntry, reorder:
     val canDown = reorder.index < reorder.last
     val moves = moveActions(canUp, canDown, reorder.move)
     ListItem(
-        headlineContent = { Text(view.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         // why: dragging is not possible with a screen reader or a keyboard, so the same move is an action of the row
         modifier = Modifier.testTag("${picker.tag}-view-row-${view.id}").moveKeys(canUp, canDown, reorder.move).semantics { customActions = moves },
         supportingContent = when {
@@ -458,7 +457,7 @@ private fun ManagedView(picker: SavedViewsPicker, view: SavedViewEntry, reorder:
             }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) { Text(view.name, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable

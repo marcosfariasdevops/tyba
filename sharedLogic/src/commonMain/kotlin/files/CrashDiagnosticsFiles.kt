@@ -18,7 +18,7 @@ internal fun FileSystem.appendText(path: Path, text: String) = appendingSink(pat
 
 /** Deletes [path] and says nothing when it cannot, like `File.delete`. */
 internal fun FileSystem.deleteQuietly(path: Path) {
-    runCatching { delete(path, mustExist = false) }
+    val _ = runCatching { delete(path, mustExist = false) }
 }
 
 /** The entries of [dir] that are regular files, or none when it is missing or unreadable. */

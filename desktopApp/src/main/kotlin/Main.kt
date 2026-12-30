@@ -283,9 +283,9 @@ fun main(args: Array<String>) {
                 return@LaunchedEffect
             }
             try {
-                withContext(ioDispatcher) { visibility.announceOnce { title, body -> runCatching { item.notify(title, body) } } }
+                withContext(ioDispatcher) { visibility.announceOnce { title, body -> val _ = runCatching { item.notify(title, body) } } }
                 // why: device states and texts change while the tray lives; each change goes out as LayoutUpdated so the host redraws
-                snapshotFlow { latestEntries }.collect { next -> withContext(ioDispatcher) { runCatching { item.update(next) } } }
+                snapshotFlow { latestEntries }.collect { next -> withContext(ioDispatcher) { val _ = runCatching { item.update(next) } } }
             } finally {
                 withContext(NonCancellable + ioDispatcher) { item.close() }
             }

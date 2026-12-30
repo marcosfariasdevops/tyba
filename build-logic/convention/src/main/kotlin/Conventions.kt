@@ -1,4 +1,5 @@
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.dsl.CompileSdkSpec
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.Lint
 import com.android.build.api.dsl.TestExtension
@@ -29,6 +30,12 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 private fun Project.catalogVersion(name: String): Int = catalogString(name).toInt()
 
 private fun Project.catalogString(name: String): String = extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion
+
+/** The catalog's compile SDK, written `<major>.<minor>`: a minor release of Android has APIs of its own. */
+private fun CompileSdkSpec.catalogRelease(project: Project) {
+    val (major, minor) = project.catalogString("android-compileSdk").split('.').map(String::toInt)
+    version = release(major) { minorApiLevel = minor }
+}
 
 /** Sets the module's version to the app version. */
 private fun Project.appVersion() {
@@ -131,7 +138,7 @@ class KmpLibraryPlugin : Plugin<Project> {
             extensions.configure<KotlinMultiplatformExtension> {
                 targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
                     namespace = "io.gitlab.marcosfariasdev.tyba." + project.name.lowercase().replace("-", "")
-                    compileSdk = catalogVersion("android-compileSdk")
+                    compileSdk { catalogRelease(project) }
                     minSdk = catalogVersion("android-minSdk")
                     lint { strictLint(project) }
                 }
@@ -279,7 +286,7 @@ class AndroidApplicationPlugin : Plugin<Project> {
             appVersion()
             dependencyFloors()
             extensions.configure<ApplicationExtension> {
-                compileSdk = catalogVersion("android-compileSdk")
+                compileSdk { catalogRelease(project) }
                 defaultConfig {
                     minSdk = catalogVersion("android-minSdk")
                     targetSdk = catalogVersion("android-targetSdk")
@@ -299,7 +306,7 @@ class AndroidTestPlugin : Plugin<Project> {
             appVersion()
             dependencyFloors()
             extensions.configure<TestExtension> {
-                compileSdk = catalogVersion("android-compileSdk")
+                compileSdk { catalogRelease(project) }
                 defaultConfig { targetSdk = catalogVersion("android-targetSdk") }
             }
             // why: AGP has no lint for a test module, and nothing else compiles it in check, so check compiles one variant for the

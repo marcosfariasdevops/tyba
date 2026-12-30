@@ -87,7 +87,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
-import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -903,7 +902,7 @@ internal fun CardMenuSlot(label: String, inset: Dp, onClick: () -> Unit, menu: @
     val interaction = remember { MutableInteractionSource() }
     // why: the card's shape cuts what sticks out of it, so the button moves in by that much while its icon and state layer stay on the artwork's edge
     val shift = ((MENU_TARGET - MENU_SLOT) / 2 - inset).coerceAtLeast(0.dp)
-    Tip(label, TooltipAnchorPosition.Below) {
+    Tip(label, TipSide.Below) {
         Box(Modifier.offset(x = -shift).requiredSize(MENU_TARGET).clickable(interaction, indication = null, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.MoreVert, label, Modifier.offset(x = shift).indication(interaction, ripple(bounded = false, radius = MENU_STATE_LAYER / 2)), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -1014,7 +1013,6 @@ fun MediaRow(
         // why: a large row is a card with its artwork and creator avatar on top, which a list item's centred slots don't lay out; the list rows are Material list items
         if (!large) {
             ListItem(
-                headlineContent = { Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
                 supportingContent = if (line == null && status == null && far.fraction == null && !far.indeterminate) {
                     null
@@ -1046,7 +1044,7 @@ fun MediaRow(
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
+            ) { Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         } else {
             Row(
                 Modifier.padding(start = Spacing.sm, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
@@ -1390,14 +1388,12 @@ private fun ColumnsSlider(screen: LayoutScreen, d: FeedDensity, w: Int, shown: I
             Text(columnCount(drag?.roundToInt() ?: shown), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Slider(
-            drag ?: shown.toFloat(),
+            sliderAt(drag ?: shown.toFloat(), 1f..max.toFloat(), max - 2),
             { v ->
                 drag = v
                 v.roundToInt().let { n -> if (n != d.columns) set(d.copy(columns = n)) }
             },
             Modifier.fillMaxWidth(),
-            valueRange = 1f..max.toFloat(),
-            steps = max - 2,
             onValueChangeFinished = { drag = null },
         )
     }
@@ -1441,7 +1437,7 @@ private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector?, label: Str
     { onClick() },
     modifier.weight(1f).semantics { role = Role.RadioButton },
     shapes = shapes,
-    colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+    colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
 ) {
     if (icon != null) {
         Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))

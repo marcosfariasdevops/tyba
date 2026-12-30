@@ -95,7 +95,7 @@ public fun parseFreeTube(text: String): ParsedImport {
     for (p in lines) {
         val old = p.str("channelId")
         if (old != null) {
-            subs.getOrPut(old) { yt(old, p.str("channelName"), p.str("channelThumbnail")) }
+            val _ = subs.getOrPut(old) { yt(old, p.str("channelName"), p.str("channelThumbnail")) }
             continue
         }
         val keys = mutableListOf<SubKey>()
@@ -106,7 +106,7 @@ public fun parseFreeTube(text: String): ParsedImport {
                 skipped++
                 continue
             }
-            subs.getOrPut(id) { yt(id, o.str("name"), o.str("thumbnail")) }
+            val _ = subs.getOrPut(id) { yt(id, o.str("name"), o.str("thumbnail")) }
             keys.add(SubKey(YOUTUBE_SOURCE, id))
         }
         if (p.str("_id") != "allChannels") p.str("name")?.let { groups.add(it to keys) }
@@ -202,8 +202,8 @@ private fun readNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
         val groups = groupRows.map { (gid, name) -> name to members.filter { it.first == gid }.mapNotNull { uidToKey[it.second] } }
         return ParsedImport(subs, groups, skipped)
     } finally {
-        runCatching { fs.delete(zipFile, mustExist = false) }
-        runCatching { fs.delete(file, mustExist = false) }
+        val _ = runCatching { fs.delete(zipFile, mustExist = false) }
+        val _ = runCatching { fs.delete(file, mustExist = false) }
     }
 }
 

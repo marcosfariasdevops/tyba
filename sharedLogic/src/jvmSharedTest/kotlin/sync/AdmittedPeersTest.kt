@@ -49,7 +49,7 @@ private class Peers(val id: String, members: List<String> = emptyList()) {
     suspend fun member(peer: String) = library.db.sync().putDevice(SyncDevice(peer, peer, "cert", 0))
     fun close() {
         server.close()
-        opened.forEach { runCatching { it.close() } }
+        opened.forEach { val _ = runCatching { it.close() } }
     }
 }
 

@@ -124,6 +124,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sliderAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.PanelSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderPanel
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ShowTapZonesButton
@@ -413,12 +414,10 @@ private fun TextSize(prefs: PrefStore, item: PlayItem) {
                 enabled = state.value > BOOK_TEXT_SIZE_MIN,
             )
             Slider(
-                value = state.value.toFloat(),
+                sliderAt(state.value.toFloat(), BOOK_TEXT_SIZE_MIN.toFloat()..BOOK_TEXT_SIZE_MAX.toFloat(), BOOK_TEXT_SIZE_MAX - BOOK_TEXT_SIZE_MIN - 1),
                 onValueChange = { v ->
                     v.roundToInt().coerceIn(BOOK_TEXT_SIZE_MIN, BOOK_TEXT_SIZE_MAX).takeIf { it != state.value }?.let(state::set)
                 },
-                valueRange = BOOK_TEXT_SIZE_MIN.toFloat()..BOOK_TEXT_SIZE_MAX.toFloat(),
-                steps = BOOK_TEXT_SIZE_MAX - BOOK_TEXT_SIZE_MIN - 1,
                 modifier = Modifier.weight(1f).semantics { contentDescription = label }.testTag("book-size"),
             )
             IconAction(

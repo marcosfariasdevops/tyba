@@ -39,7 +39,7 @@ class BridgedManifestsTest {
     private val calls = mutableListOf<String>()
     private val asked = mutableListOf<String>()
     private var reading: () -> Unit = {}
-    private var saving: (proceed: (Long) -> Boolean) -> Unit = { it(0) }
+    private var saving: (proceed: (Long) -> Boolean) -> Unit = { val _ = it(0) }
 
     private val copier = object : ManifestCopier {
         override fun streams(url: String, proxy: String, proceed: () -> Boolean): List<ManifestStream> {

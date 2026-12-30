@@ -240,7 +240,9 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     // why: Back from the page a search hit opened returns to its results; one opened from the entry page since then returns there
     val leave = {
         viewModel.openPage(null)
-        if (page != null && page == pageOf(section)) focus.toResults()
+        if (page != null && page == pageOf(section)) {
+            val _ = focus.toResults()
+        }
     }
 
     // why: an error elsewhere links to an extension's settings, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list

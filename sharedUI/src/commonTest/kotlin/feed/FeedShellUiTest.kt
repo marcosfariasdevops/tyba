@@ -367,7 +367,7 @@ class FeedShellUiTest : UiTest() {
         setContent { TestHost(everyFamily(), shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-AUDIOBOOKS"))
         val line = listOf("feed-mode-recent", "feed-mode-inbox", "feed-mode-upcoming", "feed-media-all", "feed-media-AUDIOBOOKS", "bar-search", "feed-filter-action").map { bounds(it) }
-        line.zipWithNext { before, after -> assertTrue(before.right <= after.left && after.top < before.bottom && before.top < after.bottom, "$before then $after") }
+        val _ = line.zipWithNext { before, after -> assertTrue(before.right <= after.left && after.top < before.bottom && before.top < after.bottom, "$before then $after") }
         onNodeWithTag("feed-media-more").assertDoesNotExist()
     }
 
@@ -748,7 +748,7 @@ class FeedShellUiTest : UiTest() {
     private fun ComposeUiTest.assertWhole(text: String, within: String) {
         val results = mutableListOf<TextLayoutResult>()
         val node = onNode(hasText(text) and hasAnyAncestor(hasTestTag(within)), useUnmergedTree = true).fetchSemanticsNode()
-        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         val layout = results.single()
         assertEquals(1, layout.lineCount, "$text in $within takes one line")
         // why: hasVisualOverflow also reports a fraction of a pixel lost to rounding the text's size, so one pixel is allowed

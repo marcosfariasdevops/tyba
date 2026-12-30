@@ -21,7 +21,9 @@ private val systemLanguage: String by lazy {
 private val appLocaleLocal = staticCompositionLocalOf { systemLanguage }
 
 /** The app's language now, for names and numbers. */
-internal fun appNsLocale(): NSLocale = NSLocale(NSLocale.preferredLanguages.firstOrNull() as? String ?: "en")
+internal fun appNsLocale(): NSLocale = NSLocale(currentLanguageTag())
+
+internal actual fun currentLanguageTag(): String = NSLocale.preferredLanguages.firstOrNull() as? String ?: "en"
 
 @Composable
 actual fun appLocale(tag: String?): ProvidedValue<*> {

@@ -87,6 +87,6 @@ fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit, style: H
 // why: the rest go to Play next in reverse, so they end up queued in playlist order behind the first
 suspend fun playAll(items: List<PlayItem>, menu: ItemMenuEvents, open: (PlayItem) -> Unit) {
     if (items.isEmpty()) return
-    items.drop(1).asReversed().forEach { menu.perform(it, ItemOffer.PlayNext) }
+    items.drop(1).asReversed().forEach { val _ = menu.perform(it, ItemOffer.PlayNext) }
     open(items.first())
 }

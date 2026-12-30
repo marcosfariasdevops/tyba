@@ -464,7 +464,6 @@ fun WatchParticipantsSheet(
                 key(participant.id) {
                     val requested = participant.id in snapshot.controlRequests
                     ListItem(
-                        headlineContent = { Text(participant.name) },
                         supportingContent = {
                             Column {
                                 if (participant.id == snapshot.hostId) Text(stringResource(PlayerRes.string.watch_host_role))
@@ -483,7 +482,7 @@ fun WatchParticipantsSheet(
                         } else {
                             null
                         },
-                    )
+                    ) { Text(participant.name) }
                 }
             }
             if (isHost) {

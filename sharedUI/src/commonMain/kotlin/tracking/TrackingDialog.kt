@@ -39,6 +39,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -99,6 +100,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sliderAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_add
@@ -364,11 +366,9 @@ private fun ScoreSlider(score: Int?, scale: ScoreScale, onChange: (Int?) -> Unit
     val value = score?.let { scale.snap(it) / unit } ?: 0
     val label = stringResource(Res.string.tracking_score)
     Slider(
-        value.toFloat(),
+        sliderAt(value.toFloat(), 0f..max.toFloat(), max - 1),
         { v -> onChange((v.roundToInt() * unit).takeIf { it > 0 }) },
         Modifier.fillMaxWidth().testTag("score-slider").semantics { contentDescription = label },
-        valueRange = 0f..max.toFloat(),
-        steps = max - 1,
     )
     if (max <= 10) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).clearAndSetSemantics {}) {
@@ -394,17 +394,15 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
 
     @Composable
     fun date(label: String, value: String?, icon: ImageVector, started: Boolean, wipe: () -> Unit) = ListItem(
-        { Text(label) },
         Modifier.clickable { onPickDate(started) }.padding(horizontal = Spacing.sm),
         supportingContent = { Text(value?.let { formatDate(it) } ?: none) },
         leadingContent = { Icon(icon, null) },
         trailingContent = { if (value != null) Tip(clear) { IconButton(wipe) { Icon(Icons.Default.Close, clear) } } },
         colors = colors,
-    )
+    ) { Text(label) }
     date(stringResource(Res.string.tracking_started), row.startedOn, Icons.Outlined.Event, true) { onChange(row.copy(startedOn = null)) }
     date(stringResource(Res.string.tracking_finished), row.finishedOn, Icons.Outlined.EventAvailable, false) { onChange(row.copy(finishedOn = null)) }
     ListItem(
-        { Text(stringResource(Res.string.tracking_repeats)) },
         Modifier.padding(horizontal = Spacing.sm),
         leadingContent = { Icon(Icons.Outlined.Replay, null) },
         trailingContent = {
@@ -419,10 +417,9 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
             }
         },
         colors = colors,
-    )
+    ) { Text(stringResource(Res.string.tracking_repeats)) }
     var notes by remember { mutableStateOf(row.notes.isNotEmpty()) }
     ListItem(
-        { Text(stringResource(Res.string.tracking_notes)) },
         Modifier.clickable { notes = !notes }.padding(horizontal = Spacing.sm),
         supportingContent = if (notes) {
             null
@@ -431,7 +428,7 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
         },
         leadingContent = { Icon(Icons.Outlined.EditNote, null) },
         colors = colors,
-    )
+    ) { Text(stringResource(Res.string.tracking_notes)) }
     AnimatedVisibility(notes) {
         OutlinedTextField(
             row.notes,

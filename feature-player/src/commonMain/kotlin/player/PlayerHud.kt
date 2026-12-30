@@ -181,6 +181,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPlayingNames
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sliderAt
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
@@ -812,7 +813,7 @@ private fun VolumeControl(c: ControlState, controller: PlayerController, slider:
             enter = if (reduce) EnterTransition.None else fadeIn() + expandHorizontally(),
             exit = if (reduce) ExitTransition.None else shrinkHorizontally() + fadeOut(),
         ) {
-            Slider(c.volume, controller::setVolume, Modifier.width(84.dp).testTag("hud-volume-slider").semantics { contentDescription = volume }, interactionSource = drag)
+            Slider(sliderAt(c.volume), controller::setVolume, Modifier.width(84.dp).testTag("hud-volume-slider").semantics { contentDescription = volume }, interactionSource = drag)
         }
     }
     if (c.volumeBoost > 1.01f && !c.muted) {

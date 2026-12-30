@@ -81,7 +81,7 @@ class TunnelRouteTest {
         var connections = 0
         thread(isDaemon = true) {
             while (!origin.isClosed) {
-                runCatching {
+                val _ = runCatching {
                     origin.accept().close()
                     connections++
                 }

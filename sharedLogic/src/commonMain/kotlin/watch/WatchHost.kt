@@ -174,14 +174,14 @@ public class WatchHost internal constructor(
         val closing = lock.withLock {
             if (!ending) {
                 ending = true
-                runCatching { server?.close() }
+                val _ = runCatching { server?.close() }
                 server = null
                 boundPort.value = null
                 invites.clear()
             }
             connections.toMap()
         }
-        closing.keys.forEach { runCatching { it.close() } }
+        closing.keys.forEach { val _ = runCatching { it.close() } }
         eventQueue.close()
         closed.complete(Unit)
         scope.cancel()
@@ -341,7 +341,7 @@ public class WatchHost internal constructor(
 
                 else -> {
                     ending = true
-                    runCatching { server?.close() }
+                    val _ = runCatching { server?.close() }
                     server = null
                     boundPort.value = null
                     invites.clear()

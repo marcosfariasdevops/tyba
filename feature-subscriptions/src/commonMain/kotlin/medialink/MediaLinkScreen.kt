@@ -600,7 +600,6 @@ private fun AvatarDialog(faces: List<MemberView>, selected: MemberKey?, extensio
         Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
             faces.forEach { m ->
                 ListItem(
-                    headlineContent = { Text(m.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.testTag("link-avatar").clip(MaterialTheme.shapes.small).selectable(m.key == selected, role = Role.RadioButton) {
                         onDismiss()
                         onPick(m.key)
@@ -609,7 +608,7 @@ private fun AvatarDialog(faces: List<MemberView>, selected: MemberKey?, extensio
                     leadingContent = { Avatar(m.name, m.avatar, source = m.key.source) },
                     trailingContent = { RadioButton(m.key == selected, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
+                ) { Text(m.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
     },

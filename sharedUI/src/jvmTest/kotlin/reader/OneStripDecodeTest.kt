@@ -144,7 +144,7 @@ class OneStripDecodeTest {
         runCurrent()
         first.cancelAndJoin()
         gates.getValue(1).complete(Unit)
-        others.awaitAll().zip(listOf(1, 2, 6)) { result, slice -> assertSlice(slice, result) }
+        val _ = others.awaitAll().zip(listOf(1, 2, 6)) { result, slice -> assertSlice(slice, result) }
         assertEquals(1, decodes.get())
         assertEquals(1, fetches.get())
     }

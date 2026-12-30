@@ -97,7 +97,7 @@ class AndroidBackgroundReach(
         val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${activity.packageName}".toUri())
         // why: some makers remove the direct dialog; the list of all apps is the fallback
         runCatching { activity.startActivity(direct) }.onFailure {
-            runCatching { activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            val _ = runCatching { activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         }
     }
 
@@ -107,7 +107,7 @@ class AndroidBackgroundReach(
 
     // why: some makers remove a settings page, and a tap on it must not close the app
     private fun openPage(settings: Intent) {
-        runCatching { activity.startActivity(settings) }
+        val _ = runCatching { activity.startActivity(settings) }
     }
 
     private fun readLimit(): BackgroundLimit = backgroundLimit(exempt = read(), restricted = manager?.isBackgroundRestricted == true)

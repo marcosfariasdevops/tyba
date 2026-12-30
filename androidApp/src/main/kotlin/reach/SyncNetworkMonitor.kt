@@ -25,7 +25,7 @@ object SyncNetworkMonitor {
         val app = context.applicationContext
         attached = app to syncHost
         val cm = app.getSystemService(ConnectivityManager::class.java) ?: return
-        runCatching {
+        val _ = runCatching {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) = recheck()
                 override fun onLost(network: Network) = recheck()
@@ -46,8 +46,8 @@ object SyncNetworkMonitor {
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = recheck()
             }
         }
-        runCatching { cm.registerNetworkCallback(request, wifiCallback) }
-        runCatching {
+        val _ = runCatching { cm.registerNetworkCallback(request, wifiCallback) }
+        val _ = runCatching {
             ContextCompat.registerReceiver(
                 app,
                 object : BroadcastReceiver() {

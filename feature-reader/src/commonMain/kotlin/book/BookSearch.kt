@@ -25,7 +25,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
-import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSearchBarState
@@ -70,6 +69,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.searchBook
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueryField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
@@ -106,7 +106,7 @@ fun BookSearch(doc: BookDocument, onDismiss: () -> Unit, onPick: (Int) -> Unit, 
     }
     val hint = stringResource(ReaderRes.string.book_search_hint)
     val input: @Composable () -> Unit = {
-        SearchBarDefaults.InputField(
+        QueryField(
             query = query,
             onQueryChange = { query = it },
             onSearch = { results?.chapters?.firstOrNull()?.matches?.firstOrNull()?.let { select(it.offset) } },
@@ -177,22 +177,21 @@ private fun BookSearchResultsList(
                         }
                         items(group.matches, key = { it.offset }) { hit ->
                             ListItem(
-                                headlineContent = {
-                                    val highlight = SpanStyle(
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        background = MaterialTheme.colorScheme.secondaryContainer,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Text(
-                                        buildAnnotatedString {
-                                            append(hit.snippet)
-                                            addStyle(highlight, hit.matchStart, hit.matchEnd)
-                                        },
-                                    )
-                                },
                                 modifier = Modifier.clickable(role = Role.Button) { onPick(hit.offset) },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            )
+                            ) {
+                                val highlight = SpanStyle(
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    background = MaterialTheme.colorScheme.secondaryContainer,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    buildAnnotatedString {
+                                        append(hit.snippet)
+                                        addStyle(highlight, hit.matchStart, hit.matchEnd)
+                                    },
+                                )
+                            }
                         }
                     }
                 }

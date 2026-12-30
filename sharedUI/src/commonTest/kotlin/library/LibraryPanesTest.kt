@@ -157,7 +157,7 @@ class LibraryPanesTest : UiTest() {
         waitForIdle()
         val rows = rows()
         assertTrue(rows.all { it.height >= 48f }, "$rows")
-        rows.zipWithNext { a, b -> assertTrue(a.bottom <= b.top, "$a covers $b") }
+        val _ = rows.zipWithNext { a, b -> assertTrue(a.bottom <= b.top, "$a covers $b") }
         val handle = onNodeWithTag("library-pane-handle").fetchSemanticsNode().boundsInRoot
         assertTrue(rows.all { it.right <= handle.center.x - 24f }, "$rows reach under $handle")
     }

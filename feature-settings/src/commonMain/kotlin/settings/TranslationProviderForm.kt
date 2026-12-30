@@ -37,7 +37,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_address
@@ -100,6 +99,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PageBack
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SecretTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
@@ -331,7 +331,7 @@ private const val MASK = "••••••••••••••••"
 @Composable
 internal fun SecretField(value: String, onValue: (String) -> Unit, label: StringResource, note: StringResource, isError: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val paste = rememberTextPaster { onValue(it.trim()) }
-    OutlinedTextField(
+    SecretTextField(
         value,
         onValue,
         modifier,
@@ -341,8 +341,6 @@ internal fun SecretField(value: String, onValue: (String) -> Unit, label: String
         trailingIcon = { IconAction(Icons.Default.ContentPaste, stringResource(SettingsRes.string.ai_provider_key_paste), paste, enabled = enabled) },
         supportingText = { Text(stringResource(if (enabled) note else SettingsRes.string.ai_provider_key_blocked)) },
         isError = isError,
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
     )
 }

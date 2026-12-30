@@ -116,7 +116,6 @@ fun BookNotesList(
             item { BookNotesExportMenu(onExport, Modifier.padding(horizontal = Spacing.gutter)) }
             items(highlights, key = { it.id }) { row ->
                 ListItem(
-                    headlineContent = { Text(row.note ?: row.quote, maxLines = 3, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.clickable { onPick(row) },
                     supportingContent = row.note?.let { { Text(row.quote, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
                     trailingContent = {
@@ -126,7 +125,7 @@ fun BookNotesList(
                             { onEdit(row) },
                         )
                     },
-                )
+                ) { Text(row.note ?: row.quote, maxLines = 3, overflow = TextOverflow.Ellipsis) }
             }
         }
     }

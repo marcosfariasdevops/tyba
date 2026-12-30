@@ -235,12 +235,11 @@ internal fun DialogHeading(text: String, top: Dp = Spacing.lg) = Text(
 
 @Composable
 private fun HostRow(h: UsedHost, now: Long, first: Boolean, last: Boolean) = ListItem(
-    headlineContent = { Text(h.host, fontWeight = FontWeight.Medium) },
     modifier = Modifier.clip(segment(first, last)),
     supportingContent = { Text(whenText(h.lastAtMillis, now), style = MaterialTheme.typography.bodySmall) },
     trailingContent = { Text(pluralStringResource(Res.plurals.ext_use_times, h.count, h.count), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge) },
     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-)
+) { Text(h.host, fontWeight = FontWeight.Medium) }
 
 /** The shape of a row in a list of segments, round at the ends of the list. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

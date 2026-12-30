@@ -72,8 +72,8 @@ class ConnectionProxySocketTest {
                 input.flushAndClose()
             }
             scope.launch {
-                runCatching { output.toInputStream().copyTo(socket.getOutputStream()) }
-                runCatching { socket.shutdownOutput() }
+                val _ = runCatching { output.toInputStream().copyTo(socket.getOutputStream()) }
+                val _ = runCatching { socket.shutdownOutput() }
             }.invokeOnCompletion { if (input.isClosedForWrite) socket.close() }
         }
 

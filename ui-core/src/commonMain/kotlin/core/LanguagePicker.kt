@@ -188,12 +188,11 @@ private fun NoMatch(query: String) = Text(
 /** One row of the picker: [tag]'s flag (a language icon for an extra), [text], and the [control] at the end. */
 @Composable
 private fun LanguageEntry(tag: String?, text: String, modifier: Modifier, control: @Composable () -> Unit) = ListItem(
-    headlineContent = { Text(text) },
     modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.small),
     leadingContent = { LanguageFlag(tag, height = 16.dp) },
     trailingContent = { Row(verticalAlignment = Alignment.CenterVertically) { control() } },
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-)
+) { Text(text) }
 
 /** The row of [setting], whose value is one language: it shows the pick and opens [LanguagePicker]; [extras], [common] and [label] as there. */
 @Composable

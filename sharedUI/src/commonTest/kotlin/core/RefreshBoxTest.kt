@@ -81,7 +81,7 @@ class RefreshBoxTest : UiTest() {
         val clockReads = AtomicInt(0)
         val graph: TestGraph = testFixture(testDatabase()) { d, _ ->
             coreTestGraph(db = d, clock = {
-                clockReads.incrementAndFetch()
+                val _ = clockReads.incrementAndFetch()
                 System.currentTimeMillis()
             })
         }.graph

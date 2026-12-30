@@ -93,7 +93,9 @@ class SyncKeepAliveService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
-        if (watching) runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(networkCallback) }
+        if (watching) {
+            val _ = runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(networkCallback) }
+        }
         releaseLocks()
         // why: with the activity on screen its own lifecycle owns sync; otherwise nothing else would stop it
         if (!AndroidUploads.inForeground) {
@@ -144,7 +146,7 @@ class SyncKeepAliveService : Service() {
 
         /** Starts the service; Android refuses from the background (outside a boot broadcast), so a refusal is ignored. */
         fun start(context: Context) {
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, SyncKeepAliveService::class.java)) }
+            val _ = runCatching { ContextCompat.startForegroundService(context, Intent(context, SyncKeepAliveService::class.java)) }
         }
 
         fun stop(context: Context) {
