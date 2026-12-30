@@ -339,7 +339,7 @@ class ToLinkRepositoryTest {
         assertNull(l.toLink.remove("gone"))
     }
 
-    private fun mark(link: String, number: Double, finished: Boolean = true) = PendingProgress("", "", link, number, "", finished, 0, 5)
+    private fun mark(link: String, number: Double?, finished: Boolean = true) = PendingProgress("", "", link, number, "", finished, 0, 5)
 
     private fun new(id: String, ids: Map<String, String>, marks: List<PendingProgress> = emptyList(), score: Int? = null, title: String = "Harbor", app: String = "Mihon", link: String? = null) = NewWaiting(id, app, ContentType.COMIC, ids, link) {
         ImportedWork(ContentType.COMIC, title, "", null, TrackStatus.PLANNED, score, emptyList(), null, null, 1, marks = marks, ids = ids)
@@ -378,14 +378,14 @@ class ToLinkRepositoryTest {
     @Test fun aSavedWorkWithTheSameIdTakesTheWorkIn() = runTest {
         val l = testGraph()
         val ids = mapOf("mal" to "7")
-        addWaiting(l.db, listOf(new("one", ids, listOf(mark("/k/9", 9.0), mark("/b/5", 5.0)))), 1)
+        addWaiting(l.db, listOf(new("one", ids, listOf(mark("/k/9", 9.0), mark("/b/5", 5.0), mark("/b/x", null)))), 1)
         l.saveHarbor()
         l.db.externalIds().put(ExternalId(LocalKeys.tracked("a.ext", "h"), "mal", "7", ExternalIdOrigin.USER, true, 1))
-        val placed = placeWorks(l.db, listOf(new("one", ids, listOf(mark("/b/1", 1.0), mark("/b/2", 2.0), mark("/b/5", 5.0, finished = false)), score = 90), new("two", mapOf("mal" to "8"))), 2)
-        assertEquals(listOf(setOf("one"), 3, 1), listOf(placed.filled, placed.marks, placed.added))
+        val placed = placeWorks(l.db, listOf(new("one", ids, listOf(mark("/b/1", 1.0), mark("/b/2", 2.0), mark("/b/5", 5.0, finished = false), mark("/b/x", null, finished = false)), score = 90), new("two", mapOf("mal" to "8"))), 2)
+        assertEquals(listOf(setOf("one"), 4, 1), listOf(placed.filled, placed.marks, placed.added))
         assertEquals(listOf("two"), l.list().map { it.work.id }, "it waits no more")
-        assertEquals(setOf("/c/1" to true, "/b/2" to true, "/b/5" to true, "/k/9" to true), l.marked("a.ext", "h"), "with what an earlier file had of it")
-        assertEquals(listOf(30, 4), assertNotNull(l.db.tracked().get("a.ext", "h")).run { listOf(score, progress) })
+        assertEquals(setOf("/c/1" to true, "/b/2" to true, "/b/5" to true, "/b/x" to true, "/k/9" to true), l.marked("a.ext", "h"), "with what an earlier file had of it")
+        assertEquals(listOf(30, 5), assertNotNull(l.db.tracked().get("a.ext", "h")).run { listOf(score, progress) })
     }
 
     @Test fun aWorkAddedAgainIsFilledInAndNotRepeated() = runTest {
