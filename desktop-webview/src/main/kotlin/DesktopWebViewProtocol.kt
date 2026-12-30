@@ -39,6 +39,7 @@ internal data class HelperCommand(
     val timeoutMillis: Long? = null,
     val cookies: List<WebViewCookie> = emptyList(),
     val storageDir: String,
+    val keepsSessions: Boolean = true,
 ) {
     fun toPolicy(): WebViewPolicy = WebViewPolicy(extensionId, domains, exactHosts)
 }

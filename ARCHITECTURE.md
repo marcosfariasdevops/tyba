@@ -20,7 +20,7 @@ Kotlin Multiplatform with Compose Multiplatform ([ADR 0001](docs/adr/0001-stack-
 | `iosApp` | The iOS shell, which only a build with `-Pios` includes: the `TybaKit` framework over `sharedUI`, what iOS binds in Koin, and the Swift app and Xcode project that hold it. |
 | `testing` | Fakes shared by the tests: a fake player engine and a fake torrent engine, each with its contract, `TestGraph` (the production Koin graph over an in-memory database), `AppFixture`, a fake tunnel, fixtures. |
 | `architecture` | The Konsist rules (`ArchitectureTest`) that hold the module layering and source conventions over every module's Kotlin files; the repo-wide input of its test task lives here. |
-| `harness` | `tyba-harness`, a CLI that records and replays an extension's HTTP traffic and signs a repo's `index.json`. |
+| `harness` | `tyba-harness`, a CLI that records and replays an extension's HTTP traffic and WebView pages and signs a repo's `index.json`. |
 | `baselineprofile` | Generates and measures the Android baseline profile. |
 
 Extensions themselves live in the `tyba-official-extensions` repo, never here ([ADR 0004](docs/adr/0004-extension-trust.md)); the sandbox, signing and integrations are in [docs/extensions.md](docs/extensions.md).
@@ -137,6 +137,7 @@ flowchart LR
     featureSettings --> uiCore
     uiCore --> sharedLogic
     harness --> sharedLogic
+    harness --> desktopWebview
     sharedLogic --> extensionApi["extension-api"]
     sharedLogic -.-> testing
     testing --> sharedLogic
@@ -159,4 +160,4 @@ flowchart LR
 | `desktop-webview` | `extension-api`, `sharedLogic` |
 | `desktopApp` | `extension-api`, `sharedLogic`, `desktop-webview`, `ui-core`, `feature-player`, `feature-subscriptions`, `feature-settings`, `sharedUI`, `testing` |
 | `iosApp` | `extension-api`, `sharedLogic`, `ui-core`, `sharedUI` |
-| `harness` | `extension-api`, `sharedLogic` |
+| `harness` | `extension-api`, `sharedLogic`, `desktop-webview` |

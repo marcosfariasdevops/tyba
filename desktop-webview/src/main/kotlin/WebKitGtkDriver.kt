@@ -53,7 +53,8 @@ internal object WebKitGtkDriver {
 
     internal fun webKitProxyUri(command: HelperCommand): String = "http://${command.proxyUser}:${command.proxyPassword}@${command.proxyHost}:${command.proxyPort}"
 
-    fun isAvailable(): Boolean = webKitLibraryCandidates().any { c -> canLoad(c.webkit) && canLoad(c.gtk) }
+    /** What this system lacks to run the driver, or null when nothing. */
+    fun missing(canLoad: (String) -> Boolean = ::canLoad): String? = if (webKitLibraryCandidates().any { c -> canLoad(c.webkit) && canLoad(c.gtk) }) null else "WebKitGTK (webkitgtk-6.0 or webkit2gtk-4.1) is not installed"
 
     private fun canLoad(name: String): Boolean = runCatching {
         NativeLibrary.getInstance(name)
@@ -73,7 +74,7 @@ internal object WebKitGtkDriver {
 
     fun run(command: HelperCommand): HelperResult {
         val stack = webKitLibraryCandidates().firstOrNull { canLoad(it.webkit) && canLoad(it.gtk) }
-            ?: return HelperResult(ok = false, error = "WebKitGTK (webkitgtk-6.0 or webkit2gtk-4.1) is not installed")
+            ?: return HelperResult(ok = false, error = missing())
         val libs = GtkLibs(
             gtk = Native.load(stack.gtk, GtkLib::class.java),
             wk = Native.load(stack.webkit, WebKitLib::class.java),

@@ -12,12 +12,15 @@ import java.util.UUID
 internal object WkWebViewDriver {
     private const val PROCESS_GRACE_MILLIS = 5_000L
     private const val SANDBOX = "/usr/bin/sandbox-exec"
+    private const val OSASCRIPT = "/usr/bin/osascript"
+    private const val WEBKIT = "/System/Library/Frameworks/WebKit.framework/WebKit"
+    private const val NETWORK = "/System/Library/Frameworks/Network.framework/Network"
 
     // why: with no navigation handler, which JXA cannot give, WebKit opens every address it cannot load (mailto:, an app's own scheme) in
     // another app, also from a frame or a page nobody sees. In this sandbox the system refuses to open anything for the process
     private const val OPENS_NO_APP = "(version 1)(allow default)(deny lsopen)"
 
-    internal fun hostCommand(): List<String> = listOf(SANDBOX, "-p", OPENS_NO_APP, "/usr/bin/osascript", "-l", "JavaScript", "-")
+    internal fun hostCommand(): List<String> = listOf(SANDBOX, "-p", OPENS_NO_APP, OSASCRIPT, "-l", "JavaScript", "-")
 
     internal fun macDataStoreUuid(extensionId: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(extensionId.encodeToByteArray())
@@ -39,14 +42,14 @@ internal object WkWebViewDriver {
         return major >= 14
     }
 
-    fun isAvailable(): Boolean {
-        if (DesktopOs.current() != DesktopOs.MACOS) return false
-        if (!isMacOS14OrLater(System.getProperty("os.version").orEmpty())) return false
-        return File(SANDBOX).canExecute() &&
-            File("/usr/bin/osascript").canExecute() &&
-            canLoad("/System/Library/Frameworks/WebKit.framework/WebKit") &&
-            canLoad("/System/Library/Frameworks/Network.framework/Network")
+    /** What this system lacks to run the driver, or null when nothing; [usable] says whether a program or framework at a path is there. */
+    fun missing(osVersion: String = System.getProperty("os.version").orEmpty(), usable: (String) -> Boolean = ::isUsable): String? {
+        if (!isMacOS14OrLater(osVersion)) return "WKWebView needs macOS 14 or later, this is $osVersion"
+        val lacking = listOf(SANDBOX, OSASCRIPT, WEBKIT, NETWORK).filterNot(usable)
+        return if (lacking.isEmpty()) null else "WKWebView needs ${lacking.joinToString(", ")}"
     }
+
+    private fun isUsable(path: String): Boolean = if (path.startsWith("/usr/bin/")) File(path).canExecute() else canLoad(path)
 
     private fun canLoad(path: String): Boolean = runCatching {
         NativeLibrary.getInstance(path)
@@ -59,6 +62,8 @@ internal object WkWebViewDriver {
         val initScript = initScriptOf(command)?.let {
             "cfg.userContentController.addUserScript($.WKUserScript.alloc.initWithSourceInjectionTimeForMainFrameOnly(${helperJson.encodeToString(it)}, $.WKUserScriptInjectionTimeAtDocumentStart, true));"
         }.orEmpty()
+        // why: a store by name stays on the disk and is the same one for every program that runs osascript, the app included
+        val dataStore = if (command.keepsSessions) "dataStoreForIdentifier(uuid)" else "nonPersistentDataStore"
         val pendingLiteral = helperJson.encodeToString(WEBVIEW_SCRIPT_PENDING)
         return """
             ObjC.import('Cocoa');
@@ -105,7 +110,7 @@ internal object WkWebViewDriver {
               $.nw_proxy_config_set_username_and_password(proxyCfg, cmd.proxyUser, cmd.proxyPassword);
 
               const uuid = $.NSUUID.alloc.initWithUUIDString(${helperJson.encodeToString(macDataStoreUuid(command.extensionId))});
-              const store = $.WKWebsiteDataStore.dataStoreForIdentifier(uuid);
+              const store = $.WKWebsiteDataStore.$dataStore;
               if (!store.respondsToSelector('setProxyConfigurations:')) return fail('macOS 14+ WKWebsiteDataStore.proxyConfigurations is required for fail-closed WebView routing');
               store.proxyConfigurations = $.NSArray.arrayWithObject(proxyCfg);
 
@@ -268,9 +273,7 @@ internal object WkWebViewDriver {
         if (DesktopOs.current() != DesktopOs.MACOS) {
             return HelperResult(ok = false, error = "WkWebViewDriver runs on macOS only")
         }
-        if (!isAvailable()) {
-            return HelperResult(ok = false, error = "macOS 14+ WebKit.framework / Network.framework / osascript / sandbox-exec is unavailable")
-        }
+        missing()?.let { return HelperResult(ok = false, error = it) }
         if (!WebViewRules(command.toPolicy()).allows(command.url)) {
             return HelperResult(ok = false, error = "a web view on macOS does not open an address of this device or its network")
         }

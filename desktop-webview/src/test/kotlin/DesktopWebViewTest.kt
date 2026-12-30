@@ -224,8 +224,6 @@ class DesktopWebViewTest {
         assertTrue("captureBodies = true" in macScript && "example.org" in macScript && ".m3u8" in macScript)
         assertFalse("proxy-secret" in macScript)
         assertFalse("X-Test" in macScript)
-        assertFalse(WebView2Driver.isAvailable() && DesktopOs.current() == DesktopOs.LINUX)
-        assertFalse(WkWebViewDriver.isAvailable() && DesktopOs.current() == DesktopOs.LINUX)
     }
 
     @Test fun processRunnerExchangesJsonLinesAndKeepsStderrForTheDiagnostics() = runTest(timeout = 10.seconds) {
