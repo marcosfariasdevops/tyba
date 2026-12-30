@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restore_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
@@ -20,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_mihon
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_pair
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_podcasts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_restore
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_trackers
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.NEWPIPE_FILE
@@ -59,9 +61,9 @@ class BringScreenTest : UiTest() {
         onNodeWithTag("foreign-import-go").performClick()
     }
 
-    @Test fun itOffersTheFiveShortcuts() = runComposeUiTest(400, 800) {
+    @Test fun itOffersItsShortcuts() = runComposeUiTest(400, 800) {
         step()
-        listOf(Res.string.onboarding_bring_pair, Res.string.onboarding_bring_restore, Res.string.onboarding_bring_mihon, Res.string.onboarding_bring_apps, Res.string.onboarding_bring_podcasts)
+        listOf(Res.string.onboarding_bring_pair, Res.string.onboarding_bring_restore, Res.string.onboarding_bring_mihon, Res.string.onboarding_bring_trackers, Res.string.onboarding_bring_apps, Res.string.onboarding_bring_podcasts)
             .forEach { onNodeWithText(s(it)).assertExists() }
     }
 
@@ -87,6 +89,27 @@ class BringScreenTest : UiTest() {
         confirmImport()
         awaitTag("bring-done-APPS")
         assertEquals(1, imported)
+    }
+
+    @Test fun aListOfATrackingServiceMarksItsOwnRow() = runComposeUiTest(400, 800) {
+        val list = """<myanimelist><anime><series_animedb_id>7</series_animedb_id><series_title>Harbor</series_title><my_status>Watching</my_status></anime></myanimelist>"""
+        step("animelist.xml", list.encodeToByteArray())
+        press(Res.string.onboarding_bring_trackers)
+        awaitTag("lists-file-mal")
+        onNodeWithTag("lists-file-mal").performScrollTo().performClick()
+        confirmImport()
+        awaitTag("bring-done-TRACKERS")
+        assertEquals(1, imported)
+    }
+
+    @Test fun theClientIdOfATrackingServiceIsEnteredInTheStepItself() = runComposeUiTest(400, 800) {
+        step()
+        press(Res.string.onboarding_bring_trackers)
+        awaitTag("lists-account-anilist")
+        onNodeWithTag("lists-account-anilist").performClick()
+        awaitTag("lists-go")
+        onNodeWithTag("lists-go").performScrollTo().performClick()
+        awaitTag("tracker-key-page")
     }
 
     @Test fun aFileThatIsNeitherSaysSoAndImportsNothing() = runComposeUiTest(400, 800) {

@@ -58,6 +58,8 @@ internal val conditionalSettings = setOf(
     Setting.netTunnelSource, Setting.netTunnelProvider, Setting.netTunnelCountry, Setting.netTunnelCity, Setting.netTunnelFreePlan, Setting.netTunnelServers,
     // the service has a Client ID
     Setting.trackersAnilistId, Setting.trackersMalId,
+    // someone is signed in to the service
+    Setting.trackersAnilistImport, Setting.trackersMalImport,
     // AI is on, and some of them once it has a provider
     Setting.aiWhat, Setting.aiLanguages, Setting.aiProvider, Setting.aiHistory, Setting.aiUsage, Setting.aiPrivacy,
     // on the AI page's own pages
@@ -104,7 +106,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.REPOS to listOf("ext_repos_title"),
         SettingsSection.AVAILABLE to listOf("ext_add_title", "ext_available_title"),
         SettingsSection.MANUAL_INSTALL to listOf("ext_manual_title"),
-        SettingsSection.TRACKERS to listOf("trackers_anilist", "trackers_anilist_id", "trackers_mal", "trackers_mal_id"),
+        SettingsSection.TRACKERS to listOf("trackers_anilist", "trackers_anilist_id", "trackers_anilist_import", "trackers_mal", "trackers_mal_id", "trackers_mal_import"),
         SettingsSection.TELEGRAM to listOf("telegram_channels"),
         SettingsSection.SPONSORBLOCK to listOf("sponsorblock_enable"),
         SettingsSection.DEARROW to listOf("dearrow_enable", "dearrow_titles", "dearrow_thumbnails", "dearrow_random_frame", "dearrow_thumbnail_server"),
@@ -122,7 +124,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.PAIRED_DEVICES to listOf("devices_section_paired"),
         SettingsSection.SYNC_DATA to listOf("devices_section_data", "sync_type_settings", "sync_type_subscriptions", "sync_type_playlists", "sync_type_history", "sync_type_queue", "sync_type_extensions", "sync_type_feed", "sync_type_handoff"),
         SettingsSection.CONNECTION to listOf("firewall_title"),
-        SettingsSection.BACKUP to listOf("data_backup", "data_restore", "data_import_app", "data_auto", "data_auto_interval", "data_auto_keep", "data_auto_sections"),
+        SettingsSection.BACKUP to listOf("data_backup", "data_restore", "data_import_app", "data_import_tracker", "data_auto", "data_auto_interval", "data_auto_keep", "data_auto_sections"),
         SettingsSection.TRANSFER to listOf("data_import", "data_export_group", "data_export", "data_export_csv", "data_export_newpipe", "data_export_comics"),
         SettingsSection.NETWORK to listOf("net_proxy", "net_doh", "net_doh_filter", "net_doh_url"),
         SettingsSection.WIREGUARD to listOf("net_tunnel", "net_tunnel_source", "net_tunnel_provider", "net_tunnel_add_mullvad", "net_tunnel_add_windscribe", "net_tunnel_country", "net_tunnel_city", "net_tunnel_free_plan", "net_tunnel_servers", "net_tunnel_import", "net_tunnel_rotate_video", "net_tunnel_rotate_every", "net_tunnel_rotate_start"),
