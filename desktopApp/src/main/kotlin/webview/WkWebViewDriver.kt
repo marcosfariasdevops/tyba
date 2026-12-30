@@ -56,6 +56,9 @@ internal object WkWebViewDriver {
     internal fun buildWkWebViewScript(command: HelperCommand): String {
         val pollScript = command.waitForSelector?.let(::selectorPollScript)
         val extractScript = extractPageScript(command.script, webViewScriptStateKey())
+        val initScript = initScriptOf(command)?.let {
+            "cfg.userContentController.addUserScript($.WKUserScript.alloc.initWithSourceInjectionTimeForMainFrameOnly(${helperJson.encodeToString(it)}, $.WKUserScriptInjectionTimeAtDocumentStart, true));"
+        }.orEmpty()
         val pendingLiteral = helperJson.encodeToString(WEBVIEW_SCRIPT_PENDING)
         return """
             ObjC.import('Cocoa');
@@ -122,6 +125,7 @@ internal object WkWebViewDriver {
               }
               const userScript = $.WKUserScript.alloc.initWithSourceInjectionTimeForMainFrameOnly(${helperJson.encodeToString(interceptHookScript(command))}, $.WKUserScriptInjectionTimeAtDocumentStart, false);
               cfg.userContentController.addUserScript(userScript);
+              $initScript
 
               const cookieStore = store.httpCookieStore;
               (cmd.cookies || []).forEach(c => {
@@ -160,7 +164,7 @@ internal object WkWebViewDriver {
                       outCookies.push({ name: ObjC.unwrap(c.name), value: ObjC.unwrap(c.value), domain: dom, path: ObjC.unwrap(c.path) || '/', secure: Boolean(c.isSecure), httpOnly: Boolean(c.isHTTPOnly) });
                     }
                   }
-                  finishWith({ ok: true, url: payload.url || cmd.url, html: payload.html || '', scriptResult: payload.scriptResult === undefined ? null : payload.scriptResult, intercepted: payload.intercepted || [], cookies: outCookies, userAgent: payload.userAgent || null });
+                  finishWith({ ok: true, url: payload.url || cmd.url, html: payload.html || '', scriptResult: payload.scriptResult === undefined ? null : payload.scriptResult, scriptError: payload.scriptError || null, intercepted: payload.intercepted || [], cookies: outCookies, userAgent: payload.userAgent || null });
                 }));
               });
               const poll = ${helperJson.encodeToString(pollScript)};

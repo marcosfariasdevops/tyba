@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.CreatorWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ReleaseDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
@@ -233,6 +234,18 @@ class SeriesViewModelTest : UiTest() {
     private val twoReleases = EntryTranslations("1", listOf(chapter("c1-en", "en"), chapter("c1-pt", "pt")))
 
     private fun SeriesUiState.watched(id: String) = items.statuses.status(route.source, id).watched
+
+    @Test fun theNextReleaseOfAFollowWithNothingInTheFeedIsNamedAsThePagesEntries() = runTest {
+        val graph = testGraph()
+        graph.db.subscriptions().insertIgnore(listOf(follow))
+        val now = System.currentTimeMillis()
+        graph.db.releaseDates().upsertAll((1..4).map { ReleaseDate(route.source, route.seriesId, "c$it", now - (35 - 7L * it) * 24 * 3_600_000, it.toDouble()) })
+        val comic = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun info(source: String, seriesId: String) = SeriesInfo(source, Series(seriesId, "Title", "https://s.test/m", type = ContentType.COMIC), followed = true)
+        }
+        val next = assertNotNull(viewModel(graph = graph, series = comic).uiState.first { it.info != null && it.next != null }.next)
+        assertEquals(ContentType.COMIC, next.type)
+    }
 
     @Test fun entriesWaitingInTheInboxAreNew() = runTest {
         val graph = testGraph()

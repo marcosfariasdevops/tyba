@@ -44,6 +44,9 @@ public fun sanitizeWebViewRequestHeaders(headers: Map<String, String>): Map<Stri
     return out
 }
 
+// why: a cookie the page's own scripts cannot read stays out of the extension's too
+private fun sanitizeWebViewResponseHeaders(headers: Map<String, String>): Map<String, String> = sanitizeWebViewRequestHeaders(headers).filterKeys { !it.startsWith("set-cookie", ignoreCase = true) }
+
 private fun isHeaderName(name: String): Boolean = name.isNotEmpty() && name.length <= MAX_WEBVIEW_INTERCEPT_HEADER_NAME_CHARS && name.all(::isHeaderTokenChar)
 
 private fun isHeaderTokenChar(c: Char): Boolean = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' ||
@@ -118,7 +121,8 @@ public fun boundedInterceptedRequests(
             }
             bodyBudget -= body.length
         }
-        out += InterceptedRequest(url, method, headers, status, body, truncated)
+        val responseHeaders = if (captureResponseBody) sanitizeWebViewResponseHeaders(raw.responseHeaders) else emptyMap()
+        out += InterceptedRequest(url, method, headers, status, body, truncated, responseHeaders)
     }
     return out
 }
@@ -154,6 +158,7 @@ public fun mergeInterceptedRequests(
                 responseStatus = s.responseStatus,
                 responseBody = s.responseBody,
                 responseBodyTruncated = s.responseBodyTruncated,
+                responseHeaders = s.responseHeaders,
             )
             upgraded[index] = merged
             if (!preferScript) out += merged

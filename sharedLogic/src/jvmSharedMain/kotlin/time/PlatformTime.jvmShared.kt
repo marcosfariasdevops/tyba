@@ -19,10 +19,12 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
+import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.time.Instant
 import java.time.LocalDate as JavaLocalDate
@@ -42,6 +44,35 @@ public actual fun localizedDateTime(at: Instant, zone: TimeZone, dateLength: Tex
 public actual fun localizedInteger(n: Int): String = NumberFormat.getIntegerInstance().format(n)
 
 public actual fun localizedMonthYear(date: LocalDate): String = DateTimeFormatter.ofPattern("LLLL yyyy").format(date.toJavaLocalDate())
+
+public actual fun localizedMonthDay(date: LocalDate): String {
+    val locale = Locale.getDefault()
+    val medium = DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.MEDIUM, null, IsoChronology.INSTANCE, locale)
+    return DateTimeFormatter.ofPattern(withoutYear(medium), locale).format(date.toJavaLocalDate())
+}
+
+/** The date [pattern] without its year and what joins the year to the rest: "d 'de' MMM 'de' y" is "d 'de' MMM". */
+internal fun withoutYear(pattern: String): String {
+    var quoted = false
+    // why: a quoted word is text, whatever letters it has
+    val fields = pattern.indices.filter { i ->
+        if (pattern[i] == '\'') quoted = !quoted
+        !quoted && pattern[i].isAsciiLetter()
+    }
+    val years = fields.filter { pattern[it] == 'y' || pattern[it] == 'u' }
+    val year = years.firstOrNull() ?: return pattern
+    val before = fields.lastOrNull { it < year }
+    val after = fields.firstOrNull { it > years.last() }
+    return when {
+        before == null -> pattern.substring(after ?: return pattern)
+        after == null -> pattern.substring(0, before + 1)
+        else -> pattern.substring(0, before + 1) + pattern.substring(years.last() + 1)
+    }
+}
+
+private fun Char.isAsciiLetter() = this in 'a'..'z' || this in 'A'..'Z'
+
+public actual fun firstDayOfWeek(): DayOfWeek = DayOfWeek(WeekFields.of(Locale.getDefault()).firstDayOfWeek.value)
 
 public actual fun shortDayName(day: DayOfWeek): String = java.time.DayOfWeek.of(day.isoDayNumber).getDisplayName(TextStyle.SHORT, Locale.getDefault())
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -90,6 +91,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramContent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramStep
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
@@ -131,6 +134,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
+import io.gitlab.marcosfariasdev.tyba.sharedui.fixtureOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.testMediaLinkViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunEvents
@@ -188,8 +192,10 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
 import io.gitlab.marcosfariasdev.tyba.testing.publish
+import io.gitlab.marcosfariasdev.tyba.testing.upcomingShowcase
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
@@ -529,6 +535,36 @@ class ScreenshotTest {
         clickTag("feed-inbox-more-publisher/fake-tube/hl-weekly")
     }
 
+    /** Upcoming's list: the days ahead with the release picked beside them, or on a sheet. */
+    private suspend fun seedUpcoming(graph: TestGraph, thumbs: Thumbs) = fixtureOf(graph).seed(upcomingShowcase(thumbs, NOW))
+
+    @Test fun upcomingList() = everyClass("upcoming-list", ::seedUpcoming) {
+        clickTag("feed-mode-upcoming")
+        waitForTag("upcoming-agenda")
+    }
+
+    @Test fun upcomingMonth() = everyClass("upcoming-month", ::seedUpcoming) {
+        clickTag("feed-mode-upcoming")
+        clickTag("upcoming-view-month")
+        waitForTag("upcoming-legend")
+    }
+
+    // why: the wide pane has the details in the list's own shot
+    @Test fun upcomingDetails() = listOf(false, true).forEach { dark ->
+        shot(Width.COMPACT, dark, "upcoming-details", ::seedUpcoming) {
+            clickTag("feed-mode-upcoming")
+            clickTag("upcoming-expected-fake-tube/up-late/${localDateOf(NOW, systemTimeZone())}")
+            waitForTag("upcoming-why")
+        }
+    }
+
+    @Test fun upcomingFilters() = everyClass("upcoming-filters", ::seedUpcoming) {
+        clickTag("feed-mode-upcoming")
+        waitForTag("upcoming-agenda")
+        clickTag("upcoming-filter-action")
+        waitForTag("upcoming-filter-daily")
+    }
+
     @Test fun feedInboxEmpty() = everyClass("feed-inbox-empty") { clickTag("feed-mode-inbox") }
 
     @Test fun feedFilterEditor() = everyClass("feed-filter-editor") {
@@ -594,6 +630,13 @@ class ScreenshotTest {
         onNode(hasTestTag("tracked-card") and hasContentDescription(title)).performScrollTo().performClick()
         // why: the pointer stays where the card was, over one of the page's tiles, and whether that shows as hovered differs between runs
         parkPointer()
+        waitForIdle()
+    }
+
+    // why: the line of the next release comes after the page and moves the rows under it, so a press that starts before it misses
+    private fun ComposeUiTest.openFollowedWork(title: String) {
+        openWork(title)
+        waitForTag("next-release")
         waitForIdle()
     }
 
@@ -928,10 +971,11 @@ class ScreenshotTest {
     }
 
     // why: a phone's page starts with the header, so the entries below it are not composed until the page scrolls to them
+    private val seriesPage = hasScrollToNodeAction() and (hasAnyDescendant(hasTestTag("detail-header")) or hasAnyDescendant(hasTestTag("volume-shelf")))
+
     private fun ComposeUiTest.scrollPageTo(m: SemanticsMatcher) {
-        val page = hasScrollToNodeAction() and (hasAnyDescendant(hasTestTag("detail-header")) or hasAnyDescendant(hasTestTag("volume-shelf")))
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(page).fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(page).onFirst().performScrollToNode(m)
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(seriesPage).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(seriesPage).onFirst().performScrollToNode(m)
         waitForIdle()
     }
 
@@ -942,7 +986,7 @@ class ScreenshotTest {
     }
 
     /** A comic page: what to continue, the shelf of volumes and the chosen one's chapters, read, part read and new. */
-    @Test fun seriesVolumes() = everyClass("series-volumes", ::seedLongComic) { openWork("The Lighthouse Ledger") }
+    @Test fun seriesVolumes() = everyClass("series-volumes", ::seedLongComic) { openFollowedWork("The Lighthouse Ledger") }
 
     /** A show whose seasons have no art of their own: each is the poster over its name, above the episodes of the one being watched. */
     @Test fun seriesSeasons() = everyClass("series-seasons", { graph, thumbs -> seedShow(graph, thumbs, art = false) }) { openWork("The Tidewatch Tapes") }
@@ -952,7 +996,7 @@ class ScreenshotTest {
 
     /** A work of two sources: each entry once with the source it plays from, the chips that list one alone, and the sources with the comic of it in the pane. */
     @Test fun workPage() = everyClass("work-page", ::seedWork) {
-        openWork("The Tidewatch Tapes")
+        openFollowedWork("The Tidewatch Tapes")
         waitForSources()
         // why: the episode that comes under where the card was would show as hovered
         parkPointer()
@@ -960,7 +1004,7 @@ class ScreenshotTest {
 
     /** The sources of a work: a sheet on a narrow page, the pane's section beside the contents; the menu of the second is open. */
     @Test fun workSources() = everyClass("work-sources", ::seedWork) {
-        openWork("The Tidewatch Tapes")
+        openFollowedWork("The Tidewatch Tapes")
         waitForSources()
         if (onAllNodesWithTag("detail-sources-chip").fetchSemanticsNodes().isNotEmpty()) clickTag("detail-sources-chip")
         onNode(hasContentDescription("Options for Pier Archive")).performClick()
@@ -969,7 +1013,7 @@ class ScreenshotTest {
 
     /** Where to watch an episode that both sources have. */
     @Test fun workWatchIn() = everyClass("work-watch-in", ::seedWork) {
-        openWork("The Tidewatch Tapes")
+        openFollowedWork("The Tidewatch Tapes")
         waitForSources()
         val row = hasTestTag("episode") and hasContentDescription("Low water", substring = true) or (hasTestTag("episode-current") and hasContentDescription("Low water", substring = true))
         scrollPageTo(row)
@@ -979,7 +1023,7 @@ class ScreenshotTest {
 
     /** How the episodes of a source match those of the work, season by season. */
     @Test fun workMatch() = everyClass("work-match", ::seedWork) {
-        openWork("The Tidewatch Tapes")
+        openFollowedWork("The Tidewatch Tapes")
         waitForSources()
         if (onAllNodesWithTag("detail-sources-chip").fetchSemanticsNodes().isNotEmpty()) clickTag("detail-sources-chip")
         onNode(hasContentDescription("Options for Pier Archive")).performClick()
@@ -988,7 +1032,7 @@ class ScreenshotTest {
     }
 
     private fun ComposeUiTest.searchForSource() {
-        openWork("The Tidewatch Tapes")
+        openFollowedWork("The Tidewatch Tapes")
         waitForSources()
         if (onAllNodesWithTag("detail-sources-chip").fetchSemanticsNodes().isNotEmpty()) clickTag("detail-sources-chip")
         onNode(hasText("Add source")).performScrollTo().performClick()
@@ -1039,12 +1083,14 @@ class ScreenshotTest {
         val sources = hasTestTag("detail-sources-chip") or hasTestTag("detail-sources")
         waitUntil(timeoutMillis = 10_000) { onAllNodes(sources).fetchSemanticsNodes().isNotEmpty() }
         showTool(hasTestTag("source-filter"))
+        // why: on a phone the filter is below the screen, and the way to it takes the header and its sources chip off the page
+        onAllNodes(seriesPage).onFirst().performScrollToIndex(0)
         waitForIdle()
     }
 
     /** The search, filters and order over the chapters. */
     @Test fun seriesTools() = everyClass("series-tools", ::seedLongComic) {
-        openWork("The Lighthouse Ledger")
+        openFollowedWork("The Lighthouse Ledger")
         showTool(hasTestTag("volume-tools"))
         clickTag("volume-tools")
         scrollPageTo(hasTestTag("entry-unfinished"))
@@ -1053,7 +1099,7 @@ class ScreenshotTest {
 
     /** Picked chapters and the bar that acts on them. */
     @Test fun seriesSelection() = everyClass("series-selection", ::seedLongComic) {
-        openWork("The Lighthouse Ledger")
+        openFollowedWork("The Lighthouse Ledger")
         val row = hasContentDescription("The keeper's first night", substring = true)
         scrollPageTo(row)
         onNode(row).performTouchInput { longClick() }
@@ -1062,7 +1108,7 @@ class ScreenshotTest {
 
     /** The list a long shelf opens as. */
     @Test fun seriesVolumePicker() = everyClass("series-volume-picker", ::seedLongComic) {
-        openWork("The Lighthouse Ledger")
+        openFollowedWork("The Lighthouse Ledger")
         showTool(hasContentDescription("Volume options"))
         onNode(hasContentDescription("Volume options")).performClick()
         clickTag("volume-see-all")
@@ -1126,7 +1172,7 @@ class ScreenshotTest {
     @Test fun seriesAbout() = listOf(Width.COMPACT, Width.MEDIUM).forEach { w ->
         listOf(false, true).forEach { dark ->
             shot(w, dark, "series-about", ::seedLongComic, if (w == Width.MEDIUM) 700 else w.dp) {
-                openWork("The Lighthouse Ledger")
+                openFollowedWork("The Lighthouse Ledger")
                 clickTag("detail-tab-about")
             }
         }
@@ -1342,7 +1388,17 @@ class ScreenshotTest {
 
     @Test fun browse() = every("browse") { open(s(Res.string.nav_browse)) }
 
-    @Test fun subscriptions() = every("subscriptions") { open(s(CoreRes.string.nav_subscriptions), description = true) }
+    @Test fun subscriptions() = every("subscriptions") {
+        val label = s(CoreRes.string.nav_subscriptions)
+        val more = s(CoreRes.string.common_more_options)
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasContentDescription(more)).fetchSemanticsNodes().isNotEmpty() }
+        // why: a narrow Feed keeps Subscriptions in its overflow
+        val inBar = onAllNodes(hasContentDescription(label) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+        if (!inBar) open(more, description = true)
+        open(label, description = inBar)
+        // why: the pointer that picked the menu's row would hover the chip under it
+        parkPointer()
+    }
 
     @Test fun settings() = every("settings") { open(s(CoreRes.string.nav_settings)) }
 

@@ -191,6 +191,10 @@ public interface InboxDao {
     @Query("DELETE FROM inbox_events WHERE subSource = :subSource AND subCreatorId = :subCreatorId AND ackAtMillis IS NULL")
     public suspend fun deletePending(subSource: String, subCreatorId: String)
 
+    /** Deletes the pending events of these items, whichever follow they came from. */
+    @Query("DELETE FROM inbox_events WHERE source = :source AND itemId IN (:itemIds) AND ackAtMillis IS NULL")
+    public suspend fun deletePendingItems(source: String, itemIds: List<String>)
+
     /**
      * The parts of the pending groups with counts and event-time ranges, computed in SQL; only current follow generations count. A part has
      * one source and rating, so the content gate decides on whole parts and no read goes through every event. With [perEntry] each part is

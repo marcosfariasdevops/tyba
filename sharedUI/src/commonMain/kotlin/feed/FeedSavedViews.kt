@@ -18,6 +18,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toViewFacets
 /** The facet of a view that shows one channel of Recent, whose id is "source/creatorId". */
 internal const val CHANNEL_FACET: String = "CHANNEL"
 
+// why: Upcoming narrows by facets of its own, so no view is saved there or opens it
+private val savedModes = listOf(FeedMode.RECENT, FeedMode.INBOX)
+
 private val feedFacets = setOf(FacetKind.MEDIA.name, GROUP_FACET, FacetKind.SOURCE.name, FacetKind.SOURCE_CATEGORY.name, FacetKind.FREQUENCY.name, CHANNEL_FACET)
 
 /** What this device has for a Feed view to pick: the groups and categories of [choices], the [subscriptions] and the [installed] sources, each null while it is not known. */
@@ -48,7 +51,7 @@ internal class FeedPlace(private val choices: ScopeChoices? = null, private val 
 private fun ViewQuery.pickable(): Boolean {
     fun List<ViewFacet>.keys() = mapTo(HashSet()) { Triple(it.kind, it.id, it.excluded) }
     val picked = facets.picks().toFacetSelection().toViewFacets() + listOfNotNull(facets.channel()?.let { ViewFacet(CHANNEL_FACET, it) })
-    return (mode == null || FeedMode.entries.any { it.name == mode }) && picked.keys() == facets.filter { it.kind in feedFacets }.keys()
+    return (mode == null || savedModes.any { it.name == mode }) && picked.keys() == facets.filter { it.kind in feedFacets }.keys()
 }
 
 /** The scope's picks these facets hold. */
@@ -70,4 +73,4 @@ internal data class FeedShown(val mode: FeedMode, val picks: FeedFilter, val cha
 internal fun ViewQuery.shown(hides: Boolean): FeedShown = FeedShown(feedMode(), facets.picks(), facets.channel(), hideFinished ?: hides, text)
 
 /** The tab this query is of; Recent for one that names none. */
-internal fun ViewQuery.feedMode(): FeedMode = FeedMode.entries.firstOrNull { it.name == mode } ?: FeedMode.RECENT
+internal fun ViewQuery.feedMode(): FeedMode = savedModes.firstOrNull { it.name == mode } ?: FeedMode.RECENT

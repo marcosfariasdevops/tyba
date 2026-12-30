@@ -216,7 +216,7 @@ private fun ReaderChapterScreen(
         onDispose { windowMode.setReaderOrientation(null) }
     }
     val events = remember(viewModel) {
-        ChapterEvents(viewModel::retry, viewModel::toggleBookmark, viewModel::seen, viewModel::leave, viewModel::pagesOf, viewModel::lookPrevious, viewModel::lookNext, viewModel::chapters, viewModel::resetToDefaults, viewModel.info)
+        ChapterEvents(viewModel::retry, viewModel::renewPages, viewModel::toggleBookmark, viewModel::seen, viewModel::leave, viewModel::pagesOf, viewModel::lookPrevious, viewModel::lookNext, viewModel::chapters, viewModel::resetToDefaults, viewModel.info)
     }
     // why: docs/ui.md overlays; the reader is edge to edge, so the bars keep clear of the system bars themselves
     Surface(Modifier.fillMaxSize(), color = surface, contentColor = content) {
@@ -250,6 +250,7 @@ private fun readerParameters(open: ReaderOpen): ParametersDefinition = { paramet
 /** What the reader asks of its [ReaderViewModel], as plain functions, so no composable below the destination holds the ViewModel. */
 private class ChapterEvents(
     val retry: () -> Unit,
+    val renewPages: suspend () -> Unit,
     val bookmark: (page: Int) -> Unit,
     val seen: (page: Int) -> Unit,
     val leave: (page: Int) -> Unit,
@@ -439,7 +440,8 @@ private fun Pages(
     val context = LocalPlatformContext.current
     val loader = remember(context) { SingletonImageLoader.get(context) }
     val scope = rememberCoroutineScope()
-    val sizes = remember(pages) {
+    // why: keyed on the chapter and not on [pages], whose addresses change when they are asked again while the sizes hold
+    val sizes = remember(chapter.source, chapter.itemId, count) {
         mutableStateListOf<PageSize?>().apply {
             pages.images.forEach { add(it.layoutSize()) }
         }
@@ -460,7 +462,7 @@ private fun Pages(
     val fullscreen = rememberReaderPref(prefs, ReaderFullscreenPref, chapter)
     val volumeKeys = rememberReaderPref(prefs, VolumeKeysPref, chapter).value
     // why: what a request found of a page's borders; it lands from a Coil thread, so the layout is drawn again once it is known
-    val cropped = remember(pages) { mutableStateMapOf<Int, PageSize>() }
+    val cropped = remember(chapter.source, chapter.itemId, count) { mutableStateMapOf<Int, PageSize>() }
     val scanned = { i: Int, scan: PageScan ->
         if (sizes.getOrNull(i) == null) sizes[i] = scan.original
         cropped[i] = scan.cropped
@@ -590,7 +592,7 @@ private fun Pages(
             CropAxes.ALL
         }
         val shown = if (axes == null) known else known.mapIndexed { i, size -> cropped[i] ?: size }
-        val drawing = remember(axes, grayscale, invert, watch) { PageDrawing(axes, pageColorFilter(grayscale, invert), watch, scanned) }
+        val drawing = remember(axes, grayscale, invert, watch) { PageDrawing(axes, pageColorFilter(grayscale, invert), watch, events.renewPages, scanned) }
         val onMenu = { target: PageMenuTarget -> if (actionsNow.isNotEmpty()) menu = target }
         val colPx = columnPx(maxWidth)
         val column = remember(known, colPx) { columnLayout(known, colPx) }
@@ -639,7 +641,7 @@ private fun Pages(
             moves.turn = { d -> if (d > 0 && atEnd && canOpen) openNext() else scope.launch { list.animateScrollBy(viewport * d) } }
             slider = page
             sliderMax = count - 1
-            LaunchedEffect(list, column, shown, drawing, colPx, imagesBlocked) {
+            LaunchedEffect(list, pages, column, shown, drawing, colPx, imagesBlocked) {
                 if (imagesBlocked) return@LaunchedEffect
                 snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull { it.index >= LEAD }?.index?.minus(LEAD) ?: 0 }.collect { last ->
                     columnPreloads(context, pages, column, last, shown, drawing, colPx, chapter.source).forEach { loader.preload(it) }
@@ -699,7 +701,7 @@ private fun Pages(
                     scope.launch { watchNow.movePaged(pager, layoutNow, target, animate = true) }
                 }
             }
-            LaunchedEffect(pager, layout, shown, drawing, rtl, fit, imagesBlocked) {
+            LaunchedEffect(pager, pages, layout, shown, drawing, rtl, fit, imagesBlocked) {
                 if (imagesBlocked) return@LaunchedEffect
                 // why: the pager's measured page, not the outer constraints, is the size the drawn request resolves to; nothing is preloaded before it is measured
                 snapshotFlow { (pager.settledPage - LEAD) to pager.pageViewport() }.collect { (settled, viewport) ->

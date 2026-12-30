@@ -77,6 +77,7 @@
     <string name="feed_empty_comics">Nenhum capítulo novo.</string>
     <string name="feed_mode_recent">Recentes</string>
     <string name="feed_mode_inbox">Pendentes</string>
+    <string name="feed_mode_upcoming">Próximos</string>
     <plurals name="feed_inbox_pending">
         <item quantity="one">Pendentes, %1$d grupo pendente</item>
         <item quantity="other">Pendentes, %1$d grupos pendentes</item>

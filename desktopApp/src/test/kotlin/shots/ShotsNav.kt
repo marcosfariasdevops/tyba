@@ -75,9 +75,14 @@ internal fun ComposeUiTest.scrollToText(t: String) {
     check(scrolled) { "no scrollable holds \"$t\"" }
 }
 
-/** Subscriptions opens from the Feed's top bar (#9): an icon on a phone, a labelled button on wider layouts. */
+/** Subscriptions opens from the Feed's top bar (#9): from its overflow on a phone, a button on wider layouts. */
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.openSubscriptions() = tap((hasText("Subscriptions") or hasContentDescription("Subscriptions")) and hasClickAction(), false)
+internal fun ComposeUiTest.openSubscriptions() {
+    val button = (hasText("Subscriptions") or hasContentDescription("Subscriptions")) and hasClickAction()
+    waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("More options")).fetchSemanticsNodes().isNotEmpty() }
+    if (onAllNodes(button).fetchSemanticsNodes().isEmpty()) clickDesc("More options")
+    tap(button, false)
+}
 
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.openGroups() {

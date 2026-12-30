@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewRules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.formatSetCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewExtractPageScript
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewPageReadyScript
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewScriptStateKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.goOnlyThrough
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -78,7 +79,7 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
     suspend fun loaded(): Unit = delegate.loaded.await()
 
     suspend fun waitFor(selector: String) {
-        val script = "String(Boolean(document.querySelector(${Json.encodeToString(selector)})))"
+        val script = "String(${webViewPageReadyScript(selector)})"
         while (evaluate(script) != "true") delay(POLL_MILLIS)
     }
 
@@ -117,8 +118,8 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
     }
 
     companion object {
-        /** Opens a page with [cookies] in it and [startScript] before any script of its own; nothing is asked for until [start]. */
-        suspend fun open(policy: WebViewPolicy, proxy: WebViewProxy, cookies: List<WebViewCookie>, startScript: String? = null): WebPage {
+        /** Opens a page with [cookies] in it and [startScripts] before any script of its own; nothing is asked for until [start]. */
+        suspend fun open(policy: WebViewPolicy, proxy: WebViewProxy, cookies: List<WebViewCookie>, startScripts: List<String> = emptyList()): WebPage {
             val rules = WebViewRules(policy)
             val store = WKWebsiteDataStore.nonPersistentDataStore()
             val route = PageRoute(store, proxy)
@@ -128,8 +129,8 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
             configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
             configuration.preferences.fraudulentWebsiteWarningEnabled = false
             configuration.preferences.leaveOutWhatPassesTheProxy()
-            if (startScript != null) {
-                configuration.userContentController.addUserScript(WKUserScript(startScript, WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart, forMainFrameOnly = false))
+            for (script in startScripts) {
+                configuration.userContentController.addUserScript(WKUserScript(script, WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart, forMainFrameOnly = false))
             }
             for (cookie in cookies.filter(policy::isCookieAllowed).mapNotNull(::httpCookie)) {
                 suspendCancellableCoroutine { answer -> store.httpCookieStore.setCookie(cookie) { answer.resume(Unit) } }
