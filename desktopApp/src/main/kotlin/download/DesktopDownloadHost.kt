@@ -86,7 +86,7 @@ class DesktopDownloadHost(
         }
     }
 
-    /** Runs [cmd], which connects through [proxy] when it is set, feeding stdout lines to [onLine] and the end of stderr to [onErrors]; returns stdout. Cancelling kills the process. */
+    /** Runs [cmd], which connects through [proxy] when it is set, feeding stdout lines to [onLine] and stderr to [onErrors]; returns stdout. Cancelling kills the process. */
     private suspend fun run(cmd: String, args: List<String>, proxy: String? = null, onErrors: (String) -> Unit = {}, onLine: (String) -> Unit = {}): String = withContext(ioDispatcher) {
         val p = ProcessBuilder(listOf(cmd) + args).apply { proxy?.let { environment().throughProxy(it) } }.start()
         try {
@@ -100,7 +100,7 @@ class DesktopDownloadHost(
                         if (p.isAlive) p.destroyForcibly()
                     }
                 }
-                val err = async { p.errorStream.bufferedReader().readText().takeLast(2000) }
+                val err = async { p.errorStream.bufferedReader().readText() }
                 val sb = StringBuilder()
                 p.inputStream.bufferedReader().forEachLine {
                     sb.appendLine(it)
@@ -108,9 +108,10 @@ class DesktopDownloadHost(
                 }
                 val code = p.waitFor()
                 killer.cancel()
-                val tail = err.await()
-                onErrors(tail)
-                if (code != 0) throw IOException("$cmd exited $code: $tail")
+                val errors = err.await()
+                onErrors(errors)
+                // why: the row keeps the message, and only its end says why
+                if (code != 0) throw IOException("$cmd exited $code: ${errors.takeLast(2000)}")
                 sb.toString()
             }
         } catch (e: IOException) {
