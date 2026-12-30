@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.goOnlyThrough
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -119,7 +120,7 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
 
     companion object {
         /** Opens a page with [cookies] in it and [startScripts] before any script of its own; nothing is asked for until [start]. */
-        suspend fun open(policy: WebViewPolicy, proxy: WebViewProxy, defaultDispatcher: CoroutineDispatcher, cookies: List<WebViewCookie>, startScripts: List<String> = emptyList()): WebPage {
+        suspend fun open(policy: WebViewPolicy, proxy: WebViewProxy, cookies: List<WebViewCookie>, startScripts: List<String> = emptyList(), defaultDispatcher: CoroutineDispatcher = Dispatchers.Default): WebPage {
             val rules = WebViewRules(policy)
             val store = WKWebsiteDataStore.nonPersistentDataStore()
             val route = PageRoute(store, proxy)

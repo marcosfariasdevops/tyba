@@ -40,7 +40,7 @@ internal class IosWebViewBackend(
     override suspend fun loadHeadless(policy: WebViewPolicy, proxy: WebViewProxy, request: WebViewRequest, cookies: List<WebViewCookie>, storageDir: Path): WebViewLoadOutcome = withContext(mainDispatcher) {
         val hook = if (request.intercept.isEmpty()) null else webViewInterceptHookScript(policy.domains, policy.exactHosts, request.intercept, request.captureResponseBody)
         val initScript = request.initScript?.takeIf { it.isNotBlank() }?.let(::webViewInitScript)
-        val page = WebPage.open(policy, proxy, defaultDispatcher, cookies, listOfNotNull(hook, initScript))
+        val page = WebPage.open(policy, proxy, cookies, listOfNotNull(hook, initScript), defaultDispatcher)
         try {
             page.hideUnderTheApp()
             page.start(request.url, sanitizeWebViewRequestHeaders(request.headers))
@@ -64,7 +64,7 @@ internal class IosWebViewBackend(
     }
 
     override suspend fun openInteractive(policy: WebViewPolicy, proxy: WebViewProxy, url: String, title: String, cookies: List<WebViewCookie>, storageDir: Path): WebViewSessionSnapshot = withContext(mainDispatcher) {
-        val page = WebPage.open(policy, proxy, defaultDispatcher, cookies)
+        val page = WebPage.open(policy, proxy, cookies, defaultDispatcher = defaultDispatcher)
         try {
             page.start(url)
             val done = BrowserScreen(page, title).show()
