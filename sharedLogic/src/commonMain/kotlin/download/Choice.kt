@@ -96,7 +96,7 @@ public data class SubtitleChoice(val keep: SubtitleKeep, val languages: List<Str
 public fun pickSubtitles(subtitles: List<Subtitle>, choice: SubtitleChoice): List<Subtitle> {
     if (choice.keep == SubtitleKeep.ALL) return subtitles
     val byLanguage = subtitles.groupBy { primary(it.language) }
-    val kept = byLanguage.mapValues { (_, list) -> list.filterNot { it.auto }.ifEmpty { list.take(1) } }
+    val kept = byLanguage.mapValues { (_, list) -> list.filterNot { it.auto }.ifEmpty { list } }
     val original = primary(choice.original ?: subtitles.sortedBy { it.auto }.firstOrNull()?.language)
     val picked = choice.languages.map { primary(it) }.filter { it in kept }
     val wanted = when {
