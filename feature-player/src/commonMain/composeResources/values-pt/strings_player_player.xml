@@ -127,4 +127,11 @@
     </plurals>
     <string name="player_subtitle_in_use">%1$s · %2$s em uso</string>
     <string name="player_subtitle_numbered">Legenda %1$d</string>
+    <string name="player_ai_from">%1$s, do %2$s</string>
+    <string name="player_ai_ahead">%1$d min à frente</string>
+    <string name="player_ai_running">traduzindo</string>
+    <string name="player_ai_source">Da fonte</string>
+    <string name="player_ai_unread">Não foi possível ler as legendas da fonte</string>
+    <string name="player_ai_with">Traduzir com</string>
+    <string name="player_ai_nobody">Ninguém</string>
 </resources>

@@ -141,7 +141,7 @@ private fun OpenHitPage(options: Boolean) {
     val focus = LocalSettingFocus.current
     DisposableEffect(focus.target, options) {
         val holder = when (focus.target) {
-            Setting.aiTitles, Setting.aiDescriptions -> AiPage.OPTIONS.takeIf { options }
+            Setting.aiTitles, Setting.aiDescriptions, Setting.aiComments, Setting.aiSubtitles -> AiPage.OPTIONS.takeIf { options }
             Setting.aiDailyLimit, Setting.aiMaxLength, Setting.aiMetered -> AiPage.USAGE
             else -> null
         }

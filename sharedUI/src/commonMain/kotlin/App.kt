@@ -96,6 +96,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseHomePage
@@ -227,6 +228,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunFlow
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.FirstRunViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.SourceApprovals
 import io.gitlab.marcosfariasdev.tyba.sharedui.onboarding.SourcesViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalSubtitleTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreen
@@ -243,6 +245,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.HistoryLinks
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.KindOfTextScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerKeyScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TranslationHistoryScreen
@@ -670,7 +673,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val branding = remember(shell, deArrow) { shell.branding(deArrow) }
                     val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalSfwSwitch provides SfwSwitch(SfwToggle(sfwModeOffered(gate.max), gate.sfwMode), shell::setSfwMode), LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalMetadataTranslator provides translator.takeIf { translates }, LocalPlayingNow provides playingNow, LocalHints provides hints) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalSfwSwitch provides SfwSwitch(SfwToggle(sfwModeOffered(gate.max), gate.sfwMode), shell::setSfwMode), LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalMetadataTranslator provides translator.takeIf { translates }, LocalPlayingNow provides playingNow, LocalHints provides hints, LocalSubtitleTranslator provides { onDismiss -> KindOfTextScreen(TranslatedField.SUBTITLE, onDismiss) }) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         // why: in place of the pages rather than over them, so neither the keyboard nor a screen reader reaches what it covers; their saved state is held above
                         if (introOpen) {

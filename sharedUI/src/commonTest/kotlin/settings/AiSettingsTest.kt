@@ -42,6 +42,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderSave
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DEVICE_PROVIDER
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceFiles
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceSpeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceSpeedState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.FakeDeviceSpeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.OnDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.sourceAiPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -60,6 +66,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** docs/ui.md, Settings › Artificial intelligence: what the page says while AI is off, before there is a provider and after, and the pages it opens. */
 @OptIn(ExperimentalTestApi::class)
@@ -105,7 +113,7 @@ class AiSettingsTest : UiTest() {
         it.koin.loadModules(listOf(module { single<TranslationProviders> { FakeTranslationProviders(listOf(service)) } }))
     }
 
-    private suspend fun TestGraph.translated() = db.translationHistory().insert(
+    private suspend fun TestGraph.translated() = db.translationHistory().put(
         TranslationHistory("t1", "s", "v", "item", "title", "Low water", "Low water", "en", "pt-BR", 1_600_000_000_000, "Home server", "m1", null, null, "Maré baixa", "p1"),
     )
 
@@ -171,7 +179,7 @@ class AiSettingsTest : UiTest() {
         show(graph())
         waitFor("Home server")
         listOf(
-            "What to translate" to "Titles: automatic · Descriptions: on demand",
+            "What to translate" to "Titles: automatic · Descriptions: on demand · Comments: off · Subtitles: off",
             "Languages" to "You read Portuguese. The rest goes to Portuguese (Brazil)",
             "Translation history" to "Nothing translated yet",
             "Usage and limits" to "0 of 200 requests today",
@@ -186,7 +194,7 @@ class AiSettingsTest : UiTest() {
         TranslatedField.entries.associate { field -> field.id to listOfNotNull(providers.firstOrNull { field in it.translates }?.name, prefs.prefValue(field.mode)).joinToString(" ") }
     }
 
-    private fun ComposeUiTest.wait(graph: TestGraph, titles: String, descriptions: String) = waitUntil(timeoutMillis = 5_000) { graph.choices() == mapOf("title" to titles, "description" to descriptions) }
+    private fun ComposeUiTest.wait(graph: TestGraph, titles: String, descriptions: String, others: String = "off") = waitUntil(timeoutMillis = 5_000) { graph.choices() == mapOf("title" to titles, "description" to descriptions, "comment" to others, "subtitle" to others) }
 
     private fun ComposeUiTest.tile(id: String) = onNodeWithTag("ai-choose-$id")
 
@@ -197,7 +205,9 @@ class AiSettingsTest : UiTest() {
         waitFor("What to translate")
         open("What to translate")
         waitFor("AI translates only what it does not offer in Portuguese (Brazil).")
-        listOf("Comments", "Subtitles", "Books").forEach { absent(it) }
+        // the ones that came later start with nobody
+        listOf("Comments", "Subtitles").forEach { onNode(hasText(it) and hasText("Off")).assertExists() }
+        absent("Books")
         onNode(hasText("Titles") and hasText("Home server · Automatic")).performClick()
         waitForIdle()
         onNode(hasText("Spare") and hasText("127.0.0.2 · m2")).assertIsNotSelected()
@@ -230,9 +240,9 @@ class AiSettingsTest : UiTest() {
         tile(spare).performClick()
         waitForIdle()
         answer("On demand")
-        assertEquals(mapOf("title" to "Home server auto", "description" to "Home server manual"), graph.choices())
+        wait(graph, "Home server auto", "Home server manual")
         answer("Apply to everything")
-        wait(graph, "Spare manual", "Spare manual")
+        wait(graph, "Spare manual", "Spare manual", "Spare manual")
         waitUntilDoesNotExist(hasText("Apply to everything"), 5_000)
     }
 
@@ -256,7 +266,7 @@ class AiSettingsTest : UiTest() {
         waitForIdle()
         answer("Allow")
         waitUntil { providers.saved.value.last() == service.copy(allowedAtMillis = 7, translates = setOf(TranslatedField.DESCRIPTION)) }
-        assertEquals(setOf(TranslatedField.TITLE), providers.saved.value.first().translates)
+        assertEquals(TranslatedField.entries.toSet() - TranslatedField.DESCRIPTION, providers.saved.value.first().translates)
     }
 
     @Test fun everythingGoesToAnOutsideServiceOnlyWithThePermission() = runComposeUiTest(390, 1200) {
@@ -279,6 +289,47 @@ class AiSettingsTest : UiTest() {
         waitUntil { providers.saved.value.single() == service.copy(allowedAtMillis = 7, translates = TranslatedField.entries.toSet()) }
     }
 
+    @Test fun thisDeviceIsTestedForSubtitlesBeforeItIsChosen() = runComposeUiTest(390, 1200) {
+        val graph = translating()
+        val here = SavedProvider(DEVICE_PROVIDER, "This device", "", "TinyTranslate", translates = setOf(TranslatedField.TITLE), device = OnDevice("pt-BR", DeviceFiles.READY))
+        val providers = FakeTranslationProviders(listOf(here))
+        val speed = FakeDeviceSpeed()
+        graph.koin.loadModules(
+            listOf(
+                module {
+                    single<TranslationProviders> { providers }
+                    single<DeviceSpeed> { speed }
+                },
+            ),
+        )
+        show(graph)
+        waitFor("What to translate")
+        open("What to translate")
+        waitFor("Each kind of text")
+        open("Comments")
+        waitForIdle()
+        onNode(hasText("This device") and hasText("Text never leaves this device")).assertExists()
+        absent("Test this device")
+        onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)).performSemanticsAction(SemanticsActions.Dismiss)
+        waitForIdle()
+        open("Subtitles")
+        waitForIdle()
+        onNode(hasText("This device") and hasText("Not tested on this device yet")).assertExists()
+        answer("Test this device")
+        onNodeWithTag("ai-test-device").assertIsNotEnabled()
+        waitFor("Testing this device")
+        speed.state.value = DeviceSpeedState(failed = true)
+        waitFor("The test did not finish")
+        onNodeWithTag("ai-test-device").assertIsEnabled()
+        listOf(6.4.seconds to "about 6 s", 21.seconds to "about 20 s", 89.seconds to "about 90 s", 4.minutes to "about 4 min").forEach { (time, words) ->
+            speed.state.value = DeviceSpeedState(time)
+            waitFor("Tested: an episode takes $words")
+        }
+        onNodeWithTag("ai-test-device").assertDoesNotExist()
+        tile(DEVICE_PROVIDER).performClick()
+        waitUntil { providers.automatics[TranslatedField.SUBTITLE] == false }
+    }
+
     @Test fun eachProviderThatTranslatesHasARowOfItsOwn() = runComposeUiTest(390, 1400) {
         val graph = translating()
         val home = SavedProvider("h", "Home server", "http://127.0.0.1:11434/v1", "m1", translates = setOf(TranslatedField.TITLE), health = ProviderHealth(ProviderProblem.UNREACHABLE, 0))
@@ -296,7 +347,7 @@ class AiSettingsTest : UiTest() {
         // a server may still be asked for the rules of a list
         providers.saved.update { all -> all.map { it.copy(assists = it.id == "p") } }
         waitUntilAtLeastOneExists(hasText("Privacy and saved text") and hasText("Text goes to example.org"), 5_000)
-        onNode(hasText("What to translate") and hasText("Titles: off · Descriptions: off")).assertExists()
+        onNode(hasText("What to translate") and hasText("Titles: off · Descriptions: off · Comments: off · Subtitles: off")).assertExists()
     }
 
     @Test fun aSourceGetsAChoiceOfItsOwn() = runComposeUiTest(390, 1200) {

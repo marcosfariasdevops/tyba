@@ -576,9 +576,19 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
     // why: ExoPlayer takes a subtitle only with a new source, which would stop the sound and fill its buffer again; a reload has the track in its source
     override fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>) {
         if (exo.mediaItemCount == 0) return
-        added += AddedCaptions(Track("added:${added.size}", track.label, track.language), lines)
+        added += AddedCaptions(Track(addedId(track), track.label, track.language), lines)
         publish()
     }
+
+    override fun updateSubtitles(track: Subtitle, lines: List<TranscriptCue>) {
+        val id = addedId(track)
+        added = added.map { if (it.track.id == id) AddedCaptions(it.track, lines) else it }
+        if (shownAdded?.track?.id != id) return
+        shownAdded = added.first { it.track.id == id }
+        drawAdded()
+    }
+
+    private fun addedId(track: Subtitle) = "added:${track.url}"
 
     private fun dropAdded() {
         added = emptyList()

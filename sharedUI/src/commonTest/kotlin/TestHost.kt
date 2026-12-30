@@ -86,6 +86,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistori
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceSpeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
@@ -382,6 +383,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.db.textVariants() }
     single { graph.db }
     single<TranslationProviders> { graph.get() }
+    single<DeviceSpeed> { graph.get() }
     single<DeviceLanguages> { graph.get() }
     single<TranslationHistories> { graph.get() }
     single<TranslationUsage> { graph.get() }

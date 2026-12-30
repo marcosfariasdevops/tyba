@@ -72,7 +72,7 @@ class TranslatorChoiceTest {
         graph.save(home.copy(name = "Third"))
         assertEquals(emptyMap(), graph.chosen())
         graph.providers.choose(ids.first)
-        assertEquals(mapOf("Home" to setOf(TITLE, DESCRIPTION)), graph.chosen())
+        assertEquals(mapOf("Home" to TranslatedField.entries.toSet()), graph.chosen())
         graph.end()
     }
 
@@ -107,10 +107,10 @@ class TranslatorChoiceTest {
         val id = graph.save(spare)
         graph.providers.choose(null, listOf(DESCRIPTION))
         graph.providers.choose(id, automatic = false)
-        assertEquals(mapOf("Spare" to setOf(TITLE, DESCRIPTION)), graph.chosen())
-        assertEquals(listOf("manual", "manual"), TranslatedField.entries.map { graph.prefs.prefValue(it.mode) })
+        assertEquals(mapOf("Spare" to TranslatedField.entries.toSet()), graph.chosen())
+        assertEquals(setOf("manual"), TranslatedField.entries.map { graph.prefs.prefValue(it.mode) }.toSet())
         graph.providers.choose("gone", automatic = true)
-        assertEquals(mapOf("Spare" to setOf(TITLE, DESCRIPTION)), graph.chosen())
+        assertEquals(mapOf("Spare" to TranslatedField.entries.toSet()), graph.chosen())
         assertEquals("manual", graph.prefs.prefValue(AiTitlesPref))
         graph.end()
     }

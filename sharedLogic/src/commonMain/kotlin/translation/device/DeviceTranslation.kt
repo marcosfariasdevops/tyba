@@ -60,6 +60,9 @@ internal class DeviceTranslation(models: Lazy<DeviceModels>, private val transla
 
     fun has(pair: ModelPair, holdings: DeviceHoldings): Boolean = models.files(pair).all { it.name in holdings.installed }
 
+    /** A language that can be translated to [target] with what [holdings] says is here, English if it is one. */
+    fun readyFor(target: String, holdings: DeviceHoldings): String? = (listOf("en") + models.languages.sorted()).firstOrNull { source -> pair(source, target)?.let { has(it, holdings) } == true }
+
     suspend fun translate(text: String, source: String, target: String): DeviceAnswer = turn.withLock {
         closing?.cancel()
         try {

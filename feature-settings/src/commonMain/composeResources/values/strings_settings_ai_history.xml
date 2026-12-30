@@ -8,6 +8,8 @@
     <string name="ai_history_delete_confirm">Delete this translation?</string>
     <string name="ai_history_delete_title_body">Its saved text goes too. The title shows in %1$s until it is translated again.</string>
     <string name="ai_history_delete_description_body">Its saved text goes too. The description shows in %1$s until it is translated again.</string>
+    <string name="ai_history_delete_comment_body">Its saved text goes too. The comment shows in %1$s until it is translated again.</string>
+    <string name="ai_history_delete_subtitle_body">Its saved text goes too. The subtitles show in %1$s until they are translated again.</string>
     <string name="ai_history_select">Pick a translation to see its text and how it was made.</string>
     <string name="ai_history_error">The history could not be read</string>
     <string name="ai_history_error_body">Your translations are still on this device. Try again, or see what went wrong in Diagnostics.</string>
@@ -24,8 +26,12 @@
     <string name="ai_history_translation">Translation</string>
     <string name="ai_history_title">Title</string>
     <string name="ai_history_description">Description</string>
+    <string name="ai_history_comment">Comment</string>
+    <string name="ai_history_subtitle">Subtitles</string>
     <string name="ai_history_title_translation">Title translation</string>
     <string name="ai_history_description_translation">Description translation</string>
+    <string name="ai_history_comment_translation">Comment translation</string>
+    <string name="ai_history_subtitle_translation">Subtitle translation</string>
     <string name="ai_history_provider">Provider</string>
     <string name="ai_history_model">Model</string>
     <string name="ai_history_key">Key</string>

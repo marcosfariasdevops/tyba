@@ -28,6 +28,7 @@ public class FakeMpv : MpvPort {
 
     override fun command(line: String) {
         commands += line
+        if (line.startsWith(RELOAD_SUBTITLE)) props["sid"] = line.removePrefix(RELOAD_SUBTITLE)
         // why: mpv refuses this while it has no file, and the new track comes after the ones it has
         if (!line.startsWith(ADD_SUBTITLE) || props["path"] == null) return
         val at = props["track-list/count"]?.toInt() ?: 0
@@ -71,3 +72,6 @@ public class FakeMpv : MpvPort {
 }
 
 private const val ADD_SUBTITLE = "async sub-add "
+
+// why: mpv shows the track that it reads again, whichever is in use
+private const val RELOAD_SUBTITLE = "async sub-reload "
