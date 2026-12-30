@@ -46,6 +46,9 @@
     <plurals name="import_started">
         <item quantity="other">%1$d 个已开始的项目</item>
     </plurals>
+    <plurals name="import_queued">
+        <item quantity="other">%1$d 个队列项目</item>
+    </plurals>
     <plurals name="import_entries">
         <item quantity="other">%1$d 条</item>
     </plurals>

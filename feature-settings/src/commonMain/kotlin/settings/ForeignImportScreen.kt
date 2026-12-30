@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.outlined.History
@@ -63,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_merged
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_not_imported
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_note
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_playlists
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_queued
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_reason_failed
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_reason_kept_here
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_reason_no_source
@@ -94,6 +96,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_section_subscription
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -106,6 +109,7 @@ private val ForeignKind.title: StringResource get() = when (this) {
     ForeignKind.PLAYLISTS -> CoreRes.string.playlists_title
     ForeignKind.HISTORY -> CoreRes.string.history_title
     ForeignKind.PROGRESS -> SettingsRes.string.import_kind_progress
+    ForeignKind.QUEUE -> CoreRes.string.queue_title
 }
 
 private val ForeignKind.icon: ImageVector get() = when (this) {
@@ -113,6 +117,7 @@ private val ForeignKind.icon: ImageVector get() = when (this) {
     ForeignKind.PLAYLISTS -> Icons.AutoMirrored.Filled.PlaylistPlay
     ForeignKind.HISTORY -> Icons.Outlined.History
     ForeignKind.PROGRESS -> Icons.Outlined.PlayCircle
+    ForeignKind.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
 }
 
 private val SkipReason.words: StringResource get() = when (this) {
@@ -323,6 +328,7 @@ private fun holds(kind: ForeignKind, count: Int, preview: ForeignPreview): Strin
         ForeignKind.PLAYLISTS -> SettingsRes.plurals.import_items
         ForeignKind.HISTORY -> SettingsRes.plurals.import_watched
         ForeignKind.PROGRESS -> SettingsRes.plurals.import_started
+        ForeignKind.QUEUE -> SettingsRes.plurals.import_queued
     }
     return listOfNotNull(pluralStringResource(entries, count, count), parents(kind, preview.groups, preview.playlists)).joinToString(" · ")
 }

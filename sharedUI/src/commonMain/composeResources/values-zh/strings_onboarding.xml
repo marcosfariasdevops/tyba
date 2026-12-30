@@ -38,7 +38,7 @@
     <string name="onboarding_bring_mihon">从 Mihon 导入</string>
     <string name="onboarding_bring_mihon_hint">作品、分类和进度</string>
     <string name="onboarding_bring_apps">从其他应用导入</string>
-    <string name="onboarding_bring_apps_hint">NewPipe、FreeTube 或 YouTube Takeout 的文件</string>
+    <string name="onboarding_bring_apps_hint">NewPipe、LibreTube、FreeTube、YouTube Takeout 或 AntennaPod 的文件</string>
     <string name="onboarding_bring_podcasts">导入播客</string>
     <string name="onboarding_bring_podcasts_hint">来自其他应用的 OPML 文件</string>
     <string name="onboarding_bring_note">每个选项会打开各自的页面，完成后回到这里。</string>

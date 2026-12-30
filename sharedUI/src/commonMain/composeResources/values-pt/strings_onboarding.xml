@@ -38,7 +38,7 @@
     <string name="onboarding_bring_mihon">Importar do Mihon</string>
     <string name="onboarding_bring_mihon_hint">Obras, categorias e progresso</string>
     <string name="onboarding_bring_apps">Importar de outro app</string>
-    <string name="onboarding_bring_apps_hint">Arquivos do NewPipe, do FreeTube ou do YouTube Takeout</string>
+    <string name="onboarding_bring_apps_hint">Arquivos do NewPipe, do LibreTube, do FreeTube, do YouTube Takeout ou do AntennaPod</string>
     <string name="onboarding_bring_podcasts">Importar podcasts</string>
     <string name="onboarding_bring_podcasts_hint">Arquivo OPML de outro app</string>
     <string name="onboarding_bring_note">Cada opção abre a tela dela e volta para cá no fim.</string>

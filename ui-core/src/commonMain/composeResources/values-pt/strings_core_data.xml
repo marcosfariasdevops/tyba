@@ -8,7 +8,7 @@
     <string name="data_restore">Restaurar backup</string>
     <string name="data_restore_hint">Escolha um arquivo de backup e depois o que restaurar dele</string>
     <string name="data_import_app">Importar de outro app</string>
-    <string name="data_import_app_hint">NewPipe, FreeTube, YouTube Takeout, Mihon ou OPML. Veja o que o arquivo tem antes de adicionar</string>
+    <string name="data_import_app_hint">NewPipe, LibreTube, FreeTube, YouTube Takeout, AntennaPod, Mihon ou OPML. Veja o que o arquivo tem antes de adicionar</string>
     <string name="data_auto">Backup automático</string>
     <string name="data_section_subscriptions">Inscrições</string>
     <string name="data_section_backup">Backup</string>

@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.newRowId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.remotePlaylistId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkClaim
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
@@ -21,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.linkDomain
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toQueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
@@ -53,6 +55,8 @@ public enum class ForeignApp(public val label: String) {
     TAKEOUT("YouTube Takeout"),
     NEWPIPE("NewPipe"),
     FREETUBE("FreeTube"),
+    LIBRETUBE("LibreTube"),
+    ANTENNAPOD("AntennaPod"),
 }
 
 /** What the user can tick in a preview. The groups of a file come with its subscriptions. */
@@ -61,6 +65,7 @@ public enum class ForeignKind(internal val targets: Set<UrlKind>) {
     PLAYLISTS(setOf(UrlKind.ITEM)),
     HISTORY(setOf(UrlKind.ITEM)),
     PROGRESS(setOf(UrlKind.ITEM)),
+    QUEUE(setOf(UrlKind.ITEM)),
 }
 
 /** What a picked file turned out to be, from [ForeignImports.open]. */
@@ -86,7 +91,7 @@ public data class NeededSource(val host: String, val entries: Int)
 
 /** A read file of [app], waiting for the user's picks; nothing is written. */
 public class ForeignPreview internal constructor(public val app: ForeignApp, internal val library: ForeignLibrary, unserved: Set<String> = emptySet()) {
-    /** How many entries of each kind the file has: channels, playlist items and bookmarked playlists, or items watched. A kind it has nothing of is left out. */
+    /** How many entries of each kind the file has: channels, playlist items and bookmarked playlists, or items watched or queued. A kind it has nothing of is left out. */
     public val counts: Map<ForeignKind, Int> = ForeignKind.entries.associateWith { library.entries(it).size }.filterValues { it > 0 }
 
     /** How many groups come with the subscriptions. */
@@ -186,6 +191,7 @@ internal class RoomForeignImports(
                         skipped += merge.playlists(library.playlists, preview.app.label)
                         merge.bookmarks(library.bookmarks)
                     }
+                    if (ForeignKind.QUEUE in picked) merge.queue(library.queue)
                     merge.history(library, watches = ForeignKind.HISTORY in picked, progress = ForeignKind.PROGRESS in picked)
                     // why: Room would commit what a cancelled caller no longer waits for
                     caller.ensureActive()
@@ -280,6 +286,16 @@ private class ForeignMerge(private val db: TybaDatabase, private val links: Mapp
         counts[ForeignKind.PLAYLISTS] = KindCount(items.imported + imported, items.merged + placed.size - imported)
     }
 
+    /** Puts the [items] the queue lacks at its end; what plays now stays. */
+    suspend fun queue(items: List<ForeignItem>) {
+        val placed = items.mapNotNull { itemOf(it) }
+        val here = db.queue().keys().toSet()
+        val fresh = placed.filter { it.key !in here }.distinctBy { it.key }
+        val start = (db.queue().maxPosition() ?: -1) + 1
+        fresh.forEachIndexed { i, item -> db.queue().insert(item.toQueueEntry(start + i).copy(id = newRowId())) }
+        counts[ForeignKind.QUEUE] = KindCount(fresh.size, placed.size - fresh.size)
+    }
+
     private suspend fun among(playlistId: Long, items: List<PlayItem>): Set<ItemKey> = items.groupBy({ it.source }, { it.itemId }).flatMap { (source, ids) ->
         ids.distinct().chunked(SAVEPOINT_ROWS).flatMap { db.playlists().among(playlistId, source, it) }
     }.toSet()
@@ -296,7 +312,10 @@ private class ForeignMerge(private val db: TybaDatabase, private val links: Mapp
         val lastOpened = library.history.associate { it.item.link.identity to it.atMillis }
         // why: the places first, since a place counts by its time against the row that was here, which a watch would move
         for ((item, p) in places) rows[item.key] = withProgress(rows[item.key], item, p, p.atMillis ?: lastOpened[p.item.link.identity], now)
-        for ((item, at) in opened) rows[item.key] = withWatch(rows[item.key], item, at)
+        for ((item, at) in opened) if (at != null) rows[item.key] = withWatch(rows[item.key], item, at)
+        // why: without a time there is only the order of the file, so what is new here takes it and what was here keeps its time
+        opened.filter { (item, at) -> at == null && item.key !in before }.distinctBy { (item, _) -> item.key }
+            .forEachIndexed { i, (item, _) -> rows[item.key] = (rows[item.key] ?: item.openedAt(now)).copy(lastWatchedAtMillis = now - i) }
         rows.filter { (key, row) -> row != before[key] }.values.chunked(SAVEPOINT_ROWS).forEach { db.history().insertAll(it) }
         if (progress) counts[ForeignKind.PROGRESS] = tally(places.map { (item, _) -> item.key }) { before[it]?.hasPlace == true }
         if (watches) counts[ForeignKind.HISTORY] = tally(opened.map { (item, _) -> item.key }) { it in before }
