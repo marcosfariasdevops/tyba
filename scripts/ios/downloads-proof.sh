@@ -1,6 +1,6 @@
 #!/bin/sh
 # Proves on a booted simulator what the installed debug app does with a download that is more than one file (docs/downloads.md, iosApp's
-# DownloadsProof.kt): it joins a video with the audio that came in another file, saves an HLS playlist and a DASH manifest whose segments are
+# DownloadsProof.kt): it joins a video with the audio that came in another file, saves an HLS playlist, one whose segments are named as images, and a DASH manifest whose segments are
 # byte ranges and one that counts them, over TLS from a server on this machine, and plays the results; it fails a playlist with a segment that
 # is not there; it reads 512 MiB that come whole without holding them in memory; and iOS fetches the rest of a file while another app is on
 # the screen.
@@ -50,12 +50,12 @@ if [ -n "$away" ] && [ -z "$back" ]; then grep '^sent /slow' "$served" > "$out/p
 xcrun simctl io "$udid" screenshot "$out/proof-downloads.png" || true
 grep '^proof: ' "$log" || true
 missing=
-for part in join join-refused join-cancelled playlist dash dash-counted playlist-hole whole off-screen; do
+for part in join join-refused join-cancelled playlist playlist-images dash dash-counted playlist-hole whole off-screen; do
     grep -q "^proof: passed=$part\$" "$log" || missing="$missing $part"
 done
 [ -s "$out/proof-downloads.sent" ] || missing="$missing sent-off-screen"
 if [ -z "$missing" ] && ! grep -q '^tyba: uncaught' "$log"; then
-    echo "downloads-proof.sh: the join, the refusal, the cancellation, the playlist, the DASH manifest, the playlist with a hole, the bounded body and the file fetched off the screen passed"
+    echo "downloads-proof.sh: the join, the refusal, the cancellation, the playlists, the DASH manifest, the playlist with a hole, the bounded body and the file fetched off the screen passed"
 else
     echo "downloads-proof.sh: FAILED:$missing; the server's and the app's last lines:" >&2
     tail -n 60 "$served" "$log" "$out/proof-downloads.err" >&2 || true
