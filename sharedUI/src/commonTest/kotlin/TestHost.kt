@@ -27,6 +27,7 @@ import androidx.window.core.layout.WindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignImports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.TrackerLists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
@@ -346,6 +347,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<SubscriptionRepository> { graph.subscriptions }
     single<BackupRepository> { graph.backup }
     single<ForeignImports> { graph.get() }
+    single<TrackerLists> { graph.get() }
     single { graph.gatekeeper }
     single<BuiltInSourceRegistry> { graph.get() }
     single { graph.tunnelControl }

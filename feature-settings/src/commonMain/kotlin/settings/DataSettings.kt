@@ -84,6 +84,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_last_backup
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_turn_off
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.failed_count
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.failed_none
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_action
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AUTO_BACKUP_KEEP_MAX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupFolderPref
@@ -252,6 +253,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     if (section != SettingsSection.SUBSCRIPTIONS) {
         val nav = LocalShell.current.nav
         ForeignImportScreen(imports, Modifier.padding(horizontal = GroupInset, vertical = Spacing.xs), onFindExtensions = { nav.openSettings(SettingsSection.AVAILABLE) }, onOpenToLink = { nav.openLibrary(LibrarySection.TO_LINK) })
+        TrackerImportScreen(imports, { importer.launch() }, nav::openTrackerKey)
     }
     if (section == SettingsSection.SUBSCRIPTIONS) {
         Section(SettingsSection.SUBSCRIPTIONS, shown) {
@@ -326,6 +328,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
             ActionRow(Setting.dataBackup, stringResource(SettingsRes.string.data_backup_action), !imports.busy) { pickingBackup = true }
             ActionRow(Setting.dataRestore, stringResource(SettingsRes.string.data_choose_file), !imports.busy) { restorePicker.launch() }
             ActionRow(Setting.dataImportApp, stringResource(SettingsRes.string.data_choose_file), !imports.busy) { importer.launch() }
+            ActionRow(Setting.dataImportTracker, stringResource(SettingsRes.string.import_action), !imports.busy) { imports.askLists() }
             val last = lastValue?.toLongOrNull()?.let { stringResource(SettingsRes.string.data_last_backup, localizedDateTime(Instant.fromEpochMilliseconds(it), systemTimeZone(), TextLength.MEDIUM, TextLength.MEDIUM)) }
             ActionRow(
                 Setting.dataAuto,

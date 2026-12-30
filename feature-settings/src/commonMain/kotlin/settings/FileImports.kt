@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.UnlockOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
@@ -37,20 +38,26 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 
-/** What a picked file brought in: [SUBSCRIPTIONS] an OPML file, [APP] the file of an app of [ForeignApp]. */
-enum class ImportKind { SUBSCRIPTIONS, APP, BACKUP, MIHON }
+/** What an import brought in: [SUBSCRIPTIONS] an OPML file, [APP] the file of an app of [ForeignApp], [LISTS] the lists of a tracking service, of its account or a file. */
+enum class ImportKind { SUBSCRIPTIONS, APP, LISTS, BACKUP, MIHON }
 
 /** What an import tells once it ends: [words], and what it [brought] in, null when it brought nothing. [read]: a report on screen says it already. */
 class ImportReport(val words: String, val brought: ImportKind? = null, val read: Boolean = false)
 
+/** That the lists of a tracking service are to be imported; [service] is null while the person has not picked one. */
+internal class ListsAsked(val service: TrackerService?)
+
 /**
  * The import of a picked file, whatever it turns out to be (docs/backup.md): another app's file, a Tyba backup or a Mihon one. Every screen
- * that opens a file holds one and draws [ForeignImportScreen] and [FileImportDialogs] for the questions it asks.
+ * that opens a file holds one and draws [ForeignImportScreen] and [FileImportDialogs] for the questions it asks, and [TrackerImportScreen] where it offers the lists of a tracking service.
  */
 @Stable
 class FileImports internal constructor(private val model: SettingsModel, private val ops: ActionRunner, private val tell: suspend (ImportReport) -> Unit) {
-    /** An opened file of another app, until [ForeignImportScreen] takes it. */
+    /** An opened file of another app, or the lists read from an account, until [ForeignImportScreen] takes it. */
     internal var foreign by mutableStateOf<ForeignPreview?>(null)
+
+    /** The lists of a tracking service that were asked for, until [TrackerImportScreen] takes it. */
+    internal var lists by mutableStateOf<ListsAsked?>(null)
     internal var mihon by mutableStateOf<MihonPreview?>(null)
     internal var mihonResult by mutableStateOf<MihonImportResult?>(null)
     internal var locked by mutableStateOf<ImportOutcome.Locked?>(null)
@@ -61,6 +68,11 @@ class FileImports internal constructor(private val model: SettingsModel, private
 
     /** Opens the file [name], whose bytes [read] gives. */
     fun open(name: String, read: suspend () -> ByteArray) = run { show(name, read()) }
+
+    /** Asks for the lists of a tracking service: those of the account of [service], or for null the choice of a service. */
+    fun askLists(service: TrackerService? = null) {
+        lists = ListsAsked(service)
+    }
 
     // why: a restore cut off half way installs only some of its extensions and an export leaves an empty file, so the whole action, its report included, outlives the page; [ops] only waits for it, for the busy bar
     internal fun run(block: suspend () -> ImportReport?) {
@@ -114,7 +126,11 @@ class FileImports internal constructor(private val model: SettingsModel, private
         val counts = report.counts.values
         val imported = counts.sumOf { it.imported }
         val merged = counts.sumOf { it.merged }
-        val brought = if (app == ForeignApp.OPML) ImportKind.SUBSCRIPTIONS else ImportKind.APP
+        val brought = when (app) {
+            ForeignApp.OPML -> ImportKind.SUBSCRIPTIONS
+            ForeignApp.MYANIMELIST, ForeignApp.ANILIST -> ImportKind.LISTS
+            else -> ImportKind.APP
+        }
         model.launchInBackground {
             val words = listOfNotNull(
                 getString(SettingsRes.string.import_result, imported, merged, counts.sumOf { it.skipped }),

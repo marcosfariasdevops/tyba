@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,10 +27,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -41,7 +37,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -52,10 +47,13 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_and_more
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_card
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_card_hint
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_channels
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_comes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_comes_hint
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_dismiss
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_entries
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_failed
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_find_extensions
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_from_account
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_groups
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_imported
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_items
@@ -65,6 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_left
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_merged
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_not_imported
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_note
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_note_lists
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_open_to_link
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_playlists
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_queued
@@ -96,7 +95,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_section_subscriptions
@@ -114,7 +112,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 private const val ROWS_SHOWN = 50
 
-private val ForeignKind.title: StringResource get() = when (this) {
+internal val ForeignKind.title: StringResource get() = when (this) {
     ForeignKind.SUBSCRIPTIONS -> CoreRes.string.data_section_subscriptions
     ForeignKind.PLAYLISTS -> CoreRes.string.playlists_title
     ForeignKind.HISTORY -> CoreRes.string.history_title
@@ -124,7 +122,7 @@ private val ForeignKind.title: StringResource get() = when (this) {
     ForeignKind.COMICS -> CoreRes.string.feed_kind_comics
 }
 
-private val ForeignKind.icon: ImageVector get() = when (this) {
+internal val ForeignKind.icon: ImageVector get() = when (this) {
     ForeignKind.SUBSCRIPTIONS -> Icons.Outlined.Subscriptions
     ForeignKind.PLAYLISTS -> Icons.AutoMirrored.Filled.PlaylistPlay
     ForeignKind.HISTORY -> Icons.Outlined.History
@@ -178,7 +176,7 @@ fun ForeignImportScreen(
     if (state.open) {
         // why: the same dialog as the Mihon import's: its own top bar over a long scrolling body
         AdaptiveDialog(viewModel::close, fullSheet = true, tag = "foreign-import-dialog") {
-            ImportBar(state, preview, viewModel::close, run, viewModel::cancel)
+            ForeignImportBar(state, preview, viewModel::close, run, viewModel::cancel)
             if (state.importing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             HorizontalDivider()
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = Spacing.lg).testTag("foreign-import-list")) {
@@ -196,30 +194,23 @@ fun ForeignImportScreen(
 
 /** Close and the one action of the moment (Import, Cancel while it runs, Done under the report), over what the dialog is about. */
 @Composable
-private fun ImportBar(state: ForeignImportUiState, preview: ForeignPreview, onClose: () -> Unit, onImport: () -> Unit, onCancel: () -> Unit) = Column(
-    Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.sm),
+private fun ForeignImportBar(state: ForeignImportUiState, preview: ForeignPreview, onClose: () -> Unit, onImport: () -> Unit, onCancel: () -> Unit) = ImportBar(
+    stringResource(if (state.report == null) SettingsRes.string.import_title else SettingsRes.string.import_report_title, preview.app.label),
+    onClose,
 ) {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        IconButton(onClose) { Icon(Icons.Default.Close, stringResource(CoreRes.string.common_close)) }
-        when {
-            state.importing -> TextButton(onCancel, Modifier.testTag("foreign-import-cancel")) { Text(stringResource(CoreRes.string.common_cancel)) }
-            state.report != null -> Button(onClose, Modifier.testTag("foreign-import-done")) { Text(stringResource(CoreRes.string.common_done)) }
-            else -> Button(onImport, Modifier.testTag("foreign-import-go"), enabled = state.picked.isNotEmpty()) { Text(stringResource(SettingsRes.string.import_action)) }
-        }
+    when {
+        state.importing -> TextButton(onCancel, Modifier.testTag("foreign-import-cancel")) { Text(stringResource(CoreRes.string.common_cancel)) }
+        state.report != null -> Button(onClose, Modifier.testTag("foreign-import-done")) { Text(stringResource(CoreRes.string.common_done)) }
+        else -> Button(onImport, Modifier.testTag("foreign-import-go"), enabled = state.picked.isNotEmpty()) { Text(stringResource(SettingsRes.string.import_action)) }
     }
-    // why: a line of its own, since large text on a small phone leaves no room for a word between the two buttons
-    Text(
-        stringResource(if (state.report == null) SettingsRes.string.import_title else SettingsRes.string.import_report_title, preview.app.label),
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-        style = MaterialTheme.typography.titleLarge,
-    )
 }
 
 /** What the file holds, a checkbox a kind, and the sites that need an extension first. */
 @Composable
 private fun PreviewBody(state: ForeignImportUiState, preview: ForeignPreview, onToggle: (ForeignKind, Boolean) -> Unit) {
-    Note(stringResource(SettingsRes.string.import_note))
-    SectionHeader(stringResource(SettingsRes.string.import_kinds))
+    val account = preview.account
+    Note(stringResource(if (account == null) SettingsRes.string.import_note else SettingsRes.string.import_note_lists))
+    SectionHeader(if (account == null) stringResource(SettingsRes.string.import_kinds) else stringResource(SettingsRes.string.import_from_account, account))
     Tiles {
         preview.counts.forEach { (kind, count) ->
             val on = kind in state.picked
@@ -230,6 +221,10 @@ private fun PreviewBody(state: ForeignImportUiState, preview: ForeignPreview, on
                 leading = { Checkbox(on, null, enabled = !state.importing) },
             )
         }
+    }
+    if (preview.counts.keys.any { it == ForeignKind.SERIES || it == ForeignKind.COMICS }) {
+        SectionHeader(stringResource(SettingsRes.string.import_comes))
+        Note(stringResource(SettingsRes.string.import_comes_hint))
     }
     if (state.needs.isNotEmpty()) {
         SectionHeader(stringResource(SettingsRes.string.import_sources))
@@ -331,33 +326,6 @@ private fun More(size: Int) {
 private fun Unreadable(rows: Int) {
     if (rows > 0) Note(pluralStringResource(SettingsRes.plurals.import_unreadable, rows, rows), Modifier.padding(top = Spacing.md))
 }
-
-@Composable
-private fun Note(text: String, modifier: Modifier = Modifier, error: Boolean = false) = Text(
-    text,
-    modifier.fillMaxWidth().padding(horizontal = Spacing.lg).padding(bottom = Spacing.sm),
-    color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodyMedium,
-)
-
-/** Material's segmented list: the group's outer corners large, a small gap between its tiles. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun Tiles(content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxWidth().padding(horizontal = Spacing.lg).clip(MaterialTheme.shapes.largeIncreased),
-    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-    content = content,
-)
-
-// why: SettingsGroup's tiles have the colour of a page, which a dialog's own surface hides
-@Composable
-private fun Tile(title: String, modifier: Modifier = Modifier, below: String? = null, leading: (@Composable () -> Unit)? = null) = ListItem(
-    { Text(title) },
-    Modifier.clip(MaterialTheme.shapes.extraSmall).then(modifier),
-    supportingContent = below?.let { { Text(it) } },
-    leadingContent = leading,
-    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-)
 
 /** How many entries of [kind] the file has, with the groups or the playlists they are in. */
 @Composable

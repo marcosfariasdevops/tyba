@@ -4,11 +4,16 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restore_confirm
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_key_wrong_hex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRunPref
@@ -20,12 +25,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_mihon
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_pair
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_podcasts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_restore
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_trackers
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.NEWPIPE_FILE
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -59,9 +68,9 @@ class BringScreenTest : UiTest() {
         onNodeWithTag("foreign-import-go").performClick()
     }
 
-    @Test fun itOffersTheFiveShortcuts() = runComposeUiTest(400, 800) {
+    @Test fun itOffersItsShortcuts() = runComposeUiTest(400, 800) {
         step()
-        listOf(Res.string.onboarding_bring_pair, Res.string.onboarding_bring_restore, Res.string.onboarding_bring_mihon, Res.string.onboarding_bring_apps, Res.string.onboarding_bring_podcasts)
+        listOf(Res.string.onboarding_bring_pair, Res.string.onboarding_bring_restore, Res.string.onboarding_bring_mihon, Res.string.onboarding_bring_trackers, Res.string.onboarding_bring_apps, Res.string.onboarding_bring_podcasts)
             .forEach { onNodeWithText(s(it)).assertExists() }
     }
 
@@ -87,6 +96,40 @@ class BringScreenTest : UiTest() {
         confirmImport()
         awaitTag("bring-done-APPS")
         assertEquals(1, imported)
+    }
+
+    @Test fun aListOfATrackingServiceMarksItsOwnRow() = runComposeUiTest(400, 800) {
+        val list = """<myanimelist><anime><series_animedb_id>7</series_animedb_id><series_title>Harbor</series_title><my_status>Watching</my_status></anime></myanimelist>"""
+        step("animelist.xml", list.encodeToByteArray())
+        press(Res.string.onboarding_bring_trackers)
+        awaitTag("lists-file-mal")
+        onNodeWithTag("lists-file-mal").performScrollTo().performClick()
+        confirmImport()
+        awaitTag("bring-done-TRACKERS")
+        assertEquals(1, imported)
+    }
+
+    @Test fun theClientIdOfATrackingServiceIsEnteredInTheStepItself() = runComposeUiTest(400, 800) {
+        step()
+        openClientId("anilist")
+        onNodeWithContentDescription(s(CoreRes.string.nav_back)).performClick()
+        awaitTag("lists-go")
+        onNodeWithContentDescription(s(CoreRes.string.common_close)).performClick()
+        waitUntil(timeoutMillis = 20_000) { onAllNodesWithTag("lists-go", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        openClientId("mal")
+        // why: an ID of AniList's kind, which only the page of MyAnimeList refuses
+        onNodeWithTag("tracker-key-id").performTextInput("31482")
+        onNodeWithTag("tracker-key-save").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 20_000) { onAllNodesWithText(s(SettingsRes.string.trackers_key_wrong_hex), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun ComposeUiTest.openClientId(service: String) {
+        press(Res.string.onboarding_bring_trackers)
+        awaitTag("lists-account-$service")
+        onNodeWithTag("lists-account-$service").performScrollTo().performClick()
+        awaitTag("lists-go")
+        onNodeWithTag("lists-go").performScrollTo().performClick()
+        awaitTag("tracker-key-page")
     }
 
     @Test fun aFileThatIsNeitherSaysSoAndImportsNothing() = runComposeUiTest(400, 800) {

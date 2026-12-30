@@ -11,11 +11,12 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
-/** Settings' Koin module (ADR 0002): the ViewModels of the Settings destination, of a tracker's Client ID page and of the import of another app's file, and the tunnel providers it signs in to. */
+/** Settings' Koin module (ADR 0002): the ViewModels of the Settings destination, of a tracker's Client ID page and of the imports of another app's file and of a tracking service's lists, and the tunnel providers it signs in to. */
 val settingsModule: Module = module {
     factory { TunnelProviders(get(), get(), get(Clock), get<AppNetwork>().outsideTunnelHttp) }
     includes(translationProviderModule, translationHistoryModule, translationHubModule)
     viewModel { params -> TrackerKeyViewModel(params.get(), get(), get()) }
+    viewModel { TrackerImportViewModel(get(), get(), get()) }
     viewModel { ForeignImportViewModel(get(), get<WaitingWorksUseCase>().works().map { works -> ToLinkCount(works.size, works.count { it.waiting.finds.isNotEmpty() }) }) }
     // why: the background scope, the clock and the IO dispatcher are qualified definitions, which viewModelOf cannot tell apart
     viewModel {

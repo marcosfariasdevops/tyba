@@ -113,11 +113,16 @@ internal class TrackerPush(
             return true
         }
 
-        suspend fun refresh(): Boolean {
-            val renewed = tracker.renew(account) ?: return false
-            if (!store(renewed)) return false
+        suspend fun refresh(): Boolean = trackers.renewing(service) {
+            // why: an import may have renewed it meanwhile (AccountLists), and a refresh token that was used is refused
+            if (prefs.prefValue(accountPref) != stored) {
+                superseded = true
+                return@renewing false
+            }
+            val renewed = tracker.renew(account) ?: return@renewing false
+            if (!store(renewed)) return@renewing false
             refreshed = true
-            return true
+            true
         }
 
         suspend fun signInAgain(): Pair<Int, Boolean> {

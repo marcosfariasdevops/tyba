@@ -18,10 +18,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.writeString
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_export_action
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_action
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_cancel
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_connect
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_disconnect
@@ -50,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpenSection
@@ -73,14 +79,14 @@ import org.jetbrains.compose.resources.stringResource
 
 // why: one row per tracker, signing in via the browser (ADR 0005).
 @Composable
-fun TrackerRows(model: SettingsModel) {
+private fun TrackerRows(model: SettingsModel, onImport: (TrackerService) -> Unit) {
     val secrets = rememberSecretState(model.prefs)
     SettingNote(stringResource(SettingsRes.string.trackers_privacy))
-    TrackerService.entries.forEach { TrackerRow(model, it, Setting.tracker(it), secrets) }
+    TrackerService.entries.forEach { TrackerRow(model, it, Setting.tracker(it), secrets) { onImport(it) } }
 }
 
 @Composable
-private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: Setting, secrets: SecretState) {
+private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: Setting, secrets: SecretState, onImport: () -> Unit) {
     val accountPref = trackerAccountPref(service)
     val account = rememberPref(model.prefs, accountPref).value
     val clientId = rememberPref(model.prefs, trackerClientIdPref(service)).value
@@ -113,6 +119,7 @@ private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: S
             ) { Text(stringResource(SettingsRes.string.trackers_connect)) }
         }
     }
+    if (account != null && !account.needsLogin) ActionRow(Setting.trackerImport(service), stringResource(SettingsRes.string.import_action), onClick = onImport)
     if (clientId != null) {
         SettingRow(
             Setting.trackerId(service),
@@ -134,9 +141,20 @@ private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: S
     }
 }
 
-/** Integrations & trackers › Trackers: the account of each service. */
+/** Integrations & trackers › Trackers: the account of each service, and the import of its lists. */
 @Composable
-fun TrackersSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.TRACKERS, shown) { TrackerRows(model) }
+fun TrackersSection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) {
+    val notices = LocalNotices.current
+    val nav = LocalShell.current.nav
+    val imports = rememberFileImports(model) { if (!it.read) notices.show(it.words) }
+    val picker = rememberFilePickerLauncher(type = FileKitType.File()) { file -> if (file != null) imports.open(file.name) { file.readBytes() } }
+    // why: a file asked for here can turn out to be of any kind
+    FileImportDialogs(imports, model, slots.mihonImport, slots.mihonNotImported)
+    if (imports.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+    ForeignImportScreen(imports, Modifier.padding(horizontal = GroupInset, vertical = Spacing.xs), onFindExtensions = { nav.openSettings(SettingsSection.AVAILABLE) }, onOpenToLink = { nav.openLibrary(LibrarySection.TO_LINK) })
+    TrackerImportScreen(imports, { picker.launch() }, nav::openTrackerKey)
+    Section(SettingsSection.TRACKERS, shown) { TrackerRows(model, imports::askLists) }
+}
 
 /** Feed & library › Tracking: automatic tracking and the score scale of each type, which hold with or without a tracker. */
 @Composable

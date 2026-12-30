@@ -64,6 +64,7 @@ public enum class ForeignApp(public val label: String) {
     ANIYOMI("Aniyomi"),
     KOTATSU("Kotatsu"),
     MYANIMELIST("MyAnimeList"),
+    ANILIST("AniList"),
 }
 
 /** What the user can tick in a preview. The groups of a file come with its subscriptions. */
@@ -102,8 +103,14 @@ public sealed interface OpenedImport {
 /** A site that no installed extension serves, and how many [entries] of a file wait for one that does. */
 public data class NeededSource(val host: String, val entries: Int)
 
-/** A read file of [app], waiting for the user's picks; nothing is written. */
-public class ForeignPreview internal constructor(public val app: ForeignApp, internal val library: ForeignLibrary, unserved: Set<String> = emptySet()) {
+/** A read file of [app], or the lists of the user named [account] there, waiting for the user's picks; nothing is written. */
+public class ForeignPreview internal constructor(
+    public val app: ForeignApp,
+    internal val library: ForeignLibrary,
+    unserved: Set<String> = emptySet(),
+    /** The user name of the account it was read from; null for a file. */
+    public val account: String? = null,
+) {
     /** How many entries of each kind the file has: channels, playlist items and bookmarked playlists, or items watched or queued. A kind it has nothing of is left out. */
     public val counts: Map<ForeignKind, Int> = ForeignKind.entries.associateWith { library.entries(it).size }.filterValues { it > 0 }
 
