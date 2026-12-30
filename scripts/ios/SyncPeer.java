@@ -16,7 +16,7 @@ import javax.net.ssl.SSLSocket;
 import javax.net.ssl.X509ExtendedTrustManager;
 
 /**
- * The other side of sync-proof.sh: one mutual TLS 1.3 connection as Tyba's Android and desktop apps make it (JsseSyncSockets.kt), with the key
+ * The other side of sync-proof.sh: one mutual TLS 1.3 connection as Tyba's Android and desktop apps make it (JsseSyncSockets.jvmShared.kt), with the key
  * in a PKCS#12 file whose password is "tyba-proof". "serve" takes one connection on the port and answers its line, "dial" sends one and reads the answer.
  * Usage: java SyncPeer.java serve|dial <port> <PKCS#12 file>
  */
