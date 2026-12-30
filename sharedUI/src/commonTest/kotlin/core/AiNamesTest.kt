@@ -280,7 +280,7 @@ class AiNamesTest : UiTest() {
     @Test fun aDownloadMaskedWithItsSeriesIsNotSentNorByItsMenu() = runComposeUiTest(420, 900) {
         val graph = graph()
         val download = DownloadEntry("c.ext", "e1", ContentType.VIDEO, "Low water", "https://c.test/e1", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, createdAtMillis = 1, entry = item.entry, contentRating = ContentRating.SAFE)
-        val events = RowEvents({}, {}, {}, { _, _ -> }, {}, {}, testItemActions(graph).menuEvents())
+        val events = RowEvents({}, {}, {}, { _, _ -> }, {}, { _, _ -> }, testItemActions(graph).menuEvents())
         assertNotSent(graph, open = { onNodeWithContentDescription("More").performClick() }) { ItemDownloadRow(download, null, RowLayout(labelled = false), events, {}, inSeries = true, seriesBlurred = true) }
     }
 

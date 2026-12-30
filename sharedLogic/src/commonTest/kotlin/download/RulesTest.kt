@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus.QUEUED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus.RUNNING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TELEGRAM_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -146,6 +147,7 @@ class RulesTest {
     @Test fun onlyFinishedVideoAndAudioTakeMoreSubtitles() {
         assertEquals(RowActions(null, listOf(A.DELETE, A.PIN)), rowActions(row(DONE).copy(type = ContentType.COMIC)))
         assertEquals(RowActions(null, listOf(A.DELETE, A.PIN)), rowActions(row(DONE).copy(source = TORRENT_SOURCE)))
+        assertEquals(RowActions(null, listOf(A.DELETE, A.PIN)), rowActions(row(DONE).copy(source = TELEGRAM_SOURCE)))
     }
 
     @Test fun unavailableCannotResume() {
