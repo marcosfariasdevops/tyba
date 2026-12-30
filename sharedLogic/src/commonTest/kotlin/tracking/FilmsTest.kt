@@ -90,6 +90,19 @@ class FilmsTest {
         assertEquals("c", g.kept()?.creatorId)
     }
 
+    @Test fun aStricterRatingLearntLaterIsKeptOnlyWithASavedFilm() = runBlocking {
+        val g = graph()
+        val adult = film.copy(contentRating = ContentRating.EROTICA)
+        g.tracking.rateFilm(adult)
+        assertNull(g.row())
+        assertNull(g.kept())
+        g.tracking.saveFilm(film)
+        g.tracking.rateFilm(adult)
+        assertEquals(ContentRating.EROTICA, g.kept()?.rating)
+        g.tracking.rateFilm(film.copy(contentRating = ContentRating.SAFE))
+        assertEquals(ContentRating.EROTICA, g.kept()?.rating)
+    }
+
     @Test fun aSeriesIsNoFilmWhateverItsSourceCallsIt() {
         val series = TrackedWork("x", "film:v1", ContentType.VIDEO, "Show", addedAtMillis = 1, updatedAtMillis = 1)
         assertFalse(series.isFilm)

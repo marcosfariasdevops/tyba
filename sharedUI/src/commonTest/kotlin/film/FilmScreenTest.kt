@@ -40,12 +40,20 @@ class FilmScreenTest : UiTest() {
     private val played = mutableListOf<PlayItem>()
     private val opened = mutableListOf<PlayItem>()
 
-    private fun ComposeUiTest.open(graph: TestGraph = filmGraph(), gate: ContentGate = ContentGate()) = setContent {
-        TestHost(graph, shell = testShell()) {
-            CompositionLocalProvider(LocalContentGate provides gate) {
-                FilmScreen(harborRoute, { played += it }, { opened += it }, onBack = {}, viewModel = remember { testFilmViewModel(graph, harborRoute) })
+    private fun ComposeUiTest.open(graph: TestGraph = filmGraph(), gate: ContentGate = ContentGate()): FilmViewModel {
+        lateinit var viewModel: FilmViewModel
+        setContent {
+            viewModel = remember { testFilmViewModel(graph, harborRoute) }
+            TestHost(graph, shell = testShell()) {
+                CompositionLocalProvider(LocalContentGate provides gate) { FilmScreen(harborRoute, { played += it }, { opened += it }, onBack = {}, viewModel = viewModel) }
             }
         }
+        waitForIdle()
+        return viewModel
+    }
+
+    private fun ComposeUiTest.assertUnnamed(vararg words: String) = words.forEach { word ->
+        onAllNodes(hasText(word, substring = true) or hasContentDescription(word, substring = true), useUnmergedTree = true).assertCountEquals(0)
     }
 
     private fun ComposeUiTest.waitFor(m: SemanticsMatcher) = waitUntilAtLeastOneExists(m, 10_000)
@@ -119,11 +127,19 @@ class FilmScreenTest : UiTest() {
     }
 
     @Test fun aBlurredPageNamesNothing() = runComposeUiTest(420, 2000) {
-        val graph = filmGraph()
-        open(graph, ContentGate(sfwMode = true, style = SfwStyle.BLUR, adultSources = setOf(FILM_SOURCE)))
-        waitFor(hasText("Add to library") and hasClickAction())
-        listOf("Harbor", "mapmaker", "Under Snow", "Mystery").forEach { word ->
-            onAllNodes(hasText(word, substring = true) or hasContentDescription(word, substring = true), useUnmergedTree = true).assertCountEquals(0)
-        }
+        val viewModel = open(gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR, adultSources = setOf(FILM_SOURCE)))
+        waitUntil(timeoutMillis = 10_000) { viewModel.uiState.value.detail != null }
+        waitForIdle()
+        onNode(hasText("Add to library") and hasClickAction()).assertExists()
+        assertUnnamed("Harbor", "mapmaker", "Under Snow", "Mystery")
+    }
+
+    @Test fun aFilmThatTurnsOutToBeHiddenTakesItsEditorWithIt() = runComposeUiTest(textDialogWidth, 2000) {
+        val viewModel = open(filmGraph(ADULT_FILM), ContentGate(sfwMode = true, style = SfwStyle.HIDE))
+        viewModel.show(FilmDialog.EDIT)
+        waitUntil(timeoutMillis = 10_000) { viewModel.uiState.value.let { it.detail != null && it.editing != null } }
+        waitForIdle()
+        onNode(hasTestTag("tracking-dialog")).assertDoesNotExist()
+        assertUnnamed("Harbor", "mapmaker")
     }
 }

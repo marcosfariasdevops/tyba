@@ -4,16 +4,20 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FilmRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -49,6 +53,36 @@ class FilmViewModelTest : UiTest() {
         assertEquals(harborRoute.item(), state.item)
         assertTrue(state.ratingPending)
         assertNull(state.detail)
+    }
+
+    @Test fun theCardsOwnRatingWaitsForTheOnesKeptHere() {
+        val safe = FilmUiState(harborRoute.item().copy(contentRating = ContentRating.SAFE), loading = false)
+        assertNull(safe.rating)
+        assertTrue(safe.ratingPending, "with no rating and one to come, the gate takes the strictest")
+        assertEquals(ContentRating.SAFE, safe.copy(read = true).rating)
+    }
+
+    @Test fun aFilmSavedUnratedKeepsTheRatingItsSourceGives() = runTest {
+        val graph = filmGraph(ADULT_FILM)
+        graph.tracking.saveFilm(harborRoute.item())
+        viewModel(graph).uiState.first { it.detail != null }
+        val key = SubKey(FILM_SOURCE, filmId("h"))
+        assertEquals(ContentRating.EROTICA, graph.tracking.savedWorks().first { it.films[key]?.rating != null }.films[key]?.rating)
+    }
+
+    @Test fun theEditorKeepsItsRowWhileNothingReadsThePage() = runTest {
+        val vm = testFilmViewModel(filmGraph(), harborRoute).also { made += it }
+        val shown = backgroundScope.launch { vm.uiState.collect {} }
+        vm.show(FilmDialog.EDIT)
+        val row = assertNotNull(vm.uiState.first { it.editing != null && it.read }.editing)
+        shown.cancelAndJoin()
+        // why: longer than the page's flows go on with nobody reading them
+        advanceTimeBy(10_000)
+        val states = mutableListOf<FilmUiState>()
+        backgroundScope.launch { vm.uiState.collect { states += it } }
+        advanceTimeBy(1_000)
+        assertTrue(states.isNotEmpty())
+        assertTrue(states.all { it.editing == row && it.read })
     }
 
     @Test fun theSourceMarksAFilmTheUserSaved() = runTest {

@@ -39,6 +39,10 @@ globalThis.extension = { async detail(id) { return {
   item: film(id, "Harbor", { durationSeconds: 6720, publishedAtMillis: 1609459200000 }), description: "A mapmaker goes home.", year: 2021, genres: ["Drama", "Mystery"],
   related: [film("u", "Under Snow", { durationSeconds: 7860, publishedAtMillis: 1483228800000 })] }; } };"""
 
+/** A source whose film turns out to be for adults. */
+internal const val ADULT_FILM = """
+globalThis.extension = { async detail(id) { return { item: { id, type: "video", title: "Harbor", url: "https://f.test/" + id, kind: "work", contentRating: "erotica" }, description: "A mapmaker goes home." }; } };"""
+
 /** A library with a source of films, or one whose source says [code] of them. */
 internal fun filmGraph(code: String = FILMS): TestGraph = testGraph().also { graph ->
     val manifest = """{"id":"$FILM_SOURCE","name":"My server","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["f.test"],"capabilities":["detail"]}"""
