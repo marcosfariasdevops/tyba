@@ -7,10 +7,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.LinkTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.LinkedWorks
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WaitingWorksUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.CompletableDeferred
@@ -46,8 +47,8 @@ class ToLinkViewModelTest : UiTest() {
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = ToLinkViewModel(
         handle,
         graph.get(),
-        sectionContentGate(graph),
-        InstalledSourcesUseCase(graph.get(), graph.prefs, graph.get()),
+        WaitingWorksUseCase(graph.get(), sectionContentGate(graph), sectionInstalledSources(graph)),
+        sectionInstalledSources(graph),
         graph.prefs,
         graph.get(),
         graph.get(),
@@ -151,6 +152,18 @@ class ToLinkViewModelTest : UiTest() {
         assertTrue(assertNotNull(vm.uiState.first { it.pick != null }.pick).saved)
         vm.dismissPick()
         assertNull(vm.uiState.first { it.pick == null }.pick)
+    }
+
+    @Test fun aBlurredWorkStaysBlurredOnceItsSeriesIsRefused() = runTest {
+        graph.seedToLink()
+        graph.db.pendingFinds().insertAll(listOf(findOf("b", "harbor.shows", "Paper Moon Station", rating = ContentRating.EROTICA)))
+        graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+        graph.prefs.set(SfwModePref, true)
+        val vm = viewModel()
+        assertTrue(vm.listing(3).rows.first { it.id == "b" }.blurred)
+        vm.refuse(setOf("b"))
+        val row = vm.uiState.first { it.found == 1 }.rows.first { it.id == "b" }
+        assertEquals(listOf(0, true), listOf<Any>(row.finds.size, row.blurred))
     }
 
     @Test fun aWorkOverTheAgeLimitIsNeitherListedNorCounted() = runTest {

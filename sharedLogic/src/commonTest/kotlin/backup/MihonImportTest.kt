@@ -301,6 +301,21 @@ class MihonImportTest {
         assertEquals(3, l.db.pendingWorks().listAll().size)
     }
 
+    @Test fun aWorkSavedFromAnotherSourceIsFilledInAndDoesNotWait() = runTest {
+        val l = graph()
+        val p = l.preview()
+        l.db.tracked().upsert(TrackedWork("b.ext", "x", ContentType.COMIC, "Mine", status = TrackStatus.PAUSED, addedAtMillis = 1, updatedAtMillis = 1))
+        l.db.externalIds().put(ExternalId("tracked|b.ext|x", "mal", "1234", ExternalIdOrigin.USER, true, 1))
+        val skipped = MihonMapping(laterPaused, emptyMap(), l.hosts().baseUrls)
+        val r = l.backup.importMihon(p, skipped)
+        assertEquals(listOf(0, 1, 2, 2), listOf(r.added, r.merged, r.notImported.size, r.toLink))
+        assertTrue(l.db.pendingWorks().listAll().none { it.title == "Alpha" })
+        val saved = l.db.tracked().get("b.ext", "x")!!
+        assertEquals(listOf<Any?>("Mine", TrackStatus.PAUSED, 80, 2), listOf(saved.title, saved.status, saved.score, saved.progress))
+        assertEquals(0, l.backup.importMihon(p, skipped).pendingChapters, "the same file again adds nothing")
+        assertEquals(2, l.db.tracked().get("b.ext", "x")!!.progress)
+    }
+
     @Test fun aSourceMappedLaterTakesItsWorksOffTheList() = runTest {
         val l = graph()
         val p = l.preview()

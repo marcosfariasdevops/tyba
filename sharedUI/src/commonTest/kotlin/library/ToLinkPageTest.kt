@@ -81,7 +81,7 @@ class ToLinkPageTest : UiTest() {
         await("to-link-result", 2)
         onAllNodesWithTag("to-link-result").onFirst().performClick()
         await("to-link-confirm")
-        onNodeWithTag("to-link-outcome", useUnmergedTree = true).assertTextContains("The first 5 episodes are marked as watched.", substring = true)
+        onNodeWithTag("to-link-outcome", useUnmergedTree = true).assertTextContains("5 episodes are marked as watched.", substring = true)
         onNodeWithTag("to-link-confirm-yes").performClick()
         await("to-link-choose", 0)
         await("to-link-none", 0)
