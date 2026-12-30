@@ -20,7 +20,7 @@ public sealed interface AiAnswer {
  * it is kept in the history of translations.
  */
 public interface AiAssistant {
-    /** The name of the provider that would answer; null while AI is off on this device or no provider is [ready][SavedProvider.ready]. */
+    /** The name of the provider that would answer; null while AI is off on this device, no provider is [ready][SavedProvider.ready], or this device is the one in use, which only translates. */
     public val provider: Flow<String?>
 
     /** Asks for [task], which holds this app's own words alone, over the [text] the person wrote. While [provider] is null nothing is sent and it fails. */
@@ -29,7 +29,7 @@ public interface AiAssistant {
 
 internal class StoredAiAssistant(private val prefs: PrefStore, private val sender: TranslationSender) : AiAssistant {
     override val provider: Flow<String?> = prefs.prefRows.filterNotNull()
-        .map { rows -> rows.translationProviderInUse()?.takeIf { rows.read(AiEnabledPref) && it.ready }?.name }
+        .map { rows -> rows.translationProviderInUse { false }?.takeIf { rows.read(AiEnabledPref) && it.ready }?.name }
         .distinctUntilChanged()
 
     override suspend fun ask(task: String, text: String): AiAnswer {

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.translatorName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_provider
 import org.jetbrains.compose.resources.StringResource
@@ -79,12 +81,13 @@ import org.jetbrains.compose.resources.stringResource
 internal class TranslationModels(
     val provider: @Composable () -> TranslationProviderViewModel,
     val hub: @Composable () -> TranslationHubViewModel,
+    val device: @Composable () -> DeviceTranslationViewModel,
 )
 
 internal val LocalTranslationModels = staticCompositionLocalOf<TranslationModels> { error("Missing translation settings") }
 
-/** The pages AI opens in place; [FIRST_PROVIDER] is [PROVIDER] on the form of the first one, of the kind the person picked. */
-internal enum class AiPage { OPTIONS, SOURCES, PROVIDER, FIRST_PROVIDER, USAGE, PRIVACY, LANGUAGES }
+/** The pages AI opens in place; [FIRST_PROVIDER] is [PROVIDER] on the form of the first one, of the kind the person picked, and [FIRST_DEVICE] is [DEVICE] as the first one. */
+internal enum class AiPage { OPTIONS, SOURCES, PROVIDER, FIRST_PROVIDER, DEVICE, FIRST_DEVICE, USAGE, PRIVACY, LANGUAGES }
 
 /** Content & languages › Titles and descriptions: what AI does with them, on the row that opens its category. */
 @Composable
@@ -203,7 +206,7 @@ private fun FirstProvider() {
         Text(stringResource(SettingsRes.string.ai_panel_where), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         Text(stringResource(SettingsRes.string.ai_panel_where_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    ProviderKinds { external ->
+    ProviderKinds({ show(AiPage.FIRST_DEVICE) }) { external ->
         form.add(external)
         show(AiPage.FIRST_PROVIDER)
     }
@@ -224,7 +227,7 @@ private fun TranslationRows(model: SettingsModel, ready: Boolean) {
 private fun ProviderRow(provider: SavedProvider?) {
     val show = rememberOpenPage()
     if (provider == null) return NavRow(Setting.aiProvider, stringResource(SettingsRes.string.ai_panel_pick)) { show(AiPage.PROVIDER) }
-    SettingRow(Setting.aiProvider, providerLabel(provider), onClick = { show(AiPage.PROVIDER) }, leading = { ProviderIcon(provider.external) }, title = provider.name) { OpensIcon() }
+    SettingRow(Setting.aiProvider, providerLabel(provider), onClick = { show(AiPage.PROVIDER) }, leading = { ProviderIcon(provider) }, title = translatorName(provider.id, provider.name)) { OpensIcon() }
 }
 
 @Composable
@@ -232,13 +235,22 @@ private fun ActivityRows(model: SettingsModel, state: TranslationHubState) {
     val show = rememberOpenPage()
     SettingsGroup {
         HistoryRow(historyLabel(state.history))
-        NavRow(Setting.aiUsage, usageLabel(model.prefs, state.today)) { show(AiPage.USAGE) }
+        NavRow(Setting.aiUsage, usageLabel(model.prefs, state)) { show(AiPage.USAGE) }
         NavRow(Setting.aiPrivacy, privacyLabel(state.inUse, state.history.savedBytes)) { show(AiPage.PRIVACY) }
     }
 }
 
-/** What tells an outside service from a server of the person's own. */
+/** What tells an outside service, a server of the person's own and this device apart. */
 @Composable
-internal fun ProviderIcon(external: Boolean) = Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-    Icon(if (external) Icons.Outlined.Cloud else Icons.Outlined.Dns, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun ProviderIcon(provider: SavedProvider) = ProviderIcon(
+    when {
+        provider.device != null -> Icons.Outlined.PhoneAndroid
+        provider.external -> Icons.Outlined.Cloud
+        else -> Icons.Outlined.Dns
+    },
+)
+
+@Composable
+internal fun ProviderIcon(icon: ImageVector) = Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+    Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }

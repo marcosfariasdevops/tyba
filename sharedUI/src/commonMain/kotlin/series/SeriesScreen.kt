@@ -223,6 +223,7 @@ internal fun SeriesScreen(
     )
     // why: who asks for the title of a work wants its list too, where titles are translated on demand
     var asked by rememberSaveable(route) { mutableStateOf(false) }
+    var askedFrom by rememberSaveable(route) { mutableStateOf<String?>(null) }
     val scale = settings.scale
     val items = SeriesItemsUi(state.items.statuses, viewModel.menu, viewModel::sfwOff, state.items.covers, viewModel::setOwnCover)
     val sourcesPage = rememberSeriesSources(route)
@@ -295,7 +296,11 @@ internal fun SeriesScreen(
             state,
             body,
             titleLanguage,
-            SeriesTexts(texts) { asked = true },
+            SeriesTexts(texts) { from ->
+                asked = true
+                // why: a title asked for again has its language already, and the list still goes by the one the person named
+                askedFrom = from ?: askedFrom
+            },
             SeriesDetailEvents(
                 play = onPlay,
                 carryOn = carryOn.takeUnless { carryingOn.busy },
@@ -368,7 +373,7 @@ internal fun SeriesScreen(
             sections = sections,
             loading = body.loadingEntries && !filesUnknown,
         )
-        CompositionLocalProvider(LocalPageTitles provides PageTitles(original = texts.title?.state?.original == true, asked = asked)) {
+        CompositionLocalProvider(LocalPageTitles provides PageTitles(original = texts.title?.state?.original == true, asked = asked, from = askedFrom)) {
             DetailPage(
                 detail,
                 "series",

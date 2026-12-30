@@ -14,6 +14,8 @@ How Tyba translates without sending the text anywhere: the interface the rest of
 
 A direction needs five files in the directory, unpacked: `core.ttpack`, `<source>.ttpack`, `<source>_in.ttpack`, `<target>.ttpack` and `<target>_out.ttpack` (`modelFiles`). The adapter checks that they are there. Whoever puts them there checks what they hold, since the library reads them as they are.
 
+Its one caller is `DeviceTranslation` (`sharedLogic/src/commonMain/kotlin/translation/device/DeviceTranslation.kt`), which keeps the last direction loaded for 30 seconds. What the person sees of it is in [library.md](library.md#this-device).
+
 ## The library
 
 `TinyTranslateAdapter` is the only code that knows TinyTranslate. It speaks to `sharedLogic/translation`, a small Rust library around it.

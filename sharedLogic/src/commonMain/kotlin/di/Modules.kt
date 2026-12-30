@@ -97,7 +97,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistori
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationSender
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.StoredDeviceLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.StoredDeviceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
@@ -109,6 +112,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import okio.Path
 import org.koin.core.module.Module
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /**
@@ -119,8 +123,11 @@ import org.koin.dsl.module
 // (`testGraph`) each build one that is never closed, so a shared module handed one test's repositories to the next
 public val repositoryModule: Module get() = module {
     single<TranslationEngine> { ChatTranslationEngine(get(MediaHttpClient), get(LocalTranslationClient), get()) }
-    single { TranslationSender(get(), get(), get(), get(Clock)) }
-    single<TranslationProviders> { StoredTranslationProviders(get(), get(), get(), get(), get(Clock)) }
+    // why: a platform whose module has no translator is one that cannot translate on the device
+    single { DeviceTranslation(inject(), getOrNull(), get(BackgroundScope)) }
+    single { StoredDeviceLanguages(inject(), getOrNull(), get(), get(), get(BackgroundScope), get(IoDispatcher)) } bind DeviceLanguages::class
+    single { TranslationSender(get(), get(), get(), get(), get(Clock)) }
+    single<TranslationProviders> { StoredTranslationProviders(get(), get(), get(), get(), get<StoredDeviceLanguages>().standing(), get(Clock)) }
     single<TranslationHistories> { StoredTranslationHistories(get(), get()) }
     single<TranslationUsage> { StoredTranslationUsage(get(), get(), get(Clock)) }
     single<AiAssistant> { StoredAiAssistant(get(), get()) }
@@ -129,7 +136,7 @@ public val repositoryModule: Module get() = module {
         val books = get<Path>(BooksDir)
         StoredDeviceModels(get(MediaHttpClient), get(), (books.parent ?: books) / "translation-models", get(BackgroundScope), get(IoDispatcher))
     }
-    single { MetadataTranslator(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
+    single { MetadataTranslator(get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<HistoryRepository> {
         RoomHistoryRepository(
             db = get(),

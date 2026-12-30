@@ -72,6 +72,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationFailure
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_device_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_device_not_here
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_provider
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_about
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_again
@@ -121,21 +123,23 @@ private val MenuWidth = 280.dp
 /**
  * The one control of a page's language, beside its name (docs/ui.md): plain while the source's text shows, filled while AI's does, with progress while a text is on
  * its way and in the error colour after a failure. Its menu picks the language of the title and the description together, from AI and from the source ([languages]),
- * and has what AI can do for the page. Draw it only where [AiTexts.offers]. [onTranslate] runs when the person asks for the title, for a page whose list follows it.
+ * and has what AI can do for the page. Draw it only where [AiTexts.offers]. [onTranslate] runs when the person asks for the title, for a page whose list follows it,
+ * with the language they named where this device had to ask for it.
  */
 @Composable
-fun TranslateAction(texts: AiTexts, languages: TitleLanguageUi, modifier: Modifier = Modifier, onTranslate: () -> Unit = {}) {
+fun TranslateAction(texts: AiTexts, languages: TitleLanguageUi, modifier: Modifier = Modifier, onTranslate: (from: String?) -> Unit = {}) {
     val translator = LocalMetadataTranslator.current
     var open by remember(languages.key) { mutableStateOf(false) }
     var about by remember(languages.key) { mutableStateOf<TranslationHistory?>(null) }
     var picker by remember(languages.key) { mutableStateOf(false) }
+    var lacking by remember(languages.key) { mutableStateOf<List<AiField>>(emptyList()) }
     val notices = LocalNotices.current
     // why: the menu closes at once, and a scope of its own would end with it
     val scope = rememberCoroutineScope()
     Box(modifier) {
         TranslateButton(texts, languages) { open = true }
         if (open) {
-            val ai = translator?.let { PageTranslator(texts.fields, it, onTranslate) }
+            val ai = translator?.let { PageTranslator(texts.fields, it, { lacking = it }, onTranslate) }
             TranslateMenu(
                 texts.fields,
                 languages,
@@ -149,10 +153,18 @@ fun TranslateAction(texts: AiTexts, languages: TitleLanguageUi, modifier: Modifi
         }
     }
     about?.let { AboutTranslationDialog(it) { about = null } }
+    // why: a dialog closes, which empties the list, before it says that the person agreed
+    val asked = lacking
+    if (translator != null && asked.isNotEmpty()) {
+        DeviceNeeds(asked, translator.languages, { lacking = emptyList() }) { from ->
+            PageTranslator(texts.fields, translator, {}, onTranslate).start(asked, from)
+            lacking = emptyList()
+        }
+    }
     if (picker) {
         LanguagePicker(stringResource(CoreRes.string.title_language_more), languages.moreLanguages, languages.current.orEmpty(), { picker = false }) {
             picker = false
-            translator?.let { t -> PageTranslator(texts.fields, t, onTranslate).leave() }
+            translator?.let { t -> PageTranslator(texts.fields, t, {}, onTranslate).leave() }
             languages.onPick(it)
         }
     }
@@ -219,13 +231,20 @@ private fun headline(failed: List<AiField>, fields: List<AiField>): StringResour
     else -> CoreRes.string.ai_text_description_failed
 }
 
-/** What the menu asks of [translator]: a page has one language, so each of these goes for all of its [fields]. */
-private class PageTranslator(private val fields: List<AiField>, val translator: MetadataTranslator, private val onTranslate: () -> Unit) {
+/** What the menu asks of [translator]: a page has one language, so each of these goes for all of its [fields]. [onLacking] gets those that this device has to ask something for. */
+private class PageTranslator(private val fields: List<AiField>, val translator: MetadataTranslator, private val onLacking: (List<AiField>) -> Unit, private val onTranslate: (from: String?) -> Unit) {
     /** Translates [which], and shows what is translated already. */
     fun translate(which: List<AiField>) {
         show()
-        if (which.any { it.key.field == TranslatedField.TITLE }) onTranslate()
-        which.forEach { translator.translate(it.key, it.title, it.work) }
+        val (lacking, ready) = which.partition { it.state.need != null }
+        if (ready.isNotEmpty()) start(ready, from = null)
+        if (lacking.isNotEmpty()) onLacking(lacking)
+    }
+
+    /** Translates [which], [from] the language the person named where the source does not. */
+    fun start(which: List<AiField>, from: String?) {
+        if (which.any { it.key.field == TranslatedField.TITLE }) onTranslate(from)
+        which.forEach { translator.translate(it.key, it.title, it.work, from) }
     }
 
     fun show() = fields.filter { it.state.entry != null }.forEach { translator.showOriginal(it.key, false) }
@@ -367,11 +386,17 @@ private suspend fun Notices.switchSource(field: AiField, translator: MetadataTra
 /** Why a text was not translated, in words. */
 @Composable
 private fun failureText(failure: TranslationFailure, translator: MetadataTranslator): String {
-    var provider by remember { mutableStateOf("") }
-    LaunchedEffect(translator) { provider = translator.providerName() }
+    var id by remember { mutableStateOf<String?>(null) }
+    var name by remember { mutableStateOf("") }
+    LaunchedEffect(translator) {
+        id = translator.providerId()
+        name = translator.providerName()
+    }
     return when (failure) {
         TranslationFailure.LIMIT -> stringResource(CoreRes.string.ai_text_limit)
-        TranslationFailure.NO_ANSWER -> if (provider.isEmpty()) stringResource(CoreRes.string.ai_text_no_answer_unnamed) else stringResource(CoreRes.string.ai_text_no_answer, provider)
+        TranslationFailure.DEVICE -> stringResource(CoreRes.string.ai_device_failed)
+        TranslationFailure.NOT_DOWNLOADED -> stringResource(CoreRes.string.ai_device_not_here)
+        TranslationFailure.NO_ANSWER -> if (name.isEmpty()) stringResource(CoreRes.string.ai_text_no_answer_unnamed) else stringResource(CoreRes.string.ai_text_no_answer, translatorName(id, name))
     }
 }
 
@@ -420,7 +445,7 @@ fun AboutTranslationDialog(entry: TranslationHistory, onDismiss: () -> Unit) {
             Compared(entry.result, stringResource(CoreRes.string.ai_text_translation_in, languageName(entry.targetLanguage)), translated = true)
             Column(Modifier.padding(top = Spacing.md), Arrangement.spacedBy(Spacing.sm)) {
                 Fact(stringResource(CoreRes.string.ai_text_made), localizedDateTime(Instant.fromEpochMilliseconds(entry.createdAtMillis), systemTimeZone(), TextLength.MEDIUM, TextLength.SHORT))
-                Fact(stringResource(CoreRes.string.ai_provider), entry.provider)
+                Fact(stringResource(CoreRes.string.ai_provider), translatorName(entry.providerId, entry.provider))
                 Fact(stringResource(CoreRes.string.ai_text_model), entry.model)
                 listOfNotNull(entry.credentialAlias, entry.credentialVersion).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Fact(stringResource(CoreRes.string.ai_text_key), it) }
             }

@@ -5,6 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.localDestination
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseUri
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DEVICE_PROVIDER
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.MODEL_NAME
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.OnDevice
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -25,6 +28,9 @@ internal data class StoredProvider(
     val keySaved: Boolean = false,
     val allowedAtMillis: Long? = null,
 ) {
+    /** Whether it is this device, which no list holds ([DeviceProvider]). */
+    val onDevice: Boolean get() = id == DEVICE_PROVIDER
+
     val ready: Boolean get() = saved(inUse = false, health = null).ready
 
     /** Whether what [asked], this provider at another time, answered tells of this one: the address, the model and the key are the same. */
@@ -35,24 +41,31 @@ internal data class StoredProvider(
 
 private val json = Json { ignoreUnknownKeys = true }
 
+/** This device as a provider. It is among them while it holds a model, so nothing of it is stored but that it is the one in use. The history keeps this name; the screens have it in the app's language. */
+internal val DeviceProvider: StoredProvider = StoredProvider(DEVICE_PROVIDER, name = "This device", baseUrl = "", model = MODEL_NAME)
+
 /** Every saved provider, in the order they were added. */
 internal suspend fun PrefStore.translationProviders(): List<StoredProvider> = providersOf(prefValue(TranslationProvidersPref))
 
 internal suspend fun PrefStore.setTranslationProviders(all: List<StoredProvider>) = set(TranslationProvidersPref, if (all.isEmpty()) "" else json.encodeToString(all))
 
-/** The provider in use, also one that is not [ready][StoredProvider.ready]. */
-internal suspend fun PrefStore.translationProviderInUse(): StoredProvider? = prefValue(TranslationInUsePref).let { id -> translationProviders().firstOrNull { it.id == id } }
+/** The provider in use, also one that is not [ready][StoredProvider.ready]. [device], whether this device is among them, is asked only when it is the one. */
+internal suspend fun PrefStore.translationProviderInUse(device: () -> Boolean): StoredProvider? = providerOf(prefValue(TranslationInUsePref), device) { translationProviders() }
 
 internal suspend fun PrefStore.translationHealth(id: String): ProviderHealth? = healthOf(prefValue(translationHealthPref(id)))
 
 internal suspend fun PrefStore.setTranslationHealth(id: String, health: ProviderHealth?) = set(translationHealthPref(id), health?.let { json.encodeToString(it) }.orEmpty())
 
 /** [translationProviderInUse] of rows held in memory. */
-internal fun Map<String, String>.translationProviderInUse(): StoredProvider? = read(TranslationInUsePref).let { id -> providersOf(read(TranslationProvidersPref)).firstOrNull { it.id == id } }
+internal fun Map<String, String>.translationProviderInUse(device: () -> Boolean): StoredProvider? = providerOf(read(TranslationInUsePref), device) { providersOf(read(TranslationProvidersPref)) }
 
-internal fun Map<String, String>.savedTranslationProviders(): List<SavedProvider> {
+private inline fun providerOf(id: String, device: () -> Boolean, all: () -> List<StoredProvider>): StoredProvider? = if (id == DEVICE_PROVIDER) DeviceProvider.takeIf { device() } else all().firstOrNull { it.id == id }
+
+/** Every provider, this [device] first while it is one. */
+internal fun Map<String, String>.savedTranslationProviders(device: OnDevice?): List<SavedProvider> {
     val inUse = read(TranslationInUsePref)
-    return providersOf(read(TranslationProvidersPref)).map { it.saved(it.id == inUse, healthOf(read(translationHealthPref(it.id)))) }
+    return listOfNotNull(device?.let { DeviceProvider.saved(inUse == DEVICE_PROVIDER, health = null).copy(device = it) }) +
+        providersOf(read(TranslationProvidersPref)).map { it.saved(it.id == inUse, healthOf(read(translationHealthPref(it.id)))) }
 }
 
 private fun providersOf(value: String): List<StoredProvider> = if (value.isEmpty()) emptyList() else runCatchingExceptions { json.decodeFromString<List<StoredProvider>>(value) }.getOrDefault(emptyList())
