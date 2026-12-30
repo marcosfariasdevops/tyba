@@ -43,7 +43,7 @@ class RuntimeChallengeTest {
                 body = body,
             )
         }
-        ExtensionRuntime.load(VerifiedExtension(manifest(), code), fetcher, MemoryStore()).use { runtime ->
+        QuickJsRuntime.load(VerifiedExtension(manifest(), code), fetcher, MemoryStore()).use { runtime ->
             val item = runtime.search("q").items.single()
             assertEquals("401", item.id)
             assertEquals(body, item.title)
@@ -69,7 +69,7 @@ class RuntimeChallengeTest {
                 body = "<html><head><title>Just a moment...</title></head></html>",
             )
         }
-        ExtensionRuntime.load(VerifiedExtension(manifest(), code), fetcher, MemoryStore()).use { runtime ->
+        QuickJsRuntime.load(VerifiedExtension(manifest(), code), fetcher, MemoryStore()).use { runtime ->
             val error = assertFailsWith<ExtensionChallengeException> { runtime.search("q") }
             assertEquals("test.ext", error.extensionId)
             assertEquals(url, error.url)

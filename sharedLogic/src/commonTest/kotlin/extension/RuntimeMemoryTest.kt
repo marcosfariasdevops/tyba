@@ -29,7 +29,7 @@ class RuntimeMemoryTest {
     private val page = "x".repeat(1_000_000)
     private val fetcher = HttpFetcher { req -> HttpResponse(req.url, 200, emptyMap(), page) }
 
-    private suspend fun load() = ExtensionRuntime.load(VerifiedExtension(manifest(), PAGE_BUNDLE), fetcher, MemoryStore())
+    private suspend fun load() = QuickJsRuntime.load(VerifiedExtension(manifest(), PAGE_BUNDLE), fetcher, MemoryStore())
 
     @Test fun oneRuntimeFetchesTwoHundredMegabytePages() = runTest {
         load().use { rt ->

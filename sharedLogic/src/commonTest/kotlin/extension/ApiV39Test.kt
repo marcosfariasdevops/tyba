@@ -48,17 +48,17 @@ class ApiV39Test {
 
     @Test fun webViewGlobalOnlyExposedWhenCapabilityDeclared() = runTest {
         val code = """globalThis.extension = { async search() { return { items: [{ id: typeof webview, type: "video", title: "t", url: "https://example.org/1" }] }; } };"""
-        ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("unused") }, MemoryStore()).use { rt ->
+        QuickJsRuntime.load(VerifiedExtension(manifest(), code), { error("unused") }, MemoryStore()).use { rt ->
             assertEquals("undefined", rt.search("q").items.single().id)
         }
-        ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = FakeWebViewBackend(), webViewProxies = proxies).use { rt ->
+        QuickJsRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = FakeWebViewBackend(), webViewProxies = proxies).use { rt ->
             assertEquals("object", rt.search("q").items.single().id)
         }
     }
 
     @Test fun aWebViewBackendWithoutProxiesIsReportedAsAWiringBug() = runTest {
         val code = """globalThis.extension = { async search() { await webview.load({ url: "https://example.org/" }); return { items: [] }; } };"""
-        ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = FakeWebViewBackend()).use { rt ->
+        QuickJsRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = FakeWebViewBackend()).use { rt ->
             val e = assertFails { rt.search("q") }
             assertTrue("no WebView proxies" in e.message.orEmpty(), e.message)
         }
@@ -117,7 +117,7 @@ class ApiV39Test {
               },
             };
         """
-        ExtensionRuntime.load(
+        QuickJsRuntime.load(
             VerifiedExtension(webViewManifest(), code),
             http,
             MemoryStore(),
@@ -145,7 +145,7 @@ class ApiV39Test {
               },
             };
         """
-        ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = fake, webViewProxies = proxies).use { rt ->
+        QuickJsRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = fake, webViewProxies = proxies).use { rt ->
             for (bad in listOf(
                 "https://evil.org/",
                 "https://evil-example.org/",
@@ -294,7 +294,7 @@ class ApiV39Test {
                   },
                 };
             """.trimIndent()
-            ExtensionRuntime.load(VerifiedExtension(m1, nullOptsCode), { error("unused") }, MemoryStore(), webView = defaultFake, webViewProxies = proxies).use { rt ->
+            QuickJsRuntime.load(VerifiedExtension(m1, nullOptsCode), { error("unused") }, MemoryStore(), webView = defaultFake, webViewProxies = proxies).use { rt ->
                 val page = rt.search("q")
                 assertEquals("https://example.org/p", page.items.single().id)
             }

@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
@@ -80,11 +78,7 @@ public fun PrefStore.archiveOfferShown(): Flow<Boolean> = pref(ArchiveCardPref).
 public suspend fun PrefStore.declineArchiveOffer(): Unit = set(ArchiveCardPref, true)
 
 /** Yes to the feed's one-time archive offer: turns archiving on and retires the offer, together. */
-public suspend fun PrefStore.acceptArchiveOffer() {
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            set(ArchivePref, true)
-            declineArchiveOffer()
-        }
-    }
+public suspend fun PrefStore.acceptArchiveOffer(): Unit = atOnce {
+    set(ArchivePref, true)
+    declineArchiveOffer()
 }

@@ -59,7 +59,7 @@ class WebViewRuntimeInterceptTest {
                 )
             },
         )
-        ExtensionRuntime.load(
+        QuickJsRuntime.load(
             VerifiedExtension(manifest, code("{ intercept: [\".m3u8\"], captureResponseBody: true, headers: { \"X-Test\": \"1\" } }")),
             { error("unused") },
             MemoryStore(),
@@ -93,7 +93,7 @@ class WebViewRuntimeInterceptTest {
                 WebViewLoadOutcome(WebViewResult("https://example.org/app", intercepted = entries), userAgent = "UA")
             },
         )
-        ExtensionRuntime.load(
+        QuickJsRuntime.load(
             VerifiedExtension(manifest, code("{ intercept: [\".m3u8\"] }")),
             { error("unused") },
             MemoryStore(),
@@ -114,7 +114,7 @@ class WebViewRuntimeInterceptTest {
                 )
             },
         )
-        ExtensionRuntime.load(
+        QuickJsRuntime.load(
             VerifiedExtension(manifest, code("{}")),
             { error("unused") },
             MemoryStore(),

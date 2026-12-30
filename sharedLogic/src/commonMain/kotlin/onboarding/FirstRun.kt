@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OfficialRepoRemovedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
@@ -26,8 +28,8 @@ public val FirstRunPref: Pref<FirstRun> = enumPref("device.firstRun", PrefScope.
  * the person removed it, so either says that one ran; a follow says the same of a library from before that repo.
  */
 // why: settings alone decide nothing, as the platform may store one before the first start-up
-internal suspend fun PrefStore.decideFirstRun() {
+internal suspend fun PrefStore.decideFirstRun(extensions: ExtensionDao, subscriptions: SubscriptionDao) {
     if (prefValue(FirstRunPref) != FirstRun.UNDECIDED) return
-    val used = db.extensions().listRepos().isNotEmpty() || prefValue(OfficialRepoRemovedPref) || db.subscriptions().list().isNotEmpty()
+    val used = extensions.listRepos().isNotEmpty() || prefValue(OfficialRepoRemovedPref) || subscriptions.list().isNotEmpty()
     set(FirstRunPref, if (used) FirstRun.SEEN else FirstRun.DUE)
 }

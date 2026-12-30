@@ -49,7 +49,7 @@ class RuntimeTest {
         HttpResponse(req.url, 200, emptyMap(), PAGE)
     }
 
-    private suspend fun load(store: ExtensionStore = MemoryStore()) = ExtensionRuntime.load(VerifiedExtension(manifest(), BUNDLE), fetcher, store)
+    private suspend fun load(store: ExtensionStore = MemoryStore()) = QuickJsRuntime.load(VerifiedExtension(manifest(), BUNDLE), fetcher, store)
 
     @Test fun searchUsesHttpHtmlAndStore() = runTest {
         val store = MemoryStore()
@@ -67,7 +67,7 @@ class RuntimeTest {
     @Test fun hungCallsTimeOut() = runTest {
         val hang = HttpFetcher { awaitCancellation() }
         val bundle = "globalThis.extension = { async search() { await http.get(\"https://example.org/hang\"); return { items: [] }; }, async feed() { return new Promise(() => {}); } };"
-        ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), hang, MemoryStore(), callTimeoutMillis = 200).use { rt ->
+        QuickJsRuntime.load(VerifiedExtension(manifest(), bundle), hang, MemoryStore(), callTimeoutMillis = 200).use { rt ->
             val e = assertFailsWith<ExtensionRejected> { withContext(threads.dispatcher) { withTimeout(5_000) { rt.search("x") } } }
             assertEquals("test.ext.search timed out", e.message)
             assertFails { withContext(threads.dispatcher) { withTimeout(5_000) { rt.feed() } } }
@@ -82,7 +82,7 @@ class RuntimeTest {
               async feed() { return { items: [], nextCursor: String(globalThis.leftover ?? "clean") }; },
             };
         """.trimIndent()
-        ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), hang, MemoryStore(), callTimeoutMillis = 200).use { rt ->
+        QuickJsRuntime.load(VerifiedExtension(manifest(), bundle), hang, MemoryStore(), callTimeoutMillis = 200).use { rt ->
             assertFailsWith<ExtensionRejected> { withContext(threads.dispatcher) { withTimeout(5_000) { rt.search("x") } } }
             val page = withContext(threads.dispatcher) { withTimeout(5_000) { rt.feed() } }
             assertEquals("clean", page.nextCursor)
@@ -91,7 +91,7 @@ class RuntimeTest {
 
     @Test fun busyLoopIsInterrupted() = runTest {
         val bundle = "globalThis.extension = { async search() { while (true) {} } };"
-        ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), HttpFetcher { awaitCancellation() }, MemoryStore(), callTimeoutMillis = 300).use { rt ->
+        QuickJsRuntime.load(VerifiedExtension(manifest(), bundle), HttpFetcher { awaitCancellation() }, MemoryStore(), callTimeoutMillis = 300).use { rt ->
             val e = assertFailsWith<ExtensionRejected> { withContext(threads.dispatcher) { withTimeout(10_000) { rt.search("x") } } }
             assertEquals("test.ext.search timed out", e.message)
         }
@@ -101,7 +101,7 @@ class RuntimeTest {
         val bundle = "while (true) {}"
         assertFailsWith<ExtensionRejected> {
             withContext(threads.dispatcher) {
-                withTimeout(10_000) { ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), HttpFetcher { awaitCancellation() }, MemoryStore(), callTimeoutMillis = 300) }
+                withTimeout(10_000) { QuickJsRuntime.load(VerifiedExtension(manifest(), bundle), HttpFetcher { awaitCancellation() }, MemoryStore(), callTimeoutMillis = 300) }
             }
         }
     }
@@ -129,7 +129,7 @@ class RuntimeTest {
             };
         """
         val ext = VerifiedExtension(manifest(domains = emptyList(), userDomains = true), code)
-        ExtensionRuntime.load(ext, fetcher, MemoryStore(), listOf("tube.example.net", "b.example.com")).use { rt ->
+        QuickJsRuntime.load(ext, fetcher, MemoryStore(), listOf("tube.example.net", "b.example.com")).use { rt ->
             assertEquals("tube.example.net,b.example.com", rt.search("x").items.single().id)
         }
         assertEquals(listOf("https://tube.example.net/api?q=x"), requests)
@@ -138,11 +138,11 @@ class RuntimeTest {
     @Test fun badStoredGrantsAreSkipped() = runTest {
         val js = """globalThis.extension = { async search() { await http.get("https://x.org/"); return { items: [{ id: "g:" + grants.domains.join(","), type: "video", title: "t", url: "https://example.org/" }] }; } };"""
         for ((m, grant) in listOf(manifest() to "x.org", manifest(userDomains = true) to "bad/host")) {
-            ExtensionRuntime.load(VerifiedExtension(m, js), fetcher, MemoryStore(), listOf(grant)).use { rt ->
+            QuickJsRuntime.load(VerifiedExtension(m, js), fetcher, MemoryStore(), listOf(grant)).use { rt ->
                 assertFails { rt.search("q") }
             }
         }
-        val rt = ExtensionRuntime.load(VerifiedExtension(manifest(userDomains = true), js), fetcher, MemoryStore(), listOf("bad/host", "x.org"))
+        val rt = QuickJsRuntime.load(VerifiedExtension(manifest(userDomains = true), js), fetcher, MemoryStore(), listOf("bad/host", "x.org"))
         rt.use { assertEquals("g:x.org", it.search("q").items.single().id) }
     }
 

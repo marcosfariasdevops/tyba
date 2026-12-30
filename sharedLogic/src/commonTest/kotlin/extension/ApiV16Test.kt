@@ -41,7 +41,7 @@ class ApiV16Test {
     };
     """
 
-    private suspend fun rt(p: ImagePrefs = ImagePrefs()) = ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore(), images = p)
+    private suspend fun rt(p: ImagePrefs = ImagePrefs()) = QuickJsRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore(), images = p)
 
     @Test fun runtimePicks() = runTest {
         rt().use { r ->

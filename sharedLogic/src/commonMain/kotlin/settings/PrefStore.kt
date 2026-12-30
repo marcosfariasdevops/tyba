@@ -1,9 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SettingsDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -12,17 +10,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
+/** Where [PrefStore] keeps the settings: their table, and what it needs of the database around it. */
+public interface SettingsStorage {
+    public val rows: SettingsDao
+
+    /** Runs [block] in one write transaction. */
+    public suspend fun <R> atOnce(block: suspend () -> R): R
+
+    /** Rewrites the storage so no page keeps a value already replaced; false when a reader was in the way, so pages may remain. */
+    public suspend fun scrub(): Boolean
+}
+
 /**
  * The app's settings: reads and writes each [Pref] over the settings table, with secret keys sealed by [SecretSettings] (ADR 0023).
  * Koin holds one ([coreModule][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule]); [scope] is [BackgroundScope].
  */
 public class PrefStore(
-    internal val db: TybaDatabase,
+    internal val storage: SettingsStorage,
     private val scope: CoroutineScope,
     /** The platform's secret store, which seals secret settings at rest (ADR 0023); null: they stay plain text. */
     secretVault: SecretVault? = null,
 ) {
-    internal val secrets: SecretSettings = SecretSettings(db.settings(), secretVault)
+    internal val secrets: SecretSettings = SecretSettings(storage, secretVault)
 
     // why: a screen reads many prefs in its first frame; one in-memory copy of the rows, kept current by the table's own flow, lets it do so without a query per pref (null until the first read)
     internal val prefRows: StateFlow<Map<String, String>?> by lazy {
@@ -60,10 +69,10 @@ public class PrefStore(
     }
 
     /** Runs [block], which reads and writes settings, in one write transaction. */
-    internal suspend fun <R> atOnce(block: suspend () -> R): R = db.useWriterConnection { tx -> tx.immediateTransaction { block() } }
+    internal suspend fun <R> atOnce(block: suspend () -> R): R = storage.atOnce(block)
 
     /** The default deletes the key. A secret key is sealed ([SecretSettings]), and throws a SecretVaultException rather than go in plain text where it was sealed. */
     public suspend fun <T> set(p: Pref<T>, value: T) {
-        if (value == p.default) db.settings().delete(p.key) else secrets.put(p.key, p.encode(value))
+        if (value == p.default) storage.rows.delete(p.key) else secrets.put(p.key, p.encode(value))
     }
 }

@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 class TitleLanguagesRuntimeTest {
     private val olderBundle = "globalThis.extension = { search: () => ({ items: [] }) };"
 
-    private suspend fun rt(c: String) = ExtensionRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
+    private suspend fun rt(c: String) = QuickJsRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
 
     @Test fun localizedTextPassesTheItemAndLanguageAndDecodesTheResult() = runTest {
         val bundle = """
@@ -100,7 +100,7 @@ class TitleLanguagesRuntimeTest {
     }
 
     @Test fun keptLanguagesIsReadOnlyAndIndependentOfTheReadingLanguagesOverride() = runTest {
-        ExtensionRuntime.load(
+        QuickJsRuntime.load(
             VerifiedExtension(manifest(), languageBundle),
             { error("no http") },
             MemoryStore(),

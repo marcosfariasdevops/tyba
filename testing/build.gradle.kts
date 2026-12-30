@@ -10,6 +10,7 @@ kotlin {
             api(libs.kotlin.test)
             api(libs.coroutines.test)
             implementation(libs.ktor.client.mock)
+            // why: ADR 0002, these two have no web artifact; the fakes run over the real database, for the tests of every target but the web
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
         }

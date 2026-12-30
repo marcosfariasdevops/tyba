@@ -36,7 +36,7 @@ class ApiV41Test {
 
     @Test fun aRequestWithATimeoutFailsAloneAndTheCallGoesOn() = runTest {
         val manifest = manifest().copy(capabilities = setOf(Capability.STREAMS))
-        ExtensionRuntime.load(VerifiedExtension(manifest, BUNDLE), fetcher, MemoryStore(), callTimeoutMillis = 10_000).use { runtime ->
+        QuickJsRuntime.load(VerifiedExtension(manifest, BUNDLE), fetcher, MemoryStore(), callTimeoutMillis = 10_000).use { runtime ->
             assertEquals(listOf("https://example.org/v.mp4"), runtime.streams("x").streams.map { it.url })
         }
     }

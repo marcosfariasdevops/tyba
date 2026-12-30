@@ -2,14 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import androidx.room.PooledConnection
 
-/**
- * A synced table (ADR 0007), as [io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables] lists it. [keep] is an SQL condition over the row alias `R`;
- * rows outside it stay on the device. [seedTime] is SQL over `R` giving the row's own time in ms, its timestamp when it is seeded; null seeds at 1.
- */
-internal class SyncedTable(val name: String, val keep: String? = null, val seedTime: String? = null) {
-    fun keepFor(alias: String): String = keep?.replace("R.", "$alias.")?.let { " AND ($it)" } ?: ""
-}
-
 /** A table's columns in declaration order and its primary key in key order. */
 internal data class Columns(val all: List<String>, val pk: List<String>)
 
@@ -31,12 +23,16 @@ private const val TRIGGER_FORMAT = 3
 internal fun triggerTag(table: String, c: Columns): String = triggerPrefix(table) + (c.all.joinToString(",") + "|" + c.pk.joinToString(",") + "|" + TRIGGER_FORMAT).hashCode().toUInt().toString(16)
 
 private const val ACTIVE = "(SELECT applying FROM sync_state WHERE id = 0) = 0"
+
 private const val NOW_MILLIS = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)"
+
 internal const val TICK = "UPDATE sync_state SET clock = MAX(clock + 1, $NOW_MILLIS) WHERE id = 0;"
 
 // why: the counter only grows, and the log's own maximum guards a database that predates it, so a pruned top entry's number is never given again
 internal const val NEXT_SEQ = "UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) + 1 WHERE id = 0;"
+
 internal const val COUNT_SEQ = "UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) WHERE id = 0;"
+
 internal const val SEQ_BASE = "(SELECT MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) FROM sync_state WHERE id = 0)"
 
 /**

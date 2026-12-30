@@ -125,14 +125,18 @@ class KmpLibraryPlugin : Plugin<Project> {
         with(target) {
             apply<KmpPlugin>()
             pluginManager.apply("com.android.kotlin.multiplatform.library")
-            // why: ADR 0002, code the JVM and Android targets share byte for byte sits in jvmSharedMain; the rest of the default hierarchy stays
+            // why: ADR 0002, code the JVM and Android targets share byte for byte sits in jvmSharedMain, and what needs a library with no web
+            // artifact in nonWebMain, above it and nativeMain; the rest of the default hierarchy stays
             extensions.configure<KotlinMultiplatformExtension> {
                 applyDefaultHierarchyTemplate {
                     common {
-                        group("jvmShared") {
-                            withJvm()
-                            // why: withAndroidTarget matches only the old Android target, not the one of com.android.kotlin.multiplatform.library
-                            withCompilations { it.platformType == KotlinPlatformType.androidJvm }
+                        group("nonWeb") {
+                            group("jvmShared") {
+                                withJvm()
+                                // why: withAndroidTarget matches only the old Android target, not the one of com.android.kotlin.multiplatform.library
+                                withCompilations { it.platformType == KotlinPlatformType.androidJvm }
+                            }
+                            group("native")
                         }
                     }
                 }

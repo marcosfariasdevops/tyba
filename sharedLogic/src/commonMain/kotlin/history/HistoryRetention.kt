@@ -1,14 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.DAY_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 
 /** How long a history row is kept after it was last watched (docs/library.md). */
 public enum class Retention(public val days: Int?) {

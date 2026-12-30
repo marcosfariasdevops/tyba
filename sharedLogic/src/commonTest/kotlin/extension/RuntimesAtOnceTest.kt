@@ -25,7 +25,7 @@ class RuntimesAtOnceTest {
     @AfterTest
     fun closeThreads() = threads.close()
 
-    private suspend fun load() = ExtensionRuntime.load(VerifiedExtension(manifest(), ECHO_BUNDLE), fetcher, MemoryStore())
+    private suspend fun load() = QuickJsRuntime.load(VerifiedExtension(manifest(), ECHO_BUNDLE), fetcher, MemoryStore())
 
     @Test fun aRuntimeThatOpensAsTheLastOneClosesAnswers() = runTest {
         threads.run {

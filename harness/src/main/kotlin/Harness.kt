@@ -10,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
@@ -178,7 +177,7 @@ suspend fun record(
     }
     val session = MemoryWebViewSessionStore(cookies, userAgent)
     var jar = emptyList<WebViewCookie>()
-    val output = ExtensionRuntime.load(
+    val output = QuickJsRuntime.load(
         ext,
         tap,
         MemoryStore(),
@@ -302,7 +301,7 @@ private suspend fun recordChat(
     val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
     val batches = mutableListOf<List<String>>()
     val outputs = mutableListOf<JsonElement>()
-    val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants, sourceId = sourceId).use { rt ->
+    val output = QuickJsRuntime.load(ext, tap, MemoryStore(), grants, sourceId = sourceId).use { rt ->
         val out = rt.invoke("chat", listOf(itemId))
         val ep = rt.chat(itemId)
         if (ep.unavailable == null) {
@@ -385,7 +384,7 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording, settings: Map<String,
     val initialCookies = rec.cookies.map { it.copy(value = restore(it.value, values)) }
     val initialUa = rec.userAgent?.let { restore(it, values) }
     val session = MemoryWebViewSessionStore(initialCookies, initialUa)
-    ExtensionRuntime.load(
+    QuickJsRuntime.load(
         ext,
         offline,
         MemoryStore(),

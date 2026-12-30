@@ -20,7 +20,7 @@ class ApiV34Test {
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
-    private suspend fun rt(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore())
+    private suspend fun rt(code: String) = QuickJsRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore())
 
     @Test fun bookSerializesAsBook() {
         assertEquals("\"book\"", lenientJson.encodeToString(ContentType.serializer(), ContentType.BOOK))

@@ -15,7 +15,7 @@ class ArchitectureTest {
     private val project = Konsist.scopeFromProject()
     private val sharedLogic = Konsist.scopeFromProject(moduleName = "sharedLogic")
     private val base = "io.gitlab.marcosfariasdev.tyba"
-    private val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/skiaMain/", "/src/jvmMain/", "/src/androidMain/", "/src/iosMain/", "/src/main/")
+    private val mainSets = listOf("/src/commonMain/", "/src/nonWebMain/", "/src/jvmSharedMain/", "/src/skiaMain/", "/src/jvmMain/", "/src/androidMain/", "/src/iosMain/", "/src/main/")
     private val featureResourcePackages = listOf("$base.featurereader.resources", "$base.featureplayer.resources", "$base.featuresubscriptions.resources", "$base.featuresettings.resources")
 
     private fun assertNone(rule: String, found: List<String>) = assertTrue(found.isEmpty(), "$rule: $found")
@@ -298,7 +298,7 @@ class ArchitectureTest {
         val main = project.files.filter { f -> mainSets.any { it in f.path } }
         val classes = main.filter { it.packagee?.name == "$base.sharedlogic.integrations" }.flatMap { f -> f.classes().map { "$base.sharedlogic.integrations.${it.name}" } }
         assertNone("a service this rule names is gone: update its list", services - classes.toSet())
-        val found = main.filter { "/sharedLogic/src/commonMain/kotlin/di/" !in it.path }.flatMap { f -> f.imports.filter { i -> i.name in services || i.name.startsWith("$base.sharedlogic.integrations.parse") }.map { "${f.name}: ${it.name}" } }
+        val found = main.filter { "/sharedLogic/src/nonWebMain/kotlin/di/" !in it.path }.flatMap { f -> f.imports.filter { i -> i.name in services || i.name.startsWith("$base.sharedlogic.integrations.parse") }.map { "${f.name}: ${it.name}" } }
         assertNone("ask for a SegmentProvider or the VoteProvider, not for the service behind it or its response parser (ADR 0005)", found)
     }
 
@@ -316,7 +316,7 @@ class ArchitectureTest {
      * ADR 0002: core holds only what several features share. A file of `sharedui.core` or `sharedlogic.core` (or a subpackage), in any
      * main source set, is used by main code of at least two features (the package after `sharedlogic.` or `sharedui.`; the sharedUI
      * root and the apps are one, "app"), or by a core file that is. An `actual` is judged with its `expect` file (same name without
-     * `.android`, `.jvm`, `.jvmShared`, `.skia` or `.ios`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
+     * `.android`, `.jvm`, `.jvmShared`, `.nonWeb`, `.skia` or `.ios`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
      * the apps' platform wiring (`Platform.android.kt`, `Platform.jvm.kt`, `Platform.ios.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
      */
     @Test fun coreHoldsOnlyWhatSeveralFeaturesShare() {
@@ -337,7 +337,7 @@ class ArchitectureTest {
             return declared.filterNot { it is KoVisibilityModifierProvider && it.hasPrivateModifier }.map { it.name }.toSet()
         }
         // a unit is a file with its platform actuals, so an actual follows its expect
-        val platformSuffix = Regex("""\.(?:android|jvmShared|jvm|skia|ios)$""")
+        val platformSuffix = Regex("""\.(?:android|jvmShared|jvm|nonWeb|skia|ios)$""")
         val common = coreFiles.filter { "/src/commonMain/" in it.path }
         fun KoFileDeclaration.unitKey(): String {
             val module = path.substringBefore("/src/")
@@ -395,15 +395,15 @@ class ArchitectureTest {
         "androidx.media3" to listOf("androidApp/src/main/kotlin/player/", "androidApp/src/main/kotlin/book/BookSpeechService.kt", "androidApp/src/main/kotlin/download/AndroidDownloadHost.kt"),
         "androidx.webkit" to listOf("androidApp/src/main/kotlin/webview/"),
         "androidx.work" to listOf("androidApp/src/main/kotlin/download/", "androidApp/src/main/kotlin/notify/AndroidUploads.kt"),
-        "com.dokar.quickjs" to listOf("sharedLogic/src/commonMain/kotlin/extension/Runtime.kt"),
+        "com.dokar.quickjs" to listOf("sharedLogic/src/nonWebMain/kotlin/extension/Runtime.nonWeb.kt"),
         "com.fleeksoft.ksoup" to listOf(
             "sharedLogic/src/commonMain/kotlin/backup/Opml.kt",
             "sharedLogic/src/commonMain/kotlin/book/",
             "sharedLogic/src/commonMain/kotlin/download/DashSegments.kt",
             "sharedLogic/src/commonMain/kotlin/extension/ChallengeDetector.kt",
-            "sharedLogic/src/commonMain/kotlin/extension/Runtime.kt",
             "sharedLogic/src/commonMain/kotlin/feed/Rss.kt",
             "sharedLogic/src/commonMain/kotlin/subtitle/Convert.kt",
+            "sharedLogic/src/nonWebMain/kotlin/extension/Runtime.nonWeb.kt",
         ),
         "com.frostwire" to listOf("sharedLogic/src/jvmSharedMain/kotlin/torrent/JlibtorrentEngine.jvmShared.kt"),
         "com.github.panpf.zoomimage" to listOf("feature-reader/src/commonMain/kotlin/reader/PageRequests.kt", "feature-reader/src/commonMain/kotlin/reader/PagedReader.kt"),
@@ -520,11 +520,11 @@ class ArchitectureTest {
 
     // why: runBlocking blocks a thread and exists only on the JVM and Android; common code suspends or launches in an injected scope, and a platform's blocking thread bridges in its own source set
     @Test fun commonMainNeverBlocksOnACoroutine() {
-        val files = project.files.filter { "/src/commonMain/" in it.path }
+        val files = project.files.filter { "/src/commonMain/" in it.path || "/src/nonWebMain/" in it.path }
         assertTrue(files.size > 100, "found only ${files.size} files: is the source path right?")
         val call = Regex("""\brunBlocking\b""")
         val found = files.filter { f -> call.containsMatchIn(commentsAndStrings.replace(f.text, " ")) }.map { "${it.moduleName}: ${it.name}" }
-        assertNone("suspend, or launch in an injected CoroutineScope, instead of runBlocking in commonMain", found)
+        assertNone("suspend, or launch in an injected CoroutineScope, instead of runBlocking in commonMain or nonWebMain", found)
     }
 
     // why: a coroutine on a scope nobody holds cannot be cancelled. One that fails has to reach the platform's own handler, which saves a crash
@@ -561,7 +561,7 @@ class ArchitectureTest {
             val grew = refused.addAll(classes.filter { c -> c.parents().any { it.name.substringBefore('<') in refused } }.map { it.name })
         } while (grew)
         // why: ios.yml links the common tests of these two modules, and of no other, for the simulator (#1934)
-        val linked = listOf("/src/commonMain/", "/src/skiaMain/", "/src/iosMain/", "/src/iosTest/", "/sharedLogic/src/commonTest/", "/extension-api/src/commonTest/")
+        val linked = listOf("/src/commonMain/", "/src/nonWebMain/", "/src/skiaMain/", "/src/iosMain/", "/src/iosTest/", "/sharedLogic/src/commonTest/", "/extension-api/src/commonTest/")
         val files = project.files.filter { f -> linked.any { it in f.path } }
         val receiver = Regex("""\bsuspend\s+(?:inline\s+)?(?:fun\s+)?(?:<[^>]*>\s*)?(?:\w+\.)*?([A-Z]\w*)(?:<[^()]*>)?\??\.(?:\(|`?\w+`?\s*\()""")
         val found = files.flatMap { f -> receiver.findAll(commentsAndStrings.replace(f.text, " ")).filter { it.groupValues[1] in refused }.map { "${f.name}: ${it.value}" } }

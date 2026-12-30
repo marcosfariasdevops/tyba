@@ -51,7 +51,7 @@ class PitestPlugin : Plugin<Project> {
                         // why: PIT's minions take it as java.io.tmpdir and need it to exist; the argument provider only reads it
                         doFirst { tmpDir.get().asFile.mkdirs() }
                         // why: a build script adds source dirs after the plugins block, so read them when the task is configured
-                        val sources = files(listOf("commonMain", "jvmSharedMain", "jvmMain").mapNotNull { kotlin.sourceSets.findByName(it)?.kotlin?.srcDirs })
+                        val sources = files(listOf("commonMain", "nonWebMain", "jvmSharedMain", "jvmMain").mapNotNull { kotlin.sourceSets.findByName(it)?.kotlin?.srcDirs })
                         argumentProviders.add(
                             PitestArguments(
                                 classpath = files(test.output.allOutputs, main.output.allOutputs, test.runtimeDependencyFiles, pitest),

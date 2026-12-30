@@ -32,7 +32,7 @@ class NoAnswerTest {
 
     @Test fun aTimeoutInsideAScriptIsNoAnswerWhateverTheScriptSays() = runTest {
         val fetcher = HttpFetcher { if (it.url.endsWith("dead")) throw timeout else HttpResponse(it.url, 200, emptyMap(), "") }
-        ExtensionRuntime.load(VerifiedExtension(manifest(), WRAPS), fetcher, MemoryStore()).use { rt ->
+        QuickJsRuntime.load(VerifiedExtension(manifest(), WRAPS), fetcher, MemoryStore()).use { rt ->
             val wrapped = assertFails { rt.search("x") }
             assertTrue("could not load the page" in wrapped.message.orEmpty(), wrapped.message)
             assertTrue(wrapped.isNoAnswer())
@@ -42,7 +42,7 @@ class NoAnswerTest {
 
     @Test fun aCallThatRunsOutOfTimeIsNoAnswer() = runTest {
         val bundle = "globalThis.extension = { async search() { await http.get(\"https://example.org/hang\"); } };"
-        ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), HttpFetcher { awaitCancellation() }, MemoryStore(), callTimeoutMillis = 200).use { rt ->
+        QuickJsRuntime.load(VerifiedExtension(manifest(), bundle), HttpFetcher { awaitCancellation() }, MemoryStore(), callTimeoutMillis = 200).use { rt ->
             val e = assertFails { rt.search("x") }
             assertEquals("test.ext.search timed out", e.message)
             assertTrue(e.isNoAnswer())
