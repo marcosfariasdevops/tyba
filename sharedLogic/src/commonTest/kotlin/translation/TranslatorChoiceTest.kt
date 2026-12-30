@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField.DESCRIPTION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField.SUBTITLE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField.TITLE
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -112,6 +113,19 @@ class TranslatorChoiceTest {
         graph.providers.choose("gone", automatic = true)
         assertEquals(mapOf("Spare" to TranslatedField.entries.toSet()), graph.chosen())
         assertEquals("manual", graph.prefs.prefValue(AiTitlesPref))
+        graph.end()
+    }
+
+    @Test fun aServerAddedAfterTheOnlyOneIsDeletedGetsNeitherCommentsNorSubtitles() = runTest {
+        val graph = testGraph()
+        graph.providers.choose(graph.save(home), automatic = true)
+        graph.providers.delete(graph.providers.saved.first().single().id)
+        val id = graph.save(spare)
+        // comments and subtitles are still automatic, and nobody picked this server for them
+        assertEquals("auto", graph.prefs.prefValue(AiSubtitlesPref))
+        assertEquals(mapOf("Spare" to setOf(TITLE, DESCRIPTION)), graph.chosen())
+        graph.providers.choose(id, listOf(SUBTITLE))
+        assertEquals(mapOf("Spare" to setOf(TITLE, DESCRIPTION, SUBTITLE)), graph.chosen())
         graph.end()
     }
 

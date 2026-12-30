@@ -324,4 +324,25 @@ class SubtitleTranslatorTest {
         assertEquals(TranslationFailure.NO_ANSWER, assertIs<Retranslation.Failed>(async { graph.get<TranslationHistories>().translateAgain(before.id) }.await()).reason)
         graph.end()
     }
+
+    @Test fun nothingMoreOfATrackMadeAnewIsSentOnceItIsTurnedOff() = runTest {
+        val ways = listOf<suspend TestGraph.() -> Unit>(
+            { prefs.set(AiEnabledPref, false) },
+            { prefs.set(sourceAiPref("x"), AI_FOR_SOURCE_NEVER) },
+            { get<TranslationProviders>().choose(null, listOf(TranslatedField.SUBTITLE)) },
+        )
+        ways.forEach { turnOff ->
+            val server = ModelServer(this)
+            val graph = server.graph(TranslatedField.SUBTITLE, automatic = true)
+            graph.make(track(30))
+            val before = graph.db.translationHistory().page(limit = 10, offset = 0).single()
+            server.asked.clear()
+            server.reply = { text -> inPortuguese(text).also { graph.turnOff() } }
+            assertEquals(Retranslation.Failed(TranslationFailure.NO_ANSWER), graph.get<TranslationHistories>().translateAgain(before.id))
+            // the first list was on its way by then, and the other 5 lines stay here
+            assertEquals(listOf(25), server.asked.map { Json.decodeFromString<List<String>>(it).size })
+            assertEquals(before, graph.db.translationHistory().page(limit = 10, offset = 0).single())
+            graph.end()
+        }
+    }
 }
