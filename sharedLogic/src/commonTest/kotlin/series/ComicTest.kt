@@ -78,7 +78,7 @@ class ComicTest {
         val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher {
-                calls.incrementAndFetch()
+                val _ = calls.incrementAndFetch()
                 HttpResponse(it.url, 200, emptyMap(), "{}")
             },
             scope = CoroutineScope(UnconfinedTestDispatcher()),
@@ -113,7 +113,7 @@ class ComicTest {
     @Test fun chapterPagesAreFetchedAgainOnceStale() = runBlocking<Unit> {
         val l = graph()
         l.seriesRepository.chapterPages(SOURCE, "c1")
-        now.addAndFetch(ReusePages.MIN_30.minutes * 60_000 + 1)
+        val _ = now.addAndFetch(ReusePages.MIN_30.minutes * 60_000 + 1)
         l.seriesRepository.chapterPages(SOURCE, "c1")
         assertEquals(2, calls.load())
         l.prefs.set(ReusePagesPref, ReusePages.OFF)

@@ -86,7 +86,7 @@ private fun RowScope.TapButton(on: Boolean, label: String, icon: ImageVector?, s
     { onPick() },
     Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).testTag(testTag).semantics { role = Role.RadioButton },
     shapes = shapes,
-    colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+    colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
     contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.xs),
 ) {
     if (icon != null) {

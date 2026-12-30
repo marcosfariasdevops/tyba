@@ -34,6 +34,6 @@ internal fun probePeer(address: String, target: PeerAddress, identity: DeviceIde
         }.getOrNull() ?: return Probe(address, Reach.NOT_TYBA, millis)
         Probe(address, if (id == identity.id) Reach.THIS_DEVICE else Reach.REACHABLE, millis, id)
     } finally {
-        runCatching { socket.close() }
+        val _ = runCatching { socket.close() }
     }
 }

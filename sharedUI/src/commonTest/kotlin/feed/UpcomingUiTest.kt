@@ -331,7 +331,7 @@ class UpcomingUiTest : UiTest() {
                 open(fontScale = scale)
                 val search = onNodeWithTag("bar-search").getUnclippedBoundsInRoot()
                 val at = listOf("recent", "inbox", "upcoming").map { onNodeWithTag("feed-mode-$it").getUnclippedBoundsInRoot() }
-                at.zipWithNext { a, b -> assertTrue(a.right <= b.left, "$width at $scale: $a, $b") }
+                val _ = at.zipWithNext { a, b -> assertTrue(a.right <= b.left, "$width at $scale: $a, $b") }
                 assertTrue(at.last().right <= search.left, "$width at $scale: ${at.last()}, $search")
                 assertTrue(at.all { it.right - it.left >= 48.dp }, "$width at $scale")
                 // why: a name with no room is an icon that says it

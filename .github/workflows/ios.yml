@@ -122,7 +122,7 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           # why: Xcode's build phase runs Gradle again and must ask for the same version, or it would link the framework a second time
           echo "ORG_GRADLE_PROJECT_appVersion=$version" >> "$GITHUB_ENV"
-      # why: the image starts on Xcode 16, and Kotlin 2.4.21 is made for Xcode 26, so the newest 26 the image carries is the closest
+      # why: the image starts on Xcode 16, and neither image has the Xcode 27 Kotlin 2.5.0 is made for, so the newest 26 it carries is the closest
       - name: xcode
         run: |
           xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)

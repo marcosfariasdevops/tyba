@@ -8,7 +8,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.RichTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
@@ -81,7 +80,7 @@ class HintHost(private val seen: PrefState<Set<Hint>>) {
 val LocalHints = staticCompositionLocalOf<HintHost?> { null }
 
 /**
- * [content], the control [hint] teaches, with Material's rich tooltip [position]ed by it the first time (docs/ui.md). It goes on "Got it", on a
+ * [content], the control [hint] teaches, with Material's rich tooltip on its [side] the first time (docs/ui.md). It goes on "Got it", on a
  * tap elsewhere, on Back and on a press of the control. It takes its child's place, so an alignment goes on a box around it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,7 +90,7 @@ fun HintTip(
     title: String,
     text: String,
     modifier: Modifier = Modifier,
-    position: TooltipAnchorPosition = TooltipAnchorPosition.Below,
+    side: TipSide = TipSide.Below,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
@@ -114,7 +113,7 @@ fun HintTip(
     LaunchedEffect(shown) { if (shown) tip.show() else tip.dismiss() }
     BackHandler(shown) { host.close(hint, control) }
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(position),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(side.anchor()),
         tooltip = {
             RichTooltip(
                 Modifier.testTag("hint-${hint.name}"),

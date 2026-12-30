@@ -46,7 +46,7 @@ internal class SocketLoopbackRedirect(port: Int, ioDispatcher: CoroutineDispatch
             } catch (_: IOException) {
                 return
             }
-            scope.launch { client.use { runCatching { serve(it) } } }
+            scope.launch { client.use { val _ = runCatching { serve(it) } } }
         }
     }
 
@@ -76,7 +76,7 @@ internal class SocketLoopbackRedirect(port: Int, ioDispatcher: CoroutineDispatch
     }
 
     override fun close() {
-        sockets.forEach { runCatching { it.close() } }
+        sockets.forEach { val _ = runCatching { it.close() } }
         scope.cancel()
         result.complete(null)
     }

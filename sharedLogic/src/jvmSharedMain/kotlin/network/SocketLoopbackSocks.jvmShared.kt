@@ -44,8 +44,8 @@ public class SocketLoopbackSocks(private val dial: suspend (String, Int) -> Upst
     private fun stop() {
         val now = running ?: return
         running = null
-        runCatching { now.server.close() }
-        now.open.forEach { runCatching { it.close() } }
+        val _ = runCatching { now.server.close() }
+        now.open.forEach { val _ = runCatching { it.close() } }
     }
 
     override suspend fun open(): SocksAddress = start().let { SocksAddress(LOOPBACK_IPV4, it.server.localPort, it.login.user, it.login.password) }
@@ -55,7 +55,7 @@ public class SocketLoopbackSocks(private val dial: suspend (String, Int) -> Upst
     private fun serve(now: Running, client: Socket) {
         now.open += client
         // why: one side leaving mid-transfer is how connections end, and there is nobody to tell
-        runCatching {
+        val _ = runCatching {
             // why: a client taken while the bridge closed was not in the set that closing went through
             if (!now.server.isClosed) client.use { talk(now, it) } else client.close()
         }

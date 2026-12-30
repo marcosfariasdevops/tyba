@@ -70,7 +70,6 @@ kotlin {
             implementation(libs.zxing.core)
             implementation(libs.roborazzi.compose.desktop)
             implementation(libs.roborazzi.core)
-            implementation(compose.desktop.currentOs)
             // why: #725, KoinModulesTest checks that every module resolves
             implementation(libs.koin.test)
         }

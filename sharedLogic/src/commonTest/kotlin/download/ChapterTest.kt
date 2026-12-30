@@ -86,7 +86,7 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
     val lib = TestGraph(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         extensionHttp = HttpFetcher {
-            sourceCalls.incrementAndFetch()
+            val _ = sourceCalls.incrementAndFetch()
             HttpResponse(it.url, 200, emptyMap(), "{}")
         },
         scope = CoroutineScope(UnconfinedTestDispatcher()),

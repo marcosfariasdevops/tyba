@@ -19,3 +19,5 @@ actual fun appLocale(tag: String?): ProvidedValue<*> {
     val config = Configuration(LocalConfiguration.current).apply { setLocale(locale) }
     return LocalConfiguration provides config
 }
+
+internal actual fun currentLanguageTag(): String = Locale.getDefault().toLanguageTag()

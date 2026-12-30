@@ -443,7 +443,6 @@ private fun PickRow(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) = ListItem(
-    headlineContent = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
     modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     supportingContent = if (supporting == null && icons == null) {
         null
@@ -459,4 +458,4 @@ private fun PickRow(
     },
     leadingContent = leading,
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-)
+) { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) }

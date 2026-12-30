@@ -151,7 +151,7 @@ class LinkSuggestionsWorkTest {
 
     @Test fun aRefreshRoundDoesNotCompareAgain() = live {
         val reads = AtomicInt(0)
-        val lib = graph { reads.incrementAndFetch() }
+        val lib = graph { val _ = reads.incrementAndFetch() }
         lib.follow(a, b)
         val seen = Channel<List<LinkSuggestion>>(Channel.UNLIMITED)
         val watching = launch { lib.mediaLinkRepository.linkSuggestions().collect(seen::send) }

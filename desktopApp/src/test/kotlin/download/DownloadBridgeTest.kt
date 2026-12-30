@@ -362,7 +362,7 @@ class DownloadBridgeTest {
 
     @Test fun `closing it ends a wait for a busy server`() {
         served["https://cdn.example/1.ts"] = { code(429).header("Retry-After", "40") }
-        val wait = thread { runCatching { text(bridge.url("https://cdn.example/1.ts")) } }
+        val wait = thread { val _ = runCatching { text(bridge.url("https://cdn.example/1.ts")) } }
         while (asked.isEmpty()) Thread.sleep(10)
         bridge.close()
         wait.join(10_000)
@@ -426,7 +426,7 @@ class DownloadBridgeTest {
             DownloadBridge(network) { emptyMap() }.use { bridge ->
                 bridge.startSaving()
                 val client = client(URI(bridge.address).userInfo, URI(bridge.address).port)
-                runCatching { client.newCall(Request.Builder().url(bridge.url("https://cdn.example/v.mp4")).header("Range", range).build()).execute().use { it.body.bytes() } }
+                val _ = runCatching { client.newCall(Request.Builder().url(bridge.url("https://cdn.example/v.mp4")).header("Range", range).build()).execute().use { it.body.bytes() } }
                 assertNotNull(bridge.lost, range)
             }
         }

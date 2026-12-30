@@ -298,7 +298,7 @@ class SyncServiceTest {
             kotlinx.coroutines.delay(1_000)
             pair(a, b)
         } finally {
-            idle.forEach { runCatching { it.close() } }
+            idle.forEach { val _ = runCatching { it.close() } }
         }
     }
 
@@ -550,7 +550,7 @@ class SyncServiceTest {
                 assertTrue(ended.exceptionOrNull().let { it == null || (it is IOException && it !is SocketTimeoutException) }, "still open: $ended")
             }
         } finally {
-            sockets.forEach { runCatching { it.close() } }
+            sockets.forEach { val _ = runCatching { it.close() } }
         }
     }
 
@@ -650,7 +650,7 @@ class SyncServiceTest {
         assertEquals(Reach.REFUSED, a.sync.probe("127.0.0.1:$dead").reach)
         assertEquals(Reach.INVALID, a.sync.probe("not an address").reach)
         java.net.ServerSocket(0).use { plain ->
-            kotlin.concurrent.thread { runCatching { plain.accept().use { it.getOutputStream().write("HTTP/1.1 400\r\n\r\n".toByteArray()) } } }
+            kotlin.concurrent.thread { val _ = runCatching { plain.accept().use { it.getOutputStream().write("HTTP/1.1 400\r\n\r\n".toByteArray()) } } }
             assertEquals(Reach.NOT_TYBA, a.sync.probe("127.0.0.1:${plain.localPort}").reach)
         }
     }

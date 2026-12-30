@@ -71,7 +71,7 @@ class ViewColumnSliderTest : UiTest() {
             }
         }
         onNodeWithContentDescription(view).performClick()
-        onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(1f) }
         waitForIdle()
         assertEquals(FeedDensity(columns = 1), runBlocking { lib.prefs.density(LayoutScreen.FEED).first() })
     }

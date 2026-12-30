@@ -104,14 +104,14 @@ internal class Media3Frames(private val context: Context, private val engine: Me
 
     private fun retrieverFor(url: String): MediaMetadataRetriever? {
         if (url == openUrl) retriever?.let { return it }
-        retriever?.let { runCatching { it.release() } }
+        val _ = retriever?.let { runCatching { it.release() } }
         retriever = null
         openUrl = null
         val r = MediaMetadataRetriever()
         // why: the stream's header may not be cached yet right after the load; the next grab tries again
         val opened = runCatching { if (isWebUrl(url)) r.setDataSource(CachedBytes(Media3Spans(engine.cache, url))) else r.setDataSource(context, url.toUri()) }.isSuccess
         if (!opened) {
-            runCatching { r.release() }
+            val _ = runCatching { r.release() }
             return null
         }
         retriever = r

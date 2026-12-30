@@ -107,7 +107,7 @@ class AndroidDownloadHost(
         } finally {
             // why: a mux that did not finish, whatever ended it (a failure, a cancellation), leaves no partial file; the failure goes on to the caller
             if (!finished) out.toFile().delete()
-            runCatching { muxer?.release() }
+            val _ = runCatching { muxer?.release() }
             ex.forEach { it.release() }
         }
     }

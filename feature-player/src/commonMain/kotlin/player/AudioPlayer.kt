@@ -206,6 +206,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sliderAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.Backdrop
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.backdropColour
@@ -845,7 +846,7 @@ private fun VolumePanel(c: ControlState, controller: PlayerController, modifier:
     val volume = stringResource(PlayerRes.string.player_volume)
     Row(modifier.fillMaxWidth().padding(start = Spacing.xs, end = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
         IconAction(if (c.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, stringResource(if (c.muted) PlayerRes.string.player_unmute else PlayerRes.string.player_mute), controller::toggleMute)
-        Slider(c.volume, controller::setVolume, Modifier.weight(1f).semantics { contentDescription = volume })
+        Slider(sliderAt(c.volume), controller::setVolume, Modifier.weight(1f).semantics { contentDescription = volume })
     }
 }
 

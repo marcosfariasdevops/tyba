@@ -132,6 +132,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sliderAt
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_collapsed
@@ -360,7 +361,7 @@ private fun RowScope.ListButton(on: Boolean, label: String, shapes: ToggleButton
     { onPick() },
     Modifier.weight(1f).heightIn(min = Sizes.touchTarget).semantics { role = Role.RadioButton },
     shapes = shapes,
-    colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface),
+    colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface),
 ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 
 @Composable
@@ -618,12 +619,11 @@ private fun OptionItem(row: OptRow, index: Int, count: Int, onDone: () -> Unit, 
 
         // why: Material's checked list item announces a checkbox, and this row is a switch
         is OptRow.Toggle -> ListItem(
-            { Text(row.label) },
             whole.clip(shapes.shape).toggleable(row.on, role = Role.Switch) { row.flip() },
             leadingContent = { Icon(row.icon, null) },
             trailingContent = { Switch(row.on, null) },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        )
+        ) { Text(row.label) }
 
         is OptRow.Act -> SegmentedListItem(
             {
@@ -680,12 +680,10 @@ private fun StyleSlider(label: String, value: Float, range: ClosedFloatingPointR
         Text(stringResource(PlayerRes.string.player_volume_boost_value, (value * 100f).roundToInt()), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
     }
     Slider(
-        value.coerceIn(range),
+        // why: an arrow key moves a slider by one step, and by a hundredth of the range without them, which the rounding would undo
+        sliderAt(value.coerceIn(range), range, ((range.endInclusive - range.start) / STYLE_STEP).roundToInt() - 1),
         { onValue((it / STYLE_STEP).roundToInt() * STYLE_STEP) },
         Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label },
-        valueRange = range,
-        // why: an arrow key moves a slider by one step, and by a hundredth of the range without them, which the rounding would undo
-        steps = ((range.endInclusive - range.start) / STYLE_STEP).roundToInt() - 1,
         colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
     )
 }

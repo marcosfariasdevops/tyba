@@ -110,7 +110,7 @@ class JustifiedRowsTest {
         for (slots in listOf(792, 791, 1187)) {
             val plan = justifiedPlan(aspects, wide, rule)
             val spans = aspects.indices.map { plan.span(slots, it) }
-            plan.rowStarts.zipWithNext { from, to -> assertEquals(slots, spans.subList(from, to).sum()) }
+            val _ = plan.rowStarts.zipWithNext { from, to -> assertEquals(slots, spans.subList(from, to).sum()) }
             assertTrue(spans.drop(plan.rowStarts.last()).sum() <= slots)
         }
     }

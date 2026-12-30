@@ -150,7 +150,9 @@ public class IosSystemDownloads(private val root: Path, private val network: App
     init {
         session.getAllTasksWithCompletionHandler { tasks ->
             lock.withLock {
-                for (task in tasks.orEmpty().filterIsInstance<NSURLSessionTask>()) Target.of(task)?.let { running.getOrPut(it.file) { Running(task) } } ?: task.cancel()
+                for (task in tasks.orEmpty().filterIsInstance<NSURLSessionTask>()) {
+                    val _ = Target.of(task)?.let { running.getOrPut(it.file) { Running(task) } } ?: task.cancel()
+                }
             }
             found.complete(Unit)
             if (wanted.value == HandOver.NOTHING) giveBackWaiting()

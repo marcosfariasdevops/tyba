@@ -203,7 +203,7 @@ class WebViewLoadPacingTest {
                 val otherExtension = req.url.endsWith("/other")
                 if (!otherExtension) {
                     lock.withLock {
-                        active.incrementAndFetch()
+                        val _ = active.incrementAndFetch()
                         maxActive = maxOf(maxActive, active.load())
                     }
                 }

@@ -42,7 +42,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -84,6 +83,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TipSide
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchSessionChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
@@ -91,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sliderAt
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_together
 import org.jetbrains.compose.resources.stringResource
@@ -166,7 +167,7 @@ private fun ReaderAction.Button() = IconAction(icon, label, onClick, if (tag == 
 @Composable
 internal fun BookmarkToggle(bookmarked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(if (bookmarked) ReaderRes.string.reader_bookmark_remove else ReaderRes.string.reader_bookmark_add)
-    Tip(label, TooltipAnchorPosition.Below) {
+    Tip(label, TipSide.Below) {
         IconToggleButton(bookmarked, { onToggle() }, modifier) { Icon(if (bookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, label) }
     }
 }
@@ -328,7 +329,7 @@ internal fun RowScope.ReaderSlider(
         Row(Modifier.weight(1f), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) {
             before(shown)
             Slider(
-                value = dragging ?: value.toFloat(),
+                sliderAt(dragging ?: value.toFloat(), 0f..max.coerceAtLeast(1).toFloat(), steps),
                 onValueChange = { dragging = it },
                 modifier = Modifier.testTag(tag).weight(1f).semantics { contentDescription = description },
                 enabled = enabled,
@@ -338,7 +339,6 @@ internal fun RowScope.ReaderSlider(
                 },
                 colors = colors,
                 interactionSource = interactions,
-                steps = steps,
                 thumb = { SliderDefaults.Thumb(interactions, colors = colors, enabled = enabled, thumbSize = ThumbSize) },
                 track = {
                     SliderDefaults.Track(
@@ -352,7 +352,6 @@ internal fun RowScope.ReaderSlider(
                         trackInsideCornerSize = 0.dp,
                     )
                 },
-                valueRange = 0f..max.coerceAtLeast(1).toFloat(),
             )
             after(shown)
         }

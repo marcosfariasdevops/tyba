@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveWorkLanguages
@@ -20,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagePicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAppLocale
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_languages
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_languages_default
@@ -34,7 +34,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun WorkLanguagesAction(series: Series, pick: String, readingLanguages: String, onPick: (List<String>) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
-    val global = readingLanguagesFor(readingLanguages, Locale.current.toLanguageTag())
+    val global = readingLanguagesFor(readingLanguages, LocalAppLocale.current.toLanguageTag())
     val checked = effectiveWorkLanguages(pick, global, series.languages)
     BarAction(Icons.Default.Translate, stringResource(Res.string.series_languages), { open = true })
     if (open) {

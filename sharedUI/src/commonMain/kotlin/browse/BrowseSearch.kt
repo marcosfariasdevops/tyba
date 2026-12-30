@@ -19,7 +19,6 @@ import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
@@ -28,6 +27,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OfferIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OfferRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueryField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchOffers
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchTopBar
@@ -133,7 +134,7 @@ internal fun BrowseSearchBar(
         onDispose {}
     }
     val inputField: @Composable () -> Unit = {
-        SearchBarDefaults.InputField(
+        QueryField(
             state = text,
             // why: the keyboard's search key does what Enter does
             onSearch = {
@@ -179,11 +180,12 @@ internal fun BrowseSearchBar(
         SearchOffers(offered, session.highlighted - first.size, submit, session::forget) { SearchPlaceRows(places, session.query.trim(), first, session.highlighted, enter = !fullScreen && LocalDesktop.current) }
     }
     val chrome = if (LocalShell.current.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
-    SearchTopBar(state, inputField, chrome, onBack = onBack, scroll = null, actions = actions, modifier = modifier)
+    var barWidth by remember { mutableIntStateOf(0) }
+    SearchTopBar(state, inputField, chrome, onBack = onBack, scroll = null, actions = actions, modifier = modifier, onFieldWidth = { barWidth = it })
     if (fullScreen) {
         ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
     } else {
-        DockedSearchView(state, inputField, panel)
+        DockedSearchView(state, inputField, barWidth, panel)
     }
 }
 

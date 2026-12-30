@@ -21,12 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeServerUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendsSecretInClear
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SecretTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
@@ -57,16 +56,15 @@ internal fun SettingFieldRow(
     noteIsError: Boolean = false,
 ) {
     Column(Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.sm)) {
-        OutlinedTextField(
-            value,
-            onValue,
-            Modifier.fillMaxWidth().testTag(tag),
-            label = { Text(title) },
-            supportingText = hint?.let { { Text(it) } },
-            singleLine = true,
-            visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-        )
+        val field = Modifier.fillMaxWidth().testTag(tag)
+        val label = @Composable { Text(title) }
+        val supporting: @Composable (() -> Unit)? = hint?.let { { Text(it) } }
+        val options = KeyboardOptions(keyboardType = keyboard)
+        if (masked) {
+            SecretTextField(value, onValue, field, label = label, supportingText = supporting, keyboardOptions = options)
+        } else {
+            OutlinedTextField(value, onValue, field, label = label, supportingText = supporting, singleLine = true, keyboardOptions = options)
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
             if (onClear != null) TextButton(onClear, Modifier.testTag("$tag-clear")) { Text(stringResource(CoreRes.string.common_clear)) }
             FilledTonalButton(onSave, Modifier.testTag("$tag-save"), enabled = canSave) { Text(stringResource(CoreRes.string.common_save)) }

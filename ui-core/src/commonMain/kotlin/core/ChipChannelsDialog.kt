@@ -233,7 +233,6 @@ fun ChipChannelsDialog(
                 items(left, key = { "${it.source}/${it.creatorId}" }) { sub ->
                     val shown = gate.drawn(sub)
                     ListItem(
-                        headlineContent = { Text(shown.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = if (!multiSource) {
                             null
                         } else {
@@ -245,7 +244,7 @@ fun ChipChannelsDialog(
                             onDismiss()
                             shell.nav.openSubscription(sub)
                         },
-                    )
+                    ) { Text(shown.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 if (left.size < channels.size) item(key = "left-out") { LeftOutNote(channels.size - left.size, Modifier.padding(vertical = Spacing.sm)) }
             }

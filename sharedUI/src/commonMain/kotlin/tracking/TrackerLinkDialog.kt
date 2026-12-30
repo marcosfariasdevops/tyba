@@ -162,7 +162,6 @@ private fun Note(text: String) = Text(text, Modifier.padding(vertical = Spacing.
 private fun MatchRow(m: TrackerMatch, on: Boolean, onClick: () -> Unit) {
     val detail = listOfNotNull(m.year?.toString(), m.format, m.total?.toString()).joinToString(" · ")
     ListItem(
-        { Text(m.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         Modifier.testTag("tracker-result").clip(MaterialTheme.shapes.medium).selectable(selected = on, role = Role.RadioButton, onClick = onClick),
         supportingContent = { Text(listOfNotNull(m.alternative, detail.ifEmpty { null }).joinToString("\n"), maxLines = 3, overflow = TextOverflow.Ellipsis) },
         leadingContent = {
@@ -172,5 +171,5 @@ private fun MatchRow(m: TrackerMatch, on: Boolean, onClick: () -> Unit) {
             }
         },
         colors = ListItemDefaults.colors(containerColor = if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent),
-    )
+    ) { Text(m.title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }

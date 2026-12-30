@@ -170,7 +170,7 @@ class RefreshTest {
         val calls = AtomicInt(0)
         var limited = true
         val l = sourceLibrary(scope, clock, Pacers(clock)) {
-            calls.incrementAndFetch()
+            val _ = calls.incrementAndFetch()
             if (limited) 429 else 200
         }
         l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One")))

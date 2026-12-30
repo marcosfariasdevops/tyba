@@ -119,7 +119,7 @@ private fun ChatRow(m: ChatMessage, source: String?) {
     val fallback = MaterialTheme.colorScheme.primary
     val inline = HashMap<String, InlineTextContent>()
     fun image(id: String, url: String, name: String, size: Float) {
-        inline.getOrPut(id) {
+        val _ = inline.getOrPut(id) {
             InlineTextContent(Placeholder(size.em, size.em, PlaceholderVerticalAlign.Center)) { AsyncImage(sourceImageModel(context, url, source), name, Modifier.fillMaxSize().mediaCorrection()) }
         }
     }

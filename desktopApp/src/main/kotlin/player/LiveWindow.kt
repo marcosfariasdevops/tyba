@@ -52,7 +52,7 @@ private const val MAX_PLAYLIST_BYTES = 1_000_000L
 internal fun fetchText(url: String, headers: Map<String, String>, client: OkHttpClient): String? {
     val http = client.newBuilder().callTimeout(Duration.ofSeconds(10)).build()
     val request = Request.Builder().url(url)
-    headers.forEach { (k, v) -> runCatching { request.header(k, v) } }
+    headers.forEach { (k, v) -> val _ = runCatching { request.header(k, v) } }
     return http.newCall(request.build()).execute().use { r ->
         if (r.code != 200) {
             null

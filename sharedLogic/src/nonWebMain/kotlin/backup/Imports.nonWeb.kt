@@ -92,8 +92,8 @@ private fun readNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
         val groups = groupRows.map { (gid, name) -> name to members.filter { it.first == gid }.mapNotNull { uidToKey[it.second] } }
         return ParsedImport(subs, groups, skipped)
     } finally {
-        runCatching { fs.delete(zipFile, mustExist = false) }
-        runCatching { fs.delete(file, mustExist = false) }
+        val _ = runCatching { fs.delete(zipFile, mustExist = false) }
+        val _ = runCatching { fs.delete(file, mustExist = false) }
     }
 }
 

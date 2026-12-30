@@ -182,7 +182,7 @@ private fun removeStaleLegacyMarkers(legacy: File) {
 }
 
 private fun deleteQuietly(file: File) {
-    runCatching { Files.deleteIfExists(file.toPath()) }
+    val _ = runCatching { Files.deleteIfExists(file.toPath()) }
 }
 
 private fun finishAfterMove(legacy: File, target: File, marker: File) {
@@ -434,5 +434,5 @@ internal suspend fun remapMovedDownloads(db: TybaDatabase, dataDir: File) {
     } else {
         log.log(System.Logger.Level.WARNING, "Ignoring malformed $marker; stored download paths may need to be fixed by hand")
     }
-    runCatching { Files.deleteIfExists(marker.toPath()) }
+    val _ = runCatching { Files.deleteIfExists(marker.toPath()) }
 }

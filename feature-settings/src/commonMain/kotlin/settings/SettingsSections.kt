@@ -118,7 +118,9 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
                 { id -> open.value = page.substringBefore(':') + id?.let { ":$it" }.orEmpty() },
                 {
                     back()
-                    if (page.substringBefore(':') == InPlace.HISTORY_SOURCES_HIT) focus.toResults()
+                    if (page.substringBefore(':') == InPlace.HISTORY_SOURCES_HIT) {
+                        val _ = focus.toResults()
+                    }
                 },
             )
         }

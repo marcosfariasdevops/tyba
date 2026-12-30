@@ -33,7 +33,7 @@ internal fun ComposeUiTest.settle(ms: Long = 600) {
 internal fun ComposeUiTest.tap(matcher: SemanticsMatcher, unmerged: Boolean, index: Int = 0) {
     waitUntil(timeoutMillis = 5_000) { onAllNodes(matcher, useUnmergedTree = unmerged).fetchSemanticsNodes().size > index }
     // why: a phone's settings list runs past the screen; a click outside it does nothing
-    runCatching { onAllNodes(matcher, useUnmergedTree = unmerged)[index].performScrollTo() }
+    val _ = runCatching { onAllNodes(matcher, useUnmergedTree = unmerged)[index].performScrollTo() }
     onAllNodes(matcher, useUnmergedTree = unmerged)[index].performClick()
     onAllNodes(isRoot()).onFirst().performMouseInput {
         moveTo(center)

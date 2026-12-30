@@ -61,7 +61,7 @@ public object Diagnostics {
     }
 
     public fun sample(): Map<String, Long> = buildMap {
-        probes.forEach { p -> runCatching { putAll(p.read()) } }
+        probes.forEach { p -> val _ = runCatching { putAll(p.read()) } }
         // why: NMT sees only what the JVM allocates; the rest of the resident size is the native libraries' (Skia, mpv, QuickJS), roughly, since NMT counts committed and not resident pages
         val rss = get("rss")
         val nmt = get("nmt")
@@ -96,7 +96,7 @@ public object Diagnostics {
         get() = trackingFlag?.let { fs.exists(it) } == true
         set(on) {
             val f = trackingFlag ?: return
-            runCatching {
+            val _ = runCatching {
                 if (on) {
                     f.parent?.let { fs.createDirectories(it) }
                     fs.writeText(f, "")

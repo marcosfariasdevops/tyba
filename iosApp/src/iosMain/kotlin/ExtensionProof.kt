@@ -48,12 +48,12 @@ internal class ProofTraffic : TrafficWatch {
     private val connected = concurrentSet<String>()
 
     override fun request(host: String, proxied: Boolean) {
-        (if (proxied) this.proxied else direct).incrementAndFetch()
+        val _ = (if (proxied) this.proxied else direct).incrementAndFetch()
         asked += host
     }
 
     override fun connection(host: String) {
-        connections.incrementAndFetch()
+        val _ = connections.incrementAndFetch()
         connected += host
     }
 

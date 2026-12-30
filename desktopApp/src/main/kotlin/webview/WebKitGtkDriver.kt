@@ -575,7 +575,7 @@ internal object WebKitGtkDriver {
             if (headerValue.length > MAX_WEBVIEW_INTERCEPT_HEADER_VALUE_CHARS) return@SoupHeaderCallback
             result[headerName] = headerValue
         }
-        runCatching { soup.soup_message_headers_foreach(headers, callback, Pointer.NULL) }
+        val _ = runCatching { soup.soup_message_headers_foreach(headers, callback, Pointer.NULL) }
         return result
     }
 

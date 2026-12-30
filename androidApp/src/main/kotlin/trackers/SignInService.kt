@@ -62,7 +62,7 @@ class SignInService : Service() {
         fun start(context: Context) {
             // why: not startForegroundService, which crashes the app when a sign-in that fails at once stops the service before it ran. The person
             // just tapped, so the app is on screen and may start it
-            runCatching { context.startService(Intent(context, SignInService::class.java)) }
+            val _ = runCatching { context.startService(Intent(context, SignInService::class.java)) }
         }
 
         fun stop(context: Context) {

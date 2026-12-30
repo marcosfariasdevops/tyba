@@ -72,6 +72,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -400,7 +401,8 @@ private class ViewerChrome {
     suspend fun watchPointer(scope: PointerInputScope) = scope.awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            if (event.type == PointerEventType.Move && event.changes.none { it.pressed }) touch()
+            // why: Compose repeats the last move of a mouse at rest after each layout, and bars that took it for a use would lay out again without end
+            if (event.type == PointerEventType.Move && event.changes.none { it.pressed } && event.changes.any { it.positionChanged() }) touch()
         }
     }
 }

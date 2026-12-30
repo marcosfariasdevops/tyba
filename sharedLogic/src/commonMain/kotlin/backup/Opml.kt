@@ -24,7 +24,7 @@ public fun parseOpml(xml: String): Opml {
         for (o in e.children().filter { it.tagName().equals("outline", true) }) {
             val xmlUrl = o.attrOf("xmlUrl")
             if (xmlUrl != null) {
-                feeds.getOrPut(xmlUrl) { OpmlFeed(xmlUrl, o.attrOf("title") ?: o.attrOf("text") ?: xmlUrl, o.attrOf("htmlUrl")) }
+                val _ = feeds.getOrPut(xmlUrl) { OpmlFeed(xmlUrl, o.attrOf("title") ?: o.attrOf("text") ?: xmlUrl, o.attrOf("htmlUrl")) }
                 if (folder != null) folders.getOrPut(folder) { mutableListOf() }.let { if (xmlUrl !in it) it += xmlUrl }
             } else {
                 walk(o, o.attrOf("text") ?: o.attrOf("title") ?: folder)

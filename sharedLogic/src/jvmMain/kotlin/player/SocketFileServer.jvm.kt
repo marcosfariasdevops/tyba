@@ -55,10 +55,10 @@ public class SocketFileServer(io: CoroutineDispatcher = Dispatchers.IO) : FileSe
     @Synchronized
     private fun revoke(now: Running, token: String) {
         val item = now.items.remove(token) ?: return
-        item.open.forEach { runCatching { it.close() } }
+        item.open.forEach { val _ = runCatching { it.close() } }
         if (now.items.isNotEmpty()) return
         running = null
-        runCatching { now.server.close() }
+        val _ = runCatching { now.server.close() }
     }
 
     // why: a player that leaves is how most connections end, and there is nobody to tell
@@ -76,7 +76,7 @@ public class SocketFileServer(io: CoroutineDispatcher = Dispatchers.IO) : FileSe
         client.soTimeout = 0
         val sending = scope.launch { client.use { runCatchingUnlessCancelled { send(item.file, reply, it) } } }
         // why: a player that seeks hangs up, and only a read of the socket tells while the bytes it waited for have not come
-        runCatching {
+        val _ = runCatching {
             do {
                 val more = input.read() >= 0
             } while (more)

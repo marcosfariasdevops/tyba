@@ -14,3 +14,5 @@ actual fun appLocale(tag: String?): ProvidedValue<*> {
     Locale.setDefault(locale)
     return appLocaleLocal provides locale.toLanguageTag()
 }
+
+internal actual fun currentLanguageTag(): String = Locale.getDefault().toLanguageTag()

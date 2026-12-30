@@ -255,7 +255,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
                 votes.forEachIndexed { i, a ->
                     val liked = a.playlist == BuiltinPlaylist.LIKED
                     val shapes = when {
-                        votes.size == 1 -> ToggleButtonDefaults.shapes()
+                        votes.size == 1 -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.size)
                         i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                         else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     }
@@ -304,7 +304,7 @@ private fun VoteButton(on: Boolean, liked: Boolean, count: String?, shapes: Togg
             { onClick() },
             Modifier.heightIn(min = Sizes.touchTarget).semantics { contentDescription = label },
             shapes = shapes,
-            colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface),
+            colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface),
             contentPadding = PaddingValues(horizontal = if (count == null) Spacing.lg else Spacing.xl),
         ) {
             val icon = when {

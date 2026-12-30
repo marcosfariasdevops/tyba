@@ -41,6 +41,6 @@ internal class HoldPerSleep<T : Any>(private val take: (IdleSleep) -> T?, privat
     override fun hold(awake: Awake) {
         val wanted = idleSleeps(awake)
         wanted.filterNot(held::containsKey).forEach { sleep -> runCatching { take(sleep) }.getOrNull()?.let { held[sleep] = it } }
-        held.keys.filterNot(wanted::contains).forEach { sleep -> held.remove(sleep)?.let { runCatching { release(it) } } }
+        held.keys.filterNot(wanted::contains).forEach { sleep -> held.remove(sleep)?.let { val _ = runCatching { release(it) } } }
     }
 }

@@ -212,7 +212,6 @@ private fun MihonBody(
             val s = preview.sources[i]
             val pick = draft.picks[s.id]
             ListItem(
-                { Text(s.name) },
                 Modifier.testTag("mihon-source-${s.id}").semantics(mergeDescendants = true) {},
                 supportingContent = {
                     Text(pluralStringResource(Res.plurals.mihon_works, s.titles.size, s.titles.size) + " · " + matchLabel(pick), color = if (pick == null) MaterialTheme.colorScheme.error else Color.Unspecified)
@@ -233,14 +232,13 @@ private fun MihonBody(
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
+            ) { Text(s.name) }
         }
         item("categories-title") { SectionHeader(stringResource(Res.string.mihon_categories)) }
         items(preview.categories.size, key = { "category-${preview.categories[it].order}" }) { i ->
             val c = preview.categories[i]
             val target = draft.categories[c.order] ?: CategoryTarget.Skip
             ListItem(
-                { Text(c.name) },
                 Modifier.testTag("mihon-category-${c.order}").semantics(mergeDescendants = true) {},
                 supportingContent = { Text(pluralStringResource(Res.plurals.mihon_works, c.works, c.works)) },
                 trailingContent = {
@@ -268,7 +266,7 @@ private fun MihonBody(
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
+            ) { Text(c.name) }
         }
         item("follow") {
             HorizontalDivider(Modifier.padding(top = Spacing.sm))
@@ -312,7 +310,6 @@ private fun LazyListScope.reposSection(draft: MihonImportDraft, enabled: Boolean
         val check = draft.repos[repo.url]
         val ticked = check is RepoCheck.Checking || check is RepoCheck.Ready
         ListItem(
-            { Text(repo.name.ifBlank { repo.url }) },
             Modifier.testTag("mihon-repo-$i").toggleable(ticked, enabled, Role.Checkbox) { on -> onToggleRepo(repo, on) },
             supportingContent = {
                 val text = when (check) {
@@ -331,7 +328,7 @@ private fun LazyListScope.reposSection(draft: MihonImportDraft, enabled: Boolean
             },
             leadingContent = { Checkbox(ticked, null, enabled = enabled) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
+        ) { Text(repo.name.ifBlank { repo.url }) }
     }
 }
 
@@ -391,7 +388,6 @@ internal fun MihonNotImportedDialog(result: MihonImportResult, onDismiss: () -> 
                 items(result.notImported.size) { i ->
                     val n = result.notImported[i]
                     ListItem(
-                        { Text(n.title) },
                         supportingContent = {
                             Text(
                                 n.source + " · " + stringResource(
@@ -400,7 +396,7 @@ internal fun MihonNotImportedDialog(result: MihonImportResult, onDismiss: () -> 
                             )
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    )
+                    ) { Text(n.title) }
                 }
             }
         },

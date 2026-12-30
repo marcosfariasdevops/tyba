@@ -248,7 +248,7 @@ fun ServerField(label: String, current: String, default: String, enabled: Boolea
                 isError = bad,
                 supportingText = if (bad) ({ Text(stringResource(SettingsRes.string.integrations_bad_url)) }) else null,
             )
-            if (current != default) TextButton({ scope.launch { onSave("") } }, enabled = enabled) { Text(stringResource(SettingsRes.string.integrations_reset)) }
+            if (current != default) TextButton({ scope.launch { val _ = onSave("") } }, enabled = enabled) { Text(stringResource(SettingsRes.string.integrations_reset)) }
             FilledTonalButton({ scope.launch { bad = !onSave(text) } }, enabled = enabled && text.trim().trimEnd('/') != current) {
                 Text(stringResource(SettingsRes.string.integrations_save))
             }

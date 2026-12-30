@@ -104,7 +104,7 @@ class SearchCacheTest {
         session.setScope(listOf("a.ext", "b.ext", "c.ext", "gone.ext"))
         val last = session.state.first { it.loaded == 4 && !it.loading }
         collecting.cancel()
-        states.mapNotNull { it.results }.zipWithNext { before, after -> assertEquals(before, after.take(before.size)) }
+        val _ = states.mapNotNull { it.results }.zipWithNext { before, after -> assertEquals(before, after.take(before.size)) }
         assertEquals(setOf("a0", "a1", "b0", "c0"), last.results!!.map { it.item.id }.toSet())
         assertEquals("b.ext", last.groups.first())
         assertEquals(setOf("a.ext", "b.ext", "c.ext"), last.groups.toSet())

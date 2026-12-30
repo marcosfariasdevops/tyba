@@ -76,7 +76,7 @@ class PrepareSubtitlesTest {
         val asked = AtomicInt(0)
         val hung = HttpClient(
             MockEngine {
-                asked.incrementAndFetch()
+                val _ = asked.incrementAndFetch()
                 awaitCancellation()
             },
         )

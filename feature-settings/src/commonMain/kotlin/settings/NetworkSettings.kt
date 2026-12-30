@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.dialogs.FileKitMode
@@ -172,6 +171,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SecretTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionScopeLine
@@ -516,15 +516,13 @@ private fun MullvadDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
         text = {
             Column {
                 Text(stringResource(CoreRes.string.net_tunnel_add_mullvad_hint), Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(
+                SecretTextField(
                     text,
                     { text = it },
                     Modifier.fillMaxWidth().testTag("mullvad-number"),
                     label = { Text(stringResource(SettingsRes.string.net_tunnel_mullvad_number)) },
-                    singleLine = true,
                     isError = text.isNotBlank() && number == null,
                     supportingText = { Text(stringResource(SettingsRes.string.net_tunnel_mullvad_number_hint)) },
-                    visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
             }
@@ -634,14 +632,11 @@ private fun ProxyDialog(current: ProxySetting?, onDismiss: () -> Unit, onSave: (
                         label = { Text(stringResource(SettingsRes.string.net_proxy_user)) },
                         singleLine = true,
                     )
-                    OutlinedTextField(
+                    SecretTextField(
                         password,
                         { password = it },
                         Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("proxy-password"),
                         label = { Text(stringResource(SettingsRes.string.net_proxy_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     )
                 }
             }

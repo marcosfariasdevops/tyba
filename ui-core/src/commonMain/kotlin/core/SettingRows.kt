@@ -304,7 +304,7 @@ private fun RowTile(
         1 -> lines.single()
         else -> ({ Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { lines.forEach { it() } } })
     }
-    val trail: (@Composable () -> Unit)? = { Row(verticalAlignment = Alignment.CenterVertically, content = trailing) }
+    val trail: (@Composable () -> Unit)? = { ListItemActions(content = trailing) }
     val lead = leading
     val row = modifier.then(landing.modifier).then(place).fillMaxWidth()
     val padding = PaddingValues(horizontal = if (inGroup) TileInset else Spacing.gutter, vertical = if (inGroup) Spacing.lg else Spacing.md)
@@ -318,19 +318,19 @@ private fun RowTile(
     when {
         // why: Material's checked list item announces a checkbox, a settings switch row is a switch
         toggle != null -> ListItem(
-            headline,
             row.then(tile).then(dim).toggleable(toggle.checked, enabled, role = Role.Switch, onValueChange = toggle.onChange).then(rest),
             supportingContent = supporting,
             leadingContent = lead,
             trailingContent = trail,
             colors = still,
+            content = headline,
         )
 
         onClick != null && inGroup -> SegmentedListItem(onClick, shapes, row, enabled, colors = segmented, leadingContent = lead, trailingContent = trail, supportingContent = supporting, contentPadding = padding, content = headline)
 
         onClick != null -> ListItem(onClick, row, enabled, shapes = shapes, leadingContent = lead, trailingContent = trail, supportingContent = supporting, colors = colors, contentPadding = padding, content = headline)
 
-        else -> ListItem(headline, row.then(tile).then(dim).then(rest), supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = still)
+        else -> ListItem(row.then(tile).then(dim).then(rest), supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = still, content = headline)
     }
 }
 
@@ -406,20 +406,19 @@ private fun <T> ChoiceDialog(title: String, hint: String?, options: List<Pair<T,
         LazyColumn(Modifier.testTag("choice-list").selectableGroup(), list) {
             items(options) { (value, label) ->
                 ListItem(
-                    headlineContent = {
-                        if (leading == null) {
-                            Text(label)
-                        } else {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                                leading(value)
-                                Text(label)
-                            }
-                        }
-                    },
                     modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(value == selected, role = Role.RadioButton) { onPick(value) },
                     leadingContent = { RadioButton(value == selected, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
+                ) {
+                    if (leading == null) {
+                        Text(label)
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            leading(value)
+                            Text(label)
+                        }
+                    }
+                }
             }
         }
     }

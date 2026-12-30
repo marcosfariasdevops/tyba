@@ -100,8 +100,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -111,7 +113,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -176,6 +177,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.waitsForMedia
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AudioOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookmarkNoteDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAppLocale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
@@ -238,7 +240,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val inPip by platform.windowMode.inPictureInPicture.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val keptStored by viewModel.keptLanguages.collectAsStateWithLifecycle()
-    val kept = keptLanguagesFor(keptStored, Locale.current.toLanguageTag())
+    val kept = keptLanguagesFor(keptStored, LocalAppLocale.current.toLanguageTag())
     SideEffect { viewModel.show(np) }
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(viewModel, platform, owner) {
@@ -455,6 +457,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                 awaitPointerEventScope {
                                     while (true) {
                                         val e = awaitPointerEvent(PointerEventPass.Initial)
+                                        // why: Compose repeats the last move of a mouse at rest after each layout, which would keep the controls up
+                                        if (e.type == PointerEventType.Move && e.changes.none { it.positionChanged() }) continue
                                         s.pointer(e.changes.firstOrNull()?.let { it.type == PointerType.Touch })
                                     }
                                 }

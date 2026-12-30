@@ -3,7 +3,7 @@
 Status: accepted
 
 ## Context
-AGP 9 no longer lets the KMP plugin share a module with `com.android.application`. Every module needs the same setup. Kotlin 2.4 rebuilds a whole multiplatform compilation on any `commonMain` edit.
+AGP 9 no longer lets the KMP plugin share a module with `com.android.application`. Every module needs the same setup. Kotlin rebuilds a whole multiplatform compilation on any `commonMain` edit.
 
 ## Decision
 - Each entry point is its own module over shared KMP libraries.

@@ -384,7 +384,7 @@ fun GroupedOverflowAction(actions: List<DetailAction>, round: Boolean = false, c
         val groups = actions.groupBy { it.group }.entries.toList()
         groups.forEachIndexed { index, (name, rows) ->
             DropdownMenuGroup(MenuDefaults.groupShape(index, groups.size), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                name?.let { MenuDefaults.Label { Text(it, color = MaterialTheme.colorScheme.primary) } }
+                name?.let { MenuDefaults.DropdownMenuGroupLabel { Text(it, color = MaterialTheme.colorScheme.primary) } }
                 rows.forEachIndexed { i, a ->
                     DropdownMenuItem(
                         {
@@ -445,7 +445,7 @@ fun IconAction(
     enabled: Boolean = true,
     tint: Color = LocalContentColor.current,
 ) {
-    Tip(label, TooltipAnchorPosition.Below) {
+    Tip(label, TipSide.Below) {
         IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), modifier = modifier, enabled = enabled) { Icon(icon, label, tint = if (enabled) tint else LocalContentColor.current) }
     }
 }
@@ -463,7 +463,7 @@ private const val IMAGE_SCRIM = 0.45f
 /** An icon button on a round container as large as its touch target, for an action in the page beside its labelled buttons. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, colors: IconButtonColors = pageActionColors()) = Tip(label, TooltipAnchorPosition.Below) {
+fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, colors: IconButtonColors = pageActionColors()) = Tip(label, TipSide.Below) {
     FilledIconButton(
         onClick,
         IconButtonDefaults.shapes(),
@@ -473,13 +473,23 @@ fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
     ) { Icon(icon, label) }
 }
 
+/** Where a tooltip shows, next to its control. */
+// why: Material's TooltipAnchorPosition is experimental, and in a signature it would ask every caller to opt in
+enum class TipSide { Above, Below }
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun TipSide.anchor(): TooltipAnchorPosition = when (this) {
+    TipSide.Above -> TooltipAnchorPosition.Above
+    TipSide.Below -> TooltipAnchorPosition.Below
+}
+
 /** Material's plain tooltip of [label] over [content], for a button that shows no label of its own; with [show] false, [content] alone. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Tip(label: String, position: TooltipAnchorPosition = TooltipAnchorPosition.Above, show: Boolean = true, content: @Composable () -> Unit) {
+fun Tip(label: String, side: TipSide = TipSide.Above, show: Boolean = true, content: @Composable () -> Unit) {
     if (!show) return content()
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(position),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(side.anchor()),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
         content = content,
@@ -617,8 +627,10 @@ fun DelayedSkeleton(delayMillis: Long = 200, content: @Composable () -> Unit) {
 @Composable
 fun SkeletonRow(modifier: Modifier = Modifier, thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE) {
     val type = MaterialTheme.typography
+    // why: 10dp is what a Material list item leaves above and below its content
+    val vertical = if (large) Spacing.sm else 10.dp
     Row(
-        modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+        modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = vertical, bottom = vertical),
         verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
     ) {
         ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.width(rowThumbnailWidth(thumbnail, shape)), shape.aspect)

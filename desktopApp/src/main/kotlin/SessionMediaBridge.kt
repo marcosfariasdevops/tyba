@@ -104,7 +104,7 @@ internal class SessionMediaBridge(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         activeCalls.forEach { it.cancel() }
-        runCatching { server.stop(0) }
+        val _ = runCatching { server.stop(0) }
         executor.shutdownNow()
         synchronized(registryLock) {
             routes.clear()
@@ -139,9 +139,13 @@ internal class SessionMediaBridge(
             }
             handleUpstream(exchange, method, target)
         } catch (_: IOException) {
-            if (!closed.get()) runCatching { respondText(exchange, 502, "Bad Gateway") }
+            if (!closed.get()) {
+                val _ = runCatching { respondText(exchange, 502, "Bad Gateway") }
+            }
         } catch (_: Exception) {
-            if (!closed.get()) runCatching { respondText(exchange, 502, "Bad Gateway") }
+            if (!closed.get()) {
+                val _ = runCatching { respondText(exchange, 502, "Bad Gateway") }
+            }
         } finally {
             exchange.close()
         }
@@ -235,7 +239,7 @@ internal class SessionMediaBridge(
                 complete = true
             } finally {
                 if (!complete) call.cancel()
-                runCatching { response?.close() }
+                val _ = runCatching { response?.close() }
                 activeCalls.remove(call)
             }
         }

@@ -75,7 +75,7 @@ class FilterEditorTest : UiTest() {
 
     private fun ComposeUiTest.decoration(chip: String, text: String): TextDecoration? {
         val results = mutableListOf<TextLayoutResult>()
-        onNode(hasText(text) and hasAnyAncestor(hasTestTag(chip)), useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val _ = onNode(hasText(text) and hasAnyAncestor(hasTestTag(chip)), useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         return results.single().layoutInput.style.textDecoration
     }
 

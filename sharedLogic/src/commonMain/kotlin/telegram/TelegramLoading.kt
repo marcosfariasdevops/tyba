@@ -13,7 +13,7 @@ internal suspend fun newestMedia(start: Long, before: Long?, limit: Int, page: s
     var from = start
     do {
         val answer = page(from)
-        answer.media.filter { before == null || it.message < before }.forEach { found.getOrPut(it.message) { it } }
+        answer.media.filter { before == null || it.message < before }.forEach { val _ = found.getOrPut(it.message) { it } }
         val next = answer.next.takeIf { it != from } ?: 0
         from = next
     } while (next != 0L && found.size < limit)

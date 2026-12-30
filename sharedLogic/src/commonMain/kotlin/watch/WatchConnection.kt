@@ -100,7 +100,7 @@ internal class WatchConnection(private val socket: TlsSocket) {
 
     fun close() {
         finishing.store(true)
-        runCatching { socket.close() }
+        val _ = runCatching { socket.close() }
         closed.complete(Unit)
     }
 

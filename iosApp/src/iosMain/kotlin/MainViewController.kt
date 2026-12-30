@@ -88,7 +88,7 @@ private val lock: AppLock by started
 
 /** Starts what the app does beside its screen, when iOS starts it for its downloads alone. */
 internal fun startOffScreen() {
-    started.value
+    val _ = started.value
     resumeTunnel(KoinPlatform.getKoin())
 }
 

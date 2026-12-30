@@ -185,7 +185,7 @@ class CreatorPageTest : UiTest() {
 
     @Test fun theBannerGoesUpWithTheHeader() = runComposeUiTest(420, 1000) {
         show()
-        onNode(contentsGrid).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 30f) }
+        onNode(contentsGrid).performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, 30f) }
         waitForIdle()
         assertEquals(-30f, bounds("detail-banner").top.value, 1f)
         scrollTo(40)
@@ -355,7 +355,7 @@ class CreatorPageTest : UiTest() {
         scrollTo(41)
         pick("Live")
         pickLoading("Videos")
-        onNode(contentsGrid).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -300f) }
+        onNode(contentsGrid).performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, -300f) }
         waitForIdle()
         loaded()
         onNodeWithText("Row 42").assertDoesNotExist()

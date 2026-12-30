@@ -479,6 +479,6 @@ class AudioPlayerTest : UiTest() {
         // why: the touch bounds are widened to 48 dp whatever a control measures, so the room it takes is what tells
         controls.map { it.layoutInfo }.forEach { assertTrue(it.width >= 48 * density.density && it.height >= 48 * density.density, "${it.width} x ${it.height}") }
         val bounds = controls.map { it.touchBoundsInRoot }
-        bounds.zipWithNext { a, b -> assertTrue(a.right <= b.left, "$a runs into $b") }
+        val _ = bounds.zipWithNext { a, b -> assertTrue(a.right <= b.left, "$a runs into $b") }
     }
 }

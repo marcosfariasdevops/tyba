@@ -130,7 +130,9 @@ public class SourceRelay internal constructor(private val prefs: PrefStore, priv
     public fun fetcher(source: String, direct: HttpFetcher): HttpFetcher = HttpFetcher { request: HttpRequest ->
         val peer = peerFor(source)
         val res: HttpResponse = (peer?.let { peers.fetcher(it) } ?: direct).fetchWithoutRedirects(request)
-        if (isBlockStatus(res.status)) blocks.getOrCreate(source) { AtomicLong(0) }.incrementAndFetch()
+        if (isBlockStatus(res.status)) {
+            val _ = blocks.getOrCreate(source) { AtomicLong(0) }.incrementAndFetch()
+        }
         res
     }
 

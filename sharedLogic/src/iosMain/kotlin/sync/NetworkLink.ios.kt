@@ -219,7 +219,7 @@ internal class LinkConnection(private val link: NetworkLink, head: ByteArray, io
         receiving.cancel()
         input.cancel(null)
         withTimeoutOrNull(LINGER_SECONDS.seconds) {
-            runCatching { output.flushAndClose() }
+            val _ = runCatching { output.flushAndClose() }
             sending.join()
         }
         sending.cancel()
