@@ -25,4 +25,4 @@ The specification is in [docs/translation.md](../translation.md).
 ## Consequences
 - Building an APK takes about three minutes more, and a desktop package half a minute.
 - A crash inside the library, unlike a panic, takes the app down.
-- The upstream project is young and has one author; if it stops, the pinned commit keeps building, and the interface lets another library take its place.
+- The upstream project is young and has one author. If it stops, the pinned commit keeps building, and the interface lets another library take its place. If its repository goes away, no platform's package builds until the source comes from elsewhere: every clean build fetches it, and we keep no mirror.
