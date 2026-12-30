@@ -1013,6 +1013,8 @@ fun MediaRow(
         // why: a large row is a card with its artwork and creator avatar on top, which a list item's centred slots don't lay out; the list rows are Material list items
         if (!large) {
             ListItem(
+                // why: Material puts the words of a tall row at its top, and beside a cover they belong at its middle
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
                 supportingContent = if (line == null && status == null && far.fraction == null && !far.indeterminate) {
                     null
