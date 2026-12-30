@@ -59,7 +59,8 @@ internal suspend fun placeWorks(db: TybaDatabase, works: List<NewWaiting>, now: 
             val work = new.read()
             // why: the row of an earlier import may hold marks of another file too, and it leaves the list below
             val waited = db.pendingProgress().forWork(WAITING_SOURCE, new.id).newBeside(work.marks, work.type.readable)
-            val marks = work.marks - work.marks.begunIn(waited, work.type.readable) + waited
+            // why: of two marks with one link the first is kept, so one that waited goes before the one only begun in this file
+            val marks = waited + (work.marks - work.marks.begunIn(waited, work.type.readable))
             saveImported(db, it, work.copy(marks = marks).withoutFinished(db, it), now)
         }
     }

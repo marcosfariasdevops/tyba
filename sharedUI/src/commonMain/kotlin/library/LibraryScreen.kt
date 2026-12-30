@@ -111,7 +111,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_now_playing
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_remove
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_removed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_up_next
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okio.Buffer
 import org.jetbrains.compose.resources.getString
