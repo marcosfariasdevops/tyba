@@ -14,9 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import kotlinx.coroutines.runBlocking
@@ -25,7 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Each rule of [layoutProblems] finds what it is there for, so a change that silences one fails here and not on no screen. */
+/** The rules of [layoutProblems] find what they are there for, so a change that silences one fails here instead of passing every screen. */
 @OptIn(ExperimentalTestApi::class)
 class LayoutCheckTest {
     private val label = runBlocking { getString(CoreRes.string.common_cancel) }
