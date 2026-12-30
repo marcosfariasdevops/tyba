@@ -15,12 +15,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.FirstRunPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_apps
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_mihon
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_pair
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_podcasts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_bring_restore
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.NEWPIPE_FILE
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -51,9 +53,15 @@ class BringScreenTest : UiTest() {
 
     private fun ComposeUiTest.awaitTag(tag: String) = waitUntil(timeoutMillis = 20_000) { onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
 
-    @Test fun itOffersTheFourShortcuts() = runComposeUiTest(400, 800) {
+    /** Imports what the preview of the picked file lists. */
+    private fun ComposeUiTest.confirmImport() {
+        awaitTag("foreign-import-go")
+        onNodeWithTag("foreign-import-go").performClick()
+    }
+
+    @Test fun itOffersTheFiveShortcuts() = runComposeUiTest(400, 800) {
         step()
-        listOf(Res.string.onboarding_bring_pair, Res.string.onboarding_bring_restore, Res.string.onboarding_bring_mihon, Res.string.onboarding_bring_podcasts)
+        listOf(Res.string.onboarding_bring_pair, Res.string.onboarding_bring_restore, Res.string.onboarding_bring_mihon, Res.string.onboarding_bring_apps, Res.string.onboarding_bring_podcasts)
             .forEach { onNodeWithText(s(it)).assertExists() }
     }
 
@@ -67,7 +75,17 @@ class BringScreenTest : UiTest() {
         val opml = """<opml version="2.0"><body><outline type="rss" text="Show" xmlUrl="https://example.org/feed.xml"/></body></opml>"""
         step("podcasts.opml", opml.encodeToByteArray())
         press(Res.string.onboarding_bring_podcasts)
+        confirmImport()
         awaitTag("bring-done-PODCASTS")
+        assertEquals(1, imported)
+    }
+
+    @Test fun anotherAppsFileMarksItsOwnRowWhicheverRowOpenedIt() = runComposeUiTest(400, 800) {
+        step("newpipe.json", NEWPIPE_FILE.encodeToByteArray())
+        press(Res.string.onboarding_bring_podcasts)
+        assertEquals(0, imported)
+        confirmImport()
+        awaitTag("bring-done-APPS")
         assertEquals(1, imported)
     }
 
