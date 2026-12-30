@@ -55,6 +55,9 @@ internal suspend fun PrefStore.translatorOf(field: TranslatedField, device: () -
 /** The id of the provider chosen for [field], whether it is saved or not; empty for none. */
 internal suspend fun PrefStore.translatorId(field: TranslatedField): String = prefValue(TranslationInUsePref).ifEmpty { prefValue(field.provider) }
 
+/** What a provider gets where nobody translates anything. The rest is far more text, and may still be on for a provider that is gone, so it waits for the person to pick. */
+internal val firstFields: List<TranslatedField> = listOf(TranslatedField.TITLE, TranslatedField.DESCRIPTION)
+
 /** Has the provider [id] translate [fields]. What one provider translated in [TranslationInUsePref] goes to each kind of text first, so those that are not of [fields] keep it. Runs in a transaction. */
 internal suspend fun PrefStore.setTranslator(id: String, fields: Collection<TranslatedField>) {
     val before = prefValue(TranslationInUsePref)

@@ -79,7 +79,7 @@ class OnDeviceViewModelTest : UiTest() {
 
     private fun viewModel(graph: TestGraph) = OnDeviceViewModel(graph.get(), graph.get(), graph.get(), graph.get(), graph.prefs, graph.scope).also { made += it }
 
-    /** Saves an outside service the person allowed, which translates every kind of text as the first provider does. */
+    /** Saves an outside service the person allowed, which translates titles and descriptions as a first provider does. */
     private suspend fun outside(graph: TestGraph): String {
         val providers = graph.get<TranslationProviders>()
         val id = (providers.save(ProviderDraft(name = "Router", baseUrl = "https://example.org/v1", model = "m1", external = true)) as ProviderSave.Saved).id
@@ -115,7 +115,9 @@ class OnDeviceViewModelTest : UiTest() {
 
     @Test fun aProviderThatOnlyAssistsGetsNoTextEither() = runTest {
         val graph = graph()
-        outside(graph)
+        val id = outside(graph)
+        // why: a first provider gets titles and descriptions alone, which this device takes over, so it assists only while another kind of text is its own
+        graph.get<TranslationProviders>().choose(id, TranslatedField.entries)
         graph.get<TranslationProviders>().choose(null)
         val press = viewModel(graph).translate()
         translation.arrive(english)

@@ -178,6 +178,8 @@ class TranslationProviderScreenTest : UiTest() {
             press("OpenRouter")
             press(getString(SettingsRes.string.ai_provider_save))
             onNodeWithTag("ai-provider-consent").assertIsDisplayed()
+            // the one permission is for every kind of text the service may be picked for
+            listOf("titles", "descriptions", "comments", "subtitles").forEach { onNode(hasText("Sent: ", substring = true) and hasText(it, substring = true)).assertIsDisplayed() }
             press(getString(SettingsRes.string.ai_provider_consent_yes))
             assertNotNull(providers.saved.value.single().allowedAtMillis)
             onNodeWithText(getString(SettingsRes.string.ai_provider_add)).assertIsDisplayed()
