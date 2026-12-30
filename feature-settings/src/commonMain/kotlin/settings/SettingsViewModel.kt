@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignImports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ImportOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.OpenedImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreResult
@@ -63,6 +65,7 @@ class SettingsViewModel(
     private val channels: ChannelRepository,
     private val gatekeeper: ContentGatekeeper,
     private val backup: BackupRepository,
+    private val foreignImports: ForeignImports,
     private val groups: GroupRepository,
     private val subscriptions: SubscriptionRepository,
     private val extensions: ExtensionRepository,
@@ -132,6 +135,8 @@ class SettingsViewModel(
     override suspend fun unhide(key: SubKey) = channels.unhide(key)
 
     override suspend fun setLinkDomainTrusted(domain: String, trusted: Boolean) = gatekeeper.setLinkDomainTrusted(domain, trusted)
+
+    override suspend fun openImport(name: String, bytes: ByteArray): OpenedImport = foreignImports.open(name, bytes)
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = backup.openFile(name, bytes)
 

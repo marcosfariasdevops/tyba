@@ -263,6 +263,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_clear_categories_hin
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import_app
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import_app_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_restore
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_restore_hint
@@ -837,6 +839,7 @@ class Setting private constructor(
         val dataClearCategories = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_clear_categories, CoreRes.string.data_clear_categories_hint)
         val dataBackup = add(SettingsSection.BACKUP, CoreRes.string.data_backup, CoreRes.string.data_backup_hint)
         val dataRestore = add(SettingsSection.BACKUP, CoreRes.string.data_restore, CoreRes.string.data_restore_hint)
+        val dataImportApp = add(SettingsSection.BACKUP, CoreRes.string.data_import_app, CoreRes.string.data_import_app_hint)
         val dataAuto = add(SettingsSection.BACKUP, CoreRes.string.data_auto, searchOnly = CoreRes.string.data_auto_hint, scope = AutoBackupFolderPref.scope)
         val dataAutoInterval = add(SettingsSection.BACKUP, CoreRes.string.data_auto_interval, pref = AutoBackupIntervalPref, under = dataAuto)
         val dataAutoKeep = add(SettingsSection.BACKUP, CoreRes.string.data_auto_keep, pref = AutoBackupKeepPref, under = dataAuto)

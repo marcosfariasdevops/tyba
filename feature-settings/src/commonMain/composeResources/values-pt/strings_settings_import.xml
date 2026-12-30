@@ -1,0 +1,69 @@
+<resources>
+    <string name="import_title">Importar do %1$s</string>
+    <string name="import_report_title">Importação do %1$s</string>
+    <string name="import_action">Importar</string>
+    <string name="import_note">O que já está aqui fica: o arquivo é somado, e importar duas vezes não muda nada.</string>
+    <string name="import_kinds">O que importar</string>
+    <string name="import_kind_progress">Progresso</string>
+    <string name="import_imported">%1$d importados</string>
+    <string name="import_merged">%1$d já estavam aqui</string>
+    <string name="import_left">%1$d não importados</string>
+    <string name="import_sources">Fontes necessárias</string>
+    <string name="import_sources_hint">Nenhuma extensão instalada abre estes sites. Importe o resto agora e tente estes de novo quando instalar uma.</string>
+    <string name="import_find_extensions">Buscar extensões</string>
+    <string name="import_not_imported">Não importados (%1$d)</string>
+    <string name="import_and_more">e mais %1$d</string>
+    <string name="import_reason_no_source">Sem extensão para o site</string>
+    <string name="import_reason_not_recognised">A extensão não reconhece o link</string>
+    <string name="import_reason_failed">A extensão falhou no link</string>
+    <string name="import_reason_kept_here">Aqui está na lista oposta, Curtidos ou Não curtidos</string>
+    <string name="import_nothing">O arquivo não tem nada para importar</string>
+    <string name="import_result">Importados %1$d, já estavam aqui %2$d, não importados %3$d</string>
+    <string name="import_card_hint">Instale uma extensão para os sites e tente de novo</string>
+    <string name="import_see_report">Ver o relatório</string>
+    <string name="import_dismiss">Dispensar</string>
+    <plurals name="import_channels">
+        <item quantity="one">%1$d canal</item>
+        <item quantity="other">%1$d canais</item>
+    </plurals>
+    <plurals name="import_groups">
+        <item quantity="one">%1$d grupo</item>
+        <item quantity="other">%1$d grupos</item>
+    </plurals>
+    <plurals name="import_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d itens</item>
+    </plurals>
+    <plurals name="import_playlists">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <plurals name="import_watched">
+        <item quantity="one">%1$d item assistido</item>
+        <item quantity="other">%1$d itens assistidos</item>
+    </plurals>
+    <plurals name="import_started">
+        <item quantity="one">%1$d item começado</item>
+        <item quantity="other">%1$d itens começados</item>
+    </plurals>
+    <plurals name="import_entries">
+        <item quantity="one">%1$d entrada</item>
+        <item quantity="other">%1$d entradas</item>
+    </plurals>
+    <plurals name="import_unreadable">
+        <item quantity="one">%1$d linha do arquivo não pôde ser lida</item>
+        <item quantity="other">%1$d linhas do arquivo não puderam ser lidas</item>
+    </plurals>
+    <plurals name="import_waiting">
+        <item quantity="one">%1$d entrada espera uma extensão que abra o site. Instale uma e tente de novo.</item>
+        <item quantity="other">%1$d entradas esperam uma extensão que abra o site. Instale uma e tente de novo.</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="one">%1$d entrada falhou. Outra tentativa pode trazê-la.</item>
+        <item quantity="other">%1$d entradas falharam. Outra tentativa pode trazê-las.</item>
+    </plurals>
+    <plurals name="import_card">
+        <item quantity="one">%1$d entrada do arquivo do %2$s ainda não entrou</item>
+        <item quantity="other">%1$d entradas do arquivo do %2$s ainda não entraram</item>
+    </plurals>
+</resources>

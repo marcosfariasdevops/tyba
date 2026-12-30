@@ -8,17 +8,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_import_result
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restore_extensions_failed
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restore_password_wrong
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restored
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restored_dropped
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_unknown_type
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_nothing
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.import_result
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mihon_result
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mihon_result_repos
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignApp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ImportOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.OpenedImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.UnlockOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
@@ -31,18 +36,20 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 
-/** What a picked file brought in. */
-enum class ImportKind { SUBSCRIPTIONS, BACKUP, MIHON }
+/** What a picked file brought in: [SUBSCRIPTIONS] an OPML file, [APP] the file of an app of [ForeignApp]. */
+enum class ImportKind { SUBSCRIPTIONS, APP, BACKUP, MIHON }
 
-/** What an import tells once it ends: [words], and what it [brought] in, null when it brought nothing. */
-class ImportReport(val words: String, val brought: ImportKind? = null)
+/** What an import tells once it ends: [words], and what it [brought] in, null when it brought nothing. [read]: a report on screen says it already. */
+class ImportReport(val words: String, val brought: ImportKind? = null, val read: Boolean = false)
 
 /**
- * The import of a picked file, whatever it turns out to be (docs/backup.md): a subscription file, a Tyba backup or a Mihon one. Every screen
- * that opens a file holds one and draws [FileImportDialogs] for the questions it asks.
+ * The import of a picked file, whatever it turns out to be (docs/backup.md): another app's file, a Tyba backup or a Mihon one. Every screen
+ * that opens a file holds one and draws [ForeignImportScreen] and [FileImportDialogs] for the questions it asks.
  */
 @Stable
 class FileImports internal constructor(private val model: SettingsModel, private val ops: ActionRunner, private val tell: suspend (ImportReport) -> Unit) {
+    /** An opened file of another app, until [ForeignImportScreen] takes it. */
+    internal var foreign by mutableStateOf<ForeignPreview?>(null)
     internal var mihon by mutableStateOf<MihonPreview?>(null)
     internal var mihonResult by mutableStateOf<MihonImportResult?>(null)
     internal var locked by mutableStateOf<ImportOutcome.Locked?>(null)
@@ -52,7 +59,7 @@ class FileImports internal constructor(private val model: SettingsModel, private
     val busy: Boolean get() = ops.busy
 
     /** Opens the file [name], whose bytes [read] gives. */
-    fun open(name: String, read: suspend () -> ByteArray) = run { show(model.openFile(name, read())) }
+    fun open(name: String, read: suspend () -> ByteArray) = run { show(name, read()) }
 
     // why: a restore cut off half way installs only some of its extensions and an export leaves an empty file, so the whole action, its report included, outlives the page; [ops] only waits for it, for the busy bar
     internal fun run(block: suspend () -> ImportReport?) {
@@ -65,17 +72,28 @@ class FileImports internal constructor(private val model: SettingsModel, private
         }
     }
 
-    private suspend fun show(o: ImportOutcome): ImportReport? = when (o) {
-        is ImportOutcome.Imported -> o.result.let { ImportReport(getString(SettingsRes.string.data_import_result, it.added, it.existing, it.groups, it.skipped), ImportKind.SUBSCRIPTIONS) }
+    private suspend fun show(name: String, bytes: ByteArray): ImportReport? = when (val o = model.openImport(name, bytes)) {
+        is OpenedImport.Ready -> if (o.preview.counts.isEmpty()) {
+            ImportReport(getString(SettingsRes.string.import_nothing))
+        } else {
+            foreign = o.preview
+            null
+        }
 
-        ImportOutcome.Unknown -> ImportReport(getString(SettingsRes.string.data_unknown_type))
-
-        is ImportOutcome.Rejected -> ImportReport(getString(CoreRes.string.common_failed, o.reason))
-
-        is ImportOutcome.Mihon -> {
+        is OpenedImport.Mihon -> {
             mihon = o.preview
             null
         }
+
+        OpenedImport.OwnBackup -> showBackup(model.openFile(name, bytes))
+
+        is OpenedImport.Rejected -> ImportReport(getString(CoreRes.string.common_failed, o.reason))
+
+        OpenedImport.Unknown -> ImportReport(getString(SettingsRes.string.data_unknown_type))
+    }
+
+    private suspend fun showBackup(o: ImportOutcome): ImportReport? = when (o) {
+        is ImportOutcome.Rejected -> ImportReport(getString(CoreRes.string.common_failed, o.reason))
 
         is ImportOutcome.Restore -> {
             pendingRestore = o.preview
@@ -85,6 +103,19 @@ class FileImports internal constructor(private val model: SettingsModel, private
         is ImportOutcome.Locked -> {
             locked = o
             null
+        }
+
+        // why: openImport already told the files of other apps apart
+        is ImportOutcome.Imported, is ImportOutcome.Mihon, ImportOutcome.Unknown -> ImportReport(getString(SettingsRes.string.data_unknown_type))
+    }
+
+    internal fun foreignDone(app: ForeignApp, report: ForeignReport) {
+        val counts = report.counts.values
+        val imported = counts.sumOf { it.imported }
+        val merged = counts.sumOf { it.merged }
+        val brought = if (app == ForeignApp.OPML) ImportKind.SUBSCRIPTIONS else ImportKind.APP
+        model.launchInBackground {
+            tell(ImportReport(getString(SettingsRes.string.import_result, imported, merged, counts.sumOf { it.skipped }), brought.takeIf { imported + merged > 0 }, read = true))
         }
     }
 

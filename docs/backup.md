@@ -20,8 +20,8 @@ What a backup file holds, how restore merges it, and how files of other apps are
 - Never backed up: the sync group, peers and identity, the feed and channel caches, item categories and feed matches, download folders, the auto-backup folder, search history, AI translation history, its cached results and its count of requests, and per-device counters.
 - A subscription carries `uploadGapMillis`, `family`, `description` and `tags`. Restore keeps the local value of a field the backup lacks; the last refresh, its error and `ongoing` never travel. It also carries its notification choice, `showInInbox` ("Show in Inbox") and `showInUpcoming` ("Show in Upcoming"); a backup without one of these two counts as on, and a merge keeps the local choice.
 - The user's lists a tracked work is in are a column on the work (`tracked.tags`). They travel with it in the Titles section and in sync; a list's pin, and a list with no work in it, are settings and travel with those.
-- An import, an export, a backup and a restore started in Settings go on after their page is left, and tell their result or failure in a notice; a Mihon import runs in its dialog's own ViewModel instead. They run on the app's background scope (`SettingsModel.outliving`), so only the end of the app's process stops one half way.
-- A picked file is opened by `FileImports` (`feature-settings`), with its dialogs in `FileImportDialogs`, for Settings and for [the introduction](ui.md#the-introduction).
+- An import, an export, a backup and a restore started in Settings go on after their page is left, and tell their result or failure in a notice; a Mihon import and one of [another app's file](#importing-other-apps-files) run in their dialog's own ViewModel instead. They run on the app's background scope (`SettingsModel.outliving`), so only the end of the app's process stops one half way.
+- A picked file is opened by `FileImports` (`feature-settings`) through `ForeignImports.open`, with its dialogs in `FileImportDialogs` and `ForeignImportScreen`, for Settings and for [the introduction](ui.md#the-introduction).
 
 ## In code
 - `BackupTable` owns one table's name in the file, section, wire shape, export and restore. `BackupTables.all` lists them in restore order, parents first, and `backupSectionOf` routes every settings key to a section. A `RowsTable` can have any number of rows and passes them on a chunk at a time, an `ItemsTable` (the playlists) the items of each row too, and a `LateItemsTable` (the secrets) the stored values of the extensions, which are written once the extensions are installed again; a `WholeTable` is held whole.
@@ -101,6 +101,11 @@ flowchart TD
 ## Importing other apps' files
 `ForeignImports` is the one way in for a file of another app: `open(name, bytes)` says what it is and holds, and writes nothing; `apply(preview, kinds)` merges the kinds the user ticked. A Mihon backup comes back from `open` for its [mapping step](#importing-a-mihon-backup), a Tyba backup for `BackupRepository.openFile`.
 
+The screen is `ForeignImportScreen` over `ForeignImportViewModel` (`feature-settings`), one dialog with three states. Settings > Backup > *Import from another app* opens it, and so does any other row that picks a file, since the file says what it is:
+- the preview has a checkbox a kind, all ticked, and the sites that need an extension;
+- the import can be cancelled, and goes on when the dialog is closed, until its page is left;
+- the report has what came of each kind and why each entry stayed out. While entries wait for an extension or one failed on them, it offers *Find extensions* and *Try again*, and the page keeps a card that opens it again. The app does not store the file: once the page is gone, picking it again brings in the rest.
+
 | Format | Told by its content | Read |
 |---|---|---|
 | OPML | an `<opml` element | feeds, folders as groups |
@@ -135,7 +140,7 @@ flowchart TD
     M --> T["one transaction: playlists, progress, history"]
     T --> S["subscriptions.importAll: channels and groups"]
     S --> R["ForeignReport"]
-    R -->|"after installing what needs names"| M
+    R -->|"Try again, after installing what needs names"| M
 ```
 
 ## Importing a Mihon backup

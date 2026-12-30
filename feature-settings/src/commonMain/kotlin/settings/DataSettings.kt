@@ -101,6 +101,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
@@ -149,7 +150,7 @@ fun BackupSection(model: SettingsModel, shown: SettingsSection?, slots: Settings
 private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: SettingsSection?, slots: SettingsSlots) {
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
-    val imports = rememberFileImports(model) { notices.show(it.words) }
+    val imports = rememberFileImports(model) { if (!it.read) notices.show(it.words) }
     var pickingBackup by remember { mutableStateOf(false) }
     var backupSections by remember { mutableStateOf(DEFAULT_BACKUP_SECTIONS) }
     var backupPassword by remember { mutableStateOf<String?>(null) }
@@ -207,6 +208,10 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     }
 
     if (imports.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+    if (section != SettingsSection.SUBSCRIPTIONS) {
+        val nav = LocalShell.current.nav
+        ForeignImportScreen(imports, Modifier.padding(horizontal = GroupInset, vertical = Spacing.xs), onFindExtensions = { nav.openSettings(SettingsSection.AVAILABLE) })
+    }
     if (section == SettingsSection.SUBSCRIPTIONS) {
         Section(SettingsSection.SUBSCRIPTIONS, shown) {
             val mode by remember { model.categoryMode() }.collectAsStateWithLifecycle(CategoryMode.OFF)
@@ -274,6 +279,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
         Section(SettingsSection.BACKUP, shown) {
             ActionRow(Setting.dataBackup, stringResource(SettingsRes.string.data_backup_action), !imports.busy) { pickingBackup = true }
             ActionRow(Setting.dataRestore, stringResource(SettingsRes.string.data_choose_file), !imports.busy) { restorePicker.launch() }
+            ActionRow(Setting.dataImportApp, stringResource(SettingsRes.string.data_choose_file), !imports.busy) { importer.launch() }
             val last = lastValue?.toLongOrNull()?.let { stringResource(SettingsRes.string.data_last_backup, localizedDateTime(Instant.fromEpochMilliseconds(it), systemTimeZone(), TextLength.MEDIUM, TextLength.MEDIUM)) }
             ActionRow(
                 Setting.dataAuto,
