@@ -38,11 +38,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailStep
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSynopsis
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailTag
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackStatusLabel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.film_badge
 import org.jetbrains.compose.resources.stringResource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.Res as CoreRes
 
 /** What a film's page asks for: to play it, to do what the item menu offers on it, and to edit its place in the library. */
 internal class FilmEvents(val play: (PlayItem) -> Unit, val perform: (ItemOffer) -> Unit, val edit: () -> Unit)

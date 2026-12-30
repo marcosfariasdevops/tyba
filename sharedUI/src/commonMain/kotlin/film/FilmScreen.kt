@@ -77,13 +77,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.LoadFailure
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.Res as CoreRes
 
 /**
  * A film's page (docs/library.md): its cover, how far the user is, Watch, Save and Download, what its source says of it, and the works the source lists as like it. All of

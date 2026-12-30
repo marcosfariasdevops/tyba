@@ -123,7 +123,7 @@ internal class FilmViewModel(
 
     // why: the editor keeps the row it opened on, so an edit is not lost to a change made elsewhere meanwhile
     private val editing = dialog.map { it.isNotEmpty() }.distinctUntilChanged().flatMapLatest { open ->
-        if (open) flow { emit(tracking.work(source, workId).first() ?: tracking.newFilm(uiState.value.item)) } else flowOf(null)
+        if (open) flow<TrackedWork?> { emit(tracking.work(source, workId).first() ?: tracking.newFilm(uiState.value.item)) } else flowOf(null)
     }
 
     private val around = combine(
