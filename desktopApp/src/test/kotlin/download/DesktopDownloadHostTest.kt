@@ -79,6 +79,43 @@ class DesktopDownloadHostTest {
         }
     }
 
+    // why: FFmpeg 7.1.1 and later refuse an HLS segment not named as media, which the player takes (#2400)
+    @Test fun aPlaylistRefusedForItsSegmentNamesIsReadWithoutThatCheck() = runBlocking {
+        val dir = createTempDirectory("ffmpeg").toFile().also { it.deleteOnExit() }
+        val probe = script(dir, "probe", "case \"$*\" in *-extension_picky*) printf '[STREAM]\\nindex=0\\ncodec_type=video\\n[/STREAM]\\n';; *) echo 'URL x0.jpg is not in allowed_segment_extensions' >&2; exit 1;; esac")
+        val ffmpeg = script(dir, "ffmpeg", "printf '%s\\n' \"$@\" > '${dir.path}/args'")
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg.path, probe.path, threads.dispatcher)
+        host.manifests.fetch("https://h.example/m.m3u8", emptyMap(), null, false, File(dir, "o.mkv").toOkioPath()) {}
+        val args = File(dir, "args").readLines()
+        assertEquals("0", args[args.indexOf("-extension_picky") + 1])
+        assertTrue(args.indexOf("-extension_picky") < args.indexOf("-i"), "$args")
+    }
+
+    // why: of a master playlist with every segment refused, ffprobe lists no stream and exits with 0 (#2400)
+    @Test fun aMasterPlaylistThatListsNoStreamForItsSegmentNamesIsReadAgain() = runBlocking {
+        val dir = createTempDirectory("ffmpeg").toFile().also { it.deleteOnExit() }
+        val probe = script(dir, "probe", "case \"$*\" in *-extension_picky*) printf '[STREAM]\\nindex=0\\ncodec_type=video\\n[/STREAM]\\n';; *) echo 'URL x0.jpg is not in allowed_segment_extensions' >&2; printf '[FORMAT]\\nformat_name=hls\\n[/FORMAT]\\n';; esac")
+        val ffmpeg = script(dir, "ffmpeg", "printf '%s\\n' \"$@\" > '${dir.path}/args'")
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg.path, probe.path, threads.dispatcher)
+        host.manifests.fetch("https://h.example/m.m3u8", emptyMap(), null, false, File(dir, "o.mkv").toOkioPath()) {}
+        assertTrue("-extension_picky" in File(dir, "args").readLines())
+    }
+
+    // why: an older FFmpeg has no such option and stops at it, and neither has its DASH reader
+    @Test fun anyOtherRefusalIsNotReadAgain() = runBlocking {
+        val dir = createTempDirectory("ffmpeg").toFile().also { it.deleteOnExit() }
+        val probe = script(dir, "probe", "echo asked >> '${dir.path}/asked'; echo 'Server returned 403 Forbidden' >&2; exit 1")
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, probe.path, probe.path, threads.dispatcher)
+        val failure = assertFailsWith<IOException> { host.manifests.fetch("https://h.example/m.m3u8", emptyMap(), null, false, File(dir, "o.mkv").toOkioPath()) {} }
+        assertTrue("403" in failure.message.orEmpty(), "$failure")
+        assertEquals(1, File(dir, "asked").readLines().size)
+    }
+
+    private fun script(dir: File, name: String, body: String) = File(dir, name).apply {
+        writeText("#!/bin/sh\n$body\n")
+        setExecutable(true)
+    }
+
     @Test fun aDashManifestIsReadOnceForEachTrack() = runBlocking {
         val dir = createTempDirectory("ffmpeg").toFile().also { it.deleteOnExit() }
         val probe = File(dir, "probe").apply { writeText("#!/bin/sh\nprintf '[STREAM]\\nindex=0\\ncodec_type=video\\n[/STREAM]\\n[STREAM]\\nindex=1\\ncodec_type=audio\\n[/STREAM]\\n[FORMAT]\\nformat_name=dash\\n[/FORMAT]\\n'\n") }
