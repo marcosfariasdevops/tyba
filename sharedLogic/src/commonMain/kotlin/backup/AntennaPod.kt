@@ -9,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkClaim
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.rssItemId
 
 private const val EPISODES = "FeedItems"
@@ -71,7 +70,8 @@ private class AntennaPodDatabase(db: SQLiteConnection, maxRows: Int) {
         if (!tables.has("Feeds", listOf("id", "title", "download_url"))) return emptyMap()
         val feeds = LinkedHashMap<Long, Feed>()
         tables.each("SELECT ${select("Feeds", "f", listOf("id", "download_url", "title", "custom_title", "link", "image_url", "state"))} FROM Feeds f ORDER BY f.id") { st ->
-            val url = st.text(1)?.let { runCatching { normalizeFeedUrl(it) }.getOrNull() }
+            // why: a folder of the device is a feed too, with an address of its own kind (antennapod_local:)
+            val url = webAddress(st.text(1)?.trim())
             if (url == null) {
                 tables.unreadable++
             } else {
