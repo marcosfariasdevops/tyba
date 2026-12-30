@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeriesKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesAudioPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.survivableErrors
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.FakePeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
@@ -249,13 +250,15 @@ class ManagerTest {
         assertEquals(1, r.attempts)
     }
 
-    @Test fun aStackOverflowFromTheSourceIsOneFailedAttemptAndStays() = runTest {
-        val t = Env(resolve = { throw StackOverflowError() })
-        t.m.download(item("1"))
-        assertTrue(t.m.runNext())
-        val r = t.row("1")
-        assertEquals(DownloadStatus.QUEUED, r.status)
-        assertEquals(1, r.attempts)
+    @Test fun aSurvivableErrorFromTheSourceIsOneFailedAttemptAndStays() = runTest {
+        for (error in survivableErrors()) {
+            val t = Env(resolve = { throw error })
+            t.m.download(item("1"))
+            assertTrue(t.m.runNext())
+            val r = t.row("1")
+            assertEquals(DownloadStatus.QUEUED, r.status, "$error")
+            assertEquals(1, r.attempts, "$error")
+        }
     }
 
     @Test fun aCancelledDownloadIsNotAFailedAttempt() = runTest {

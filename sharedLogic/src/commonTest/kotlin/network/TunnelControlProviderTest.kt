@@ -138,7 +138,7 @@ class TunnelControlProviderTest {
         assertEquals(TunnelRoute(1080, "tyba", "pw"), lib.tunnelControl.route.value)
     }
 
-    @Test fun `the port that answered last is tried first, on the next server too`() = runBlocking {
+    @Test fun `the port that answered last is tried first on the next server too`() = runBlocking {
         val tunnel = FakeTunnel()
         val lib = lib(tunnel, account = account.copy(port = 443))
         lib.prefs.set(TunnelWindscribePortPref, 1194)

@@ -8,11 +8,13 @@ import okio.GzipSource
 import okio.Path
 import okio.Path.Companion.toPath
 import okio.buffer
+import okio.use
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 internal fun testPath(name: String): Path = name.toPath()
 
-/** A fresh temporary directory, removed when the test JVM exits. */
+/** A fresh temporary directory; the JVM removes it when the tests end, and on iOS it stays in the simulator. */
 internal expect fun tempDirectory(prefix: String = "tyba"): Path
 
 /** A fresh temporary file path; [exists] false leaves it deleted, as a not-yet-created target. */
@@ -26,8 +28,14 @@ internal expect fun createSymbolicLink(link: Path, target: Path)
 
 internal expect fun setLastModified(path: Path, millis: Long)
 
-/** Decoded bytes of a gzip stream by the JDK decoder, independent of the Okio one production uses. */
+/** Decoded bytes of a gzip stream by the platform's own decoder (the JDK's, zlib on iOS), independent of the Okio one production uses. */
 internal expect fun independentGunzipSize(bytes: ByteArray): Long
+
+/** Errors that are no Exception and yet leave the process able to go on; a stack overflow is one on the JVM alone, since Kotlin/Native ends the process on it. */
+internal expect fun survivableErrors(): List<Throwable>
+
+/** The time of the device's clock. */
+internal fun wallClockMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
 internal fun zipOf(vararg entries: Pair<String, String>): ByteArray = testZipBytes(entries.map { it.first to it.second.encodeToByteArray() })
 

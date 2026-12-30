@@ -56,3 +56,5 @@ internal actual fun independentGunzipSize(bytes: ByteArray): Long {
     }
     return total
 }
+
+internal actual fun survivableErrors(): List<Throwable> = listOf(StackOverflowError(), NoClassDefFoundError("test"))

@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
+import io.gitlab.marcosfariasdev.tyba.testing.platformSyncSockets
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -29,7 +29,7 @@ class WatchTogetherProbeTest {
                 return LoadFailure.NOT_FOUND
             }
         }
-        val watch = WatchTogether("Host", { 1_000L }, JsseSyncSockets(), probe = probe)
+        val watch = WatchTogether("Host", { 1_000L }, platformSyncSockets(), probe = probe)
         watch.host()
         try {
             val session = checkNotNull(watch.session.value)
@@ -66,7 +66,7 @@ class WatchTogetherProbeTest {
                 }
             }
         }
-        val watch = WatchTogether("Host", { 1_000L }, JsseSyncSockets(), probe = probe)
+        val watch = WatchTogether("Host", { 1_000L }, platformSyncSockets(), probe = probe)
         watch.host()
         try {
             val session = checkNotNull(watch.session.value)
@@ -81,7 +81,7 @@ class WatchTogetherProbeTest {
 
     @Test
     fun closeEndsAnActiveHostSessionWithoutCallingEnd() = runBlocking {
-        val watch = WatchTogether("Host", { 1_000L }, JsseSyncSockets())
+        val watch = WatchTogether("Host", { 1_000L }, platformSyncSockets())
         val host = watch.host()
         val port = assertNotNull(host.port.value)
         assertTrue(port > 0)

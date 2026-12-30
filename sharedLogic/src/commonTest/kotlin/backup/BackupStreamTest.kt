@@ -54,9 +54,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import okio.Buffer
-import okio.ForwardingSink
 import okio.ForwardingSource
 import okio.IOException
+import okio.Sink
 import okio.Source
 import okio.blackholeSink
 import okio.buffer
@@ -518,10 +518,10 @@ class BackupStreamTest {
             val caller = Job()
             val stop = After(whole / 8) { caller.cancel() }
             var written = 0L
-            val out = object : ForwardingSink(blackholeSink()) {
+            val out = object : Sink by blackholeSink() {
                 override fun write(source: Buffer, byteCount: Long) {
                     written += byteCount
-                    super.write(source, byteCount)
+                    source.skip(byteCount)
                     stop.passed(byteCount)
                 }
             }.buffer()
