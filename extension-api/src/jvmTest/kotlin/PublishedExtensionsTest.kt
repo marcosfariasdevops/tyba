@@ -16,8 +16,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * What published extensions send must keep being read in full, whatever the API becomes: `published/` holds the manifests and recorded
- * answers of the official extensions, every version of them that added a field or a value kind. Add to these files, never edit them.
+ * What published extensions send must keep being read in full, whatever the API becomes: `published/` holds the manifest of every official
+ * extension and their recorded answers, with any older version that added a field or a value kind. To keep them small, icons are replaced,
+ * long texts are cut, and a list of objects keeps only the entries that add a field or a value kind; lists of values are whole. Add to these
+ * files, never edit them.
  */
 class PublishedExtensionsTest {
     // the host reads with unknown keys ignored, so a renamed or removed property loses data without failing: each value sent is looked for
@@ -61,22 +63,11 @@ class PublishedExtensionsTest {
 
     private fun lost(sent: JsonElement, read: JsonElement?, path: String): List<String> = when (sent) {
         is JsonNull -> emptyList()
-
-        is JsonObject -> sent.entries.flatMap { (key, value) ->
-            val fields = read as? JsonObject
-            lost(value, fields?.get(key) ?: fields?.get(RENAMED[key]), "$path.$key")
-        }
-
+        is JsonObject -> sent.entries.flatMap { (key, value) -> lost(value, (read as? JsonObject)?.get(key), "$path.$key") }
         is JsonArray -> if (read is JsonArray && read.size == sent.size) sent.indices.flatMap { lost(sent[it], read[it], "$path[$it]") } else listOf(path)
-
         is JsonPrimitive -> if (read is JsonPrimitive && same(sent, read)) emptyList() else listOf("$path: $sent read as $read")
     }
 
     // a number may come back written another way (5 as 5.0)
     private fun same(sent: JsonPrimitive, read: JsonPrimitive): Boolean = sent == read || (!sent.isString && !read.isString && sent.doubleOrNull != null && sent.doubleOrNull == read.doubleOrNull)
-
-    private companion object {
-        // the old names the API still reads (@JsonNames)
-        val RENAMED = mapOf("seasons" to "sections", "season" to "section", "seasonId" to "sectionId", "episodeCount" to "entryCount", "episode" to "entry")
-    }
 }
