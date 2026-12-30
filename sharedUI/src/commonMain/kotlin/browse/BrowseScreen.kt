@@ -376,7 +376,7 @@ internal fun BrowseActions(density: FeedDensity, width: Dp, onManage: (() -> Uni
     }
 }
 
-/** One search result or shelf entry: a card with a Subscribe action for its channel; [showSource] draws the source badge. [cell] is its place in a shelf's row, null in a grid of columns and in a list, and [kindBadge] says on its cover that it is a series. */
+/** One search result or shelf entry: a card with a Subscribe action for its channel; [showSource] draws the source badge. [cell] is its place in a shelf's row, null in a grid of columns and in a list, and [kindBadge] says on its cover that it is a series or a film. */
 @Composable
 internal fun SourcedEntry(
     sourced: SourcedItem,

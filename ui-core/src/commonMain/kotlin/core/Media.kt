@@ -714,6 +714,9 @@ internal fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolea
     Box(Modifier.offset { IntOffset(menu.anchor.x.toInt(), menu.anchor.y.toInt()) }) { content(menu.atPointer) { menu.atPointer = false } }
 }
 
+/** Whether [meta], the line under the title of [item], names who made it: a film's can say its year alone, and a tap on that is a tap on the film. */
+private fun namesCreator(item: PlayItem, meta: String?): Boolean = !item.isMarkedFilm || item.creatorName?.let { it.isNotBlank() && meta?.contains(it) == true } == true
+
 // why: its own click target, so a click on the creator does not also play the item; screen readers get the card's custom action instead, so the node is cleared
 @Composable
 internal fun Modifier.channelClick(item: PlayItem, open: (() -> Unit)?): Modifier {
@@ -878,7 +881,7 @@ fun MediaCard(
                         if (line != null) {
                             ProgressLine(far.fraction.takeUnless { barOnStatus }, Modifier.padding(top = 2.dp), far.indeterminate && !barOnStatus) {
                                 AiMarked(work.translated) {
-                                    Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel.takeIf { namesCreator(item, meta) }).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -1046,7 +1049,7 @@ fun MediaRow(
                             Column {
                                 if (line != null) {
                                     ProgressLine(far.fraction.takeUnless { barOnStatus }, indeterminate = far.indeterminate && !barOnStatus) {
-                                        MetaLine(lead) { Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                        MetaLine(lead) { Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel.takeIf { namesCreator(item, meta) }).sfwBlur(blurred), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                     }
                                 }
                                 if (status != null) {
@@ -1086,7 +1089,7 @@ fun MediaRow(
                             MetaLine(lead) {
                                 Text(
                                     if (blurred) line.masked() else line,
-                                    Modifier.channelClick(item, openChannel).sfwBlur(blurred),
+                                    Modifier.channelClick(item, openChannel.takeIf { namesCreator(item, meta) }).sfwBlur(blurred),
                                     style = small,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
