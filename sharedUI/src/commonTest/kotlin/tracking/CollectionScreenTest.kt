@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
@@ -357,7 +358,7 @@ class CollectionScreenTest : UiTest() {
         val item = ContinueItem(last, work("a", "Alpha", TrackStatus.CURRENT, ContentType.BOOK))
         setContent {
             TestHost(testGraph(), shell = testShell()) {
-                WorkGrid(rememberLazyGridState()) { item { ContinueRow(listOf(item), emptyMap(), { false }, { WorkInfo(null) }, null, 16.dp) {} } }
+                WorkGrid(FeedDensity.AUTO, rememberLazyGridState()) { item { ContinueRow(listOf(item), emptyMap(), { false }, { WorkInfo(null) }, null, 16.dp) {} } }
             }
         }
         waitUntilAtLeastOneExists(hasText("20%", substring = true), 10_000)
@@ -369,7 +370,7 @@ class CollectionScreenTest : UiTest() {
         setContent {
             TestHost(testGraph(), shell = testShell()) {
                 Box(Modifier.width(0.dp).height(400.dp)) {
-                    WorkGrid(rememberLazyGridState()) {
+                    WorkGrid(FeedDensity.AUTO, rememberLazyGridState()) {
                         item { ContinueRow(listOf(item), emptyMap(), { false }, { WorkInfo(null) }, null, 16.dp) {} }
                         item { TrackedCard(checkNotNull(item.work), null, null, ScoreScale.STARS_5, null, blurred = false, onLists = {}) {} }
                     }
@@ -401,17 +402,17 @@ class CollectionScreenTest : UiTest() {
         line.forEach { (_, menu) -> assertTrue(menu.right - menu.left >= 48.dp && menu.bottom - menu.top >= 48.dp, "$menu is under 48dp") }
     }
 
-    @Test fun aPhoneShowsThreeCoversAcrossWithRoomForEachMenu() = runComposeUiTest(390, 844) {
+    @Test fun aPhoneShowsTwoCoversAcrossWithRoomForEachMenu() = runComposeUiTest(390, 844) {
         open(manyWorks(), wide = false)
-        val line = firstLine(4)
-        assertEquals(3, line.size)
+        val line = firstLine(3)
+        assertEquals(2, line.size)
         assertNoMenuCoversTheNextCard(line)
     }
 
-    @Test fun anExpandedWindowShowsSixCoversBesideTheSections() = runComposeUiTest(1176, 784) {
+    @Test fun anExpandedWindowShowsFourCoversBesideTheSections() = runComposeUiTest(1176, 784) {
         open(manyWorks())
-        val line = firstLine(7)
-        assertEquals(6, line.size)
+        val line = firstLine(5)
+        assertEquals(4, line.size)
         assertNoMenuCoversTheNextCard(line)
     }
 

@@ -21,10 +21,15 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
@@ -192,5 +197,37 @@ class MediaPageTest : UiTest() {
     @Test fun theListCountsWhatIsKeptOfEachType() = runComposeUiTest(1300, 900) {
         open(seeded(LibrarySection.DOWNLOADS))
         waitUntilAtLeastOneExists(hasText("Music") and hasText("9"), 10_000)
+    }
+
+    @Test fun aPartOfVideosHasALayoutOfItsOwnAndTheShelvesHaveNone() = runComposeUiTest(400, 800) {
+        val graph = seeded(LibrarySection.VIDEOS, ContentType.VIDEO)
+        open(graph, wide = false)
+        waitUntilAtLeastOneExists(hasTestTag("shelf-WATCH_LATER"), 10_000)
+        onNode(hasContentDescription("View")).assertDoesNotExist()
+        onNodeWithTag("media-part-WATCH_LATER").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("View"), 10_000)
+        onNode(hasContentDescription("View")).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("view-options"), 10_000)
+        onNode(hasText("Grid") and hasClickAction()).performClick()
+        waitUntil(timeoutMillis = 10_000) { runBlocking { graph.prefs.density(LayoutScreen.LIBRARY_VIDEOS).first() } == FeedDensity.AUTO }
+        assertEquals(FeedDensity.LIST, runBlocking { graph.prefs.density(LayoutScreen.PLAYLIST).first() })
+    }
+
+    @Test fun theAlbumsFollowTheLibrarysLayout() = runComposeUiTest(1300, 900) {
+        val graph = seeded(LibrarySection.MUSIC)
+        runBlocking { graph.tracking.save(TrackedWork("x", "tides", ContentType.MUSIC, "Tides", status = TrackStatus.PLANNED, addedAtMillis = 1, updatedAtMillis = 1)) }
+        open(graph)
+        waitUntilAtLeastOneExists(hasTestTag("tracked-card"), 10_000)
+        onNode(hasContentDescription("View")).assertDoesNotExist()
+        onNodeWithTag("media-part-ALBUMS").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("View"), 10_000)
+        onNode(hasContentDescription("View")).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("view-options"), 10_000)
+        onNode(hasText("List") and hasClickAction()).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("tracked-row") and hasContentDescription("Tides"), 10_000)
+        assertEquals(FeedDensity.LIST, runBlocking { graph.prefs.density(LayoutScreen.LIBRARY).first() })
+        onNodeWithTag("media-part-ITEMS").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("media-songs"), 10_000)
+        onNode(hasContentDescription("View")).assertDoesNotExist()
     }
 }
