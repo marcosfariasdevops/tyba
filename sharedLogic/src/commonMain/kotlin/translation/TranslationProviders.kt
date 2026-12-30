@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseUri
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.strictHttpsUrlOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.OnDevice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
@@ -63,6 +65,8 @@ public data class SavedProvider(
     public val inUse: Boolean = false,
     /** Null until it was asked for the first time. */
     public val health: ProviderHealth? = null,
+    /** How this device stands, when it is the provider ([DeviceLanguages]); null for a server. */
+    public val device: OnDevice? = null,
 ) {
     /** Whether text may go to it now: an outside service needs the person's permission, and a provider whose key was removed needs another. */
     public val ready: Boolean get() = (!external || allowedAtMillis != null) && key?.saved != false
@@ -149,13 +153,14 @@ public sealed interface ProviderTest {
 
 /**
  * The providers of machine translation saved on this device, of which one is in use (docs/library.md#translation-providers). They are never synced or backed up.
+ * This device itself is one of them while it holds a model ([SavedProvider.device]); it is [used][use] like the others, and [DeviceLanguages] has the rest.
  *
  * Each key is a secret setting of its own ([translationKeyPref]) and everything else is plain, so a provider without a key works on a device with no secret store. A
  * change of an address and its key is one transaction: no request can pair a key with the host of another provider, or with an address the person has not given it to.
  * No function here throws for what a person can cause; it says so in its result.
  */
 public interface TranslationProviders {
-    /** Every saved provider in the order they were added. It follows each change made here, and the health that translating leaves. */
+    /** Every saved provider in the order they were added, after this device. It follows each change made here, and the health that translating leaves. */
     public val saved: Flow<List<SavedProvider>>
 
     /**

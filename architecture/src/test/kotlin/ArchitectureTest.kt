@@ -432,6 +432,7 @@ class ArchitectureTest {
             "feature-reader/src/commonMain/kotlin/book/CustomFonts.kt",
             "feature-settings/src/commonMain/kotlin/settings/CrashReportsUi.kt",
             "feature-settings/src/commonMain/kotlin/settings/DataSettings.kt",
+            "feature-settings/src/commonMain/kotlin/settings/DeviceTranslationScreen.kt",
             "feature-settings/src/commonMain/kotlin/settings/NetworkSettings.kt",
             "sharedUI/src/commonMain/kotlin/extension/ManualInstall.kt",
             "sharedUI/src/commonMain/kotlin/library/LibraryScreen.kt",

@@ -29,8 +29,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguageTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TELEGRAM_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DEVICE_PROVIDER
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceHoldings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -40,6 +45,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -95,6 +102,15 @@ public enum class FieldStatus {
     OFF,
 }
 
+/** What this device, the provider in use, lacks to translate a field. */
+public enum class DeviceNeed {
+    /** The language of the text, which its source does not say: the person has to. */
+    LANGUAGE,
+
+    /** The files of the language, which are not on this device. */
+    FILES,
+}
+
 /** How the translation of one field stands. Without one there is nothing to translate, and the screen offers nothing. */
 public data class FieldTranslation(
     val status: FieldStatus,
@@ -108,6 +124,8 @@ public data class FieldTranslation(
     val failure: TranslationFailure? = null,
     /** The person went back to the original; the translation stays saved. */
     val original: Boolean = false,
+    /** What to ask the person for before it can be translated, which goes to [MetadataTranslator.translate]; null when nothing lacks. */
+    val need: DeviceNeed? = null,
 ) {
     /** The translation to show, or null while the source's own text shows. */
     val shown: String? get() = entry?.result?.takeIf { (status == FieldStatus.DONE || status == FieldStatus.RUNNING) && !original }
@@ -117,18 +135,29 @@ public data class FieldTranslation(
  * Translates the titles on screen and the descriptions a person asks for (docs/library.md). Screens [watch] a field while they show it and draw
  * [state]; what is missing in the person's language is read from the saved translations, or else asked from the provider in batches. Nothing is
  * asked while AI is off, without a provider that is [ready][SavedProvider.ready], or for Telegram's content. A text over the length limit, and any on a
- * metered connection unless [AiMeteredPref] says otherwise, waits for the person to ask.
+ * metered connection unless [AiMeteredPref] says otherwise, waits for the person to ask. With [this device][onDevice] as the provider nothing is
+ * sent, so the connection does not matter; a text it has no files for, or whose language nobody says, waits for them instead ([DeviceNeed]).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 public class MetadataTranslator internal constructor(
     private val prefs: PrefStore,
     private val sender: TranslationSender,
     private val history: TranslationHistoryDao,
     private val calls: SourceCalls,
     private val device: DeviceState,
+    private val onDevice: DeviceTranslation,
+    /** The languages of this device, to fetch one that a text [needs][DeviceNeed]. */
+    public val languages: DeviceLanguages,
     private val scope: CoroutineScope,
     private val clock: () -> Long,
 ) {
     private val fields = MutableStateFlow<Map<FieldKey, FieldTranslation>>(emptyMap())
+
+    // the language the person had this device translate a field from; it holds for the session, so the text is translated once its files arrive
+    private val wishes = MutableStateFlow<Map<FieldKey, String>>(emptyMap())
+
+    /** What this device has, while it is the provider in use. */
+    private val holdings: Flow<DeviceHoldings?> = prefs.prefRows.filterNotNull().map { it.read(TranslationInUsePref) == DEVICE_PROVIDER }.distinctUntilChanged().flatMapLatest { if (it) onDevice.holdings else flowOf(null) }
 
     // guards everything below
     private val lock = Mutex()
@@ -160,19 +189,28 @@ public class MetadataTranslator internal constructor(
         val done = CompletableDeferred<Unit>()
     }
 
-    /** Automatic requests wait after the provider failed, unless the person changed it, uses another one, or tried it with success ([restart]). */
-    private class Pause(val untilMillis: Long, val provider: StoredProvider?, val restart: Int)
+    /** Automatic requests wait after the provider failed with [reason], unless the person changed it, uses another one, or tried it with success ([restart]), or this device [holds][here] other files. */
+    private class Pause(val untilMillis: Long, val reason: TranslationFailure, val provider: StoredProvider?, val restart: Int, val here: DeviceHoldings?)
 
     /** [SAVED] shows what is saved, and neither asks nor offers to. */
     private enum class Mode { OFF, SAVED, MANUAL, AUTO }
 
-    /** [longest] is the most characters of a text that is translated on its own; [restart] is here so that what waited is looked at anew. */
-    private data class Rules(val policy: TranslationPolicy, val titles: Mode, val descriptions: Mode, val sourceOff: Boolean, val longest: Int, val provider: StoredProvider?, val restart: Int) {
+    /** [longest] is the most characters of a text that is translated on its own; [restart] is here so that what waited is looked at anew, and [here] what this device has while it is the [provider]. */
+    private data class Rules(
+        val policy: TranslationPolicy,
+        val titles: Mode,
+        val descriptions: Mode,
+        val sourceOff: Boolean,
+        val longest: Int,
+        val provider: StoredProvider?,
+        val restart: Int,
+        val here: DeviceHoldings?,
+    ) {
         fun of(field: TranslatedField): Mode = if (field == TranslatedField.TITLE) titles else descriptions
     }
 
     /** Whether any field can be translated: AI is on and has a provider that may be asked. */
-    public val available: Flow<Boolean> = prefs.prefRows.filterNotNull().map { it.read(AiEnabledPref) && it.translationProviderInUse()?.ready == true }.distinctUntilChanged()
+    public val available: Flow<Boolean> = combine(prefs.prefRows.filterNotNull(), holdings) { rows, here -> rows.read(AiEnabledPref) && rows.translationProviderInUse { here != null }?.ready == true }.distinctUntilChanged()
 
     public fun state(key: FieldKey): Flow<FieldTranslation?> = fields.map { it[key] }.distinctUntilChanged()
 
@@ -189,16 +227,18 @@ public class MetadataTranslator internal constructor(
 
     /**
      * Keeps [state] of [key] current while a screen shows the text [read] gives, and suspends until it is cancelled. An automatic field is translated,
-     * and so is one of a page the person [asked] to translate; what has not been sent when the screen goes is not sent.
+     * and so is one of a page the person [asked] to translate, on this device [from] the language they named where the source names none; what has not
+     * been sent when the screen goes is not sent.
      */
-    public suspend fun watch(key: FieldKey, asked: Boolean = false, read: suspend () -> FieldText?) {
+    public suspend fun watch(key: FieldKey, asked: Boolean = false, from: String? = null, read: suspend () -> FieldText?) {
         if (!translatable(key.source)) return
         val extension = parseSourceKey(key.source).first
         lock.withLock { hold(key) }
         try {
-            combine(prefs.prefRows.filterNotNull(), device.metered, sender.restarts) { rows, metered, restart -> rows.rules(extension, metered, restart) }.distinctUntilChanged().collectLatest { rules ->
+            val rules = combine(prefs.prefRows.filterNotNull(), device.metered, sender.restarts, holdings) { rows, metered, restart, here -> rows.rules(extension, metered, restart, here) }.distinctUntilChanged()
+            combine(rules, wishes.map { it[key] ?: from.takeIf { asked } }.distinctUntilChanged(), ::Pair).collectLatest { (rules, wish) ->
                 val text = if (rules.policy.enabled && rules.of(key.field) != Mode.OFF) read() else null
-                if (text == null) put(key, null) else resolve(key, text, rules, asked)
+                if (text == null) put(key, null) else resolve(key, text, rules, asked, wish)
             }
         } finally {
             withContext(NonCancellable) { lock.withLock { release(key) } }
@@ -228,20 +268,22 @@ public class MetadataTranslator internal constructor(
         }
     }
 
-    private suspend fun resolve(key: FieldKey, text: FieldText, rules: Rules, asked: Boolean) {
-        val input = rules.policy.input(TranslationField(text.text, text.language, text.original, text.originalLanguage, text.availableLanguages))
-        if (input == null) {
+    private suspend fun resolve(key: FieldKey, text: FieldText, rules: Rules, asked: Boolean, wish: String?) {
+        val sent = rules.policy.input(TranslationField(text.text, text.language, text.original, text.originalLanguage, text.availableLanguages))
+        if (sent == null) {
             // why: the store of what sources sent is pruned, and a saved translation still knows the language of its text
             val saved = if (text.language == null) saved(key.field, text.text, rules.policy.target)?.takeUnless { rules.sourceOff || isRead(it.sourceLanguage, rules.policy.kept) } else null
             put(key, saved?.let { done(it) })
             return
         }
+        // why: a server finds the language of a text by itself, and this device has to be told it
+        val input = if (rules.here != null && sent.source == UNKNOWN_LANGUAGE && wish != null) sent.copy(source = wish) else sent
         val idle = FieldTranslation(FieldStatus.OFFERED, input.text, input.source, input.target)
         if (rules.sourceOff) {
             put(key, idle.copy(status = FieldStatus.OFF))
             return
         }
-        val saved = saved(key.field, input)?.takeUnless { input.source == UNKNOWN_LANGUAGE && isRead(it.sourceLanguage, rules.policy.kept) }
+        val saved = saved(key.field, sent)?.takeUnless { sent.source == UNKNOWN_LANGUAGE && isRead(it.sourceLanguage, rules.policy.kept) }
         if (saved != null) {
             put(key, done(saved))
             return
@@ -251,23 +293,46 @@ public class MetadataTranslator internal constructor(
             put(key, null)
             return
         }
+        if (rules.here != null) {
+            val here = lacking(idle, rules.here, wish != null && lock.withLock { key !in declined })
+            if (here == null || here.need != null) {
+                put(key, here)
+                return
+            }
+        }
         // why: text whose language nobody says may be one the person reads, so it is sent only when they ask
-        val auto = asked || (mode == Mode.AUTO && input.source != UNKNOWN_LANGUAGE && input.text.length <= rules.longest)
+        val auto = asked || (rules.here != null && wish != null) || (mode == Mode.AUTO && input.source != UNKNOWN_LANGUAGE && input.text.length <= rules.longest)
         val before = fields.value[key]?.takeIf { it.text == input.text && it.language == input.source && it.target == input.target }
         val joined = lock.withLock { pending(Ask(key.field, input)) != null }
         when {
             !joined && (!auto || lock.withLock { key in declined }) -> put(key, if (before?.status == FieldStatus.FAILED && !lock.withLock { leftBehind(before, rules.provider) }) before else idle)
 
-            !joined && lock.withLock { paused(rules.provider) } -> put(key, idle.copy(status = FieldStatus.FAILED, failure = TranslationFailure.NO_ANSWER))
+            !joined && lock.withLock { paused(rules.provider, rules.here) } -> put(key, idle.copy(status = FieldStatus.FAILED, failure = lock.withLock { pause?.reason } ?: TranslationFailure.NO_ANSWER))
 
             else -> {
                 put(key, if (joined) idle.copy(status = FieldStatus.RUNNING) else idle)
                 // why: a list that flies past sends nothing; what stays on screen is asked for
                 if (!joined) delay(SETTLE_MILLIS)
                 // why: a press may have had it translated during that wait, and what is saved is not asked for again
-                val since = if (joined) null else saved(key.field, input)
+                val since = if (joined) null else saved(key.field, sent)
                 if (since != null) put(key, done(since)) else await(key, want(key, input, text.title, text.work, pressed = false))
             }
+        }
+    }
+
+    /**
+     * [idle] with what this device lacks to translate it, if anything, or null for a language it can never translate. One the person [wished] for goes
+     * on by itself once its files are here.
+     */
+    private fun lacking(idle: FieldTranslation, here: DeviceHoldings, wished: Boolean): FieldTranslation? {
+        if (!onDevice.writes(idle.target)) return null
+        if (idle.language == UNKNOWN_LANGUAGE) return idle.copy(need = DeviceNeed.LANGUAGE)
+        val pair = onDevice.pair(idle.language, idle.target) ?: return null
+        return when {
+            onDevice.has(pair, here) -> idle
+            wished && pair in here.coming -> idle.copy(status = FieldStatus.RUNNING, need = DeviceNeed.FILES)
+            wished && pair in here.failed -> idle.copy(status = FieldStatus.FAILED, failure = TranslationFailure.NOT_DOWNLOADED, need = DeviceNeed.FILES)
+            else -> idle.copy(need = DeviceNeed.FILES)
         }
     }
 
@@ -305,20 +370,33 @@ public class MetadataTranslator internal constructor(
         wanted
     }
 
-    /** Translates the field [key] now, also when it has a translation already; [title] names its [work] in history. */
-    public fun translate(key: FieldKey, title: String, work: WorkInfo? = null) {
+    /**
+     * Translates the field [key] now, also when it has a translation already; [title] names its [work] in history. What this device [needs][DeviceNeed]
+     * for it comes first: [from] is the language the person named, and a download that runs is waited for.
+     */
+    public fun translate(key: FieldKey, title: String, work: WorkInfo? = null, from: String? = null) {
         val now = fields.value[key] ?: return
         if (now.status == FieldStatus.RUNNING || now.status == FieldStatus.OFF || !translatable(key.source)) return
+        if (now.need != null) {
+            val language = from ?: now.language.takeIf { it != UNKNOWN_LANGUAGE } ?: return
+            scope.launch {
+                lock.withLock { declined -= key }
+                wishes.update { it + (key to language) }
+            }
+            return
+        }
         scope.launch { want(key, now.input, title, work, pressed = true) }
     }
 
     /** Stops the translation of [key] and leaves the original. */
     public fun cancel(key: FieldKey) {
         scope.launch {
+            wishes.update { it - key }
             lock.withLock {
                 val now = fields.value[key]?.takeIf { it.status == FieldStatus.RUNNING } ?: return@withLock
-                val wanted = pending(Ask(key.field, now.input)) ?: return@withLock
                 declined += key
+                // why: what waits for its files was not asked for yet
+                val wanted = pending(Ask(key.field, now.input)) ?: return@withLock change(key) { it.idle() }
                 wanted.fields.removeAll { it == key }
                 settle(key, wanted) { it.idle() }
                 if (wanted.fields.isNotEmpty()) return@withLock
@@ -341,7 +419,7 @@ public class MetadataTranslator internal constructor(
     }
 
     /** The name of the provider in use, or nothing while there is none. */
-    public suspend fun providerName(): String = prefs.translationProviderInUse()?.name.orEmpty()
+    public suspend fun providerName(): String = sender.inUse()?.name.orEmpty()
 
     private suspend fun work() {
         while (true) {
@@ -378,10 +456,11 @@ public class MetadataTranslator internal constructor(
             finish(w) { it.idle() }
         }
         // why: automatic texts that waited while a request failed wait out the pause too, instead of each batch failing on its own
-        if (paused(prefs.prefRows.value?.translationProviderInUse())) {
+        val held = pause?.takeIf { paused(prefs.prefRows.value?.translationProviderInUse { onDevice.holdingsNow() != null }, hereNow()) }
+        if (held != null) {
             waiting.values.filterNot { it.pressed }.forEach { w ->
                 waiting.remove(w.ask)
-                finish(w) { it.failed(TranslationFailure.NO_ANSWER) }
+                finish(w) { it.failed(held.reason) }
             }
         }
         val first = waiting.values.firstOrNull() ?: return emptyList()
@@ -396,10 +475,14 @@ public class MetadataTranslator internal constructor(
         return batch
     }
 
-    private fun allowed(key: FieldKey): Boolean = prefs.prefRows.value?.rules(parseSourceKey(key.source).first, device.metered.value, sender.restarts.value)?.let { it.policy.enabled && !it.sourceOff && it.of(key.field) != Mode.OFF } == true
+    private fun allowed(key: FieldKey): Boolean = prefs.prefRows.value?.rules(parseSourceKey(key.source).first, device.metered.value, sender.restarts.value, hereNow())?.let { it.policy.enabled && !it.sourceOff && it.of(key.field) != Mode.OFF } == true
+
+    /** [holdings] at this moment. */
+    private fun hereNow(): DeviceHoldings? = if (prefs.prefRows.value?.read(TranslationInUsePref) == DEVICE_PROVIDER) onDevice.holdingsNow() else null
 
     private suspend fun ask(batch: List<Wanted>) {
-        if (batch.size > 1) {
+        // why: a list is one request instead of many, and this device makes none; its models would translate the brackets too
+        if (batch.size > 1 && hereNow() == null) {
             when (val answer = attempt(batch)) {
                 is TranslationAnswer.Failed -> return fail(batch, answer)
 
@@ -415,7 +498,7 @@ public class MetadataTranslator internal constructor(
             if (lock.withLock { w.fields.none(::allowed) }) return@forEachIndexed
             when (val answer = attempt(listOf(w))) {
                 is TranslationAnswer.Translated -> store(w, answer.result.text, answer.result)
-                is TranslationAnswer.Failed -> return fail(batch.drop(i), answer)
+                is TranslationAnswer.Failed -> if (answer.lasts) return fail(batch.drop(i), answer) else fail(listOf(w), answer)
             }
         }
     }
@@ -504,18 +587,22 @@ public class MetadataTranslator internal constructor(
     }
 
     /** Goes back to the original where the deleted entry [id] shows, or any entry for null. */
-    internal fun forget(id: String? = null) = fields.update { all ->
-        all.mapValues { (_, now) ->
-            if (now.entry == null || (id != null && now.entry.id != id)) now else now.copy(entry = null, original = false).let { if (it.status == FieldStatus.DONE) it.copy(status = FieldStatus.OFFERED, failure = null) else it }
+    internal fun forget(id: String? = null) {
+        val gone = fields.value.filterValues { now -> now.entry != null && (id == null || now.entry.id == id) }.keys
+        wishes.update { it - gone }
+        fields.update { all ->
+            all.mapValues { (_, now) ->
+                if (now.entry == null || (id != null && now.entry.id != id)) now else now.copy(entry = null, original = false).let { if (it.status == FieldStatus.DONE) it.copy(status = FieldStatus.OFFERED, failure = null) else it }
+            }
         }
     }
 
     private suspend fun fail(batch: List<Wanted>, answer: TranslationAnswer.Failed) {
         if (batch.isEmpty()) return
-        val provider = prefs.translationProviderInUse()
+        val provider = sender.inUse()
         lock.withLock {
-            if (answer.reason == TranslationFailure.NO_ANSWER) pause = Pause(clock() + PAUSE_MILLIS, answer.provider, sender.restarts.value)
-            val switched = answer.reason == TranslationFailure.NO_ANSWER && provider != answer.provider
+            if (answer.reason != TranslationFailure.LIMIT && answer.lasts) pause = Pause(clock() + PAUSE_MILLIS, answer.reason, answer.provider, sender.restarts.value, hereNow())
+            val switched = answer.reason != TranslationFailure.LIMIT && provider != answer.provider
             batch.forEach { w -> if (switched) askAnew(w) else finish(w) { it.failed(answer.reason) } }
         }
     }
@@ -535,7 +622,11 @@ public class MetadataTranslator internal constructor(
     }
 
     /** Whether [failed] is a failure of another provider than [provider]. Read under [lock]. */
-    private fun leftBehind(failed: FieldTranslation, provider: StoredProvider?): Boolean = failed.failure == TranslationFailure.NO_ANSWER && pause?.provider != provider
+    private fun leftBehind(failed: FieldTranslation, provider: StoredProvider?): Boolean = when (failed.failure) {
+        TranslationFailure.NO_ANSWER -> pause?.provider != provider
+        TranslationFailure.DEVICE, TranslationFailure.NOT_DOWNLOADED -> provider?.onDevice != true
+        TranslationFailure.LIMIT, null -> false
+    }
 
     private fun finish(wanted: Wanted, state: (FieldTranslation) -> FieldTranslation) {
         wanted.fields.toSet().forEach { key -> settle(key, wanted, state) }
@@ -547,7 +638,7 @@ public class MetadataTranslator internal constructor(
     private fun settle(key: FieldKey, wanted: Wanted, state: (FieldTranslation) -> FieldTranslation) = change(key) { if (it.status == FieldStatus.RUNNING && it.input == wanted.input) state(it) else it }
 
     /** Read under [lock]. */
-    private fun paused(provider: StoredProvider?): Boolean = pause?.let { clock() < it.untilMillis && it.provider == provider && it.restart == sender.restarts.value } == true
+    private fun paused(provider: StoredProvider?, here: DeviceHoldings?): Boolean = pause?.let { clock() < it.untilMillis && it.provider == provider && it.restart == sender.restarts.value && it.here?.installed == here?.installed } == true
 
     private suspend fun saved(field: TranslatedField, text: String, target: String): TranslationHistory? = runCatchingExceptions { history.cached(cacheKey(field, text, target)) }.getOrNull()
 
@@ -558,12 +649,13 @@ public class MetadataTranslator internal constructor(
 
     private fun change(key: FieldKey, to: (FieldTranslation) -> FieldTranslation) = fields.update { all -> all[key]?.let { all + (key to to(it)) } ?: all }
 
-    private fun Map<String, String>.rules(extension: String, metered: Boolean, restart: Int): Rules {
+    private fun Map<String, String>.rules(extension: String, metered: Boolean, restart: Int, here: DeviceHoldings?): Rules {
         val tag = deviceLanguageTag()
         val source = read(sourceAiPref(extension))
         val target = contentLanguageFor(titlesLanguagePick(read(sourceTitlesLanguagePref(extension)), otherLanguagesRule(read(OtherLanguagesPref), read(TitlesLanguagePref))), tag)
-        val provider = translationProviderInUse()
-        val onMetered = when (if (metered) read(AiMeteredPref) else "auto") {
+        val provider = translationProviderInUse { here != null }
+        // why: this device sends nothing, whatever the connection
+        val onMetered = when (if (metered && provider?.onDevice != true) read(AiMeteredPref) else "auto") {
             "auto" -> Mode.AUTO
             "off" -> Mode.SAVED
             else -> Mode.MANUAL
@@ -576,7 +668,7 @@ public class MetadataTranslator internal constructor(
         }
         // why: a romanized pick (ja-ro) asks a source for another script of its own title, not for a translation
         val policy = TranslationPolicy(read(AiEnabledPref) && provider?.ready == true && !target.endsWith("-ro"), target, keptLanguagesFor(read(KeptLanguagesPref), tag))
-        return Rules(policy, mode(read(AiTitlesPref)), mode(read(AiDescriptionsPref)), source == AI_FOR_SOURCE_NEVER, longest(), provider, restart)
+        return Rules(policy, mode(read(AiTitlesPref)), mode(read(AiDescriptionsPref)), source == AI_FOR_SOURCE_NEVER, longest(), provider, restart, here.takeIf { provider?.onDevice == true })
     }
 }
 

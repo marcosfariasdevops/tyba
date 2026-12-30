@@ -110,6 +110,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLanguageName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.translatorName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_what
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
@@ -226,7 +227,7 @@ private fun FilterChips(state: TranslationHistoryState, events: TranslationHisto
         Alignment.CenterVertically,
     ) {
         filter.dates?.let { AppliedChip(datesLabel(it)) { events.applyFilter(filter.copy(dates = null)) } }
-        filter.providerId?.let { id -> AppliedChip(state.facets.providers.firstOrNull { it.id == id }?.name ?: id) { events.applyFilter(filter.copy(providerId = null)) } }
+        filter.providerId?.let { id -> AppliedChip(translatorName(id, state.facets.providers.firstOrNull { it.id == id }?.name ?: id)) { events.applyFilter(filter.copy(providerId = null)) } }
         filter.model?.let { AppliedChip(it) { events.applyFilter(filter.copy(model = null)) } }
         filter.key?.let { AppliedChip(keyLabel(it)) { events.applyFilter(filter.copy(key = null)) } }
         filter.field?.let { AppliedChip(fieldsLabel(it)) { events.applyFilter(filter.copy(field = null)) } }

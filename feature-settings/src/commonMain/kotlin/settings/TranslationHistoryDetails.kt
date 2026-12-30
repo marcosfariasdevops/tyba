@@ -83,7 +83,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLanguageName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.translatorName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_device_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_device_not_here
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_again
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_again_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_limit
@@ -215,6 +218,8 @@ private fun NotTranslated(failure: TranslationFailure, provider: String?) = Noti
     stringResource(CoreRes.string.ai_text_again_failed),
     when {
         failure == TranslationFailure.LIMIT -> stringResource(CoreRes.string.ai_text_limit)
+        failure == TranslationFailure.DEVICE -> stringResource(CoreRes.string.ai_device_failed)
+        failure == TranslationFailure.NOT_DOWNLOADED -> stringResource(CoreRes.string.ai_device_not_here)
         provider == null -> stringResource(CoreRes.string.ai_text_no_answer_unnamed)
         else -> stringResource(CoreRes.string.ai_text_no_answer, provider)
     },
@@ -236,7 +241,7 @@ private fun Notice(onStop: (() -> Unit)?, icon: @Composable () -> Unit, title: S
 private fun Facts(entry: TranslationHistory, state: TranslationHistoryState) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     val alias = entry.credentialAlias
     Fact(stringResource(SettingsRes.string.ai_history_source), sourceLabel(entry.source, state.extensions))
-    Fact(stringResource(SettingsRes.string.ai_history_provider), entry.provider)
+    Fact(stringResource(SettingsRes.string.ai_history_provider), translatorName(entry.providerId, entry.provider))
     Fact(stringResource(SettingsRes.string.ai_history_model), entry.model)
     Fact(
         stringResource(SettingsRes.string.ai_history_key),

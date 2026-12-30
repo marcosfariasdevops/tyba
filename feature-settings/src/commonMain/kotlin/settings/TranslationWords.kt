@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_no_limit
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_route
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_auto
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_bad_key
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_blocked
@@ -47,6 +49,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiDescriptionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiTitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceFiles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.providerHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
@@ -94,9 +97,13 @@ internal fun languagesLabel(prefs: PrefStore): String {
     return if (target == null) stringResource(SettingsRes.string.ai_panel_read_original, read) else stringResource(SettingsRes.string.ai_panel_read, read, target)
 }
 
-/** The model of [provider] and how it stands, or the model alone while it was never asked. */
+/** The model of [provider] and how it stands, or the model alone while it was never asked; of this device, what it translates to. */
 @Composable
 internal fun providerLabel(provider: SavedProvider): String {
+    provider.device?.let { device ->
+        val standing = if (device.files == DeviceFiles.READY) languageName(device.target) else providerStanding(provider).text
+        return stringResource(SettingsRes.string.ai_panel_state, provider.modelName, standing)
+    }
     val health = provider.health
     val state = when {
         provider.key?.saved == false -> SettingsRes.string.ai_panel_no_key
@@ -127,9 +134,9 @@ internal fun historyLabel(history: HistorySummary): String {
 internal fun dayOf(millis: Long) = localDateOf(millis, systemTimeZone())
 
 @Composable
-internal fun usageLabel(prefs: PrefStore, today: Int): String {
+internal fun usageLabel(prefs: PrefStore, state: TranslationHubState): String {
     val limit = rememberPref(prefs, AiDailyLimitPref)
-    return stringResource(SettingsRes.string.ai_panel_count, localizedInteger(today), wholeNumber(limit.value))
+    return if (state.inUse?.device != null) stringResource(SettingsRes.string.ai_device_no_limit) else stringResource(SettingsRes.string.ai_panel_count, localizedInteger(state.today), wholeNumber(limit.value))
 }
 
 internal fun wholeNumber(stored: String): String = stored.toIntOrNull()?.let(::localizedInteger) ?: stored
@@ -139,6 +146,7 @@ internal fun wholeNumber(stored: String): String = stored.toIntOrNull()?.let(::l
 internal fun privacyLabel(provider: SavedProvider?, savedBytes: Long): String {
     val route = when {
         provider == null -> stringResource(SettingsRes.string.ai_panel_nowhere)
+        provider.device != null -> stringResource(SettingsRes.string.ai_device_route)
         !provider.external -> stringResource(SettingsRes.string.ai_panel_local)
         else -> stringResource(if (provider.allowedAtMillis == null) SettingsRes.string.ai_panel_blocked else SettingsRes.string.ai_panel_external, provider.host)
     }

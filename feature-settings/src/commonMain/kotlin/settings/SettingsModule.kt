@@ -13,6 +13,7 @@ import org.koin.dsl.module
 val settingsModule: Module = module {
     factory { TunnelProviders(get(), get(), get(Clock), get<AppNetwork>().outsideTunnelHttp) }
     includes(translationProviderModule, translationHistoryModule, translationHubModule)
+    viewModel { DeviceTranslationViewModel(get()) }
     viewModel { params -> TrackerKeyViewModel(params.get(), get(), get()) }
     // why: the background scope, the clock and the IO dispatcher are qualified definitions, which viewModelOf cannot tell apart
     viewModel {

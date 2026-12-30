@@ -5,12 +5,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretRead
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DEVICE_PROVIDER
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.OnDevice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.last
-import kotlinx.coroutines.flow.map
 import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
@@ -20,14 +22,15 @@ internal class StoredTranslationProviders(
     private val sender: TranslationSender,
     private val engine: TranslationEngine,
     private val usage: TranslationUsageDao,
+    private val device: Flow<OnDevice?>,
     private val clock: () -> Long,
 ) : TranslationProviders {
     // why: all rows in one read, so a provider is never listed beside the choice or the health of before
-    override val saved: Flow<List<SavedProvider>> = prefs.secrets.observeAll().map { it.savedTranslationProviders() }.distinctUntilChanged()
+    override val saved: Flow<List<SavedProvider>> = combine(prefs.secrets.observeAll(), device) { rows, here -> rows.savedTranslationProviders(here) }.distinctUntilChanged()
 
     override suspend fun save(draft: ProviderDraft): ProviderSave = store(draft.key?.secret != null) { put(draft.trimmed()) }
 
-    override suspend fun use(id: String) = prefs.atOnce { if (find(id) != null) prefs.set(TranslationInUsePref, id) }
+    override suspend fun use(id: String) = prefs.atOnce { if (id == DEVICE_PROVIDER || find(id) != null) prefs.set(TranslationInUsePref, id) }
 
     override suspend fun delete(id: String) = prefs.atOnce {
         prefs.setTranslationProviders(prefs.translationProviders().filterNot { it.id == id })
@@ -155,7 +158,7 @@ internal class StoredTranslationProviders(
     private suspend fun add(provider: StoredProvider) {
         val all = prefs.translationProviders()
         prefs.setTranslationProviders(all + provider)
-        if (all.isEmpty()) prefs.set(TranslationInUsePref, provider.id)
+        if (all.isEmpty() && sender.inUse() == null) prefs.set(TranslationInUsePref, provider.id)
     }
 
     private suspend fun find(id: String): StoredProvider? = prefs.translationProviders().firstOrNull { it.id == id }

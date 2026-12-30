@@ -68,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.translatorName
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetGroup
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_descriptions
@@ -123,7 +124,7 @@ private fun FilterEditor(draft: HistoryFilter, state: TranslationHistoryState, e
 private fun Facets(draft: HistoryFilter, state: TranslationHistoryState, onDraft: (HistoryFilter) -> Unit) {
     val facets = state.facets
     FacetGroup(stringResource(SettingsRes.string.ai_history_date)) { DateChips(draft.dates) { onDraft(draft.copy(dates = it)) } }
-    Facet(stringResource(SettingsRes.string.ai_history_provider), facets.providers.map { it.id }, draft.providerId, { id -> facets.providers.firstOrNull { it.id == id }?.name ?: id }) { onDraft(draft.copy(providerId = it)) }
+    Facet(stringResource(SettingsRes.string.ai_history_provider), facets.providers.map { it.id }, draft.providerId, { id -> translatorName(id, facets.providers.firstOrNull { it.id == id }?.name ?: id) }) { onDraft(draft.copy(providerId = it)) }
     Facet(stringResource(SettingsRes.string.ai_history_model), facets.models, draft.model, { it }) { onDraft(draft.copy(model = it)) }
     val keys = facets.keys.map { KeyFilter.Named(it) } + if (facets.keyless) listOf(KeyFilter.None) else emptyList()
     Facet(stringResource(SettingsRes.string.ai_history_key), keys, draft.key, { keyLabel(it) }) { onDraft(draft.copy(key = it)) }
