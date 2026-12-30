@@ -130,7 +130,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionList
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackedCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingUiState
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.WorkGrid
-import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.fontGrowth
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.worksWidth
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_videos
@@ -277,7 +277,7 @@ private fun MediaViewAction(body: MediaPageBody, onAlbums: (FeedDensity) -> Unit
     val part = body.state.part
     if (body.isEmpty(part)) return
     if (part == MediaPart.ALBUMS) {
-        ViewAction(LayoutScreen.LIBRARY, body.collection.density, body.width / fontGrowth(), onAlbums)
+        ViewAction(LayoutScreen.LIBRARY, body.collection.density, worksWidth(body.width), onAlbums)
     } else if (body.family != FeedKind.MUSIC && part.holdsItems) {
         ViewAction(LayoutScreen.LIBRARY_VIDEOS, body.state.density, body.width, onVideos)
     }

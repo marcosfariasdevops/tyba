@@ -367,8 +367,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
         statuses.isNotEmpty() -> ViewPlace.CHIPS
         else -> ViewPlace.OVERFLOW
     }
-    // why: a larger font grows the covers, so the pane takes as many of them as a narrower one does
-    val view = WorksView(state.density, width / fontGrowth(), place, viewModel::setDensity)
+    val view = WorksView(state.density, worksWidth(width), place, viewModel::setDensity)
     val underActions: (@Composable () -> Unit)? = if (place == ViewPlace.CHIPS) {
         {
             action?.invoke()

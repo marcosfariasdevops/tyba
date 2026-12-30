@@ -151,6 +151,11 @@ private data class WorkCells(val works: FeedDensity, val growth: Float, val marg
     }
 }
 
+/** What a pane [width] wide counts as for the columns of [WorkGrid], as its cells count it: a larger font grows the covers, so the pane takes as many of them as a narrower one does. */
+@Composable
+@ReadOnlyComposable
+internal fun worksWidth(width: Dp): Dp = (width / fontGrowth()).value.roundToInt().dp
+
 /** The saved works in the layout [density] picks (docs/ui.md): posters, two across a phone and as many as fit elsewhere, or rows. Its cards and rows bring the space under them. */
 @Composable
 internal fun WorkGrid(density: FeedDensity, state: LazyGridState, content: LazyGridScope.() -> Unit) {
