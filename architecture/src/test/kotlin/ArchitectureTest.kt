@@ -192,6 +192,18 @@ class ArchitectureTest {
         assertNone("files of sharedui.settings live only in feature-settings, and feature-settings imports no feature or shell", misplaced + imports)
     }
 
+    // why: #2402, the desktop app and the harness drive the same web engines, and the harness takes nothing else of the app
+    @Test fun desktopWebViewIsSharedByTheDesktopAppAndTheHarness() {
+        val engines = "$base.desktop.webview"
+        fun KoFileDeclaration.isIn(module: String) = path.contains("/$module/src/")
+        val misplaced = project.files.filter { it.packagee?.name?.within(engines) == true && !it.isIn("desktop-webview") }.map { it.path }
+        val allowed = listOf(engines, "$base.sharedlogic", "$base.extensionapi")
+        val up = importsOf("desktop-webview", base).filter { found -> allowed.none { found.substringAfter(": ").within(it) } }
+        val users = project.files.filter { f -> f.imports.any { it.name.within(engines) } && listOf("desktop-webview", "desktopApp", "harness").none { f.isIn(it) } }.map { it.path }
+        val app = importsOf("harness", "$base.desktop").filterNot { it.substringAfter(": ").within(engines) } + importsOf("harness", "$base.sharedui")
+        assertNone("the WebView drivers live only in desktop-webview, over sharedLogic, for desktopApp and harness", misplaced + up + users + app)
+    }
+
     /** ADR 0002: a source file's directory is its package relative to the module's base package. */
     @Test fun sourceDirectoriesOmitThePackagePrefix() {
         // why: :testing declares the packages of the code it fakes, to reach its internal members; :architecture is not listed, its tests sit in no module's package
@@ -205,6 +217,7 @@ class ArchitectureTest {
             "feature-settings" to "$base.sharedui",
             "sharedUI" to "$base.sharedui",
             "androidApp" to base,
+            "desktop-webview" to "$base.desktop.webview",
             "desktopApp" to "$base.desktop",
             "iosApp" to "$base.ios",
             "harness" to "$base.harness",
@@ -417,12 +430,12 @@ class ArchitectureTest {
         "com.materialkolor" to listOf("ui-core/src/commonMain/kotlin/core/Theme.kt", "ui-core/src/commonMain/kotlin/detail/DetailBackdrop.kt"),
         "com.mikepenz.aboutlibraries" to listOf("feature-settings/src/commonMain/kotlin/settings/AboutSettings.kt"),
         "com.sun.jna" to listOf(
+            "desktop-webview/src/main/kotlin/",
             "desktopApp/src/main/kotlin/awake/",
             "desktopApp/src/main/kotlin/DesktopDiagnostics.kt",
             "desktopApp/src/main/kotlin/Main.kt",
             "desktopApp/src/main/kotlin/player/",
             "desktopApp/src/main/kotlin/secrets/",
-            "desktopApp/src/main/kotlin/webview/",
         ),
         "com.traneptora.jxlatte" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.kt"),
         "dev.g000sha256" to listOf("sharedLogic/src/jvmSharedMain/kotlin/telegram/TdlTelegramClient.kt"),
@@ -479,7 +492,7 @@ class ArchitectureTest {
     }
 
     @Test fun outsideLibrariesStayInTheirAdapters() {
-        val apps = listOf("androidApp", "desktopApp", "iosApp", "sharedLogic", "sharedUI", "ui-core", "feature-reader", "feature-player", "feature-subscriptions", "feature-settings", "extension-api", "harness")
+        val apps = listOf("androidApp", "desktop-webview", "desktopApp", "iosApp", "sharedLogic", "sharedUI", "ui-core", "feature-reader", "feature-player", "feature-subscriptions", "feature-settings", "extension-api", "harness")
         val files = project.files.mapNotNull { f ->
             val path = apps.firstNotNullOfOrNull { app -> f.path.substringAfterLast("/$app/src/", "").ifEmpty { null }?.let { "$app/src/$it" } }
             path?.takeIf { mainSets.any { set -> set in it } }?.let { it to f }
