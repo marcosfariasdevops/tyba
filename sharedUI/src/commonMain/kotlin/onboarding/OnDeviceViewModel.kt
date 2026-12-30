@@ -16,6 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTypingPref
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -53,6 +56,8 @@ internal class OnDeviceViewModel(
     private val models: VoiceModels,
     private val voice: VoiceTyping,
     private val prefs: PrefStore,
+    // why: what follows a download has to happen after the page is gone too
+    private val background: CoroutineScope,
 ) : ViewModel() {
     private val translation: Flow<TranslationOffer?> = combine(languages.available, languages.state()) { can, now ->
         if (can) TranslatedFrom.firstNotNullOfOrNull { now[it] }?.let { TranslationOffer(now, it) } else null
@@ -72,26 +77,35 @@ internal class OnDeviceViewModel(
     /** Whether a download of dictation would use a metered connection; that of translation has [DeviceLanguagesState.metered]. */
     val metered: StateFlow<Boolean> get() = voice.metered
 
-    /** Fetches what [offer] lacks and turns AI on, which translation is part of; the person pressed the button for it, and [overMetered] says that they allowed the connection. */
-    fun translate(offer: TranslationOffer, overMetered: Boolean) {
-        viewModelScope.launch {
-            if (!prefs.prefValue(AiEnabledPref)) {
-                // why: titles would be translated as they show, and the page says only on demand; a choice the person made before stays
-                if (providers.saved.first().none { it.inUse }) providers.choose(DEVICE_PROVIDER, listOf(TranslatedField.TITLE, TranslatedField.DESCRIPTION), automatic = false)
-                prefs.set(AiEnabledPref, true)
-            }
-            languages.download(offer.from.code, offer.languages.target, overMetered)
-        }
+    /**
+     * Fetches what [offer] lacks; [overMetered] says that the person allowed the connection. Once it is here AI is turned on, which translation is part of, unless that would send text
+     * to a server the person chose before: then it stays off, and the card leads to who translates.
+     */
+    fun translate(offer: TranslationOffer, overMetered: Boolean): Job = background.launch {
+        val target = offer.languages.target
+        // why: before the files are here, since titles would be translated as they show and the page says only on demand; a choice the person made before stays
+        if (providers.saved.first().none { it.inUse }) providers.choose(DEVICE_PROVIDER, listOf(TranslatedField.TITLE, TranslatedField.DESCRIPTION), automatic = false)
+        languages.download(offer.from.code, target, overMetered)
+        val ended = languages.state(target).mapNotNull { it[offer.from.code] }.first { it.ready || it.download !is ModelDownload.Running }
+        val onlyHere = providers.saved.first().none { it.device == null && (it.inUse || it.assists) }
+        if (ended.ready && onlyHere) prefs.set(AiEnabledPref, true)
     }
 
     fun cancel(offer: TranslationOffer) = languages.cancel(offer.from.code, offer.languages.target)
 
-    /** Fetches what [offer] lacks and shows the microphone in text fields, should it be off; [overMetered] says that the person allowed the connection. */
-    fun dictate(offer: DictationOffer, overMetered: Boolean) {
-        viewModelScope.launch {
-            prefs.set(VoiceTypingPref, true)
-            models.download(offer.model, overMetered)
-        }
+    /** Has the provider [id] translate every kind of text, as it shows when [automatic], and turns AI on; [allow] first lets text go to it. */
+    fun choose(id: String?, automatic: Boolean, allow: Boolean): Job = background.launch {
+        if (allow && id != null) providers.allow(id, true)
+        providers.choose(id, TranslatedField.entries, automatic)
+        // why: last, so nothing goes to the provider of before
+        prefs.set(AiEnabledPref, true)
+    }
+
+    /** Fetches what [offer] lacks, and once it is here shows the microphone in text fields, should it be off; [overMetered] says that the person allowed the connection. */
+    fun dictate(offer: DictationOffer, overMetered: Boolean): Job = background.launch {
+        models.download(offer.model, overMetered)
+        models.downloads.first { it[offer.model] !is ModelDownload.Running }
+        if (models.paths(offer.model) != null) prefs.set(VoiceTypingPref, true)
     }
 
     fun cancel(offer: DictationOffer) = models.cancel(offer.model)

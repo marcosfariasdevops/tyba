@@ -61,7 +61,6 @@
     <string name="onboarding_device_translation_pair">From %1$s to %2$s</string>
     <string name="onboarding_device_translation_text">Titles and descriptions, translated right here. Expect some mistakes, above all in names.</string>
     <string name="onboarding_device_translation_ready">Ready. The original stays available.</string>
-    <string name="onboarding_device_dictation">Voice typing</string>
     <string name="onboarding_device_dictation_text">Speak instead of typing. The microphone is only asked for when you dictate.</string>
     <string name="onboarding_device_dictation_ready">Ready. Use the microphone in a text field.</string>
     <string name="onboarding_device_download">Download %1$s</string>

@@ -135,8 +135,8 @@ fun KindOfTextScreen(field: TranslatedField, onDismiss: () -> Unit, vm: Translat
 }
 
 /**
- * Who translates and when, on a page outside Settings: a row that says it of the [providers], null while they are read, and opens the one choice for every kind of text, which also
- * turns AI on. [onChoose] gets the provider's id, whether texts are translated as they show, and whether the person let text go to it just now.
+ * Who translates and when, on a page outside Settings: a row that says it of the [providers], null while they are read, and opens the one choice for every kind of text.
+ * [onChoose], which also turns AI on, gets the provider's id, whether texts are translated as they show, and whether the person let text go to it just now.
  */
 @Composable
 fun TranslatorRow(prefs: PrefStore, providers: List<SavedProvider>?, modifier: Modifier = Modifier, onChoose: (id: String?, automatic: Boolean, allow: Boolean) -> Unit) {
@@ -149,7 +149,6 @@ fun TranslatorRow(prefs: PrefStore, providers: List<SavedProvider>?, modifier: M
     if (open && providers != null) {
         EverythingDialog(title, prefs, providers, { open = false }) {
             open = false
-            enabled.set(true)
             onChoose(it.provider?.id, it.automatic, it.allowed)
         }
     }

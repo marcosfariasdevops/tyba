@@ -61,7 +61,6 @@
     <string name="onboarding_device_translation_pair">从%1$s到%2$s</string>
     <string name="onboarding_device_translation_text">标题和简介直接在本机翻译。可能出错，尤其是名称。</string>
     <string name="onboarding_device_translation_ready">已就绪。原文仍可查看。</string>
-    <string name="onboarding_device_dictation">语音输入</string>
     <string name="onboarding_device_dictation_text">用说话代替打字。只有在你开始语音输入时才会请求麦克风权限。</string>
     <string name="onboarding_device_dictation_ready">已就绪。请使用文本框中的麦克风。</string>
     <string name="onboarding_device_download">下载 %1$s</string>

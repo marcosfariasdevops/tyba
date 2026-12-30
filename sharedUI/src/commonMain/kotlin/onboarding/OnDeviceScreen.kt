@@ -38,7 +38,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DownloadLanguageDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceDownloadDialog
@@ -49,7 +48,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.megabytes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.modelSize
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.voiceSentence
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_device_dictation
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_device_dictation_ready
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_device_dictation_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.onboarding_device_download
@@ -69,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TranslationHubViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TranslatorRow
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.voice_typing
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -93,7 +92,7 @@ internal fun OnDeviceScreen(page: FirstRunPage, modifier: Modifier = Modifier, v
     StepPage(page, Res.string.onboarding_device_title, hint, modifier) {
         state.translation?.let { offer ->
             TranslationCard(offer, { viewModel.translate(offer, it) }, { viewModel.cancel(offer) }) {
-                TranslatorRow(prefs, hub?.providers) { id, automatic, allow -> translators.choose(id, TranslatedField.entries, automatic, allow) }
+                TranslatorRow(prefs, hub?.providers) { id, automatic, allow -> viewModel.choose(id, automatic, allow) }
             }
         }
         state.dictation?.let { offer -> DictationCard(offer, metered, { viewModel.dictate(offer, it) }) { viewModel.cancel(offer) } }
@@ -127,7 +126,7 @@ private fun TranslationCard(offer: TranslationOffer, onDownload: (overMetered: B
 @Composable
 private fun DictationCard(offer: DictationOffer, metered: Boolean, onDownload: (overMetered: Boolean) -> Unit, onCancel: () -> Unit) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    OnDeviceCard(Icons.Default.Mic, Res.string.onboarding_device_dictation, voiceSentence(offer.model), offer.ready) {
+    OnDeviceCard(Icons.Default.Mic, CoreRes.string.voice_typing, voiceSentence(offer.model), offer.ready) {
         if (offer.ready) {
             ReadyText(Res.string.onboarding_device_dictation_ready)
         } else {
