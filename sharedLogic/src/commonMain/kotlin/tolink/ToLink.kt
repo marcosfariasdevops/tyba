@@ -34,10 +34,13 @@ public data class WorkFind(
     val contentRating: ContentRating? = null,
 )
 
-/** A work that waits for a source, with what the installed ones have for it, in the user's order of sources: the first is the one offered. */
-public data class WaitingWork(val work: PendingWork, val finds: List<WorkFind>)
+/**
+ * A work that waits for a source, with what the installed ones have for it, in the user's order of sources: the first is the one offered. [refused]:
+ * what they have that the user said it is not, which still says how the work is rated.
+ */
+public data class WaitingWork(val work: PendingWork, val finds: List<WorkFind>, val refused: List<WorkFind> = emptyList())
 
-/** The search for the waiting works while it runs: [extensions] are asked, and [done] of [total] works have all their answers. */
+/** The search for the waiting works while it runs: [extensions] are asked, and [done] of [total] works wait for no more answers in this round. */
 public data class Looking(val extensions: Int, val done: Int, val total: Int)
 
 /** What [ToLinkRepository.link] did to [count] works, for [ToLinkRepository.undo]. */

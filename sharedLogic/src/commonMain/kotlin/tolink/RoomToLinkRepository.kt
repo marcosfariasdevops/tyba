@@ -2,7 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFatal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingFind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingWork
@@ -17,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.recountImported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.saveImported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withoutFinished
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
 import kotlinx.coroutines.CoroutineDispatcher
@@ -51,8 +53,9 @@ internal class RoomToLinkRepository(
         val rank = installed.withIndex().associate { (i, key) -> key to i }
         val found = finds.filter { it.source in rank }.sortedWith(compareBy<PendingFind>({ extensions[it.extensionId] ?: Int.MAX_VALUE }, { rank[it.source] })).groupBy { it.workId }
         works.sortedBy { it.title.lowercase() }.map { work ->
-            val refused = work.refused.lines().toSet()
-            WaitingWork(work, found[work.id].orEmpty().filter { refusedLine(it.extensionId, it.seriesId) !in refused }.distinctBy { it.extensionId to it.seriesId }.map { it.toFind() })
+            val lines = work.refused.lines().toSet()
+            val (refused, offered) = found[work.id].orEmpty().distinctBy { it.extensionId to it.seriesId }.partition { refusedLine(it.extensionId, it.seriesId) in lines }
+            WaitingWork(work, offered.map { it.toFind() }, refused.map { it.toFind() })
         }
     }.distinctUntilChanged().flowOn(defaultDispatcher)
 
@@ -68,8 +71,11 @@ internal class RoomToLinkRepository(
         val adult = combine(prefs.pref(MaxContentRatingPref), prefs.pref(SfwModePref)) { max, sfw -> adultSourcesShown(max, sfw) }.distinctUntilChanged()
         // why: a link takes its work off the list and starts the round again, which goes on where it was, since every answer is kept
         combine(sources, db.pendingWorks().observeIds().distinctUntilChanged(), adult) { _, _, _ -> }.collectLatest {
-            // why: loop-bound: a round that fails must not end the ones after it
-            runCatchingExceptions { finder.look() }.onFailure { CrashReports.error("tolink", it) }
+            // why: loop-bound: a round that fails must not end the ones after it, nor the start-up jobs that run beside this one
+            runCatchingContained { finder.look() }.onFailure { e ->
+                if (e.isFatal()) throw e
+                CrashReports.error("tolink", e)
+            }
         }
     }
 
@@ -82,7 +88,9 @@ internal class RoomToLinkRepository(
             val target = targets.getValue(rows.work.id)
             val home = db.workSources().homeKey(target.source, target.seriesId)
             val progress = db.tracked().get(home.source, home.seriesId)?.progress ?: 0
-            saveImported(db, WorkKey(target.source, target.seriesId), rows.importedAs(target, progress, now), now)
+            val key = WorkKey(target.source, target.seriesId)
+            // why: read for each, since two of the works can be one series
+            saveImported(db, key, rows.importedAs(target, progress, now).withoutFinished(db, key), now)
         }
         val rows = recountImported(db, saved.map { it.row }).associateBy { WorkKey(it.source, it.seriesId) }
         takeOffList(db, waiting.map { it.work.id })

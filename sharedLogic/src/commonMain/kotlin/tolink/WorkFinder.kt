@@ -5,6 +5,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFatal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FindKey
@@ -36,23 +38,27 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlin.random.Random
 
-/** A source that may have some of the waiting works. [domains]: the sites it serves, when it can tell what a page of them is. */
-private class AskedSource(val key: String, val extensionId: String, val sourceId: String?, val searches: Boolean, val types: Set<ContentType>, val domains: List<String>) {
+/** A source that may have some of the waiting works. [adult] ones are asked only while the age limit and SFW mode show them. [domains]: the sites it serves, when it can tell what a page of them is. */
+private class AskedSource(val key: String, val extensionId: String, val sourceId: String?, val adult: Boolean, val searches: Boolean, val types: Set<ContentType>, val domains: List<String>) {
     fun knowsPage(link: String?): Boolean = domains.isNotEmpty() && link?.let(::linkDomain)?.let { hostAllowed(it, domains) } == true
 
     fun searchesFor(work: PendingWork): Boolean = searches && work.ids.isNotEmpty() && (types.isEmpty() || types.any { it.readable == work.type.readable })
 }
 
-/** Asks the installed sources for the waiting works, each source once for each work, and keeps what they have in `pending_finds`. */
-internal class WorkFinder(private val db: TybaDatabase, private val sourceCalls: SourceCalls, private val prefs: PrefStore) {
+/** Asks the installed sources for the waiting works, each source once for each work, and keeps what they have in `pending_finds`. [random]: where in the list each source starts. */
+internal class WorkFinder(private val db: TybaDatabase, private val sourceCalls: SourceCalls, private val prefs: PrefStore, private val random: Random = Random.Default) {
     private val state = MutableStateFlow<Looking?>(null)
     val looking: StateFlow<Looking?> = state.asStateFlow()
 
     /** Asks every question that has no answer yet. A source that failed on a work is asked again the next time. */
     suspend fun look() {
-        val sources = sources()
-        db.pendingFinds().keepOnly(sources.map { it.key })
+        val installed = sources()
+        // why: what a hidden source has stays, since the content gate hides the work by it
+        db.pendingFinds().keepOnly(installed.map { it.key })
+        val adult = adultSourcesShown(prefs.prefValue(MaxContentRatingPref), prefs.prefValue(SfwModePref))
+        val sources = installed.filter { adult || !it.adult }
         val works = db.pendingWorks().listAll().sortedBy { it.title.lowercase() }
         val asked = db.pendingFinds().asked().toHashSet()
         val questions = sources.associateWith { s -> works.filter { FindKey(it.id, s.key) !in asked && (s.knowsPage(it.link) || s.searchesFor(it)) } }.filterValues { it.isNotEmpty() }
@@ -92,25 +98,33 @@ internal class WorkFinder(private val db: TybaDatabase, private val sourceCalls:
     }
 
     private suspend fun ask(source: AskedSource, works: List<PendingWork>, round: Round) {
-        // why: scheduled; an extension that does not open leaves its works unasked, for the next time
-        runCatchingExceptions {
+        // why: scheduled; an extension that does not open leaves its works unasked, for the next time, and an Error of its script must not end the jobs beside this one on every launch
+        runCatchingContained {
             sourceCalls.callSource(source.extensionId, source.sourceId) { runtime ->
+                // why: the round stops at a source that keeps failing, so one that always began at the first work would never get past three it cannot answer for
+                val start = random.nextInt(works.size)
                 var failures = 0
-                for (work in works) {
+                for (work in works.drop(start) + works.take(start)) {
                     // why: a site that is down fails for every work, so the rest of a long list is not tried now
                     if (failures == MAX_FAILURES) break
                     // why: caught for each work and not logged, since a list can have hundreds that a source throws on
-                    runCatchingExceptions { runtime.find(source, work) }.fold(
+                    runCatchingContained { runtime.find(source, work) }.fold(
                         onSuccess = { find ->
                             failures = 0
                             db.pendingFinds().insertAll(listOf(find))
                         },
-                        onFailure = { failures++ },
+                        onFailure = { e ->
+                            if (e.isFatal()) throw e
+                            failures++
+                        },
                     )
                     round.answered(work, source)
                 }
             }
-        }.onFailure { CrashReports.error("extension", it) }
+        }.onFailure { e ->
+            if (e.isFatal()) throw e
+            CrashReports.error("extension", e)
+        }
         for (work in works) round.answered(work, source)
     }
 
@@ -124,10 +138,13 @@ internal class WorkFinder(private val db: TybaDatabase, private val sourceCalls:
             // why: a search does not give the ids, and each series is one more request, so only the closest are opened
             val closest = search(work.title).items.filter { it.kind == ItemKind.SERIES && it.type.readable == work.type.readable }.distinctBy { it.id }
                 .sortedByDescending { similarity(normalizeText(it.title), title) }.take(MAX_OPENED)
+            val failed = mutableListOf<Throwable>()
             for (item in closest) {
-                val series = series(item.id)
+                // why: one result that is gone says nothing of the others
+                val series = runCatchingExceptions { series(item.id) }.onFailure { failed += it }.getOrNull() ?: continue
                 work.ids.entries.firstOrNull { (scheme, id) -> series.externalIds[scheme] == id }?.let { return found(source, work, series, it.key) }
             }
+            if (failed.isNotEmpty() && failed.size == closest.size) throw failed.first()
         }
         return PendingFind(work.id, source.key)
     }
@@ -137,14 +154,14 @@ internal class WorkFinder(private val db: TybaDatabase, private val sourceCalls:
         year = series.year, entries = series.totalEntries(), contentRating = series.contentRating,
     )
 
+    /** Every installed source, those the age limit hides too. */
     private suspend fun sources(): List<AskedSource> {
         val granted = db.extensions().listGrants().groupBy({ it.extensionId }, { it.domain })
-        val adult = adultSourcesShown(prefs.prefValue(MaxContentRatingPref), prefs.prefValue(SfwModePref))
         return db.extensions().list().flatMap { e ->
             // why: a bundle that never names them has neither an id to compare nor a link it knows, so its runtime need not start
             val hasIds = "externalIds" in e.code
             val domains = if ("resolveUrl" in e.code) e.manifestOrNull()?.servedDomains(granted[e.id].orEmpty()).orEmpty() else emptyList()
-            e.browseSources().filter { adult || !it.adult }.map { s -> AskedSource(s.key, e.id, s.sourceId, hasIds && Capability.SEARCH in s.capabilities, s.types, domains) }
+            e.browseSources().map { s -> AskedSource(s.key, e.id, s.sourceId, s.adult, hasIds && Capability.SEARCH in s.capabilities, s.types, domains) }
         }
     }
 
