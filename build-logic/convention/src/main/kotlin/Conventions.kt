@@ -11,6 +11,7 @@ import org.gradle.api.artifacts.component.ModuleComponentSelector
 import org.gradle.api.attributes.java.TargetJvmEnvironment
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.Sync
+import org.gradle.api.tasks.testing.AbstractTestTask
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.kotlin.dsl.apply
@@ -24,6 +25,7 @@ import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginE
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 private fun Project.catalogVersion(name: String): Int = catalogString(name).toInt()
@@ -58,10 +60,10 @@ private fun Project.kotlinToolchain() {
         doFirst {
             tmp.get().asFile.apply { mkdirs() }.listFiles()?.forEach { it.deleteRecursively() }
         }
-        // why: the short format names only the exception and the test's first line, which a helper shares between many waits; the message
-        // and the stack say which wait timed out, and a flaky failure on a runner is often the only evidence there is (#566)
-        testLogging { exceptionFormat = TestExceptionFormat.FULL }
     }
+    // why: the short format names only the exception and the test's first line, which a helper shares between many waits; the message
+    // and the stack say which wait timed out, and a flaky failure on a runner is often the only evidence there is (#566)
+    tasks.withType<AbstractTestTask>().configureEach { testLogging { exceptionFormat = TestExceptionFormat.FULL } }
 }
 
 // why: ADR 0015, no baseline and no rule turned off; a finding fails `check` (#294). One lint.xml holds the ignores for dependency jars
@@ -101,6 +103,10 @@ class KmpPlugin : Plugin<Project> {
                     iosArm64()
                     iosSimulatorArm64()
                 }
+            }
+            // why: a test on the simulator starts in /, not in the module as on the JVM; simctl hands the test the variable without its prefix
+            tasks.withType<KotlinNativeSimulatorTest>().configureEach {
+                environment("SIMCTL_CHILD_TYBA_MODULE_DIR", projectDir.absolutePath, tracked = false)
             }
         }
     }
