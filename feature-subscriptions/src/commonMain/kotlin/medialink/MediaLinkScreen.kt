@@ -309,8 +309,9 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
     // why: while the open series' own rating loads, its source's default would pass for it and show what the header then masks
     val ratingPending = page == null || (state.ratingPending && members.any { it.view.tabKey == state.tabKey })
     val rating = if (ratingPending) null else gate.strictest(members.ifEmpty { page.members })
-    val blurred = (ratingPending && gate.sfwMode) || gate.visibility("", rating) == ContentVisibility.BLUR
-    val masked = blurred && !ratingPending
+    val visibility = if (ratingPending && gate.sfwMode) ContentVisibility.BLUR else gate.visibility("", rating)
+    val blurred = visibility == ContentVisibility.BLUR
+    val masked = visibility != ContentVisibility.SHOW && !ratingPending
     // why: a row says who made it, so while the page masks its members' names an unrated row of a general member goes by the page's rating too
     val rowGate = remember(gate, members, blurred) { if (blurred) gate.copy(adultSources = gate.adultSources + members.map { it.view.key.source }) else gate }
     val density = items.density
@@ -374,8 +375,8 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
     val recentRows = remember(page?.recent, gate) { page?.recent.orEmpty().filter { gate.visibility(it.item) != ContentVisibility.HIDE } }
     val recentFacets = remember(recentRows) { FacetRows(recentRows, RecentItem::facets) }
     val picked by filters.state.collectAsStateWithLifecycle(filters.now)
-    // why: the filters name the members' sources, which a masked page does not tell
-    val filter = if (blurred) FacetFilterState() else recentFacets.offered(picked)
+    // why: the filters name the members' sources, which a masked page does not tell, and a hidden one still less
+    val filter = if (visibility != ContentVisibility.SHOW) FacetFilterState() else recentFacets.offered(picked)
     val facetLabel: @Composable (FacetValue) -> String = { facetName(it, extensions) }
     val model = DetailModel(
         DetailIdentity(
@@ -495,7 +496,8 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
     }
 
     if (selected == null) FacetFilterSheet(filters, filter, "link", facetLabel)
-    unfollowing?.let { m ->
+    // why: a page the gate hides has nothing over it either, which would name a member
+    unfollowing?.takeUnless { visibility == ContentVisibility.HIDE }?.let { m ->
         ConfirmDialog(
             title = stringResource(CoreRes.string.subs_unsub_title),
             text = stringResource(CoreRes.string.subs_unsub_body, if (blurred) m.name.masked() else m.name),
@@ -506,8 +508,8 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
         )
     }
 
-    // why: a dialog that edits the link names its members, so none stays open over a page that came to be masked, nor comes back with the names
-    val editable = !blurred
+    // why: a dialog that edits the link names its members, so none stays open over a page that came to be masked or hidden, nor comes back with the names
+    val editable = visibility == ContentVisibility.SHOW
     SideEffect(masked) {
         if (masked) {
             pickingAvatar = false
