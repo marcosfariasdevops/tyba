@@ -97,6 +97,8 @@ class SkeletonShapeTest : UiTest() {
         assertEquals(row.width.value, skeleton.width.value, 0.5f)
         assertEquals(row.height.value, skeleton.height.value, 0.5f)
         assertEquals(row.height.value / row.width.value, skeleton.height.value / skeleton.width.value, 0.01f)
+        // why: the space between the two is the skeleton's below and the row's above
+        assertEquals(skeleton.top.value * 2, (row.top - skeleton.bottom).value, 0.5f)
     }
 
     @Test fun aLandscapeSkeletonCardMatchesAMediaCard() = runComposeUiTest {
