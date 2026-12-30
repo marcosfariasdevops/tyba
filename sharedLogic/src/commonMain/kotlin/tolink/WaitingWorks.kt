@@ -59,7 +59,8 @@ internal suspend fun placeWorks(db: TybaDatabase, works: List<NewWaiting>, now: 
             val work = new.read()
             // why: the row of an earlier import may hold marks of another file too, and it leaves the list below
             val waited = db.pendingProgress().forWork(WAITING_SOURCE, new.id).newBeside(work.marks, work.type.readable)
-            saveImported(db, it, work.copy(marks = work.marks + waited).withoutFinished(db, it), now)
+            val marks = work.marks - work.marks.begunIn(waited, work.type.readable) + waited
+            saveImported(db, it, work.copy(marks = marks).withoutFinished(db, it), now)
         }
     }
     recountImported(db, saved.map { it.row })
@@ -96,8 +97,7 @@ internal suspend fun addWaiting(db: TybaDatabase, works: List<NewWaiting>, now: 
         val next = old?.filledFrom(row)?.countedWith(here, marks) ?: row
         keep(if (old != null && next != old) next.copy(updatedAtMillis = now) else next)
         // why: the one begun would take the entry from the one that finished it
-        val finished = marks.finishedPlaces()
-        db.pendingProgress().delete(here.filter { !it.finished }.let { begun -> begun - begun.notAmong(finished, work.type.readable).toSet() })
+        db.pendingProgress().delete(here.begunIn(marks, work.type.readable).toList())
         db.pendingProgress().insertAll(marks)
         db.trackerRecords().upsertAll(work.records.map { it.copy(source = WAITING_SOURCE, seriesId = next.id) })
     }
@@ -110,6 +110,9 @@ private fun List<PendingProgress>.newBeside(here: List<PendingProgress>, readabl
     val byLink = here.associateBy { it.chapterUrl }
     return notAmong(here.finishedPlaces(), readable).filter { mark -> byLink[mark.chapterUrl]?.let { mark.finished && !it.finished } ?: true }
 }
+
+/** The marks of entries only begun here that [finishing] has finished. */
+private fun List<PendingProgress>.begunIn(finishing: List<PendingProgress>, readable: Boolean): Set<PendingProgress> = filter { !it.finished }.let { begun -> begun.toSet() - begun.notAmong(finishing.finishedPlaces(), readable).toSet() }
 
 private fun PendingWork.countedWith(here: List<PendingProgress>, marks: List<PendingProgress>) = copy(progress = maxOf(progress, (here + marks).filter { it.finished }.distinctBy { it.chapterUrl }.size))
 
