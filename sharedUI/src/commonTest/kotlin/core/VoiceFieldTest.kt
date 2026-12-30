@@ -16,12 +16,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -35,7 +37,9 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.FakeMicrophoneAccess
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.FakeSpeechRecognizer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.FakeVoiceModels
@@ -48,10 +52,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.SpeechText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTypingPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import org.koin.dsl.module
@@ -129,6 +135,83 @@ class VoiceFieldTest : UiTest() {
         hear()
         assertEquals("one good evening! two", text)
         onNodeWithTag("voice-stop").assertExists()
+    }
+
+    @Test fun whatIsTypedWhileItListensStaysInOrder() = runComposeUiTest(390, 800) {
+        models.arrive(group)
+        showField()
+        press()
+        hear()
+        for (letter in "cat") {
+            onNodeWithTag("field").performTextInput(letter.toString())
+            hear()
+        }
+        assertEquals("good evening cat", text)
+        onNodeWithTag("field").performTextInput("s")
+        assertEquals("good evening cats", text)
+        onNodeWithTag("voice-stop").assertExists()
+    }
+
+    @Test fun theCursorStaysWhereThePersonPutIt() = runComposeUiTest(390, 800) {
+        models.arrive(group)
+        text = "one"
+        showField()
+        press()
+        hear()
+        onNodeWithTag("field").performTextInputSelection(TextRange(0, 2))
+        hear()
+        assertEquals("one good evening", text)
+        val selected = onNodeWithTag("field").fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
+        assertEquals(TextRange(0, 2), selected)
+    }
+
+    @Test fun theSameWordsAreNotGivenToTheScreenAgain() = runComposeUiTest(390, 800) {
+        models.arrive(group)
+        var given = 0
+        setContent {
+            TestHost(graph()) {
+                VoiceTextField(
+                    text,
+                    {
+                        given++
+                        text = it
+                    },
+                )
+            }
+        }
+        press()
+        repeat(5) { hear() }
+        assertEquals("good evening", text)
+        assertEquals(2, given)
+    }
+
+    @Test fun aKeyTypedInASearchBarRightBeforeAWordStays() = runComposeUiTest(390, 800) {
+        models.arrive(group)
+        val state = TextFieldState()
+        setContent { TestHost(graph()) { VoiceButton(rememberSpokenField(remember { state })) } }
+        press()
+        hear()
+        runOnIdle {
+            state.edit { append('!') }
+            recorder.hear()
+        }
+        waitFor { state.text.toString() == "good evening!" }
+        assertEquals(TextRange("good evening!".length), state.selection)
+    }
+
+    @Test fun theMicrophoneClosesUnderThePlayer() = runComposeUiTest(1000, 800) {
+        models.arrive(group)
+        val graph = graph()
+        val ui = testPlayerUi(graph)
+        setContent { TestApp(graph, ui, desktop = DesktopUi()) }
+        onNode(hasText("Settings") and hasClickAction()).performClick()
+        press()
+        hear()
+        assertEquals(1, recorder.open)
+        ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
+        ui.expanded = true
+        waitFor { recorder.open == 0 }
+        onNodeWithTag("voice-listening").assertDoesNotExist()
     }
 
     @Test fun changingWhatWasSaidEndsIt() = runComposeUiTest(390, 800) {
@@ -262,6 +345,18 @@ class VoiceFieldTest : UiTest() {
         hear()
         onNodeWithTag("voice-listening").assertIsDisplayed()
         assertTrue(onNodeWithTag("voice-listening").fetchSemanticsNode().let { it.boundsInRoot.height == it.size.height.toFloat() }, "the whole bar is in sight")
+    }
+
+    @Test fun aFieldThatTurnsToCodeLosesItsMicrophone() = runComposeUiTest(390, 800) {
+        models.arrive(group)
+        var code by mutableStateOf(false)
+        setContent { TestHost(graph()) { VoiceTextField(text, { text = it }, dictates = !code) } }
+        press()
+        hear()
+        code = true
+        waitFor { recorder.open == 0 }
+        onNodeWithTag("voice-stop").assertDoesNotExist()
+        onNodeWithTag("voice-mic").assertDoesNotExist()
     }
 
     @Test fun aDeviceWithoutTheLibraryHasNoMicrophone() = runComposeUiTest(390, 800) {

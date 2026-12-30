@@ -3,14 +3,18 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.voice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.devicemodels.ModelProblem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import okio.Buffer
+import okio.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,6 +32,19 @@ private class Field : VoiceInput {
 
     override fun say(text: String) {
         said.last() += text
+    }
+}
+
+/** [inner], whose models take until [free] to close, as a native call at hand makes them. */
+private class SlowToClose(private val inner: SpeechRecognizer, private val free: CompletableDeferred<Unit>) : SpeechRecognizer by inner {
+    override suspend fun load(directory: Path, group: String): SpeechModel {
+        val model = inner.load(directory, group)
+        return object : SpeechModel by model {
+            override suspend fun close() {
+                withContext(NonCancellable) { free.await() }
+                model.close()
+            }
+        }
     }
 }
 
@@ -103,6 +120,7 @@ class VoiceTypingTest {
         press(typing, other)
         recorder.hear()
         assertTrue(first.isCompleted)
+        assertEquals("Frieren além da jornada", field.said.single().last(), "the last words of the first are not lost")
         assertEquals(1, recorder.open)
         assertEquals(other, typing.session.value?.input)
         assertEquals(1, other.said.single().size)
@@ -110,6 +128,41 @@ class VoiceTypingTest {
         assertEquals(1, recorder.open)
         typing.takeOver(other)
         assertEquals(0, recorder.open)
+    }
+
+    @Test fun onlyTheLastOfSeveralPressesRecords() = runTest {
+        models.arrive(group)
+        val free = CompletableDeferred<Unit>()
+        val typing = typing(SlowToClose(FakeSpeechRecognizer(SpeechText("a", "")), free))
+        press(typing)
+        recorder.hear()
+        val other = Field()
+        val early = press(typing, other)
+        assertEquals(0, recorder.open, "the first closed its microphone at once")
+        val late = press(typing, other)
+        assertTrue(early.isCompleted)
+        free.complete(Unit)
+        assertEquals(1, recorder.open)
+        assertEquals(1, other.said.size)
+        recorder.hear()
+        typing.stop()
+        assertEquals(0, recorder.open)
+        assertTrue(late.isCompleted)
+        assertNull(typing.session.value)
+    }
+
+    @Test fun aStopAlsoEndsThePressThatWaits() = runTest {
+        models.arrive(group)
+        val free = CompletableDeferred<Unit>()
+        val typing = typing(SlowToClose(FakeSpeechRecognizer(SpeechText("a", "")), free))
+        press(typing)
+        recorder.hear()
+        val waits = press(typing, Field())
+        typing.stop()
+        free.complete(Unit)
+        assertTrue(waits.isCompleted)
+        assertEquals(0, recorder.open)
+        assertNull(typing.session.value)
     }
 
     @Test fun anotherLanguageGoesOnAfterWhatWasSaidAndStays() = runTest {

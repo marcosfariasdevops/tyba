@@ -43,6 +43,25 @@ class SpokenTextTest {
         assertEquals("Well, one two three four!", text.text)
     }
 
+    @Test fun aPlaceInTheTextKeepsItsNeighbours() {
+        val text = said("one ! two", 4, "a")
+        text.say("a word")
+        assertEquals("one a word! two", text.text)
+        assertEquals(2, text.moved(2))
+        assertEquals("one a word".length, text.moved("one a".length))
+        assertEquals("one a word!".length, text.moved("one a!".length))
+        text.say("a")
+        assertEquals("one a".length, text.moved("one a wo".length))
+    }
+
+    @Test fun theSameWordsAgainChangeNothing() {
+        val text = said("", 0, "hello")
+        assertTrue(text.follow("helloc"))
+        text.say("hello")
+        assertEquals("helloc", text.text)
+        assertEquals("helloc".length, text.moved("helloc".length))
+    }
+
     @Test fun changingWhatWasSaidIsNotFollowed() {
         assertFalse(said("one", 3, "two").follow("one tw"))
         assertFalse(said("one", 3, "two").follow(""))
