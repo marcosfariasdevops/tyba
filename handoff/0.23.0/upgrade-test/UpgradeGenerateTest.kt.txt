@@ -1,0 +1,46 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import kotlin.test.Test
+
+class UpgradeGenerateTest {
+    private suspend fun UpDevice.follow(id: String) = db.subscriptions().upsert(Subscription("yt", id, id))
+    private suspend fun UpDevice.watch(id: String) = db.history().upsert(HistoryEntry("yt", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = 1_000))
+    private suspend fun UpDevice.item(list: Long, id: String, position: Int) = db.playlists().insertEntry(PlaylistEntry(list, "yt", id, ContentType.VIDEO, id, "u", position = position, addedAtMillis = 1))
+
+    @Test fun generate() = runBlocking {
+        File(UPGRADE_DIR).listFiles()?.forEach { it.delete() }
+        val a = UpDevice("a", "b")
+        val b = UpDevice("b", "a")
+        for (d in listOf(a, b)) {
+            d.store.start(d.id)
+            d.db.sync().putPeer(SyncPeer(d.peer))
+        }
+        a.follow("c1"); a.follow("c2"); b.follow("c3")
+        a.db.groups().insert(Group(id = 7, name = "News", position = 0))
+        a.db.groups().addMembers(listOf(GroupMember(7, "yt", "c1")))
+        a.db.playlists().insert(Playlist(id = 11, name = "Mix"))
+        repeat(3) { a.item(11, "i$it", it) }
+        b.db.playlists().insert(Playlist(id = 22, name = "Gone"))
+        b.item(22, "g0", 0)
+        a.watch("v1"); b.watch("v2")
+        syncOnce(a, b)
+        check(a.dump() == b.dump()) { "not converged on 0.21.0:\n${a.dump()}\n---\n${b.dump()}" }
+        // changes still pending when the devices are updated
+        a.follow("c4"); a.item(11, "i3", 3)
+        b.follow("c5"); b.watch("v3"); b.db.playlists().delete(22)
+        for (d in listOf(a, b)) {
+            File("$UPGRADE_DIR/${d.id}.txt").writeText(d.dump())
+            d.db.close()
+        }
+    }
+}

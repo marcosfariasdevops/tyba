@@ -1,0 +1,17 @@
+val mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+fun RepositoryHandler.redirect() = configureEach { if (this is MavenArtifactRepository && url.toString().contains("repo.maven.apache.org")) setUrl(mirror) }
+fun RepositoryHandler.mirrorFirst() { val r = maven { name = "centralMirror"; setUrl(mirror) }; remove(r); addFirst(r) }
+beforeSettings {
+    pluginManagement.repositories {
+        // markers that dependency verification knows by the portal's checksum (gradle/verification-metadata.xml); the rest of the portal redirects to Central (429)
+        maven { name = "portalMarkers"; setUrl("https://plugins.gradle.org/m2/"); content { includeModuleByRegex("com\\.diffplug\\.spotless|com\\.mikepenz\\.aboutlibraries\\.plugin|dev\\.detekt|org\\.gradle\\.kotlin\\.kotlin-dsl|org\\.gradle\\.toolchains\\.foojay-resolver-convention|org\\.jetbrains\\.compose|org\\.jetbrains\\.compose\\.hot-reload|org\\.jetbrains\\.kotlin\\.jvm|org\\.jetbrains\\.kotlin\\.multiplatform|org\\.jetbrains\\.kotlin\\.plugin\\.compose|org\\.jetbrains\\.kotlin\\.plugin\\.serialization|org\\.jetbrains\\.kotlinx\\.kover", ".*\\.gradle\\.plugin|compose-gradle-plugin") } }
+        maven { name = "centralMirror0"; setUrl(mirror); content { excludeModuleByRegex("com\\.diffplug\\.spotless|com\\.mikepenz\\.aboutlibraries\\.plugin|dev\\.detekt|org\\.gradle\\.kotlin\\.kotlin-dsl|org\\.gradle\\.toolchains\\.foojay-resolver-convention|org\\.jetbrains\\.compose|org\\.jetbrains\\.compose\\.hot-reload|org\\.jetbrains\\.kotlin\\.jvm|org\\.jetbrains\\.kotlin\\.multiplatform|org\\.jetbrains\\.kotlin\\.plugin\\.compose|org\\.jetbrains\\.kotlin\\.plugin\\.serialization|org\\.jetbrains\\.kotlinx\\.kover", ".*\\.gradle\\.plugin|compose-gradle-plugin") } }
+        google()
+        gradlePluginPortal()
+    }
+}
+settingsEvaluated {
+    pluginManagement.repositories.redirect()
+    dependencyResolutionManagement.repositories.redirect()
+    if (rootProject.name == "build-logic") dependencyResolutionManagement.repositories.mirrorFirst()
+}

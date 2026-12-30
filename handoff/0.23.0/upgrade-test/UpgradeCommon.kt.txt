@@ -1,0 +1,47 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
+
+import androidx.room.Room
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withTimeout
+
+internal const val UPGRADE_DIR = "/tmp/tyba-upgrade/db" // set to your own scratch directory
+
+internal class UpDevice(val id: String, val peer: String) {
+    val db: TybaDatabase = Room.databaseBuilder<TybaDatabase>("$UPGRADE_DIR/$id.db").tyba()
+    val library: TestGraph = testGraph(db = db, clock = { System.currentTimeMillis() })
+    val store = SyncStore(db, clock = { System.currentTimeMillis() })
+
+    suspend fun dump(): String = buildList {
+        db.subscriptions().list().forEach { add("sub ${it.creatorId}") }
+        val groups = db.groups().list().associateBy { it.id }
+        groups.values.forEach { add("group ${it.name}") }
+        db.groups().listMembers().forEach { add("member ${groups[it.groupId]?.name} ${it.creatorId}") }
+        val lists = db.playlists().list().filter { it.builtin == null }
+        lists.forEach { p -> add("playlist ${p.name}"); db.playlists().entries(p.id).forEach { add("item ${p.name} ${it.itemId}") } }
+        db.history().list().forEach { add("history ${it.itemId}") }
+    }.sorted().joinToString("\n")
+}
+
+internal suspend fun syncOnce(a: UpDevice, b: UpDevice) = coroutineScope {
+    val pipe = Pipe()
+    fun session(d: UpDevice, channel: MessageChannel, caughtUp: CompletableDeferred<Unit>) = async {
+        SyncSession(d.store, d.db.sync(), d.library.clock, MutableStateFlow<RemotePlayback?>(null))
+            .run(channel, d.peer, Selection.ALL, onCaughtUp = { caughtUp.complete(Unit) }, onRemote = {}, onClockAhead = {}, onFullPage = { _, _ -> })
+    }
+    val doneA = CompletableDeferred<Unit>()
+    val doneB = CompletableDeferred<Unit>()
+    val first = session(a, pipe.a, doneA)
+    val second = session(b, pipe.b, doneB)
+    withTimeout(20_000) { doneA.await(); doneB.await() }
+    kotlinx.coroutines.delay(1_000)
+    pipe.cut()
+    first.await()
+    second.await()
+}

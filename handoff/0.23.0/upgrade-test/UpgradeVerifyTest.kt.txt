@@ -1,0 +1,27 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class UpgradeVerifyTest {
+    @Test fun verify() = runBlocking {
+        val work = File(UPGRADE_DIR)
+        val a = UpDevice("a", "b")
+        val b = UpDevice("b", "a")
+        println("UPGRADE DB_VERSION=$DB_VERSION")
+        for (d in listOf(a, b)) {
+            d.store.start(d.id)
+            assertEquals(File(work, "${d.id}.txt").readText(), d.dump(), "upgrade changed ${d.id}")
+        }
+        syncOnce(a, b)
+        val expected = (listOf("c1", "c2", "c3", "c4", "c5").map { "sub $it" } + listOf("group News", "member News c1", "playlist Mix") +
+            listOf("i0", "i1", "i2", "i3").map { "item Mix $it" } + listOf("v1", "v2", "v3").map { "history $it" }).sorted().joinToString("\n")
+        assertEquals(expected, a.dump(), "a after sync")
+        assertEquals(expected, b.dump(), "b after sync")
+        println("UPGRADE OK")
+        for (d in listOf(a, b)) d.db.close()
+    }
+}
