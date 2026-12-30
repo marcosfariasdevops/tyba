@@ -79,7 +79,10 @@ class DeviceTranslationScreenTest : UiTest() {
     /** Opens the page while there is no provider. */
     private fun ComposeUiTest.openFirst() {
         waitFor("Where should text be translated?")
-        onNode(hasText("This device") and hasText("No server and no key")).performScrollTo().performClick()
+        val device = hasText("This device") and hasText("No server and no key")
+        // why: the row joins the question once the device has said that it can translate
+        waitUntilAtLeastOneExists(device, 5_000)
+        onNode(device).performScrollTo().performClick()
         waitFor("Translates on this device")
     }
 
