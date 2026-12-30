@@ -2,7 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ExtensionRestore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.KdfParams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
@@ -255,7 +257,7 @@ class ReposTest {
         val bytes = (src.backup as RoomBackupRepository).export(BackupSection.entries.toSet(), "password", KdfParams(1, 8, 1))
         val dst = lib()
         val r = dst.backup.previewRestore(bytes, "password").let { dst.backup.restore(it, trusted = it.repos.map { r -> r.url }.toSet()) }
-        assertEquals(listOf(io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ExtensionRestore("test.ext", "Test", true)), r.extensions)
+        assertEquals(listOf(ExtensionRestore("test.ext", "Test", true)), r.extensions)
         assertEquals(listOf("video.example.org"), dst.db.extensions().grantsOf("test.ext"))
         assertEquals(listOf("t1"), dst.db.extensions().storeOf("test.ext").map { it.value })
         assertTrue(dst.db.extensions().installed("test.ext")!!.code.isNotEmpty())
@@ -332,6 +334,17 @@ class ReposTest {
         assertEquals(false, r.installed)
         assertTrue("hidden browser" in r.reason!!)
         assertNull(dst.db.extensions().installed("test.ext"))
+    }
+
+    // why: a backup made before the hidden browser needed approval has no such field
+    @Test fun aBackupThatDoesNotSayCountsTheHiddenBrowserAsApproved() = runBlocking<Unit> {
+        man = hidden(manifest())
+        val l = lib()
+        l.extensions.trustRepo(l.extensions.previewRepo("repo.test"))
+        val backed = BExtension("test.ext", url, "Test", "1.0.0", domains = listOf("example.org"))
+        assertNull(backed.hiddenBrowser)
+        assertEquals(listOf(ExtensionRestore("test.ext", "Test", true)), reinstallExtensions(l.db, l.extensions, listOf(backed)))
+        assertTrue(l.db.extensions().installed("test.ext") != null)
     }
 
     @Test fun anUntrustedRepoIsNotFetched() = runBlocking<Unit> {

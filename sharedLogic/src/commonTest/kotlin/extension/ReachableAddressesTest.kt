@@ -30,9 +30,13 @@ class ReachableAddressesTest {
         assertEquals(server("192.168.1.10"), hosts(open, server = "http://192.168.1.10").last())
     }
 
-    @Test fun anAddressIsListedOnceUnderTheExtensionWhenBothHaveIt() {
-        assertEquals(listOf(signed("harbor.example"), signed("img.harbor.example")), hosts(open, listOf("harbor.example"), "https://img.harbor.example"))
+    @Test fun anAddressIsListedOnce() {
+        assertEquals(listOf(signed("harbor.example"), signed("img.harbor.example")), hosts(open, server = "https://img.harbor.example"))
         assertEquals(granted("mirror.example"), hosts(open, listOf("mirror.example"), "https://mirror.example").last())
+    }
+
+    @Test fun anAddressTheUserAddedCanBeRemovedWhenTheManifestHasItToo() {
+        assertEquals(listOf(signed("harbor.example"), granted("img.harbor.example")), hosts(open, listOf("img.harbor.example")))
     }
 
     // why: these are what the allowlist leaves out, so listing them would claim more than the extension may reach
