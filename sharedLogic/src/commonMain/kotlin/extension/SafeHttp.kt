@@ -67,6 +67,7 @@ internal suspend fun <T> HttpClient.followRedirects(
             }
             val next = nextUrl
             if (next == null) {
+                // why: a hop with no next URL ran onResponse, whose T the Any? shared with the redirect branch holds; T may be nullable, so a cast and not !!
                 @Suppress("UNCHECKED_CAST")
                 return result as T
             }

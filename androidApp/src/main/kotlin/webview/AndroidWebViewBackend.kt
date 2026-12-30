@@ -334,6 +334,7 @@ internal fun attachProfileStorage(webView: WebView, extensionId: String): Profil
     return ProfileStorage(profile, profile.cookieManager, profile.webStorage)
 }
 
+// why: extension pages are rendered by JavaScript (ADR 0003); the sandbox settings below close what a script could reach
 @SuppressLint("SetJavaScriptEnabled")
 internal fun configureSandboxedSettings(settings: WebSettings) {
     // why: ADR 0003, extensions use WebView specifically for JS-rendered pages and interactive login flows

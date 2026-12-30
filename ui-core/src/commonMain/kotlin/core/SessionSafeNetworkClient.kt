@@ -98,6 +98,7 @@ class SessionSafeNetworkClient(
             }
             val next = nextUrl
             if (next == null) {
+                // why: a hop with no next URL ran block, whose T the value shared with the redirect branch holds; T may be nullable, so a cast and not !!
                 @Suppress("UNCHECKED_CAST")
                 return hop as T
             }
