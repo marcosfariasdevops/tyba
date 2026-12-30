@@ -422,6 +422,7 @@ class ArchitectureTest {
             "desktopApp/src/main/kotlin/Main.kt",
             "desktopApp/src/main/kotlin/player/",
             "desktopApp/src/main/kotlin/secrets/",
+            "desktopApp/src/main/kotlin/voice/",
             "desktopApp/src/main/kotlin/webview/",
         ),
         "com.traneptora.jxlatte" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.kt"),

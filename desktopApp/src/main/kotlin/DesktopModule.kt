@@ -4,6 +4,7 @@ import androidx.compose.ui.window.WindowState
 import io.gitlab.marcosfariasdev.tyba.desktop.download.DesktopDownloadHost
 import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.desktop.secrets.desktopSecretVault
+import io.gitlab.marcosfariasdev.tyba.desktop.voice.openDesktopMicrophone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
@@ -44,8 +45,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTrans
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.JniTinyTranslate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.TinyTranslateAdapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.JniTinyAsr
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.MicrophoneRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.SpeechRecognizer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.TinyAsrAdapter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import kotlinx.coroutines.CoroutineScope
 import okio.Path
@@ -92,6 +95,7 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }
     single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered, get<AppNetwork>()) }
+    single<VoiceRecorder> { MicrophoneRecorder(get(IoDispatcher)) { openDesktopMicrophone() } }
 }
 
 // why: Compose names this folder both to a packaged app and to :desktopApp:run; a hot run and the tests have none, and neither library
